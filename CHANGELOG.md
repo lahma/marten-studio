@@ -30,6 +30,11 @@ candidates (Marten 10.0.0-rc.3, WolverineFx.Kafka 7.0.0-rc.1); 3.0.0 follows the
 - `KafkaEngineOptions.GroupIdPrefix` is now `KafkaConfluentOptions.GroupIdPrefix`, set with `UseConfluent(o => o.GroupIdPrefix = "…")`.
 - A Wolverine host calls `kafka.UseConfluent()` beside `UseWolverineKafka()`: the adapter maps Wolverine 7's options to a
   client-neutral connection and chooses no driver.
+- On Npgsql 11, which names a pool after its data source's `Application Name`, C18 says when this data source's own pool shares
+  its name with other pools of the process and so is not counted: a note that finds one other pool says "besides it", a finding's
+  caveat says the own pool is not among those counted, and a multi-host data source's own hosts are told as its hosts. C18's reasons
+  and caveat, and C01's texts, name the `Application Name` beside `NpgsqlDataSourceBuilder.Name`, and C01's "cannot tell which pool"
+  text covers pools of other databases that share one. The two C18 live tests run on Npgsql 11 again.
 - The Configuration page no longer shows sticky connection lifetimes, which Marten 10 removed, and an event table lists Marten 10's
   always-present metadata columns.
 - The Health page's finding prose wraps a long name instead of widening the page.

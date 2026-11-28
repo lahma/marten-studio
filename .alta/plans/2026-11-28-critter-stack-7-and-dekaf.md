@@ -231,7 +231,7 @@ The Marten module:
       that read the daemon.
 - [x] The Marten module's suites run on Npgsql 11. The Postgres module keeps its 9.0.4 floor and is tested at 9.0.4 and
       11.0.0 (`NpgsqlVersionTests`).
-- [ ] C18 on Npgsql 11 (REVIEW-202-A, F1), where a pool is named after its data source's `Application Name`: the
+- [x] C18 on Npgsql 11 (REVIEW-202-A, F1), where a pool is named after its data source's `Application Name`: the
       reason list and caveat of `SiblingPoolsCheck` and C01's unavailable text name the application name as a cause; when
       the sweep's own name has several reporters, the note says its pool shares that name with other pools of the process
       instead of "no pool it can identify connects"; the two C18 live tests run at 11 again (a sibling without an
