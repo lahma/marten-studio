@@ -44,9 +44,11 @@ internal sealed record MultixactAgeFacts(HealthWraparoundDatabase Database, IRea
 /// <b>Where they come from, and where they do not.</b> A shared row lock - <c>FOR SHARE</c>, <c>FOR KEY SHARE</c>, the
 /// lock a foreign-key check takes on the row it references - taken by two transactions at once is a multixact; so
 /// concurrent inserts of documents whose type declares a foreign key to one parent row make them. Marten's own event
-/// appends do <em>not</em>, measured at 9.39 and 9.50.2 (<c>HorizonServerLiveTests</c>): concurrent Quick appends to one
-/// stream serialise on <c>pk_mt_events_stream_and_version</c>, and every loser fails there, before the foreign-key
-/// check to <c>mt_streams</c> that would share the stream's row ever runs.
+/// appends do <em>not</em>, measured at Marten 10 (<c>HorizonLiveTests</c>): <c>mt_quick_append_events</c> locks the stream's
+/// <c>mt_streams</c> row first (<c>for no key update</c>, Marten's <c>QuickAppendEventFunction</c>, #6066), so concurrent appends to one
+/// stream wait their turn on that one lock, the append that waited goes in after its predecessor, and no two transactions share a row
+/// lock for the foreign-key check to <c>mt_streams</c> to turn into a multixact. (Marten 9 serialised them on
+/// <c>pk_mt_events_stream_and_version</c> instead, and every loser failed there.)
 /// </para>
 /// <para>
 /// <b>The lines.</b> As T12's, from the server's own setting: a Warning <see cref="Wraparound.WarningShare" /> of the

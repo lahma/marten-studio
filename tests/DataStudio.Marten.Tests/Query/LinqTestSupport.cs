@@ -185,38 +185,25 @@ internal static class LinqTestStore
         new(Graph<T>(hidden), static _ => null, jsonEnumsAsName);
 }
 
-/// <summary>Whether this run's Marten has JasperFx's DynamicQuery - 9.48 and later.</summary>
-public static class DynamicLinqAvailability
-{
-    public const string SkipReason =
-        "JasperFx's DynamicQuery arrives with Marten 9.48 (JasperFx 2.84) and this run resolved an older Marten - the " +
-        "floor. Run the suite at the latest with -p:DataStudioMartenVersion=9.54.1 (or dotnet fallout Test --marten-version latest).";
+// LINQ mode is unconditional since the 9.57 floor (D28): there is no Marten this suite runs at that lacks JasperFx's DynamicQuery, so the attributes below never
+// skip. A missing adapter fails MartenLinqCommandTests and every test that needs it - it is no skip (#103: that is how 267 live tests skipped silently at Marten 10).
 
-    public static bool IsAvailable => DynamicLinqAdapter.Current is not null && MartenLinqCommand.IsAvailable;
-}
-
-/// <summary>A fact that needs JasperFx's DynamicQuery, skipped with the command that would run it at the floor.</summary>
+/// <summary>A fact that needs JasperFx's DynamicQuery; it runs everywhere and fails where the adapter is missing.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class DynamicLinqFactAttribute : FactAttribute
 {
     public DynamicLinqFactAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
         : base(sourceFilePath, sourceLineNumber)
     {
-        Skip = DynamicLinqAvailability.SkipReason;
-        SkipType = typeof(DynamicLinqAvailability);
-        SkipUnless = nameof(DynamicLinqAvailability.IsAvailable);
     }
 }
 
-/// <summary>A theory that needs JasperFx's DynamicQuery.</summary>
+/// <summary>A theory that needs JasperFx's DynamicQuery; it runs everywhere and fails where the adapter is missing.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class DynamicLinqTheoryAttribute : TheoryAttribute
 {
     public DynamicLinqTheoryAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
         : base(sourceFilePath, sourceLineNumber)
     {
-        Skip = DynamicLinqAvailability.SkipReason;
-        SkipType = typeof(DynamicLinqAvailability);
-        SkipUnless = nameof(DynamicLinqAvailability.IsAvailable);
     }
 }

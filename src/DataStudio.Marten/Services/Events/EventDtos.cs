@@ -44,9 +44,9 @@ internal sealed record EventDataError(string Message, string? SqlState, bool Can
 /// </summary>
 /// <remarks>
 /// Every one of these is discovered, not assumed. The stream identity decides whether the id box wants a
-/// GUID; the optional columns decide which metadata chips exist at all; <see cref="HasIsSkipped" />
+/// GUID; the optional columns decide which metadata chips exist at all; <see cref="CanSkip" />
 /// decides whether "Skip event" is an action this store can perform at all, because
-/// <c>MarkEventsAsSkipped</c> writes a column only a store with event skipping enabled has.
+/// <c>MarkEventsAsSkipped</c> writes a column, and the daemon honours it only on a store with event skipping enabled.
 /// </remarks>
 internal sealed record EventStoreShape
 {
@@ -86,8 +86,17 @@ internal sealed record EventStoreShape
     /// <summary>Whether events can be archived.</summary>
     public bool HasIsArchived { get; init; }
 
-    /// <summary>Whether the daemon's skipped-event marker column exists.</summary>
+    /// <summary>Whether the daemon's skipped-event marker column exists (Marten 10 always creates it).</summary>
     public bool HasIsSkipped { get; init; }
+
+    /// <summary>Whether the store steps over skipped events: <c>EnableEventSkippingInProjectionsOrSubscriptions</c>, <see cref="EventSkipping" />.</summary>
+    public bool SkippingEnabled { get; init; }
+
+    /// <summary>Whether the store's async projections park a failing identity instead of recording a dead letter (<see cref="DeadLetterParking" />).</summary>
+    public bool ParksFailures { get; init; }
+
+    /// <summary>Whether "Skip event" is an action this store can perform at all: the column to write and the setting that makes the daemon honour it.</summary>
+    public bool CanSkip => HasIsSkipped && SkippingEnabled;
 
     /// <summary>Whether an event can carry a binary payload.</summary>
     public bool HasBinaryData { get; init; }

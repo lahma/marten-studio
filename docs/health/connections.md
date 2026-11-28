@@ -264,13 +264,13 @@ same transaction, the next sleep beginning as the last one ends (measured live a
 upstream DistributedLock.Postgres 1.3.0). So it is idle in its transaction for a few seconds once, when it takes the
 lead. From 9.41 the lock is the session's by default and the leader is not in a transaction at all.
 
-From Marten 9.39.1 (Weasel 9.34, the first with Patched.DistributedLock.Postgres 1.3.3), with
-`Events.UseAdvisoryLockTransaction = true` - the default up to 9.40, and what a host behind a transaction-mode pooler
-keeps - there is no `pg_sleep` monitor: the leader sits `idle in transaction`, with a snapshot, until DistributedLock's
-keepalive (`SELECT 0`) runs in it about 61 s after the lock, and again every minute (measured live at 9.45.0 and 9.50.2;
-K08 reads which monitor the process loads off the DistributedLock assembly Weasel binds to). Where the connection
-string sets Npgsql's `Keepalive` or `Multiplexing`, DistributedLock falls back to 9.39.0's `pg_sleep` instead: the
-leader is `active` in it, not idle, and C04 does not judge it. That reaches C04's minute, so **the leader is recognised by its leadership
+With `Events.UseAdvisoryLockTransaction = true` - the default up to 9.40, and what a host behind a transaction-mode
+pooler keeps - the leader sits `idle in transaction`, with a snapshot, until the lock monitor's keepalive runs in it about
+61 s after the lock, and again every minute: at Marten 10 that is Weasel 10's own monitor (weasel#908 replaced
+DistributedLock.Postgres), a `SELECT 1` after a minute of silence, whatever the connection string sets (read from
+`Weasel.Postgresql` 10.0.0 and measured live). Marten 9.39.1 to 9.57 ran DistributedLock's keepalive (`SELECT 0`) instead, and
+fell back to `pg_sleep` where the connection string set Npgsql's `Keepalive` or `Multiplexing`; Data Studio 2 judges that.
+That reaches C04's minute, so **the leader is recognised by its leadership
 lock, never by its name**: a session that holds one of the store's daemon advisory lock ids, granted, in this
 database, and is idle in a transaction (`pg_locks` cannot say which scope the lock has), with the leader's shape - no
 transaction id and no relation lock - is not raised while it has been idle for less than three minutes
@@ -283,7 +283,7 @@ really does hold back vacuum; `Events.UseAdvisoryLockTransaction = false` is the
 The fix is in the application: dispose every session (`await using`), and end what it began. A server-wide
 `idle_in_transaction_session_timeout` is the DBA's backstop - and with the leadership lock transaction-scoped it can
 also end the HotCold daemon's leadership session: a timeout shorter than the minute or so the leader sits idle in its
-transaction (after taking the lead at 9.39.0, between keepalives from 9.39.1), or any timeout with lock monitoring off.
+transaction (after taking the lead at 9.39.0, between the lock monitor's keepalives from 9.39.1), or any timeout with lock monitoring off.
 
 ## C05 Long-running statement
 

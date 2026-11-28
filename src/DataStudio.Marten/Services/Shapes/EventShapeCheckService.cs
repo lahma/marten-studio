@@ -432,7 +432,7 @@ internal sealed class EventShapeCheckService : IEventShapeCheck
         }
 
         EventTableInfo table = EventTableInfo.FromColumns(schema, storeOptions.Events.StreamIdentity, events, streams);
-        bool skipping = storeOptions.Events.EnableEventSkippingInProjectionsOrSubscriptions;
+        bool skipping = EventSkipping.Enabled(storeOptions);
         bool perTenantSequences = storeOptions.Events.UseTenantPartitionedEvents;
 
         // Marten's own resolver: a query session pinned to this database (and tenant), used for EventStorage() only.

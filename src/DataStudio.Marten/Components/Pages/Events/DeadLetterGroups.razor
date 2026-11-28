@@ -20,6 +20,11 @@
 <section class="ms-dl-groups" aria-label="Dead letters grouped by cause">
     <p class="ms-dl-groups-intro">@DeadLetterGroupText.Intro</p>
 
+    @if (shape is { ParksFailures: true })
+    {
+        <p class="ms-muted ms-dl-parked-notice">@DeadLetterParking.Notice</p>
+    }
+
     @if (!CanManage)
     {
         <CapabilityDisabled Capability="@nameof(StudioCapability.ManageDeadLetters)" Action="Skipping a group's events" />
@@ -359,6 +364,11 @@
         if (list is not { RecordsSkips: true })
         {
             return EventDataService.NoSkipColumnMessage;
+        }
+
+        if (!list.SkippingEnabled)
+        {
+            return EventDataService.SkippingOffMessage;
         }
 
         if (SkipScope(group) is null)

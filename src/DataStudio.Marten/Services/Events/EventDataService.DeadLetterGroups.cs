@@ -114,12 +114,17 @@ internal sealed partial class EventDataService
                 return DeadLetterGroupSkipPlan.Refused(numbering);
             }
 
+            if (!EventSkipping.Enabled(resolved.Store.Options))
+            {
+                return DeadLetterGroupSkipPlan.Refused(SkippingOffMessage);
+            }
+
             await using NpgsqlConnection connection = await OpenAsync(resolved, cancellationToken).ConfigureAwait(false);
             EventTableInfo table = await DescribeTablesAsync(resolved, connection, cancellationToken).ConfigureAwait(false);
 
-            if (!table.HasIsSkipped)
+            if (EventSkipping.Refusal(resolved.Store.Options, table) is { } skipRefusal)
             {
-                return DeadLetterGroupSkipPlan.Refused(NoSkipColumnMessage);
+                return DeadLetterGroupSkipPlan.Refused(skipRefusal);
             }
 
             string? tenant = resolved.Store.Options.Events.UseTenantPartitionedEvents ? resolved.TenantId : null;
@@ -190,6 +195,7 @@ internal sealed partial class EventDataService
 
                 // Then single Skip's own checks, in its order (SkipEventAsync): the numbering, before anything is read...
                 RequireSkippableNumbering(resolved);
+                RequireSkippingEnabled(resolved);
 
                 long[] sequences;
                 bool more;
@@ -198,7 +204,7 @@ internal sealed partial class EventDataService
                 {
                     // ...the column...
                     EventTableInfo table = await DescribeTablesAsync(resolved, connection, token).ConfigureAwait(false);
-                    RequireSkipColumn(table);
+                    RequireSkipping(resolved, table);
 
                     // The group's events not skipped yet, read here and now - never a list the page sends - lowest first,
                     // one past the cap so "there are more" needs no count.
@@ -348,7 +354,7 @@ internal sealed partial class EventDataService
             groups.LettersGrouped,
             DeadLetterGroupLimits.MaxGroups,
             readAt,
-            recordsSkips: events?.Table.HasIsSkipped == true);
+            recordsSkips: events?.Table.HasIsSkipped == true) with { SkippingEnabled = EventSkipping.Enabled(resolved.Store.Options) };
 
         static string? Text(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
     }

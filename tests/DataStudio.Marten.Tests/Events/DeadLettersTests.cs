@@ -236,6 +236,49 @@ public class DeadLettersTests
         skip.GetAttribute("title").Should().Contain("is_skipped");
     }
 
+    /// <summary>
+    /// Marten 10 always creates <c>mt_events.is_skipped</c>, so the column no longer says the store skips: with
+    /// <c>EnableEventSkippingInProjectionsOrSubscriptions</c> off the daemon would go on applying the event, and the button says so instead of offering it.
+    /// </summary>
+    [Fact]
+    public async Task Skipping_is_disabled_and_names_the_setting_when_the_store_does_not_skip_events()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.WithAllCapabilities();
+        context.EventData.Shape = context.EventData.Shape with { HasIsSkipped = true, SkippingEnabled = false };
+        context.EventData.DeadLetters = new DeadLetterPage([FakeEventDataService.DeadLetter(LetterId)], false);
+
+        IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
+        await page.Find("tbody tr td.ms-table-cell-actions button").ClickAsync(new());
+
+        AngleSharp.Dom.IElement skip = SkipButton(page);
+        skip.HasAttribute("disabled").Should().BeTrue();
+        skip.GetAttribute("title").Should().Be(EventDataService.SkippingOffMessage).And.Contain("EnableEventSkippingInProjectionsOrSubscriptions");
+    }
+
+    /// <summary>Marten 10's async projections park a failing identity instead of recording a dead letter: the page says so in one sentence, naming the setting.</summary>
+    [Fact]
+    public async Task A_store_whose_projections_park_failures_says_where_they_went()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.Shape = context.EventData.Shape with { ParksFailures = true };
+        context.EventData.DeadLetters = DeadLetterPage.Empty;
+
+        IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
+
+        page.Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(DeadLetterParking.Notice)
+            .And.Contain("Projections.Errors.ApplyErrors").And.Contain("parked identities");
+    }
+
+    [Fact]
+    public async Task A_store_whose_projections_skip_failures_has_no_parked_sentence()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.DeadLetters = DeadLetterPage.Empty;
+
+        context.Render<DeadLetters>().FindAll(".ms-dl-parked-notice").Should().BeEmpty();
+    }
+
     // -----------------------------------------------------------------------------------------------
     // Rewind subscription to this event - the third action the design names, and the only one that needs
     // a running daemon.

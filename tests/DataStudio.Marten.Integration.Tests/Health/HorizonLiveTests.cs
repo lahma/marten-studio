@@ -764,14 +764,14 @@ public class HorizonServerLiveTests(HorizonServerFixture server) : IClassFixture
 
     /// <summary>
     /// T13's Marten angle, measured - and the packet's claim dropped because of it. An append inserts into <c>mt_events</c>
-    /// under a foreign key to <c>mt_streams</c>, so two appends sharing the stream's row would make a multixact; but
-    /// concurrent Quick appends to one stream serialise on <c>pk_mt_events_stream_and_version</c> - Quick append reads the
-    /// stream's version without a lock - and every loser fails there, before the statement's foreign-key check ever runs.
-    /// Eight writers make no multixact, and neither do the same appends one at a time. On this class's own server, because
+    /// under a foreign key to <c>mt_streams</c>, so two appends sharing the stream's row would make a multixact; but at Marten 10
+    /// <c>mt_quick_append_events</c> locks the stream's row first (<c>for no key update</c>, #6066), so concurrent appends to one
+    /// stream wait their turn on that lock, and none shares a row lock with another. Eight writers make no multixact, and neither
+    /// do the same appends one at a time. On this class's own server, because
     /// the multixact counter is the server's and the shared one has other classes writing beside it.
     /// </summary>
     [PostgresFact]
-    public async Task Concurrent_appends_to_one_stream_serialise_on_the_version_key_and_make_no_multixacts()
+    public async Task Concurrent_appends_to_one_stream_serialise_on_the_stream_rows_lock_and_make_no_multixacts()
     {
         string database = await ConnectionsLiveHost.CreateDatabaseAsync(server.ConnectionString, "h9_hot_stream");
         await using ConnectionsLiveHost host = await ConnectionsLiveHost.CreateAsync(database);
@@ -824,11 +824,11 @@ public class HorizonServerLiveTests(HorizonServerFixture server) : IClassFixture
             + " lost the race");
 
         serial.Should().Be(0, "an append on its own locks the stream row in one transaction and makes no multixact");
-        // Marten 10 no longer lets a loser of the version race surface as EventStreamUnexpectedMaxEventIdException every time (measured at 10.0.0-rc.3: see the
-        // output line above); what this test is for is the multixact count, so the number that lost is recorded and not required.
+        // Marten 10 locks the stream row first (for no key update, #6066), so a plain Append waits its turn instead of losing a version race (measured at 10.0.0-rc.3:
+        // see the output line above); what this test is for is the multixact count, so the number that lost is recorded and not required.
         landed.Should().BePositive("and the winners land: a test in which every append failed would measure nothing");
         (landed + failed).Should().Be(320, "every append either landed or lost the race - nothing else was caught");
-        concurrent.Should().Be(0, "a loser fails on pk_mt_events_stream_and_version before its foreign-key check shares the stream's row");
+        concurrent.Should().Be(0, "appends serialise on the stream row's lock, taken first, so no two share a row lock and none makes a multixact");
     }
 }
 

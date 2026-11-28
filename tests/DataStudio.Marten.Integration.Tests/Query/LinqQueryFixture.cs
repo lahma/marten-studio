@@ -95,17 +95,19 @@ public sealed class LinqLiveHidden
     public string Code { get; set; } = string.Empty;
 }
 
-/// <summary>Whether this run can drive LINQ mode live: Docker, and a Marten with DynamicQuery (9.48+).</summary>
+/// <summary>
+/// Whether this run can drive LINQ mode live: Docker, and nothing else. LINQ mode is unconditional since the 9.57 floor (D28), so a Marten whose
+/// adapter does not resolve is a failure, never a skip: a skip on it is how 267 live tests went green without running at Marten 10 (#103).
+/// <c>MartenLinqCommandTests</c> and <c>DynamicLinqAdapterTests</c> fail first in the fast suite when it is missing.
+/// </summary>
 public static class LinqLiveAvailability
 {
-    public const string SkipReason =
-        "Needs Docker and a Marten with JasperFx's DynamicQuery (9.48+). At the floor run the suite with " +
-        "-p:DataStudioMartenVersion=9.54.1; without Docker, start it and run `docker info`.";
+    public const string SkipReason = "Needs Docker: start it and run `docker info`.";
 
-    public static bool CanRun => DockerAvailability.IsAvailable && DynamicLinqAdapter.Current is not null && MartenLinqCommand.IsAvailable;
+    public static bool CanRun => DockerAvailability.IsAvailable;
 }
 
-/// <summary>A live LINQ-mode fact: skipped at the floor and without Docker.</summary>
+/// <summary>A live LINQ-mode fact: skipped without Docker alone.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class LinqLiveFactAttribute : FactAttribute
 {

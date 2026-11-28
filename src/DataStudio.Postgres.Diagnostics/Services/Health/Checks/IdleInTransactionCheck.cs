@@ -91,10 +91,10 @@ internal sealed record IdleInTransactionFacts(
 /// Warning, and T14 already judges the horizon its snapshot holds. No Info either - one would appear every minute on every
 /// page of a healthy host; the status row says the leader was seen. Past the bound it is raised like any other session
 /// holding a snapshot, because a leader whose keepalive or monitor has stopped - monitoring off, a polling interval of
-/// minutes - really does hold back vacuum. Where the connection string sets Npgsql's <c>Keepalive</c> or
-/// <c>Multiplexing</c>, Patched.DistributedLock.Postgres 1.3.3 falls back to 9.39's <c>SAVEPOINT</c> and <c>pg_sleep</c>
-/// (decompiled, CL3): the leader is <c>active</c> in the sleep, not idle, and this check does not judge it. (A connection a
-/// caller hands DistributedLock is not monitored at all; Weasel's come from a data source, so they are its own.)
+/// minutes - really does hold back vacuum. At Marten 9 only, where the connection string set Npgsql's <c>Keepalive</c> or
+/// <c>Multiplexing</c>, Patched.DistributedLock.Postgres 1.3.3 fell back to 9.39's <c>SAVEPOINT</c> and <c>pg_sleep</c>
+/// (decompiled, CL3): the leader was <c>active</c> in the sleep, not idle. Weasel 10's own lock monitor (Marten 10) has no such
+/// path: it sends <c>SELECT 1</c> after a minute of silence on every connection string.
 /// </para>
 /// <para>
 /// Who the sessions are - process id, role, application, client, when they connected - is evidence behind the
@@ -162,7 +162,7 @@ internal sealed class IdleInTransactionCheck : HealthCheck<IdleInTransactionFact
             : " " + SessionText.Count(leaders.Count, "session") + " holding Marten's own daemon leadership lock "
               + (leaders.Count == 1 ? "has" : "have") + " been idle in the leadership transaction for less than "
               + SessionText.Duration(ConnectionThresholds.DaemonLeaderIdleBound) + ": a HotCold leader with a transaction-scoped lock "
-              + "waits there between DistributedLock's keepalives, about a minute apart, by design, so "
+              + "waits there between the lock monitor's keepalives, about a minute apart, by design, so "
               + (leaders.Count == 1 ? "it is" : "they are") + " not raised. T14 judges the snapshot it holds.";
 
         string harmlessNote = harmless == 0

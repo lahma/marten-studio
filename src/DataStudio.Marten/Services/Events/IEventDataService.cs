@@ -323,10 +323,10 @@ internal interface IEventDataService
     /// (<c>IMartenDatabase.MarkEventsAsSkipped</c>).
     /// </summary>
     /// <remarks>
-    /// Only possible on a store that enabled event skipping: the call writes <c>mt_events.is_skipped</c>,
-    /// and a store without that column has no way to express the idea. The page asks
-    /// <see cref="EventStoreShape.HasIsSkipped" /> before offering the action, and this refuses with the
-    /// same explanation when something asks anyway.
+    /// Only possible on a store that enabled event skipping (<c>StoreOptions.Events.EnableEventSkippingInProjectionsOrSubscriptions</c>):
+    /// the call writes <c>mt_events.is_skipped</c>, which Marten 10 always has, but the daemon honours it only with the setting on, so a store with
+    /// it off would go on applying the event. The page asks <see cref="EventStoreShape.CanSkip" /> before offering the action, and this refuses
+    /// with the same explanation, audited as a refusal, when something asks anyway.
     /// </remarks>
     /// <exception cref="StudioCapabilityDeniedException">The capability is not enabled.</exception>
     /// <exception cref="StudioNotAuthorizedException">The write policy refused this scope.</exception>

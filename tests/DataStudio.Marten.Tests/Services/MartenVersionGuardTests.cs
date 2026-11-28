@@ -9,7 +9,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 namespace DataStudio.Marten.Tests.Services;
 
 /// <summary>
-/// <c>AddMarten</c> and <c>AddMartenDiagnostics</c> refuse any Marten but 10 with one sentence that names the way out (#103). The refusal is driven through
+/// <c>AddMarten</c> and <c>AddMartenDiagnostics</c> refuse a Marten later than 10 with one sentence that names the way out (#103). The refusal is driven through
 /// the guard's seam, because this test host runs the one Marten the build restored, which is 10.
 /// </summary>
 public class MartenVersionGuardTests
@@ -50,15 +50,13 @@ public class MartenVersionGuardTests
         FluentActions.Invoking(() => MartenVersionGuard.Ensure(null, Own)).Should().NotThrow();
     }
 
+    /// <summary>A Marten below 10 never reaches the guard on a real host (NU1605 refuses the restore, and the binder refuses the assembly), so it is not given a sentence about a way out.</summary>
     [Theory]
-    [InlineData("9.57.0.0", "9.57.0")]
-    [InlineData("9.0.0.0", "9.0.0")]
-    [InlineData("8.0.0.0", "8.0.0")]
-    public void Marten_9_and_below_are_refused_with_the_sentence_that_names_Data_Studio_2(string loaded, string shown)
+    [InlineData("9.57.0.0")]
+    [InlineData("8.0.0.0")]
+    public void A_Marten_below_10_is_not_a_case_the_guard_answers(string loaded)
     {
-        FluentActions.Invoking(() => MartenVersionGuard.Ensure(Version.Parse(loaded), Own))
-            .Should().Throw<InvalidOperationException>()
-            .WithMessage($"Data Studio {Own} supports Marten 10, and this application uses Marten {shown}. Marten 9 needs Data Studio 2.");
+        FluentActions.Invoking(() => MartenVersionGuard.Ensure(Version.Parse(loaded), Own)).Should().NotThrow();
     }
 
     [Theory]
@@ -77,7 +75,7 @@ public class MartenVersionGuardTests
         string own = PostgresVersionGuard.ReleaseVersion(typeof(MartenVersionGuard).Assembly);
 
         own.Should().NotContain("+").And.NotBe("?");
-        MartenVersionGuard.Refusal(new Version(9, 57, 0, 0), own).Should().StartWith($"Data Studio {own} supports Marten 10");
+        MartenVersionGuard.Refusal(new Version(11, 0, 0, 0), own).Should().StartWith($"Data Studio {own} supports Marten 10");
     }
 
     /// <summary>

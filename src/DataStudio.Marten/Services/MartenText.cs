@@ -146,7 +146,7 @@ internal static class MartenText
         IdleTimeoutLeaderClause =
             " With the HotCold leadership lock transaction-scoped (Events.UseAdvisoryLockTransaction, the default at Marten 9.39 "
             + "and 9.40) it can also end the daemon's leadership session: one shorter than the minute or so the leader sits idle "
-            + "in its transaction - after taking the lead at 9.39, between DistributedLock's keepalives at 9.50.2 - or any "
+            + "in its transaction - after taking the lead at 9.39, between the lock monitor's keepalives from 9.39.1 - or any "
             + "timeout with Events.UseMonitoredAdvisoryLock off.",
         StrongerLockExamples = "a schema apply, a rebuild's truncate",
         LongStatementRemedyCode =

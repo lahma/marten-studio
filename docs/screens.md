@@ -96,9 +96,13 @@ so it answers "would a rebuild throw?" before you start one: events no type can 
 (with the sequence a rebuild would stop at, and whether `RebuildErrors` would skip them), and members your event types no
 longer declare. Events an upcaster reads as a newer type are counted, not compared. Event types the store does not
 register are never read through Marten's reader, which would register them on your store; they are reported from their
-stored names alone. *Dead letters* lists the daemon's failures with the exception, and with `ManageDeadLetters`
-discards a record, marks the underlying event as skipped — only on a store that enabled event skipping,
-because it writes `mt_events.is_skipped` and a store without that column has no way to express the idea —
+stored names alone. *Dead letters* lists the daemon's failures with the exception (on Marten 10's defaults the
+async projections park a failing identity instead of recording a dead letter, `Projections.Errors.ApplyErrors` and
+`SerializationErrors` being `Park`: those failures are parked identities, which the page does not list, and it says so in one
+sentence naming the setting), and with `ManageDeadLetters`
+discards a record, marks the underlying event as skipped — only on a store whose
+`StoreOptions.Events.EnableEventSkippingInProjectionsOrSubscriptions` is on, because with it off the daemon would go on applying
+a skipped event, and the page offers nothing the service would refuse —
 or rewinds the projection's subscription to the event that failed, behind a typed confirmation that states
 what gets replayed, where the daemon is hosted in this process. A *Grouped by cause* view groups them by projection,
 event type, exception type and message fingerprint, and opens a group as the list. *Event flow* draws which
