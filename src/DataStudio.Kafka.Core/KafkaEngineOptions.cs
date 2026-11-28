@@ -114,6 +114,31 @@ public class KafkaEngineOptions
         return this;
     }
 
+    /// <summary>
+    /// Adds a cluster from a client-neutral description (servers, TLS, PLAIN or SCRAM). It chooses no driver: the host calls <c>UseConfluent()</c> or <c>UseDekaf()</c>
+    /// beside it, and a host with a cluster and no driver fails its options validation (D36). A connection that needs more than this (certificates, GSSAPI,
+    /// OAuth) is added with the chosen driver's own <c>AddCluster</c>.
+    /// </summary>
+    /// <param name="key">The cluster's key: lower-case letters, digits and hyphens, at most 63 characters. It travels in the address.</param>
+    /// <param name="connection">How to reach the cluster; copied now, so that a later change to the instance is not seen.</param>
+    /// <param name="configure">Describes the cluster and its topics.</param>
+    /// <returns>These options.</returns>
+    public KafkaEngineOptions AddCluster(string key, KafkaConnection connection, Action<KafkaClusterBuilder>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(connection);
+
+        KafkaNeutralEndpoint endpoint = new(
+            connection.BootstrapServers,
+            connection.ClientId,
+            connection.UseTls,
+            connection.SaslMechanism,
+            connection.SaslMechanism == KafkaSaslMechanism.None ? null : connection.SaslUsername,
+            connection.SaslMechanism == KafkaSaslMechanism.None ? null : connection.SaslPassword);
+
+        return AddRegistration(key, new KafkaNeutralConnection(endpoint), configure);
+    }
+
     /// <summary>Declares a descriptor for a topic name on every registered cluster.</summary>
     /// <param name="name">The topic's name.</param>
     /// <param name="configure">Describes the topic.</param>

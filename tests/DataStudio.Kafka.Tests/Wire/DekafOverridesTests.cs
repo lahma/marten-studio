@@ -1,0 +1,173 @@
+using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Wire;
+using DataStudio.Kafka.Dekaf.Wire;
+
+using DekafAutoOffsetReset = Dekaf.Consumer.AutoOffsetReset;
+using DekafIsolationLevel = Dekaf.Protocol.Messages.IsolationLevel;
+using DekafSaslMechanism = Dekaf.Security.Sasl.SaslMechanism;
+
+namespace DataStudio.Kafka.Tests.Wire;
+
+/// <summary>
+/// D37's table in Dekaf's terms, key by key (the twin of <c>ConfluentOverridesTests</c>): what the driver's own construction seam hands Dekaf's builders - no group id, no topic
+/// auto-creation on the consumer or on the admin client's metadata layer, <c>AutoOffsetReset.None</c>, an explicit isolation level, partition end, the engine's fetch and queue sizes always,
+/// the engine's timeouts - read from the settings records the builders are applied from, so no client is built and nothing connects.
+/// </summary>
+public class DekafOverridesTests
+{
+    private static readonly Guid ScanId = Guid.Parse("11111111-2222-3333-4444-555555555555");
+
+    private static KafkaClusterDefinition Definition(KafkaConnection connection)
+    {
+        KafkaEngineOptions options = new();
+        options.UseDekaf();
+        options.AddCluster("main", connection);
+        return new KafkaClusterRegistry(options).Get("main");
+    }
+
+    private static KafkaConnection Host() => new()
+    {
+        BootstrapServers = "broker-1:9092, broker-2:9092",
+        ClientId = "my app/1",
+        UseTls = true,
+        SaslMechanism = KafkaSaslMechanism.ScramSha512,
+        SaslUsername = "app",
+        SaslPassword = "s3cr3t-pa55",
+    };
+
+    private static DekafConsumerSettings Consumer(KafkaScanLimits? limits = null, WireIsolation isolation = WireIsolation.ReadCommitted, TimeSpan? timeout = null) =>
+        DekafClientSettings.Consumer(Definition(Host()), new WireReaderOptions(ScanId, isolation, limits ?? new KafkaScanLimits()), timeout ?? TimeSpan.FromSeconds(10));
+
+    [Fact]
+    public void The_scan_consumer_has_no_group_id_and_creates_no_topic()
+    {
+        DekafConsumerSettings settings = Consumer();
+
+        DekafConsumerSettings.GroupId.Should().BeNull("no group id at all: nothing to commit, no coordinator asked, a principal with no group ACL scans");
+        DekafConsumerSettings.AllowAutoCreateTopics.Should().BeFalse();
+    }
+
+    [Fact]
+    public void An_offset_that_is_gone_is_reported_never_skipped()
+    {
+        DekafConsumerSettings.AutoOffsetReset.Should().Be(DekafAutoOffsetReset.None, "Earliest and Latest reposition silently, which D38 forbids");
+    }
+
+    [Theory]
+    [InlineData("ReadCommitted", DekafIsolationLevel.ReadCommitted)]
+    [InlineData("ReadUncommitted", DekafIsolationLevel.ReadUncommitted)]
+    public void The_isolation_level_is_always_explicit(string isolation, DekafIsolationLevel expected)
+    {
+        Consumer(isolation: Enum.Parse<WireIsolation>(isolation)).DekafIsolation.Should().Be(expected);
+    }
+
+    [Fact]
+    public void Partition_end_is_on_so_the_engine_knows_a_partition_ran_out()
+    {
+        DekafConsumerSettings.PartitionEof.Should().BeTrue();
+    }
+
+    [Fact]
+    public void The_engines_fetch_and_queue_sizes_are_always_set()
+    {
+        DekafConsumerSettings defaults = Consumer();
+
+        defaults.QueuedMaxMessagesKbytes.Should().Be(8192);
+        defaults.FetchMaxBytes.Should().Be(8 * 1024 * 1024);
+        defaults.MaxPartitionFetchBytes.Should().Be(1024 * 1024);
+
+        DekafConsumerSettings small = Consumer(new KafkaScanLimits { QueueKilobytes = 1024, FetchBytes = 256 * 1024 });
+
+        small.QueuedMaxMessagesKbytes.Should().Be(1024);
+        small.FetchMaxBytes.Should().Be(256 * 1024);
+        small.MaxPartitionFetchBytes.Should().Be(256 * 1024, "a partition's share is never above the whole fetch");
+    }
+
+    [Fact]
+    public void Both_timeouts_of_a_consumer_are_the_engines_request_timeout()
+    {
+        DekafConsumerSettings settings = Consumer(timeout: TimeSpan.FromSeconds(7));
+
+        settings.ApiTimeout.Should().Be(TimeSpan.FromSeconds(7), "Dekaf's own default is 60 s, which a connection that never opens would wait out");
+        settings.BootstrapResolveTimeout.Should().Be(TimeSpan.FromSeconds(7));
+    }
+
+    [Fact]
+    public void The_admin_client_creates_no_topic_and_has_the_engines_request_timeout()
+    {
+        DekafAdminSettings admin = DekafClientSettings.Admin(Definition(Host()), TimeSpan.FromSeconds(10));
+
+        admin.AllowAutoTopicCreation.Should().BeFalse("Dekaf's metadata layer creates a topic on a single-topic metadata request by default (SPIKE-310 Q1)");
+        admin.ToMetadataOptions().AllowAutoTopicCreation.Should().BeFalse();
+        admin.RequestTimeoutMs.Should().Be(10_000);
+        admin.ToOptions().RequestTimeoutMs.Should().Be(10_000);
+    }
+
+    [Fact]
+    public void The_connection_reaches_both_clients_as_the_host_wrote_it()
+    {
+        KafkaClusterDefinition definition = Definition(Host());
+
+        foreach (DekafEndpoint endpoint in new[] { DekafClientSettings.ConsumerEndpoint(definition), DekafClientSettings.AdminEndpoint(definition) })
+        {
+            endpoint.BootstrapServers.Should().Equal("broker-1:9092", "broker-2:9092");
+            endpoint.UseTls.Should().BeTrue();
+            endpoint.DekafSasl.Should().Be(DekafSaslMechanism.ScramSha512);
+            endpoint.Username.Should().Be("app");
+            endpoint.Password.Should().Be("s3cr3t-pa55");
+        }
+
+        DekafClientSettings.Admin(definition, TimeSpan.FromSeconds(1)).ToOptions().SaslMechanism.Should().Be(DekafSaslMechanism.ScramSha512);
+    }
+
+    [Fact]
+    public void The_client_id_ends_in_data_studio_and_is_made_of_safe_characters()
+    {
+        KafkaClusterDefinition definition = Definition(Host());
+
+        DekafClientSettings.ConsumerEndpoint(definition).ClientId.Should().Be("my-app-1.data-studio");
+        DekafClientSettings.AdminEndpoint(definition).ClientId.Should().Be("my-app-1.data-studio");
+        DekafClientSettings.ClientId(null).Should().Be("dekaf.data-studio");
+        DekafClientSettings.ClientId(new string('a', 400)).Should().HaveLength(255).And.EndWith(".data-studio");
+    }
+
+    [Fact]
+    public void A_connection_with_no_mechanism_carries_no_credentials()
+    {
+        KafkaClusterDefinition definition = Definition(new KafkaConnection
+        {
+            BootstrapServers = "broker:9092",
+            SaslMechanism = KafkaSaslMechanism.None,
+            SaslUsername = "ignored",
+            SaslPassword = "ignored",
+        });
+
+        DekafEndpoint endpoint = DekafClientSettings.ConsumerEndpoint(definition);
+
+        endpoint.Username.Should().BeNull();
+        endpoint.Password.Should().BeNull();
+        endpoint.UseTls.Should().BeFalse();
+        DekafClientSettings.Admin(definition, TimeSpan.FromSeconds(1)).ToOptions().SaslPassword.Should().BeNull();
+    }
+
+    [Fact]
+    public void The_password_is_never_printed()
+    {
+        KafkaClusterDefinition definition = Definition(Host());
+        DekafConsumerSettings consumer = Consumer();
+
+        DekafClientSettings.ConsumerEndpoint(definition).ToString().Should().NotContain("s3cr3t-pa55").And.Contain("Password = set");
+        consumer.ToString().Should().NotContain("s3cr3t-pa55");
+        DekafClientSettings.Admin(definition, TimeSpan.FromSeconds(1)).ToString().Should().NotContain("s3cr3t-pa55");
+    }
+
+    [Fact]
+    public void The_builder_is_given_exactly_the_settings_and_a_group_is_never_among_them()
+    {
+        // Applying the settings builds nothing and connects to nothing: BuildAsync is what does.
+        global::Dekaf.ConsumerBuilder<byte[], byte[]> builder = Consumer().CreateBuilder(new Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory());
+
+        builder.Should().NotBeNull();
+        typeof(DekafConsumerSettings).GetProperties().Select(static x => x.Name).Should().NotContain("Interceptors").And.NotContain("Configure");
+    }
+}

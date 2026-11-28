@@ -28,6 +28,7 @@
     <Project Path="src/DataStudio.Postgres/DataStudio.Postgres.csproj" />
     <Project Path="src/DataStudio.Kafka.Core/DataStudio.Kafka.Core.csproj" />
     <Project Path="src/DataStudio.Kafka.Confluent/DataStudio.Kafka.Confluent.csproj" />
+    <Project Path="src/DataStudio.Kafka.Dekaf/DataStudio.Kafka.Dekaf.csproj" />
     <Project Path="src/DataStudio.Kafka/DataStudio.Kafka.csproj" />
     <Project Path="src/DataStudio.Kafka.Wolverine/DataStudio.Kafka.Wolverine.csproj" />
   </Folder>

@@ -390,6 +390,11 @@ src/DataStudio.Kafka.Confluent/                   The engine's Confluent.Kafka d
                                          (KafkaConfluentFenceTests)
 src/DataStudio.Kafka.Confluent/Wire/              The one implementation over Confluent.Kafka: the overrides (D37), the role filter for host
                                          configuration, the error table, the admin pool, the wire and the scan reader
+src/DataStudio.Kafka.Dekaf/                       The engine's Dekaf driver (D36), the second one: UseDekaf, the wire, the admin facade and pool, the scan
+                                         reader and the settings reader. References DataStudio.Kafka.Core and Dekaf with its codecs only
+                                         (KafkaDekafFenceTests). Not packed until Dekaf can turn off client telemetry (D37)
+src/DataStudio.Kafka.Dekaf/Wire/                  The one implementation over Dekaf: the settings the builders are given (D37), the error table, the read-only
+                                         admin facade, the admin pool, the wire and the scan reader
 src/DataStudio.Kafka.Core/Drivers/                The internal driver seam: IKafkaDriver, the settings reader's interface and the sentences about drivers
 src/DataStudio.Kafka/                             The Kafka module's Razor Class Library (D34, D35): AddKafka(), its options, capabilities
                                          and resource; no Marten (hard rule 16), no static web assets

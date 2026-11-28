@@ -1,0 +1,43 @@
+using System.Runtime.CompilerServices;
+
+using DataStudio.Kafka.Dekaf;
+
+namespace DataStudio.Kafka;
+
+/// <summary>
+/// The Dekaf driver of the Kafka engine (AGENTS.md D36): the call a host that reads Kafka with Dekaf makes. A host chooses one driver, and a second, different one is refused.
+/// The clusters come from <c>AddCluster(key, KafkaConnection)</c>, from a cluster source (<c>UseWolverineKafka()</c>) or from the host's own code; this driver reads the neutral
+/// connection only, so there is no Dekaf-typed <c>AddCluster</c> yet.
+/// </summary>
+/// <remarks>
+/// Dekaf reads Kafka 4.0 or later: the description of a topic uses an API that came with it. This driver is built and tested here but not published until a Dekaf release can turn off
+/// the client telemetry it starts in every client (thomhurst/Dekaf#4210, D37).
+/// </remarks>
+public static class KafkaDekafExtensions
+{
+    /// <summary>
+    /// Reads Kafka with Dekaf. Needed once; called again, it changes nothing but the options it is given.
+    /// </summary>
+    /// <param name="options">The Kafka module's options: <c>services.AddKafka(k =&gt; k.UseDekaf())</c>.</param>
+    /// <param name="configure">The driver's options.</param>
+    /// <returns>These options.</returns>
+    /// <exception cref="InvalidOperationException">Another driver was chosen, or DataStudio.Kafka.Core is not the build this DataStudio.Kafka.Dekaf was built with.</exception>
+    public static KafkaEngineOptions UseDekaf(this KafkaEngineOptions options, Action<KafkaDekafOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        // Names only KafkaEngineOptions, which is public: everything of DataStudio.Kafka.Core's internals is behind the guard (KafkaDekafVersionGuardTests).
+        KafkaDekafVersionGuard.Ensure();
+
+        return Choose(options, configure);
+    }
+
+    /// <summary>The body below names the engine's internals, so it runs only after the version guard has passed.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static KafkaEngineOptions Choose(KafkaEngineOptions options, Action<KafkaDekafOptions>? configure)
+    {
+        DekafDriver driver = (DekafDriver)options.UseDriver(new DekafDriver());
+        configure?.Invoke(driver.Options);
+        return options;
+    }
+}

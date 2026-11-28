@@ -99,7 +99,7 @@ definition's raw dictionaries. "No match" is always drawn beside its count and e
 
 ## D36
 
-**DataStudio.Kafka.Core is the Kafka engine and references no Kafka client; DataStudio.Kafka.Confluent is its Confluent.Kafka driver, behind a wire seam that exists for the fake.**
+**DataStudio.Kafka.Core is the Kafka engine and references no Kafka client; a driver package (DataStudio.Kafka.Confluent over Confluent.Kafka, DataStudio.Kafka.Dekaf over Dekaf) brings its client, behind a wire seam that exists for the fake.**
 
 `DataStudio.Kafka.Core` holds everything the Kafka module knows about Kafka: the catalog of clusters and topics, the topic overview, window
 resolution, the scan engine, the search predicates, the decoders, the governor and redaction. It has no ASP.NET Core
@@ -109,10 +109,11 @@ librdkafka, Wolverine or `DataStudio.Kafka*` package or project), and is packed 
 the module's `KafkaOptions`), `KafkaClusterBuilder`, `KafkaTopicBuilder`, `KafkaKeyFormat`, `KafkaScanLimits`, and the decoder
 extension point (`IKafkaRecordDecoder`, `KafkaDecodeContext`, `KafkaDecodeResult`, `KafkaHeader`, `KafkaDecoders`). Later
 milestones add `KafkaRedactionBuilder` (M2, M3), `KafkaPartitioner` (M3) and the correlation and index seams (M4, M5),
-each a reviewed baseline change. Everything else is internal, with `InternalsVisibleTo` for `DataStudio.Kafka`, `DataStudio.Kafka.Confluent`, `DataStudio.Kafka.Wolverine` and the test
+each a reviewed baseline change; 3.1 adds the client-neutral cluster, `KafkaConnection` and `KafkaSaslMechanism` with `KafkaEngineOptions.AddCluster(key, KafkaConnection)`, which selects no driver and which every driver reads
+(servers, client id, TLS, PLAIN or SCRAM; a copy is taken when the cluster is added, and `ToString()` never shows the password). Everything else is internal, with `InternalsVisibleTo` for `DataStudio.Kafka`, `DataStudio.Kafka.Confluent`, `DataStudio.Kafka.Dekaf`, `DataStudio.Kafka.Wolverine` and the test
 projects.
 
-**One driver per application, and one client in 3.0.** The engine reads Kafka through the internal `IKafkaDriver` (`DataStudio.Kafka.Core/Drivers`): its name for messages, `CreateWireFactory(IServiceProvider)` and
+**One driver per application, and two clients in 3.1.** The engine reads Kafka through the internal `IKafkaDriver` (`DataStudio.Kafka.Core/Drivers`): its name for messages, `CreateWireFactory(IServiceProvider)` and
 `CreateSettingsReader(IServiceProvider)`, which build the wire factory and the Settings page's reader from the engine's options on first use (a factory a test registered first wins: `TryAdd`), `ValidateOptions` (the driver's
 own options, once per validation) and `Validate` (a cluster's connection: a driver refuses another driver's native form). The Confluent driver makes the admin pool, the offsets-reader pool and the client
 handlers itself, as one disposable object (`ConfluentWireFactory`) that the container owns, so no Confluent service is registered by the engine. `KafkaEngineOptions` holds at most one driver: choosing a second, different one
@@ -126,9 +127,17 @@ also chooses the driver) and `KafkaClusterBuilder.OAuthBearerTokenRefresh`; `Gro
 (`KafkaConfluentVersionGuard`, with its IL test), and references `DataStudio.Kafka.Core` and Confluent.Kafka only (`KafkaConfluentFenceTests`). The wire, the scan reader, the offsets reader, the admin pool, the client events, the property scopes, the settings catalogue and the librdkafka half
 of the settings reader live there; their log events, ids, levels, templates and categories are unchanged and are written through the engine's `KafkaEngineLog`.
 
-**One client.** Confluent.Kafka is the only Kafka client (plan K2): floor 2.14.0 (the version WolverineFx.Kafka 6.61 pinned; a Wolverine 7 host has
+**Two clients, one driver each** (plan K2 superseded, 2026-11-28 step 3). *Confluent.Kafka*: floor 2.14.0 (the version WolverineFx.Kafka 6.61 pinned; a Wolverine 7 host has
 no Confluent.Kafka of its own, because Dekaf is its client, and takes librdkafka only through the Confluent driver, which it adds itself with `UseConfluent()`),
-latest tested 2.16.0. It brings librdkafka's native binaries (`librdkafka.redist`) at its own version. A Dekaf driver is a second package behind the same seam (plan 2026-11-28, step 3).
+latest tested 2.16.0. It brings librdkafka's native binaries (`librdkafka.redist`) at its own version, reads Kafka 3.x and 4.x, and is the driver that takes the host's own `ClientConfig`. *Dekaf*: `DataStudio.Kafka.Dekaf`,
+floor 1.25.0 (Wolverine 7's own pin, so a Wolverine host is never raised), with `Dekaf.Compression.Lz4`, `.Zstd` and `.Snappy`; it is managed code (no librdkafka, so none of the faults above exists: a fault is an exception, never a dead process, and the
+lag read needs no dependent client and no timeout-retire), **reads Kafka 4.0 or later only** (a topic is described with `DescribeTopicPartitions`, which came with it), and reads the neutral connection only (`UseDekaf()`; no Dekaf-typed `AddCluster`, and an
+authentication hook for certificates, GSSAPI, OAuth or MSK IAM is the next packet's). It is built and tested here and **not packed or published** until a Dekaf release can turn off the client telemetry it starts in every client (D37, thomhurst/Dekaf#4210; `KafkaDekafNotPackedTests`), and
+`UseWolverineKafka()` chooses no driver. Its admin calls go through one facade (`DekafAdminReads`) with only the reads the wire makes, because Dekaf's `IAdminClient` carries `CreateTopicsAsync`, `DeleteTopicsAsync` and `AlterConsumerGroupOffsetsAsync` on the same interface
+(`ForbiddenDekafCallsTests` reads the IL of the whole assembly for any such call, and for `DescribeTopicsAsync`, which sends a single-topic metadata request that **creates the topic** under Dekaf's defaults). It is built with `MetadataOptions.AllowAutoTopicCreation = false`, runs every call under the engine's `RequestTimeout`
+as a linked deadline (`AdminClientOptions.RequestTimeoutMs` does not shorten a connection that never opens; a TLS mismatch cannot be told from an unreachable host, so a deadline is `Unavailable` and says so), checks a `ListOffsets` or group-offsets request against the principal's cached metadata first (Dekaf answers an unknown topic or partition with a whole-call
+`LeaderNotAvailable` after about 700 ms), and maps every exception once, by `ErrorCode` first and by type second (`DekafErrors.Map`). Gzip is built in; LZ4, Zstd and Snappy are registered explicitly and idempotently when the factory is made, because the packages' module initializers are not something to rely on, and a codec the process lacks is a fatal failure of the scan.
+`DataStudio.Kafka.Dekaf` references `DataStudio.Kafka.Core` and Dekaf with its codecs only (`KafkaDekafFenceTests`) and checks its engine's build at startup (`KafkaDekafVersionGuard`).
 
 **The lag read has a consumer group.** The lag read uses a per-cluster consumer that is never subscribed, through a dependent admin
 client, because an admin handle has no consumer group and librdkafka 2.16.0 and earlier crash (#5040) on `NOT_COORDINATOR` in

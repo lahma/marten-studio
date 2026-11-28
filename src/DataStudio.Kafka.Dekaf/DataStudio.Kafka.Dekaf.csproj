@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- DataStudio.Kafka.Dekaf (AGENTS.md D36): the Dekaf driver of the Kafka engine, the second client beside DataStudio.Kafka.Confluent. It holds the wire over Dekaf, its
+       admin facade, the scan reader and the host-facing UseDekaf. It references DataStudio.Kafka.Core and Dekaf (with its three codec packages) only: no shell, no Kafka
+       module, no Confluent, no Wolverine, no database package, no ASP.NET Core (KafkaDekafFenceTests). -->
+  <PropertyGroup>
+    <AssemblyName>DataStudio.Kafka.Dekaf</AssemblyName>
+    <RootNamespace>DataStudio.Kafka</RootNamespace>
+    <PackageId>DataStudio.Kafka.Dekaf</PackageId>
+    <Title>Data Studio Kafka driver for Dekaf</Title>
+    <!--
+      NOT PACKED, NOT PUBLISHED (owner decision 2026-11-28, D37): Dekaf 1.25 starts a KIP-714 client telemetry manager in every client it builds and has no switch to turn
+      it off (thomhurst/Dekaf#4210), and D37 says the engine's clients push no metrics. The driver is built and tested in this repository; it ships once a Dekaf release has
+      the switch and this driver turns it off. KafkaDekafNotPackedTests fails if this is made packable while the driver builds a client without that switch. Pack still packs
+      the other eight packages (Build.Publish.cs names its projects), so nothing else here is for a pack: the project keeps no PackageReadmeFile or package validation.
+    -->
+    <IsPackable>false</IsPackable>
+    <PackageTags>kafka;blazor;studio;admin;dekaf</PackageTags>
+    <Product>Data Studio</Product>
+    <Description>The Dekaf driver of the Data Studio Kafka engine: the wire over Dekaf behind the engine's internal seam, and the UseDekaf call a host that reads Kafka with Dekaf makes. Apache Kafka is a trademark of the Apache Software Foundation. Data Studio is not affiliated with or endorsed by the Apache Software Foundation.</Description>
+    <!-- Selects the conditional Microsoft.Extensions.* rows in Directory.Packages.props, as DataStudio.Kafka.Core does: Dekaf 1.25's net10.0 asset asks for 10.0.14. -->
+    <DataStudioKafkaCorePinsExtensions>true</DataStudioKafkaCorePinsExtensions>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <!-- No FrameworkReference: the driver has no ASP.NET Core (KafkaDekafFenceTests). -->
+
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio.Kafka.Core/DataStudio.Kafka.Core.csproj" />
+    <PackageReference Include="Dekaf" />
+    <!-- The studio must read whatever a producer wrote: gzip is built in, LZ4, Zstd and Snappy are these packages, registered explicitly by the driver's factory. -->
+    <PackageReference Include="Dekaf.Compression.Lz4" />
+    <PackageReference Include="Dekaf.Compression.Zstd" />
+    <PackageReference Include="Dekaf.Compression.Snappy" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DataStudio.Kafka.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Kafka.Integration.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -133,7 +133,7 @@ public class CurrentCultureTextAnalyzerTests
         string[] projects = [.. Directory.EnumerateFiles(source, "*.csproj", SearchOption.AllDirectories)
             .Where(static x => !SourceScanner.Relative(x).Split('/').Any(static segment => segment is "bin" or "obj"))];
 
-        projects.Should().HaveCount(8, "the eight packages");
+        projects.Should().HaveCount(9, "the eight packages and the Dekaf driver, which is built and tested but not packed (D37)");
 
         foreach (string project in projects)
         {

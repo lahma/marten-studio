@@ -37,6 +37,8 @@
     <InternalsVisibleTo Include="DataStudio.Kafka" />
     <!-- D36: the Confluent.Kafka driver implements the engine's internal driver and wire seams. It checks its own build against this one's before it uses any of it. -->
     <InternalsVisibleTo Include="DataStudio.Kafka.Confluent" />
+    <!-- D36: the Dekaf driver, the second one, with the same version guard. -->
+    <InternalsVisibleTo Include="DataStudio.Kafka.Dekaf" />
     <InternalsVisibleTo Include="DataStudio.Kafka.Tests" />
     <InternalsVisibleTo Include="DataStudio.Kafka.Integration.Tests" />
     <!-- D43: the one cluster source, and its fast suite. DataStudio.Kafka.Wolverine checks its own build against this one's before it uses any of it. -->

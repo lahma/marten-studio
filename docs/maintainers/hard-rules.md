@@ -250,6 +250,9 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
       three database projects reference no Kafka client). **`DataStudio.Kafka.Confluent` references `DataStudio.Kafka.Core` and
       `Confluent.Kafka` only**: no shell, no module, no Wolverine, no database package and no ASP.NET Core (`KafkaConfluentFenceTests`);
       it is packed with an exact dependency on its own `DataStudio.Kafka.Core` and checks it at startup (`KafkaConfluentVersionGuard`).
+      **`DataStudio.Kafka.Dekaf` references `DataStudio.Kafka.Core`, `Dekaf` and its three codec packages (`Dekaf.Compression.*`) and what they bring only**: no shell, no
+      module, no Confluent, no Wolverine, no database package and no ASP.NET Core (`KafkaDekafFenceTests`), and checks its engine's build at startup (`KafkaDekafVersionGuard`); none of the module, the engine, the
+      Confluent driver or the adapter references a `Dekaf*` package of its own (Wolverine's Dekaf arrives through `WolverineFx.Kafka` and is Wolverine's).
       **`DataStudio.Kafka.Wolverine` references `DataStudio.Kafka.Core` and
       `WolverineFx.Kafka` only**: no shell, no module, no Marten, Weasel or Npgsql (`KafkaWolverineFenceTests`), and
       `DataStudio.Kafka.Tests` does not reference it.

@@ -17,22 +17,6 @@ internal abstract class KafkaClusterConnection
     public abstract bool NamesBootstrapServers { get; }
 }
 
-/// <summary>The SASL mechanisms a neutral connection can carry: the ones that need nothing but a user name and a password.</summary>
-internal enum KafkaSaslMechanism
-{
-    /// <summary>No SASL.</summary>
-    None,
-
-    /// <summary>PLAIN.</summary>
-    Plain,
-
-    /// <summary>SCRAM-SHA-256.</summary>
-    ScramSha256,
-
-    /// <summary>SCRAM-SHA-512.</summary>
-    ScramSha512,
-}
-
 /// <summary>One side of a neutral connection: what a client needs to reach a cluster, in no client's words.</summary>
 /// <param name="BootstrapServers">The bootstrap servers, comma separated.</param>
 /// <param name="ClientId">The client id the host's own client uses, or <see langword="null" />: the driver derives the engine's own from it.</param>
