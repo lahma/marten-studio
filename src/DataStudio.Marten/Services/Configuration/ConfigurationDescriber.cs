@@ -80,7 +80,7 @@ internal static class ConfigurationDescriber
             new("N-gram search with unaccent", YesNo(advanced.UseNGramSearchWithUnaccent), "StoreOptions.Advanced.UseNGramSearchWithUnaccent"),
             new("Identifier length limit", Number(options.NameDataLength), "StoreOptions.NameDataLength"),
             new("Update batch size", Number(options.UpdateBatchSize), "StoreOptions.UpdateBatchSize"),
-            new("PostgreSQL version", postgresVersion ?? "cannot report", "IDocumentStore.Diagnostics.GetPostgresVersion()"),
+            new("PostgreSQL version", postgresVersion ?? "cannot report", "IDocumentStore.Diagnostics.GetPostgresVersionAsync()"),
         ];
 
         return new StoreConfiguration(storeKey, displayName, values, databases, databaseNotice)
@@ -118,7 +118,6 @@ internal static class ConfigurationDescriber
                 Note = "The Command Timeout of the connection string Marten connects with. \"Not named\" means the string has none; Npgsql's own default of 30 s does not count as named.",
                 NoteLinksToConnection = true,
             },
-            new("Sticky connection lifetimes", YesNo(connection.StickyConnections), "StoreOptions.UseStickyConnectionLifetimes"),
             new("Npgsql logging disabled", YesNo(connection.NpgsqlLoggingDisabled), "StoreOptions.DisableNpgsqlLogging (data sources Marten builds)")
             {
                 Note = "Applies only to a data source Marten builds from a connection string. A data source the application hands to Marten (UseNpgsqlDataSource()) logs as the application's own builder set it.",

@@ -23,7 +23,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// </remarks>
 public class MartenVersionTests
 {
-    private static readonly Regex ExactVersion = new(@"^\d+\.\d+\.\d+$", RegexOptions.CultureInvariant);
+    private static readonly Regex ExactVersion = new(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$", RegexOptions.CultureInvariant);
 
     private static readonly Lazy<XDocument> PackagesProps =
         new(() => XDocument.Load(RepositoryRoot.Combine("Directory.Packages.props")));
@@ -38,7 +38,8 @@ public class MartenVersionTests
         Floor.Should().MatchRegex(ExactVersion.ToString());
         Latest.Should().MatchRegex(ExactVersion.ToString());
 
-        Version.Parse(Latest).Should().BeGreaterThanOrEqualTo(Version.Parse(Floor),
+        // Both may be a prerelease (10.0.0-rc.3): compare the release part, as the build's ExactVersion allows the label.
+        Version.Parse(Latest.Split('-')[0]).Should().BeGreaterThanOrEqualTo(Version.Parse(Floor.Split('-')[0]),
             "the latest-tested leg exists to test something newer than the floor, never older");
     }
 
@@ -49,9 +50,9 @@ public class MartenVersionTests
             .Where(x => x.Name.LocalName == "PackageVersion" && (string?) x.Attribute("Include") == "Marten")
             .Should().ContainSingle().Subject;
 
-        ((string?) marten.Attribute("Version")).Should().Be("[$(DataStudioMartenVersion), 10.0.0)",
+        ((string?) marten.Attribute("Version")).Should().Be("[$(DataStudioMartenVersion), 11.0.0)",
             "the version must come from the property the build and `-p:` set, or the latest-tested leg tests the floor twice, " +
-            "and the range must end at Marten 10, which this build cannot run on (#103)");
+            "and the range must end at Marten 11, which this build cannot run on (#103)");
 
         var defaulted = PackagesProps.Value.Descendants()
             .Where(x => x.Name.LocalName == "DataStudioMartenVersion")

@@ -433,16 +433,30 @@ public class LinqEventMembersTests
             .ContainSingle().Which.UtcDateTime.Should().Be(new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc));
     }
 
-    [DynamicLinqFact]
-    public void Marten_refuses_an_expression_it_cannot_translate_and_the_refusal_is_Martens_first_line()
+    /// <summary>
+    /// What a Marten refusal is shown as. At Marten 10 a predicate the screen lets through is always translated - <c>Length</c>, concatenation and
+    /// the comparisons of two members all are now (migration guide, "LINQ string Length and string methods ... translate") - so a real refusal cannot be
+    /// provoked from the event predicate; the failure handling is held through its seam, with the exception types Marten throws.
+    /// </summary>
+    [Fact]
+    public void Marten_refusing_a_shape_is_shown_as_Martens_first_line()
     {
-        using DocumentStore store = LinqEventTestSupport.Store();
-
-        ComposedLinqQuery composed = LinqEventTestSupport.Compose(store, tenant: null, "EventTypeName.Length > 3");
+        ComposedLinqQuery composed = LinqQueryComposer.TranslationFailure(
+            new JasperFx.BadLinqExpressionException("Unsupported expression: x.Length\nsecond line"));
 
         composed.Refusal.Should().NotBeNull();
         composed.Refusal!.Stage.Should().Be(LinqStage.Translate);
-        composed.Refusal.Message.Should().StartWith("Marten cannot translate this query: ");
+        composed.Refusal.Message.Should().Be("Marten cannot translate this query: Unsupported expression: x.Length");
         composed.Command.Should().BeNull();
+
+        LinqQueryComposer.TranslationFailure(new NotSupportedException("no")).Refusal!.Message.Should().Be("Marten cannot translate this query: no");
+    }
+
+    [Fact]
+    public void Any_other_exception_is_a_type_name_and_never_its_message()
+    {
+        ComposedLinqQuery composed = LinqQueryComposer.TranslationFailure(new InvalidOperationException("secret detail"));
+
+        composed.Refusal!.Message.Should().Contain("InvalidOperationException").And.NotContain("secret detail");
     }
 }

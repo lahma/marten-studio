@@ -9,12 +9,12 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 namespace DataStudio.Marten.Tests.Services;
 
 /// <summary>
-/// <c>AddMarten</c> and <c>AddMartenDiagnostics</c> refuse Marten 10 and later with one sentence that names the way out (#103). The refusal is driven through
-/// the guard's seam, because this test host runs the one Marten the build restored, which is 9.
+/// <c>AddMarten</c> and <c>AddMartenDiagnostics</c> refuse any Marten but 10 with one sentence that names the way out (#103). The refusal is driven through
+/// the guard's seam, because this test host runs the one Marten the build restored, which is 10.
 /// </summary>
 public class MartenVersionGuardTests
 {
-    private const string Own = "2.0.2";
+    private const string Own = "3.0.0";
 
     private static readonly Dictionary<short, OpCode> ByValue = typeof(OpCodes)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
@@ -29,18 +29,17 @@ public class MartenVersionGuardTests
     [Fact]
     public void The_Marten_this_build_restored_passes_and_so_do_both_registrations()
     {
-        typeof(global::Marten.IDocumentStore).Assembly.GetName().Version!.Major.Should().BeLessThan(MartenVersionGuard.FirstUnsupportedMajor);
+        typeof(global::Marten.IDocumentStore).Assembly.GetName().Version!.Major.Should().Be(MartenVersionGuard.SupportedMajor);
 
         FluentActions.Invoking(MartenVersionGuard.Ensure).Should().NotThrow();
         FluentActions.Invoking(() => new ServiceCollection().AddDataStudio().AddMarten()).Should().NotThrow();
     }
 
     [Theory]
-    [InlineData("9.57.0.0")]
-    [InlineData("9.99.9.0")]
-    [InlineData("9.0.0.0")]
-    [InlineData("8.0.0.0")]
-    public void Marten_9_and_below_pass(string loaded)
+    [InlineData("10.0.0.0")]
+    [InlineData("10.4.2.0")]
+    [InlineData("10.99.99.0")]
+    public void Marten_10_passes(string loaded)
     {
         FluentActions.Invoking(() => MartenVersionGuard.Ensure(Version.Parse(loaded), Own)).Should().NotThrow();
     }
@@ -52,14 +51,24 @@ public class MartenVersionGuardTests
     }
 
     [Theory]
-    [InlineData("10.0.0.0", "10.0.0")]
-    [InlineData("10.4.2.0", "10.4.2")]
-    [InlineData("11.0.0.0", "11.0.0")]
-    public void Marten_10_and_later_are_refused_with_the_sentence(string loaded, string shown)
+    [InlineData("9.57.0.0", "9.57.0")]
+    [InlineData("9.0.0.0", "9.0.0")]
+    [InlineData("8.0.0.0", "8.0.0")]
+    public void Marten_9_and_below_are_refused_with_the_sentence_that_names_Data_Studio_2(string loaded, string shown)
     {
         FluentActions.Invoking(() => MartenVersionGuard.Ensure(Version.Parse(loaded), Own))
             .Should().Throw<InvalidOperationException>()
-            .WithMessage($"Data Studio {Own} supports Marten 9, and this application uses Marten {shown}. Marten 10 and later need Data Studio 3.0 or later.");
+            .WithMessage($"Data Studio {Own} supports Marten 10, and this application uses Marten {shown}. Marten 9 needs Data Studio 2.");
+    }
+
+    [Theory]
+    [InlineData("11.0.0.0", "11.0.0")]
+    [InlineData("12.3.1.0", "12.3.1")]
+    public void Marten_11_and_later_are_refused_with_the_sentence(string loaded, string shown)
+    {
+        FluentActions.Invoking(() => MartenVersionGuard.Ensure(Version.Parse(loaded), Own))
+            .Should().Throw<InvalidOperationException>()
+            .WithMessage($"Data Studio {Own} supports Marten 10, and this application uses Marten {shown}. Marten 11 and later need a later Data Studio.");
     }
 
     [Fact]
@@ -68,13 +77,13 @@ public class MartenVersionGuardTests
         string own = PostgresVersionGuard.ReleaseVersion(typeof(MartenVersionGuard).Assembly);
 
         own.Should().NotContain("+").And.NotBe("?");
-        MartenVersionGuard.Refusal(new Version(10, 0, 0, 0), own).Should().StartWith($"Data Studio {own} supports Marten 9");
+        MartenVersionGuard.Refusal(new Version(9, 57, 0, 0), own).Should().StartWith($"Data Studio {own} supports Marten 10");
     }
 
     /// <summary>
     /// Both public registrations - <c>AddMarten</c> and <c>AddMartenDiagnostics</c> - call <c>MartenVersionGuard.Ensure()</c> immediately after
     /// <c>PostgresVersionGuard.Ensure()</c> and before anything else is done, read from their IL. The seam tests above prove what the guard says; only this proves a host
-    /// on Marten 10 is ever told, because a registration that stopped calling it would break nothing in a test host that runs Marten 9 (#103).
+    /// on another Marten major is ever told, because a registration that stopped calling it would break nothing in a test host that runs Marten 10 (#103).
     /// </summary>
     [Theory]
     [InlineData(nameof(MartenDataStudioBuilderExtensions.AddMarten))]

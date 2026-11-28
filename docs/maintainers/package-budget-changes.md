@@ -825,3 +825,29 @@ restore warn (NU1608); a host that ignores the warning is stopped at startup by 
 `AddMartenDiagnostics()`) and `ConfluentClientGuard` (`AddKafka()`), and a Wolverine 7 beside the adapter lists no cluster and says why in one
 note. Exit: 3.0 moves the Marten and WolverineFx.Kafka bounds with its own floors; the Confluent.Kafka bound stays until a driver for
 Confluent.Kafka 4 exists.
+
+**2026-11-28 - floors to Marten 10.0.0-rc.3 and WolverineFx.Kafka 7.0.0-rc.1, and the Kafka projects' `Microsoft.Extensions.*` to 10.0.14 (3.0, issue 103); no package added.**
+Data Studio 3.0 is the line for Marten 10, Wolverine 7 and so Npgsql 11, and for nothing older: one build of the Marten module or of the Wolverine adapter
+cannot run on two majors (the 2026-11-28 entry above). What moved in `Directory.Packages.props`:
+
+- **`Marten`: `[10.0.0-rc.3, 11.0.0)`** (`DataStudioMartenFloor` and `DataStudioMartenLatest` both `10.0.0-rc.3`; it was `[9.57.0, 10.0.0)`). A prerelease may depend on a
+  prerelease, so 3.0's previews can ship on the release candidate; the floor moves to `10.0.0` once Marten 10 is stable, in the pull request that lands 3.0.0.
+  Marten 10.0.0-rc.3 brings JasperFx and JasperFx.Events 3.16.0, Weasel.Core, Weasel.Postgresql and Weasel.Storage 10.0.0 and **Npgsql 11.0.0**
+  (`Weasel.Postgresql` 10's net10.0 group), measured in `project.assets.json` of `src/DataStudio.Marten`. The Postgres module's Npgsql floor stays 9.0.4
+  (`NpgsqlVersionTests` still holds: a Marten 10 host resolves Npgsql 11, which is not below it) and `DataStudioNpgsqlLatest` stays 11.0.0.
+  `MartenVersionGuard` now refuses any Marten but 10 ("Data Studio {own} supports Marten 10, and this application uses Marten {found}. Marten 9 needs Data Studio 2.").
+- **`WolverineFx.Kafka`: `[7.0.0-rc.1, 8.0.0)`** and **`WolverineFx.RuntimeCompilation` `7.0.0-rc.1`** (the Kafka sample only), from `[6.61.0, 7.0.0)` and 6.61.0.
+  WolverineFx.Kafka 7.0.0-rc.1 references Dekaf 1.25.0 and its schema-registry packages and no Confluent package, and WolverineFx 7.0.0-rc.1 needs JasperFx 3.16.0, so
+  the adapter and the Marten module share one JasperFx. `Confluent.Kafka` is unchanged (`[2.14.0, 3.0.0)`): the engine keeps it in this release (the driver split is its own packet).
+  A Wolverine 7 host therefore has librdkafka only through the Kafka module, and its listeners need Kafka 4.0 or later (Dekaf's group consumers speak only KIP-848).
+- **The Kafka projects' `Microsoft.Extensions.*` rows (`DataStudioKafkaCorePinsExtensions`) leave the Postgres engine's group**, so the engine's floors do not move. Dekaf
+  1.25's net10.0 asset asks for `Microsoft.Extensions.Logging.Abstractions` and `Microsoft.Extensions.Options` 10.0.14, and a central row at 10.0.0 fails restore with NU1109
+  (measured on 2026-11-28). They take `DataStudioKafkaExtensionsVersion` (10.0.14). Measured after the change, what `src/DataStudio.Kafka.Core` resolves:
+  `DependencyInjection.Abstractions`, `Logging.Abstractions`, `Options` and `Primitives` 10.0.14; `src/DataStudio.Kafka.Wolverine` the same three, `Hosting` 10.0.0 (its own row,
+  `DataStudioExtensionsFloor`, WolverineFx's minimum) and Dekaf 1.25.0, `System.IO.Hashing` 10.0.14, JasperFx 3.16.0. `DependencyInjection.Abstractions` is raised with the two
+  because `Options` 10.0.14 asks for it. The latest-Npgsql pass (`DataStudioExtensionsVersion` 11.0.0) never builds these projects.
+
+What each does to a host: a Marten 9 host stays on Data Studio 2.x; a Marten 10 host takes Npgsql 11, which the Postgres module is tested on since 2.0.2; a Wolverine 7 host
+loads librdkafka beside Dekaf through the Kafka module until the Dekaf driver. `Pack` packs at the floors and asserts the new ranges in the nuspecs. Exit: the 3.0.0 pull request
+moves the two release-candidate floors to their stable versions; the next Wolverine 7 release is read for a partitioner member on `KafkaProducerOptions` (it is not there at
+`rc.1`) and for `WolverineOptions.V6DefaultsRestored` becoming public, which would let the partitioner claim follow the host's choice.

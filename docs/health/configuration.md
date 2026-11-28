@@ -230,17 +230,13 @@ so a value set for the store's role or database counts):
   and shorter than three times the minute the lock connection sits idle between its monitor's statements - or above zero
   at all with the monitor off.
 
-**The leader's idle stretch is measured, not assumed** (`HotColdLeaderSessionLiveTests`, `DaemonTimeoutsLiveTests`, at
-Marten 9.39.0, 9.45.0 and the latest tested). With a transaction-scoped lock and its monitor on, from Weasel 9.34 (Marten
-9.39.1), whose Patched DistributedLock.Postgres 1.3.3 the check reads off the assembly Weasel.Postgresql binds to, by its package
-version (both packages' assembly version is 1.0.0.0), DistributedLock's keepalive runs in the leadership transaction about once a minute (61 s), the session idle in
-between; with the upstream DistributedLock.Postgres 1.3.0 (Weasel 9.33, Marten 9.39.0) - and wherever the connection string
-sets Npgsql's `Keepalive` or `Multiplexing` -
-the monitor's `pg_sleep` keeps the session active once its first leadership poll has passed, so it is idle only about
-`LeadershipPollingTime` plus a second after taking the lead. Three times the stretch is C04's margin for a keepalive a
-loaded host runs late. A server `statement_timeout` shorter than that sleep's minute does not end it, and there is no
-variant for it: DistributedLock runs `SET LOCAL statement_timeout = 0` in the leadership transaction before it sleeps, so the
-leader kept its lock under a 10 s `statement_timeout` (measured at Marten 9.39).
+**The leader's idle stretch is measured, not assumed** (`HotColdLeaderSessionLiveTests`, `DaemonTimeoutsLiveTests`). With a
+transaction-scoped lock and its monitor on, Weasel 10 (Marten 10) holds the lock itself - weasel#908 replaced DistributedLock.Postgres,
+which stopped working on Npgsql 11 - and its monitor waits on the connection and sends `SELECT 1` after a minute of silence, so the
+leader sits idle in its leadership transaction about a minute (61 s) at a time, whatever the connection string says. (Up to Marten 9.57
+the lock was DistributedLock's, in two shapes - a `pg_sleep` monitor at Marten 9.39.0 and a keepalive after it - and Data Studio 2
+reads those.) Three times the stretch is C04's margin for a keepalive a loaded host runs late. There is no `pg_sleep` for a
+server `statement_timeout` to end, so there is no variant for it.
 
 **C04, T14 and D01 advise `idle_in_transaction_session_timeout` as a backstop**, and each says the same: for a store whose
 HotCold daemon leads from a transaction, it must be longer than the leader's idle stretch, and `transaction_timeout` unset

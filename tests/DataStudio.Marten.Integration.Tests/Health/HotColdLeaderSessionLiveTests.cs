@@ -58,16 +58,16 @@ public class HotColdLeaderSessionLiveTests(PostgresFixture postgres)
 
             if (ConnectionDaemonLiveTests.LeaderKeepsItsTransactionWithAKeepalive)
             {
-                // Weasel 9.45: no monitor statement at all - the leader runs nothing long for C05 to judge, and what keeps its
-                // snapshot about a minute old is DistributedLock's keepalive, inside the leadership transaction. Measured here.
+                // Weasel 10 (Marten 10): no monitor statement at all - the leader runs nothing long for C05 to judge, and what keeps its
+                // snapshot about a minute old is Weasel's own keepalive, a SELECT 1 after a minute of silence, inside the leadership transaction. Measured here.
                 await LiveWait.UntilAsync(
                     async () => await LiveWait.ScalarAsync<bool>(
                         database,
-                        "select count(*) > 0 and bool_and(a.query like '%DistributedLock connection keepalive%' and a.xact_start < a.query_start)"
+                        "select count(*) > 0 and bool_and(a.query = 'SELECT 1' and a.xact_start < a.query_start)"
                         + " from " + ConnectionDaemonLiveTests.LeaderSessions,
                         ("ids", ids)),
                     TimeSpan.FromSeconds(120),
-                    "DistributedLock's keepalive to run inside every leadership transaction");
+                    "Weasel's keepalive (SELECT 1) to run inside every leadership transaction");
 
                 double keptAfter = await LiveWait.ScalarAsync<double>(
                     database,

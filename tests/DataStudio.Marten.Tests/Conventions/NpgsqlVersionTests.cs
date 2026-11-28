@@ -80,13 +80,30 @@ public class NpgsqlVersionTests
 
         foreach (string id in ids)
         {
+            // One row in the engine's conditional group, and from 3.0 (2026-11-28) one in the Kafka projects' own group beside it.
             XElement row = PackagesProps.Value.Descendants()
-                .Where(x => x.Name.LocalName == "PackageVersion" && (string?) x.Attribute("Include") == id)
-                .Should().ContainSingle($"Directory.Packages.props has one row for {id}").Subject;
+                .Where(x => x.Name.LocalName == "PackageVersion" && (string?) x.Attribute("Include") == id
+                    && ((string?) x.Parent!.Attribute("Condition"))!.Contains("DataStudioDiagnosticsPinsExtensions", StringComparison.Ordinal))
+                .Should().ContainSingle($"Directory.Packages.props has one row for {id} in the engine's group").Subject;
 
             ((string?) row.Attribute("Version")).Should().Be("$(DataStudioExtensionsVersion)",
                 $"{id} must follow the property, or the latest-Npgsql pass restores the floor and Npgsql 11's net10.0 asset beats the pin (and Pack, which reads the floor, would not know the row)");
         }
+
+        // The Kafka projects' rows are their own group, so the Postgres engine's floors never move for Dekaf's 10.0.14 (Package budget changes, 2026-11-28).
+        string[] kafkaIds = ["Microsoft.Extensions.DependencyInjection.Abstractions", "Microsoft.Extensions.Logging.Abstractions", "Microsoft.Extensions.Options", "Microsoft.Extensions.Hosting"];
+
+        foreach (string id in kafkaIds)
+        {
+            XElement row = PackagesProps.Value.Descendants()
+                .Where(x => x.Name.LocalName == "PackageVersion" && (string?) x.Attribute("Include") == id
+                    && ((string?) x.Parent!.Attribute("Condition"))!.Contains("DataStudioKafkaCorePinsExtensions", StringComparison.Ordinal))
+                .Should().ContainSingle($"Directory.Packages.props has one row for {id} in the Kafka projects' group").Subject;
+
+            ((string?) row.Attribute("Version")).Should().BeOneOf("$(DataStudioKafkaExtensionsVersion)", "$(DataStudioExtensionsFloor)");
+        }
+
+        SingleProperty("DataStudioKafkaExtensionsVersion").Should().Be("10.0.14", "Dekaf 1.25, which WolverineFx.Kafka 7 brings, asks for Logging.Abstractions and Options 10.0.14");
 
         SingleProperty("DataStudioExtensionsFloor").Should().Be("10.0.0");
     }

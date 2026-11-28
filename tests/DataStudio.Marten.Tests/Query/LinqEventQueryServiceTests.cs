@@ -214,17 +214,6 @@ public class LinqEventQueryServiceTests
         result.Refusal!.Message.Should().Contain("OFFSET").And.Contain("events you want come first");
     }
 
-    [DynamicLinqFact]
-    public async Task Marten_refusing_a_shape_is_shown_as_Martens_refusal()
-    {
-        await using Harness harness = Harness.Create(static options => options.Capabilities = MartenCapabilities.All());
-
-        LinqQueryResult result = await harness.Linq.RunAsync(NoTenant, Events("EventTypeName.Length > 3"), Token);
-
-        result.Refusal!.Stage.Should().Be(LinqStage.Translate);
-        result.Refusal.Message.Should().StartWith("Marten cannot translate this query");
-    }
-
     // ------------------------------------------------------------------------------------------------
     // An accepted query
     // ------------------------------------------------------------------------------------------------

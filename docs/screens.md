@@ -179,7 +179,7 @@ names, metadata columns, projections, the databases. Never a raw connection stri
 Connection lists a data source's settings one by one, with every password and every value the studio does not know
 withheld); a database is identified by server, port, name and schema. The studio changes nothing here. A Runtime card
 names the Marten, JasperFx, Weasel and Npgsql versions the host runs, the host's environment, and which of
-the features newer Marten releases add this host has. It also lists the command timeout, sticky connections, Npgsql
+the features newer Marten releases add this host has. It also lists the command timeout, Npgsql
 logging, connection tracing, the hi-lo settings, the multi-host session preferences and whether row-level security is
 configured (never its setting); [Database › Connection](connection.md) explains how each bears on the pool.
 

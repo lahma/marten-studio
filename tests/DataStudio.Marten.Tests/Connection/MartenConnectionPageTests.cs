@@ -48,7 +48,6 @@ public class MartenConnectionPageTests
         AngleSharp.Dom.IElement section = page.Find("#conn-marten");
         section.QuerySelector("h2")!.TextContent.Should().Be("How Marten uses this connection");
         section.TextContent.Should().Contain("Command timeout").And.Contain("77 s")
-            .And.Contain("Sticky connections").And.Contain("StoreOptions.UseStickyConnectionLifetimes, default off")
             .And.Contain("Async daemon").And.Contain("Marten's own");
 
         // The page's own CMDTIMEOUT card (server timeouts are set) carries Marten's sentence at its end.

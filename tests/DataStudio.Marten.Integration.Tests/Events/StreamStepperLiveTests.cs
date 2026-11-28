@@ -301,6 +301,12 @@ public sealed class StepperStoreFixture(PostgresFixture postgres) : IAsyncLifeti
             options.Events.AddEventType<StepperCredited>();
             options.Events.AddEventType<StepperJammed>();
 
+            // Marten 10 parks a failing identity by default (Projections.Errors.ApplyErrors is Park); Skip is the policy that records the dead letters this test reads.
+
+            options.Projections.Errors.SkipApplyErrors = true;
+
+            options.Projections.Errors.SkipSerializationErrors = true;
+
             options.Projections.Snapshot<StepperLedger>(SnapshotLifecycle.Async);
             options.Schema.For<StepperSlowLedger>();
         });

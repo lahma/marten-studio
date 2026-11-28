@@ -47,11 +47,11 @@ These are about safety, not about compatibility, and no release trades them away
 | | Supported | Tested |
 |---|---|---|
 | .NET | `net10.0` | .NET 10; on .NET 11.0 (GA, 11.0.0) the studio runs in a Release build of the host and in a Debug build with the 11 SDK. On .NET 11 the circuit starts only for a visitor the `FallbackPolicy` admits; an `AllowAnonymous()` mapping under a fail-closed policy is the usual case (dotnet/aspnetcore#69624, open): see [Hosting notes](setup.md#hosting-notes) |
-| Marten (the Marten module) | 9.x from 9.57.0 | 9.57.0 on every build |
-| Npgsql (the Postgres module, Diagnostics) | from 9.0.4 | 9.0.4 and 11.0.0 |
+| Marten (the Marten module) | 10.x from 10.0.0-rc.3 (Marten 9 needs Data Studio 2) | 10.0.0-rc.3 on every build |
+| Npgsql (the Postgres module, Diagnostics) | from 9.0.4 | 9.0.4 and 11.0.0 (a Marten 10 host runs 11.0.0) |
 | Confluent.Kafka (the Kafka module) | from 2.14.0 | 2.14.0 and 2.16.0; no version is free of librdkafka's fault with a consumer group read across a broker restart ([kafka.md](kafka.md#when-a-broker-goes-away)) |
 | Apache Kafka | 3.9 and 4.x | `apache/kafka` 3.9.2 and 4.4.0, the classic consumer protocol on both and Kafka 4's own on 4.4.0 |
-| WolverineFx.Kafka (`DataStudio.Kafka.Wolverine`) | from 6.61.0 | 6.61.0 |
+| WolverineFx.Kafka (`DataStudio.Kafka.Wolverine`) | 7.x from 7.0.0-rc.1 (Wolverine 6 needs Data Studio 2); a Wolverine 7 listener needs Kafka 4.0 or later | 7.0.0-rc.1 |
 | PostgreSQL | 15 to 19; 14 works, untested | every major from 15 to 19, 19 on its release candidate until its general availability |
 
 PostgreSQL 14 reaches its upstream end of life on 2026-11-12. It is out of the test matrix:
@@ -61,7 +61,7 @@ candidate, and the matrix moves to its general-availability image in a later pat
 
 [docs/postgres-versions.md](postgres-versions.md) says what each version adds.
 
-Any release may raise the Marten and Npgsql floors (they are Marten 9.57.0 and Npgsql 9.0.4 today): a host that is
+Any release may raise the Marten and Npgsql floors (they are Marten 10.0.0-rc.3 and Npgsql 9.0.4 today): a host that is
 on an older one upgrades it before it upgrades the studio.
 
 ## Security fixes

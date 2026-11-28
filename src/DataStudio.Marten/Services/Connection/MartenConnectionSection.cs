@@ -46,7 +46,6 @@ internal static class MartenConnectionSection
         [
             DataSource(origin),
             new("Command timeout", options.CommandTimeout.Value, options.CommandTimeout.Explanation),
-            Sticky(options, poolMax),
             MultiHost(options, origin),
             Daemon(daemon, poolMax),
             new(
@@ -201,20 +200,6 @@ internal static class MartenConnectionSection
                 state,
                 line + "The studio could not tell whether Marten built this database's data source, so it cannot say whether the option reaches it."),
         };
-    }
-
-    private static ConnectionObservedLine Sticky(MartenConnectionOptions options, int? poolMax)
-    {
-        string pool = poolMax is { } max ? "the pool of " + max.ToString(CultureInfo.InvariantCulture) : "the pool";
-
-        return new(
-            "Sticky connections",
-            options.StickyConnections ? "on" : "off",
-            "StoreOptions.UseStickyConnectionLifetimes, default off. "
-            + (options.StickyConnections
-                ? "On: a session keeps the connection from its first command until it is disposed, so every open session holds one connection of " + pool
-                  + ". A long-lived session, or a request that opens several, can use the pool up: check C01 watches its saturation. Off is the default and lets a few connections serve many sessions."
-                : "Off: a session borrows a connection for each command and gives it back at once, so a few connections of " + pool + " can serve many sessions. Turning it on holds one per open session."));
     }
 
     private static ConnectionObservedLine MultiHost(MartenConnectionOptions options, MartenDataSourceOrigin origin) => new(

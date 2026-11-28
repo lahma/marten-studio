@@ -325,9 +325,9 @@ internal static class LinqQueryComposer
     /// Marten refusing a shape it cannot translate - in Marten's own first line when it is Marten's own refusal, and
     /// as a type name otherwise.
     /// </summary>
-    private static ComposedLinqQuery TranslationFailure(Exception exception)
+    internal static ComposedLinqQuery TranslationFailure(Exception exception)
     {
-        if (exception is global::Marten.Exceptions.BadLinqExpressionException or NotSupportedException)
+        if (exception is global::JasperFx.BadLinqExpressionException or NotSupportedException)
         {
             string first = exception.Message.Split('\n', 2)[0].Trim();
 

@@ -110,7 +110,7 @@ public class StoreInfoServiceTest
     public async Task The_postgres_version_is_read_when_it_answers()
     {
         string? version = await StoreInfoService.ReadPostgresVersionAsync(
-            static () => new Version(17, 4),
+            static _ => Task.FromResult(new Version(17, 4)),
             TimeSpan.FromSeconds(30),
             Token);
 
@@ -118,7 +118,7 @@ public class StoreInfoServiceTest
     }
 
     /// <summary>
-    /// A <c>Task.Run</c> over Npgsql's synchronous version call cannot be cancelled: a Postgres behind a
+    /// A version read that ignores its token cannot be cancelled: a Postgres behind a
     /// firewall that drops packets rather than refusing them keeps that thread blocked for as long as the
     /// connect timeout allows, and the Overview page waited with it. The bound turns that into the
     /// "unknown" tile the page already knows how to draw.
@@ -132,10 +132,10 @@ public class StoreInfoServiceTest
             Stopwatch elapsed = Stopwatch.StartNew();
 
             string? version = await StoreInfoService.ReadPostgresVersionAsync(
-                () =>
+                _ =>
                 {
-                    release.Wait(TimeSpan.FromSeconds(30));
-                    return new Version(17, 4);
+                    release.Wait(TimeSpan.FromSeconds(30), CancellationToken.None);
+                    return Task.FromResult(new Version(17, 4));
                 },
                 TimeSpan.FromMilliseconds(100),
                 Token);
@@ -155,7 +155,7 @@ public class StoreInfoServiceTest
     public async Task A_version_read_that_throws_is_unknown_rather_than_a_broken_page()
     {
         string? version = await StoreInfoService.ReadPostgresVersionAsync(
-            static () => throw new InvalidOperationException("no connection"),
+            static _ => throw new InvalidOperationException("no connection"),
             TimeSpan.FromSeconds(30),
             Token);
 

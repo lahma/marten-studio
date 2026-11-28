@@ -15,7 +15,6 @@ namespace DataStudio.Marten.Services.Connection;
 /// studio says "configured" and never what it is.
 /// </remarks>
 /// <param name="CommandTimeout">The command timeout, as far as public members can prove it.</param>
-/// <param name="StickyConnections"><c>UseStickyConnectionLifetimes</c>.</param>
 /// <param name="ReadPreference"><c>Advanced.MultiHostSettings.ReadSessionPreference</c>.</param>
 /// <param name="WritePreference"><c>Advanced.MultiHostSettings.WriteSessionPreference</c>.</param>
 /// <param name="NpgsqlLoggingDisabled"><c>DisableNpgsqlLogging</c>.</param>
@@ -27,7 +26,6 @@ namespace DataStudio.Marten.Services.Connection;
 /// <param name="RlsConfigured">Whether <c>RlsTenantSessionSetting</c> is set.</param>
 internal sealed record MartenConnectionOptions(
     MartenCommandTimeout CommandTimeout,
-    bool StickyConnections,
     TargetSessionAttributes ReadPreference,
     TargetSessionAttributes WritePreference,
     bool NpgsqlLoggingDisabled,
@@ -38,7 +36,7 @@ internal sealed record MartenConnectionOptions(
     int ApplyChangesLockId,
     bool RlsConfigured)
 {
-    /// <summary>Marten's defaults (9.57), which the rows print beside the value.</summary>
+    /// <summary>Marten's defaults (10.0), which the rows print beside the value.</summary>
     internal static class Defaults
     {
         /// <summary><c>MultiHostSettings.*SessionPreference</c>.</summary>
@@ -78,7 +76,6 @@ internal sealed record MartenConnectionOptions(
 
         return new MartenConnectionOptions(
             MartenCommandTimeout.Read(options, database),
-            options.UseStickyConnectionLifetimes,
             options.Advanced.MultiHostSettings.ReadSessionPreference,
             options.Advanced.MultiHostSettings.WriteSessionPreference,
             options.DisableNpgsqlLogging,

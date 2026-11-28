@@ -5,14 +5,14 @@ using global::Marten;
 namespace DataStudio.Marten.Internal;
 
 /// <summary>
-/// Refuses to start the Marten module on Marten 10 or later, and says what to do instead (#103).
+/// Refuses to start the Marten module on any Marten but 10, and says what to do instead (#103).
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why.</b> Data Studio 2 is built against Marten 9 and its package accepts no Marten from 10.0.0 on (the nuspec says so,
-/// <c>Directory.Packages.props</c>), but NU1608 is only a warning and a host can take a newer Marten through its own reference, and the studio would
-/// then start and fail at an arbitrary call with a <see cref="MissingMethodException" />. One build of the Marten module cannot serve both
-/// majors: Data Studio 3.0 is the line for Marten 10.
+/// <b>Why.</b> Data Studio 3 is built against Marten 10 and its package accepts Marten from 10.0.0-rc.3 up to, and not including, 11.0.0 (the nuspec says so,
+/// <c>Directory.Packages.props</c>), but NU1608 is only a warning and a host can take another Marten major through its own reference, and the studio would
+/// then start and fail at an arbitrary call with a <see cref="MissingMethodException" />. One build of the Marten module cannot serve two
+/// majors: Marten 9 stays with Data Studio 2.
 /// </para>
 /// <para>
 /// <b>How it is checked.</b> The loaded Marten assembly's version, read through a type that exists in both majors
@@ -22,11 +22,11 @@ namespace DataStudio.Marten.Internal;
 /// </remarks>
 internal static class MartenVersionGuard
 {
-    /// <summary>The first Marten major this build does not support.</summary>
-    internal const int FirstUnsupportedMajor = 10;
+    /// <summary>The one Marten major this build supports.</summary>
+    internal const int SupportedMajor = 10;
 
-    /// <summary>Throws when the Marten this process loaded is 10 or later.</summary>
-    /// <exception cref="InvalidOperationException">Marten is 10 or later.</exception>
+    /// <summary>Throws when the Marten this process loaded is not Marten 10.</summary>
+    /// <exception cref="InvalidOperationException">Marten is not 10.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void Ensure() =>
         Ensure(typeof(IDocumentStore).Assembly.GetName().Version, PostgresVersionGuard.ReleaseVersion(typeof(MartenVersionGuard).Assembly));
@@ -34,10 +34,10 @@ internal static class MartenVersionGuard
     /// <summary>The check with the loaded Marten version and the studio's own supplied - the seam the tests use.</summary>
     /// <param name="marten">The loaded Marten assembly's version; <see langword="null" /> passes.</param>
     /// <param name="ownVersion">The studio's own release version, as the message names it.</param>
-    /// <exception cref="InvalidOperationException">Marten is 10 or later.</exception>
+    /// <exception cref="InvalidOperationException">Marten is not 10.</exception>
     internal static void Ensure(Version? marten, string ownVersion)
     {
-        if (marten is null || marten.Major < FirstUnsupportedMajor)
+        if (marten is null || marten.Major == SupportedMajor)
         {
             return;
         }
@@ -49,6 +49,8 @@ internal static class MartenVersionGuard
     /// <param name="marten">The loaded Marten version.</param>
     /// <param name="ownVersion">The studio's own release version.</param>
     internal static string Refusal(Version marten, string ownVersion) =>
-        $"Data Studio {ownVersion} supports Marten 9, and this application uses Marten {marten.Major}.{marten.Minor}.{Math.Max(marten.Build, 0)}. " +
-        "Marten 10 and later need Data Studio 3.0 or later.";
+        $"Data Studio {ownVersion} supports Marten {SupportedMajor}, and this application uses Marten {marten.Major}.{marten.Minor}.{Math.Max(marten.Build, 0)}. "
+        + (marten.Major < SupportedMajor
+            ? "Marten 9 needs Data Studio 2."
+            : "Marten 11 and later need a later Data Studio.");
 }

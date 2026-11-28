@@ -1068,14 +1068,22 @@ internal sealed record RebuildScope(
 /// rebuild stop where the live agent did not.
 /// </summary>
 /// <remarks>
-/// JasperFx's <c>ProjectionGraph.Errors</c> skips apply errors, unknown events and serialization errors by default (the live
-/// daemon survives a poison pill by dead-lettering it), and <c>RebuildErrors</c> skips none ("the defaults are to not skip any
-/// errors"). Memory only: both are read off <c>StoreOptions</c>, never the database.
+/// Marten 10's continuous agents <em>park</em> a failing identity on an apply or a serialization error (JasperFx 3's
+/// <c>ProjectionErrorAction.Park</c>, which Marten 10 sets on <c>Projections.Errors</c> until <c>RestoreV9Defaults()</c> puts <c>Skip</c> back)
+/// and skip unknown events, where Marten 9's skipped all three; <c>RebuildErrors</c> skips none ("the defaults are to not skip any
+/// errors"), and a rebuild never parks. <c>SkipApplyErrors</c> reads false for a parked kind, so the studio also reads which kinds
+/// park, and says "park", not "stop", of them. Memory only: both are read off <c>StoreOptions</c>, never the database.
 /// </remarks>
 /// <param name="RebuildSkips">What a rebuild skips: <c>RebuildErrors</c>.</param>
 /// <param name="ContinuousSkips">What a continuous agent skips: <c>Errors</c>.</param>
 internal sealed record RebuildErrorPolicy(SkippedErrors RebuildSkips, SkippedErrors ContinuousSkips)
 {
+    /// <summary>
+    /// Which kinds the continuous agents park rather than stop on - <c>ApplyErrors</c> and <c>SerializationErrors</c> are
+    /// <c>ProjectionErrorAction.Park</c> by default on Marten 10 - when they do not skip them.
+    /// </summary>
+    public SkippedErrors ContinuousParks { get; init; }
+
     /// <summary>
     /// Reads both policies off the store's options - <c>Events.Daemon</c> is the store's <c>ProjectionOptions</c>, as the daemon
     /// checks read it - or <see langword="null" /> where it is not one, which the dialog draws as no line.
@@ -1095,7 +1103,13 @@ internal sealed record RebuildErrorPolicy(SkippedErrors RebuildSkips, SkippedErr
 
         return new RebuildErrorPolicy(
             new SkippedErrors(rebuild.SkipApplyErrors, rebuild.SkipUnknownEvents, rebuild.SkipSerializationErrors),
-            new SkippedErrors(continuous.SkipApplyErrors, continuous.SkipUnknownEvents, continuous.SkipSerializationErrors));
+            new SkippedErrors(continuous.SkipApplyErrors, continuous.SkipUnknownEvents, continuous.SkipSerializationErrors))
+        {
+            ContinuousParks = new SkippedErrors(
+                continuous.ApplyErrors == JasperFx.Events.Daemon.ProjectionErrorAction.Park,
+                false,
+                continuous.SerializationErrors == JasperFx.Events.Daemon.ProjectionErrorAction.Park),
+        };
     }
 
     /// <summary>"Runs under RebuildErrors: apply errors stop the rebuild; unknown events are skipped."</summary>
@@ -1132,8 +1146,9 @@ internal sealed record RebuildErrorPolicy(SkippedErrors RebuildSkips, SkippedErr
     {
         List<string> liveSkipsRebuildStops = [];
         List<string> liveStopsRebuildSkips = [];
+        List<string> liveParksRebuildSkips = [];
 
-        foreach (((string what, bool rebuild), (_, bool continuous)) in RebuildSkips.Kinds.Zip(ContinuousSkips.Kinds))
+        foreach ((((string what, bool rebuild), (_, bool continuous)), (_, bool parks)) in RebuildSkips.Kinds.Zip(ContinuousSkips.Kinds).Zip(ContinuousParks.Kinds))
         {
             if (continuous && !rebuild)
             {
@@ -1141,7 +1156,7 @@ internal sealed record RebuildErrorPolicy(SkippedErrors RebuildSkips, SkippedErr
             }
             else if (!continuous && rebuild)
             {
-                liveStopsRebuildSkips.Add(what);
+                (parks ? liveParksRebuildSkips : liveStopsRebuildSkips).Add(what);
             }
         }
 
@@ -1155,6 +1170,11 @@ internal sealed record RebuildErrorPolicy(SkippedErrors RebuildSkips, SkippedErr
         if (liveStopsRebuildSkips.Count > 0)
         {
             clauses.Add("the continuous agents stop on " + Join(liveStopsRebuildSkips) + ", where this rebuild skips them");
+        }
+
+        if (liveParksRebuildSkips.Count > 0)
+        {
+            clauses.Add("the continuous agents park the failing identity on " + Join(liveParksRebuildSkips) + ", where this rebuild skips them");
         }
 
         if (clauses.Count == 0)

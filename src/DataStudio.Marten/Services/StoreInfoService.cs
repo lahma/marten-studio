@@ -101,9 +101,10 @@ internal interface IStoreInfoService
 /// (<see cref="ListDatabasesAsync" />).
 /// </para>
 /// <para>
-/// The Postgres version is <c>IDiagnostics.GetPostgresVersion()</c>, which is synchronous and opens a
-/// connection. It is called off the render path and cached for the lifetime of this scope, which is one
-/// circuit: a tile that opened a connection on every render would be a connection per render per visitor.
+/// The Postgres version is <c>IDiagnostics.GetPostgresVersionAsync()</c> (Marten 10; it replaced the synchronous
+/// <c>GetPostgresVersion()</c>), which opens a connection. It is called off the render path and cached for the
+/// lifetime of this scope, which is one circuit: a tile that opened a connection on every render would be a
+/// connection per render per visitor.
 /// </para>
 /// </remarks>
 internal sealed class StoreInfoService : IStoreInfoService
@@ -377,13 +378,13 @@ internal sealed class StoreInfoService : IStoreInfoService
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <c>GetPostgresVersion()</c> is synchronous and opens a connection, so it is pushed onto the thread
-    /// pool rather than run on the circuit's renderer. It answers for the store's default connection, so
+    /// <c>GetPostgresVersionAsync()</c> opens a connection (Marten 10 made it asynchronous, #5729), and is still
+    /// pushed onto the thread pool rather than run on the circuit's renderer. It answers for the store's default connection, so
     /// it is a fact about the store rather than about each of its databases.
     /// </para>
     /// <para>
     /// <b>A store with no default database has no store-wide version, and that is a value</b>
-    /// (<see cref="HasDefaultDatabase" />). Marten's <c>GetPostgresVersion</c> opens
+    /// (<see cref="HasDefaultDatabase" />). Marten's <c>GetPostgresVersionAsync</c> opens
     /// <c>Tenancy.Default.Database</c>, which a master-table or sharded tenancy refuses with
     /// <see cref="NotSupportedException" /> - every operation there needs a tenant - and a static multi-tenancy with no
     /// database marked <c>AsDefault()</c> does not have; its databases may sit on servers of different versions. So the
@@ -404,7 +405,7 @@ internal sealed class StoreInfoService : IStoreInfoService
         string? version = noDefaultDatabase
             ? null
             : await ReadPostgresVersionAsync(
-                store.Diagnostics.GetPostgresVersion,
+                store.Diagnostics.GetPostgresVersionAsync,
                 options.Value.QueryTimeout,
                 cancellationToken).ConfigureAwait(false);
 
@@ -423,7 +424,7 @@ internal sealed class StoreInfoService : IStoreInfoService
     }
 
     /// <summary>
-    /// Whether <paramref name="tenancy" /> has a default database for <c>GetPostgresVersion</c> to open - asked of the
+    /// Whether <paramref name="tenancy" /> has a default database for <c>GetPostgresVersionAsync</c> to open - asked of the
     /// tenancy's memory, never of a database.
     /// </summary>
     /// <remarks>
@@ -458,16 +459,17 @@ internal sealed class StoreInfoService : IStoreInfoService
     }
 
     /// <summary>
-    /// Runs a blocking version read off the renderer, bounded by <paramref name="timeout" />, and answers
+    /// Runs a version read off the renderer, bounded by <paramref name="timeout" />, and answers
     /// <see langword="null" /> when it does not come back in time.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The bound is the point. A <c>Task.Run</c> over a synchronous Npgsql call cannot be cancelled - the
-    /// thread stays blocked until the connection attempt gives up on its own, and a host whose Postgres is
-    /// behind a firewall that drops packets rather than refusing them is a page that never finishes
-    /// loading. <c>WaitAsync</c> stops the waiting, not the work; the orphaned task is left to finish and
-    /// its exception is observed rather than raised on the finalizer thread.
+    /// The bound is the point. Marten 10's <c>GetPostgresVersionAsync</c> takes a token, and it is cancelled at the
+    /// timeout, but a read that ignores its token (the connection attempt of a host whose Postgres sits behind a
+    /// firewall that drops packets rather than refusing them) stays where it is, so <c>WaitAsync</c> stops the
+    /// waiting and the orphaned task is left to finish, its exception observed rather than raised on the finalizer
+    /// thread. It still runs on <c>Task.Run</c>, so a read that blocks the thread it starts on never blocks the
+    /// renderer.
     /// </para>
     /// <para>
     /// "Unknown" is a value, not an error (plan section 4.8): a version tile that cannot report draws
@@ -475,11 +477,15 @@ internal sealed class StoreInfoService : IStoreInfoService
     /// </para>
     /// </remarks>
     internal static async Task<string?> ReadPostgresVersionAsync(
-        Func<Version> getPostgresVersion,
+        Func<CancellationToken, Task<Version>> getPostgresVersionAsync,
         TimeSpan timeout,
         CancellationToken cancellationToken)
     {
-        Task<Version> read = Task.Run(getPostgresVersion, CancellationToken.None);
+        using CancellationTokenSource readSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        readSource.CancelAfter(timeout);
+        CancellationToken readToken = readSource.Token;
+
+        Task<Version> read = Task.Run(() => getPostgresVersionAsync(readToken), CancellationToken.None);
 
         // Nothing here re-raises what the orphaned read eventually throws, but something has to look at
         // it or an unobserved connection failure becomes an unhandled exception when it is collected.
@@ -498,8 +504,9 @@ internal sealed class StoreInfoService : IStoreInfoService
         {
             return null;
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
+            // A read cancelled by its own timeout is "unknown", not the caller's cancellation.
             return null;
         }
     }

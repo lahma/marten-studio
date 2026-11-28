@@ -672,8 +672,8 @@ public class DocumentWriteServiceTests
 
         operations.GetMethod(nameof(IDocumentOperations.UpdateExpectedVersion)).Should().NotBeNull();
         operations.GetMethod(nameof(IDocumentOperations.UpdateRevision)).Should().NotBeNull();
-        typeof(IQuerySession).GetProperty(nameof(IQuerySession.Connection))!.PropertyType
-            .Should().Be<NpgsqlConnection>();
+        typeof(IQuerySession).GetMethod(nameof(IQuerySession.GetConnectionAsync))!.ReturnType
+            .Should().Be<ValueTask<NpgsqlConnection>>("Marten 10 replaced the synchronous Connection property with it (#5861)");
     }
 
     // ---------------------------------------------------------------------------------------------

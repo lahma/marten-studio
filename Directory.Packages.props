@@ -10,14 +10,14 @@
   <!--
     The Marten version, defined once and tested at both ends.
 
-    DataStudioMartenFloor is the version the shipped package depends on (`Marten [floor, 10.0.0)` in its
+    DataStudioMartenFloor is the version the shipped package depends on (`Marten [floor, 11.0.0)` in its
     nuspec) and the one every build, test and pack uses unless told otherwise. Since 2026-11-03 the
-    floors follow the latest releases (the user's policy of 2026-11-02: consumers keep up). 9.57.0
-    fixes #5797, where compacting a stream that folds to null replaced its whole history with an
-    empty snapshot, and brings JasperFx 2.98.0, Weasel 9.48.0 and Npgsql 9.0.4. Full record in
-    AGENTS.md, *Package budget changes*, 2026-11-03.
+    floors follow the latest releases (the user's policy of 2026-11-02: consumers keep up). Since
+    2026-11-28 (Data Studio 3.0, issue 103) it is 10.0.0-rc.3: Marten 10 brings JasperFx 3.16, Weasel 10 and
+    Npgsql 11.0.0, and Wolverine 7 needs the same JasperFx. Marten 9 stays with Data Studio 2.x. Full record
+    in docs/maintainers/package-budget-changes.md, 2026-11-28.
 
-    DataStudioMartenLatest is the newest 9.x CI tests: the marten-latest workflow runs
+    DataStudioMartenLatest is the newest Marten CI tests: the marten-latest workflow runs
     `dotnet fallout Test` with MARTEN_VERSION=latest, the Fallout parameter `marten-version`. It is an
     exact version, never a floating `9.*`: a red main caused by an upstream release would be nobody's
     pull request's fault. To bump it, change the value here, run both suites at it (the Fallout
@@ -34,8 +34,8 @@
     malformed Directory.Packages.props with NU1015 on every project rather than with a parse error.)
   -->
   <PropertyGroup Label="Marten version">
-    <DataStudioMartenFloor>9.57.0</DataStudioMartenFloor>
-    <DataStudioMartenLatest>9.57.0</DataStudioMartenLatest>
+    <DataStudioMartenFloor>10.0.0-rc.3</DataStudioMartenFloor>
+    <DataStudioMartenLatest>10.0.0-rc.3</DataStudioMartenLatest>
     <DataStudioMartenVersion Condition="'$(DataStudioMartenVersion)' == ''">$(DataStudioMartenFloor)</DataStudioMartenVersion>
   </PropertyGroup>
 
@@ -43,14 +43,14 @@
     <!-- The only PackageReference the shipped RCL makes. Everything else it needs is in the
          Microsoft.AspNetCore.App shared framework (FrameworkReference), which is what keeps the
          package from pinning an ASP.NET Core patch on its host. A range, not an exact pin: a consumer
-         on a newer Marten 9.x must not be forced down, and Marten 10 is excluded because one build of the Marten
-         module cannot run on both majors (Data Studio 3.0 is the line for Marten 10, issue 103; Package budget
+         on a newer Marten 10.x must not be forced down, and Marten 11 is excluded because one build of the Marten
+         module cannot run on two majors (Data Studio 3.0 is the line for Marten 10, issue 103; Package budget
          changes, 2026-11-28). Npgsql arrives transitively via Weasel.Postgresql.
 
-         The floor is 9.57.0 (2026-11-03): the newest release, which removes the compaction hazard
-         of #5797 instead of guarding it. Older bisections (9.31.0 for the code, 9.39.0 for the
-         advisories) are history in AGENTS.md, *Package budget changes*. -->
-    <PackageVersion Include="Marten" Version="[$(DataStudioMartenVersion), 10.0.0)" />
+         The floor is 10.0.0-rc.3 (2026-11-28), the newest Marten 10 release: a prerelease may depend on a
+         prerelease, and the floor moves to 10.0.0 once it is stable. The 9.57.0 floor of Data Studio 2.x
+         (#5797) is history in Package budget changes. -->
+    <PackageVersion Include="Marten" Version="[$(DataStudioMartenVersion), 11.0.0)" />
     <!--
       blazor.web.js. As of .NET 10 it is not in the shared framework and not embedded in any ASP.NET
       Core assembly: it lives in this pack, which the SDK resolves only for a project whose
@@ -216,7 +216,7 @@
     studio packages or the Kafka module / DataStudio.Kafka.Core reference it (KafkaWolverineFenceTests).
   -->
   <ItemGroup Label="DataStudio.Kafka.Wolverine (src/DataStudio.Kafka.Wolverine)">
-    <PackageVersion Include="WolverineFx.Kafka" Version="[6.61.0, 7.0.0)" />
+    <PackageVersion Include="WolverineFx.Kafka" Version="[7.0.0-rc.1, 8.0.0)" />
   </ItemGroup>
 
   <!--
@@ -225,7 +225,7 @@
     (or pre-generated code) to start. Version matches WolverineFx 6.61.0. No shipped project and no test project references it.
   -->
   <ItemGroup Label="Kafka sample (samples/DataStudio.Sample.Kafka)">
-    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.61.0" />
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0-rc.1" />
   </ItemGroup>
 
   <!--
@@ -249,12 +249,29 @@
     DataStudioKafkaCorePinsExtensions, so its nuspec carries this row as a minimum through transitive pinning: it equals WolverineFx
     6.61's own net10.0 minimum and raises nothing.
   -->
-  <ItemGroup Label="DataStudio.Postgres.Diagnostics and DataStudio.Kafka.Core (they set DataStudioDiagnosticsPinsExtensions or DataStudioKafkaCorePinsExtensions)" Condition="'$(DataStudioDiagnosticsPinsExtensions)' == 'true' or '$(DataStudioKafkaCorePinsExtensions)' == 'true'">
+  <ItemGroup Label="DataStudio.Postgres.Diagnostics (it sets DataStudioDiagnosticsPinsExtensions)" Condition="'$(DataStudioDiagnosticsPinsExtensions)' == 'true'">
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(DataStudioExtensionsVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(DataStudioExtensionsVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="$(DataStudioExtensionsVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="$(DataStudioExtensionsVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="$(DataStudioExtensionsVersion)" />
+  </ItemGroup>
+
+  <!--
+    The Kafka projects' own Microsoft.Extensions.* rows (they set DataStudioKafkaCorePinsExtensions), split from the engine's above on 2026-11-28 so the
+    Postgres engine's floors do not move. WolverineFx.Kafka 7 brings Dekaf 1.25, whose net10.0 asset asks for Microsoft.Extensions.Logging.Abstractions and
+    Microsoft.Extensions.Options 10.0.14, and a central pin at 10.0.0 is NU1109 (measured 2026-11-28), so the Kafka projects take
+    DataStudioKafkaExtensionsVersion, the highest minimum a Wolverine 7 host already carries. The latest-Npgsql pass never builds them.
+  -->
+  <PropertyGroup Label="Kafka Microsoft.Extensions version">
+    <DataStudioKafkaExtensionsVersion>10.0.14</DataStudioKafkaExtensionsVersion>
+  </PropertyGroup>
+
+  <ItemGroup Label="DataStudio.Kafka.Core, DataStudio.Kafka.Wolverine and its tests (they set DataStudioKafkaCorePinsExtensions)" Condition="'$(DataStudioKafkaCorePinsExtensions)' == 'true'">
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(DataStudioKafkaExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(DataStudioKafkaExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="$(DataStudioKafkaExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="$(DataStudioExtensionsFloor)" />
   </ItemGroup>
 
 </Project>
