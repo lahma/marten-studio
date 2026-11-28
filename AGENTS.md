@@ -76,7 +76,7 @@ The rules that hold in every directory are whole here. The others are in their a
 - **3.** No MudBlazor, and no third-party UI, CSS or icon library, ever. [shell](src/DataStudio/AGENTS.md)
 - **4.** No raw SQL outside the three builders' folders, `src/DataStudio.Postgres.Diagnostics/Internal/Sql/`, `src/DataStudio.Postgres/Internal/Sql/` and `src/DataStudio.Marten/Internal/Sql/`. [Postgres](src/DataStudio.Postgres/AGENTS.md)
 - **8.** `.gitignore` must never contain a bare `build` rule. [build](build/AGENTS.md)
-- **10.** In the Marten module, Marten 9 is async-only, and its optional parts are genuinely optional. [Marten](src/DataStudio.Marten/AGENTS.md)
+- **10.** In the Marten module, Marten is async-only, and its optional parts are genuinely optional. [Marten](src/DataStudio.Marten/AGENTS.md)
 - **11.** In the Marten module, never call `store.BuildProjectionDaemonAsync()`. [Marten](src/DataStudio.Marten/AGENTS.md)
 - **14.** In the Marten module, a read or navigation path never calls `AllSchemaNames()`, `AllObjects()`, `ToDatabaseScript()` or `CreateMigrationAsync()` — and nothing may describe `CreateOrUpdate` as additive. [Marten](src/DataStudio.Marten/AGENTS.md)
 - **15.** In the Marten module, open Marten sessions only with `SessionOptions.ForDatabase(resolved.TenantId, resolved.Database)`. [Marten](src/DataStudio.Marten/AGENTS.md)

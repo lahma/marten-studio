@@ -6,7 +6,7 @@ The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the produ
 
 ## Hard rules
 
-10. **In the Marten module, Marten 9 is async-only, and its optional parts are genuinely optional.** There are no synchronous
+10. **In the Marten module, Marten is async-only, and its optional parts are genuinely optional.** There are no synchronous
     LINQ terminals — they throw. Serialize and deserialize through `store.Options.Serializer()`, never your own
     `JsonSerializer`. Never touch `StoreOptions.Storage.AllDocumentMappings` (internal). Every metadata column is
     optional: build the column set with `DocumentTableInfo.FromDocumentType(...).WithPhysicalColumns(...)`, never
