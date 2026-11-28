@@ -271,7 +271,7 @@ Kafka:
 
 Release:
 
-- [ ] `3.0.0-preview.1` on the rc floors (a prerelease may depend on prereleases), with `docs/upgrading.md` (2.x to 3.0:
+- [x] `3.0.0-preview.1` on the rc floors (PR #108, tagged and published 2026-11-28; the owner approved) (a prerelease may depend on prereleases), with `docs/upgrading.md` (2.x to 3.0:
       Marten 10, Wolverine 7, the driver call) and a CHANGELOG section.
 - [ ] `3.0.0` once Marten 10.0.0 and WolverineFx 7.0.0 are stable: floors to GA, and package validation against 2.0.x
       gets the major's accepted breaks recorded (or no baseline for the major). At Wolverine 7 GA the partitioner claim
