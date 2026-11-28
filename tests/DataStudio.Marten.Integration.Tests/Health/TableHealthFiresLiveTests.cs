@@ -278,7 +278,13 @@ public class TableHealthFiresLiveTests(PostgresFixture postgres)
             await session.SaveChangesAsync(Token);
         }
 
-        await ExecuteAsync(postgres, "update " + SqlIdentifier.Qualify(host.Schema, "mt_hilo") + " set hi_value = 1800000 where entity_name = 'HealthCounterThing'");
+        // Marten 10 reserves the next block in the background as soon as the first one is used (#5862, "HiLo blocks are reserved one
+        // block ahead"), with one more mt_get_next_hi call. Moving the row before that call lands would leave 1,800,001 behind (seen on
+        // CI), so the row is moved only once Marten has stopped advancing it: one store reserves at most one block ahead.
+        string hilo = SqlIdentifier.Qualify(host.Schema, "mt_hilo");
+        await WaitForStableHiValueAsync(hilo, "HealthCounterThing");
+
+        await ExecuteAsync(postgres, "update " + hilo + " set hi_value = 1800000 where entity_name = 'HealthCounterThing'");
 
         HealthReportFinding finding = Of(await ReportAsync(host), "T11").Should().ContainSingle().Subject;
 
@@ -340,5 +346,28 @@ public class TableHealthFiresLiveTests(PostgresFixture postgres)
 
         HealthFinding finding = check.Evaluate(aged, HealthEvaluation.At(DateTimeOffset.UtcNow)).Findings.Should().ContainSingle().Subject;
         finding.Severity.Should().Be(HealthSeverity.Critical);
+    }
+
+    /// <summary>
+    /// Waits until Marten has stopped advancing a sequence's <c>mt_hilo</c> row: the same <c>hi_value</c> on ten reads in a row
+    /// (a second at the wait's tick), so the block Marten 10 reserves ahead in the background (#5862) has landed.
+    /// </summary>
+    /// <param name="hilo">The qualified <c>mt_hilo</c> table.</param>
+    /// <param name="entity">The sequence's <c>entity_name</c>, a literal of the test's own.</param>
+    private async Task WaitForStableHiValueAsync(string hilo, string entity)
+    {
+        long? last = null;
+        int unchanged = 0;
+
+        await EventHealthData.WaitForAsync(
+            async () =>
+            {
+                long now = await EventHealthData.ScalarAsync(postgres, "select hi_value from " + hilo + " where entity_name = '" + entity + "'");
+                unchanged = now == last ? unchanged + 1 : 0;
+                last = now;
+                return unchanged >= 10;
+            },
+            "Marten's next HiLo block for " + entity + " to be reserved",
+            TimeSpan.FromSeconds(30));
     }
 }
