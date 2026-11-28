@@ -835,7 +835,7 @@ cannot run on two majors (the 2026-11-28 entry above). What moved in `Directory.
   Marten 10.0.0-rc.3 brings JasperFx and JasperFx.Events 3.16.0, Weasel.Core, Weasel.Postgresql and Weasel.Storage 10.0.0 and **Npgsql 11.0.0**
   (`Weasel.Postgresql` 10's net10.0 group), measured in `project.assets.json` of `src/DataStudio.Marten`. The Postgres module's Npgsql floor stays 9.0.4
   (`NpgsqlVersionTests` still holds: a Marten 10 host resolves Npgsql 11, which is not below it) and `DataStudioNpgsqlLatest` stays 11.0.0.
-  `MartenVersionGuard` now refuses any Marten but 10 ("Data Studio {own} supports Marten 10, and this application uses Marten {found}. Marten 9 needs Data Studio 2.").
+  `MartenVersionGuard` now refuses Marten 11 and later ("Data Studio {own} supports Marten 10, and this application uses Marten {found}."); a Marten 9 beside 3.0 is refused at restore (NU1605) and by the binder before any guard could run.
 - **`WolverineFx.Kafka`: `[7.0.0-rc.1, 8.0.0)`** and **`WolverineFx.RuntimeCompilation` `7.0.0-rc.1`** (the Kafka sample only), from `[6.61.0, 7.0.0)` and 6.61.0.
   WolverineFx.Kafka 7.0.0-rc.1 references Dekaf 1.25.0 and its schema-registry packages and no Confluent package, and WolverineFx 7.0.0-rc.1 needs JasperFx 3.16.0, so
   the adapter and the Marten module share one JasperFx. `Confluent.Kafka` is unchanged (`[2.14.0, 3.0.0)`): the engine keeps it in this release (the driver split is its own packet).

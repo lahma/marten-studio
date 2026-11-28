@@ -8,6 +8,12 @@ them fails (NU1605), so move Marten and Wolverine first. A Wolverine 7 listener 
 Wolverine cluster that authenticates with GSSAPI, OAuth or MSK IAM is not listed, with a note: declare it with `AddCluster(...)`. The
 Configuration page no longer shows Marten's sticky connection lifetimes, which Marten 10 removed.
 
+Marten 10 parks a failing identity by default instead of writing a dead letter, so on a default host the Dead letters page stays
+empty and says why; `opts.RestoreV9Defaults()` (or setting `Projections.Errors` back to skip) brings dead letters back. A store whose
+`Events.EnableEventSkippingInProjectionsOrSubscriptions` is off is not offered Skip event, and a skip asked for anyway is refused, with the
+setting named. In 3.0 the Kafka module still reads Kafka with Confluent.Kafka (librdkafka), beside the Dekaf client a Wolverine 7 host
+already loads; a Dekaf driver is planned for 3.1.
+
 # Upgrading to 2.0.2
 
 ## 2.0.1 → 2.0.2: Marten 10, Wolverine 7 and Confluent.Kafka 4 are refused, with a sentence

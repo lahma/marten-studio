@@ -13,7 +13,14 @@ candidates (Marten 10.0.0-rc.3, WolverineFx.Kafka 7.0.0-rc.1); 3.0.0 follows the
   is left out with a note: declare it with `AddCluster(...)`. A discovered topic claims murmur2 partitioning, Dekaf's default, which
   sampling verifies before a search is pruned.
 - The leader-lock check (K08) judges Marten 10's daemon lock, which Weasel 10 holds itself and keeps alive every minute.
-- The rebuild dialog says the live daemon parks a failing identity, as Marten 10's async projections do.
+- The rebuild dialog says Marten 10's rule: the live daemon parks a failing identity of a projection that can park one, and pauses any
+  other. The leader-lock, multixact and dead-letter texts say what Marten 10 and Weasel 10 do.
+- The Dead letters page says when the store's async projections park failing identities (Marten 10's default) instead of writing dead
+  letters.
+- Skip event follows `StoreOptions.Events.EnableEventSkippingInProjectionsOrSubscriptions`: with it off the action is not offered, and a
+  skip asked for anyway is refused and audited, with the setting named. Marten 10 always creates `mt_events.is_skipped`, so the column
+  alone no longer says that skipping works.
+- A Wolverine 7 cluster whose `SaslMechanism` is `None` is listed, with no SASL.
 - The Configuration page no longer shows sticky connection lifetimes, which Marten 10 removed, and an event table lists Marten 10's
   always-present metadata columns.
 - The Health page's finding prose wraps a long name instead of widening the page.
