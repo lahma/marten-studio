@@ -81,6 +81,15 @@ internal sealed class PoolSaturationCheck : HealthCheck<PoolFacts>
     /// <summary>The ceiling, by sweep.</summary>
     internal const string MaxSeries = "connections.pool-max";
 
+    /// <summary>
+    /// Why C01 is unavailable when the data source's pool is not among the meter's. The same text on every Npgsql: on 11 a pool is named
+    /// after its <c>Application Name</c> when it has one, on 9 and 10 only <c>NpgsqlDataSourceBuilder.Name</c> or the connection string
+    /// named it.
+    /// </summary>
+    internal const string PoolNotReported =
+        "This database's Npgsql pool is not among the pools Npgsql reports in this process, by its data source's name "
+        + "(NpgsqlDataSourceBuilder.Name), its Application Name on Npgsql 11, or its connection string. The pool is not judged.";
+
     /// <inheritdoc />
     public override Task<PoolFacts> GatherAsync(HealthCheckContext context, CancellationToken cancellationToken)
     {
@@ -102,9 +111,7 @@ internal sealed class PoolSaturationCheck : HealthCheck<PoolFacts>
         IReadOnlyList<NpgsqlPoolReading> pools = lease.Read();
 
         NpgsqlPoolReading? mine = pools.FirstOrDefault(x => DatabasePoolSettings.IsPoolOf(context.Target, x.PoolName))
-            ?? throw new HealthCheckUnavailableException(
-                "This database's Npgsql pool is not among the pools Npgsql reports in this process, by its data source's name "
-                + "(NpgsqlDataSourceBuilder.Name) or its connection string. The pool is not judged.");
+            ?? throw new HealthCheckUnavailableException(PoolNotReported);
 
         if (mine.IsAmbiguous)
         {

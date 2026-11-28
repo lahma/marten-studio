@@ -53,7 +53,13 @@ internal sealed record ConnectionSessionStatistics(long? Sessions, double? Sessi
 /// one only when its usage was observed and its ceiling was not in the same pass (a data source created between the meter's two
 /// callbacks), or the loaded Npgsql does not publish the ceiling at all.
 /// </param>
-internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, int UnparsedNames, int NoHost = 0, int CutOff = 0, int PoolsWithoutCeiling = 0)
+/// <param name="SharedOwnName">
+/// How many <b>other</b> pools of this process report under the same name as the data source's own pool, when that name is no
+/// connection string (Npgsql 11 names a pool after its <c>Application Name</c> when it has one): the reporters cannot be told apart,
+/// so the own pool is among <paramref name="UnparsedNames" /> and not judged, and the verdict says so (REVIEW-202-A F1). Zero when
+/// the own pool is alone under its name, or is counted.
+/// </param>
+internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, int UnparsedNames, int NoHost = 0, int CutOff = 0, int PoolsWithoutCeiling = 0, int SharedOwnName = 0)
 {
     /// <summary>
     /// The identity two pools must share to be one database's pools: the sorted, lower-cased <c>host:port</c> list, the database
@@ -112,7 +118,16 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
     /// data source reports under it.
     /// </param>
     /// <param name="cutOff">Whether the walk that built <paramref name="named" /> was cut off before it had looked everywhere.</param>
-    public static ConnectionPoolSiblings Count(string identity, IEnumerable<NpgsqlPoolReading> readings, IReadOnlyDictionary<string, string>? named = null, bool cutOff = false)
+    /// <param name="ownPoolName">
+    /// The name Npgsql reports the data source's own pool under (<see cref="NamedPoolIdentities.NameOf" />), or <see langword="null" />
+    /// when it cannot be read. Only used to tell, when that pool is not identified, that its name is shared (<see cref="SharedOwnName" />).
+    /// </param>
+    public static ConnectionPoolSiblings Count(
+        string identity,
+        IEnumerable<NpgsqlPoolReading> readings,
+        IReadOnlyDictionary<string, string>? named = null,
+        bool cutOff = false,
+        string? ownPoolName = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(identity);
         ArgumentNullException.ThrowIfNull(readings);
@@ -123,6 +138,7 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
         int notInTime = 0;
         int sum = 0;
         int withoutCeiling = 0;
+        int sharedOwn = 0;
 
         foreach (NpgsqlPoolReading reading in readings)
         {
@@ -147,7 +163,12 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
                 {
                     unparsed += reading.Reporters;
 
-                    if (cutOff && (named is null || !named.ContainsKey(reading.PoolName)))
+                    if (reading.Reporters > 1 && ownPoolName is not null && string.Equals(reading.PoolName, ownPoolName, StringComparison.Ordinal))
+                    {
+                        sharedOwn = reading.Reporters - 1;
+                    }
+
+                    if (cutOff &&(named is null || !named.ContainsKey(reading.PoolName)))
                     {
                         notInTime += reading.Reporters;
                     }
@@ -172,7 +193,7 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
             }
         }
 
-        return new ConnectionPoolSiblings(pools, pools > withoutCeiling ? sum : null, unparsed, noHost, notInTime, withoutCeiling);
+        return new ConnectionPoolSiblings(pools, pools > withoutCeiling ? sum : null, unparsed, noHost, notInTime, withoutCeiling, sharedOwn);
     }
 }
 
@@ -430,7 +451,9 @@ internal sealed record ConnectionFacts
             identified = await NamedPoolIdentities.ReadAsync(context, named, cancellationToken).ConfigureAwait(false);
         }
 
-        return ConnectionPoolSiblings.Count(identity, readings, identified?.Identities, identified?.CutOff ?? false);
+        string? ownPoolName = context.Target.DataSource is { } own ? NamedPoolIdentities.NameOf(own) : null;
+
+        return ConnectionPoolSiblings.Count(identity, readings, identified?.Identities, identified?.CutOff ?? false, ownPoolName);
     }
 
     private static ConnectionObserved MapObserved(NpgsqlDataReader reader) => new(
