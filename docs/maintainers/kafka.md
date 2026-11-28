@@ -246,6 +246,27 @@ never by value.
 | `plugin.library.paths`, `confluent.monitoring.interceptor.*` | removed | removed | removed | a host's interceptor would make the studio's clients produce to the host's monitoring topic |
 | `fetch.message.max.bytes` (librdkafka's own name for `max.partition.fetch.bytes`), `auto.commit.enable` (the legacy topic property that `enable.auto.commit` also names) | removed | removed | - | one setting under two names never reaches the client twice |
 
+**Per driver (3.1).** The table above is the Confluent driver's, in librdkafka's keys. The Dekaf driver (`DataStudio.Kafka.Dekaf`) gives Dekaf's builders the same rules in Dekaf's terms, read from the settings records its builders are applied from
+(`DekafOverridesTests`, the twin of `ConfluentOverridesTests`), and the Settings page shows them (`DekafSettingsReader`):
+
+| Rule | Dekaf scan consumer | Dekaf admin client |
+|---|---|---|
+| no topic auto-creation | `WithAllowAutoCreateTopics(false)` (the default `true` creates a topic the consumer is assigned) | `new AdminClient(options, loggerFactory, new MetadataOptions { AllowAutoTopicCreation = false })`: `AdminClientBuilder` cannot say it, and the default creates a topic on `DescribeTopicsAsync`, which the driver never calls (it uses `DescribeTopicPartitionsAsync`) |
+| no commit, no offset store, no group | **no group id at all**: `CommitAsync` throws, there is no coordinator to ask, and a principal with no group ACL scans without the Confluent consumer's one refusal | - |
+| explicit offsets | `IncrementalAssign(TopicPartitionOffset)` only; `Assign`, `Seek` and `SeekToBeginning` are never called | - |
+| `auto.offset.reset=error` | `AutoOffsetReset.None`, the only mode that reports a deleted offset | - |
+| isolation, fetch and queue sizes | `WithIsolationLevel`, `WithFetchMaxBytes`, `WithMaxPartitionFetchBytes`, `WithQueuedMaxMessagesKbytes` always (Dekaf's own defaults prefetch 143 MiB a consumer) | - |
+| partition end | `WithPartitionEof(true)` | - |
+| deadlines | `WithDefaultApiTimeout` and `WithBootstrapResolveTimeout` at the engine's `RequestTimeout` (Dekaf's own is 60 s) | every call under a linked token of the engine's `RequestTimeout` (`AdminClientOptions.RequestTimeoutMs` does not shorten a connection that never opens) |
+| the engine's log | `WithLoggerFactory` of an adapter that writes event 9656 at Debug and drops Dekaf's per-consumer "Workstation GC" warning | the same |
+| `client.id` | `{host client id, or dekaf}.data-studio` | the same |
+| no interceptor, no host builder delegate | none is added or read: the driver builds from the neutral connection only | the same |
+| **no metrics push** | **not met: Dekaf has no switch for KIP-714 client telemetry** (it starts a telemetry manager in every client and pushes the client's own standard metrics when a broker has a client-metrics subscription; thomhurst/Dekaf#4210). | **not met**, the same |
+
+The last row is why the Dekaf driver is built and tested here and **not packed or published** (owner decision, 2026-11-28; `KafkaDekafNotPackedTests`): D37's "no metrics push" is a promise to the operator, and a package that cannot keep it does not ship. No reflection into Dekaf's internal `ClientTelemetryManager`.
+What would be pushed is the client's own standard metrics, and only when the operator subscribed a client-metrics resource (read from Dekaf's source, SPIKE-310 Q3; it could not be observed on a broker with no telemetry plugin), and the Settings page says the switch is missing. `ForbiddenDekafCallsTests` reads the IL of the Dekaf assembly for `Create*`, `Delete*`, `Alter*`,
+`Commit*`, `Store*`, `Produce*`, `Seek*`, group and interceptor calls, `DescribeTopicsAsync` and an assign without offsets; `ReadNeverWritesScanLiveTestsDekaf4` and `DekafReadNeverWritesLiveTests` prove on the broker that scans, tails and admin reads created no topic, committed no offset and left no group; `WireContractLiveTestsDekaf4` and `ReaderAclLiveTestsDekaf4` run the wire contract on Dekaf.
+
 Every assign carries explicit offsets, so the consumer never fetches committed offsets, which would need a group ACL.
 The engine sets its own log and error handlers on both builders, so librdkafka never writes to the host's stderr, and
 never sets a statistics handler or any rebalance or commit handler. The host's builder delegates are never run; the one
@@ -303,7 +324,7 @@ call per kind across every partition of every topic:
 1. The **start** is offsets-for-times at `from`: the earliest offset whose timestamp is at or after `from`. No earlier
    offset can match, so the start is exact.
 2. The **end** is offsets-for-times at `to + margin` under `CreateTime` (later offsets can carry earlier timestamps) and
-   at `to` under `LogAppendTime` (monotonic per partition). The margin is 2 minutes by default. The timestamp type comes
+   at `to` under `LogAppendTime` (monotonic per partition). **A `LogAppendTime` record read through the Dekaf driver has no timestamp** (Dekaf 1.25 reports the producer's `CreateTime` under the broker's label, thomhurst/Dekaf#4209: a record produced with `CreateTime` 1000 on such a topic read 1000, and Confluent read the broker's time), so the driver reports it as not available and the engine counts it undecidable and says so, and a negative stays true; `DekafScanReaderRulesTests` (the mapping) and `DekafScanReaderLiveTests` (a `LogAppendTime` topic on Kafka 4.4) pin it, and the floor moves to a fixed Dekaf (and the driver reads the real timestamp) when #4209 ships. The margin is 2 minutes by default. The timestamp type comes
    from the topic's `message.timestamp.type`; when the configs cannot be read, the topic is treated as `CreateTime`, so
    never fewer records are read. A record is a **match only if its own timestamp is inside the window**: the margin widens
    the scan, never the window, and the result says that a record stamped more than the margin late is not found after
@@ -581,7 +602,9 @@ give about 253 MiB. Here $S$ is the concurrent scans, $C$ a constant for each co
 matches. A consumer's prefetch queue $Q$ and fetch size $F$ (8 MiB each at the defaults) sit inside $C$, which was
 measured at about 64 MiB for a consumer over six partitions (about 51 MiB of private bytes and 59 MiB of working set,
 three times $Q + F$, because librdkafka has overhead per consumer); with the clients' own defaults the same consumer grew
-by 154 MiB. The memory is the private memory the process holds: `PrivateMemorySize64` on Windows and `RssAnon`
+by 154 MiB. **$C$ per driver (3.1):** the Dekaf driver is measured the same way (one consumer, six partitions, 200 MiB, the engine's limits, paced at 10 MiB/s, every record copied out: SPIKE-310 Q6) at about **45 MiB** of private growth on Windows
+against librdkafka's 32 MiB in the same harness (and 142 MiB with Dekaf's own defaults, which the driver never uses); Dekaf keeps 35 to 47 MiB after the consumer is disposed, which is one buffer pool for the process and plateaus (six consumers in a row read 40 MiB each and ended at 75 to 80 MiB, from a baseline of 30),
+not a leak. The whole-engine test, two concurrent scans of the heaviest records, grew by **214 MiB with Confluent and 204 MiB with Dekaf** on Windows (`ScanMemoryCeilingLiveTests4`, `ScanMemoryCeilingLiveTestsDekaf4`), both under the ceiling that did not move; Linux (`RssAnon`) is measured by CI's runner, which runs both classes. The memory is the private memory the process holds: `PrivateMemorySize64` on Windows and `RssAnon`
 (anonymous resident pages) on Linux, because .NET's Linux `PrivateMemorySize64` is `VmData`, the size of the mappings,
 which counts arenas librdkafka's threads reserve and never touch. $C \approx 64$ MiB holds on both: two scans grew by 204
 to 267 MiB against the ceiling of 253 MiB and the live test's allowance of 316 MiB (CI-FIX-2, 2026-11-11). A match spends one budget of $c$ bytes of UTF-8, in order: its key (at most 1 KiB), its headers (at most 64,

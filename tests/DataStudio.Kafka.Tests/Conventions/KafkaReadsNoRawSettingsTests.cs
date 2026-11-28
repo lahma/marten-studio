@@ -18,7 +18,7 @@ public class KafkaReadsNoRawSettingsTests
     {
         IReadOnlyList<string> offenders = MemberReferences(typeof(KafkaOptions).Assembly.Location)
             .Where(static x => (x.Type == "DataStudio.Kafka.Core.Clusters.KafkaClusterDefinition" && RawGetters.Contains(x.Member, StringComparer.Ordinal))
-                || x.Type == "DataStudio.Kafka.Confluent.ConfluentCluster")
+                || x.Type is "DataStudio.Kafka.Confluent.ConfluentCluster" or "DataStudio.Kafka.Dekaf.Wire.DekafClientSettings")
             .Select(static x => x.Type + "::" + x.Member)
             .ToList();
 

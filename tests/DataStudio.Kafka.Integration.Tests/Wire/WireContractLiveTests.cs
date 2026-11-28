@@ -11,10 +11,20 @@ namespace DataStudio.Kafka.Integration.Tests.Wire;
 /// <c>WireContract</c> on a real broker (decision 3.5): the same tests the fast suite runs on the fake, here on <c>apache/kafka</c>, so a fast
 /// test may rely on a Kafka behaviour only because this proves it. Runs as <c>admin</c>, who could create a topic if the engine asked for one.
 /// </summary>
-public abstract class WireContractLiveTests(KafkaFixture fixture) : WireContract
+public abstract class WireContractLiveTests(KafkaFixture fixture, KafkaDriverKind driver = KafkaDriverKind.Confluent) : WireContract
 {
-    internal override Task<IContractCluster> OpenAsync() => Task.FromResult<IContractCluster>(LiveContractCluster.Open(fixture));
+    internal override Task<IContractCluster> OpenAsync() => Task.FromResult<IContractCluster>(LiveContractCluster.Open(fixture, driver: driver));
+
+    /// <inheritdoc />
+    protected override string RepositionNotAssignedCode => driver == KafkaDriverKind.Dekaf ? "NotAssigned" : base.RepositionNotAssignedCode;
 }
+
+/// <summary>
+/// <see cref="WireContractLiveTests" /> through the Dekaf driver, on Kafka 4.4.0 only: Dekaf needs Kafka 4.0 or later (a topic is described with an API that came with it).
+/// The same contract the fake and the Confluent driver meet, so a fast test may rely on a behaviour of Kafka only because the driver shows it too.
+/// </summary>
+[Collection(KafkaCollections.V4)]
+public sealed class WireContractLiveTestsDekaf4(Kafka4Fixture fixture) : WireContractLiveTests(fixture, KafkaDriverKind.Dekaf);
 
 /// <summary><see cref="WireContractLiveTests" /> on Kafka 3.9.2.</summary>
 [Collection(KafkaCollections.V39)]

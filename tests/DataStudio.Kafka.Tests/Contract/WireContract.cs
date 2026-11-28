@@ -416,7 +416,7 @@ public abstract class WireContract
         thrown.Should().NotBeNull("a Confluent exception must not cross the seam, and the call must not pass silently");
         WireError.Failed failed = thrown!.Error.Should().BeOfType<WireError.Failed>().Subject;
         failed.IsFatal.Should().BeFalse();
-        failed.FailedCode.Should().Be("Local_InvalidArg", "measured on Kafka 3.9.2 and 4.4.0: librdkafka's incremental unassign refuses a partition that is not assigned");
+        failed.FailedCode.Should().Be(RepositionNotAssignedCode, "measured on Kafka 3.9.2 and 4.4.0: librdkafka's incremental unassign refuses a partition that is not assigned; the Dekaf reader refuses it itself");
     }
 
     [Fact]
@@ -484,6 +484,9 @@ public abstract class WireContract
         metadata.Error.Should().BeNull();
         metadata.Value.Brokers.Should().NotBeEmpty("a cluster that answers names at least the broker that answered (D50's broker count)");
     }
+
+    /// <summary>The code of the refusal to reposition a partition that is not assigned: librdkafka's, or another driver's own.</summary>
+    protected virtual string RepositionNotAssignedCode => "Local_InvalidArg";
 
     [Fact]
     public async Task List_offsets_of_a_partition_an_existing_topic_does_not_have_is_not_reported_as_a_missing_topic()

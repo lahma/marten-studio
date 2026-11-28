@@ -134,6 +134,14 @@ internal sealed class DekafWire(
                     }
                 }
 
+                if (askable.Count == 0)
+                {
+                    // Nothing can be asked, which a missing topic is only one cause of: with one topic the answer says which (not listed: not found; listed with no such partition or no leader:
+                    // no leader yet), with several it names none, as the Confluent driver's does (the contract holds both).
+                    WireError[] absent = [.. answers.Values.Select(static x => x.Error!)];
+                    return WireResult<IReadOnlyList<WireOffset>>.Fail(partitions.Select(static x => x.Topic).Distinct().Count() == 1 ? absent[0] : new WireError.Unavailable("LeaderNotAvailable", Retriable: true));
+                }
+
                 if (askable.Count > 0)
                 {
                     OffsetSpec offsetSpec = spec.Kind switch
@@ -290,12 +298,13 @@ internal sealed class DekafWire(
 
         TopicInfo? topic = admin.CachedTopic(partition.Topic);
 
-        if (topic is null || !topic.Partitions.Any(x => x.PartitionIndex == partition.Partition))
+        // A partition the topic does not have is a partition with no leader, as it is for the Confluent driver: the topic is listed, so the answer must not say it is not found.
+        if (topic is null || !topic.Partitions.Any(x => x.PartitionIndex == partition.Partition) || admin.CachedLeader(partition.Topic, partition.Partition) is null)
         {
-            return new WireError.NotFound(KafkaResourceType.Topic, partition.Topic);
+            return new WireError.Unavailable("LeaderNotAvailable", Retriable: true);
         }
 
-        return admin.CachedLeader(partition.Topic, partition.Partition) is null ? new WireError.Unavailable("LeaderNotAvailable", Retriable: true) : null;
+        return null;
     }
 
     private static WirePartitionInfo ToPartitionInfo(PartitionInfo x) => new(x.PartitionIndex, x.LeaderId, [.. x.ReplicaNodes], [.. x.IsrNodes]);

@@ -39,7 +39,8 @@ internal sealed class LiveContractCluster : IContractCluster
     /// <param name="user">The principal the engine reads as.</param>
     /// <param name="requestTimeout">The engine's request timeout; the default when <see langword="null" />.</param>
     /// <param name="catalogTimeToLive">How long the engine's cached reads are reused (the shell's <c>RefreshInterval</c>); zero when <see langword="null" />, so that a read after a seed really reads.</param>
-    public static LiveContractCluster Open(KafkaFixture fixture, string user = "admin", TimeSpan? requestTimeout = null, TimeSpan? catalogTimeToLive = null)
+    /// <param name="driver">The driver the engine reads with; Confluent unless a suite says Dekaf.</param>
+    public static LiveContractCluster Open(KafkaFixture fixture, string user = "admin", TimeSpan? requestTimeout = null, TimeSpan? catalogTimeToLive = null, KafkaDriverKind driver = KafkaDriverKind.Confluent)
     {
         Assert.SkipUnless(DockerAvailability.IsAvailable, DockerAvailability.SkipReason);
         DockerAvailability.ThrowIfMissingOnContinuousIntegration();
@@ -51,10 +52,15 @@ internal sealed class LiveContractCluster : IContractCluster
 
         return new LiveContractCluster(
             fixture,
-            EngineHarness.ForClient(
-                fixture.Client(user),
-                catalogTimeToLive,
-                configure: requestTimeout is { } timeout ? options => options.RequestTimeout = timeout : null));
+            driver == KafkaDriverKind.Dekaf
+                ? EngineHarness.ForDekaf(
+                    fixture.Connection(user),
+                    catalogTimeToLive,
+                    configure: requestTimeout is { } dekafTimeout ? options => options.RequestTimeout = dekafTimeout : null)
+                : EngineHarness.ForClient(
+                    fixture.Client(user),
+                    catalogTimeToLive,
+                    configure: requestTimeout is { } timeout ? options => options.RequestTimeout = timeout : null));
     }
 
     public string NewTopic(string label) =>

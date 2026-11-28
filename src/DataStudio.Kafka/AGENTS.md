@@ -46,7 +46,7 @@ Remove the retire only once the floor has upstream's fix of the timeout path. Fu
 **D37 — In the Kafka module, a read never writes.** Every client the engine builds is a clone of the host's configuration with the
 engine's overrides: no topic auto-creation, no commit and no offset store, explicit offsets on every assign, a group id of
 its own that is never subscribed, `auto.offset.reset=error`, an explicit isolation level, the engine's own fetch and queue
-sizes, no statistics, no metrics push, and the engine's own log and error handlers. The host's builder delegates and
+sizes, no statistics, no metrics push, and the engine's own log and error handlers (the Dekaf driver keeps the same rules in Dekaf's terms, with no group id at all, except "no metrics push": Dekaf has no switch for KIP-714 client telemetry yet, thomhurst/Dekaf#4210, which is why that driver is not packed or published). The host's builder delegates and
 handlers are never run or inherited; the one hook a host may give is OAuth token refresh, applied to the engine's own
 clients only. The engine sends no single-topic metadata request, lists no consumer groups, and has no produce, commit,
 delete or alter call at all: the seam does not have one. Live tests prove on the broker that scans created no topic,
@@ -54,7 +54,7 @@ committed no offset and left no group. Full text: [kafka.md](../../docs/maintain
 
 **D38 — The Kafka module's windows and negatives are truthful.** A window is `[from, to)`. Per partition, its start is
 offsets-for-times at `from`, which is exact; its end is offsets-for-times at `to` plus a margin under `CreateTime`, and at
-`to` under `LogAppendTime`; a record matches only if its own timestamp is in the window, so the margin widens the scan,
+`to` under `LogAppendTime`; a record matches only if its own timestamp is in the window (a `LogAppendTime` record read through Dekaf has none, thomhurst/Dekaf#4209, and counts undecidable), so the margin widens the scan,
 never the window. Under `read_committed` a partition stops at its last stable offset and says so. Records lost to
 retention before or during a scan, records past the margin, undecidable records, pruned partitions and every stop are
 reported as values, so "no match" is said only of what was read. A scan stops for exactly one `KafkaScanStopReason` and
@@ -80,7 +80,7 @@ text: [kafka.md](../../docs/maintainers/kafka.md#d40).
 
 **D41 — The Kafka module bounds the cost of a scan in the engine.** Concurrency (two scans per process, one per owner), a byte rate
 (10 MiB/s per process, paced by consumption), per-scan bytes, records, duration and matches, and an owner's rolling
-hourly byte budget. Memory is stated, about $S(C + 2mc)$: $C \approx 64$ MiB per consumer (measured), and a kept match holds at most $c$ bytes of key, headers, attributes and value together, kept as UTF-16 text; about 253 MiB at the defaults, as private memory (`RssAnon` on Linux, where .NET's
+hourly byte budget. Memory is stated, about $S(C + 2mc)$: $C \approx 64$ MiB per consumer (measured on librdkafka; about 45 MiB on Dekaf, inside the same ceiling), and a kept match holds at most $c$ bytes of key, headers, attributes and value together, kept as UTF-16 text; about 253 MiB at the defaults, as private memory (`RssAnon` on Linux, where .NET's
 `PrivateMemorySize64` counts untouched mappings). A record read holds at most 21 matches and the value of the record asked for, up to MaxDecodeBytes; masking never grows a value past twice that. A scan above the confirmation
 threshold starts only with a confirmation the engine checks. A profile or a visitor can only lower a limit. An export peaks at twice its file, so two in flight add $4 \cdot$ `MaxExportBytes` (D45), and a live tail holds at most $2 \cdot$ `TailCapacity` matches, its ring and one batch (D46), so the statement holds with tails counted in $S$. Full text:
 [kafka.md](../../docs/maintainers/kafka.md#d41).

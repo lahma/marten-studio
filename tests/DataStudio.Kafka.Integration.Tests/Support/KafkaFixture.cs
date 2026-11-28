@@ -155,6 +155,22 @@ public abstract class KafkaFixture : IAsyncLifetime
     /// <param name="user">The principal: <c>admin</c>, <c>reader</c>, <c>configreader</c>, <c>nogroup</c> or <c>describeonly</c>.</param>
     public ClientConfig Client(string user) => ClientFor(Bootstrap, user, Password(user));
 
+    /// <summary>The same principal as <see cref="Client" />, client-neutral: what the Dekaf driver is given (SASL PLAIN, no TLS).</summary>
+    /// <param name="user">The principal.</param>
+    public KafkaConnection Connection(string user) => ConnectionFor(Bootstrap, user, Password(user));
+
+    /// <summary>A client-neutral connection with a given user and password, for a wrong-password test.</summary>
+    /// <param name="bootstrap">The broker.</param>
+    /// <param name="user">The principal.</param>
+    /// <param name="password">The password.</param>
+    public static KafkaConnection ConnectionFor(string bootstrap, string user, string password) => new()
+    {
+        BootstrapServers = bootstrap,
+        SaslMechanism = KafkaSaslMechanism.Plain,
+        SaslUsername = user,
+        SaslPassword = password,
+    };
+
     /// <summary>A client configuration with a given user and password, for a wrong-password test.</summary>
     /// <param name="bootstrap">The broker.</param>
     /// <param name="user">The principal.</param>
