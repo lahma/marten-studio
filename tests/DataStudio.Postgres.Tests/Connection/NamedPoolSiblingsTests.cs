@@ -15,6 +15,7 @@ using DataStudio.Postgres.Services.Diagnostics;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Health.Export;
+using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
 
@@ -138,7 +139,58 @@ public sealed class NamedPoolSiblingsTests
     public void With_pools_identified_beside_a_shared_own_name_the_note_says_both()
     {
         Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(1, 100, 2, SharedOwnName: 1))).Note
-            .Should().EndWith("this data source's pool shares its name with 1 other pool of this process, which cannot be told apart; one pool of this process connects to this database as this login.");
+            .Should().EndWith("this data source's pool shares its name with 1 other pool of this process, which cannot be told apart; besides it, one pool of this process connects to this database as this login.");
+    }
+
+    [Fact]
+    public void A_finding_says_the_own_pool_is_not_among_the_pools_it_counted_when_its_name_is_shared()
+    {
+        HealthFinding finding = Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(2, 200, 3, SharedOwnName: 2))).Findings.Single();
+
+        finding.Caveat.Should().Contain("This data source's pool shares its name with 2 other pools of this process, which cannot be told apart, so it is not among the pools counted.");
+
+        HealthFinding unshared = Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(2, 200, 1))).Findings.Single();
+
+        unshared.Caveat.Should().NotContain("not among the pools counted");
+    }
+
+    [Fact]
+    public void C01s_ambiguity_text_is_true_when_pools_of_other_databases_share_an_Application_Name()
+    {
+        // On Npgsql 11 a pool is named after its Application Name, so the pools that cannot be told apart need not share the connection string.
+        string text = PostgresText.Instance.AmbiguousPoolNotChecked;
+
+        text.Should().Contain("reports under the name of this data source's pool - its connection string, or on Npgsql 11 its Application Name")
+            .And.Contain("on Npgsql 11 a data source of another database with the same Application Name")
+            .And.Contain("naming the other data source (NpgsqlDataSourceBuilder.Name), or giving its connections an Application Name of their own, tells them apart", "the remedy is kept")
+            .And.NotContain("uses this database's connection string");
+    }
+
+    [Fact]
+    public void A_lone_multi_host_data_source_is_told_as_its_own_hosts_and_not_as_another_data_source()
+    {
+        const string Hosts = "Host=127.0.0.1,127.0.0.2;Port=1;Database=orders;Username=app";
+        string identity = ConnectionPoolSiblings.IdentityOf(Hosts)!;
+
+        // Npgsql reports one pool per host under the data source's name, and the multi-host data source itself none.
+        ConnectionPoolSiblings alone = ConnectionPoolSiblings.Count(identity, [new("two-hosts", 0, 0, 100, Reporters: 2)], ownPoolName: "two-hosts");
+
+        alone.Should().Be(new ConnectionPoolSiblings(0, null, 2, SharedOwnName: 1, OwnHosts: 2));
+
+        string? note = Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: alone)).Note;
+
+        note.Should().EndWith("this data source's 2 pools, one for each of its hosts, report under one name, which cannot be told apart.")
+            .And.NotContain("other pool");
+
+        // A third pool under the same name is another data source's, and is said so.
+        ConnectionPoolSiblings crowded = ConnectionPoolSiblings.Count(identity, [new("two-hosts", 0, 0, 100, Reporters: 3)], ownPoolName: "two-hosts");
+
+        crowded.Should().Be(new ConnectionPoolSiblings(0, null, 3, SharedOwnName: 2, OwnHosts: 2));
+        Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: crowded)).Note
+            .Should().EndWith("this data source's 2 pools, one for each of its hosts, share their name with 1 other pool of this process, which cannot be told apart.");
+
+        Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(1, 100, 2, SharedOwnName: 1, OwnHosts: 2))).Note
+            .Should().EndWith("report under one name, which cannot be told apart; besides them, one pool of this process connects to this database as this login.");
     }
 
     [Fact]
@@ -478,7 +530,7 @@ public sealed class NamedPoolSiblingsTests
 
         Read read = await ReadAsync(twoHosts, ["two-hosts", "two-hosts"]);
 
-        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(0, null, 2, SharedOwnName: 1), "the per-host pools are one name with two reporters, and one is the sweep's own");
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(0, null, 2, SharedOwnName: 1, OwnHosts: 2), "the per-host pools are one name with two reporters, and both are the sweep's own");
         Verdict(read.Facts).Findings.Should().BeEmpty();
     }
 

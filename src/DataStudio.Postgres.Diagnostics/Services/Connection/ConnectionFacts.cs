@@ -57,9 +57,14 @@ internal sealed record ConnectionSessionStatistics(long? Sessions, double? Sessi
 /// How many <b>other</b> pools of this process report under the same name as the data source's own pool, when that name is no
 /// connection string (Npgsql 11 names a pool after its <c>Application Name</c> when it has one): the reporters cannot be told apart,
 /// so the own pool is among <paramref name="UnparsedNames" /> and not judged, and the verdict says so (REVIEW-202-A F1). Zero when
-/// the own pool is alone under its name, or is counted.
+/// the own pool is alone under its name, or is counted. The own pool is <b>not</b> among <paramref name="Pools" /> then.
 /// </param>
-internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, int UnparsedNames, int NoHost = 0, int CutOff = 0, int PoolsWithoutCeiling = 0, int SharedOwnName = 0)
+/// <param name="OwnHosts">
+/// How many pools the data source itself accounts for under its name: one, or one for each host of a multi-host data source (Npgsql
+/// reports each host's pool under the data source's name, and the multi-host data source itself reports none). Read from the host
+/// list of the identity; only the words about <paramref name="SharedOwnName" /> use it, to tell a data source's own hosts from other data sources.
+/// </param>
+internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, int UnparsedNames, int NoHost = 0, int CutOff = 0, int PoolsWithoutCeiling = 0, int SharedOwnName = 0, int OwnHosts = 1)
 {
     /// <summary>
     /// The identity two pools must share to be one database's pools: the sorted, lower-cased <c>host:port</c> list, the database
@@ -107,6 +112,14 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
         ArgumentNullException.ThrowIfNull(readings);
 
         return [.. readings.Where(static x => Classify(x.PoolName) is (null, false)).Select(static x => x.PoolName)];
+    }
+
+    /// <summary>The number of hosts in an <see cref="IdentityOf" /> (its sorted <c>host:port</c> list is the part before the first bar).</summary>
+    private static int OwnHostsOf(string identity)
+    {
+        int bar = identity.IndexOf('|', StringComparison.Ordinal);
+
+        return Math.Max(1, (bar < 0 ? identity : identity[..bar]).Count(static c => c == ',') + 1);
     }
 
     /// <summary>Counts the pools of <paramref name="readings" /> that have <paramref name="identity" />.</summary>
@@ -168,7 +181,7 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
                         sharedOwn = reading.Reporters - 1;
                     }
 
-                    if (cutOff &&(named is null || !named.ContainsKey(reading.PoolName)))
+                    if (cutOff && (named is null || !named.ContainsKey(reading.PoolName)))
                     {
                         notInTime += reading.Reporters;
                     }
@@ -193,7 +206,7 @@ internal sealed record ConnectionPoolSiblings(int Pools, int? SumMaxPoolSize, in
             }
         }
 
-        return new ConnectionPoolSiblings(pools, pools > withoutCeiling ? sum : null, unparsed, noHost, notInTime, withoutCeiling, sharedOwn);
+        return new ConnectionPoolSiblings(pools, pools > withoutCeiling ? sum : null, unparsed, noHost, notInTime, withoutCeiling, sharedOwn, sharedOwn > 0 ? OwnHostsOf(identity) : 1);
     }
 }
 

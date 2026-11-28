@@ -125,6 +125,10 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
                     ? ". A pool named by a connection string with no host cannot be compared either ("
                         + siblings.NoHost.ToString(CultureInfo.InvariantCulture) + " here)"
                     : string.Empty)
+                + (siblings.SharedOwnName > 0
+                    ? ". " + Capitalized(SharedOwnSubject(siblings)) + " " + SharedOwnPredicate(siblings)
+                        + ", so " + (siblings.OwnHosts > 1 ? "they are" : "it is") + " not among the pools counted"
+                    : string.Empty)
                 + ". Several pools are sometimes deliberate - a separate pool for a long-running job - in which case the check can be "
                 + "accepted with AcceptedChecks.",
             Remedy = new HealthRemedy(evaluation.Text.SharedDataSourceRemedyCode, evaluation.Text.SharedDataSourceRemedyExplanation),
@@ -198,16 +202,51 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
 
         // The sweep's own pool is among the pools not judged when its name has several reporters (Npgsql 11 names a pool after its
         // Application Name): said as that, not as "no pool it can identify", which would read as if this data source had no pool.
-        string shared = siblings.SharedOwnName > 0
-            ? "this data source's pool shares its name with " + siblings.SharedOwnName.ToString(CultureInfo.InvariantCulture)
-                + (siblings.SharedOwnName == 1 ? " other pool" : " other pools") + " of this process, which cannot be told apart"
-            : string.Empty;
-
-        if (siblings.Pools == 0)
+        if (siblings.SharedOwnName == 0)
         {
-            return judged + "; " + (shared.Length > 0 ? shared : "no pool it can identify connects to this database as this login") + ".";
+            return judged + "; "
+                + (siblings.Pools == 0
+                    ? "no pool it can identify connects to this database as this login."
+                    : "one pool of this process connects to this database as this login.");
         }
 
-        return judged + "; " + (shared.Length > 0 ? shared + "; " : string.Empty) + "one pool of this process connects to this database as this login.";
+        string shared = SharedOwnSubject(siblings) + " " + SharedOwnPredicate(siblings);
+
+        // The own pool is real and is not in the count: with another pool identified the total is that one and the own, not "one".
+        return siblings.Pools == 0
+            ? judged + "; " + shared + "."
+            : judged + "; " + shared + "; besides " + (siblings.OwnHosts > 1 ? "them" : "it")
+                + ", one pool of this process connects to this database as this login.";
     }
+
+    /// <summary>Whose pool shares the name: this data source's pool, or the pools of its hosts when it is multi-host.</summary>
+    private static string SharedOwnSubject(ConnectionPoolSiblings siblings) =>
+        siblings.OwnHosts > 1
+            ? "this data source's " + siblings.OwnHosts.ToString(CultureInfo.InvariantCulture) + " pools, one for each of its hosts,"
+            : "this data source's pool";
+
+    /// <summary>
+    /// What the pools of the data source's own name are doing: for one host, sharing the name with other pools of the process; for a
+    /// multi-host data source, reporting under one name beside each other and, only when more pools than its hosts do, with others.
+    /// </summary>
+    private static string SharedOwnPredicate(ConnectionPoolSiblings siblings)
+    {
+        const string Apart = ", which cannot be told apart";
+
+        if (siblings.OwnHosts <= 1)
+        {
+            return "shares its name with " + Pools(siblings.SharedOwnName) + " of this process" + Apart;
+        }
+
+        int others = siblings.SharedOwnName - (siblings.OwnHosts - 1);
+
+        return others <= 0
+            ? "report under one name" + Apart
+            : "share their name with " + Pools(others) + " of this process" + Apart;
+    }
+
+    private static string Capitalized(string text) => char.ToUpperInvariant(text[0]) + text[1..];
+
+    private static string Pools(int count) =>
+        count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " other pool" : " other pools");
 }

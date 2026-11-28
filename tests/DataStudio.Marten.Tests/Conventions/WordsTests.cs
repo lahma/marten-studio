@@ -25,4 +25,15 @@ public class WordsTests
         marten.Should().Contain("MartenOptions.Capabilities.BrowseDatabase").And.NotContain("PostgresOptions");
         postgres.Should().Contain("PostgresOptions.Capabilities.BrowseDatabase").And.NotContain("MartenOptions");
     }
+
+    /// <summary>On Npgsql 11 a pool is named after its Application Name, so C01's "cannot tell" is true of pools of other databases too.</summary>
+    [Fact]
+    public void C01s_ambiguity_text_is_true_when_pools_of_other_databases_share_an_Application_Name()
+    {
+        MartenText.Instance.AmbiguousPoolNotChecked.Should()
+            .Contain("reports under the name of Marten's pool - its connection string, or on Npgsql 11 its Application Name")
+            .And.Contain("on Npgsql 11 a data source of another database with the same Application Name")
+            .And.Contain("giving its connections an Application Name of their own, tells them apart", "the remedy is kept")
+            .And.NotContain("uses this database's connection string");
+    }
 }
