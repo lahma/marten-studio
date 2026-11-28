@@ -1,0 +1,159 @@
+using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Decoding;
+using DataStudio.Kafka.Core.Predicates;
+using DataStudio.Kafka.Core.Scanning;
+using DataStudio.Kafka.Core.Windows;
+using DataStudio.Kafka.Integration.Tests.Support;
+
+using JasperFx.CodeGeneration;
+
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+using Wolverine;
+using Wolverine.Kafka;
+
+namespace DataStudio.Kafka.Integration.Tests.Wolverine;
+
+/// <summary>
+/// A Wolverine 7 application beside the studio's engine, on Kafka 4.4 (3.0, decision 11). Wolverine 7's transport is Dekaf, whose group consumers speak only
+/// KIP-848, so its listener's group is a <c>consumer</c> protocol group: this test shows that the engine lists the application's cluster, reads that group (its member, its
+/// assignment and its lag) through <see cref="IKafkaDiagnostics" />, and that a key search over a topic Wolverine's own Dekaf producer wrote prunes to the one partition the
+/// key maps to on the murmur2 claim - the claim the adapter makes for every Wolverine 7 topic, which the sampled window verifies against what Dekaf really wrote.
+/// </summary>
+[Collection(KafkaCollections.V4)]
+public sealed class Wolverine7LiveTests(Kafka4Fixture broker)
+{
+    private const int Partitions = 6;
+    private const int Records = 600;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static string Key(int number) => "k-" + number.ToString("D4", System.Globalization.CultureInfo.InvariantCulture);
+
+    [KafkaFact]
+    public async Task A_wolverine_7_applications_cluster_group_and_murmur2_keys_are_read_by_the_engine()
+    {
+        Assert.SkipUnless(DockerAvailability.IsAvailable, DockerAvailability.SkipReason);
+        DockerAvailability.ThrowIfMissingOnContinuousIntegration();
+
+        string service = "wolv7-" + broker.RunId;
+
+        await using LiveContractCluster admin = LiveContractCluster.Open(broker);
+        string listen = admin.NewTopic("wolv7in");
+        string send = admin.NewTopic("wolv7out");
+        await admin.CreateTopicAsync(listen, 1);
+        await admin.CreateTopicAsync(send, Partitions);
+
+        WebApplicationBuilder builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        builder.Services.AddWolverine(options =>
+        {
+            options.ServiceName = service;
+            options.UseKafka(broker.Bootstrap).ConfigureClient(client =>
+            {
+                client.BootstrapServers = broker.Bootstrap;
+                client.SaslMechanism = global::Dekaf.Security.Sasl.SaslMechanism.Plain;
+                client.SaslUsername = "admin";
+                client.SaslPassword = KafkaFixture.Password("admin");
+            });
+            options.ListenToKafkaTopic(listen);
+            options.PublishMessage<WolverineLiveFact>().ToKafkaTopic(send);
+            options.Durability.Mode = DurabilityMode.Solo;
+            options.Discovery.DisableConventionalDiscovery();
+            options.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
+        });
+        builder.Services.AddDataStudio().AddKafka(kafka => kafka.UseWolverineKafka());
+
+        await using WebApplication app = builder.Build();
+        await app.StartAsync(Token);
+
+        try
+        {
+            // Keyed records, written by Wolverine's own producer (Dekaf's default partitioner): the key is the delivery's partition key.
+            IMessageBus bus = app.MessageBus();
+
+            for (int i = 0; i < Records; i++)
+            {
+                await bus.PublishAsync(new WolverineLiveFact("fact-" + i), new DeliveryOptions { PartitionKey = Key(i) });
+            }
+
+            // The engine lists the application's cluster, with the listener's group and the sender's topic.
+            KafkaClusterRegistry registry = app.Services.GetRequiredService<KafkaClusterRegistry>();
+            registry.Notes.Should().BeEmpty();
+            KafkaClusterDefinition cluster = registry.Get("wolverine");
+            cluster.ConsumerSettings["bootstrap.servers"].Should().Be(broker.Bootstrap);
+            cluster.ConsumerSettings["security.protocol"].Should().Be("sasl_plaintext");
+            cluster.ConsumerSettings["sasl.mechanism"].Should().Be("PLAIN");
+            cluster.Descriptor(listen).Discovered!.ConsumerGroup.Should().Be(service);
+            cluster.Descriptor(send).Discovered!.Role.Should().Be(KafkaTopicRole.Sender);
+            cluster.Descriptor(send).Discovered!.Partitioner.Should().BeSameAs(KafkaPartitioner.Murmur2);
+
+            // The group reads: Dekaf's KIP-848 member, assigned the listener's partition. Waited on, because Wolverine's listener joins a moment after the host starts.
+            IKafkaDiagnostics diagnostics = app.Services.GetRequiredService<IKafkaDiagnostics>();
+            KafkaGroupStatus group = await WaitForMemberAsync(diagnostics, service, listen);
+
+            group.Problem.Should().BeNull();
+            group.Members.Should().ContainSingle("the one node of the application");
+            group.Partitions.Select(static x => x.Topic).Should().Contain(listen);
+            group.Partitions.Where(x => x.Topic == listen).Should().OnlyContain(static x => x.Lag == null || x.Lag >= 0);
+
+            // A key search over the sender's topic reads the one partition murmur2 maps the key to, after sampling the window verified the claim, and finds the record.
+            int key = 42;
+            int partition = KafkaPartitioner.Murmur2.Partition(System.Text.Encoding.UTF8.GetBytes(Key(key)), Partitions);
+
+            IKafkaScanner scanner = app.Services.GetRequiredService<IKafkaScanner>();
+            KafkaScanOwner owner = new("wolverine7-live");
+            KafkaScanRequest request = new(
+                "wolverine",
+                [new KafkaTopicName(send)],
+                new KafkaWindow(DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddDays(1)),
+                "key = '" + Key(key) + "'",
+                KafkaReadGrant.Envelope);
+
+            KafkaScanPlan plan = await scanner.PlanAsync(request, owner, Token);
+            plan.Errors.Should().BeEmpty();
+            plan.Verdicts.Single().Kind.Should().Be(ClauseVerdictKind.PointLookup, "Dekaf's producer wrote the keys by murmur2, which the sample verified");
+            plan.Ranges.Should().ContainSingle().Which.Partition.Should().Be(partition);
+
+            KafkaScanStart started = scanner.Start(plan, owner, confirmed: true);
+            started.Refusal.Should().BeNull();
+
+            await using KafkaScanHandle handle = started.Handle!;
+            KafkaScanResult result = await handle.Result.WaitAsync(TimeSpan.FromMinutes(3), Token);
+
+            result.StopReason.Should().Be(KafkaScanStopReason.Completed);
+            result.PruningSentences.Should().ContainSingle().Which.Should().Contain("partition " + partition + " of " + Partitions);
+            handle.Matches.Should().ContainSingle().Which.Key.Text.Should().Be(Key(key));
+            handle.Matches.Single().Partition.Should().Be(partition);
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    private static async Task<KafkaGroupStatus> WaitForMemberAsync(IKafkaDiagnostics diagnostics, string group, string topic)
+    {
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(90));
+
+        using PeriodicTimer poll = new(TimeSpan.FromMilliseconds(500));
+
+        do
+        {
+            KafkaGroupStatus status = await diagnostics.GetGroupAsync("wolverine", group, [topic], deadline.Token);
+
+            if (status.Members.Count > 0)
+            {
+                return status;
+            }
+        }
+        while (await poll.WaitForNextTickAsync(deadline.Token));
+
+        throw new TimeoutException("Wolverine's group " + group + " has no member.");
+    }
+}

@@ -517,10 +517,34 @@ internal sealed class StudioPage : IAsyncDisposable
     {
         int overflow = await ContentOverflowAsync();
 
+        // What stands past the content column's right edge, named, so that a number that is only ever 5 says where.
+        string wide = overflow == 0
+            ? string.Empty
+            : await Page.EvaluateAsync<string>(
+                """
+                () => {
+                    const c = document.querySelector('.ms-content');
+                    const edge = c.getBoundingClientRect().left + c.clientLeft + c.clientWidth;
+                    const clipped = e => { for (let p = e.parentElement; p !== null && p !== c; p = p.parentElement) { if (getComputedStyle(p).overflowX !== 'visible') { return true; } } return false; };
+                    const found = [...c.querySelectorAll('*')]
+                        .filter(e => e.getBoundingClientRect().right > edge + 0.5 && e.getBoundingClientRect().width > 0 && !clipped(e))
+                        .map(e => e.tagName.toLowerCase() + '.' + e.className + ' right=' + Math.round(e.getBoundingClientRect().right) + ' (edge ' + Math.round(edge) + ') ' + (e.textContent || '').trim().slice(0, 40));
+                    // Text that is wider than its box does not widen the box: read the text's own rectangle.
+                    const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+                    for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+                        if (n.textContent.trim() === '' || clipped(n)) { continue; }
+                        const r = document.createRange(); r.selectNodeContents(n);
+                        const box = r.getBoundingClientRect();
+                        if (box.right > edge + 0.5) { found.push('text in ' + n.parentElement.tagName.toLowerCase() + '.' + n.parentElement.className + ' right=' + Math.round(box.right) + ': ' + n.textContent.trim().slice(0, 60)); }
+                    }
+                    return found.slice(0, 8).join(' | ');
+                }
+                """);
+
         overflow.Should().Be(
             0,
             "the shell never scrolls sideways (D25): a wide table sits in its own scroll region, so .ms-content's "
-            + "scrollWidth - clientWidth has to be 0 on " + where + ", and it was " + overflow);
+            + "scrollWidth - clientWidth has to be 0 on " + where + ", and it was " + overflow + (wide.Length > 0 ? "; past the edge: " + wide : string.Empty));
     }
 
     /// <summary>

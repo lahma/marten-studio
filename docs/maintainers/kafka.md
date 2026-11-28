@@ -112,7 +112,8 @@ milestones add `KafkaRedactionBuilder` (M2, M3), `KafkaPartitioner` (M3) and the
 each a reviewed baseline change. Everything else is internal, with `InternalsVisibleTo` for `DataStudio.Kafka`, `DataStudio.Kafka.Wolverine` and the test
 projects.
 
-**One client.** Confluent.Kafka is the only Kafka client (plan K2): floor 2.14.0, the version WolverineFx.Kafka 6.61 pins,
+**One client.** Confluent.Kafka is the only Kafka client (plan K2): floor 2.14.0 (the version WolverineFx.Kafka 6.61 pinned; a Wolverine 7 host has
+no Confluent.Kafka at all, because Dekaf is its client, and takes librdkafka only through this module until the driver split of 3.0's next packet),
 latest tested 2.16.0. It brings librdkafka's native binaries (`librdkafka.redist`) at its own version.
 
 **The lag read has a consumer group.** The lag read uses a per-cluster consumer that is never subscribed, through a dependent admin
@@ -667,8 +668,18 @@ the cluster registry is first built, through DataStudio.Kafka.Core's internal `I
 version guard). It starts, connects and writes nothing, runs no builder callback, and reads no message store or handler graph. Broker-per-tenant
 clusters (`{cluster}/{tenant}`, `TenantId` on the resource) come from a reflection probe of three members that fails closed. Before it reads a
 transport, the adapter checks, by reflection and without invoking anything, that `KafkaTransport.ConsumerConfig`, `ProducerConfig` and
-`AdminClientConfig` have Confluent's types; Wolverine 7's do not, and then it lists no cluster and leaves one note that names the release that
-reads Wolverine 7 (#103). A discovered topic never replaces a host's descriptor, and discovery adds no redaction.
+`AdminClientConfig` are Wolverine 7's own option types (`KafkaConsumerOptions`, `KafkaProducerOptions`, `KafkaAdminClientOptions`); Wolverine 6's are
+Confluent's, and then it lists no cluster and leaves one note ("Wolverine 6 needs Data Studio 2.", #103). **Wolverine 7's facts, read at `V7.0.0-rc.1`:**
+the options hold `BootstrapServers`, `ClientId`, `UseTls`, `SaslMechanism` (Dekaf's enum), `SaslUsername` and `SaslPassword` and nothing more of the
+connection; the adapter builds the Confluent configuration the engine takes from them as copies, with `security.protocol` from TLS and SASL
+(`SASL_SSL`, `SSL`, `SASL_PLAINTEXT` or `PLAINTEXT`) and `sasl.mechanism` for PLAIN, SCRAM-SHA-256 and SCRAM-SHA-512, and a transport that set bootstrap servers on one
+of the consumer and admin options is read with the other's whole connection. A cluster that authenticates with GSSAPI, OAuth bearer or AWS MSK IAM
+(which Wolverine configures in builder callbacks that are never run, and refuses in the options at connect time) is not listed, with a note. Custom
+certificates and mutual TLS live in those callbacks too, so a cluster whose broker needs them is listed and then refused by the broker. Wolverine 7's
+default partitioner is Dekaf's murmur2, which is Kafka's (the Java client's) hash, so every topic's claim is `KafkaPartitioner.Murmur2` and D39's sampling
+verifies it; at `rc.1` `KafkaProducerOptions` has no partitioner member and `WolverineOptions.V6DefaultsRestored` is internal, so nothing can be read to
+change the claim. Dekaf's group consumers speak only KIP-848, so a Wolverine 7 application that listens runs on Kafka 4.0 or later and its groups use the `consumer` protocol,
+which the engine already reads. A discovered topic never replaces a host's descriptor, and discovery adds no redaction.
 
 **Three declarations (#71 to #73), none of them a guess.** *CloudEvents:* `KafkaWolverineOptions.CloudEventsSerializer<T>()` (and the
 `Type` overload) marks every endpoint whose `DefaultSerializer` is `CloudEventsMapper` or assignable to a declared type as a CloudEvents topic;
@@ -710,7 +721,7 @@ parses a key, and the gate judges an entry by the question its page asked. **The
 the engine knows only entries; the studio's events (9600 to 9649) and the Activity entries carry the base key and the tenant. The address carries the entry key escaped (`?cluster=wolverine%2Facme`), as D9 already
 does for any id with a `/`.
 
-**The tenant probe.** Wolverine 6.61 keeps `KafkaTransport.Tenants` and the `KafkaTenant` class internal; the public surface can only write them
+**The tenant probe.** Wolverine 7 (as 6.61 did) keeps `KafkaTransport.Tenants` and the `KafkaTenant` class internal; the public surface can only write them
 (`AddTenant`). The probe is the only reflection in the adapter and touches exactly three members: `KafkaTransport.Tenants`, `KafkaTenant.TenantId`
 and `KafkaTenant.Transport`. It fails closed. A shape that is not the one read - the property missing, a cache that is not enumerable, an item whose
 type is not `Wolverine.Kafka.Internals.KafkaTenant`, a member of another type, a getter or an enumerator that throws - lists no tenant of that
@@ -724,7 +735,7 @@ started. A tenant is listed only under a parent cluster the same source listed (
 with it), and two named brokers whose names make one slug list only the first, with its tenants. A tenant id that is blank, over 128 characters, holds a
 control character or a `|` (the engine's log-once keys use it as a separator) is not listed, and its note does not repeat it. Wolverine keeps its tenants in a dictionary, so they are listed ordinal by id, at most 200 a transport.
 `ForbiddenWolverineCallsTests` fails on any `GetProperty`, `GetField` or other member lookup whose name is not one of the three, and on any
-reflection call that invokes or sets. The one other lookup is the shape check of 2.0.2 (`WolverineClusterSource.HasConfluentShape`): it reads the
+reflection call that invokes or sets. The one other lookup is the shape check (`WolverineClusterSource.HasWolverine7Shape`): it reads the
 types of `KafkaTransport.ConsumerConfig`, `ProducerConfig` and `AdminClientConfig`, and the test allows those three names there alone and only for
 their type. Asking Wolverine for a public, read-only view of a transport's tenants is a decision for the user, not the
 adapter's; until there is one, the probe is the guarded path.
@@ -733,8 +744,8 @@ adapter's; until there is one, the probe is the guarded path.
 of that name - the cluster's own, which replaces a global one, or the global - stays the descriptor, and the source fills only what it left open:
 the description; the key format (`Utf8String`, now declared and not assumed: Wolverine writes the envelope's group id as the key); the decoder
 (`KafkaDecoders.CloudEvents` when the endpoint's serializer is Wolverine's `CloudEventsMapper`, whose structured events carry
-`content-type: application/json` and so would not be detected as CloudEvents); and the partitioner claim from the producer configuration's
-`partitioner` setting (`consistent_random` or unset: CRC32; `murmur2`, `murmur2_random`: murmur2; `fnv1a`, `fnv1a_random`: FNV-1a; anything else:
+`content-type: application/json` and so would not be detected as CloudEvents); and the partitioner claim, which for a Wolverine 7 producer is Dekaf's default murmur2 (the producer options carry no partitioner at `7.0.0-rc.1`;
+Wolverine 6's `partitioner` setting read `consistent_random` or unset: CRC32; `murmur2`, `murmur2_random`: murmur2; `fnv1a`, `fnv1a_random`: FNV-1a; anything else:
 none), which is verified by sampling before any pruning (D39). **Redaction comes only from the host**: discovery adds no rule and removes none, and the
 deny-list applies as always. A discovered topic is `Declared`, so it is in the catalog's declared group and in the timeline's default set.
 

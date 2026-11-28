@@ -9850,6 +9850,9 @@ a.ms-row-ref-key:hover {
 .ms-health-remedy-explanation {
     margin: 0;
     max-width: 80ch;
+    /* A finding's prose names settings and objects (autovacuum_vacuum_scale_factor, a schema-qualified table), and one such unbroken
+       word, wider than a phone's card, made the content column scroll sideways (D25) - 5 px at 390 px on the vacuum-behind text. */
+    overflow-wrap: anywhere;
 }
 
 .ms-health-measured,

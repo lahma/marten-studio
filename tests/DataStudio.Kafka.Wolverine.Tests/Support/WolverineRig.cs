@@ -1,5 +1,3 @@
-using Confluent.Kafka;
-
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Internal;
 
@@ -49,11 +47,11 @@ internal static class WolverineRig
     }
 
     /// <summary>Sets a topic's own consumer configuration, whose setter is internal to Wolverine.</summary>
-    public static void OwnConsumerConfig(KafkaTopic topic, ConsumerConfig config) =>
+    public static void OwnConsumerConfig(KafkaTopic topic, KafkaConsumerOptions config) =>
         typeof(KafkaTopic).GetProperty(nameof(KafkaTopic.ConsumerConfig))!.SetValue(topic, config);
 
     /// <summary>Sets a topic's own producer configuration, whose setter is internal to Wolverine.</summary>
-    public static void OwnProducerConfig(KafkaTopic topic, ProducerConfig config) =>
+    public static void OwnProducerConfig(KafkaTopic topic, KafkaProducerOptions config) =>
         typeof(KafkaTopic).GetProperty(nameof(KafkaTopic.ProducerConfig))!.SetValue(topic, config);
 
     /// <summary>What Wolverine's runtime does to a tenant when it connects the parent: clones the parent's configuration onto its child transport (<c>KafkaTenant.Compile</c>).</summary>
@@ -122,9 +120,13 @@ internal static class WolverineRig
         return new KafkaClusterRegistry(engine, services.BuildServiceProvider());
     }
 
-    /// <summary>Every key and value of a configuration, ordinal by key.</summary>
-    public static string[] Pairs(ClientConfig config) =>
-        [.. config.OrderBy(static x => x.Key, StringComparer.Ordinal).Select(static x => x.Key + "=" + x.Value)];
+    /// <summary>Every public property of a Wolverine 7 options object and its value, ordinal by name: a snapshot a test compares before and after.</summary>
+    public static string[] Pairs(KafkaClientOptions options) =>
+    [
+        .. options.GetType().GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+            .OrderBy(static x => x.Name, StringComparer.Ordinal)
+            .Select(x => x.Name + "=" + (x.GetValue(options) ?? "(null)")),
+    ];
 }
 
 /// <summary>A host lifetime whose <c>ApplicationStarted</c> a test fires.</summary>

@@ -191,8 +191,8 @@
 
   <!--
     The Confluent.Kafka version of the Kafka projects, defined once and tested at both ends, like Marten's above.
-    DataStudioConfluentFloor is what DataStudio.Kafka.Core depends on: 2.14.0, the version WolverineFx.Kafka 6.61 pins, so a
-    Wolverine host is never raised (AGENTS.md, Package budget changes, 2026-11-09). DataStudioConfluentLatest is the newest
+    DataStudioConfluentFloor is what DataStudio.Kafka.Core depends on: 2.14.0, the version WolverineFx.Kafka 6.61 pinned (a Wolverine 7
+    host has no Confluent.Kafka: Dekaf is its client; AGENTS.md, Package budget changes, 2026-11-09 and 2026-11-28). DataStudioConfluentLatest is the newest
     release the suites are also run at. DataStudioConfluentVersion is what is restored; empty means the floor. Only the
     Kafka projects reference Confluent.Kafka, so the property may be passed to the whole solution. The row is a range that excludes
     Confluent.Kafka 3 and later: 4.x is another client under the same package id (Package budget changes, 2026-11-28).
@@ -208,11 +208,10 @@
   </ItemGroup>
 
   <!--
-    Wolverine's Kafka transport (the Kafka module M4, WOLV; AGENTS.md D43; Package budget changes, 2026-11-1x entry "WolverineFx.Kafka 6.61.0").
-    Referenced by src/DataStudio.Kafka.Wolverine, tests/DataStudio.Kafka.Integration.Tests and samples/DataStudio.Sample.Kafka (tests/DataStudio.Kafka.Wolverine.Tests takes it through its reference to the adapter). 6.61.0
-    pins Confluent.Kafka 2.14.0, DataStudio.Kafka.Core's floor, so a Wolverine host is never raised by the Kafka module. It brings JasperFx 2.99.0, above Marten
-    9.57.0's 2.98.0: a project that holds both resolves 2.99.0, as every Marten-plus-Wolverine host does. A range that excludes Wolverine 7, whose
-    Kafka configuration is no longer Confluent's (Package budget changes, 2026-11-28). Unconditional: none of the shipped
+    Wolverine's Kafka transport (the Kafka module M4, WOLV; AGENTS.md D43; Package budget changes, 2026-11-1x entry "WolverineFx.Kafka 6.61.0", 2026-11-28 entry for 7.0.0-rc.1).
+    Referenced by src/DataStudio.Kafka.Wolverine, tests/DataStudio.Kafka.Integration.Tests and samples/DataStudio.Sample.Kafka (tests/DataStudio.Kafka.Wolverine.Tests takes it through its reference to the adapter). 7.0.0-rc.1
+    moves Wolverine's Kafka transport from Confluent.Kafka to Dekaf 1.25.0 (it brings no Confluent package) and needs JasperFx 3.16.0, Marten 10's own, so a project that holds both
+    resolves one JasperFx. A range that excludes Wolverine 8 (Package budget changes, 2026-11-28). Unconditional: none of the shipped
     studio packages or the Kafka module / DataStudio.Kafka.Core reference it (KafkaWolverineFenceTests).
   -->
   <ItemGroup Label="DataStudio.Kafka.Wolverine (src/DataStudio.Kafka.Wolverine)">
@@ -221,8 +220,8 @@
 
   <!--
     Wolverine's runtime code generation, for samples/DataStudio.Sample.Kafka only (the Kafka module M4, SAMPLE-M4; Package budget changes, 2026-11-12 entry
-    "WolverineFx.RuntimeCompilation 6.61.0"). Wolverine 6.61 no longer ships its Roslyn compiler, and a host with a handler needs this package
-    (or pre-generated code) to start. Version matches WolverineFx 6.61.0. No shipped project and no test project references it.
+    "WolverineFx.RuntimeCompilation 6.61.0"). Wolverine no longer ships its Roslyn compiler (since 6.61), and a host with a handler needs this package
+    (or pre-generated code) to start. Version matches WolverineFx.Kafka 7.0.0-rc.1. No shipped project and no test project references it.
   -->
   <ItemGroup Label="Kafka sample (samples/DataStudio.Sample.Kafka)">
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0-rc.1" />

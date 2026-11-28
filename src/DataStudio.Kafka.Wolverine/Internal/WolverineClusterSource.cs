@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 using Wolverine;
+using Wolverine.Kafka;
 using Wolverine.Kafka.Internals;
 
 namespace DataStudio.Kafka.Internal;
@@ -156,19 +157,20 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
     /// <summary>
     /// Whether a transport type keeps its Kafka configuration the way this build reads it: the public instance properties <c>ConsumerConfig</c>, <c>ProducerConfig</c> and
-    /// <c>AdminClientConfig</c> exist and are Confluent's types, compared by <see cref="Type" /> and not by name. Wolverine 7 keeps them in its own option types.
-    /// The properties are looked up by name and their types read, never invoked; the names are literals so that <c>ForbiddenWolverineCallsTests</c> can check them.
+    /// <c>AdminClientConfig</c> exist and are Wolverine 7's own option types (<c>KafkaConsumerOptions</c>, <c>KafkaProducerOptions</c>, <c>KafkaAdminClientOptions</c>), compared by
+    /// <see cref="Type" /> and not by name. Wolverine 6 keeps them in Confluent's. The properties are looked up by name and their types read, never invoked; the names are
+    /// literals so that <c>ForbiddenWolverineCallsTests</c> can check them.
     /// </summary>
     /// <param name="transport">The transport type: <c>typeof(KafkaTransport)</c>, or a test's stand-in for another Wolverine's.</param>
-    internal static bool HasConfluentShape(Type transport)
+    internal static bool HasWolverine7Shape(Type transport)
     {
         ArgumentNullException.ThrowIfNull(transport);
 
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
 
-        return transport.GetProperty("ConsumerConfig", flags)?.PropertyType == typeof(ConsumerConfig)
-            && transport.GetProperty("ProducerConfig", flags)?.PropertyType == typeof(ProducerConfig)
-            && transport.GetProperty("AdminClientConfig", flags)?.PropertyType == typeof(AdminClientConfig);
+        return transport.GetProperty("ConsumerConfig", flags)?.PropertyType == typeof(KafkaConsumerOptions)
+            && transport.GetProperty("ProducerConfig", flags)?.PropertyType == typeof(KafkaProducerOptions)
+            && transport.GetProperty("AdminClientConfig", flags)?.PropertyType == typeof(KafkaAdminClientOptions);
     }
 
     /// <summary>The note that says why no cluster is listed from a Wolverine whose Kafka configuration this build cannot read, or <see langword="null" /> when it can.</summary>
@@ -176,12 +178,12 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
     /// <param name="wolverineVersion">Wolverine's own version, as the sentence names it.</param>
     /// <param name="ownVersion">This adapter's version, as the sentence names it.</param>
     internal static KafkaSourceNote? ShapeRefusal(Type transport, string wolverineVersion, string ownVersion) =>
-        HasConfluentShape(transport)
+        HasWolverine7Shape(transport)
             ? null
             : new KafkaSourceNote(
                 "clusters",
-                "this Wolverine version needs Data Studio 3.0 or later",
-                "Wolverine " + wolverineVersion + " keeps its Kafka configuration in a form Data Studio " + ownVersion + " cannot read, so no cluster was listed: Wolverine 7 and later need Data Studio 3.0 or later.");
+                "this Wolverine version keeps its Kafka configuration in a form Data Studio cannot read",
+                "Wolverine " + wolverineVersion + " keeps its Kafka configuration in a form Data Studio " + ownVersion + " cannot read, so no cluster was listed: Wolverine 6 needs Data Studio 2.");
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void AddTransport(
@@ -216,9 +218,8 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
             return;
         }
 
-        if (!TryConfigs(transport, out ConsumerConfig? consumer, out AdminClientConfig? admin))
+        if (!TryConfigs(transport, label, notes, out ConsumerConfig? consumer, out AdminClientConfig? admin))
         {
-            notes.Add(new KafkaSourceNote("a cluster", "it has no bootstrap servers", "Wolverine's " + label + " has no bootstrap servers, so it was not listed."));
             return;
         }
 
@@ -245,7 +246,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
         foreach (WolverineProbedTenant tenant in tenants.Tenants)
         {
-            if (!TryConfigs(tenant.Transport, out ConsumerConfig? tenantConsumer, out AdminClientConfig? tenantAdmin))
+            if (!TryConfigs(tenant.Transport, "the tenant '" + tenant.TenantId + "' of " + label, notes, out ConsumerConfig? tenantConsumer, out AdminClientConfig? tenantAdmin))
             {
                 continue;
             }
@@ -288,29 +289,91 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
     }
 
     /// <summary>
-    /// Copies of the transport's consumer and admin configuration - the originals are never handed over, so nothing downstream can write to Wolverine's.
-    /// A transport that set bootstrap servers on only one of the two is read with the other's.
+    /// The Confluent configuration the engine takes, built from the transport's own options as copies - nothing handed over can write to Wolverine's objects - from the
+    /// plain getters of Wolverine 7's <c>KafkaConsumerOptions</c> and <c>KafkaAdminClientOptions</c> (never <c>GetEffectiveConsumerConfig</c>, which writes). A transport that set bootstrap
+    /// servers on only one of the two is read with the other's whole connection (its servers, TLS and SASL), because the other was never configured.
+    /// A SASL mechanism the options cannot carry (GSSAPI, OAuth bearer, AWS MSK IAM: Wolverine configures those in builder callbacks, which are never run) leaves the cluster unlisted, with a note.
     /// </summary>
-    private static bool TryConfigs(KafkaTransport transport, out ConsumerConfig consumer, out AdminClientConfig admin)
+    private static bool TryConfigs(KafkaTransport transport, string label, List<KafkaSourceNote> notes, out ConsumerConfig consumer, out AdminClientConfig admin)
     {
-        consumer = new ConsumerConfig(new Dictionary<string, string>(transport.ConsumerConfig, StringComparer.Ordinal));
-        admin = new AdminClientConfig(new Dictionary<string, string>(transport.AdminClientConfig, StringComparer.Ordinal));
+        consumer = new ConsumerConfig();
+        admin = new AdminClientConfig();
 
-        bool hasConsumer = !string.IsNullOrWhiteSpace(consumer.BootstrapServers);
-        bool hasAdmin = !string.IsNullOrWhiteSpace(admin.BootstrapServers);
+        KafkaClientOptions consumerOptions = transport.ConsumerConfig;
+        KafkaClientOptions adminOptions = transport.AdminClientConfig;
+
+        bool hasConsumer = !string.IsNullOrWhiteSpace(consumerOptions.BootstrapServers);
+        bool hasAdmin = !string.IsNullOrWhiteSpace(adminOptions.BootstrapServers);
 
         if (!hasConsumer && !hasAdmin)
         {
+            notes.Add(new KafkaSourceNote("a cluster", "it has no bootstrap servers", "Wolverine's " + label + " has no bootstrap servers, so it was not listed."));
             return false;
         }
 
         if (!hasConsumer)
         {
-            consumer.BootstrapServers = admin.BootstrapServers;
+            consumerOptions = adminOptions;
         }
         else if (!hasAdmin)
         {
-            admin.BootstrapServers = consumer.BootstrapServers;
+            adminOptions = consumerOptions;
+        }
+
+        return TryConnection(consumerOptions, consumer, label, notes) && TryConnection(adminOptions, admin, label, notes);
+    }
+
+    /// <summary>
+    /// One client's connection: <c>bootstrap.servers</c> and <c>client.id</c>, and <c>security.protocol</c> from TLS and SASL - <c>SASL_SSL</c> for both, <c>SSL</c> for TLS alone,
+    /// <c>SASL_PLAINTEXT</c> for SASL alone, <c>PLAINTEXT</c> for neither - with <c>sasl.mechanism</c>, <c>sasl.username</c> and <c>sasl.password</c> for PLAIN, SCRAM-SHA-256 and SCRAM-SHA-512.
+    /// </summary>
+    private static bool TryConnection(KafkaClientOptions options, ClientConfig target, string label, List<KafkaSourceNote> notes)
+    {
+        Confluent.Kafka.SaslMechanism? mechanism = null;
+
+        if (options.SaslMechanism is { } sasl)
+        {
+            mechanism = sasl switch
+            {
+                Dekaf.Security.Sasl.SaslMechanism.Plain => Confluent.Kafka.SaslMechanism.Plain,
+                Dekaf.Security.Sasl.SaslMechanism.ScramSha256 => Confluent.Kafka.SaslMechanism.ScramSha256,
+                Dekaf.Security.Sasl.SaslMechanism.ScramSha512 => Confluent.Kafka.SaslMechanism.ScramSha512,
+                _ => null,
+            };
+
+            if (mechanism is null)
+            {
+                string name = sasl.ToString();
+                notes.Add(new KafkaSourceNote(
+                    "a cluster",
+                    "it authenticates with " + name + ", which Wolverine configures in builder callbacks",
+                    "Wolverine's " + label + " authenticates with " + name + ", which Wolverine configures in its builder callbacks that Data Studio cannot read, so it was not listed."));
+                return false;
+            }
+        }
+
+        bool tls = options.UseTls == true;
+
+        target.BootstrapServers = options.BootstrapServers;
+
+        if (!string.IsNullOrWhiteSpace(options.ClientId))
+        {
+            target.ClientId = options.ClientId;
+        }
+
+        target.SecurityProtocol = (tls, mechanism is not null) switch
+        {
+            (true, true) => SecurityProtocol.SaslSsl,
+            (true, false) => SecurityProtocol.Ssl,
+            (false, true) => SecurityProtocol.SaslPlaintext,
+            _ => SecurityProtocol.Plaintext,
+        };
+
+        if (mechanism is { } chosen)
+        {
+            target.SaslMechanism = chosen;
+            target.SaslUsername = options.SaslUsername;
+            target.SaslPassword = options.SaslPassword;
         }
 
         return true;
