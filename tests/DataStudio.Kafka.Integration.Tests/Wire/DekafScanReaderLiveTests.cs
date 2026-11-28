@@ -1,0 +1,210 @@
+using DataStudio.Kafka.Core.Wire;
+using DataStudio.Kafka.Dekaf.Wire;
+using DataStudio.Kafka.Integration.Tests.Support;
+using DataStudio.Kafka.Tests.Contract;
+
+namespace DataStudio.Kafka.Integration.Tests.Wire;
+
+/// <summary>
+/// The Dekaf scan reader on a real broker, Kafka 4.4 only (310-D decisions 7 and 8; SPIKE-310 W1, W2 and B1): a deleted offset kills Dekaf's consumer and the reader rebuilds it at its own
+/// tracked offsets, a partition end that races ahead of a slow consumer is held until the partition is read up to it, and a <c>LogAppendTime</c> record has no timestamp. The wire
+/// contract on the same driver is <c>WireContractLiveTestsDekaf4</c>.
+/// </summary>
+[Collection(KafkaCollections.V4)]
+public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static DekafScanReader Open(LiveContractCluster cluster, KafkaScanLimits? limits = null) =>
+        (DekafScanReader) cluster.Wire.OpenReader(new WireReaderOptions(Guid.NewGuid(), WireIsolation.ReadCommitted, limits ?? new KafkaScanLimits()));
+
+    /// <summary>Reads until the condition holds or the deadline passes; every outcome is kept. Waiting on a condition, never a delay.</summary>
+    private static List<WireReadOutcome> ReadUntil(DekafScanReader reader, Func<List<WireReadOutcome>, bool> done, TimeSpan? within = null)
+    {
+        List<WireReadOutcome> outcomes = [];
+        DateTime end = DateTime.UtcNow + (within ?? TimeSpan.FromSeconds(60));
+
+        while (!done(outcomes) && DateTime.UtcNow < end)
+        {
+            WireReadOutcome outcome = reader.Read(TimeSpan.FromMilliseconds(200));
+
+            if (outcome is not WireReadOutcome.IdleOutcome)
+            {
+                outcomes.Add(outcome);
+            }
+        }
+
+        return outcomes;
+    }
+
+    private static IEnumerable<WireRecord> Records(IEnumerable<WireReadOutcome> outcomes) => outcomes.OfType<WireReadOutcome.Record>().Select(static x => x.Value);
+
+    [Fact]
+    public async Task A_record_of_a_LogAppendTime_topic_has_no_timestamp_and_one_of_a_CreateTime_topic_keeps_its_own()
+    {
+        // B1 (thomhurst/Dekaf#4209): Dekaf reports the producer's CreateTime under the broker's label. Produced with CreateTime 1000 ms on a LogAppendTime topic, Confluent reads the broker's
+        // time (about now) and Dekaf read 1000. The driver reports no timestamp, so the engine counts the record undecidable. When the floor moves to a fixed Dekaf this test changes with it.
+        await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
+        string append = cluster.NewTopic("b1-append");
+        string create = cluster.NewTopic("b1-create");
+        await cluster.CreateTopicAsync(append, 1, new Dictionary<string, string> { ["message.timestamp.type"] = "LogAppendTime" });
+        await cluster.CreateTopicAsync(create, 1);
+        await cluster.ProduceAsync(append, 0, [new ContractRecord("k", "v", 1000), new ContractRecord("k2", "v2", 2000)]);
+        await cluster.ProduceAsync(create, 0, [new ContractRecord("k", "v", LiveScanEngine.T0.ToUnixTimeMilliseconds())]);
+
+        using DekafScanReader reader = Open(cluster);
+        reader.Assign([new WirePartitionOffset(append, 0, 0), new WirePartitionOffset(create, 0, 0)]);
+
+        List<WireReadOutcome> outcomes = ReadUntil(reader, static x => x.OfType<WireReadOutcome.PartitionEnd>().Count() == 2);
+
+        WireRecord[] appended = [.. Records(outcomes).Where(x => x.Topic == append)];
+        appended.Should().HaveCount(2);
+        appended.Should().OnlyContain(static x => x.TimestampType == WireTimestampType.NotAvailable && x.TimestampMs == -1, "a LogAppendTime record has no timestamp on Dekaf 1.25 (thomhurst/Dekaf#4209)");
+        Records(outcomes).Single(x => x.Topic == create).Should().Match<WireRecord>(static x => x.TimestampType == WireTimestampType.CreateTime && x.TimestampMs == LiveScanEngine.T0.ToUnixTimeMilliseconds());
+    }
+
+    [Fact]
+    public async Task A_deleted_offset_kills_the_consumer_and_the_reader_rebuilds_it_at_its_own_offsets_with_no_gap_and_no_duplicate()
+    {
+        // W1: assigned below the log start, Dekaf's enumerator throws OffsetOutOfRange naming the partition only in its message, and nothing recovers that consumer. The reader reports the
+        // failure with the partition it parsed, Reposition builds a new consumer, and the healthy partition of the same scan goes on from where the reader had read it.
+        await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
+        string topic = cluster.NewTopic("w1");
+        await cluster.CreateTopicAsync(topic, 2);
+        await cluster.ProduceAsync(topic, 0, [.. Enumerable.Range(0, 100).Select(static i => LiveRecords.At(i, "k" + i, "v" + i))]);
+        await cluster.ProduceAsync(topic, 1, [.. Enumerable.Range(0, 100).Select(static i => LiveRecords.At(i, "k" + i, "v" + i))]);
+        await cluster.DeleteRecordsAsync(topic, 0, 40);
+
+        WirePartition gone = new(topic, 0);
+
+        using DekafScanReader reader = Open(cluster);
+        reader.Assign([new WirePartitionOffset(topic, 0, 10), new WirePartitionOffset(topic, 1, 0)]);
+
+        List<WireReadOutcome> before = ReadUntil(reader, static x => x.OfType<WireReadOutcome.Failure>().Any());
+
+        WireReadOutcome.Failure failure = before.OfType<WireReadOutcome.Failure>().Should().ContainSingle().Subject;
+        failure.Error.Should().BeOfType<WireError.OffsetOutOfRange>().Which.Partition.Should().Be(gone);
+        failure.Partition.Should().Be(gone, "the partition is parsed from the exception's message against the assigned set");
+
+        reader.Reposition(new WirePartitionOffset(topic, 0, 40));
+        reader.Rebuilds.Should().Be(1);
+
+        List<WireReadOutcome> after = ReadUntil(reader, static x => x.OfType<WireReadOutcome.PartitionEnd>().Count() == 2);
+
+        WireReadOutcome[] all = [.. before, .. after];
+        all.OfType<WireReadOutcome.Failure>().Should().ContainSingle("no second failure after the rebuild");
+        Records(all).Where(x => x.Partition == 0).Select(static x => x.Offset).Should().Equal(Enumerable.Range(40, 60).Select(static x => (long) x), "partition 0 continues at the position the engine gave it");
+        Records(all).Where(x => x.Partition == 1).Select(static x => x.Offset).Should().Equal(Enumerable.Range(0, 100).Select(static x => (long) x), "the healthy partition lost nothing and read nothing twice across the rebuild");
+        after.OfType<WireReadOutcome.PartitionEnd>().Select(static x => (x.Partition.Partition, x.Offset)).Should().BeEquivalentTo([(0, 100L), (1, 100L)]);
+    }
+
+    [Fact]
+    public async Task An_offset_above_the_end_of_the_log_is_reported_the_same_way()
+    {
+        await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
+        string topic = cluster.NewTopic("w1-above");
+        await cluster.CreateTopicAsync(topic, 1);
+        await cluster.ProduceAsync(topic, 0, [.. Enumerable.Range(0, 10).Select(static i => LiveRecords.At(i, "k", "v"))]);
+
+        using DekafScanReader reader = Open(cluster);
+        reader.Assign([new WirePartitionOffset(topic, 0, 100_000)]);
+
+        List<WireReadOutcome> outcomes = ReadUntil(reader, static x => x.OfType<WireReadOutcome.Failure>().Any());
+
+        outcomes.OfType<WireReadOutcome.Failure>().Should().ContainSingle().Which.Error.Should().BeOfType<WireError.OffsetOutOfRange>();
+    }
+
+    [Fact]
+    public async Task A_partition_end_is_not_passed_on_while_records_of_that_partition_are_still_to_come_for_a_slow_consumer()
+    {
+        // W2: with a queue that can hold a partition's tail and a consumer slower than the fetch, Dekaf raised the end while up to 80 % of the records were undelivered (measured: EOF at 5000 after
+        // 1008 delivered). The pacing is the subject of this test, so it sleeps between small reads; the assertion is a condition: at the end of each partition, every record of it was returned.
+        await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
+        string topic = cluster.NewTopic("w2");
+        await cluster.CreateTopicAsync(topic, 2);
+        const int Count = 3000;
+        string value = new('x', 512);
+
+        for (int partition = 0; partition < 2; partition++)
+        {
+            for (int block = 0; block < Count; block += 500)
+            {
+                await cluster.ProduceAsync(topic, partition, [.. Enumerable.Range(block, 500).Select(i => LiveRecords.At(i % 1000, "k", value))]);
+            }
+        }
+
+        using DekafScanReader reader = Open(cluster);
+        reader.Assign([new WirePartitionOffset(topic, 0, 0), new WirePartitionOffset(topic, 1, 0)]);
+
+        Dictionary<int, int> delivered = new() { [0] = 0, [1] = 0 };
+        Dictionary<int, int> deliveredAtEnd = [];
+        int reads = 0;
+        DateTime end = DateTime.UtcNow.AddSeconds(90);
+
+        while (deliveredAtEnd.Count < 2 && DateTime.UtcNow < end)
+        {
+            switch (reader.Read(TimeSpan.FromMilliseconds(200)))
+            {
+                case WireReadOutcome.Record record:
+                    delivered[record.Value.Partition]++;
+
+                    // A consumer that is slower than the fetch: a short pause every few records.
+                    if (++reads % 25 == 0)
+                    {
+                        Thread.Sleep(1);
+                    }
+
+                    break;
+                case WireReadOutcome.PartitionEnd partitionEnd:
+                    deliveredAtEnd[partitionEnd.Partition.Partition] = delivered[partitionEnd.Partition.Partition];
+                    break;
+            }
+        }
+
+        deliveredAtEnd.Should().HaveCount(2, "both partitions ended");
+        deliveredAtEnd[0].Should().Be(Count, "the end of partition 0 came after all its records");
+        deliveredAtEnd[1].Should().Be(Count, "the end of partition 1 came after all its records");
+    }
+
+    [Fact]
+    public async Task A_paused_partition_delivers_nothing_until_it_is_resumed_and_then_everything_once_in_order()
+    {
+        await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
+        string topic = cluster.NewTopic("pause");
+        await cluster.CreateTopicAsync(topic, 2);
+        await cluster.ProduceAsync(topic, 0, [.. Enumerable.Range(0, 200).Select(static i => LiveRecords.At(i, "k", "v"))]);
+        await cluster.ProduceAsync(topic, 1, [.. Enumerable.Range(0, 200).Select(static i => LiveRecords.At(i, "k", "v"))]);
+
+        using DekafScanReader reader = Open(cluster);
+        reader.Assign([new WirePartitionOffset(topic, 0, 0), new WirePartitionOffset(topic, 1, 0)]);
+
+        List<WireReadOutcome> first = ReadUntil(reader, static x => Records(x).Count(static r => r.Partition == 0) >= 5);
+        reader.Pause([new WirePartition(topic, 0)]);
+        int seenWhenPaused = Records(first).Count(static x => x.Partition == 0);
+
+        // Everything of partition 1 arrives; nothing of partition 0 does while it is paused.
+        List<WireReadOutcome> during = ReadUntil(reader, x => Records(x).Count(static r => r.Partition == 1) + Records(first).Count(static r => r.Partition == 1) >= 200, TimeSpan.FromSeconds(60));
+        Records(during).Should().NotContain(static x => x.Partition == 0, "a paused partition delivers nothing");
+
+        reader.Resume([new WirePartition(topic, 0)]);
+        List<WireReadOutcome> rest = ReadUntil(reader, x => Records(x).Count(static r => r.Partition == 0) + seenWhenPaused >= 200);
+
+        long[] offsets = [.. Records(first).Where(static x => x.Partition == 0).Concat(Records(rest).Where(static x => x.Partition == 0)).Select(static x => x.Offset)];
+        offsets.Should().Equal(Enumerable.Range(0, 200).Select(static x => (long) x), "no record lost and none twice across the pause");
+        reader.HeldStrays.Should().BeGreaterThanOrEqualTo(0);
+    }
+
+    [Fact]
+    public async Task An_unknown_topic_neither_delivers_nor_is_created()
+    {
+        // Dekaf's consumer with the default allow-auto-create creates a topic it is assigned (SPIKE-310 Q2); the reader turns it off, as admin, who could create it.
+        await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
+        string topic = cluster.NewTopic("ghost");
+
+        using DekafScanReader reader = Open(cluster);
+        reader.Assign([new WirePartitionOffset(topic, 0, 0)]);
+
+        ReadUntil(reader, static x => x.Count > 0, TimeSpan.FromSeconds(5)).Should().BeEmpty("an unknown topic produces neither a record nor an error: the engine's stall guard ends it");
+        (await cluster.TopicExistsAsync(topic)).Should().BeFalse();
+    }
+}

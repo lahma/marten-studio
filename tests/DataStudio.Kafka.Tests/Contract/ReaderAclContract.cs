@@ -25,6 +25,12 @@ public abstract class ReaderAclContract
 
     internal abstract Task<IContractCluster> OpenAsync(ContractPrincipal principal);
 
+    /// <summary>
+    /// Whether the driver's consumer asks for a group, and so is refused one: librdkafka's has a group id, never subscribed, and reports one non-fatal <c>GroupAuthorizationFailed</c> without a group ACL
+    /// (SPIKE S1); Dekaf's has no group id at all (SPIKE-310 Q2), so a principal with no group ACL scans with no refusal.
+    /// </summary>
+    protected virtual bool RefusedWithoutGroupAcl => true;
+
     [Fact]
     public async Task Without_a_group_acl_every_record_arrives_and_exactly_one_refusal_names_the_scan_group()
     {
@@ -40,9 +46,10 @@ public abstract class ReaderAclContract
             reader =>
             {
                 reader.Assign([new WirePartitionOffset(topic, 0, 0)]);
+                bool refused = RefusedWithoutGroupAcl;
                 List<WireReadOutcome> seen = DrainUntil(
                     reader,
-                    list => list.OfType<WireReadOutcome.PartitionEnd>().Any() && list.OfType<WireReadOutcome.Failure>().Any());
+                    list => list.OfType<WireReadOutcome.PartitionEnd>().Any() && (!refused || list.OfType<WireReadOutcome.Failure>().Any()));
 
                 // The refusal arrives once, within about half a second of the assign: nothing else follows it.
                 seen.AddRange(ReadFor(reader, TimeSpan.FromSeconds(2)));
@@ -50,9 +57,17 @@ public abstract class ReaderAclContract
             });
 
         outcomes.OfType<WireReadOutcome.Record>().Select(static x => x.Value.Offset).Should().Equal(Enumerable.Range(0, 20).Select(static x => (long) x));
-        WireReadOutcome.Failure failure = outcomes.OfType<WireReadOutcome.Failure>().Should().ContainSingle().Subject;
-        failure.Error.Should().Be(new WireError.NotAuthorized(KafkaAclOperation.Describe, KafkaResourceType.Group, "data-studio-" + scanId.ToString("N")));
-        failure.Partition.Should().BeNull("a group refusal is about the scan, not a partition");
+        if (RefusedWithoutGroupAcl)
+        {
+            WireReadOutcome.Failure failure = outcomes.OfType<WireReadOutcome.Failure>().Should().ContainSingle().Subject;
+            failure.Error.Should().Be(new WireError.NotAuthorized(KafkaAclOperation.Describe, KafkaResourceType.Group, "data-studio-" + scanId.ToString("N")));
+            failure.Partition.Should().BeNull("a group refusal is about the scan, not a partition");
+        }
+        else
+        {
+            outcomes.OfType<WireReadOutcome.Failure>().Should().BeEmpty("a consumer with no group id has no group to be refused");
+        }
+
         outcomes.OfType<WireReadOutcome.PartitionEnd>().Should().ContainSingle().Which.Offset.Should().Be(20);
     }
 

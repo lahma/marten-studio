@@ -3,6 +3,7 @@ using Confluent.Kafka.Admin;
 
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Integration.Tests.Support;
+using DataStudio.Kafka.Tests.Contract;
 
 namespace DataStudio.Kafka.Integration.Tests.Scanning;
 
@@ -10,7 +11,7 @@ namespace DataStudio.Kafka.Integration.Tests.Scanning;
 /// AGENTS.md hard rule 17 on the broker, for scans: after scans as <c>admin</c> (who may create topics, and whose broker auto-creates them) and
 /// as <c>reader</c>, no topic was created, the scan's group has no committed offset, and no group named for a scan exists on the cluster.
 /// </summary>
-public abstract class ReadNeverWritesScanLiveTests(KafkaFixture fixture)
+public abstract class ReadNeverWritesScanLiveTests(KafkaFixture fixture, KafkaDriverKind driver = KafkaDriverKind.Confluent)
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -31,7 +32,7 @@ public abstract class ReadNeverWritesScanLiveTests(KafkaFixture fixture)
 
         string[] topicsBefore = TopicNames();
 
-        await using LiveScanEngine engine = LiveScanEngine.Create(fixture, user);
+        await using LiveScanEngine engine = LiveScanEngine.Create(fixture, user, driver: driver);
         (_, KafkaScanResult result, IReadOnlyList<KafkaMatch> matches) = await engine.RunAsync(LiveScanEngine.Request([topic], "key ^= 'k'"), Token);
         result.StopReason.Should().Be(KafkaScanStopReason.Completed);
         matches.Should().HaveCount(100);
@@ -81,7 +82,7 @@ public abstract class ReadNeverWritesScanLiveTests(KafkaFixture fixture)
 
         string[] topicsBefore = TopicNames();
 
-        await using LiveScanEngine engine = LiveScanEngine.Create(fixture, user);
+        await using LiveScanEngine engine = LiveScanEngine.Create(fixture, user, driver: driver);
         KafkaScanHandle first = await TailLiveTests.StartAsync(engine, [topic]);
         await using KafkaScanHandle firstGuard = first;
         TailLiveTests.UntilCaughtUp(first);
@@ -146,6 +147,13 @@ public abstract class ReadNeverWritesScanLiveTests(KafkaFixture fixture)
             .Where(static x => !x.StartsWith("__", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
     }
 }
+
+/// <summary>
+/// <see cref="ReadNeverWritesScanLiveTests" /> through the Dekaf driver, on Kafka 4.4.0 only (hard rule 17, D37): scans and live tails as <c>admin</c>, <c>reader</c> and <c>nogroup</c> create no
+/// topic, commit no offset and leave no group. The Dekaf consumer has no group id at all, so there is nothing to commit and no coordinator to ask.
+/// </summary>
+[Collection(KafkaCollections.V4)]
+public sealed class ReadNeverWritesScanLiveTestsDekaf4(Kafka4Fixture fixture) : ReadNeverWritesScanLiveTests(fixture, KafkaDriverKind.Dekaf);
 
 /// <summary><see cref="ReadNeverWritesScanLiveTests" /> on Kafka 3.9.2.</summary>
 [Collection(KafkaCollections.V39)]

@@ -11,6 +11,16 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Kafka.Tests.Contract;
 
+/// <summary>The Kafka driver a live suite runs the engine on: the contract is one, and it runs on each (D36).</summary>
+public enum KafkaDriverKind
+{
+    /// <summary>Confluent.Kafka, on Kafka 3.9 and 4.4.</summary>
+    Confluent,
+
+    /// <summary>Dekaf, on Kafka 4.4 only: it needs Kafka 4.0 or later.</summary>
+    Dekaf,
+}
+
 /// <summary>What the engine takes from its shell, for a test.</summary>
 internal sealed class TestEngineSettings(TimeSpan catalogTimeToLive) : IKafkaEngineSettings
 {
@@ -71,19 +81,55 @@ internal sealed class EngineHarness : IAsyncDisposable
         Action<KafkaEngineOptions>? configure = null) =>
         Build(null, null, catalogTimeToLive, configure, client, null);
 
+    /// <summary>The engine over the real Dekaf wire, for a live cluster: the neutral connection and <c>UseDekaf()</c>.</summary>
+    public static EngineHarness ForDekaf(
+        KafkaConnection connection,
+        TimeSpan? catalogTimeToLive = null,
+        Action<KafkaEngineOptions>? configure = null) =>
+        Build(null, null, catalogTimeToLive, configure, new ClientConfig(), null, connection);
+
+    /// <summary>Adds the cluster of a live suite to the options with the driver it runs on.</summary>
+    /// <param name="options">The engine's options.</param>
+    /// <param name="client">The broker as a Confluent client configuration.</param>
+    /// <param name="connection">The same broker, client-neutral.</param>
+    /// <param name="driver">The driver.</param>
+    public static void AddLiveCluster(KafkaEngineOptions options, ClientConfig client, KafkaConnection connection, KafkaDriverKind driver)
+    {
+        if (driver == KafkaDriverKind.Dekaf)
+        {
+            options.UseDekaf();
+            options.AddCluster(ClusterKey, connection);
+        }
+        else
+        {
+            options.AddCluster(ClusterKey, client);
+        }
+    }
+
     private static EngineHarness Build(
         IKafkaWireFactory? factory,
         TimeProvider? clock,
         TimeSpan? catalogTimeToLive,
         Action<KafkaEngineOptions>? configure,
         ClientConfig client,
-        Action<KafkaClusterBuilder>? cluster)
+        Action<KafkaClusterBuilder>? cluster,
+        KafkaConnection? neutral = null)
     {
         CapturingLoggerProvider logs = new();
         TimeProvider time = clock ?? TimeProvider.System;
 
         KafkaEngineOptions options = new();
-        options.AddCluster(ClusterKey, client, cluster);
+
+        if (neutral is not null)
+        {
+            options.UseDekaf();
+            options.AddCluster(ClusterKey, neutral, cluster);
+        }
+        else
+        {
+            options.AddCluster(ClusterKey, client, cluster);
+        }
+
         configure?.Invoke(options);
 
         ServiceCollection services = new();

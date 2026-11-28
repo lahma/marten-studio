@@ -4,7 +4,9 @@ using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Predicates;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Windows;
+using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Integration.Tests.Support;
+using DataStudio.Kafka.Tests.Contract;
 
 using JasperFx.CodeGeneration;
 
@@ -24,8 +26,7 @@ namespace DataStudio.Kafka.Integration.Tests.Wolverine;
 /// assignment and its lag) through <see cref="IKafkaDiagnostics" />, and that a key search over a topic Wolverine's own Dekaf producer wrote prunes to the one partition the
 /// key maps to on the murmur2 claim - the claim the adapter makes for every Wolverine 7 topic, which the sampled window verifies against what Dekaf really wrote.
 /// </summary>
-[Collection(KafkaCollections.V4)]
-public sealed class Wolverine7LiveTests(Kafka4Fixture broker)
+public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind driver)
 {
     private const int Partitions = 6;
     private const int Records = 600;
@@ -67,7 +68,12 @@ public sealed class Wolverine7LiveTests(Kafka4Fixture broker)
             options.Discovery.DisableConventionalDiscovery();
             options.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
         });
-        builder.Services.AddDataStudio().AddKafka(kafka => kafka.UseConfluent().UseWolverineKafka());
+        // The adapter chooses no driver (owner decision, thomhurst/Dekaf#4210): the host says which client reads its clusters.
+        builder.Services.AddDataStudio().AddKafka(kafka =>
+        {
+            _ = driver == KafkaDriverKind.Dekaf ? kafka.UseDekaf() : kafka.UseConfluent();
+            kafka.UseWolverineKafka();
+        });
 
         await using WebApplication app = builder.Build();
         await app.StartAsync(Token);
@@ -82,13 +88,30 @@ public sealed class Wolverine7LiveTests(Kafka4Fixture broker)
                 await bus.PublishAsync(new WolverineLiveFact("fact-" + i), new DeliveryOptions { PartitionKey = Key(i) });
             }
 
+            // PublishAsync returns when Wolverine has the message, not when the broker has the record, and the plan below samples the window for the claim: wait, on the broker's own count, until
+            // every record is in (a plan made while the sender was still flushing found too few records to verify murmur2 and fell back to a scan).
+            await WaitForRecordsAsync(admin, send);
+
             // The engine lists the application's cluster, with the listener's group and the sender's topic.
             KafkaClusterRegistry registry = app.Services.GetRequiredService<KafkaClusterRegistry>();
             registry.Notes.Should().BeEmpty();
             KafkaClusterDefinition cluster = registry.Get("wolverine");
-            ConfluentCluster.ConsumerSettings(cluster)["bootstrap.servers"].Should().Be(broker.Bootstrap);
-            ConfluentCluster.ConsumerSettings(cluster)["security.protocol"].Should().Be("sasl_plaintext");
-            ConfluentCluster.ConsumerSettings(cluster)["sasl.mechanism"].Should().Be("PLAIN");
+
+            if (driver == KafkaDriverKind.Dekaf)
+            {
+                // The neutral connection the adapter read from Wolverine's own options: the same broker, PLAIN, no TLS.
+                KafkaNeutralConnection neutral = cluster.Connection.Should().BeOfType<KafkaNeutralConnection>().Subject;
+                neutral.Consumer.BootstrapServers.Should().Be(broker.Bootstrap);
+                neutral.Consumer.SaslMechanism.Should().Be(KafkaSaslMechanism.Plain);
+                neutral.Consumer.UseTls.Should().BeFalse();
+            }
+            else
+            {
+                ConfluentCluster.ConsumerSettings(cluster)["bootstrap.servers"].Should().Be(broker.Bootstrap);
+                ConfluentCluster.ConsumerSettings(cluster)["security.protocol"].Should().Be("sasl_plaintext");
+                ConfluentCluster.ConsumerSettings(cluster)["sasl.mechanism"].Should().Be("PLAIN");
+            }
+
             cluster.Descriptor(listen).Discovered!.ConsumerGroup.Should().Be(service);
             cluster.Descriptor(send).Discovered!.Role.Should().Be(KafkaTopicRole.Sender);
             cluster.Descriptor(send).Discovered!.Partitioner.Should().BeSameAs(KafkaPartitioner.Murmur2);
@@ -137,6 +160,25 @@ public sealed class Wolverine7LiveTests(Kafka4Fixture broker)
         }
     }
 
+    private static async Task WaitForRecordsAsync(LiveContractCluster admin, string topic)
+    {
+        using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(60));
+        using PeriodicTimer poll = new(TimeSpan.FromMilliseconds(250));
+        WirePartition[] partitions = [.. Enumerable.Range(0, Partitions).Select(x => new WirePartition(topic, x))];
+
+        do
+        {
+            WireResult<IReadOnlyList<WireOffset>> ends = await admin.Wire.ListOffsetsAsync(partitions, WireOffsetSpec.Latest, WireIsolation.ReadCommitted, deadline.Token);
+
+            if (ends.IsOk && ends.Value.Sum(static x => x.Offset) >= Records)
+            {
+                return;
+            }
+        }
+        while (await poll.WaitForNextTickAsync(deadline.Token));
+    }
+
     private static async Task<KafkaGroupStatus> WaitForMemberAsync(IKafkaDiagnostics diagnostics, string group, string topic)
     {
         using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(Token);
@@ -158,3 +200,14 @@ public sealed class Wolverine7LiveTests(Kafka4Fixture broker)
         throw new TimeoutException("Wolverine's group " + group + " has no member.");
     }
 }
+
+/// <summary>A Wolverine 7 application beside the studio's engine, read with the Confluent driver (3.0).</summary>
+[Collection(KafkaCollections.V4)]
+public sealed class Wolverine7ConfluentLiveTests(Kafka4Fixture broker) : Wolverine7LiveTests(broker, KafkaDriverKind.Confluent);
+
+/// <summary>
+/// The same application read with the Dekaf driver, the client Wolverine 7 itself uses (310-D decision 11): <c>UseWolverineKafka()</c> chooses no driver, and a Wolverine host that calls
+/// <c>UseDekaf()</c> has its cluster, its KIP-848 group and its murmur2 keys read through the neutral connection the adapter contributes.
+/// </summary>
+[Collection(KafkaCollections.V4)]
+public sealed class Wolverine7DekafLiveTests(Kafka4Fixture broker) : Wolverine7LiveTests(broker, KafkaDriverKind.Dekaf);

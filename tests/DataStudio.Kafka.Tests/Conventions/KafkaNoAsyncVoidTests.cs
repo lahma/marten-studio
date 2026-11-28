@@ -41,7 +41,7 @@ public class KafkaNoAsyncVoidTests
     [Fact]
     public void No_compiled_method_in_a_kafka_assembly_is_an_async_void()
     {
-        Assembly[] assemblies = [typeof(KafkaEngineOptions).Assembly, typeof(KafkaConfluentExtensions).Assembly, typeof(KafkaOptions).Assembly];
+        Assembly[] assemblies = [typeof(KafkaEngineOptions).Assembly, typeof(KafkaConfluentExtensions).Assembly, typeof(KafkaDekafExtensions).Assembly, typeof(KafkaOptions).Assembly];
 
         Type[] types = [.. assemblies.SelectMany(static x => x.GetTypes())];
         types.Should().HaveCountGreaterThan(50, "scanning nothing would pass for the wrong reason");
@@ -80,7 +80,7 @@ public class KafkaNoAsyncVoidTests
         AsyncVoid.IsMatch(SourceScanner.StripCommentsAndStrings(source)).Should().Be(expected);
     }
 
-    private static readonly string[] SourceProjects = ["DataStudio.Kafka.Core", "DataStudio.Kafka.Confluent", "DataStudio.Kafka"];
+    private static readonly string[] SourceProjects = ["DataStudio.Kafka.Core", "DataStudio.Kafka.Confluent", "DataStudio.Kafka.Dekaf", "DataStudio.Kafka"];
 
     private static string[] KafkaSourceFiles() =>
         [

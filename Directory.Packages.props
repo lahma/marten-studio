@@ -212,13 +212,17 @@
     pins, so a Wolverine host is never raised by the driver. Dekaf 1.29.0 behaved identically in every probe the spike re-ran (SPIKE-310, Q8). The rows are exact: Dekaf is one
     maintainer's client, its codec packages are versioned with it, and a range would let a host take a release nobody here has read. The driver is not packed
     (310-D decision 2, thomhurst/Dekaf#4210).
+
+    Conditional, like the Microsoft.Extensions rows below: a central PackageVersion that names Dekaf would, through CentralPackageTransitivePinningEnabled, write Dekaf into the nuspec of every packed project that
+    reaches it transitively, and DataStudio.Kafka.Wolverine reaches it through WolverineFx.Kafka 7 (Pack asserts that nuspec names no Dekaf: the adapter references none of its own). Only the driver project sees the rows; the test
+    projects get Dekaf transitively from it, at the version its rows give.
   -->
   <PropertyGroup Label="Kafka Dekaf version">
     <DataStudioDekafFloor>1.25.0</DataStudioDekafFloor>
     <DataStudioDekafVersion Condition="'$(DataStudioDekafVersion)' == ''">$(DataStudioDekafFloor)</DataStudioDekafVersion>
   </PropertyGroup>
 
-  <ItemGroup Label="Kafka Dekaf driver (src/DataStudio.Kafka.Dekaf)">
+  <ItemGroup Label="Kafka Dekaf driver (src/DataStudio.Kafka.Dekaf; it sets DataStudioKafkaDekafDriver)" Condition="'$(DataStudioKafkaDekafDriver)' == 'true'">
     <PackageVersion Include="Dekaf" Version="$(DataStudioDekafVersion)" />
     <PackageVersion Include="Dekaf.Compression.Lz4" Version="$(DataStudioDekafVersion)" />
     <PackageVersion Include="Dekaf.Compression.Zstd" Version="$(DataStudioDekafVersion)" />

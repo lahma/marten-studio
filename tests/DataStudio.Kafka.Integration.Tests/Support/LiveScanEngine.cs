@@ -41,14 +41,14 @@ internal sealed class LiveScanEngine : IAsyncDisposable
     public KafkaScanOwner Owner { get; } = new("live-owner");
 
     /// <summary>Builds the engine for a principal of the fixture's broker.</summary>
-    public static LiveScanEngine Create(KafkaFixture fixture, string user, Action<KafkaEngineOptions>? configure = null, IScanObserver? observer = null)
+    public static LiveScanEngine Create(KafkaFixture fixture, string user, Action<KafkaEngineOptions>? configure = null, IScanObserver? observer = null, KafkaDriverKind driver = KafkaDriverKind.Confluent)
     {
         Assert.SkipUnless(DockerAvailability.IsAvailable, DockerAvailability.SkipReason);
         DockerAvailability.ThrowIfMissingOnContinuousIntegration();
 
         CapturingLoggerProvider logs = new();
         KafkaEngineOptions options = new();
-        options.AddCluster(EngineHarness.ClusterKey, fixture.Client(user));
+        EngineHarness.AddLiveCluster(options, fixture.Client(user), fixture.Connection(user), driver);
         configure?.Invoke(options);
 
         ServiceCollection services = new();

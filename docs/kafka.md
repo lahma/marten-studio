@@ -320,6 +320,31 @@ k.UseWolverineKafka(w => w.Cluster((tenant, c) => c.Profile(KafkaProfile.Product
 
 The cluster selector and the Settings page show each cluster's profile and the limits it comes to.
 
+## The Dekaf driver (not published yet)
+
+The repository also builds and tests **`DataStudio.Kafka.Dekaf`**, a second driver over [Dekaf](https://github.com/thomhurst/Dekaf), the client Wolverine 7 itself uses. **It is not packed or published**, and this section says why. Every Dekaf client starts a KIP-714
+client-telemetry manager, and Dekaf 1.25 has no switch to turn it off ([thomhurst/Dekaf#4210](https://github.com/thomhurst/Dekaf/issues/4210)); the Kafka module promises that its clients push no metrics, so the driver ships once a Dekaf release has the switch and the driver uses it. Until then `UseWolverineKafka()`
+chooses no driver, and a Wolverine host that wants Dekaf adds the project and chooses it itself:
+
+```csharp
+builder.Services.AddDataStudio().AddKafka(k => k
+    .UseDekaf()                               // one driver per application: UseConfluent() beside it is refused
+    .AddCluster("primary", new KafkaConnection
+    {
+        BootstrapServers = "broker-1:9092,broker-2:9092",
+        UseTls = true,
+        SaslMechanism = KafkaSaslMechanism.ScramSha512,
+        SaslUsername = "reader",
+        SaslPassword = password,
+    })
+    .UseWolverineKafka());
+```
+
+`KafkaConnection` is the client-neutral cluster (`AddCluster(key, KafkaConnection)` is in `DataStudio.Kafka.Core` and chooses no driver): servers, client id, TLS, and PLAIN or SCRAM. **Both drivers read it**, and the Dekaf driver reads nothing else
+(certificates, GSSAPI, OAuth and MSK IAM wait for an authentication hook of their own). The driver reads Kafka 4.0 or later, the version Dekaf supports; Kafka 3.8 and 3.9 were measured to work and an older broker is told "the Dekaf driver needs Kafka 4.0 or later".
+Two things differ from the Confluent driver, both measured. A topic with `message.timestamp.type=LogAppendTime` reads with **no timestamps** (Dekaf 1.25 gives the producer's time under the broker's label, [#4209](https://github.com/thomhurst/Dekaf/issues/4209)), so a time window counts its records as unreadable instead of
+placing them wrongly, and says so. And a consumer has **no group id at all**: a principal with no ACL on any group reads, with none of the refusal the Confluent consumer reports once. Dekaf is managed code, so none of librdkafka's native faults applies (the group-offsets read needs no dependent client).
+
 ## Wolverine
 
 `DataStudio.Kafka.Wolverine` lists the Kafka clusters and topics of the application's Wolverine configuration:
