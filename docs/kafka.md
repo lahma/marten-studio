@@ -368,7 +368,15 @@ The Kafka module never reads Wolverine's message store, never runs Wolverine's b
 `w.Cluster((broker, c) => c.OAuthBearerTokenRefresh(…))`), and never consumes with Wolverine's group ids. **Discovery
 adds no redaction rule:** declare rules for every topic that carries personal data.
 
-Wolverine 6.61 keeps its broker-per-tenant registrations internal. The Kafka module reads them through a guarded probe that lists
+**What Wolverine 7's options carry, and what they do not.** The cluster's connection is read from the options Wolverine keeps in plain properties - the bootstrap
+servers, the client id, TLS, and a SASL mechanism with its user name and password (PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512) - and Wolverine's other settings (custom
+certificates, mutual TLS, GSSAPI, OAuth bearer, AWS MSK IAM) live in its builder callbacks, which the module never runs. A cluster that authenticates with GSSAPI, OAuth or MSK
+IAM is not listed, with a note; one that needs a certificate or mutual TLS is listed and the broker refuses it, so declare that cluster yourself with
+`AddCluster(...)`. Wolverine 7's listeners use Dekaf, whose group consumers speak only
+KIP-848, so they need Kafka 4.0 or later, and their groups are the `consumer` protocol; the module reads those groups, members and lag as it does any other. Wolverine 7's
+producers partition with Dekaf's murmur2, which is Kafka's own hash, so a search by key reads one partition after the module has sampled the window and verified that.
+
+Wolverine 7 (as 6.61 did) keeps its broker-per-tenant registrations internal. The Kafka module reads them through a guarded probe that lists
 nothing when Wolverine's shape differs. A tenant's cluster has no configuration until Wolverine has connected it, which
 happens as the application starts, so the Kafka module reads tenants only after the application has started: until then the
 Settings page says "Not listed: some clusters, because the application had not started", and the first read after it adds the

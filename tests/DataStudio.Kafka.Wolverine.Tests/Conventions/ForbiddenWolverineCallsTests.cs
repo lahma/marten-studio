@@ -67,8 +67,8 @@ public class ForbiddenWolverineCallsTests
     private static readonly string[] AllowedReflectedNames = ["Tenants", "TenantId", "Transport"];
 
     /// <summary>
-    /// The three properties of Wolverine's Kafka transport whose types the shape check reads (Wolverine 7 changed them, #103). They are allowed to be looked up
-    /// by name in exactly one method, <c>WolverineClusterSource.HasConfluentShape</c>, and only as a <c>GetProperty</c> lookup whose <c>PropertyType</c> is read.
+    /// The three properties of Wolverine's Kafka transport whose types the shape check reads (Wolverine 7 changed them to its own option types, #103). They are allowed to be looked up
+    /// by name in exactly one method, <c>WolverineClusterSource.HasWolverine7Shape</c>, and only as a <c>GetProperty</c> lookup whose <c>PropertyType</c> is read.
     /// </summary>
     private static readonly string[] ShapeCheckNames = ["ConsumerConfig", "ProducerConfig", "AdminClientConfig"];
 
@@ -79,7 +79,7 @@ public class ForbiddenWolverineCallsTests
     };
 
     private static bool IsShapeCheck(MethodBase caller) =>
-        caller.DeclaringType == typeof(WolverineClusterSource) && caller.Name == nameof(WolverineClusterSource.HasConfluentShape);
+        caller.DeclaringType == typeof(WolverineClusterSource) && caller.Name == nameof(WolverineClusterSource.HasWolverine7Shape);
 
     private static readonly Dictionary<short, OpCode> OpCodesByValue = BuildOpCodes();
 
@@ -128,7 +128,7 @@ public class ForbiddenWolverineCallsTests
     [Fact]
     public void The_scan_finds_the_shape_names_looked_up_anywhere_else_and_any_other_reflection_in_the_shape_check()
     {
-        // The three names are allowed only in HasConfluentShape: the same lookup in another method is an offence.
+        // The three names are allowed only in HasWolverine7Shape: the same lookup in another method is an offence.
         ReflectionOffences([typeof(ShapeNamesElsewhere)], IsShapeCheck).Should().ContainSingle().Which.Should().Contain(nameof(ShapeNamesElsewhere));
 
         // And in the shape check itself, a call of reflection beyond the allowed four is an offence (the fixture stands in for it).

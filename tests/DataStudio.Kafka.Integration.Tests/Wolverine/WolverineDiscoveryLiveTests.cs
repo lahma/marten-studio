@@ -25,30 +25,19 @@ using Wolverine.Kafka.Internals;
 
 namespace DataStudio.Kafka.Integration.Tests.Wolverine;
 
-/// <summary>Kafka 3.9 for the application's own cluster and Kafka 4.x for its tenant's: one collection holding both brokers.</summary>
-public static class WolverineCollections
-{
-    /// <summary>The collection with both brokers.</summary>
-    public const string Pair = "kafka-wolverine-pair";
-}
-
-/// <summary>Both brokers, one fixture each.</summary>
-[CollectionDefinition(WolverineCollections.Pair, DisableParallelization = true)]
-public sealed class WolverinePairGroup : ICollectionFixture<Kafka39Fixture>, ICollectionFixture<Kafka4Fixture>;
-
 /// <summary>The one message type of the host under test; nothing handles it, and nothing is ever sent to the listener.</summary>
 /// <param name="Id">An id.</param>
 public sealed record WolverineLiveFact(string Id);
 
 /// <summary>
-/// D43, decisions 5 and 6, against a real Wolverine host: Kafka 3.9 for the application's own cluster, Kafka 4.x for the broker of its tenant
-/// <c>acme</c>, a listener with the native dead-letter queue and a sender, <c>AddPostgres()</c> with no data source beside
+/// D43, decisions 5 and 6, against a real Wolverine 7 host: Kafka 4.4 for the application's own cluster and a second Kafka 4.4 of its own for the broker of its tenant
+/// <c>acme</c> (Wolverine 7's Dekaf consumers speak only KIP-848, so every broker that has a listener is Kafka 4), a listener with the native dead-letter queue and a sender, <c>AddPostgres()</c> with no data source beside
 /// <c>AddKafka(k =&gt; k.UseWolverineKafka())</c>. The adapter reads the started host's configuration; a scan of the tenant entry reads the tenant
 /// broker's record and not the parent's; and on both brokers the Kafka module created nothing, joined nothing and committed nothing, while Wolverine's own group
 /// offsets and every configuration of the host are as they were.
 /// </summary>
-[Collection(WolverineCollections.Pair)]
-public sealed class WolverineDiscoveryLiveTests(Kafka39Fixture parent, Kafka4Fixture tenant)
+[Collection(KafkaCollections.V4)]
+public sealed class WolverineDiscoveryLiveTests(Kafka4Fixture parent)
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -56,10 +45,19 @@ public sealed class WolverineDiscoveryLiveTests(Kafka39Fixture parent, Kafka4Fix
     {
         config.BootstrapServers = broker.Bootstrap;
         config.SecurityProtocol = SecurityProtocol.SaslPlaintext;
-        config.SaslMechanism = SaslMechanism.Plain;
+        config.SaslMechanism = Confluent.Kafka.SaslMechanism.Plain;
         config.SaslUsername = "admin";
         config.SaslPassword = KafkaFixture.Password("admin");
         return config;
+    }
+
+    /// <summary>The same login as Wolverine 7's own options: SASL PLAIN over plaintext, which is what the fixtures' brokers speak.</summary>
+    private static void WithSasl(KafkaClientOptions options, KafkaFixture broker)
+    {
+        options.BootstrapServers = broker.Bootstrap;
+        options.SaslMechanism = global::Dekaf.Security.Sasl.SaslMechanism.Plain;
+        options.SaslUsername = "admin";
+        options.SaslPassword = KafkaFixture.Password("admin");
     }
 
     [KafkaFact]
@@ -67,6 +65,10 @@ public sealed class WolverineDiscoveryLiveTests(Kafka39Fixture parent, Kafka4Fix
     {
         Assert.SkipUnless(DockerAvailability.IsAvailable, DockerAvailability.SkipReason);
         DockerAvailability.ThrowIfMissingOnContinuousIntegration();
+
+        // The tenant's broker: a Kafka 4.4 of its own, never reused (the parent's is the collection's).
+        await using FreshKafkaFixture tenant = new(KafkaFixture.Image4);
+        await tenant.InitializeAsync();
 
         string run = parent.RunId;
         string service = "wolv-live-" + run;
@@ -80,15 +82,15 @@ public sealed class WolverineDiscoveryLiveTests(Kafka39Fixture parent, Kafka4Fix
         {
             options.ServiceName = service;
             options.UseKafka(parent.Bootstrap)
-                .ConfigureClient(config => WithSasl(config, parent))
+                .ConfigureClient(client => WithSasl(client, parent))
                 .AutoProvision()
-                .AddTenant("acme", expression => expression.ConfigureClient(config => config.BootstrapServers = tenant.Bootstrap));
+                .AddTenant("acme", expression => expression.ConfigureClient(client => client.BootstrapServers = tenant.Bootstrap));
             options.ListenToKafkaTopic(listen).EnableNativeDeadLetterQueue().DefaultSerializer(new LiveStructuredSerializer());
             options.PublishMessage<WolverineLiveFact>().ToKafkaTopic(send);
             options.Durability.Mode = DurabilityMode.Solo;
 
             // No handler and no runtime compiler: the host under test only declares transports, which is all the adapter reads, and
-            // Wolverine 6.61 refuses to start in its dynamic code mode without the compiler package (a package this test does not need).
+            // Wolverine refuses to start in its dynamic code mode without the compiler package (a package this test does not need).
             options.Discovery.DisableConventionalDiscovery();
             options.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
         });
@@ -210,10 +212,15 @@ public sealed class WolverineDiscoveryLiveTests(Kafka39Fixture parent, Kafka4Fix
     /// <summary>Every configuration pair of the host's Kafka transport and its tenants, as text, so two readings compare by value.</summary>
     private static string[] HostConfigurations(KafkaTransport transport)
     {
-        static IEnumerable<string> Pairs(string label, ClientConfig config) =>
-            config.OrderBy(static x => x.Key, StringComparer.Ordinal).Select(x => label + ":" + x.Key + "=" + x.Value);
+        // Wolverine 7's options objects: every public property and its value, ordinal by name.
+        static IEnumerable<string> Properties(KafkaClientOptions config) =>
+            config.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .OrderBy(static x => x.Name, StringComparer.Ordinal)
+                .Select(x => x.Name + "=" + (x.GetValue(config) ?? "(null)"));
 
-        static string Own(ClientConfig? config) => config is null ? "none" : string.Join(',', config.OrderBy(static x => x.Key, StringComparer.Ordinal).Select(static x => x.Key + "=" + x.Value));
+        static IEnumerable<string> Pairs(string label, KafkaClientOptions config) => Properties(config).Select(x => label + ":" + x);
+
+        static string Own(KafkaClientOptions? config) => config is null ? "none" : string.Join(',', Properties(config));
 
         // Each tenant's child transport: Wolverine's internal cache, read here by reflection (a test may; the adapter reads the same three members).
         IEnumerable<string> Tenants()

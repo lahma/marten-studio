@@ -1,7 +1,5 @@
 using System.Globalization;
 
-using Confluent.Kafka;
-
 using DataStudio.Kafka.Core.Clusters;
 
 using Wolverine.Configuration;
@@ -175,7 +173,7 @@ internal static class WolverineTopicReader
         accumulator.CustomMapper |= endpoint.EnvelopeMapper is { } mapper
             && !string.Equals(mapper.GetType().FullName, EnvelopeMapperTypeName, StringComparison.Ordinal);
 
-        accumulator.Partitioner ??= PartitionerOf(endpoint.ProducerConfig ?? transport.ProducerConfig);
+        accumulator.Partitioner ??= PartitionerOf();
     }
 
     /// <summary>
@@ -244,22 +242,12 @@ internal static class WolverineTopicReader
     private static string? FirstSet(params string?[] values) => values.FirstOrDefault(static x => !string.IsNullOrWhiteSpace(x));
 
     /// <summary>
-    /// The partitioner a transport's producers use, as a claim: <c>consistent_random</c> (librdkafka's default for a keyed record) is CRC32, the two
-    /// murmur2 and the two fnv1a variants are theirs, and anything else is no claim. The raw setting is read from the property bag, so a value the
-    /// enum does not know cannot throw.
+    /// The partitioner a Wolverine 7 producer uses, as a claim: Dekaf's default, which is Kafka's own murmur2 over the key (read at Dekaf <c>v1.25.0</c>,
+    /// <c>DefaultPartitioner</c> and <c>Murmur2</c>: seed <c>0x9747b28c</c>, the same mixing and sign mask as the Java client, so <see cref="KafkaPartitioner.Murmur2" />).
+    /// At <c>V7.0.0-rc.1</c> <c>KafkaProducerOptions</c> has no partitioner member and <c>WolverineOptions.V6DefaultsRestored</c> is internal, so there is nothing to read: a producer
+    /// whose host chose another partitioner in a builder callback makes the claim false, which sampling the window finds (D39), and pruning is then off for that topic.
     /// </summary>
-    internal static KafkaPartitioner? PartitionerOf(ClientConfig producer)
-    {
-        string? setting = producer.FirstOrDefault(static x => string.Equals(x.Key, "partitioner", StringComparison.Ordinal)).Value;
-
-        return setting switch
-        {
-            null or "" or "consistent_random" => KafkaPartitioner.Crc32,
-            "murmur2" or "murmur2_random" => KafkaPartitioner.Murmur2,
-            "fnv1a" or "fnv1a_random" => KafkaPartitioner.Fnv1a,
-            _ => null,
-        };
-    }
+    internal static KafkaPartitioner PartitionerOf() => KafkaPartitioner.Murmur2;
 
     private sealed class Accumulator(string name)
     {

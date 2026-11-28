@@ -310,6 +310,16 @@ public class DatabaseCatalogLiveTests(DatabaseCatalogLiveTests.Fixture fixture) 
 
         events.Items.Should().Contain(static x => x.Name == "mt_events" && x.Ownership.Owner == DatabaseObjectOwner.MartenEventStore);
 
+        // Marten 10's new bookkeeping tables (migration guide: mt_parked_identities is always created, with mt_event_range_marks beside it) are Marten's own
+        // by their mt_ name and declaration: classified as Marten's, and their rows never browsed raw (D27). The studio builds nothing on parked identities yet.
+        foreach (string name in new[] { "mt_parked_identities", "mt_event_range_marks" })
+        {
+            DatabaseRelationSummary bookkeeping = events.Items.Cast<DatabaseRelationSummary>().Single(x => x.Name == name);
+
+            bookkeeping.Ownership.Owner.Should().BeOneOf(DatabaseObjectOwner.MartenInfrastructure, DatabaseObjectOwner.MartenEventStore);
+            bookkeeping.Rows.Refusal.Should().Be(DatabaseRefusal.MartenOwned, name + "'s rows are Marten's");
+        }
+
         DatabaseObjectDetail hidden = await host.ObjectsAsync(x => x.GetObjectAsync(BrowserHost.Scope, fixture.DocumentSchema, fixture.HiddenTable));
         hidden.Found.Should().BeFalse();
         hidden.Refusal.Should().Be(DatabaseRefusal.NotFound);

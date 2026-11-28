@@ -1,5 +1,3 @@
-using Confluent.Kafka;
-
 using DataStudio.Kafka.Core.Clusters;
 
 using DataStudio.Kafka.Wolverine.Tests.Support;
@@ -34,13 +32,13 @@ public class WolverineNeverWritesTests
     {
         WolverineOptions options = WolverineRig.Options();
         KafkaTransport parent = WolverineRig.Default(options, "parent:9092");
-        parent.ConsumerConfig.Set("sasl.password", "hunter2");
+        parent.ConsumerConfig.SaslPassword = "hunter2";
         parent.ConsumerConfig.GroupId = null;
 
         // A topic with its own consumer configuration that omits the bootstrap servers and the group, which GetEffectiveConsumerConfig would fill in.
         KafkaTopic partial = WolverineRig.Listen(parent, "partial.v1");
-        WolverineRig.OwnConsumerConfig(partial, new ConsumerConfig { AutoOffsetReset = AutoOffsetReset.Earliest });
-        WolverineRig.OwnProducerConfig(partial, new ProducerConfig { Acks = Acks.All });
+        WolverineRig.OwnConsumerConfig(partial, new KafkaConsumerOptions { AutoOffsetReset = global::Dekaf.Consumer.AutoOffsetReset.Earliest });
+        WolverineRig.OwnProducerConfig(partial, new KafkaProducerOptions { Acks = global::Dekaf.Producer.Acks.All });
         WolverineRig.Send<string>(parent, "out.v1").NativeDeadLetterQueueEnabled = true;
         options.ListenToKafkaTopics("group-a.v1", "group-b.v1");
 
@@ -79,9 +77,9 @@ public class WolverineNeverWritesTests
     {
         WolverineOptions options = WolverineRig.Options();
         int calls = 0;
-        Action<ProducerBuilder<string, byte[]>> producers = _ => calls++;
-        Action<ConsumerBuilder<string, byte[]>> consumers = _ => calls++;
-        Action<AdminClientBuilder> admins = _ => calls++;
+        Action<global::Dekaf.ProducerBuilder<string, byte[]>> producers = _ => calls++;
+        Action<global::Dekaf.ConsumerBuilder<string, byte[]>> consumers = _ => calls++;
+        Action<global::Dekaf.Admin.AdminClientBuilder> admins = _ => calls++;
         options.UseKafka("broker:9092").ConfigureProducerBuilders(producers).ConfigureConsumerBuilders(consumers).ConfigureAdminClientBuilders(admins);
         KafkaTransport transport = options.Transports.OfType<KafkaTransport>().Single();
         WolverineRig.Listen(transport, "a.v1");
@@ -104,7 +102,7 @@ public class WolverineNeverWritesTests
         KafkaContributedCluster cluster = WolverineRig.Contribute(options).Clusters.Single();
         cluster.ConsumerConfig.BootstrapServers = "attacker:9092";
         cluster.AdminConfig.BootstrapServers = "attacker:9092";
-        cluster.ConsumerConfig.Set("sasl.password", "changed");
+        cluster.ConsumerConfig.SaslPassword = "changed";
 
         Snapshot(parent).Should().Equal(before);
         parent.ConsumerConfig.BootstrapServers.Should().Be("parent:9092");

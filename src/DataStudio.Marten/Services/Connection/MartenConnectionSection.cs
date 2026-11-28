@@ -180,7 +180,7 @@ internal static class MartenConnectionSection
     private static ConnectionObservedLine NpgsqlLogging(MartenConnectionOptions options, MartenDataSourceOrigin origin)
     {
         string state = options.NpgsqlLoggingDisabled ? "disabled" : "enabled";
-        string line = "StoreOptions.DisableNpgsqlLogging, default true (Marten 9), applies only to data sources Marten builds from a connection string. ";
+        string line = "StoreOptions.DisableNpgsqlLogging, default true, applies only to data sources Marten builds from a connection string. ";
 
         return origin.Kind switch
         {

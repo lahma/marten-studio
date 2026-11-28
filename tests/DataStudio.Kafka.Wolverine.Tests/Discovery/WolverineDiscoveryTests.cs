@@ -138,6 +138,88 @@ public class WolverineDiscoveryTests
         transport.AdminClientConfig.BootstrapServers.Should().BeNull("the transport's own configuration is never written");
     }
 
+    /// <summary>
+    /// Wolverine 7's options carry the whole of the connection the studio can read: servers, client id, TLS, a SASL mechanism and its credentials. The engine takes Confluent's
+    /// configuration, so <c>security.protocol</c> is derived (TLS and SASL: SASL_SSL; TLS: SSL; SASL: SASL_PLAINTEXT; neither: PLAINTEXT) and the mechanism is mapped, on the
+    /// consumer's configuration and the admin client's alike.
+    /// </summary>
+    [Theory]
+    [InlineData(false, null, "Plaintext", null)]
+    [InlineData(true, null, "Ssl", null)]
+    [InlineData(false, "Plain", "SaslPlaintext", "Plain")]
+    [InlineData(true, "Plain", "SaslSsl", "Plain")]
+    [InlineData(true, "ScramSha256", "SaslSsl", "ScramSha256")]
+    [InlineData(false, "ScramSha512", "SaslPlaintext", "ScramSha512")]
+    public void The_connection_is_read_from_the_options_into_Confluents_settings(bool tls, string? mechanism, string protocol, string? expectedMechanism)
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport transport = WolverineRig.Default(options, "broker-1:9093");
+
+        foreach (KafkaClientOptions client in new KafkaClientOptions[] { transport.ConsumerConfig, transport.ProducerConfig, transport.AdminClientConfig })
+        {
+            client.ClientId = "orders";
+            client.UseTls = tls;
+
+            if (mechanism is not null)
+            {
+                client.SaslMechanism = Enum.Parse<global::Dekaf.Security.Sasl.SaslMechanism>(mechanism);
+                client.SaslUsername = "svc";
+                client.SaslPassword = "pw";
+            }
+        }
+
+        KafkaContributedCluster cluster = WolverineRig.Contribute(options).Clusters.Should().ContainSingle().Which;
+
+        foreach (ClientConfig config in new ClientConfig[] { cluster.ConsumerConfig, cluster.AdminConfig })
+        {
+            config.BootstrapServers.Should().Be("broker-1:9093");
+            config.ClientId.Should().Be("orders");
+            config.SecurityProtocol.Should().Be(Enum.Parse<SecurityProtocol>(protocol));
+            config.SaslMechanism.Should().Be(expectedMechanism is null ? null : Enum.Parse<Confluent.Kafka.SaslMechanism>(expectedMechanism));
+            config.SaslUsername.Should().Be(mechanism is null ? null : "svc");
+            config.SaslPassword.Should().Be(mechanism is null ? null : "pw");
+        }
+
+        transport.ConsumerConfig.SaslPassword.Should().Be(mechanism is null ? null : "pw", "the options are only read");
+    }
+
+    [Theory]
+    [InlineData("Gssapi")]
+    [InlineData("OAuthBearer")]
+    [InlineData("AwsMskIam")]
+    public void A_mechanism_wolverine_keeps_in_its_builder_callbacks_leaves_the_cluster_unlisted_with_one_note(string mechanism)
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport transport = WolverineRig.Default(options);
+        transport.ConsumerConfig.SaslMechanism = Enum.Parse<global::Dekaf.Security.Sasl.SaslMechanism>(mechanism);
+
+        KafkaClusterContribution contribution = WolverineRig.Contribute(options);
+
+        contribution.Clusters.Should().BeEmpty();
+        contribution.Notes.Should().ContainSingle().Which.Text.Should().Be(
+            "Wolverine's the default Kafka transport authenticates with " + mechanism
+            + ", which Wolverine configures in its builder callbacks that Data Studio cannot read, so it was not listed.");
+    }
+
+    [Fact]
+    public void A_transport_that_set_only_one_side_is_read_with_the_others_whole_connection()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport transport = WolverineRig.Default(options, "secure:9094");
+        transport.ConsumerConfig.UseTls = true;
+        transport.ConsumerConfig.SaslMechanism = global::Dekaf.Security.Sasl.SaslMechanism.ScramSha256;
+        transport.ConsumerConfig.SaslUsername = "svc";
+        transport.ConsumerConfig.SaslPassword = "pw";
+        transport.AdminClientConfig.BootstrapServers = null;
+
+        KafkaContributedCluster cluster = WolverineRig.Contribute(options).Clusters.Should().ContainSingle().Which;
+
+        cluster.AdminConfig.BootstrapServers.Should().Be("secure:9094");
+        cluster.AdminConfig.SecurityProtocol.Should().Be(SecurityProtocol.SaslSsl);
+        cluster.AdminConfig.SaslMechanism.Should().Be(Confluent.Kafka.SaslMechanism.ScramSha256);
+        cluster.AdminConfig.SaslUsername.Should().Be("svc");
+    }
+
     [Fact]
     public void Roles_and_message_types_follow_the_listener_and_the_subscriptions()
     {
@@ -198,9 +280,9 @@ public class WolverineDiscoveryTests
         KafkaTransport transport = WolverineRig.Default(options, "main:9092");
         WolverineRig.Listen(transport, "local.v1");
         KafkaTopic elsewhere = WolverineRig.Listen(transport, "elsewhere.v1");
-        WolverineRig.OwnConsumerConfig(elsewhere, new ConsumerConfig { BootstrapServers = "other:9092" });
+        WolverineRig.OwnConsumerConfig(elsewhere, new KafkaConsumerOptions { BootstrapServers = "other:9092" });
         KafkaTopic sameCluster = WolverineRig.Listen(transport, "same.v1");
-        WolverineRig.OwnConsumerConfig(sameCluster, new ConsumerConfig { BootstrapServers = " main:9092 " });
+        WolverineRig.OwnConsumerConfig(sameCluster, new KafkaConsumerOptions { BootstrapServers = " main:9092 " });
 
         KafkaClusterContribution contribution = WolverineRig.Contribute(options);
 
@@ -217,7 +299,7 @@ public class WolverineDiscoveryTests
         WolverineOptions options = WolverineRig.Options("service-name");
         KafkaTransport transport = WolverineRig.Default(options);
         WolverineRig.Listen(transport, "a.v1");
-        WolverineRig.OwnConsumerConfig(WolverineRig.Listen(transport, "b.v1"), new ConsumerConfig { GroupId = "topic-group" });
+        WolverineRig.OwnConsumerConfig(WolverineRig.Listen(transport, "b.v1"), new KafkaConsumerOptions { GroupId = "topic-group" });
 
         KafkaContributedCluster fromService = WolverineRig.Contribute(options).Clusters.Single();
 
@@ -311,46 +393,22 @@ public class WolverineDiscoveryTests
         Topic(cluster, "orphan.retry.5m").Description.Should().Be("Wolverine listener", "its source is not a topic found here");
     }
 
-    [Theory]
-    [InlineData(null, "crc32")]
-    [InlineData("consistent_random", "crc32")]
-    [InlineData("murmur2", "murmur2")]
-    [InlineData("murmur2_random", "murmur2")]
-    [InlineData("fnv1a", "fnv1a")]
-    [InlineData("fnv1a_random", "fnv1a")]
-    [InlineData("consistent", null)]
-    [InlineData("random", null)]
-    [InlineData("something-new", null)]
-    public void The_partitioner_claim_follows_the_producer_configuration(string? setting, string? claim)
-    {
-        WolverineOptions options = WolverineRig.Options();
-        KafkaTransport transport = WolverineRig.Default(options);
-
-        if (setting is not null)
-        {
-            transport.ProducerConfig.Set("partitioner", setting);
-        }
-
-        WolverineRig.Send<OrderPlaced>(transport, "out.v1");
-
-        WolverineRig.Contribute(options).Clusters.Single().Topics.Single().Partitioner?.Name.Should().Be(claim);
-        if (claim is null)
-        {
-            WolverineRig.Contribute(options).Clusters.Single().Topics.Single().Partitioner.Should().BeNull();
-        }
-    }
-
+    /// <summary>
+    /// Wolverine 7's producers partition with Dekaf's default, which is Kafka's murmur2 (the Java client's hash; read at Dekaf <c>v1.25.0</c>), and
+    /// <c>KafkaProducerOptions</c> at <c>V7.0.0-rc.1</c> has no partitioner member to read, so every topic that is sent to claims murmur2. D39's sampling verifies the claim
+    /// against the records, so a host that chose another partitioner in a builder callback loses pruning for that topic and nothing else.
+    /// </summary>
     [Fact]
-    public void A_topics_own_producer_configuration_decides_its_partitioner()
+    public void The_partitioner_claim_is_Dekafs_default_murmur2_for_every_topic()
     {
         WolverineOptions options = WolverineRig.Options();
         KafkaTransport transport = WolverineRig.Default(options);
-        transport.ProducerConfig.Set("partitioner", "murmur2");
-        KafkaTopic topic = WolverineRig.Send<OrderPlaced>(transport, "out.v1");
-        WolverineRig.OwnProducerConfig(topic, new ProducerConfig { BootstrapServers = "broker:9092" });
-        topic.ProducerConfig!.Set("partitioner", "fnv1a");
+        WolverineRig.Send<OrderPlaced>(transport, "out.v1");
+        KafkaTopic own = WolverineRig.Send<OrderPlaced>(transport, "own.v1");
+        WolverineRig.OwnProducerConfig(own, new KafkaProducerOptions { BootstrapServers = "broker:9092" });
 
-        WolverineRig.Contribute(options).Clusters.Single().Topics.Single().Partitioner.Should().BeSameAs(KafkaPartitioner.Fnv1a);
+        WolverineRig.Contribute(options).Clusters.Single().Topics.Select(static x => x.Partitioner).Should().AllBeEquivalentTo(KafkaPartitioner.Murmur2);
+        WolverineRig.Contribute(options).Clusters.Single().Topics.Should().HaveCount(2);
     }
 
     [Fact]
@@ -514,7 +572,7 @@ public class WolverineDiscoveryTests
         for (int i = 0; i < 60; i++)
         {
             string name = "group-topic-" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
-            WolverineRig.OwnConsumerConfig(WolverineRig.Listen(transport, name), new ConsumerConfig { GroupId = "g" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture) });
+            WolverineRig.OwnConsumerConfig(WolverineRig.Listen(transport, name), new KafkaConsumerOptions { GroupId = "g" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture) });
         }
 
         KafkaClusterContribution contribution = WolverineRig.Contribute(options);
@@ -542,11 +600,11 @@ public class WolverineDiscoveryTests
 
     private sealed class CustomMapper : IKafkaEnvelopeMapper
     {
-        public void MapIncomingToEnvelope(Envelope envelope, Message<string, byte[]> incoming)
+        public void MapIncomingToEnvelope(Envelope envelope, global::Dekaf.Consumer.ConsumeResult<string, byte[]> incoming)
         {
         }
 
-        public void MapEnvelopeToOutgoing(Envelope envelope, Message<string, byte[]> outgoing)
+        public void MapEnvelopeToOutgoing(Envelope envelope, OutgoingKafkaRecord outgoing)
         {
         }
     }
@@ -559,7 +617,7 @@ public class WolverineDiscoveryTests
 
         for (int i = 1; i <= 4; i++)
         {
-            WolverineRig.OwnConsumerConfig(WolverineRig.Listen(transport, "t" + i), new ConsumerConfig { GroupId = "g" + i });
+            WolverineRig.OwnConsumerConfig(WolverineRig.Listen(transport, "t" + i), new KafkaConsumerOptions { GroupId = "g" + i });
         }
 
         WolverineRig.Send<OrderPlaced>(transport, "out.v1");
