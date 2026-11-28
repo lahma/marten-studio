@@ -256,6 +256,21 @@ public class DeadLettersTests
         skip.GetAttribute("title").Should().Be(EventDataService.SkippingOffMessage).And.Contain("EnableEventSkippingInProjectionsOrSubscriptions");
     }
 
+    /// <summary>With no is_skipped column and the setting off, the list says what the service says: the setting.</summary>
+    [Fact]
+    public async Task Skipping_with_no_column_and_the_setting_off_gets_the_services_sentence()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.WithAllCapabilities();
+        context.EventData.Shape = context.EventData.Shape with { HasIsSkipped = false, SkippingEnabled = false };
+        context.EventData.DeadLetters = new DeadLetterPage([FakeEventDataService.DeadLetter(LetterId)], false);
+
+        IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
+        await page.Find("tbody tr td.ms-table-cell-actions button").ClickAsync(new());
+
+        SkipButton(page).GetAttribute("title").Should().Be(EventDataService.SkippingOffMessage);
+    }
+
     /// <summary>Marten 10's async projections park a failing identity instead of recording a dead letter: the page says so in one sentence, naming the setting.</summary>
     [Fact]
     public async Task A_store_whose_projections_park_failures_says_where_they_went()

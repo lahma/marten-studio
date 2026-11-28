@@ -106,8 +106,9 @@ public class RebuildErrorPolicyTests
         read.ContinuousParks.Should().Be(new SkippedErrors(true, false, true));
         read.DifferenceSentence().Should().Be(
             "Differs from Projections.Errors: the continuous agents skip unknown events, where this rebuild stops on them; "
-            + "the continuous agents park the failing identity on apply errors and serialization errors, where this rebuild skips them "
-            + "(a projection that cannot park a failing identity, such as an event projection or a multi-stream one with custom grouping, pauses instead)."
+            + "the continuous agents park the failing identity on apply errors and serialization errors or pause the projection, where this rebuild skips them "
+            + "(only a single-stream projection, or a multi-stream one grouped with IdentityFromStream<TEvent>(), IdentityFromTag<TTag>() or kept with UseSliceIndex(), parks; "
+            + "any other projection pauses, Identity() and Identities() and custom grouping included)."
             + " A rebuild can therefore fail on an event the live agent got past.");
     }
 

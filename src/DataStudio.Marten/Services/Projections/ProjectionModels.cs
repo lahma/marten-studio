@@ -1174,8 +1174,9 @@ internal sealed record RebuildErrorPolicy(SkippedErrors RebuildSkips, SkippedErr
 
         if (liveParksRebuildSkips.Count > 0)
         {
-            clauses.Add("the continuous agents park the failing identity on " + Join(liveParksRebuildSkips)
-                + ", where this rebuild skips them (a projection that cannot park a failing identity, such as an event projection or a multi-stream one with custom grouping, pauses instead)");
+            clauses.Add("the continuous agents park the failing identity on " + Join(liveParksRebuildSkips) + " or pause the projection, where this rebuild skips them ("
+                + "only a single-stream projection, or a multi-stream one grouped with IdentityFromStream<TEvent>(), IdentityFromTag<TTag>() or kept with UseSliceIndex(), parks; "
+                + "any other projection pauses, Identity() and Identities() and custom grouping included)");
         }
 
         if (clauses.Count == 0)

@@ -31,18 +31,18 @@ internal static class EventSkipping
         return options.Events.EnableEventSkippingInProjectionsOrSubscriptions;
     }
 
-    /// <summary>Why a skip is refused, or <see langword="null" /> when it is not: the column first, then the setting.</summary>
+    /// <summary>Why a skip is refused, or <see langword="null" /> when it is not: the setting first, which the services also refuse in memory before they read anything, then the column.</summary>
     /// <param name="options">The store's options.</param>
     /// <param name="table">The event tables as they are in the database.</param>
     public static string? Refusal(IReadOnlyStoreOptions options, EventTableInfo table)
     {
         ArgumentNullException.ThrowIfNull(table);
 
-        if (!table.HasIsSkipped)
+        if (!Enabled(options))
         {
-            return NoColumnMessage;
+            return DisabledMessage;
         }
 
-        return Enabled(options) ? null : DisabledMessage;
+        return table.HasIsSkipped ? null : NoColumnMessage;
     }
 }
