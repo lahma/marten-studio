@@ -50,12 +50,28 @@ public class ConfluentClientGuardTests
                 "Keep Confluent.Kafka 2 for this Data Studio.");
     }
 
-    [Theory]
-    [InlineData(nameof(KafkaConfluentExtensions.UseConfluent))]
-    [InlineData(nameof(KafkaConfluentExtensions.AddCluster))]
-    public void Both_guards_run_before_the_body_that_names_the_engines_internals(string method)
+    /// <summary>Every public method that chooses the driver (<c>UseConfluent</c> and both <c>AddCluster</c> overloads); <c>OAuthBearerTokenRefresh</c> chooses nothing and runs the version guard only.</summary>
+    public static TheoryData<System.Reflection.MethodInfo> DriverChoosingEntryPoints()
     {
-        System.Reflection.MethodInfo entry = typeof(KafkaConfluentExtensions).GetMethods().First(x => x.Name == method);
+        System.Reflection.MethodInfo[] all = [.. typeof(KafkaConfluentExtensions).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly)];
+        System.Reflection.MethodInfo[] choosing = [.. all.Where(static x => x.Name != nameof(KafkaConfluentExtensions.OAuthBearerTokenRefresh))];
+
+        choosing.Should().HaveCount(3, "UseConfluent and both AddCluster overloads");
+
+        TheoryData<System.Reflection.MethodInfo> data = [];
+
+        foreach (System.Reflection.MethodInfo method in choosing)
+        {
+            data.Add(method);
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(DriverChoosingEntryPoints))]
+    public void Both_guards_run_before_the_body_that_names_the_engines_internals(System.Reflection.MethodInfo entry)
+    {
         List<System.Reflection.MethodBase> calls = Calls(entry);
         int version = calls.FindIndex(static x => x.DeclaringType == typeof(KafkaConfluentVersionGuard) && x.Name == nameof(KafkaConfluentVersionGuard.Ensure));
         int client = calls.FindIndex(static x => x.DeclaringType == typeof(ConfluentClientGuard) && x.Name == nameof(ConfluentClientGuard.Ensure));

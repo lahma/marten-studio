@@ -51,7 +51,7 @@ public class KafkaFenceTests
 
         references.Should().Contain("DataStudio.Kafka.Core").And.Contain("DataStudio", "the project file read is the real one");
         references.Where(IsForbiddenInAssembly).Should().BeEmpty(
-            "the Kafka client is DataStudio.Kafka.Core's, the module joins a studio through the shell alone, and a Marten host's module must not bring Marten or Npgsql through it");
+            "the Kafka client is a driver package's (DataStudio.Kafka.Confluent), the module joins a studio through the shell alone, and a Marten host's module must not bring Marten or Npgsql through it");
     }
 
     [Fact]

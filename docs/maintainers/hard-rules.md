@@ -68,8 +68,8 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
    `DatabaseScopeAccess.Changed`. A handler of any of them is a method, never an `async` lambda. `NoAsyncVoidTests` also
    scans the compiled assemblies — `DataStudio`, `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics` and
    `DataStudio.Marten` — for a void-returning `[AsyncStateMachine]` method, so an `async` lambda attached to one of the
-   three, or to any `Action`, fails the suite; `KafkaNoAsyncVoidTests` holds the same line over `DataStudio.Kafka.Core`
-   and `DataStudio.Kafka` (sources and compiled assemblies).
+   three, or to any `Action`, fails the suite; `KafkaNoAsyncVoidTests` holds the same line over `DataStudio.Kafka.Core`,
+   `DataStudio.Kafka.Confluent` and `DataStudio.Kafka` (sources and compiled assemblies).
 7. **A public API change needs a reviewed Verify baseline and a CHANGELOG entry.** Each package has a baseline of its
    own, `PublicApiTest_<assembly name without its dots>.verified.txt` (`PublicApiTest_DataStudioMarten.verified.txt`) in its test project's `Verify/` folder, and what a package may publish
    is this and nothing else:
@@ -97,7 +97,10 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
    - **`DataStudio.Kafka`** (`tests/DataStudio.Kafka.Tests`), one static class, two classes and one record:
      `KafkaDataStudioBuilderExtensions` (`AddKafka`), `KafkaOptions`, `KafkaCapabilities` and `KafkaTopicResource`.
      **`DataStudio.Kafka.Core`**'s is its own, beside it: the builders, limits, decoders and the record-index seam, under
-     `Kafka…` names. **`DataStudio.Kafka.Wolverine`**'s (`tests/DataStudio.Kafka.Wolverine.Tests`) is one static class and
+     `Kafka…` names, and no Kafka client type. **`DataStudio.Kafka.Confluent`**'s (`tests/DataStudio.Kafka.Tests`,
+     `PublicApiTest_DataStudioKafkaConfluent.verified.txt`) is one static class and one class, `KafkaConfluentExtensions`
+     (`UseConfluent`, both `AddCluster` overloads and `OAuthBearerTokenRefresh`, as extension methods in namespace `DataStudio.Kafka`) and
+     `KafkaConfluentOptions` (`GroupIdPrefix`). **`DataStudio.Kafka.Wolverine`**'s (`tests/DataStudio.Kafka.Wolverine.Tests`) is one static class and
      one class, `KafkaWolverineExtensions` (`UseWolverineKafka`) and `KafkaWolverineOptions`.
 
    Anything else that appears in any baseline is a mistake, not a feature.
@@ -209,12 +212,12 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
     `DotNetObjectReference` that pins the component undisposed and the page's `CancellationTokenSource` uncancelled. A
     filter still rethrows anything that is a real bug (history: decision-notes.md, hard rule 15).
 16. **The fences are the assemblies, and each package takes exactly what it needs.** The references run one way: **Marten →
-    Postgres → shell, Postgres → engine, Kafka → shell and Kafka.Core, Kafka.Wolverine → Kafka.Core**, and what no arrow
+    Postgres → shell, Postgres → engine, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core, Kafka.Wolverine → Kafka.Core**, and what no arrow
     names is a reference that does not exist.
     - **The shell, `src/DataStudio`, references ASP.NET Core and nothing else**: no project, no `Npgsql`, no Marten, JasperFx
       or Weasel, no `Confluent.*`, no Wolverine and no module. `ShellFenceTests` (`DataStudio.Tests`) holds it at the project
       file, the restore graph (`obj/project.assets.json`), the built assembly's references and the test project's
-      output folder, which holds the Kafka module and its engine and client (the one module the shell's suite builds a host
+      output folder, which holds the Kafka module, its engine, its driver and the client (the one module the shell's suite builds a host
       with) and nothing else of that list. The shell's source, like the Postgres module's, the engine's and the Marten module's, names no Kafka, KStudio or Confluent (`ModuleNeutralityTests`).
     - **The Postgres module, `src/DataStudio.Postgres`, and the engine, `src/DataStudio.Postgres.Diagnostics`,
       reference no Marten, JasperFx or Weasel assembly or package**, directly, through a project or transitively:
@@ -236,13 +239,18 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
       assembly or package, and their source names no Kafka** (`PostgresKafkaFenceTests` in `DataStudio.Postgres.Tests` and
       `KafkaFenceTests` in `DataStudio.Marten.Tests` for the references, `ModuleNeutralityTests` for the text).
     - **The Kafka module, `src/DataStudio.Kafka`, references the shell and its engine, and no Postgres module, no
-      Postgres engine, no `Npgsql`, no Marten, JasperFx, Weasel or Wolverine**; its built assembly references no `Confluent.*`
-      (the client is the engine's). `KafkaFenceTests` (`DataStudio.Kafka.Tests`) holds it at the project file, restore graph,
+      Postgres engine, no `Npgsql`, no Marten, JasperFx, Weasel or Wolverine, and no Kafka client and no driver**: neither it
+      nor the engine references a `Confluent.*`, `Dekaf*` or `librdkafka*` assembly or package, nor `DataStudio.Kafka.Confluent`
+      (the client is a driver package's, and a host adds the driver it uses). `KafkaFenceTests` (`DataStudio.Kafka.Tests`) holds it at the project file, restore graph,
       built references and the suite's output folder, so a host with only Kafka gets none of the database stack
       (`KafkaOnlyHostTests` and the shell suite's `MapDataStudioTests` start one, with no `Npgsql.dll` and no
       `DataStudio.Postgres*.dll` beside it). **The engine, `DataStudio.Kafka.Core`, references no web stack, no studio
-      project, no Postgres driver, no Marten family and no Wolverine** (`KafkaCoreFenceTests`, which also holds that the shell and the
-      three database projects reference no Kafka client). **`DataStudio.Kafka.Wolverine` references `DataStudio.Kafka.Core` and
+      project, no Postgres driver, no Marten family, no Wolverine and no Kafka client (no `Confluent.*`, `Dekaf*` or `librdkafka*`,
+      and not the driver package), at its project file, restore graph and built references** (`KafkaCoreFenceTests`, which also holds that the shell and the
+      three database projects reference no Kafka client). **`DataStudio.Kafka.Confluent` references `DataStudio.Kafka.Core` and
+      `Confluent.Kafka` only**: no shell, no module, no Wolverine, no database package and no ASP.NET Core (`KafkaConfluentFenceTests`);
+      it is packed with an exact dependency on its own `DataStudio.Kafka.Core` and checks it at startup (`KafkaConfluentVersionGuard`).
+      **`DataStudio.Kafka.Wolverine` references `DataStudio.Kafka.Core` and
       `WolverineFx.Kafka` only**: no shell, no module, no Marten, Weasel or Npgsql (`KafkaWolverineFenceTests`), and
       `DataStudio.Kafka.Tests` does not reference it.
     - **A page assembly's root is one segment, unique, and never one the shell uses.** The shell serves `activity`, and
@@ -254,4 +262,5 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
 17. **In the Kafka module, a read never writes.** No client the engine builds may create a topic, commit or store an offset,
     join or subscribe a group, or run a host's builder delegate; every assign carries explicit offsets, and the wire
     seam has no produce, commit, delete or alter method. D37 has the overrides; `ConfluentOverridesTests`,
-    `ReadNeverWritesMetadataLiveTests` and `ReadNeverWritesScanLiveTests` hold them. It is the Kafka analogue of hard rule 14.
+    `ReadNeverWritesMetadataLiveTests` and `ReadNeverWritesScanLiveTests` hold them, and `ForbiddenConfluentCallsTests` scans the IL of
+    `DataStudio.Kafka.Confluent` (the only assembly that references the client) for every call that would write. It is the Kafka analogue of hard rule 14.

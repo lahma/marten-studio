@@ -73,7 +73,7 @@ public class KafkaWolverineFenceTests
 
         libraries.Should().Contain("WolverineFx.Kafka").And.Contain("DataStudio.Kafka.Core").And.NotContain("Confluent.Kafka", "the adapter names no Kafka client: Wolverine 7 brings Dekaf and the Confluent driver is another package");
         libraries.Where(IsForbidden).Should().BeEmpty(
-            "WolverineFx brings JasperFx and the Schema Registry serdes, and none of the Marten family, a studio or Npgsql");
+            "WolverineFx brings JasperFx and Dekaf, and none of the Marten family, a studio, a Confluent package or Npgsql");
     }
 
     [Fact]

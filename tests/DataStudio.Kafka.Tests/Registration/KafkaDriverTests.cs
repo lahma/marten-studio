@@ -81,7 +81,56 @@ public class KafkaDriverTests
 
         options.UseDriver(driver).Should().BeSameAs(driver);
         options.UseDriver(driver).Should().BeSameAs(driver);
-        options.UseDriver(new FakeKafkaDriver("Alpha")).Should().BeSameAs(driver, "a driver of the same name is the driver already chosen");
+        options.UseDriver(new FakeKafkaDriver("Alpha")).Should().BeSameAs(driver, "a driver of the same type and name is the driver already chosen");
+    }
+
+    [Fact]
+    public void A_driver_of_another_type_with_the_same_name_is_refused_with_the_two_drivers_sentence_never_cast()
+    {
+        KafkaEngineOptions options = new();
+        options.UseDriver(new FakeKafkaDriver("Confluent.Kafka"));
+
+        FluentActions.Invoking(() => options.UseConfluent()).Should().Throw<InvalidOperationException>()
+            .WithMessage(KafkaDriverMessages.TwoDrivers("Confluent.Kafka", "Confluent.Kafka"));
+        FluentActions.Invoking(() => options.AddCluster("main", new ClientConfig { BootstrapServers = "a:1" })).Should().Throw<InvalidOperationException>()
+            .WithMessage(KafkaDriverMessages.TwoDrivers("Confluent.Kafka", "Confluent.Kafka"));
+        options.Clusters.Should().BeEmpty("a refused call adds no cluster");
+
+        KafkaEngineOptions reverse = new();
+        reverse.UseConfluent();
+
+        FluentActions.Invoking(() => reverse.UseDriver(new FakeKafkaDriver("Confluent.Kafka"))).Should().Throw<InvalidOperationException>()
+            .WithMessage(KafkaDriverMessages.TwoDrivers("Confluent.Kafka", "Confluent.Kafka"));
+        reverse.Driver.Should().BeOfType<ConfluentDriver>();
+    }
+
+    [Fact]
+    public void A_neutral_endpoint_prints_that_a_password_is_set_and_never_the_password()
+    {
+        KafkaNeutralEndpoint endpoint = new("broker:9092", "client", true, KafkaSaslMechanism.ScramSha512, "alice", "s3cr3t-pa55");
+        KafkaNeutralConnection connection = new(endpoint);
+
+        string text = endpoint.ToString();
+
+        text.Should().NotContain("s3cr3t-pa55");
+        text.Should().Contain("SaslPassword = set").And.Contain("BootstrapServers = broker:9092").And.Contain("SaslUsername = alice").And.Contain("SaslMechanism = ScramSha512");
+        new KafkaNeutralEndpoint("broker:9092").ToString().Should().NotContain("SaslPassword");
+        connection.ToString().Should().NotContain("s3cr3t-pa55");
+        $"{connection.Consumer}{connection.Admin}".Should().NotContain("s3cr3t-pa55");
+    }
+
+    [Fact]
+    public void The_Confluent_driver_keeps_the_password_out_of_what_it_prints()
+    {
+        KafkaNeutralConnection neutral = new(new KafkaNeutralEndpoint("broker:9092", null, false, KafkaSaslMechanism.Plain, "alice", "s3cr3t-pa55"));
+        ConfluentConnection native = new(
+            new ClientConfig { BootstrapServers = "a:1", SaslPassword = "s3cr3t-pa55" },
+            new ClientConfig { BootstrapServers = "a:1", SaslPassword = "s3cr3t-pa55" });
+
+        neutral.ToString().Should().NotContain("s3cr3t-pa55");
+        native.ToString().Should().NotContain("s3cr3t-pa55");
+        native.Resolved.ToString().Should().NotContain("s3cr3t-pa55", "the record prints its dictionaries by type, never by content");
+        ConfluentNeutralMapping.Map(neutral).ToString().Should().NotContain("s3cr3t-pa55");
     }
 
     [Fact]

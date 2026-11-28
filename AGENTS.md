@@ -103,7 +103,7 @@ The rules that hold in every directory are whole here. The others are in their a
    whose handlers only ask for a render — `StudioState.LinkScopeChanged`, `IStudioModuleRail.LinksChanged` and
    `DatabaseScopeAccess.Changed` — which the compiled-assembly scan guards. `NoAsyncVoidTests` scans `src/` and the
    compiled assemblies for a void-returning `[AsyncStateMachine]` method (`KafkaNoAsyncVoidTests` does the same for the
-   Kafka module and its engine). Full text: hard rule 6.
+   Kafka module, its engine and its driver). Full text: hard rule 6.
 
 7. **A public API change needs a reviewed Verify baseline and a CHANGELOG entry.** Each package has a baseline of its own.
    The shell's surface is two static classes and two classes (`AddDataStudio`, `MapDataStudio`, `DataStudioBuilder`,

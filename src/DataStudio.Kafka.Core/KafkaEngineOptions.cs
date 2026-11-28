@@ -74,10 +74,10 @@ public class KafkaEngineOptions
     internal IKafkaDriver? Driver { get; private set; }
 
     /// <summary>
-    /// Chooses the driver. There is one per application: a second, different one is refused at once, naming both; the same one again changes nothing.
+    /// Chooses the driver. There is one per application: a second, different one (another type, whatever its name, or another name) is refused at once, naming both; one of the same type and name again changes nothing.
     /// </summary>
     /// <param name="driver">The driver.</param>
-    /// <returns>The driver in force: <paramref name="driver" />, or the one of the same name that was chosen before.</returns>
+    /// <returns>The driver in force: <paramref name="driver" />, or the one of the same type and name that was chosen before.</returns>
     /// <exception cref="InvalidOperationException">A different driver was chosen before.</exception>
     internal IKafkaDriver UseDriver(IKafkaDriver driver)
     {
@@ -89,7 +89,8 @@ public class KafkaEngineOptions
             return driver;
         }
 
-        if (ReferenceEquals(Driver, driver) || string.Equals(Driver.Name, driver.Name, StringComparison.Ordinal))
+        // The same driver is of the same type and name: a name is only a label, and a driver of another type that shares it is a different driver, never cast to the first.
+        if (ReferenceEquals(Driver, driver) || (Driver.GetType() == driver.GetType() && string.Equals(Driver.Name, driver.Name, StringComparison.Ordinal)))
         {
             return Driver;
         }

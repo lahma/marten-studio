@@ -163,8 +163,10 @@ public sealed class WolverineDiscoveryLiveTests(Kafka4Fixture parent)
             Topics(tenant).Should().Equal(tenantTopicsBefore);
             (await GroupsAsync(parent)).Should().Equal(groupsBefore);
             (await GroupsAsync(tenant)).Should().Equal(tenantGroupsBefore);
-            // Not a group the fixture's other classes left on the shared brokers (AclCatalogLiveTests commits one named data-studio-lag-{RunId} on purpose): none that is new.
-            (await GroupsAsync(parent)).Concat(await GroupsAsync(tenant)).Except(groupsBefore.Concat(tenantGroupsBefore))
+            // No group of the Kafka module's: strict on the tenant's own broker, which no other class uses. The shared parent broker also holds what the fixture's other
+            // classes left (AclCatalogLiveTests commits data-studio-lag-{RunId} on purpose), and that one group is the only exception.
+            (await GroupsAsync(tenant)).Should().NotContain(static x => x.StartsWith("data-studio-", StringComparison.Ordinal));
+            (await GroupsAsync(parent)).Where(x => !x.StartsWith($"data-studio-lag-{run}:", StringComparison.Ordinal))
                 .Should().NotContain(static x => x.StartsWith("data-studio-", StringComparison.Ordinal));
 
             HostConfigurations(transport).Should().Equal(hostBefore, "the adapter and the scans wrote nothing into the host's configuration");

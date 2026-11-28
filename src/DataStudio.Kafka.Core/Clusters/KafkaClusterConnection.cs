@@ -46,7 +46,29 @@ internal sealed record KafkaNeutralEndpoint(
     bool UseTls = false,
     KafkaSaslMechanism SaslMechanism = KafkaSaslMechanism.None,
     string? SaslUsername = null,
-    string? SaslPassword = null);
+    string? SaslPassword = null)
+{
+    /// <summary>
+    /// Prints the members the compiler would, except the password, which shows as <c>set</c> or not at all: the raw configuration never leaves the reader
+    /// (spec B.6.2), and a log line or an exception that stringifies the record must not carry a secret.
+    /// </summary>
+    /// <param name="builder">The text being built.</param>
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append("BootstrapServers = ").Append(BootstrapServers)
+            .Append(", ClientId = ").Append(ClientId)
+            .Append(", UseTls = ").Append(UseTls)
+            .Append(", SaslMechanism = ").Append(SaslMechanism)
+            .Append(", SaslUsername = ").Append(SaslUsername);
+
+        if (SaslPassword is not null)
+        {
+            builder.Append(", SaslPassword = set");
+        }
+
+        return true;
+    }
+}
 
 /// <summary>
 /// The neutral connection (decision 6): bootstrap servers, client id, TLS and a SASL mechanism with its credentials, for the scan side (the consumers) and the

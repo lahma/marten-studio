@@ -7,8 +7,8 @@ using DataStudio.Marten.Tests.Conventions;
 namespace DataStudio.Kafka.Tests.Conventions;
 
 /// <summary>
-/// AGENTS.md hard rule 6 for the Kafka module: no <c>async void</c> anywhere in the Kafka module's sources (<c>src/DataStudio.Kafka.Core</c>, and <c>src/DataStudio.Kafka</c> once
-/// M2 adds it). The source scan strips comments and string literals first (<see cref="SourceScanner" />, shared with the studios' scan); the
+/// AGENTS.md hard rule 6 for the Kafka module: no <c>async void</c> anywhere in the Kafka module's sources (<c>src/DataStudio.Kafka.Core</c>, <c>src/DataStudio.Kafka.Confluent</c>, which holds the
+/// librdkafka handlers, and <c>src/DataStudio.Kafka</c>). The source scan strips comments and string literals first (<see cref="SourceScanner" />, shared with the studios' scan); the
 /// compiled-assembly scan is hard rule 6's other half (1.2-HEADER-FU, REVIEW-SCAF follow-up 3): an <c>async</c> lambda converted to an
 /// <c>Action</c>, an <c>async</c> local function returning <c>void</c> or one added to an event is an <c>async void</c> with different
 /// spelling, and the compiler turns every one of them into a <c>void</c> method carrying <c>[AsyncStateMachine]</c>.
@@ -41,7 +41,7 @@ public class KafkaNoAsyncVoidTests
     [Fact]
     public void No_compiled_method_in_a_kafka_assembly_is_an_async_void()
     {
-        Assembly[] assemblies = [typeof(KafkaEngineOptions).Assembly, typeof(KafkaOptions).Assembly];
+        Assembly[] assemblies = [typeof(KafkaEngineOptions).Assembly, typeof(KafkaConfluentExtensions).Assembly, typeof(KafkaOptions).Assembly];
 
         Type[] types = [.. assemblies.SelectMany(static x => x.GetTypes())];
         types.Should().HaveCountGreaterThan(50, "scanning nothing would pass for the wrong reason");
@@ -80,7 +80,7 @@ public class KafkaNoAsyncVoidTests
         AsyncVoid.IsMatch(SourceScanner.StripCommentsAndStrings(source)).Should().Be(expected);
     }
 
-    private static readonly string[] SourceProjects = ["DataStudio.Kafka.Core", "DataStudio.Kafka"];
+    private static readonly string[] SourceProjects = ["DataStudio.Kafka.Core", "DataStudio.Kafka.Confluent", "DataStudio.Kafka"];
 
     private static string[] KafkaSourceFiles() =>
         [
