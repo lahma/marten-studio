@@ -280,7 +280,16 @@ Release:
 
 ### Step 3: 3.1, the Dekaf driver
 
-- [ ] A spike first, with nothing under `src/`. Run Dekaf 1.25 against the contract suite's questions on Kafka 4.4:
+The owner's decisions of 2026-11-28, after the spike (`SPIKE-310.md` in the campaign's reports):
+
+- **Timestamps of `LogAppendTime` records** (Dekaf reports the producer's `CreateTime`, thomhurst/Dekaf#4209): until Dekaf is fixed, the
+  driver reports such a record's timestamp as not available, so the engine counts it as undecidable and a negative stays true (D38).
+  The floor moves to the fixed Dekaf, and the driver reads the real timestamp, once #4209 ships.
+- **Client telemetry** (no switch for KIP-714, thomhurst/Dekaf#4210): D37's "no metrics push" stands. The driver is built and tested,
+  but not packed or published, and `UseWolverineKafka()` does not default to it, until a Dekaf release has the switch.
+- Both issues were filed upstream on 2026-11-28, after a search found none.
+
+- [x] A spike first, with nothing under `src/`. Run Dekaf 1.25 against the contract suite's questions on Kafka 4.4:
   - list offsets by time, at the end and at the maximum timestamp, under both isolation levels;
   - describe topics with authorized operations, configs, both group protocols, and group offsets;
   - a scan with no group under a READ-only key;
@@ -291,7 +300,8 @@ Release:
       The floor is Dekaf 1.25.0, Wolverine 7's own pin, so a Wolverine host is never raised.
 - [ ] An authentication hook for Dekaf clusters (certificates, GSSAPI, OAuth, MSK IAM) on a narrowed facade of the
       builder, so D37 still holds and Wolverine's callbacks are never run.
-- [ ] `UseWolverineKafka()` selects the Dekaf driver unless the host chose one (decision 4).
+- [ ] `UseWolverineKafka()` selects the Dekaf driver unless the host chose one (decision 4), once the telemetry switch exists
+      (thomhurst/Dekaf#4210); until then a Wolverine host chooses its driver.
 - [ ] The contract, read-never-writes and override suites per driver, with Dekaf on Kafka 4.4 only.
 - [ ] D36 rewritten as an engine with drivers, D37 per driver, D41's $C$ per driver and K2 superseded, with the layout,
       the budget and `docs/kafka.md`.
