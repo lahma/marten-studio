@@ -21,6 +21,15 @@ candidates (Marten 10.0.0-rc.3, WolverineFx.Kafka 7.0.0-rc.1); 3.0.0 follows the
   skip asked for anyway is refused and audited, with the setting named. Marten 10 always creates `mt_events.is_skipped`, so the column
   alone no longer says that skipping works.
 - A Wolverine 7 cluster whose `SaslMechanism` is `None` is listed, with no SASL.
+- The Kafka engine no longer references a Kafka client: `DataStudio.Kafka.Core` has no `Confluent.*`. A new package,
+  `DataStudio.Kafka.Confluent`, is the Confluent.Kafka driver and carries `UseConfluent()`, `AddCluster` and `OAuthBearerTokenRefresh`,
+  as extension methods in namespace `DataStudio.Kafka`: add the package beside `DataStudio.Kafka`, and `using DataStudio.Kafka;` to a
+  file that calls them. Data Studio is now eight packages.
+- A host with a Kafka cluster or a cluster source and no driver fails to start with "No Kafka driver is configured: call
+  UseConfluent() (package DataStudio.Kafka.Confluent)." A second, different driver is refused at once.
+- `KafkaEngineOptions.GroupIdPrefix` is now `KafkaConfluentOptions.GroupIdPrefix`, set with `UseConfluent(o => o.GroupIdPrefix = "…")`.
+- A Wolverine host calls `kafka.UseConfluent()` beside `UseWolverineKafka()`: the adapter maps Wolverine 7's options to a
+  client-neutral connection and chooses no driver.
 - The Configuration page no longer shows sticky connection lifetimes, which Marten 10 removed, and an event table lists Marten 10's
   always-present metadata columns.
 - The Health page's finding prose wraps a long name instead of widening the page.

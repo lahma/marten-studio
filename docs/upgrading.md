@@ -11,8 +11,15 @@ Configuration page no longer shows Marten's sticky connection lifetimes, which M
 Marten 10 parks a failing identity by default instead of writing a dead letter, so on a default host the Dead letters page stays
 empty and says why; `opts.RestoreV9Defaults()` (or setting `Projections.Errors` back to skip) brings dead letters back. A store whose
 `Events.EnableEventSkippingInProjectionsOrSubscriptions` is off is not offered Skip event, and a skip asked for anyway is refused, with the
-setting named. In 3.0 the Kafka module still reads Kafka with Confluent.Kafka (librdkafka), beside the Dekaf client a Wolverine 7 host
-already loads; a Dekaf driver is planned for 3.1.
+setting named. In 3.0 the Kafka module reads Kafka with Confluent.Kafka (librdkafka) through `DataStudio.Kafka.Confluent`, beside the
+Dekaf client a Wolverine 7 host already loads; a Dekaf driver is planned for 3.1.
+
+The Kafka client moved out of the engine. Add `DataStudio.Kafka.Confluent` (`dotnet add package DataStudio.Kafka.Confluent`) beside
+`DataStudio.Kafka`. `AddCluster`, `OAuthBearerTokenRefresh` and the new `UseConfluent()` are extension methods in namespace
+`DataStudio.Kafka`: add `using DataStudio.Kafka;` to a file that calls them. `KafkaEngineOptions.GroupIdPrefix` is now
+`KafkaConfluentOptions.GroupIdPrefix`: `kafka.UseConfluent(o => o.GroupIdPrefix = "…")`. A Wolverine application calls
+`kafka.UseConfluent()` as well as `kafka.UseWolverineKafka()`; without a driver, a host with a cluster or a cluster source fails to
+start and says so. Confluent.Kafka 3 and later are refused by `UseConfluent()` and `AddCluster`, as `AddKafka()` refused them in 2.0.2.
 
 # Upgrading to 2.0.2
 
