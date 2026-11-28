@@ -239,7 +239,7 @@ The Marten module:
 
 Kafka:
 
-- [ ] An internal, client-neutral connection description, carried by `KafkaContributedCluster` and the cluster
+- [x] An internal, client-neutral connection description, carried by `KafkaContributedCluster` and the cluster
       definition. The Confluent wire maps it to PLAINTEXT, SSL, SASL_PLAINTEXT or SASL_SSL, with PLAIN or SCRAM-SHA-256
       or -512.
 - [x] `DataStudio.Kafka.Wolverine` on WolverineFx.Kafka 7 (a cluster that authenticates with GSSAPI, OAuth or MSK IAM is
@@ -264,7 +264,7 @@ Kafka:
 - [x] The Kafka sample and the integration host move to Wolverine 7 and Marten 10. A live test runs a Wolverine 7
       application (Dekaf, a KIP-848 group) beside the studio on Kafka 4.4 and checks three things: its clusters are
       listed, its group reads, and pruning holds on murmur2 keys.
-- [ ] The engine split (decision 3): `DataStudio.Kafka.Confluent` takes `Wire/Confluent/` and the Confluent-typed
+- [x] The engine split (decision 3): `DataStudio.Kafka.Confluent` takes `Wire/Confluent/` and the Confluent-typed
       public API, and adds `kafka.UseConfluent()`, with fences, an exact pin, a version guard, the pack order and the
       public API baselines (hard rule 7).
 - [x] The Confluent.Kafka 4.x (Rust) refusal carries over from step 1.
