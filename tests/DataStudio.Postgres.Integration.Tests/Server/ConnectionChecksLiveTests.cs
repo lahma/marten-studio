@@ -124,11 +124,6 @@ public class ConnectionChecksLiveTests(PostgresVersionMatrix matrix)
     [HealthQuiet("C18")]
     public async Task C18_fires_for_two_data_sources_to_one_database_and_is_quiet_with_one()
     {
-        // Npgsql 11 reports a pool under its Application Name when it has one (NpgsqlDataSource.Name), which is no connection string, and
-        // every host of this suite has one: the process's pools are then "named" pools the studio can only identify if it holds the data
-        // source, so C18 says it did not judge them (2026-11-28 entry of the package budget changes). Recorded, not fixed here.
-        Assert.SkipWhen(NpgsqlSettingsReader.LoadedMajor >= 11, "Npgsql 11 names a pool after its Application Name, which C18 cannot identify for a data source the studio does not hold");
-
         MatrixServer server = await matrix.IsolatedServerAsync(17, "np2-pools");
         server.SkipIfUnavailable();
 
@@ -138,9 +133,32 @@ public class ConnectionChecksLiveTests(PostgresVersionMatrix matrix)
 
         alone.Outcome.Should().Be(HealthCheckOutcome.Checked, alone.Problem?.Reason);
         alone.Findings.Should().BeEmpty();
-        alone.Note.Should().Contain("Only one Npgsql pool");
 
-        NpgsqlConnectionStringBuilder second = new(server.ConnectionString(MatrixRole.App)) { ApplicationName = "np2-second-pool" };
+        // Npgsql 11 reports a pool under its Application Name when it has one (NpgsqlDataSource.Name), which is no connection string, and
+        // every host of this suite has one: the other hosts' pools of this process are then "named" pools the studio does not hold, and the
+        // note says it did not judge them (2026-11-28 entry of the package budget changes) instead of "Only one". No finding either way.
+        if (NpgsqlSettingsReader.LoadedMajor >= 11)
+        {
+            alone.Note.Should().Contain("one pool of this process connects to this database as this login", "the sweep's own pool, identified through its data source");
+        }
+        else
+        {
+            alone.Note.Should().Contain("Only one Npgsql pool");
+        }
+
+        // A second data source of the same connection string: on Npgsql 11 it has no Application Name, so its pool is named by the
+        // connection string and counted; on 9 and 10 the keyword only tells it from the host's own and names nothing.
+        NpgsqlConnectionStringBuilder second = new(server.ConnectionString(MatrixRole.App));
+
+        if (NpgsqlSettingsReader.LoadedMajor >= 11)
+        {
+            second.Remove("Application Name");
+        }
+        else
+        {
+            second.ApplicationName = "np2-second-pool";
+        }
+
         await using NpgsqlDataSource other = NpgsqlDataSource.Create(second.ConnectionString);
         await using (NpgsqlConnection warm = await other.OpenConnectionAsync(Token))
         {
@@ -171,10 +189,9 @@ public class ConnectionChecksLiveTests(PostgresVersionMatrix matrix)
     [HealthQuiet("C18")]
     public async Task C18_counts_a_named_data_source_the_studio_resolves_and_says_it_did_not_judge_one_it_does_not()
     {
-        // Npgsql 11 reports a pool under its Application Name when it has one (NpgsqlDataSource.Name), which is no connection string, and
-        // every host of this suite has one: the process's pools are then "named" pools the studio can only identify if it holds the data
-        // source, so C18 says it did not judge them (2026-11-28 entry of the package budget changes). Recorded, not fixed here.
-        Assert.SkipWhen(NpgsqlSettingsReader.LoadedMajor >= 11, "Npgsql 11 names a pool after its Application Name, which C18 cannot identify for a data source the studio does not hold");
+        // On Npgsql 11 every host of this suite has an Application Name, which names its pool: the process holds more "named" pools than
+        // the one this test builds, so the count of what was not judged is not this test's to pin, and no other test's.
+        bool at11 = NpgsqlSettingsReader.LoadedMajor >= 11;
 
         MatrixServer server = await matrix.IsolatedServerAsync(17, "i56-named");
         server.SkipIfUnavailable();
@@ -193,7 +210,7 @@ public class ConnectionChecksLiveTests(PostgresVersionMatrix matrix)
 
             result.Outcome.Should().Be(HealthCheckOutcome.Checked, result.Problem?.Reason);
             result.Findings.Should().BeEmpty("the pool is the studio's to identify, and it cannot");
-            result.Note.Should().Contain("Not judged for 1 named pool(s)").And.Contain("one pool of this process connects to this database as this login");
+            result.Note.Should().Contain(at11 ? "Not judged for " : "Not judged for 1 named pool(s)").And.Contain("one pool of this process connects to this database as this login");
         }
 
         await using MatrixHost resolved = await MatrixHost.CreateAsync(
@@ -208,7 +225,11 @@ public class ConnectionChecksLiveTests(PostgresVersionMatrix matrix)
         HealthFinding finding = counted.Findings.Should().ContainSingle().Subject;
         finding.Evidence.Should().Contain(x => x.Label == "Pools to this database as this login" && x.Value == "2");
         finding.Evidence.Should().Contain(x => x.Label == "Maximum Pool Size, added up" && x.Value == "200 connections at most from 2 pools");
-        finding.Evidence.Should().NotContain(static x => x.Label.StartsWith("Named pools", StringComparison.Ordinal));
+
+        if (!at11)
+        {
+            finding.Evidence.Should().NotContain(static x => x.Label.StartsWith("Named pools", StringComparison.Ordinal));
+        }
 
         string everything = string.Join('\n', finding.Title, finding.WhyItMatters, finding.Caveat, finding.Remedy!.Code, string.Join('\n', finding.Evidence.Select(static x => x.Label + x.Value)));
         everything.Should().NotContain("i56-scheduler").And.NotContain("Host=").And.NotContain("Password");

@@ -19,7 +19,8 @@ namespace DataStudio.Postgres.Services.Health.Checks;
 /// <para>
 /// <b>Named pools are identified, not guessed (issue #56).</b> A name that is not a connection string - a data source the host
 /// built with <c>NpgsqlDataSourceBuilder.Name</c>, directly or in the builder callback that <c>AddNpgsqlDataSource</c> and Aspire
-/// take (neither sets a name of its own) - is looked up among the data sources the studio already resolves
+/// take (neither sets a name of its own), or, on Npgsql 11, any data source with an <c>Application Name</c>, which that Npgsql
+/// reports its pool under when it has no <c>Name</c> - is looked up among the data sources the studio already resolves
 /// (<see cref="NamedPoolIdentities" />, never a host's database source) and counted like an unnamed pool with that data source's
 /// identity, when exactly one data source reports under the name. A named pool no resolved data source has, one several share, or
 /// one the bounded walk did not reach stays unidentified, and the check says it did not judge it: a quiet C18 is then not proof,
@@ -115,7 +116,8 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
             Evidence = evidence,
             Caveat =
                 "Counted from the pool names Npgsql reports to its meter, compared by host, port, database and login. A pool per "
-                + "tenant database is a different database and is not counted. A data source given a Name of its own is counted when "
+                + "tenant database is a different database and is not counted. A data source given a Name of its own - or, on Npgsql 11, "
+                + "an Application Name, which names its pool when it has no Name - is counted when "
                 + "the studio resolves it (the one it reads, or one registered with the studio) and no other data source shares the name; "
                 + "one it does not resolve cannot be compared, and is counted apart as not identified"
                 + (named > 0 ? " (" + named.ToString(CultureInfo.InvariantCulture) + " here)" : string.Empty)
@@ -173,8 +175,8 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
 
         if (named > 0)
         {
-            string reasons = "a data source named with NpgsqlDataSourceBuilder.Name that the studio does not resolve, or several data sources "
-                + "that share one name";
+            string reasons = "a data source named with NpgsqlDataSourceBuilder.Name, or on Npgsql 11 given an Application Name, that the studio "
+                + "does not resolve, or several data sources that share one name";
 
             if (siblings.CutOff > 0)
             {
@@ -194,9 +196,18 @@ internal sealed class SiblingPoolsCheck : HealthCheck<ConnectionFacts>
             judged = named > 0 ? judged + ", and for " + hostless : "Not judged for " + hostless;
         }
 
-        return judged + "; "
-            + (siblings.Pools == 0
-                ? "no pool it can identify connects to this database as this login."
-                : "one pool of this process connects to this database as this login.");
+        // The sweep's own pool is among the pools not judged when its name has several reporters (Npgsql 11 names a pool after its
+        // Application Name): said as that, not as "no pool it can identify", which would read as if this data source had no pool.
+        string shared = siblings.SharedOwnName > 0
+            ? "this data source's pool shares its name with " + siblings.SharedOwnName.ToString(CultureInfo.InvariantCulture)
+                + (siblings.SharedOwnName == 1 ? " other pool" : " other pools") + " of this process, which cannot be told apart"
+            : string.Empty;
+
+        if (siblings.Pools == 0)
+        {
+            return judged + "; " + (shared.Length > 0 ? shared : "no pool it can identify connects to this database as this login") + ".";
+        }
+
+        return judged + "; " + (shared.Length > 0 ? shared + "; " : string.Empty) + "one pool of this process connects to this database as this login.";
     }
 }

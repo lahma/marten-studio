@@ -778,6 +778,16 @@ fires the title and the evidence row *Named pools not identified* count them. Th
 identify them in time". A pool name that is a connection string naming no `Host` is not judged either (Npgsql does not read
 `PGHOST`).
 
+**On Npgsql 11, when the data source's own pool shares its name.** Npgsql reports a pool's usage under the pool's name alone, so
+two data sources with the same `Application Name` (and no `Name`) are one tally the studio cannot split - the second data source built
+from the host's own connection string is the commonest case. The studio then counts neither of them and invents no finding; the note
+says so instead of "no pool it can identify connects to this database as this login": *"this data source's pool shares its name with
+N other pools of this process, which cannot be told apart"*. Give the other data source an `Application Name` of its own (or a
+`Name`), and the pools are counted again. The reasons the note lists, and the caveat, name the cause: a data source named with
+`NpgsqlDataSourceBuilder.Name`, or on Npgsql 11 given an `Application Name`, that the studio does not resolve. The same holds for C01 and
+Database › Sessions' pool summary: a pool several data sources report under one name is not judged, and C01's "not among the pools
+Npgsql reports" names the `Application Name` on Npgsql 11 beside `NpgsqlDataSourceBuilder.Name`.
+
 Several pools are sometimes deliberate - a separate pool for a long-running job - in which case accept the check with
 `AcceptedChecks`. Otherwise the remedy is one shared `NpgsqlDataSource` for the process: register it once
 (`services.AddNpgsqlDataSource(connectionString)`) and resolve it wherever a connection is wanted; in a Marten host, hand it to

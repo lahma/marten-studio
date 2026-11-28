@@ -95,7 +95,50 @@ public sealed class NamedPoolSiblingsTests
         HealthVerdict verdict = Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(pools, pools == 0 ? null : 100, unidentified)));
 
         verdict.Findings.Should().BeEmpty("quiet, not unavailable: no variant, no new code");
-        verdict.Note.Should().Contain(first).And.Contain("a data source named with NpgsqlDataSourceBuilder.Name that the studio does not resolve").And.EndWith(second);
+        verdict.Note.Should().Contain(first).And.Contain("a data source named with NpgsqlDataSourceBuilder.Name, or on Npgsql 11 given an Application Name, that the studio does not resolve").And.EndWith(second);
+    }
+
+    [Theory]
+    [InlineData(2, "this data source's pool shares its name with 1 other pool of this process, which cannot be told apart.")]
+    [InlineData(3, "this data source's pool shares its name with 2 other pools of this process, which cannot be told apart.")]
+    public void A_shared_name_of_the_sweeps_own_pool_is_said_as_such_and_no_finding_is_invented(int reporters, string sentence)
+    {
+        // Npgsql 11 names a pool after its Application Name: the own data source and its siblings report under one name.
+        string identity = ConnectionPoolSiblings.IdentityOf(Own)!;
+        NpgsqlPoolReading[] readings = [new("my-app", 0, 0, 100, Reporters: reporters)];
+
+        ConnectionPoolSiblings siblings = ConnectionPoolSiblings.Count(
+            identity,
+            readings,
+            new Dictionary<string, string> { ["my-app"] = identity },
+            ownPoolName: "my-app");
+
+        siblings.Should().Be(new ConnectionPoolSiblings(0, null, reporters, SharedOwnName: reporters - 1), "not judged, and counted as pools not names");
+
+        HealthVerdict verdict = Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: siblings));
+
+        verdict.Findings.Should().BeEmpty();
+        verdict.Note.Should().Contain("Not judged for " + reporters + " named pool(s)").And.EndWith("; " + sentence).And.NotContain("no pool it can identify");
+    }
+
+    [Fact]
+    public void A_pool_alone_under_its_name_is_identified_and_a_shared_name_of_another_pool_is_not_the_sweeps_own()
+    {
+        string identity = ConnectionPoolSiblings.IdentityOf(Own)!;
+        Dictionary<string, string> named = new() { ["my-app"] = identity, ["theirs"] = identity };
+
+        ConnectionPoolSiblings.Count(identity, [new("my-app", 0, 0, 100)], named, ownPoolName: "my-app")
+            .Should().Be(new ConnectionPoolSiblings(1, 100, 0));
+
+        ConnectionPoolSiblings.Count(identity, [new("my-app", 0, 0, 100), new("theirs", 0, 0, 100, Reporters: 2)], named, ownPoolName: "my-app")
+            .Should().Be(new ConnectionPoolSiblings(1, 100, 2), "two other pools share a name, which is not the sweep's own");
+    }
+
+    [Fact]
+    public void With_pools_identified_beside_a_shared_own_name_the_note_says_both()
+    {
+        Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(1, 100, 2, SharedOwnName: 1))).Note
+            .Should().EndWith("this data source's pool shares its name with 1 other pool of this process, which cannot be told apart; one pool of this process connects to this database as this login.");
     }
 
     [Fact]
@@ -152,6 +195,20 @@ public sealed class NamedPoolSiblingsTests
 
         finding.Evidence.Should().Contain(x => x.Label == "Named pools not identified" && x.Value == "1");
         finding.Caveat.Should().Contain("counted when the studio resolves it").And.Contain("(1 here)");
+    }
+
+    [Fact]
+    public void The_texts_that_say_why_a_pool_is_not_judged_name_both_causes_of_a_pool_name()
+    {
+        // The same words on every Npgsql: on 11 the Application Name names a pool, on 9 and 10 only the builder's Name does.
+        HealthFinding finding = Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(2, 200, 1))).Findings.Single();
+
+        finding.Caveat.Should().Contain("given a Name of its own - or, on Npgsql 11, an Application Name, which names its pool when it has no Name -");
+
+        Verdict(ConnectionCheckFacts.Facts("Host=db.example", siblings: new ConnectionPoolSiblings(1, 100, 1))).Note
+            .Should().Contain("NpgsqlDataSourceBuilder.Name, or on Npgsql 11 given an Application Name,");
+
+        PoolSaturationCheck.PoolNotReported.Should().Contain("NpgsqlDataSourceBuilder.Name").And.Contain("its Application Name on Npgsql 11");
     }
 
     // ----------------------------------------------------------------------------------------------
@@ -405,11 +462,11 @@ public sealed class NamedPoolSiblingsTests
             ["tenant-pool", "tenant-pool", "tenant-pool"],
             configure: o => o.AddDataSource("second", _ => second).AddDataSource("third", _ => third));
 
-        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(0, null, 3));
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(0, null, 3, SharedOwnName: 2));
 
         HealthVerdict verdict = Verdict(read.Facts);
         verdict.Findings.Should().BeEmpty("three pools under one name are no finding: they cannot be told apart");
-        verdict.Note.Should().Contain("Not judged for 3 named pool(s)");
+        verdict.Note.Should().Contain("Not judged for 3 named pool(s)").And.EndWith("this data source's pool shares its name with 2 other pools of this process, which cannot be told apart.");
     }
 
     [Fact]
@@ -421,7 +478,7 @@ public sealed class NamedPoolSiblingsTests
 
         Read read = await ReadAsync(twoHosts, ["two-hosts", "two-hosts"]);
 
-        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(0, null, 2));
+        read.Facts.Siblings.Should().Be(new ConnectionPoolSiblings(0, null, 2, SharedOwnName: 1), "the per-host pools are one name with two reporters, and one is the sweep's own");
         Verdict(read.Facts).Findings.Should().BeEmpty();
     }
 
