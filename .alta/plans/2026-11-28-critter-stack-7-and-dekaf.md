@@ -221,15 +221,15 @@ starts. Heavy runs follow the quiet-window handshake.
 
 The Marten module:
 
-- [ ] Marten floor `10.0.0-rc.3`, later `10.0.0`. Fix the 10 errors with the migration guide's replacements:
+- [x] Marten floor `10.0.0-rc.3`, later `10.0.0`. Fix the 10 errors with the migration guide's replacements:
       `GetPostgresVersionAsync`, `session.GetConnectionAsync()`, the exception types from `JasperFx` and
       `JasperFx.Events`, the `Multiplexing` helper, and no sticky lifetimes (a session that needs one connection pins it
       with `GetConnectionAsync()`).
-- [ ] Run the Marten suites (fast, integration and browser) at Marten 10. Its run-time changes show only there: LINQ
+- [x] Run the Marten suites (fast, integration and browser) at Marten 10. Its run-time changes show only there: LINQ
       results that differ, parking instead of skipping, the progression row at 0, natural keys.
-- [ ] Re-check what JasperFx 3 changed: the source-generator drop target, D28's Dynamic LINQ, and the health checks
+- [x] Re-check what JasperFx 3 changed: the source-generator drop target, D28's Dynamic LINQ, and the health checks
       that read the daemon.
-- [ ] The Marten module's suites run on Npgsql 11. The Postgres module keeps its 9.0.4 floor and is tested at 9.0.4 and
+- [x] The Marten module's suites run on Npgsql 11. The Postgres module keeps its 9.0.4 floor and is tested at 9.0.4 and
       11.0.0 (`NpgsqlVersionTests`).
 - [ ] C18 on Npgsql 11 (REVIEW-202-A, F1), where a pool is named after its data source's `Application Name`: the
       reason list and caveat of `SiblingPoolsCheck` and C01's unavailable text name the application name as a cause; when
@@ -242,30 +242,32 @@ Kafka:
 - [ ] An internal, client-neutral connection description, carried by `KafkaContributedCluster` and the cluster
       definition. The Confluent wire maps it to PLAINTEXT, SSL, SASL_PLAINTEXT or SASL_SSL, with PLAIN or SCRAM-SHA-256
       or -512.
-- [ ] `DataStudio.Kafka.Wolverine` on WolverineFx.Kafka 7:
+- [x] `DataStudio.Kafka.Wolverine` on WolverineFx.Kafka 7 (a cluster that authenticates with GSSAPI, OAuth or MSK IAM is
+      left out with a note; Dekaf's `SaslMechanism.None` is no SASL):
   - `TryConfigs` reads the curated options, topic over transport, as Wolverine's own `InheritDefaultsFrom` does, from
     plain getters only (never `GetEffectiveConsumerConfig`, which writes).
   - A cluster whose broker refuses the credentials Data Studio read gets a note naming
     `KafkaWolverineOptions.Cluster(...)`: its authentication lives in callbacks we cannot read.
-- [ ] The partitioner claim from `KafkaProducerOptions.Partitioner` and `V6DefaultsRestored`:
+- [x] The partitioner claim from `KafkaProducerOptions.Partitioner` and `V6DefaultsRestored` (deviation: rc.1 has neither, so
+      every Wolverine 7 topic claims murmur2, Dekaf's default, verified against Dekaf 1.25; the full rule waits for GA):
   - unset or `Default` is murmur2, or CRC32 when the v6 defaults are restored;
   - `Consistent` and `ConsistentRandom` are CRC32;
   - every other value is no claim.
 
   D39's sampling still verifies the claim.
-- [ ] The tenant probe's tests run on Wolverine 7 (same three members).
-- [ ] Versions:
+- [x] The tenant probe's tests run on Wolverine 7 (same three members).
+- [x] Versions:
   - the Kafka projects' `Microsoft.Extensions.*` rows go to at least 10.0.14, in a conditional group of their own so
     the Postgres engine's floors do not move;
   - the WolverineFx.Kafka floor goes to 7.0.0, and `WolverineFx.RuntimeCompilation` 7 goes into the sample;
   - each change gets a budget entry.
-- [ ] The Kafka sample and the integration host move to Wolverine 7 and Marten 10. A live test runs a Wolverine 7
+- [x] The Kafka sample and the integration host move to Wolverine 7 and Marten 10. A live test runs a Wolverine 7
       application (Dekaf, a KIP-848 group) beside the studio on Kafka 4.4 and checks three things: its clusters are
       listed, its group reads, and pruning holds on murmur2 keys.
 - [ ] The engine split (decision 3): `DataStudio.Kafka.Confluent` takes `Wire/Confluent/` and the Confluent-typed
       public API, and adds `kafka.UseConfluent()`, with fences, an exact pin, a version guard, the pack order and the
       public API baselines (hard rule 7).
-- [ ] The Confluent.Kafka 4.x (Rust) refusal carries over from step 1.
+- [x] The Confluent.Kafka 4.x (Rust) refusal carries over from step 1.
 
 Release:
 
