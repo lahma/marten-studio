@@ -1,7 +1,8 @@
 # DataStudio.Postgres
 
+<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Postgres
+dotnet add package DataStudio.Postgres --prerelease
 ```
 
 The Postgres module of [Data Studio](https://github.com/lahma/marten-studio#readme): an embeddable Blazor Server admin UI

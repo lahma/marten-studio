@@ -1,7 +1,8 @@
 # DataStudio.Postgres.Diagnostics
 
+<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Postgres.Diagnostics
+dotnet add package DataStudio.Postgres.Diagnostics --prerelease
 ```
 
 The diagnostics engine of [Data Studio](https://github.com/lahma/marten-studio#readme), as a package of its own with **no

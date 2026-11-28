@@ -2,18 +2,19 @@
 
 ## Supported versions
 
-Data Studio's seven packages ship together, at one version, each pinned exactly to the ones below it: `DataStudio`,
-`DataStudio.Postgres.Diagnostics`, `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Kafka.Core`, `DataStudio.Kafka`
-and `DataStudio.Kafka.Wolverine`. Security fixes are made in the latest release line only.
+Data Studio's packages ship together, at one version, each pinned exactly to the ones below it: `DataStudio`,
+`DataStudio.Postgres.Diagnostics`, `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Kafka.Core`, `DataStudio.Kafka.Confluent` (from 3.0),
+`DataStudio.Kafka` and `DataStudio.Kafka.Wolverine`. Security fixes are made in the latest release line only.
 
 | Version | Supported |
 |---|---|
+| 3.0.0-preview.1 | For trial: a fix comes in the next preview <!-- preview: remove at 3.0.0 --> |
 | 2.x (latest minor) | Yes |
 | 1.3.x (Marten Studio, Postgres Studio, KStudio) | No: upgrade to 2.x ([docs/upgrading.md](docs/upgrading.md)) |
 | 1.2 and earlier | No |
 | 0.x | No |
 
-The Marten module's floor on Marten (9.57.0) follows the latest release. It is well past the first Marten 9 release with
+The Marten module's floor on Marten follows the latest release: 9.57.0 in 2.x, 10.0.0-rc.3 in the 3.0 preview. It is well past the first Marten 9 release with
 the fixes for GHSA-q4xm-rhx9-xjm4 and GHSA-frqq-p5g3-8jq5 (9.39.0), which was the floor before.
 
 ## Reporting a vulnerability

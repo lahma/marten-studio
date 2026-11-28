@@ -1,5 +1,10 @@
 # Data Studio
 
+<!-- preview: remove at 3.0.0 -->
+> **Data Studio 3.0 is in preview** (`3.0.0-preview.1`), for Marten 10 and Wolverine 7 on their release candidates: names and
+> options may still move before 3.0.0, and every package is installed with `--prerelease`. Data Studio 2.0.x stays the line for
+> Marten 9 and Wolverine 6. What is promised meanwhile is in [docs/stability.md](https://github.com/lahma/marten-studio/blob/main/docs/stability.md).
+
 An admin UI for the data stores your ASP.NET Core application already uses, **embedded in the application itself**. Add
 `AddDataStudio()`, one call per module, and `MapDataStudio()`, and it runs inside your process against your own
 configured Marten store, `NpgsqlDataSource` and Kafka clusters: no connection string to hand over, no second deployment,
@@ -61,12 +66,12 @@ Apache Software Foundation.
 
 | Your application | Install |
 |---|---|
-| Uses Marten | `dotnet add package DataStudio.Marten` |
-| Uses Npgsql with no Marten | `dotnet add package DataStudio.Postgres` |
-| Uses only Kafka | `dotnet add package DataStudio.Kafka`, then `dotnet add package DataStudio.Kafka.Confluent` |
-| Uses Marten and Kafka | `dotnet add package DataStudio.Marten`, then `DataStudio.Kafka` and `DataStudio.Kafka.Confluent` |
-| Is a Wolverine application with Kafka | also `dotnet add package DataStudio.Kafka.Wolverine`, and call `kafka.UseConfluent()` |
-| Wants only the health findings in its own code, with no UI | `dotnet add package DataStudio.Postgres.Diagnostics` |
+| Uses Marten | `dotnet add package DataStudio.Marten --prerelease` <!-- preview: remove at 3.0.0 --> |
+| Uses Npgsql with no Marten | `dotnet add package DataStudio.Postgres --prerelease` <!-- preview: remove at 3.0.0 --> |
+| Uses only Kafka | `dotnet add package DataStudio.Kafka --prerelease`, then `dotnet add package DataStudio.Kafka.Confluent --prerelease` <!-- preview: remove at 3.0.0 --> |
+| Uses Marten and Kafka | `dotnet add package DataStudio.Marten --prerelease`, then `DataStudio.Kafka` and `DataStudio.Kafka.Confluent`, each with `--prerelease` <!-- preview: remove at 3.0.0 --> |
+| Is a Wolverine application with Kafka | also `dotnet add package DataStudio.Kafka.Wolverine --prerelease` <!-- preview: remove at 3.0.0 -->, and call `kafka.UseConfluent()` |
+| Wants only the health findings in its own code, with no UI | `dotnet add package DataStudio.Postgres.Diagnostics --prerelease` <!-- preview: remove at 3.0.0 --> |
 
 Eight packages, released together at one version and pinned exactly to each other, so upgrade them together.
 `DataStudio.Marten` brings `Marten` (floor `10.0.0-rc.3`, below 11) and the Postgres module; `Npgsql` has floor `9.0.4` and

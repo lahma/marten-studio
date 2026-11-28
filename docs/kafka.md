@@ -11,9 +11,10 @@ Software Foundation.
 
 ## Registration
 
+<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Kafka
-dotnet add package DataStudio.Kafka.Confluent
+dotnet add package DataStudio.Kafka --prerelease
+dotnet add package DataStudio.Kafka.Confluent --prerelease
 ```
 
 ```csharp
@@ -46,7 +47,7 @@ module, no diagnostics engine and no Npgsql, and its output folder holds none of
 Search, a record, Related records, the Live tail and Settings.
 
 The Kafka module reads Kafka through a driver package, and 3.0 has one: **`DataStudio.Kafka.Confluent`**, over Confluent.Kafka. Add it beside `DataStudio.Kafka` (`dotnet add package
-DataStudio.Kafka.Confluent`); `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()` are its calls, extension methods in namespace `DataStudio.Kafka` (a file that calls them needs `using DataStudio.Kafka;`), and a host chooses one driver. A host that reads its
+DataStudio.Kafka.Confluent --prerelease` <!-- preview: remove at 3.0.0 -->); `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()` are its calls, extension methods in namespace `DataStudio.Kafka` (a file that calls them needs `using DataStudio.Kafka;`), and a host chooses one driver. A host that reads its
 clusters another way (`UseWolverineKafka()`) calls `kafka.UseConfluent()` once; `kafka.UseConfluent(o => o.GroupIdPrefix = "my-studio-")` is also where the scan consumers' group id prefix is set. With a cluster and
 no driver the host fails to start (the Kafka module's startup guard makes this check, and connects nothing), saying "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent)."
 
@@ -323,8 +324,9 @@ The cluster selector and the Settings page show each cluster's profile and the l
 
 `DataStudio.Kafka.Wolverine` lists the Kafka clusters and topics of the application's Wolverine configuration:
 
+<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Kafka.Wolverine
+dotnet add package DataStudio.Kafka.Wolverine --prerelease
 ```
 
 ```csharp

@@ -256,8 +256,9 @@ Take it when the host has no UI to mount and only wants the findings:
   pulling a Blazor UI into every one of them;
 - an application that wants the **health check** (`AddHealthChecks().AddPostgresDiagnostics()`) and no pages.
 
+<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Postgres.Diagnostics
+dotnet add package DataStudio.Postgres.Diagnostics --prerelease
 ```
 
 ```csharp
