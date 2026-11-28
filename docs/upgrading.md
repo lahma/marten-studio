@@ -1,5 +1,10 @@
 # Upgrading to 3.0
 
+<!-- preview: remove at 3.0.0 -->
+**3.0 is in preview** (`3.0.0-preview.1`), on Marten 10 and Wolverine 7's release candidates: names and options may still move
+before `3.0.0` ([stability.md](stability.md)). Every package is a prerelease, so install with `--prerelease`, and pin the preview
+version exactly.
+
 ## 2.x → 3.0: Marten 10 and Wolverine 7
 
 Data Studio 3 needs Marten 10 (10.0.0-rc.3 or later, below 11), which brings Npgsql 11, and, for the Wolverine adapter,
@@ -14,7 +19,7 @@ empty and says why; `opts.RestoreV9Defaults()` (or setting `Projections.Errors` 
 setting named. In 3.0 the Kafka module reads Kafka with Confluent.Kafka (librdkafka) through `DataStudio.Kafka.Confluent`, beside the
 Dekaf client a Wolverine 7 host already loads; a Dekaf driver is planned for 3.1.
 
-The Kafka client moved out of the engine. Add `DataStudio.Kafka.Confluent` (`dotnet add package DataStudio.Kafka.Confluent`) beside
+The Kafka client moved out of the engine. Add `DataStudio.Kafka.Confluent` (`dotnet add package DataStudio.Kafka.Confluent --prerelease` <!-- preview: remove at 3.0.0 -->) beside
 `DataStudio.Kafka`. `AddCluster`, `OAuthBearerTokenRefresh` and the new `UseConfluent()` are extension methods in namespace
 `DataStudio.Kafka`: add `using DataStudio.Kafka;` to a file that calls them. `KafkaEngineOptions.GroupIdPrefix` is now
 `KafkaConfluentOptions.GroupIdPrefix`: `kafka.UseConfluent(o => o.GroupIdPrefix = "…")`. A Wolverine application calls

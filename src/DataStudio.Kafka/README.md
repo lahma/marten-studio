@@ -1,10 +1,13 @@
 # Data Studio for Apache Kafka®
 
-For a Wolverine application's clusters and topics, run the second line as well.
+The second line is the Confluent.Kafka driver the module reads with; for a Wolverine application's clusters and topics, run the third
+line as well.
 
+<!-- preview: remove at 3.0.0 -->
 ```shell
-dotnet add package DataStudio.Kafka
-dotnet add package DataStudio.Kafka.Wolverine
+dotnet add package DataStudio.Kafka --prerelease
+dotnet add package DataStudio.Kafka.Confluent --prerelease
+dotnet add package DataStudio.Kafka.Wolverine --prerelease
 ```
 
 The Kafka module of [Data Studio](https://github.com/lahma/marten-studio#readme): a Kafka section inside your own ASP.NET

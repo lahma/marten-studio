@@ -5,7 +5,7 @@ How to build, test and pack the repository. [`AGENTS.md`](../AGENTS.md) has the 
 ```powershell
 .\build.ps1 Test                 # restore, compile, run all eight test projects
 .\build.ps1 Test --playwright    # ... and install the Chromium build the browser suites drive first
-.\build.ps1 Pack                 # the seven NuGet packages into artifacts/packages
+.\build.ps1 Pack                 # the eight NuGet packages into artifacts/packages
 ```
 
 The fast suites need nothing:
