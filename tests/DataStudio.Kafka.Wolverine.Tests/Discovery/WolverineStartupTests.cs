@@ -1,4 +1,5 @@
 using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Drivers;
 
 using DataStudio.Kafka.Wolverine.Tests.Support;
 
@@ -22,6 +23,18 @@ public class WolverineStartupTests
         WolverineRig.Listen(parent, "a.v1");
         options.UseKafka("parent:9092").AddTenant("acme", "tenant-a:9092");
         return (options, parent);
+    }
+
+    [Fact]
+    public void UseWolverineKafka_alone_chooses_no_driver_and_the_options_say_which_call_is_missing()
+    {
+        KafkaEngineOptions options = new();
+
+        options.UseWolverineKafka();
+
+        options.Driver.Should().BeNull("the adapter chooses no driver (D43): a Wolverine host calls UseConfluent() as well");
+        options.ClusterSources.Should().ContainSingle();
+        KafkaEngineOptionsValidation.Validate(options).Should().Contain(KafkaDriverMessages.NoDriver);
     }
 
     [Fact]

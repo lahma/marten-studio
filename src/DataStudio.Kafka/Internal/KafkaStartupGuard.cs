@@ -1,5 +1,6 @@
-using DataStudio.Services.Settings;
+using DataStudio.Kafka.Core.Drivers;
 using DataStudio.Kafka.Services;
+using DataStudio.Services.Settings;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -24,6 +25,11 @@ namespace DataStudio.Kafka.Internal;
 /// "I forgot" state D5 refuses for the endpoint. There is no escape hatch: a development host states a one-line policy
 /// (<c>p.RequireAssertion(_ =&gt; true)</c>), which is as greppable and deliberate as <c>AllowAnonymous()</c>.
 /// </para>
+/// <para>
+/// <b>A cluster with no driver.</b> The same pure check the options' validation makes (<c>options.Driver is null</c> with a cluster or a cluster source), with the same
+/// sentence, so the commonest upgrade mistake (a Wolverine host that omits <c>UseConfluent()</c>) fails at deploy and not at the first page. It connects nothing and
+/// resolves nothing that connects. A host with no cluster and no source still starts.
+/// </para>
 /// </remarks>
 /// <param name="provider">The application's services.</param>
 internal sealed class KafkaStartupGuard(IServiceProvider provider) : IHostedService
@@ -32,6 +38,12 @@ internal sealed class KafkaStartupGuard(IServiceProvider provider) : IHostedServ
     public Task StartAsync(CancellationToken cancellationToken)
     {
         KafkaOptions options = provider.GetRequiredService<IOptions<KafkaOptions>>().Value;
+
+        if (options.Driver is null && (options.Clusters.Count > 0 || options.ClusterSources.Count > 0))
+        {
+            throw new InvalidOperationException(KafkaDriverMessages.NoDriver);
+        }
+
         IShellSettings settings = provider.GetRequiredService<IShellSettings>();
         IReadOnlyList<KafkaCapability> configured = KafkaCapabilityGuard.ConfiguredIn(options.Capabilities);
 

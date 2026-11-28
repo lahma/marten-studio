@@ -1,4 +1,6 @@
+using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Internal;
+using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -18,6 +20,41 @@ public class KafkaStartupGuardTests
         ServiceProvider provider = services.BuildServiceProvider();
 
         return provider.GetServices<IHostedService>().OfType<KafkaStartupGuard>().Single().StartAsync(Ct);
+    }
+
+    private const string NoDriver = "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent).";
+
+    [Fact]
+    public async Task A_cluster_source_and_no_driver_refuses_to_start_with_the_sentence()
+    {
+        // What UseWolverineKafka() adds, with no UseConfluent(): the upgrade mistake of a Wolverine host.
+        Func<Task> start = () => Start(static _ => { }, static o => o.ClusterSources.Add(static _ => new FakeClusterSource(new KafkaClusterContribution([], []))));
+
+        (await start.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be(NoDriver);
+    }
+
+    [Fact]
+    public async Task A_cluster_and_no_driver_refuses_to_start_with_the_sentence()
+    {
+        Func<Task> start = () => Start(static _ => { }, static o => o.AddRegistration("main", new KafkaNeutralConnection(new KafkaNeutralEndpoint("broker:9092")), null));
+
+        (await start.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be(NoDriver);
+    }
+
+    [Fact]
+    public async Task A_cluster_and_a_driver_starts()
+    {
+        await Start(static _ => { }, static o =>
+        {
+            o.UseConfluent();
+            o.AddRegistration("main", new KafkaNeutralConnection(new KafkaNeutralEndpoint("broker:9092")), null);
+        });
+    }
+
+    [Fact]
+    public async Task A_host_with_no_cluster_and_no_source_still_starts_without_a_driver()
+    {
+        await Start(static _ => { }, static _ => { });
     }
 
     [Fact]

@@ -77,6 +77,7 @@ Eight packages, released together at one version and pinned exactly to each othe
 
 ```csharp
 using DataStudio;
+using DataStudio.Kafka;      // only with Kafka: AddCluster is an extension method in this namespace
 using DataStudio.Marten;
 
 builder.Services

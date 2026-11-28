@@ -17,7 +17,7 @@ group joined.
   `.AddMarten()` or `.AddPostgres()` or alone; `app.MapDataStudio()` serves the pages, at `/studio/kafka`. It brings the shell
   (`DataStudio`) and the engine, and references no database module, no diagnostics engine and no Npgsql.
 - `DataStudio.Kafka.Core`: the engine, with no ASP.NET Core and no Kafka client (it comes with `DataStudio.Kafka`).
-- `DataStudio.Kafka.Confluent`: the Confluent.Kafka driver, the client the module reads with: `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()`. Add it beside `DataStudio.Kafka`.
+- `DataStudio.Kafka.Confluent`: the Confluent.Kafka driver, the client the module reads with: `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()`, extension methods in namespace `DataStudio.Kafka` (add `using DataStudio.Kafka;` where you call them). Add the package beside `DataStudio.Kafka`.
 - `DataStudio.Kafka.Wolverine`: `k.UseWolverineKafka()` lists a Wolverine application's clusters and topics; a Wolverine host also calls `k.UseConfluent()`.
 
 Every capability is off by default (`SearchRecords`, `ReadPayloads`, `ExportRecords`, `LiveTail`), and each is asked of

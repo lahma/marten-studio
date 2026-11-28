@@ -246,7 +246,7 @@ component's members is not a break: components are public only because Razor mak
 (D20, `docs/stability.md`). Package validation still reports one, so suppress it in the project's
 `CompatibilitySuppressions.xml` (generate it with `-p:GenerateCompatibilitySuppressionFile=true`, then make it LF without a
 BOM and say why in its comment), reviewed the same way; a suppression that is no longer needed fails `Pack` (the SDK's default,
-`ApiCompatPermitUnnecessarySuppressions` unset), so it goes when the baseline moves past it. There is none today.
+`ApiCompatPermitUnnecessarySuppressions` unset), so it goes when the baseline moves past it. `src/DataStudio.Kafka.Core/CompatibilitySuppressions.xml` holds the one today: the four members that moved to `DataStudio.Kafka.Confluent` in 3.0 (both `AddCluster` overloads, `GroupIdPrefix` and `OAuthBearerTokenRefresh`), and it goes when the baseline moves to 3.0.0.
 
 The GitHub Release carries **no assets** (`ICreateGitHubRelease.AssetFiles => []`). All eight packages are consumed
 by `PackageReference`; there is nothing a user could usefully download, and attaching a copy of a .nupkg

@@ -126,9 +126,13 @@ public class KafkaConfluentVersionGuardTests
     [Fact]
     public void Neither_UseConfluent_nor_the_guard_names_an_internal_engine_member()
     {
-        MethodBase[] methods = [UseConfluent, AddClusterOfClientConfig, OAuthBearerTokenRefresh, .. GuardMethods()];
+        MethodBase[] entries = [.. PublicEntryPoints()];
+        MethodBase[] methods = [.. entries, .. GuardMethods()];
 
-        methods.Should().HaveCountGreaterThan(3, "the public method, the guard's checks and its loader are all scanned");
+        entries.Select(static x => x.Name).Should().BeEquivalentTo(
+            [nameof(KafkaConfluentExtensions.UseConfluent), nameof(KafkaConfluentExtensions.AddCluster), nameof(KafkaConfluentExtensions.AddCluster), nameof(KafkaConfluentExtensions.OAuthBearerTokenRefresh)],
+            "every public method is scanned, both AddCluster overloads included");
+        methods.Should().HaveCountGreaterThan(4, "the public methods, the guard's checks and its loader are all scanned");
         methods.SelectMany(ForbiddenMembersIn).Should().BeEmpty(
             "an internal DataStudio.Kafka.Core member here is resolved when the method is compiled - before the guard can run - and a skewed deployment "
             + "then fails with a MissingMethodException instead of the guard's reason");
@@ -160,14 +164,8 @@ public class KafkaConfluentVersionGuardTests
         }
     }
 
-    private static MethodInfo UseConfluent =>
-        typeof(KafkaConfluentExtensions).GetMethod(nameof(KafkaConfluentExtensions.UseConfluent))!;
-
-    private static MethodInfo AddClusterOfClientConfig =>
-        typeof(KafkaConfluentExtensions).GetMethods().First(static x => x.Name == nameof(KafkaConfluentExtensions.AddCluster) && x.GetParameters().Length == 4 && x.GetParameters()[2].ParameterType.Name == "ClientConfig");
-
-    private static MethodInfo OAuthBearerTokenRefresh =>
-        typeof(KafkaConfluentExtensions).GetMethod(nameof(KafkaConfluentExtensions.OAuthBearerTokenRefresh))!;
+    private static MethodInfo[] PublicEntryPoints() =>
+        typeof(KafkaConfluentExtensions).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
 
     private static AssemblyBuilder WithVersion(string informationalVersion, string? configuration = "Release")
     {

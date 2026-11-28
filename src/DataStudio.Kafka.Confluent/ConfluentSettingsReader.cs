@@ -37,8 +37,6 @@ internal sealed class ConfluentSettingsReader(KafkaEngineSnapshot settings, stri
         ["message.max.bytes"] = "librdkafka refuses a consumer whose fetch.max.bytes is below message.max.bytes",
     };
 
-    /// <summary>The settings of a cluster for the page.</summary>
-    /// <param name="definition">The cluster.</param>
     /// <inheritdoc />
     public KafkaClusterSettingsView Read(KafkaClusterDefinition definition)
     {

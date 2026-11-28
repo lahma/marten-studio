@@ -46,9 +46,9 @@ module, no diagnostics engine and no Npgsql, and its output folder holds none of
 Search, a record, Related records, the Live tail and Settings.
 
 The Kafka module reads Kafka through a driver package, and 3.0 has one: **`DataStudio.Kafka.Confluent`**, over Confluent.Kafka. Add it beside `DataStudio.Kafka` (`dotnet add package
-DataStudio.Kafka.Confluent`); `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()` are its calls, in the same namespace (`DataStudio.Kafka`), and a host chooses one driver. A host that reads its
+DataStudio.Kafka.Confluent`); `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()` are its calls, extension methods in namespace `DataStudio.Kafka` (a file that calls them needs `using DataStudio.Kafka;`), and a host chooses one driver. A host that reads its
 clusters another way (`UseWolverineKafka()`) calls `kafka.UseConfluent()` once; `kafka.UseConfluent(o => o.GroupIdPrefix = "my-studio-")` is also where the scan consumers' group id prefix is set. With a cluster and
-no driver the host fails at startup, saying "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent)."
+no driver the host fails to start (the Kafka module's startup guard makes this check, and connects nothing), saying "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent)."
 
 `AddCluster` copies your `ClientConfig` (a `ConsumerConfig` or an `AdminClientConfig` will do) when the options are
 first resolved; the Kafka module never writes to your instance. A topic you do not declare is still listed and searchable,
