@@ -29,7 +29,7 @@ public sealed record LinqLiveOrderPlaced(string Customer);
 /// <summary>Another, so a type predicate has something to tell apart.</summary>
 public sealed record LinqLiveOrderShipped(string Tracking);
 
-/// <summary>A live fact for LINQ over events: Docker, and a Marten whose LINQ mode is available.</summary>
+/// <summary>A live fact for LINQ over events: skipped without Docker alone (LINQ mode is unconditional, D28).</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class LinqEventLiveFactAttribute : FactAttribute
 {

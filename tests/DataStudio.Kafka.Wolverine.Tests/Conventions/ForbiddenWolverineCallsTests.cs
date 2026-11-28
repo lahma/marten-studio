@@ -162,6 +162,18 @@ public class ForbiddenWolverineCallsTests
         found.Should().Contain(static x => x.Contains("get_ConfigureConsumerBuilders", StringComparison.Ordinal));
         found.Should().Contain(static x => x.Contains("get_Item", StringComparison.Ordinal), "the topic cache's indexer creates an endpoint");
         found.Should().Contain(static x => x.Contains("IWolverineRuntime", StringComparison.Ordinal), "a runtime member is a read of the runtime");
+        found.Should().Contain(static x => x.Contains("KafkaClientOptions::set_SaslPassword", StringComparison.Ordinal), "a setter on Wolverine's options is a write to the host's configuration");
+        found.Should().Contain(static x => x.Contains("KafkaClientOptions::set_BootstrapServers", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Kafka_Wolverine_calls_no_setter_of_Wolverines_option_types()
+    {
+        // The rule above, said alone: the adapter reads getters and writes only its own copies of Confluent's configuration.
+        List<string> setters = [.. Calls(Adapter.GetTypes(), []).Where(static x => x.DeclaringType is { } owner && owner.Assembly != Adapter && IsWolverine(owner) && x.Name.StartsWith("set_", StringComparison.Ordinal))
+            .Select(static x => x.DeclaringType!.FullName + "::" + x.Name)];
+
+        setters.Should().BeEmpty("D43: nothing the adapter calls writes to Wolverine's KafkaClientOptions, KafkaTopic or KafkaTransport. Found: " + string.Join("; ", setters));
     }
 
     [Fact]
@@ -240,6 +252,13 @@ public class ForbiddenWolverineCallsTests
         string name = call.Name;
 
         if (ForbiddenNames.Contains(name))
+        {
+            return true;
+        }
+
+        // No write to anything of Wolverine's (#103): in Wolverine 7 the options are Wolverine's own types (KafkaClientOptions and its subclasses, KafkaTopic, KafkaTransport),
+        // so a setter on one is a write to the host's configuration, which Wolverine 6's Confluent types could not tell apart from the adapter's own copies.
+        if (name.StartsWith("set_", StringComparison.Ordinal))
         {
             return true;
         }
@@ -376,8 +395,10 @@ public class ForbiddenWolverineCallsTests
     /// <summary>Every kind of call the scan must find, never run.</summary>
     private static class Fixture
     {
-        public static void Run(KafkaTransport transport, KafkaTopic topic, IWolverineRuntime runtime)
+        public static void Run(KafkaTransport transport, KafkaTopic topic, IWolverineRuntime runtime, KafkaClientOptions options)
         {
+            options.SaslPassword = "x";
+            options.BootstrapServers = "y";
             _ = transport.ConfigureConsumerBuilders;
             _ = transport.Topics["created"];
             _ = topic.CheckAsync().AsTask();

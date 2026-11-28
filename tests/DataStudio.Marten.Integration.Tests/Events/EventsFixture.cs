@@ -217,10 +217,12 @@ internal sealed class EventsFixture : IAsyncDisposable
     /// Whether the async projection that throws is registered. Off by default: a class that is not about
     /// dead letters should not pay for a daemon.
     /// </param>
+    /// <param name="eventSkipping">Whether <c>EnableEventSkippingInProjectionsOrSubscriptions</c> is on; on by default.</param>
     public static async Task<EventsFixture> CreateAsync(
         string connectionString,
         string schema,
-        bool withPoisonProjection = false)
+        bool withPoisonProjection = false,
+        bool eventSkipping = true)
     {
         DocumentStore store = DocumentStore.For(options =>
         {
@@ -234,8 +236,8 @@ internal sealed class EventsFixture : IAsyncDisposable
             options.Events.MetadataConfig.CausationIdEnabled = true;
             options.Events.MetadataConfig.HeadersEnabled = true;
 
-            // Adds mt_events.is_skipped, without which MarkEventsAsSkipped has nothing to write.
-            options.Events.EnableEventSkippingInProjectionsOrSubscriptions = true;
+            // The daemon steps over a skipped event only with this on (Marten 10 always creates mt_events.is_skipped, so the column alone no longer says so).
+            options.Events.EnableEventSkippingInProjectionsOrSubscriptions = eventSkipping;
 
             options.Events.AddEventType<OrderPlaced>();
             options.Events.AddEventType<ItemAdded>();
@@ -415,6 +417,9 @@ public abstract class EventsStoreFixtureBase : IAsyncLifetime
     /// <summary>Whether the async projection that throws is registered.</summary>
     protected virtual bool WithPoisonProjection => false;
 
+    /// <summary>Whether the store has <c>EnableEventSkippingInProjectionsOrSubscriptions</c> on.</summary>
+    protected virtual bool EventSkipping => true;
+
     /// <summary>The store, the seed and the studio's services over them.</summary>
     internal EventsFixture Events { get; private set; } = null!;
 
@@ -428,7 +433,7 @@ public abstract class EventsStoreFixtureBase : IAsyncLifetime
 
         await postgres.CreateSchemaAsync(Schema);
 
-        Events = await EventsFixture.CreateAsync(postgres.ConnectionString, Schema, WithPoisonProjection);
+        Events = await EventsFixture.CreateAsync(postgres.ConnectionString, Schema, WithPoisonProjection, EventSkipping);
 
         await AfterSeedAsync();
     }
@@ -454,6 +459,17 @@ public sealed class EventsStoreFixture(PostgresFixture postgres) : EventsStoreFi
 {
     /// <inheritdoc />
     public override string Schema => "events_live";
+}
+
+/// <summary>The store whose event skipping is off (<c>EnableEventSkippingInProjectionsOrSubscriptions = false</c>), for the skip tests that must be refused.</summary>
+/// <param name="postgres">The assembly's Postgres, injected by xunit.</param>
+public sealed class SkippingOffStoreFixture(PostgresFixture postgres) : EventsStoreFixtureBase(postgres)
+{
+    /// <inheritdoc />
+    public override string Schema => "events_skipping_off";
+
+    /// <inheritdoc />
+    protected override bool EventSkipping => false;
 }
 
 /// <summary>

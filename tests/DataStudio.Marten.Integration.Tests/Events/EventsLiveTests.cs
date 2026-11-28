@@ -42,7 +42,9 @@ public class EventsLiveTests(EventsStoreFixture fixture) : IClassFixture<EventsS
         shape.Schema.Should().Be(Schema);
         shape.StreamIdentity.Should().Be(StreamIdentity.AsGuid);
         shape.HasIsArchived.Should().BeTrue();
-        shape.HasIsSkipped.Should().BeTrue("the store enabled event skipping");
+        shape.HasIsSkipped.Should().BeTrue("Marten 10 always creates mt_events.is_skipped");
+        shape.SkippingEnabled.Should().BeTrue("the store enabled event skipping");
+        shape.CanSkip.Should().BeTrue();
         shape.HasBinaryData.Should().BeTrue("mt_events always has a bdata column");
         shape.OptionalColumns.Should().Contain("correlation_id").And.Contain("causation_id").And.Contain("headers");
         // Marten 10 always creates the four metadata columns, nullable, whatever MetadataConfig says (migration guide, "Event-store objects that used to

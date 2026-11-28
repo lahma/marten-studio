@@ -78,5 +78,6 @@ internal sealed partial class FakeEventDataService
         new(groups, groups.Length, groups.Sum(static x => x.Letters), new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero))
         {
             RecordsSkips = true,
+            SkippingEnabled = true,
         };
 }

@@ -30,6 +30,7 @@ internal sealed partial class FakeEventDataService : IEventDataService
         Schema = "studio_events",
         EventTablesExist = true,
         HasIsArchived = true,
+        SkippingEnabled = true,
         OptionalColumns = ["mt_dotnet_type"],
     };
 

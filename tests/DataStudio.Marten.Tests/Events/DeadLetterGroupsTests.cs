@@ -288,6 +288,28 @@ public class DeadLetterGroupsTests
     }
 
     [Fact]
+    public async Task A_store_that_does_not_skip_events_disables_the_skip_and_names_the_setting()
+    {
+        using StudioComponentContext context = await ContextAsync();
+        context.EventData.Groups = FakeEventDataService.GroupList(FakeEventDataService.Group()) with { SkippingEnabled = false };
+
+        IElement skip = Render(context, GroupedUri).Find(".ms-dl-group-skip");
+
+        skip.HasAttribute("disabled").Should().BeTrue();
+        skip.GetAttribute("title").Should().Be(EventDataService.SkippingOffMessage);
+    }
+
+    [Fact]
+    public async Task The_grouped_view_says_where_parked_failures_went_too()
+    {
+        using StudioComponentContext context = await ContextAsync();
+        context.EventData.Shape = context.EventData.Shape with { ParksFailures = true };
+        context.EventData.Groups = FakeEventDataService.GroupList();
+
+        Render(context, GroupedUri).Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(DeadLetterParking.Notice);
+    }
+
+    [Fact]
     public async Task A_group_with_nothing_left_to_skip_says_so()
     {
         using StudioComponentContext context = await ContextAsync();

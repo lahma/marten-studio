@@ -5,6 +5,7 @@ using Marten;
 using DataStudio.Marten.Services;
 
 using DataStudio.Marten.Tests.Conventions;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Services;
 
@@ -149,6 +150,35 @@ public class StoreInfoServiceTest
         {
             release.Set();
         }
+    }
+
+    /// <summary>
+    /// The read still running when the wait gives up is cancelled, as the method's remarks say: the token it was handed is cancelled by the time
+    /// the method has returned, whichever of the wait's timer and the source's own fired first (the source is disposed on return, which stops its timer).
+    /// </summary>
+    [Fact]
+    public async Task A_version_read_that_is_abandoned_at_the_timeout_is_cancelled()
+    {
+        TaskCompletionSource<CancellationToken> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource cancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        string? version = await StoreInfoService.ReadPostgresVersionAsync(
+            async token =>
+            {
+                started.SetResult(token);
+                await using CancellationTokenRegistration registration = token.Register(static state => ((TaskCompletionSource) state!).TrySetResult(), cancelled);
+                await cancelled.Task.Bounded();
+                return new Version(17, 4);
+            },
+            TimeSpan.FromMilliseconds(100),
+            Token);
+
+        version.Should().BeNull();
+
+        CancellationToken handed = await started.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        handed.IsCancellationRequested.Should().BeTrue("the orphaned read is cancelled, not left to run on");
     }
 
     [Fact]

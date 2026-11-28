@@ -357,7 +357,7 @@ internal sealed partial class EventDataService
             storeOptions.Events.TenancyStyle == TenancyStyle.Conjoined,
             resolved.TenantId,
             EventTagModel.From(storeOptions).Storage,
-            storeOptions.Events.EnableEventSkippingInProjectionsOrSubscriptions,
+            EventSkipping.Enabled(storeOptions),
             martenDeletesTagRows: true);
 
         return (plan, plan.IsOffered ? aggregate : null);

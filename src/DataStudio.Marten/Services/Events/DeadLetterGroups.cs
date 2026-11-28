@@ -272,6 +272,9 @@ internal sealed record DeadLetterGroupList(
 
     /// <summary>Whether the store records skipped events (<c>mt_events.is_skipped</c>), so "Skip this group" can do anything.</summary>
     public bool RecordsSkips { get; init; }
+
+    /// <summary>Whether the store's <c>EnableEventSkippingInProjectionsOrSubscriptions</c> is on, so a skipped event is stepped over (<see cref="EventSkipping" />).</summary>
+    public bool SkippingEnabled { get; init; }
 }
 
 /// <summary>What "Skip this group" would do, asked when its dialog opens.</summary>

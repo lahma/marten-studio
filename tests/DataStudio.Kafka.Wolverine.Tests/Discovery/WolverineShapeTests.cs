@@ -20,7 +20,7 @@ namespace DataStudio.Kafka.Wolverine.Tests.Discovery;
 public class WolverineShapeTests
 {
     private const string Sentence =
-        "Wolverine 6.61.0 keeps its Kafka configuration in a form Data Studio 3.0.0 cannot read, so no cluster was listed: Wolverine 6 needs Data Studio 2.";
+        "Wolverine 6.61.0 keeps its Kafka configuration in a form Data Studio 3.0.0 cannot read, so no cluster was listed.";
 
     [Fact]
     public void The_real_transport_has_the_shape_this_build_reads()
@@ -39,6 +39,16 @@ public class WolverineShapeTests
         note.What.Should().Be("clusters");
         note.Reason.Should().Be("this Wolverine version keeps its Kafka configuration in a form Data Studio cannot read");
         note.Text.Should().Be(Sentence);
+    }
+
+    [Theory]
+    [InlineData("8.0.0")]
+    [InlineData("7.4.0")]
+    public void A_later_Wolverine_whose_shape_changed_gets_the_same_sentence_and_no_advice_about_Data_Studio_2(string version)
+    {
+        KafkaSourceNote note = WolverineClusterSource.ShapeRefusal(typeof(OneOfThreeChanged), version, "3.0.0")!;
+
+        note.Text.Should().Be($"Wolverine {version} keeps its Kafka configuration in a form Data Studio 3.0.0 cannot read, so no cluster was listed.");
     }
 
     [Theory]
@@ -85,7 +95,7 @@ public class WolverineShapeTests
 
         note.What.Should().Be("clusters");
         note.Reason.Should().Be("this Wolverine version keeps its Kafka configuration in a form Data Studio cannot read");
-        note.Text.Should().StartWith("Wolverine ").And.EndWith("so no cluster was listed: Wolverine 6 needs Data Studio 2.");
+        note.Text.Should().StartWith("Wolverine ").And.EndWith("so no cluster was listed.").And.NotContain("Data Studio 2");
     }
 
     [Fact]

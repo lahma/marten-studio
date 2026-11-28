@@ -404,7 +404,7 @@ internal sealed partial class EventDataService
                 TenantId = resolved.Store.Options.Events.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined
                     ? session.TenantId
                     : table.HasTenantId ? resolved.TenantId : null,
-                IgnoreSkipped = resolved.Store.Options.Events.EnableEventSkippingInProjectionsOrSubscriptions,
+                IgnoreSkipped = EventSkipping.Enabled(resolved.Store.Options),
             };
 
             // The window's bound reads `version`, so it is asked about whether or not this store's replay would.

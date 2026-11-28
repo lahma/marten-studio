@@ -668,8 +668,8 @@ the cluster registry is first built, through DataStudio.Kafka.Core's internal `I
 version guard). It starts, connects and writes nothing, runs no builder callback, and reads no message store or handler graph. Broker-per-tenant
 clusters (`{cluster}/{tenant}`, `TenantId` on the resource) come from a reflection probe of three members that fails closed. Before it reads a
 transport, the adapter checks, by reflection and without invoking anything, that `KafkaTransport.ConsumerConfig`, `ProducerConfig` and
-`AdminClientConfig` are Wolverine 7's own option types (`KafkaConsumerOptions`, `KafkaProducerOptions`, `KafkaAdminClientOptions`); Wolverine 6's are
-Confluent's, and then it lists no cluster and leaves one note ("Wolverine 6 needs Data Studio 2.", #103). **Wolverine 7's facts, read at `V7.0.0-rc.1`:**
+`AdminClientConfig` are Wolverine 7's own option types (`KafkaConsumerOptions`, `KafkaProducerOptions`, `KafkaAdminClientOptions`); a later Wolverine
+that changed one of them gets no cluster and one note ("Wolverine {version} keeps its Kafka configuration in a form Data Studio {own} cannot read, so no cluster was listed.", #103); a Wolverine 6 beside a 3.0 package is refused at restore (NU1605) and never gets that far. **Wolverine 7's facts, read at `V7.0.0-rc.1`:**
 the options hold `BootstrapServers`, `ClientId`, `UseTls`, `SaslMechanism` (Dekaf's enum), `SaslUsername` and `SaslPassword` and nothing more of the
 connection; the adapter builds the Confluent configuration the engine takes from them as copies, with `security.protocol` from TLS and SASL
 (`SASL_SSL`, `SSL`, `SASL_PLAINTEXT` or `PLAINTEXT`) and `sasl.mechanism` for PLAIN, SCRAM-SHA-256 and SCRAM-SHA-512, and a transport that set bootstrap servers on one

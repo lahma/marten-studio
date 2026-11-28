@@ -502,6 +502,9 @@ internal sealed class StoreInfoService : IStoreInfoService
         }
         catch (TimeoutException)
         {
+            // WaitAsync and CancelAfter share one timeout and either may fire first; the source is disposed on return, which would stop its timer,
+            // so the read still running is cancelled here, as the remarks say, and not left to a timer that may never fire.
+            readSource.Cancel();
             return null;
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)

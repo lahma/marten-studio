@@ -161,6 +161,8 @@ internal sealed partial class EventDataService : IEventDataService
                 PerTenantSequences = resolved.Store.Options.Events.UseTenantPartitionedEvents,
                 HasIsArchived = table.HasIsArchived,
                 HasIsSkipped = table.HasIsSkipped,
+                SkippingEnabled = EventSkipping.Enabled(resolved.Store.Options),
+                ParksFailures = DeadLetterParking.Parks(resolved.Store.Options),
                 HasBinaryData = table.HasBinaryData,
                 OptionalColumns = MetadataColumns(table),
                 TenantId = scope.TenantId,
@@ -1113,7 +1115,7 @@ internal sealed partial class EventDataService : IEventDataService
             TenantId = resolved.Store.Options.Events.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined
                 ? session.TenantId
                 : table.HasTenantId ? resolved.TenantId : null,
-            IgnoreSkipped = resolved.Store.Options.Events.EnableEventSkippingInProjectionsOrSubscriptions,
+            IgnoreSkipped = EventSkipping.Enabled(resolved.Store.Options),
         };
 
         IReadOnlyList<string> missing = StreamReadQueries.MissingColumns(table, query);
@@ -1721,13 +1723,16 @@ internal sealed partial class EventDataService : IEventDataService
                 // was asked about, (store, database, tenant), is the whole of it (SEC1-fix4's rule, kept).
                 RequireSkippableNumbering(resolved);
 
+                // Then the setting, which is in memory: with skipping off the daemon would go on applying the event, so nothing is written (audited as a refusal).
+                RequireSkippingEnabled(resolved);
+
                 long[] sequences = [sequence];
 
                 await using (NpgsqlConnection connection = await OpenAsync(resolved, token).ConfigureAwait(false))
                 {
                     EventTableInfo table = await DescribeTablesAsync(resolved, connection, token).ConfigureAwait(false);
 
-                    RequireSkipColumn(table);
+                    RequireSkipping(resolved, table);
 
                     await ProveSequencesInScopeAsync(resolved, connection, table, sequences, token).ConfigureAwait(false);
                 }
@@ -1742,10 +1747,10 @@ internal sealed partial class EventDataService : IEventDataService
     }
 
     /// <summary>What a skip on a store with no <c>is_skipped</c> column is refused with.</summary>
-    internal const string NoSkipColumnMessage =
-        "This store does not record skipped events: mt_events has no is_skipped column, " +
-        "which means the host did not enable event skipping in projections or subscriptions. " +
-        "Marking an event as skipped would have nothing to write to.";
+    internal const string NoSkipColumnMessage = EventSkipping.NoColumnMessage;
+
+    /// <summary>What a skip on a store whose event skipping is off is refused with, naming the setting.</summary>
+    internal const string SkippingOffMessage = EventSkipping.DisabledMessage;
 
     /// <summary>
     /// The numbering check both skips make first, before anything is read: under <c>UseTenantPartitionedEvents</c> a skip
@@ -1765,12 +1770,25 @@ internal sealed partial class EventDataService : IEventDataService
         }
     }
 
-    /// <summary>The column check both skips make: no <c>is_skipped</c>, nothing to write to.</summary>
-    private static void RequireSkipColumn(EventTableInfo table)
+    /// <summary>The setting check both skips make before they read anything: <c>EnableEventSkippingInProjectionsOrSubscriptions</c>, in memory.</summary>
+    /// <exception cref="InvalidOperationException">The store's event skipping is off.</exception>
+    private static void RequireSkippingEnabled(ResolvedScope resolved)
     {
-        if (!table.HasIsSkipped)
+        if (!EventSkipping.Enabled(resolved.Store.Options))
         {
-            throw new InvalidOperationException(NoSkipColumnMessage);
+            throw new InvalidOperationException(SkippingOffMessage);
+        }
+    }
+
+    /// <summary>
+    /// The check both skips make that skipping works here (<see cref="EventSkipping" />): the <c>is_skipped</c> column to write to, and
+    /// <c>EnableEventSkippingInProjectionsOrSubscriptions</c>, without which the daemon would still apply the event.
+    /// </summary>
+    private static void RequireSkipping(ResolvedScope resolved, EventTableInfo table)
+    {
+        if (EventSkipping.Refusal(resolved.Store.Options, table) is { } refusal)
+        {
+            throw new InvalidOperationException(refusal);
         }
     }
 

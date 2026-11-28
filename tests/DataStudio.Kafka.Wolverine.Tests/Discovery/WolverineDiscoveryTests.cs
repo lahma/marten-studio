@@ -146,6 +146,8 @@ public class WolverineDiscoveryTests
     [Theory]
     [InlineData(false, null, "Plaintext", null)]
     [InlineData(true, null, "Ssl", null)]
+    [InlineData(false, "None", "Plaintext", null)]
+    [InlineData(true, "None", "Ssl", null)]
     [InlineData(false, "Plain", "SaslPlaintext", "Plain")]
     [InlineData(true, "Plain", "SaslSsl", "Plain")]
     [InlineData(true, "ScramSha256", "SaslSsl", "ScramSha256")]
@@ -176,8 +178,8 @@ public class WolverineDiscoveryTests
             config.ClientId.Should().Be("orders");
             config.SecurityProtocol.Should().Be(Enum.Parse<SecurityProtocol>(protocol));
             config.SaslMechanism.Should().Be(expectedMechanism is null ? null : Enum.Parse<Confluent.Kafka.SaslMechanism>(expectedMechanism));
-            config.SaslUsername.Should().Be(mechanism is null ? null : "svc");
-            config.SaslPassword.Should().Be(mechanism is null ? null : "pw");
+            config.SaslUsername.Should().Be(expectedMechanism is null ? null : "svc", "a None mechanism is no SASL, so no credentials are carried");
+            config.SaslPassword.Should().Be(expectedMechanism is null ? null : "pw");
         }
 
         transport.ConsumerConfig.SaslPassword.Should().Be(mechanism is null ? null : "pw", "the options are only read");

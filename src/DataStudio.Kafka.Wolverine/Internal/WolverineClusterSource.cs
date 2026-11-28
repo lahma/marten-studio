@@ -183,7 +183,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
             : new KafkaSourceNote(
                 "clusters",
                 "this Wolverine version keeps its Kafka configuration in a form Data Studio cannot read",
-                "Wolverine " + wolverineVersion + " keeps its Kafka configuration in a form Data Studio " + ownVersion + " cannot read, so no cluster was listed: Wolverine 6 needs Data Studio 2.");
+                "Wolverine " + wolverineVersion + " keeps its Kafka configuration in a form Data Studio " + ownVersion + " cannot read, so no cluster was listed.");
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void AddTransport(
@@ -331,7 +331,8 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
     {
         Confluent.Kafka.SaslMechanism? mechanism = null;
 
-        if (options.SaslMechanism is { } sasl)
+        // None is no SASL, exactly as Wolverine's own applySecurity reads it (is null or None).
+        if (options.SaslMechanism is { } sasl && sasl != Dekaf.Security.Sasl.SaslMechanism.None)
         {
             mechanism = sasl switch
             {
