@@ -211,7 +211,8 @@ starts. Heavy runs follow the quiet-window handshake.
   - The Wolverine source's note says "Wolverine 7 needs Data Studio 3". It checks the shape of `KafkaTransport`'s three
     configuration properties before any member is read, not a version: `Wolverine.Kafka.dll` is 0.0.0.0 in every release.
   - `AddKafka()` refuses Confluent.Kafka 3 or later, which includes the Rust-based 4.x.
-- [ ] CHANGELOG 2.0.2 and the tag (patch releases are within the release authority).
+- [x] CHANGELOG 2.0.2 and the tag (patch releases are within the release authority): PR #104, tagged and published
+      2026-11-28.
 - [ ] If decision 2 keeps a 2.x line: cut `release/2.x` at `v2.0.2`, and add it to `OnPushBranches` and
       `OnPullRequestBranches` in `build/Build.CI.GitHubActions.cs`, then regenerate (hard rule 2). Today CI runs on
       `main` only.
