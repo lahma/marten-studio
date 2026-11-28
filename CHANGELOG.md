@@ -1,12 +1,13 @@
 # 3.0.0-preview.1
 
 3.0 is the Data Studio line for Marten 10 and Wolverine 7 (#103), which come together: both need JasperFx 3, and Marten 10 brings
-Npgsql 11. Marten 9 and Wolverine 6 stay with Data Studio 2.x, and each refusal says so. This preview runs on their release
+Npgsql 11. Marten 9 and Wolverine 6 stay with Data Studio 2.x. This preview runs on their release
 candidates (Marten 10.0.0-rc.3, WolverineFx.Kafka 7.0.0-rc.1); 3.0.0 follows their stable releases.
 
 - Needs Marten 10 (`Marten [10.0.0-rc.3, 11.0.0)`) and, for the Wolverine adapter, Wolverine 7 (`WolverineFx.Kafka [7.0.0-rc.1, 8.0.0)`).
-  `AddMarten()` and `AddMartenDiagnostics()` refuse any other Marten with a sentence, and beside Wolverine 6 the Kafka module lists no
-  Wolverine cluster and says why on its Settings page.
+  A restore beside Marten 9 or Wolverine 6 fails (NU1605). `AddMarten()` and `AddMartenDiagnostics()` refuse Marten 11 and later with a
+  sentence, and beside a Wolverine whose Kafka configuration it cannot read the Kafka module lists no Wolverine cluster and says why on
+  its Settings page.
 - Wolverine 7 discovery reads the options Wolverine keeps (bootstrap servers, client id, TLS, PLAIN and SCRAM credentials) and gives
   the engine copies. A cluster that authenticates with GSSAPI, OAuth or MSK IAM, which Wolverine 7 configures in its builder callbacks,
   is left out with a note: declare it with `AddCluster(...)`. A discovered topic claims murmur2 partitioning, Dekaf's default, which
