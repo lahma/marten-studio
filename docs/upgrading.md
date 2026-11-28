@@ -1,3 +1,13 @@
+# Upgrading to 3.0
+
+## 2.x → 3.0: Marten 10 and Wolverine 7
+
+Data Studio 3 needs Marten 10 (10.0.0-rc.3 or later, below 11), which brings Npgsql 11, and, for the Wolverine adapter,
+WolverineFx.Kafka 7 (7.0.0-rc.1 or later, below 8). Marten 9 and Wolverine 6 stay with Data Studio 2.x: `AddMarten()` refuses Marten 9,
+and beside Wolverine 6 the Kafka module lists no Wolverine cluster and says so. A Wolverine 7 listener needs Kafka 4.0 or later. A
+Wolverine cluster that authenticates with GSSAPI, OAuth or MSK IAM is not listed, with a note: declare it with `AddCluster(...)`. The
+Configuration page no longer shows Marten's sticky connection lifetimes, which Marten 10 removed.
+
 # Upgrading to 2.0.2
 
 ## 2.0.1 → 2.0.2: Marten 10, Wolverine 7 and Confluent.Kafka 4 are refused, with a sentence

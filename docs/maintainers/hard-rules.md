@@ -117,7 +117,7 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
    `TreatWarningsAsErrors` is on and `CS1591` is an **error in `src/`**, in every assembly — the compiler is the lint step.
    `.editorconfig` turns CS1591 off again for `build/`, `tests/`, `samples/` and `*.razor`, where a missing
    doc comment is noise. `BL0005` (setting a `[Parameter]` from outside its component) is an error.
-10. **In the Marten module, Marten 9 is async-only, and its optional parts are genuinely optional.** There are no synchronous
+10. **In the Marten module, Marten is async-only, and its optional parts are genuinely optional.** There are no synchronous
     LINQ terminals — they throw. Serialize and deserialize through `store.Options.Serializer()`, never your own
     `JsonSerializer`, or a document round-trips through settings Marten did not write it with. Never touch
     `StoreOptions.Storage.AllDocumentMappings` (internal). Every metadata column is optional, and `Metadata.X.Enabled`

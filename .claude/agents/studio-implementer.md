@@ -34,7 +34,7 @@ committed change.
    `try`/`catch` that surfaces the failure in the UI.
 9. **No raw SQL outside the `Internal/Sql` builders**; identifiers quoted, values parameters. Every mutating
    operation is capability-gated **in the service layer** and written to the audit log.
-10. **Marten 9 has no synchronous LINQ terminals.** Async only. Serialize and deserialize through
+10. **Marten has no synchronous LINQ terminals.** Async only. Serialize and deserialize through
     `store.Options.Serializer()`, never your own `JsonSerializer`. Never call
     `store.BuildProjectionDaemonAsync()` — only the DI-registered coordinator.
 11. **Check every Marten API you use against the real package at the floor `Directory.Packages.props` pins (`DataStudioMartenFloor`; CI also runs at `DataStudioMartenLatest` — read both from the file) before you call it** (read the sibling checkout `D:\Work\marten` at the matching tag first, then

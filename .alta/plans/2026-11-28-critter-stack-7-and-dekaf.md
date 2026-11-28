@@ -272,7 +272,9 @@ Release:
 - [ ] `3.0.0-preview.1` on the rc floors (a prerelease may depend on prereleases), with `docs/upgrading.md` (2.x to 3.0:
       Marten 10, Wolverine 7, the driver call) and a CHANGELOG section.
 - [ ] `3.0.0` once Marten 10.0.0 and WolverineFx 7.0.0 are stable: floors to GA, and package validation against 2.0.x
-      gets the major's accepted breaks recorded (or no baseline for the major).
+      gets the major's accepted breaks recorded (or no baseline for the major). At Wolverine 7 GA the partitioner claim
+      reads `KafkaProducerOptions.Partitioner` and `RestoreV6Defaults` (both arrived after rc.1, GH-6000); until then every
+      Wolverine 7 topic claims Dekaf's murmur2.
 
 ### Step 3: 3.1, the Dekaf driver
 
