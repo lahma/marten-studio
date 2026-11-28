@@ -82,6 +82,9 @@ public class RewindReachLiveTests(PostgresFixture postgres) : IAsyncLifetime
                 options.Policies.AllDocumentsAreMultiTenanted();
                 options.Events.AddEventType<OrderPlaced>();
                 options.Events.AddEventType<PoisonPill>();
+                // Marten 10 parks a failing identity by default (Projections.Errors.ApplyErrors is Park); Skip is the policy that records the dead letters this test reads.
+                options.Projections.Errors.SkipApplyErrors = true;
+                options.Projections.Errors.SkipSerializationErrors = true;
                 options.Projections.Add(new PoisonProjection(), ProjectionLifecycle.Async);
             })
             .UseLightweightSessions()

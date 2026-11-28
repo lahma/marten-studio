@@ -276,8 +276,9 @@ public sealed class SessionPoolObserverTests : IDisposable
     /// <summary>
     /// The facts the design rests on, read off the real Npgsql: the meter's name, the two observable pool
     /// instruments, and that pending_requests is synchronous - so a later Npgsql that changes any of them fails
-    /// here rather than quietly reporting nothing. This is the Npgsql Marten brings, 9.0.4 at both Marten ends;
-    /// DataStudio.Postgres.Tests' <c>NpgsqlPoolInstrumentsTests</c> pins Npgsql 10's names in the Npgsql pass.
+    /// here rather than quietly reporting nothing. This is the Npgsql Marten brings, 11.0.0 since Marten 10 (Weasel 10); the
+    /// pooled names are Npgsql 10's, <c>db.client.connection.count</c> and <c>…max</c>, and the rest follow them
+    /// (DataStudio.Postgres.Tests' <c>NpgsqlPoolInstrumentsTests</c> pins both sets).
     /// </summary>
     [Fact]
     public void Npgsqls_own_instruments_are_the_shapes_the_observer_assumes()
@@ -303,12 +304,15 @@ public sealed class SessionPoolObserverTests : IDisposable
             survey.Start();
         }
 
-        published.Should().Contain(NpgsqlPoolInstruments.UpToNpgsql9.Usage, true);
-        published.Should().Contain(NpgsqlPoolInstruments.UpToNpgsql9.Max, true);
-        published.Should().Contain("db.client.connections.pending_requests", false,
-            "Npgsql 9.0.4 keeps pending requests as a synchronous UpDownCounter, which the observer never enables");
-        published.Should().Contain("db.client.commands.prepared_ratio", true);
-        published.Should().Contain("db.client.commands.executing", false);
+        bool fromNpgsql10 = typeof(NpgsqlDataSource).Assembly.GetName().Version!.Major >= 10;
+        NpgsqlPoolInstruments pool = fromNpgsql10 ? NpgsqlPoolInstruments.FromNpgsql10 : NpgsqlPoolInstruments.UpToNpgsql9;
+
+        published.Should().Contain(pool.Usage, true);
+        published.Should().Contain(pool.Max, true);
+        published.Should().Contain(fromNpgsql10 ? "db.client.connection.npgsql.pending_requests" : "db.client.connections.pending_requests", false,
+            "Npgsql keeps pending requests as a synchronous UpDownCounter, which the observer never enables");
+        published.Should().Contain(fromNpgsql10 ? "db.client.operation.npgsql.prepared_ratio" : "db.client.commands.prepared_ratio", true);
+        published.Should().Contain(fromNpgsql10 ? "db.client.operation.npgsql.executing" : "db.client.commands.executing", false);
     }
 
     /// <summary>The real observer, on the real Npgsql meter, finds a data source's pool by its connection string.</summary>

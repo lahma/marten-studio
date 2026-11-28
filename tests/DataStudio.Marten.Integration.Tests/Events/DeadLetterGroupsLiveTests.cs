@@ -133,6 +133,9 @@ public sealed class DeadLetterGroupsFixture(PostgresFixture postgres) : IAsyncLi
             options.Events.AddEventType<GroupPoison>();
             options.Events.AddEventType<GroupBadMath>();
             options.Events.AddEventType<GroupCapEvent>();
+            // Marten 10 parks a failing identity by default (Projections.Errors.ApplyErrors is Park); Skip is the policy that records the dead letters this test reads.
+            options.Projections.Errors.SkipApplyErrors = true;
+            options.Projections.Errors.SkipSerializationErrors = true;
             options.Projections.Add(new GroupingProjection(), ProjectionLifecycle.Async);
         });
 

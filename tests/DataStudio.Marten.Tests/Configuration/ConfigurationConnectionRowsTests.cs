@@ -28,7 +28,6 @@ public class ConfigurationConnectionRowsTests
         {
             options.Connection(Remote + ";Command Timeout=77");
             options.DatabaseSchemaName = "np4_config";
-            options.UseStickyConnectionLifetimes = true;
             options.DisableNpgsqlLogging = false;
             options.Advanced.HiloSequenceDefaults.MaxLo = 250;
             options.Advanced.HiloSequenceDefaults.MaxAdvanceToNextHiAttempts = 12;
@@ -44,8 +43,6 @@ public class ConfigurationConnectionRowsTests
         Note(card, "Command timeout").Should().Contain("Both say the same, so it does not matter which one Marten reads");
         Value(card, "Command timeout in the connection string").Should().Be("77 s");
         Member(card, "Command timeout in the connection string").Should().Be("IMartenDatabase.ConfiguredCommandTimeout");
-        Value(card, "Sticky connection lifetimes").Should().Be("yes");
-        Member(card, "Sticky connection lifetimes").Should().Be("StoreOptions.UseStickyConnectionLifetimes");
         Value(card, "Npgsql logging disabled").Should().Be("no");
         Member(card, "Npgsql logging disabled").Should().Be("StoreOptions.DisableNpgsqlLogging (data sources Marten builds)");
         Note(card, "Npgsql logging disabled").Should().Contain("Applies only to a data source Marten builds");
@@ -200,9 +197,9 @@ public class ConfigurationConnectionRowsTests
 
         IRenderedComponent<ConfigurationPage> page = context.Render<ConfigurationPage>();
 
-        page.WaitForAssertion(() => page.FindAll("#config-connections .ms-config-row").Should().HaveCount(11));
+        page.WaitForAssertion(() => page.FindAll("#config-connections .ms-config-row").Should().HaveCount(10));
         page.Markup.Should().Contain("Connections and sessions");
-        page.Find("#config-connections").TextContent.Should().Contain("Command timeout").And.Contain("77 s").And.Contain("StoreOptions.UseStickyConnectionLifetimes");
+        page.Find("#config-connections").TextContent.Should().Contain("Command timeout").And.Contain("77 s").And.Contain("StoreOptions.CommandTimeout");
 
         page.Find("a[href*='database/connection']").GetAttribute("href").Should().Contain("#conn-marten");
 

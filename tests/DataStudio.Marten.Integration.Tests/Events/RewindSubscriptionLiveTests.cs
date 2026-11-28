@@ -80,6 +80,9 @@ public class RewindSubscriptionLiveTests(PostgresFixture postgres) : IAsyncLifet
 
                 // Async, so the daemon runs it and its failures become dead letters - which is the whole
                 // reason there is anything here to rewind.
+                // Marten 10 parks a failing identity by default (Projections.Errors.ApplyErrors is Park); Skip is the policy that records the dead letters this test reads.
+                options.Projections.Errors.SkipApplyErrors = true;
+                options.Projections.Errors.SkipSerializationErrors = true;
                 options.Projections.Add(new PoisonProjection(), ProjectionLifecycle.Async);
             })
             .UseLightweightSessions()

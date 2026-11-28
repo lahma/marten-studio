@@ -337,7 +337,6 @@ public class MartenConnectionInsightTests
         await using Rig rig = Rig.Create(static options =>
         {
             options.Connection(Remote);
-            options.UseStickyConnectionLifetimes = true;
             options.DisableNpgsqlLogging = false;
             options.UpdateBatchSize = 250;
             options.Advanced.HiloSequenceDefaults.MaxLo = 100;
@@ -346,9 +345,7 @@ public class MartenConnectionInsightTests
 
         ConnectionContribution contribution = await rig.ContributeAsync();
 
-        ConnectionObservedLine sticky = Row(contribution, "Sticky connections");
-        sticky.Value.Should().Be("on");
-        sticky.Note.Should().Contain("StoreOptions.UseStickyConnectionLifetimes, default off").And.Contain("pool of 50").And.Contain("C01");
+        contribution.Sections.Single().Rows.Select(static x => x.Label).Should().NotContain("Sticky connections", "Marten 10 removed UseStickyConnectionLifetimes");
 
         Row(contribution, "Npgsql logging").Value.Should().Be("enabled");
         Row(contribution, "Npgsql logging").Note.Should().Contain("StoreOptions.DisableNpgsqlLogging, default true");
@@ -672,7 +669,7 @@ public class MartenConnectionInsightTests
         section.Id.Should().Be("conn-marten");
         section.Title.Should().Be("How Marten uses this connection");
         section.Rows.Select(static x => x.Label).Should().Equal(
-            "Data source", "Command timeout", "Sticky connections", "Session preference on several hosts", "Async daemon",
+            "Data source", "Command timeout", "Session preference on several hosts", "Async daemon",
             "Hi-lo block size", "Update batch size", "Npgsql logging", "Connection tracing");
         section.Rows.Should().OnlyContain(static x => x.Note != null && x.Note.Length > 0, "every row says what it is and what to change");
         contribution.Cards.Should().BeEmpty();
@@ -689,7 +686,7 @@ public class MartenConnectionInsightTests
         section.Rows.Single(x => x.Label == label);
 
     private static MartenConnectionOptions Options() => new(
-        new MartenCommandTimeout(30, null), false, TargetSessionAttributes.ReadWrite, TargetSessionAttributes.ReadWrite, true, "None", 1000, 30, 500, 4004, false);
+        new MartenCommandTimeout(30, null), TargetSessionAttributes.ReadWrite, TargetSessionAttributes.ReadWrite, true, "None", 1000, 30, 500, 4004, false);
 
     private static MartenDataSourceOrigin Own() => new(MartenDataSourceOriginKind.Marten, null, 0, false);
 

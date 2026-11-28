@@ -235,10 +235,12 @@ public class MartenSchemaLiveTests(PostgresFixture fixture) : PostgresTestBase(f
         rich.HasHeaders.Should().BeTrue();
         rich.HasUserName.Should().BeTrue();
 
-        bare.HasCorrelationId.Should().BeFalse("MetadataConfig leaves them off by default");
-        bare.HasCausationId.Should().BeFalse();
-        bare.HasHeaders.Should().BeFalse();
-        bare.HasUserName.Should().BeFalse();
+        // Marten 10 always creates the four metadata columns, nullable (migration guide, "Event-store objects that used to depend on configuration are
+        // always created"); MetadataConfig only decides whether they are written. The catalog read reports the table as it is.
+        bare.HasCorrelationId.Should().BeTrue("Marten 10 creates the column even where MetadataConfig leaves it off");
+        bare.HasCausationId.Should().BeTrue();
+        bare.HasHeaders.Should().BeTrue();
+        bare.HasUserName.Should().BeTrue();
 
         // mt_streams."timestamp" is NOT NULL, which is what the streams keyset and the recently-active
         // panel both depend on.

@@ -3,7 +3,6 @@ using System.Globalization;
 
 using Marten;
 using Marten.Events;
-using Marten.Exceptions;
 using Marten.Internal;
 using Marten.Services;
 using Marten.Storage;
@@ -714,7 +713,7 @@ internal sealed class EventShapeCheckService : IEventShapeCheck
 
             failure = ShapeFailureDescriber.Of(
                 loaded is null ? ShapeFailureKind.UnknownEventType : ShapeFailureKind.UnregisteredEventType,
-                nameof(UnknownEventTypeException),
+                nameof(JasperFxEvents.UnknownEventTypeException),
                 Bound(eventType) + " / " + name);
             classified[name] = failure;
         }
@@ -739,15 +738,15 @@ internal sealed class EventShapeCheckService : IEventShapeCheck
         {
             throw;
         }
-        catch (UnknownEventTypeException)
+        catch (JasperFxEvents.UnknownEventTypeException)
         {
             // The alias and the stored .NET type name are both type names, already on the Event types page and in E05 - never a message.
             string alias = Bound(eventType);
             string dotNet = storedDotNet is null ? "(none)" : Bound(storedDotNet);
 
-            return (null, ShapeFailureDescriber.Of(ShapeFailureKind.UnknownEventType, nameof(UnknownEventTypeException), alias + " / " + dotNet));
+            return (null, ShapeFailureDescriber.Of(ShapeFailureKind.UnknownEventType, nameof(JasperFxEvents.UnknownEventTypeException), alias + " / " + dotNet));
         }
-        catch (EventDeserializationFailureException exception)
+        catch (JasperFxEvents.EventDeserializationFailureException exception)
         {
             return (null, ShapeFailureDescriber.Describe(ShapeFailureKind.Unreadable, exception.InnerException ?? exception, json));
         }

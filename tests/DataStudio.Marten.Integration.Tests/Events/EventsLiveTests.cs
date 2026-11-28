@@ -45,7 +45,9 @@ public class EventsLiveTests(EventsStoreFixture fixture) : IClassFixture<EventsS
         shape.HasIsSkipped.Should().BeTrue("the store enabled event skipping");
         shape.HasBinaryData.Should().BeTrue("mt_events always has a bdata column");
         shape.OptionalColumns.Should().Contain("correlation_id").And.Contain("causation_id").And.Contain("headers");
-        shape.OptionalColumns.Should().NotContain("user_name", "this store did not enable it");
+        // Marten 10 always creates the four metadata columns, nullable, whatever MetadataConfig says (migration guide, "Event-store objects that used to
+        // depend on configuration are always created"): the flags govern only whether they are written, and the shape reports the table as it is.
+        shape.OptionalColumns.Should().Contain("user_name", "Marten 10 creates the column although this store did not enable the metadata");
     }
 
     // ------------------------------------------------------------------------------------------------

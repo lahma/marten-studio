@@ -1367,10 +1367,12 @@ internal sealed class DocumentWriteService : IDocumentWriteService
     /// this".
     /// </para>
     /// <para>
-    /// <c>IQuerySession.Connection</c> is the session's own open connection, so the statement is still in
-    /// the session's transaction — the part that makes the lock mean anything. Npgsql executes a command
-    /// in whatever transaction its connection is currently in; the <c>Transaction</c> property is not
-    /// consulted.
+    /// <c>IQuerySession.GetConnectionAsync()</c> is the session's own open connection (Marten 10 replaced the
+    /// synchronous <c>Connection</c> property with it, #5861): on a transactional session it starts the session's
+    /// transaction and returns that connection (<c>ITransactionStarter.StartAsync</c>, read at <c>V10.0.0-rc.3</c>),
+    /// so the statement is still in the session's transaction — the part that makes the lock mean anything. Npgsql
+    /// executes a command in whatever transaction its connection is currently in; the <c>Transaction</c> property
+    /// is not consulted. The connection belongs to the session and is never disposed here.
     /// </para>
     /// </remarks>
     private async Task<DbDataReader> ExecuteInSessionTransactionAsync(
@@ -1378,7 +1380,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         NpgsqlCommand command,
         CancellationToken cancellationToken)
     {
-        command.Connection = session.Connection;
+        command.Connection = await session.GetConnectionAsync(cancellationToken).ConfigureAwait(false);
         command.CommandTimeout = CommandTimeoutSeconds;
 
         return await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);

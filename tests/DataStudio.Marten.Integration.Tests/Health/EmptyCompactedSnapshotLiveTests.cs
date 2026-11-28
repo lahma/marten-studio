@@ -21,7 +21,8 @@ public class EmptyCompactedSnapshotLiveTests(PostgresFixture postgres)
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static void Basket(StoreOptions options) =>
-        options.Projections.Add(new CompactionBasketProjection(), ProjectionLifecycle.Async);
+        // Marten 10 refuses to compact while an async shard has not processed the events (#6050), so the second view of the stream is inline: always caught up.
+        options.Projections.Add(new CompactionBasketProjection(), ProjectionLifecycle.Inline);
 
     private static void ConjoinedBasket(StoreOptions options)
     {
@@ -138,6 +139,7 @@ public class EmptyCompactedSnapshotLiveTests(PostgresFixture postgres)
     private static async Task<Guid> CompactedAsync(EventHealthHost host, string? tenant)
     {
         Guid id = await StreamCompactionFixture.StartBasketAsync(host.Store, tenant, closed: false);
+        await StreamCompactionFixture.CatchUpAsync(host.Store);
 
         await using IDocumentSession session = tenant is null ? host.Store.LightweightSession() : host.Store.LightweightSession(tenant);
         await session.Events.CompactStreamAsync<CompactionBasket>(id, static _ => { });

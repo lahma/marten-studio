@@ -256,6 +256,27 @@ public sealed class StreamCompactionFixture(PostgresFixture postgres) : IAsyncLi
     }
 
     /// <summary>
+    /// Lets the daemon catch every async shard up to the high-water mark. Marten 10 refuses to compact a stream while an async shard that is not a view of its aggregate has not processed its events (#6050; migration guide,
+    /// "Stream compaction waits for async projections and subscriptions"). The stores of these tests register async projections that never run, so a test
+    /// that compacts one of their streams runs the daemon here first - here and only here (hard rule 11 is about studio code: the test owns its store).
+    /// </summary>
+    /// <param name="store">The store.</param>
+    public static async Task CatchUpAsync(IDocumentStore store)
+    {
+        using JasperFx.Events.Daemon.IProjectionDaemon daemon = await store.BuildProjectionDaemonAsync();
+        await daemon.StartAllAsync();
+
+        try
+        {
+            await daemon.WaitForNonStaleData(TimeSpan.FromSeconds(60));
+        }
+        finally
+        {
+            await daemon.StopAllAsync();
+        }
+    }
+
+    /// <summary>
     /// Starts a <see cref="CompactionBasket" /> stream: opened, two lines and - when <paramref name="closed" /> - closed, which
     /// its aggregate deletes on (<c>ShouldDelete</c>), so the stream folds to no aggregate.
     /// </summary>
@@ -458,7 +479,8 @@ public sealed class StreamCompactionFixture(PostgresFixture postgres) : IAsyncLi
         options.Projections.Add(new OrderSummaryProjection(), ProjectionLifecycle.Async);
 
         // 1.1-CMP: and one whose aggregate can delete its own stream, which folds to nothing once closed.
-        options.Projections.Add(new CompactionBasketProjection(), ProjectionLifecycle.Async);
+        // Marten 10 refuses to compact while an async shard has not processed the events (#6050), so the second view of the stream is inline: always caught up.
+        options.Projections.Add(new CompactionBasketProjection(), ProjectionLifecycle.Inline);
     }
 }
 
@@ -858,6 +880,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
         IEventDataService events = studio.GetRequiredService<IEventDataService>();
 
         Guid id = await StreamCompactionFixture.StartBasketAsync(fixture.Plain, tenantId: null, closed: false);
+        await StreamCompactionFixture.CatchUpAsync(fixture.Plain);
 
         CompactionPlan plan = await PlanAsync(events, Everyone, id.ToString(), Token);
         plan.IsOffered.Should().BeTrue(plan.Explanation);

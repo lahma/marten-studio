@@ -83,7 +83,31 @@ public class RebuildErrorPolicyTests
         RebuildErrorPolicy read = RebuildErrorPolicy.Read(store)!;
 
         read.RebuildSkips.Should().Be(new SkippedErrors(false, true, false));
-        read.ContinuousSkips.Should().Be(new SkippedErrors(false, true, true), "Errors defaults skip unknown events and serialization errors");
+        read.ContinuousSkips.Should().Be(
+            new SkippedErrors(false, true, false),
+            "Marten 10's Errors skip unknown events and park serialization errors (Marten 9 skipped both; migration guide, async projections park a failing identity)");
+        read.ContinuousParks.Should().Be(new SkippedErrors(false, false, true), "the apply errors were set to Pause above, the serialization errors are Park by default");
+    }
+
+    /// <summary>Marten 10's defaults: the continuous agents park apply and serialization errors, so a rebuild that skips them differs by "park", not "stop".</summary>
+    [Fact]
+    public void Marten_10s_continuous_defaults_park_apply_and_serialization_errors()
+    {
+        using DocumentStore store = DocumentStore.For(options =>
+        {
+            options.Connection("Host=marten-studio-rebuild-policy.invalid;Database=none;Username=none;Password=none");
+            options.Projections.RebuildErrors.SkipApplyErrors = true;
+            options.Projections.RebuildErrors.SkipSerializationErrors = true;
+        });
+
+        RebuildErrorPolicy read = RebuildErrorPolicy.Read(store)!;
+
+        read.ContinuousSkips.Should().Be(new SkippedErrors(false, true, false));
+        read.ContinuousParks.Should().Be(new SkippedErrors(true, false, true));
+        read.DifferenceSentence().Should().Be(
+            "Differs from Projections.Errors: the continuous agents skip unknown events, where this rebuild stops on them; "
+            + "the continuous agents park the failing identity on apply errors and serialization errors, where this rebuild skips them."
+            + " A rebuild can therefore fail on an event the live agent got past.");
     }
 
     [Fact]

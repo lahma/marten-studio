@@ -223,7 +223,7 @@ internal sealed class ConfigurationService : IConfigurationService
     /// The server version, from the same place the Overview tile gets it.
     /// </summary>
     /// <remarks>
-    /// <c>IDiagnostics.GetPostgresVersion()</c> is synchronous and opens a connection, so it is never
+    /// <c>IDiagnostics.GetPostgresVersionAsync()</c> opens a connection, so it is never
     /// called from here directly - <see cref="StoreInfoService" /> already runs it off the render path
     /// and caches it for the circuit.
     /// </remarks>

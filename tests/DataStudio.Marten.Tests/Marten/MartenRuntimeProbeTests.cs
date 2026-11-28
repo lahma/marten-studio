@@ -10,9 +10,9 @@ namespace DataStudio.Marten.Tests.Marten;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why the table is empty.</b> The floors moved to the newest releases on 2026-11-03 (Marten 9.57.0, which brings
-/// JasperFx and JasperFx.Events 2.98.0 and Weasel 9.48.0; <c>docs/maintainers/package-budget-changes.md</c>), so every
-/// feature the table held, from Marten 9.31 to 9.53, became unconditional. <see cref="The_table_is_empty_because_the_floor_has_every_feature" />
+/// <b>Why the table is empty.</b> The floors moved to the newest releases on 2026-11-03 (Marten 9.57.0), so every
+/// feature the table held, from Marten 9.31 to 9.53, became unconditional, and on 2026-11-28 to Marten 10.0.0-rc.3, which brings
+/// JasperFx and JasperFx.Events 3.16.0 and Weasel 10.0.0 (<c>docs/maintainers/package-budget-changes.md</c>). <see cref="The_table_is_empty_because_the_floor_has_every_feature" />
 /// fails the day a feature is added, so that its author pins it here at the floor and at the latest, as the old
 /// <c>At_the_floor_and_the_latest_the_available_features_are_exactly_the_pinned_ones</c> did: a probe that silently
 /// finds nothing at the latest - a renamed member, a type that moved assembly - is precisely the failure light-up would
@@ -29,14 +29,15 @@ public class MartenRuntimeProbeTests
     [Fact]
     public void The_table_is_empty_because_the_floor_has_every_feature()
     {
-        Version floor = Version.Parse(PackagesProperty("DataStudioMartenFloor"));
-        Version latest = Version.Parse(PackagesProperty("DataStudioMartenLatest"));
+        // The floor is a prerelease (10.0.0-rc.3): the runtime's own parser drops the label, as it does for the assembly's informational version.
+        Version floor = MartenRuntime.ParseVersion(PackagesProperty("DataStudioMartenFloor"))!;
+        Version latest = MartenRuntime.ParseVersion(PackagesProperty("DataStudioMartenLatest"))!;
 
         latest.Should().Be(floor, "the table is empty because the latest-tested Marten is the floor; a bump past it adds features");
         MartenRuntime.Current.VersionOf(RuntimePackage.Marten)!.Should().BeGreaterThanOrEqualTo(floor);
 
         RuntimeFeature.All.Should().BeEmpty(
-            "every feature up to Marten 9.57.0 is unconditional; a feature added for a newer Marten is pinned here at the floor and the latest");
+            "every feature up to Marten 10.0.0 is unconditional; a feature added for a newer Marten is pinned here at the floor and the latest");
     }
 
     /// <summary>The general rule, for whatever the table holds: a probe finds its member exactly when the version says so.</summary>
@@ -77,21 +78,21 @@ public class MartenRuntimeProbeTests
         }
     }
 
-    /// <summary>The floor's packages, as Marten 9.57.0's own <c>Directory.Packages.props</c> brings them.</summary>
+    /// <summary>The floor's packages, as Marten 10.0.0-rc.3's own nuspec brings them.</summary>
     [Fact]
     public void The_floor_brings_the_packages_the_budget_says()
     {
         Version running = MartenRuntime.Current.VersionOf(RuntimePackage.Marten)!;
 
-        if (running != new Version(9, 57, 0))
+        if (running != new Version(10, 0, 0))
         {
-            Assert.Skip($"Pinned at Marten 9.57.0, the floor and the latest tested; this run resolved Marten {running}.");
+            Assert.Skip($"Pinned at Marten 10.0.0-rc.3, the floor and the latest tested; this run resolved Marten {running}.");
         }
 
-        MartenRuntime.Current.VersionOf(RuntimePackage.JasperFx).Should().Be(new Version(2, 98, 0));
-        MartenRuntime.Current.VersionOf(RuntimePackage.JasperFxEvents).Should().Be(new Version(2, 98, 0));
-        MartenRuntime.Current.VersionOf(RuntimePackage.WeaselCore).Should().Be(new Version(9, 48, 0));
-        MartenRuntime.Current.VersionOf(RuntimePackage.WeaselPostgresql).Should().Be(new Version(9, 48, 0));
+        MartenRuntime.Current.VersionOf(RuntimePackage.JasperFx).Should().Be(new Version(3, 16, 0));
+        MartenRuntime.Current.VersionOf(RuntimePackage.JasperFxEvents).Should().Be(new Version(3, 16, 0));
+        MartenRuntime.Current.VersionOf(RuntimePackage.WeaselCore).Should().Be(new Version(10, 0, 0));
+        MartenRuntime.Current.VersionOf(RuntimePackage.WeaselPostgresql).Should().Be(new Version(10, 0, 0));
     }
 
     // ---- the mechanism, through features the table does not hold ----------------------------------------

@@ -65,7 +65,7 @@ or closed is remembered per browser.
   which applies;
 - whether the data source is Marten's own or the application's (one it handed to Marten, found without building any data
   source), and a note when Marten builds a pool of its own beside the application's;
-- the store options that bear on connections, each with its `StoreOptions` line and its default: sticky connections,
+- the store options that bear on connections, each with its `StoreOptions` line and its default:
   session preferences on several hosts, Npgsql logging for the data sources Marten builds, connection tracing, the hi-lo
   block size and the update batch size;
 - the connections the hosted async daemon needs.

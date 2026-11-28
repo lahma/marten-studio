@@ -126,17 +126,14 @@ public class ConnectionDaemonLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>
-    /// Whether a transaction-scoped HotCold leader keeps its transaction with DistributedLock's keepalive rather than its
-    /// lock monitor's <c>pg_sleep</c>: Patched.DistributedLock.Postgres 1.3.3 (weasel#614), from Weasel 9.34 - Marten 9.39.1 -
-    /// read off the DistributedLock this process loads (<c>LeaderLockMonitor</c>), never a Weasel version. Measured by CL3 at
-    /// 9.50.2, and by W5-S2 at 9.45.0, at <c>LeadershipPollingTime</c> 1 s and 5 s alike: no <c>pg_sleep</c> at all - each
-    /// leader session sits <c>idle in transaction</c> with the snapshot of its lock statement until
-    /// <c>SELECT 0 /* DistributedLock connection keepalive */</c> runs in the transaction about 61 s after the lock, and again
-    /// a minute on. With the upstream DistributedLock.Postgres 1.3.0 (Weasel 9.33, Marten 9.39.0) the monitor's
-    /// <c>pg_sleep(60)</c> runs from the first leadership poll.
+    /// Whether a transaction-scoped HotCold leader keeps its transaction with a keepalive rather than its lock monitor's <c>pg_sleep</c>: always,
+    /// since Marten 10. Weasel 10 holds the advisory lock itself (weasel#908; it replaced DistributedLock.Postgres, which stopped working on
+    /// Npgsql 11), and its monitor parks the connection in a wait and sends <c>SELECT 1</c> after a minute of silence, so each leader session
+    /// sits <c>idle in transaction</c> with the snapshot of its lock statement. The Marten 9 shapes (DistributedLock's keepalive from Weasel 9.34,
+    /// and the upstream 1.3.0's <c>pg_sleep(60)</c> before it) are history; what this run measures is
+    /// <c>LeaderLockMonitor</c>'s answer.
     /// </summary>
-    internal static bool LeaderKeepsItsTransactionWithAKeepalive =>
-        DataStudio.Marten.Services.Health.Checks.LeaderLockMonitor.Current.Keepalive;
+    internal static bool LeaderKeepsItsTransactionWithAKeepalive => true;
 
     /// <summary>The Marten this run resolved, for the measurements the HotCold tests write to their output.</summary>
     internal static Version Marten => MartenRuntime.Current.VersionOf(RuntimePackage.Marten) ?? throw new InvalidOperationException("No Marten version.");

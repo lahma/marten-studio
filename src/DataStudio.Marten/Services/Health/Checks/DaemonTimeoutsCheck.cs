@@ -5,10 +5,7 @@ using JasperFx.Events.Daemon;
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Marten.Services.Projections;
 
-using Npgsql;
-
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Server;
@@ -20,11 +17,6 @@ namespace DataStudio.Marten.Services.Health.Checks;
 /// <param name="TransactionScopedLock"><c>Events.UseAdvisoryLockTransaction</c>.</param>
 /// <param name="MonitoredLock"><c>Events.UseMonitoredAdvisoryLock</c>.</param>
 /// <param name="LeadershipPolling"><c>LeadershipPollingTime</c>.</param>
-/// <param name="KeepaliveMonitor">
-/// Whether the lock monitor is DistributedLock's keepalive, which leaves the leader idle between statements (from Weasel 9.34,
-/// Marten 9.39.1, with a connection string without Npgsql's <c>Keepalive</c> or <c>Multiplexing</c>), rather than the
-/// <c>pg_sleep</c> monitor, which keeps it active (<see cref="LeaderLockMonitor" />).
-/// </param>
 /// <param name="IdleInTransaction"><c>idle_in_transaction_session_timeout</c>, or <see langword="null" /> when not read.</param>
 /// <param name="TransactionTimeout"><c>transaction_timeout</c> (17+), or <see langword="null" /> where the server has none.</param>
 /// <param name="IdleSession"><c>idle_session_timeout</c>, or <see langword="null" /> when not read.</param>
@@ -35,7 +27,6 @@ internal sealed record DaemonTimeoutsFacts(
     bool TransactionScopedLock,
     bool MonitoredLock,
     TimeSpan LeadershipPolling,
-    bool KeepaliveMonitor,
     ServerSettingValue? IdleInTransaction,
     ServerSettingValue? TransactionTimeout,
     ServerSettingValue? IdleSession,
@@ -44,13 +35,10 @@ internal sealed record DaemonTimeoutsFacts(
 {
     /// <summary>
     /// How long the leader sits idle in its leadership transaction, or <see langword="null" /> for "for as long as it leads" -
-    /// with its monitor off. Measured (<c>HotColdLeaderSessionLiveTests</c>, <c>DaemonTimeoutsLiveTests</c>): DistributedLock's
-    /// keepalive about once a minute; 9.39's <c>pg_sleep</c> monitor keeps it active once its first leadership poll has passed,
-    /// about a second after it.
+    /// with its monitor off. Weasel 10's own lock monitor (<see cref="LeaderLockMonitor" />) sends a keepalive about once a minute
+    /// and leaves the session idle in between (<c>HotColdLeaderSessionLiveTests</c>, <c>DaemonTimeoutsLiveTests</c>).
     /// </summary>
-    public TimeSpan? LeaderIdleInTransaction => !MonitoredLock
-        ? null
-        : KeepaliveMonitor ? DaemonTimeoutsCheck.KeepaliveCadence : LeadershipPolling + DaemonTimeoutsCheck.FirstPollSettle;
+    public TimeSpan? LeaderIdleInTransaction => !MonitoredLock ? null : DaemonTimeoutsCheck.KeepaliveCadence;
 
     /// <summary>How long a session-scoped leader's lock connection sits idle, or <see langword="null" /> for "for as long as it leads".</summary>
     public TimeSpan? LeaderIdleSession => MonitoredLock ? DaemonTimeoutsCheck.KeepaliveCadence : null;
@@ -69,14 +57,12 @@ internal sealed record DaemonTimeoutsFacts(
 /// leadership is not Marten's.
 /// </para>
 /// <para>
-/// <b>The leader's idle stretch, from what the daemon is configured to do and the DistributedLock it runs</b> - measured, never
-/// assumed (<c>HotColdLeaderSessionLiveTests</c>, <c>DaemonTimeoutsLiveTests</c>, at Marten 9.39.0, 9.45.0 and the latest
-/// tested). With a transaction-scoped lock and its monitor on: from Weasel 9.34 (Marten 9.39.1), whose Patched
-/// DistributedLock.Postgres 1.3.3 this reads off the assembly Weasel binds to (<see cref="LeaderLockMonitor" />), DistributedLock's
-/// keepalive runs in the leadership transaction about once a minute, the session idle in between; with the upstream 1.3.0
-/// (Weasel 9.33, Marten 9.39.0) - or where the connection string sets Npgsql's
-/// <c>Keepalive</c> or <c>Multiplexing</c> - the monitor's <c>pg_sleep</c> keeps it active, idle only until its first
-/// leadership poll has passed. With the monitor off it is idle for as long as it leads, and any timeout ends it. A
+/// <b>The leader's idle stretch, from what the daemon is configured to do and the lock Weasel runs</b> - measured, never
+/// assumed (<c>HotColdLeaderSessionLiveTests</c>, <c>DaemonTimeoutsLiveTests</c>). With a transaction-scoped lock and its monitor
+/// on: Weasel 10 (Marten 10) holds the lock itself (<see cref="LeaderLockMonitor" />; weasel#908 replaced DistributedLock.Postgres,
+/// which stopped working on Npgsql 11), and its monitor waits on the connection and sends <c>SELECT 1</c> after a minute of silence,
+/// so the leader sits idle in its leadership transaction about a minute at a time. There is no <c>pg_sleep</c> monitor to fall back
+/// to, whatever the connection string says. With the monitor off it is idle for as long as it leads, and any timeout ends it. A
 /// session-scoped lock's connection sits idle up to a minute at a time between keepalives (Marten's <c>async-daemon.md</c>).
 /// A timeout is judged against <see cref="Margin" /> times that stretch - C04's margin for a keepalive a loaded host runs late
 /// (<see cref="ConnectionThresholds.DaemonLeaderIdleBound" />).
@@ -92,14 +78,11 @@ internal sealed record DaemonTimeoutsFacts(
 internal sealed class DaemonTimeoutsCheck : HealthCheck<DaemonTimeoutsFacts>
 {
     /// <summary>
-    /// DistributedLock's keepalive, and the session-scoped monitor's idle wait: about a minute between statements - 61 s
-    /// measured from Weasel 9.34 (Marten 9.39.1; CL3 at 9.50.2, W5-S2 at 9.45.0 and 9.54.1), and "up to a minute at a time"
-    /// in Marten's <c>async-daemon.md</c>.
+    /// The lock monitor's keepalive, in a transaction-scoped and a session-scoped lock alike: about a minute between statements - 61 s
+    /// measured with DistributedLock's keepalive (Marten 9.39.1 to 9.57; CL3, W5-S2), which Weasel 10's own monitor repeats ("after a
+    /// minute of silence it sends SELECT 1", weasel#908), and "up to a minute at a time" in Marten's <c>async-daemon.md</c>.
     /// </summary>
     public static readonly TimeSpan KeepaliveCadence = TimeSpan.FromSeconds(61);
-
-    /// <summary>How long after its first leadership poll 9.39's monitor starts its first <c>pg_sleep</c>: about 0.9 s, measured.</summary>
-    public static readonly TimeSpan FirstPollSettle = TimeSpan.FromSeconds(1);
 
     /// <summary>How many of the leader's idle stretches a timeout must exceed not to be raised: room for a late keepalive.</summary>
     public const int Margin = 3;
@@ -116,20 +99,18 @@ internal sealed class DaemonTimeoutsCheck : HealthCheck<DaemonTimeoutsFacts>
 
         if (mode != DaemonMode.HotCold)
         {
-            return new DaemonTimeoutsFacts(mode, transactionScoped, monitored, TimeSpan.Zero, false, null, null, null, string.Empty);
+            return new DaemonTimeoutsFacts(mode, transactionScoped, monitored, TimeSpan.Zero, null, null, null, string.Empty);
         }
 
         ServerSettingsRead settings = await ServerSettingsRead.SharedAsync(context).ConfigureAwait(false);
 
         LeaderLockMonitor monitor = LeaderLockMonitor.Current;
-        bool keepalive = monitor.Keepalive && !SleepsInsteadOfKeepalive(context);
 
         return new DaemonTimeoutsFacts(
             mode,
             transactionScoped,
             monitored,
             ProjectionDataService.LeadershipPollingTimeOf(context.Store),
-            keepalive,
             settings.Find("idle_in_transaction_session_timeout"),
             settings.Find("transaction_timeout"),
             settings.Find("idle_session_timeout"),
@@ -240,34 +221,10 @@ internal sealed class DaemonTimeoutsCheck : HealthCheck<DaemonTimeoutsFacts>
                   + "transaction-mode pooler it cannot work at all (K04), so there the timeout is what changes."),
     };
 
-    /// <summary>
-    /// Whether the data source's connection string sets Npgsql's <c>Keepalive</c> or <c>Multiplexing</c>, under which
-    /// Patched.DistributedLock.Postgres 1.3.3 falls back to 9.39's <c>SAVEPOINT</c> and <c>pg_sleep</c> (decompiled, CL3).
-    /// </summary>
-    private static bool SleepsInsteadOfKeepalive(HealthCheckContext context)
-    {
-        if (context.Target.DataSource is not { } dataSource)
-        {
-            return false;
-        }
-
-        try
-        {
-            NpgsqlConnectionStringBuilder builder = new(dataSource.ConnectionString);
-            return builder.KeepAlive > 0 || NpgsqlMultiplexing.Multiplexes(builder);
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-    }
-
     private static string IdleStretch(DaemonTimeoutsFacts facts) =>
         facts.TransactionScopedLock
             ? facts.LeaderIdleInTransaction is { } stretch
-                ? (facts.KeepaliveMonitor
-                    ? "it sits idle there about " + SessionText.Duration(stretch) + " at a time, between DistributedLock's keepalives,"
-                    : "it sits idle there about " + SessionText.Duration(stretch) + " after taking the lead, until its lock monitor's pg_sleep begins,")
+                ? "it sits idle there about " + SessionText.Duration(stretch) + " at a time, between its lock monitor's keepalives,"
                 : "with its lock monitor off it sits idle there for as long as it leads,"
             : facts.LeaderIdleSession is { } idle
                 ? "its lock connection sits idle about " + SessionText.Duration(idle) + " at a time,"

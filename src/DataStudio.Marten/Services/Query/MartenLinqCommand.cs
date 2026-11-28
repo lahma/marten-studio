@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Runtime.ExceptionServices;
 
 using Marten;
-using Marten.Linq;
 
 using Npgsql;
 
@@ -24,7 +23,7 @@ internal sealed record MartenLinqStatement(NpgsqlCommand Command, IReadOnlyList<
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why not <c>ToCommand</c>.</b> At Marten <c>V9.39.0</c> and <c>V9.50.2</c> alike, <c>ToCommand</c> is
+/// <b>Why not <c>ToCommand</c>.</b> At Marten <c>V9.39.0</c>, <c>V9.50.2</c> and <c>V10.0.0-rc.3</c> alike, <c>ToCommand</c> is
 /// <c>MartenLinqQueryable&lt;T&gt;.ToPreviewCommand</c>, which builds the SQL and then runs
 /// <c>Session.Database.EnsureStorageExists(documentType)</c> for every type the query reads. For a type this process
 /// has not used yet, under the database's own <c>AutoCreate</c> - <c>CreateOrUpdate</c> by default - that is Weasel's
@@ -37,10 +36,11 @@ internal sealed record MartenLinqStatement(NpgsqlCommand Command, IReadOnlyList<
 /// </para>
 /// <para>
 /// <b>So this calls what <c>ToPreviewCommand</c> calls, and stops.</b> <c>IMartenLinqQueryable.BuildLinqParser()</c>
-/// then <c>LinqQueryParser.BuildDiagnosticCommand(FetchType, CommandBuilder)</c>, with the builder's
+/// then <c>LinqQueryParser.BuildDiagnosticCommand(CommandBuilder)</c>, with the builder's
 /// <c>TenantId</c> set to the session's exactly as <c>ToPreviewCommand</c> sets it - which is what binds Marten's
-/// own tenant filter. Both are internal to Marten, present and identical in shape at <c>V9.39.0</c>,
-/// <c>V9.48.0</c> and <c>V9.50.2</c>, and reached by reflection, once; if either is missing the mode is absent
+/// own tenant filter. Both are internal to Marten, and reached by reflection, once. Marten 10 (#5916) dropped the
+/// <c>FetchType</c> argument: the preview now parses with the single value mode of the fetch type (<c>ValueModeFor</c>), so
+/// the many-rows read the studio wants is the parser <c>BuildLinqParser()</c> builds, which has none; if either is missing the mode is absent
 /// (<see cref="DynamicLinqAdapter.Availability" />) rather than falling back to <c>ToCommand</c>. Marten's own
 /// diagnostics read (9.48+, <c>DocumentStore.queryWithCriteriaOfTAsync</c>) builds its statement the same way and
 /// says why: "a diagnostic read must not issue DDL".
@@ -84,7 +84,7 @@ internal static class MartenLinqCommand
         var command = new NpgsqlCommand();
         var builder = new CommandBuilder(command) { TenantId = tenantId };
 
-        Invoke(members.BuildDiagnosticCommand, parser, [FetchType.FetchMany, builder]);
+        Invoke(members.BuildDiagnosticCommand, parser, [builder]);
 
         command.CommandText = builder.ToString();
 
@@ -148,7 +148,7 @@ internal static class MartenLinqCommand
             Type? parser = buildParser?.ReturnType;
 
             MethodInfo? diagnostic = parser?.GetMethod(
-                "BuildDiagnosticCommand", BindingFlags.Public | BindingFlags.Instance, [typeof(FetchType), typeof(CommandBuilder)]);
+                "BuildDiagnosticCommand", BindingFlags.Public | BindingFlags.Instance, [typeof(CommandBuilder)]);
             MethodInfo? documentTypes = parser?.GetMethod("DocumentTypes", BindingFlags.Public | BindingFlags.Instance, Type.EmptyTypes);
 
             if (queryable is null

@@ -305,7 +305,7 @@ internal sealed class RowsHost(ServiceProvider provider) : IAsyncDisposable
 /// </summary>
 /// <remarks>
 /// Npgsql starts an <see cref="Activity" /> from its <c>Npgsql</c> source for every command and tags it
-/// with <c>db.statement</c> whenever something listens. The log starts a root activity of its own and keeps
+/// with <c>db.query.text</c> (<c>db.statement</c> before Npgsql 10) whenever something listens. The log starts a root activity of its own and keeps
 /// only the commands in that trace, so the rest of the suite, running at the same time, is not in it.
 /// The tag is read when the activity stops, because Npgsql sets it after the activity has started.
 /// </remarks>
@@ -331,7 +331,8 @@ internal sealed class StatementLog : IDisposable
                 options.Parent.TraceId == trace ? ActivitySamplingResult.AllDataAndRecorded : ActivitySamplingResult.None,
             ActivityStopped = activity =>
             {
-                if (activity.TraceId == trace && activity.GetTagItem("db.statement") is string sql)
+                // Npgsql 10 and later tag the statement with the semantic conventions' db.query.text; Npgsql 9 and before db.statement.
+                if (activity.TraceId == trace && (activity.GetTagItem("db.query.text") ?? activity.GetTagItem("db.statement")) is string sql)
                 {
                     lock (gate)
                     {

@@ -429,7 +429,8 @@ public class MartenApiSurfaceTest
     public async Task The_default_resilience_pipeline_retries_three_times_which_is_why_locks_bypass_it()
     {
         // Both members exist and are public; the studio uses the first and deliberately avoids the second.
-        RequireProperty(typeof(IQuerySession), "Connection").PropertyType.Should().Be<NpgsqlConnection>();
+        // Marten 10 (#5861) replaced the synchronous Connection property with GetConnectionAsync, which starts the session's transaction.
+        RequireMethod(typeof(IQuerySession), "GetConnectionAsync", typeof(CancellationToken)).ReturnType.Should().Be<ValueTask<NpgsqlConnection>>();
         RequireMethod(typeof(IQuerySession), "ExecuteReaderAsync", typeof(NpgsqlCommand), typeof(CancellationToken))
             .ReturnType.Should().Be<Task<DbDataReader>>();
 
@@ -1200,12 +1201,9 @@ public class MartenApiSurfaceTest
         RequireMethod(typeof(ISerializer), "FromJsonAsync", typeof(Type), typeof(Stream), typeof(CancellationToken))
             .ReturnType.Should().Be<ValueTask<object>>();
 
-        var hasStringOverload = AllMethods(typeof(ISerializer))
-            .Where(x => x.Name == "FromJson")
-            .Any(x => Matches(x, [typeof(Type), typeof(string)]));
-
-        hasStringOverload.Should().BeFalse(
-            "Marten 9.35 offers no string overload - the studio deserializes through a MemoryStream");
+        // Marten 10 adds FromJson(Type, string) as a default interface member over the stream overloads (migration guide, "ISerializer");
+        // the studio still deserializes through a MemoryStream, which every serializer implements directly, and never calls the default.
+        AllMethods(typeof(ISerializer)).Where(x => x.Name == "FromJson").Should().Contain(x => Matches(x, new[] { typeof(Type), typeof(Stream) }));
     }
 
     /// <summary>U7: the <c>IJsonLoader</c> overload set behind <c>IQuerySession.Json</c>.</summary>
@@ -1316,16 +1314,17 @@ public class MartenApiSurfaceTest
     // --------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// U10: <c>GetPostgresVersion()</c> is <b>synchronous</b> and returns a <see cref="System.Version"/>.
-    /// It still opens a connection, so the Overview tile has to call it off the render path like any other
-    /// query rather than treating it as a cheap property read.
+    /// U10: since Marten 10 (#5729) <c>GetPostgresVersionAsync(CancellationToken)</c> is the only one: it returns a
+    /// <c>Task&lt;System.Version&gt;</c> and the synchronous <c>GetPostgresVersion()</c> is gone. It still opens a
+    /// connection, so the Overview tile has to call it off the render path like any other query rather than
+    /// treating it as a cheap property read.
     /// </summary>
     [Fact]
-    public void GetPostgresVersion_is_synchronous()
+    public void GetPostgresVersion_is_asynchronous()
     {
-        RequireMethod(typeof(IDiagnostics), "GetPostgresVersion").ReturnType.Should().Be<Version>();
+        RequireMethod(typeof(IDiagnostics), "GetPostgresVersionAsync", typeof(CancellationToken)).ReturnType.Should().Be<Task<Version>>();
 
-        AllMethods(typeof(IDiagnostics)).Should().NotContain(x => x.Name == "GetPostgresVersionAsync");
+        AllMethods(typeof(IDiagnostics)).Should().NotContain(x => x.Name == "GetPostgresVersion");
     }
 
     /// <summary>
@@ -1575,8 +1574,13 @@ public class MartenApiSurfaceTest
         RequireProperty(typeof(MartenReadOnlyEventStoreOptions), "EnableExtendedProgressionTracking").PropertyType
             .Should().Be<bool>();
 
-        new StoreOptions().Events.EnableExtendedProgressionTracking.Should().BeFalse(
-            "off is the default, so 'the table has the column' can never mean 'something writes it'");
+        // Marten 10 turns it on by default (migration guide, EnableExtendedProgressionTracking is on by default); RestoreV9Defaults() and an
+        // explicit false put it back, so 'the table has the column' still never means 'something writes it'.
+        new StoreOptions().Events.EnableExtendedProgressionTracking.Should().BeTrue("Marten 10 defaults it on");
+
+        StoreOptions restored = new();
+        restored.RestoreV9Defaults();
+        restored.Events.EnableExtendedProgressionTracking.Should().BeFalse("RestoreV9Defaults() puts Marten 9's off back");
 
         RequireMethod(typeof(global::Marten.Events.IEventStoreOptions), "IgnoreIndex", typeof(string))
             .ReturnType.Should().Be<global::Marten.Events.IEventStoreOptions>();
@@ -1736,7 +1740,7 @@ public class MartenApiSurfaceTest
         AdvancedOperations advanced = store.Advanced;
         IDiagnostics diagnostics = store.Diagnostics;
 
-        Version postgresVersion = diagnostics.GetPostgresVersion();
+        Version postgresVersion = await diagnostics.GetPostgresVersionAsync(token);
         _ = postgresVersion.Major;
 
         IReadOnlyList<IDocumentType> documentTypes = options.AllKnownDocumentTypes();
