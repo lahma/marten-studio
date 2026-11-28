@@ -1,6 +1,6 @@
-# AGENTS.md: the Kafka module, its engine and its Wolverine adapter
+# AGENTS.md: the Kafka module, its engine, its driver and its Wolverine adapter
 
-The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the product is, its two constraints, the hard rules and decisions that hold in every directory, and the index of all of them. This file holds what applies only to the Kafka module, its engine and its Wolverine adapter. Rules and decisions keep their numbers wherever they live; each one's full text is in the topic document it names, which wins where they differ.
+The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the product is, its two constraints, the hard rules and decisions that hold in every directory, and the index of all of them. This file holds what applies only to the Kafka module, its engine, its Confluent.Kafka driver and its Wolverine adapter. Rules and decisions keep their numbers wherever they live; each one's full text is in the topic document it names, which wins where they differ.
 
 **Read first.** The engine (`DataStudio.Kafka.Core`), reads, scans, predicates, decoders, redaction, the seams, the pages, authorization, capabilities and audit: [kafka.md](../../docs/maintainers/kafka.md) (D34-D48, D50); the Kafka suites: [testing.md](../../docs/maintainers/testing.md); [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 5, 6, 7, 16 and 17.
 
@@ -22,9 +22,14 @@ its `ReadOnly` turns every Kafka capability off (the Kafka module has no switch 
 a startup guard refuses a capability that no policy answers. A request naming a refused topic is refused whole, never
 silently narrowed. Full text: [kafka.md](../../docs/maintainers/kafka.md#d35).
 
-**D36 — `DataStudio.Kafka.Core` is the Kafka engine: Confluent.Kafka alone, behind a wire seam that exists for the fake.** It holds
+**D36 — `DataStudio.Kafka.Core` is the Kafka engine and references no Kafka client; `DataStudio.Kafka.Confluent` is its Confluent.Kafka driver, behind a wire seam that exists for the fake.** The engine holds
 the catalog, window resolution, the scan engine, predicates, decoders, the governor and redaction, with no ASP.NET Core
-and no studio type, and Confluent.Kafka (floor 2.14.0) is its only client (plan K2). Every broker call goes through the
+and no studio type, and no `Confluent.*`, `Dekaf*` or librdkafka reference of any kind (`KafkaCoreFenceTests`). The client sits behind the engine's internal `IKafkaDriver`
+(`CreateWireFactory`, `CreateSettingsReader`, and the validation of the driver's options and of each cluster's connection), granted by `InternalsVisibleTo` to the driver package, which checks its own
+build against the engine's (`KafkaConfluentVersionGuard`). A host chooses **one driver per application**, with `UseConfluent()` or the driver package's `AddCluster`: a second, different one is refused at once,
+naming both, and a host with a cluster or a cluster source and no driver fails its options validation with "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent)."
+A cluster is reached through an internal `KafkaClusterConnection`: the **neutral** form (servers, client id, TLS, a SASL mechanism of PLAIN or SCRAM with its credentials, for the scan side and the metadata side), which every driver accepts and a cluster
+source contributes, or a driver's **native** form (the Confluent driver's two property dictionaries), which every other driver refuses; what the driver stores beyond that on a cluster's builder (the OAuth hook) the engine carries untouched. Confluent.Kafka (floor 2.14.0) is the one driver (plan K2). Every broker call goes through the
 internal `IKafkaWire`, whose only other implementation is the fast suite's hand-written fake broker; one contract suite
 runs on the fake and on real brokers (Kafka 3.9 and 4.x), so the fake cannot drift from Kafka. No Confluent type crosses
 the seam, and errors are values. Nothing connects at startup and nothing is a hosted service: one admin client per
@@ -94,7 +99,7 @@ Full text: [kafka.md](../../docs/maintainers/kafka.md#d42).
 connects and writes nothing, runs no builder callback, and reads no message store or handler graph. Broker-per-tenant
 clusters (`{cluster}/{tenant}`, `TenantId` on the resource, listed only under their listed cluster) come from a
 reflection probe of three members that fails closed; a Wolverine whose transport does not keep Wolverine 7's own option types (a later Wolverine
-that changed them; a Wolverine 6 is refused at restore, NU1605) gets one note and no cluster. Wolverine 7's connection (servers, TLS, PLAIN or SCRAM) is read from its options' getters into copies of Confluent's configuration, a
+that changed them; a Wolverine 6 is refused at restore, NU1605) gets one note and no cluster. Wolverine 7's connection (servers, TLS, PLAIN or SCRAM) is read from its options' getters into the engine's neutral connection, which the driver turns into its own configuration (a Wolverine host calls `UseConfluent()`: the adapter chooses no driver), a
 mechanism it keeps in callbacks (GSSAPI, OAuth, MSK IAM) leaves the cluster unlisted with a note, and the partitioner claim is Dekaf's default murmur2, verified by D39's sampling. A discovered topic never replaces a host's descriptor, and
 discovery adds no redaction. Full text: [kafka.md](../../docs/maintainers/kafka.md#d43).
 

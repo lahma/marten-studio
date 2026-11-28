@@ -37,7 +37,7 @@ public class KafkaRecordLinkBuilderTests
             return new KafkaClusterRegistry(options).Get("main");
         }
 
-        options.ClusterSources.Add(_ => new FakeClusterSource(new KafkaClusterContribution([FakeClusterSource.Cluster("wolverine"), FakeClusterSource.Cluster("wolverine", tenant)], [])));
+        options.AddSourceForTest(_ => new FakeClusterSource(new KafkaClusterContribution([FakeClusterSource.Cluster("wolverine"), FakeClusterSource.Cluster("wolverine", tenant)], [])));
         return new KafkaClusterRegistry(options, new ServiceCollection().BuildServiceProvider()).Get("wolverine/" + tenant);
     }
 

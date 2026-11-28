@@ -5,7 +5,8 @@ using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Core.Wire.Confluent;
+using DataStudio.Kafka.Confluent;
+using DataStudio.Kafka.Confluent.Wire;
 
 namespace DataStudio.Kafka.Tests.Clusters;
 
@@ -31,7 +32,7 @@ public class KafkaSettingsReaderTests
     private static KafkaClusterSettingsView Read(Action<ClientConfig>? configure = null)
     {
         (KafkaClusterDefinition definition, KafkaEngineSnapshot settings) = Define(configure);
-        return new KafkaSettingsReader(settings).Read(definition);
+        return new ConfluentSettingsReader(settings, "data-studio-").Read(definition);
     }
 
     private static KafkaSettingRow Row(KafkaClusterSettingsView view, string key) => view.Host.Single(x => x.Key == key);
@@ -208,8 +209,8 @@ public class KafkaSettingsReaderTests
     public void The_overrides_match_ConfluentClientSettings()
     {
         (KafkaClusterDefinition definition, KafkaEngineSnapshot settings) = Define();
-        KafkaClusterSettingsView view = new KafkaSettingsReader(settings).Read(definition);
-        ConsumerConfig consumer = ConfluentClientSettings.BuildConsumerConfig(definition, Guid.Empty, WireIsolation.ReadCommitted, settings.Limits, settings.GroupIdPrefix);
+        KafkaClusterSettingsView view = new ConfluentSettingsReader(settings, "data-studio-").Read(definition);
+        ConsumerConfig consumer = ConfluentClientSettings.BuildConsumerConfig(definition, Guid.Empty, WireIsolation.ReadCommitted, settings.Limits, "data-studio-");
         AdminClientConfig admin = ConfluentClientSettings.BuildAdminConfig(definition);
 
         Dictionary<string, string> overrides = view.Overrides.Where(static x => x.EngineValue != "removed").ToDictionary(static x => x.Key, static x => x.EngineValue);
@@ -252,7 +253,7 @@ public class KafkaSettingsReaderTests
         options.AddCluster("prod", consumer, admin);
         KafkaClusterRegistry registry = new(options);
 
-        KafkaClusterSettingsView view = new KafkaSettingsReader(registry.Settings).Read(registry.Get("prod"));
+        KafkaClusterSettingsView view = new ConfluentSettingsReader(registry.Settings, "data-studio-").Read(registry.Get("prod"));
 
         view.Host.Where(static x => x.Key == "bootstrap.servers").Select(static x => (x.Role, x.Shown)).Should().Equal(
             (KafkaSettingRole.ScansOnly, "consumer:9092"),
@@ -271,7 +272,7 @@ public class KafkaSettingsReaderTests
         options.AddCluster("with", config, static c => c.OAuthBearerTokenRefresh(static (_, _) => { }));
         options.AddCluster("without", config);
         KafkaClusterRegistry registry = new(options);
-        KafkaSettingsReader reader = new(registry.Settings);
+        ConfluentSettingsReader reader = new(registry.Settings, "data-studio-");
 
         reader.Read(registry.Get("with")).TokenRefreshDeclared.Should().BeTrue();
         reader.Read(registry.Get("without")).TokenRefreshDeclared.Should().BeFalse();

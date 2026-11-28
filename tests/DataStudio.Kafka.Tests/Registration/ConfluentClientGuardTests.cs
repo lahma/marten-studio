@@ -1,11 +1,11 @@
-using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Confluent;
 
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Kafka.Tests.Registration;
 
 /// <summary>
-/// <c>AddKafka</c> refuses Confluent.Kafka 3 and later with one sentence that names the way out (#103). The refusal is driven through the guard's seam,
+/// <c>UseConfluent</c> and <c>AddCluster</c> refuse Confluent.Kafka 3 and later with one sentence that names the way out (#103). The refusal is driven through the guard's seam,
 /// because this test host runs the one Confluent.Kafka the build restored, which is 2.
 /// </summary>
 public class ConfluentClientGuardTests
@@ -47,21 +47,48 @@ public class ConfluentClientGuardTests
             .Should().Throw<InvalidOperationException>()
             .WithMessage(
                 $"Data Studio {Own} reads Kafka with Confluent.Kafka 2, and this application uses Confluent.Kafka {shown}, a different client under the same package id. " +
-                "Keep Confluent.Kafka 2 for Data Studio 2.");
+                "Keep Confluent.Kafka 2 for this Data Studio.");
     }
 
-    [Fact]
-    public void The_guard_runs_first_in_the_modules_registration_body()
+    [Theory]
+    [InlineData(nameof(KafkaConfluentExtensions.UseConfluent))]
+    [InlineData(nameof(KafkaConfluentExtensions.AddCluster))]
+    public void Both_guards_run_before_the_body_that_names_the_engines_internals(string method)
     {
-        System.Reflection.MethodInfo body = typeof(KafkaDataStudioBuilderExtensions).GetMethod(
-            "AddKafkaServices", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
-        System.Reflection.MethodInfo guard = typeof(ConfluentClientGuard).GetMethod(nameof(ConfluentClientGuard.Ensure), Type.EmptyTypes)!;
-        byte[] il = body.GetMethodBody()!.GetILAsByteArray()!;
+        System.Reflection.MethodInfo entry = typeof(KafkaConfluentExtensions).GetMethods().First(x => x.Name == method);
+        List<System.Reflection.MethodBase> calls = Calls(entry);
+        int version = calls.FindIndex(static x => x.DeclaringType == typeof(KafkaConfluentVersionGuard) && x.Name == nameof(KafkaConfluentVersionGuard.Ensure));
+        int client = calls.FindIndex(static x => x.DeclaringType == typeof(ConfluentClientGuard) && x.Name == nameof(ConfluentClientGuard.Ensure));
+        int body = calls.FindIndex(static x => x.DeclaringType == typeof(KafkaConfluentExtensions));
 
-        // The first instruction that is not a nop (a Debug build starts with one) is a call (0x28) whose operand is the guard's method token.
-        int first = Array.FindIndex(il, static x => x != 0x00);
+        version.Should().BeGreaterThanOrEqualTo(0, "the engine's own build is checked first");
+        client.Should().BeGreaterThan(version, "and then the client's");
+        body.Should().BeGreaterThan(client, "before the body that names the engine's internals runs");
+    }
 
-        il[first].Should().Be(0x28, "the first thing the body does is call");
-        body.Module.ResolveMethod(BitConverter.ToInt32(il, first + 1)).Should().Be(guard, "and what it calls is the guard");
+    /// <summary>The methods an entry point calls, in IL order: a <c>call</c> (0x28) and its token, resolved or skipped when the byte is no instruction.</summary>
+    private static List<System.Reflection.MethodBase> Calls(System.Reflection.MethodInfo method)
+    {
+        byte[] il = method.GetMethodBody()!.GetILAsByteArray()!;
+        List<System.Reflection.MethodBase> calls = [];
+
+        for (int i = 0; i < il.Length - 4; i++)
+        {
+            if (il[i] != 0x28)
+            {
+                continue;
+            }
+
+            try
+            {
+                calls.Add(method.Module.ResolveMethod(BitConverter.ToInt32(il, i + 1))!);
+                i += 4;
+            }
+            catch (ArgumentException)
+            {
+            }
+        }
+
+        return calls;
     }
 }

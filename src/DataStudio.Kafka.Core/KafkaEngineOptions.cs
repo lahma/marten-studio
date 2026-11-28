@@ -1,6 +1,5 @@
-using Confluent.Kafka;
-
 using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Drivers;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,7 +11,7 @@ namespace DataStudio.Kafka;
 /// </summary>
 /// <remarks>
 /// The host's client configuration is <b>cloned</b> when a cluster is added and never written; a later change to the host's
-/// instance is not seen.
+/// instance is not seen. A cluster is added with the driver package's <c>AddCluster</c>, which also chooses the driver (D36).
 /// </remarks>
 public class KafkaEngineOptions
 {
@@ -22,9 +21,6 @@ public class KafkaEngineOptions
 
     /// <summary>What a scan may cost (D41).</summary>
     public KafkaScanLimits Limits { get; } = new();
-
-    /// <summary>The prefix of the group id every scan consumer gets, followed by the scan's id. Default <c>data-studio-</c>.</summary>
-    public string GroupIdPrefix { get; set; } = "data-studio-";
 
     /// <summary>How long the engine waits for one request to a cluster (1 second to 2 minutes). Default 10 seconds.</summary>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(10);
@@ -74,37 +70,47 @@ public class KafkaEngineOptions
     /// </summary>
     internal List<Func<IServiceProvider, IKafkaClusterSource>> ClusterSources => clusterSources;
 
-    /// <summary>Adds a cluster from the host's own client configuration (a consumer, admin or producer config all work).</summary>
-    /// <param name="key">The cluster's key: lower-case letters, digits and hyphens, at most 63 characters. It travels in the address.</param>
-    /// <param name="config">The host's configuration, cloned now.</param>
-    /// <param name="configure">Describes the cluster and its topics.</param>
-    /// <returns>These options.</returns>
-    public KafkaEngineOptions AddCluster(string key, ClientConfig config, Action<KafkaClusterBuilder>? configure = null)
-    {
-        ArgumentNullException.ThrowIfNull(key);
-        ArgumentNullException.ThrowIfNull(config);
+    /// <summary>The Kafka driver the engine reads with, or <see langword="null" /> when the host chose none (D36).</summary>
+    internal IKafkaDriver? Driver { get; private set; }
 
-        Dictionary<string, string> clone = Clone(config);
-        return Add(key, clone, clone, configure);
+    /// <summary>
+    /// Chooses the driver. There is one per application: a second, different one is refused at once, naming both; the same one again changes nothing.
+    /// </summary>
+    /// <param name="driver">The driver.</param>
+    /// <returns>The driver in force: <paramref name="driver" />, or the one of the same name that was chosen before.</returns>
+    /// <exception cref="InvalidOperationException">A different driver was chosen before.</exception>
+    internal IKafkaDriver UseDriver(IKafkaDriver driver)
+    {
+        ArgumentNullException.ThrowIfNull(driver);
+
+        if (Driver is null)
+        {
+            Driver = driver;
+            return driver;
+        }
+
+        if (ReferenceEquals(Driver, driver) || string.Equals(Driver.Name, driver.Name, StringComparison.Ordinal))
+        {
+            return Driver;
+        }
+
+        throw new InvalidOperationException(KafkaDriverMessages.TwoDrivers(Driver.Name, driver.Name));
     }
 
-    /// <summary>Adds a cluster from a host that keeps both a consumer and an admin configuration, as Wolverine's Kafka transport does.</summary>
-    /// <param name="key">The cluster's key: lower-case letters, digits and hyphens, at most 63 characters.</param>
-    /// <param name="consumerConfig">The host's consumer configuration, cloned now.</param>
-    /// <param name="adminConfig">The host's admin configuration, cloned now.</param>
+    /// <summary>Adds a cluster whose connection a driver package built: the registration behind that package's <c>AddCluster</c>.</summary>
+    /// <param name="key">The cluster's key: lower-case letters, digits and hyphens, at most 63 characters. It travels in the address.</param>
+    /// <param name="connection">How the cluster is reached.</param>
     /// <param name="configure">Describes the cluster and its topics.</param>
     /// <returns>These options.</returns>
-    public KafkaEngineOptions AddCluster(
-        string key,
-        ConsumerConfig consumerConfig,
-        AdminClientConfig adminConfig,
-        Action<KafkaClusterBuilder>? configure = null)
+    internal KafkaEngineOptions AddRegistration(string key, KafkaClusterConnection connection, Action<KafkaClusterBuilder>? configure)
     {
         ArgumentNullException.ThrowIfNull(key);
-        ArgumentNullException.ThrowIfNull(consumerConfig);
-        ArgumentNullException.ThrowIfNull(adminConfig);
+        ArgumentNullException.ThrowIfNull(connection);
 
-        return Add(key, Clone(consumerConfig), Clone(adminConfig), configure);
+        KafkaClusterBuilder builder = new();
+        configure?.Invoke(builder);
+        clusters.Add(new ClusterRegistration(key, connection, builder));
+        return this;
     }
 
     /// <summary>Declares a descriptor for a topic name on every registered cluster.</summary>
@@ -122,29 +128,12 @@ public class KafkaEngineOptions
         return this;
     }
 
-    private static Dictionary<string, string> Clone(IEnumerable<KeyValuePair<string, string>> config) =>
-        new(config, StringComparer.Ordinal);
-
-    private KafkaEngineOptions Add(
-        string key,
-        Dictionary<string, string> consumer,
-        Dictionary<string, string> admin,
-        Action<KafkaClusterBuilder>? configure)
-    {
-        KafkaClusterBuilder builder = new();
-        configure?.Invoke(builder);
-        clusters.Add(new ClusterRegistration(key, consumer, admin, builder));
-        return this;
-    }
-
     /// <summary>One <c>AddCluster</c> call, as the engine keeps it until the registry is built.</summary>
     /// <param name="Key">The key as the host wrote it, not yet validated.</param>
-    /// <param name="Consumer">The clone of the consumer-side configuration.</param>
-    /// <param name="Admin">The clone of the admin-side configuration.</param>
+    /// <param name="Connection">How the cluster is reached: the driver's native form, cloned.</param>
     /// <param name="Builder">What the host said about the cluster.</param>
     internal sealed record ClusterRegistration(
         string Key,
-        Dictionary<string, string> Consumer,
-        Dictionary<string, string> Admin,
+        KafkaClusterConnection Connection,
         KafkaClusterBuilder Builder);
 }

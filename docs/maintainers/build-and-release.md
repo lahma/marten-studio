@@ -12,7 +12,8 @@ This is the full text of D3, D21, the *Package budget changes* and *Held deliber
 | `DataStudio.Postgres.Diagnostics` (the engine) | `Npgsql` (floor `9.0.4`) and four `Microsoft.Extensions.*` abstractions (floor `10.0.0`); no framework reference at all |
 | `DataStudio.Postgres` | `DataStudio` and `DataStudio.Postgres.Diagnostics`, each at exactly its own version, and the framework reference |
 | `DataStudio.Marten` | `Marten` (floor `10.0.0-rc.3`, below `11.0.0`) and `DataStudio.Postgres` at exactly its own version, and the framework reference |
-| `DataStudio.Kafka.Core` (the Kafka engine) | `Confluent.Kafka` (floor `2.14.0`, below `3.0.0`) and three `Microsoft.Extensions.*` abstractions (floor `10.0.14`, the minimum Dekaf 1.25 asks for through WolverineFx.Kafka 7); no framework reference |
+| `DataStudio.Kafka.Core` (the Kafka engine, which references no Kafka client) | three `Microsoft.Extensions.*` abstractions (floor `10.0.14`, the minimum Dekaf 1.25 asks for through WolverineFx.Kafka 7); no framework reference |
+| `DataStudio.Kafka.Confluent` (the Confluent.Kafka driver) | `DataStudio.Kafka.Core` at exactly its own version and `Confluent.Kafka` (floor `2.14.0`, below `3.0.0`); no framework reference |
 | `DataStudio.Kafka` | `DataStudio` and `DataStudio.Kafka.Core`, each at exactly its own version, and the framework reference |
 | `DataStudio.Kafka.Wolverine` | `DataStudio.Kafka.Core` at exactly its own version and `WolverineFx.Kafka` (floor `7.0.0-rc.1`, below `8.0.0`) |
 
@@ -143,7 +144,7 @@ latest legs. Without Fallout: `dotnet test data-studio-postgres.slnf -p:DataStud
 `.slnx`. A project that sets `DataStudioPostgresPinsNpgsql` goes into `data-studio-postgres.slnf` in the same pull request.
 
 **The Kafka module's Confluent.Kafka is `Directory.Packages.props`'s too, and needs no pass of its own.**
-`DataStudioConfluentFloor` (2.14.0, what `DataStudio.Kafka.Core` depends on: the version WolverineFx.Kafka 6.61 pins, so a Wolverine
+`DataStudioConfluentFloor` (2.14.0, what `DataStudio.Kafka.Confluent` depends on: the version WolverineFx.Kafka 6.61 pins, so a Wolverine
 host is never raised) and `DataStudioConfluentLatest` (2.16.0) are defined there once, and the unconditional
 `Confluent.Kafka` row reads `$(DataStudioConfluentVersion)`. `build/Build.Confluent.cs` resolves `--confluent-version` (env
 `CONFLUENT_VERSION`) - `floor`, the default; `latest`; or an exact version, never a range - and passes
@@ -154,11 +155,11 @@ refuses anything but the floor (this is the guard that keeps a latest-leg pack f
 one workflow runs all three latest legs; `build.yml` and `publish.yml` set none of them. Without Fallout: `dotnet test
 tests/DataStudio.Kafka.Tests -p:DataStudioConfluentVersion=2.16.0`.
 
-**Seven packages, one version.** `Pack` packs `src/DataStudio.Postgres.Diagnostics`, then
+**Eight packages, one version.** `Pack` packs `src/DataStudio.Postgres.Diagnostics`, then
 `src/DataStudio` (the shell), then `src/DataStudio.Postgres`, then `src/DataStudio.Marten`, then `src/DataStudio.Kafka.Core`, then
-`src/DataStudio.Kafka`, then `src/DataStudio.Kafka.Wolverine`, one after the other, all at the CHANGELOG version and all at the floors - it refuses a `--marten-version`, `--npgsql-version` or `--confluent-version` that is not the floor, and each
+`src/DataStudio.Kafka.Confluent`, then `src/DataStudio.Kafka`, then `src/DataStudio.Kafka.Wolverine`, one after the other, all at the CHANGELOG version and all at the floors - it refuses a `--marten-version`, `--npgsql-version` or `--confluent-version` that is not the floor, and each
 csproj refuses a bare `dotnet pack` off its floor, by property and by `project.assets.json` (the engine and the Postgres module for
-Npgsql, the Marten module for Marten, and `DataStudio.Kafka.Core` for Confluent.Kafka) - and then asserts all seven nuspecs, each
+Npgsql, the Marten module for Marten, and `DataStudio.Kafka.Confluent` for Confluent.Kafka) - and then asserts all eight nuspecs, each
 dependency at exactly the range NuGet wrote:
 
 | Package | Depends on, exactly | Floors written by pinning |
@@ -167,12 +168,13 @@ dependency at exactly the range NuGet wrote:
 | `DataStudio.Postgres` | `DataStudio.Postgres.Diagnostics [<version>]`, `DataStudio [<version>]` | `Npgsql <floor>` (it references Npgsql itself no longer, but sets `DataStudioPostgresPinsNpgsql`, so the central row pins the Npgsql that arrives through the engine and NuGet writes that pinned transitive package into the nuspec), `Microsoft.AspNetCore.App.Internal.Assets`; and nothing of the Marten family |
 | `DataStudio` | nothing of the family | `Microsoft.AspNetCore.App.Internal.Assets`, its one declared dependency; no driver, no Marten, no Kafka client |
 | `DataStudio.Postgres.Diagnostics` | nothing of the family | `Npgsql <floor>` and the four `Microsoft.Extensions.*` abstractions at their central rows; no ASP.NET Core package and no part of the Marten family |
-| `DataStudio.Kafka.Core` | nothing of the family | `Confluent.Kafka <floor>` and the three abstractions; no ASP.NET Core |
-| `DataStudio.Kafka` | `DataStudio [<version>]`, `DataStudio.Kafka.Core [<version>]` | `Confluent.Kafka` (through the engine) and the assets pack (through the shell); neither is a reference of the module |
-| `DataStudio.Kafka.Wolverine` | `DataStudio.Kafka.Core [<version>]` | `WolverineFx.Kafka <floor>`, and the rest of CPM's transitive pinning: the Confluent.Kafka floor, the three abstractions and `Microsoft.Extensions.Hosting` |
+| `DataStudio.Kafka.Core` | nothing of the family | the three abstractions; no Kafka client and no ASP.NET Core |
+| `DataStudio.Kafka.Confluent` | `DataStudio.Kafka.Core [<version>]` | `Confluent.Kafka` at `[<floor>, 3.0.0)` and the three abstractions (CPM's transitive pinning); no shell and no ASP.NET Core |
+| `DataStudio.Kafka` | `DataStudio [<version>]`, `DataStudio.Kafka.Core [<version>]` | the assets pack (through the shell); no driver and no Kafka client |
+| `DataStudio.Kafka.Wolverine` | `DataStudio.Kafka.Core [<version>]` | `WolverineFx.Kafka <floor>`, and the rest of CPM's transitive pinning: the three abstractions and `Microsoft.Extensions.Hosting`; no Confluent.Kafka |
 
-A last assertion, with a sentence a maintainer reads when the Kafka module grows a database dependency: the shell's nuspec and the three Kafka
-nuspecs name no `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics`, `DataStudio.Marten`, `Npgsql`, `Marten`, `JasperFx` or `Weasel`, so a host with
+A last assertion, with a sentence a maintainer reads when the Kafka module grows a database dependency: the shell's nuspec and the Kafka
+nuspecs (the driver's included) name no `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics`, `DataStudio.Marten`, `Npgsql`, `Marten`, `JasperFx` or `Weasel`, so a host with
 only Kafka restores none of them (`KafkaOnlyHostTests` holds the same line on the built output).
 
 Each exact range is a target that brackets NuGet-private item metadata: `DataStudioMartenPinsPostgresExactly` in `DataStudio.Marten.csproj`;
@@ -190,17 +192,17 @@ engine or shell fails in the loader when it is first called, with a `FileNotFoun
 (measured 2026-11-01). `AddKafka` first runs `KafkaCoreVersionGuard` (shell and engine), and `UseWolverineKafka` runs
 `KafkaWolverineVersionGuard` (the engine). `AddPostgresDiagnostics` needs no guard: nothing is below it.
 
-**One version, a prerelease of it included.** The version is one number from one file, CHANGELOG.md, and all seven packages take it as it
+**One version, a prerelease of it included.** The version is one number from one file, CHANGELOG.md, and all eight packages take it as it
 stands: no project sets a `PackageVersion` or an `InformationalVersion` of its own (`Version` is a global property that `Pack` passes, so
 the projects read it and never set it; `AssemblyVersion` and `FileVersion` stay numeric), and `PackReadinessTests` holds that none does and that
 no label exists. A prerelease of the family is the same: the CHANGELOG's header carries the suffix (`# 2.0.0-beta.1`), `ReleaseNotesParser` and
-`SemVersion` accept it, and `Pack` names the seven files `<id>.2.0.0-beta.1.nupkg` and writes `[2.0.0-beta.1]` into every exact pin.
+`SemVersion` accept it, and `Pack` names the eight files `<id>.2.0.0-beta.1.nupkg` and writes `[2.0.0-beta.1]` into every exact pin.
 `Directory.Build.props`' `VersionPrefix` stays the numeric `2.0.0` (the fallback of a plain `dotnet build`; `VersionFallbackTests` compares it with the
 CHANGELOG's top version without the suffix), so the suffix lives only in the CHANGELOG. `ICreateGitHubRelease.Prerelease` is true for any
 version with a hyphen, so the GitHub Release of a beta is marked a prerelease, and the release body is the section's bullets as for any release.
 The version guards compare informational versions up to the `+`, so the suffix is part of what must match:
 `KafkaWolverineVersionGuard` compares the adapter with `DataStudio.Kafka.Core`, and `KafkaCoreVersionGuard` compares the shell and
-`DataStudio.Kafka.Core` with the Kafka module's own. Package validation runs on all seven against the last release (below). The documentation of a
+`DataStudio.Kafka.Core` with the Kafka module's own. Package validation runs on all eight (the driver, new in 3.0, has no release to compare with, and the engine records the five members it moved in `CompatibilitySuppressions.xml`) against the last release (below). The documentation of a
 beta said so in marked places (the README's note and install lines, the package READMEs' and the Kafka and database pages' install lines, the notes of `docs/upgrading.md` and `docs/stability.md`, and `SECURITY.md`'s 1.3.x row), each carrying an HTML comment that one `git grep` found; 2.0.0 removed what each marked. A later prerelease marks its places the same way: in prose and tables an HTML comment, and for a command block the comment on the line directly above its fence, because inside the fence it would be shown and a `#` comment after a command breaks it when pasted into `cmd.exe`.
 
 `build/_build.csproj` restores with no warnings. Fallout 10.4.0 brought `System.Security.Cryptography.Xml` and `.Pkcs` 10.0.10
@@ -237,7 +239,7 @@ then tag that commit.
 **Package validation.** Each shipped project has `EnablePackageValidation`, and `PackageValidationBaselineVersion` names the release the
 packages are compared with at `Pack`: `Pack` restores that version of each package from nuget.org and fails on a breaking change to the
 public surface (a removed or changed member, an interface member without a default body). `Directory.Build.props`' element is the same
-for all seven, and the pull request that lands a release's CHANGELOG section moves it to the release before it, so the next release is
+for all seven that had a release, and the pull request that lands a release's CHANGELOG section moves it to the release before it, so the next release is
 compared with the last one shipped (2.0.0 had none: its ids were new, and restore refuses a baseline it cannot find, NU1101). A
 deliberate break is a major version, and its `CompatibilitySuppressions.xml` is a reviewed file like a Verify baseline. A change to a Razor
 component's members is not a break: components are public only because Razor makes them so, and no baseline lists them
@@ -246,7 +248,7 @@ component's members is not a break: components are public only because Razor mak
 BOM and say why in its comment), reviewed the same way; a suppression that is no longer needed fails `Pack` (the SDK's default,
 `ApiCompatPermitUnnecessarySuppressions` unset), so it goes when the baseline moves past it. There is none today.
 
-The GitHub Release carries **no assets** (`ICreateGitHubRelease.AssetFiles => []`). All seven packages are consumed
+The GitHub Release carries **no assets** (`ICreateGitHubRelease.AssetFiles => []`). All eight packages are consumed
 by `PackageReference`; there is nothing a user could usefully download, and attaching a copy of a .nupkg
 would only invite installing a file that never went through the trusted-publishing path. The release body
 is written by `Build.WriteReleaseNotes` into `artifacts/release-notes.md`: `ICreateGitHubRelease` composes
@@ -272,13 +274,13 @@ GitHub Actions, that `NUGET_USER` is set, and that `GITHUB_REF_NAME` matches the
 then does it mint the key, immediately before pushing — the key lives 15–60 minutes and one OIDC token
 mints exactly one key. Before it mints the key, it asserts that `artifacts/packages` holds exactly
 `DataStudio.Postgres.Diagnostics.<version>.nupkg`, `DataStudio.<version>.nupkg`, `DataStudio.Postgres.<version>.nupkg`,
-`DataStudio.Marten.<version>.nupkg`, `DataStudio.Kafka.Core.<version>.nupkg`, `DataStudio.Kafka.<version>.nupkg` and
+`DataStudio.Marten.<version>.nupkg`, `DataStudio.Kafka.Core.<version>.nupkg`, `DataStudio.Kafka.Confluent.<version>.nupkg`, `DataStudio.Kafka.<version>.nupkg` and
 `DataStudio.Kafka.Wolverine.<version>.nupkg`, and it
 pushes them with that one key one at a time in that order (the engine first, `DataStudio.Kafka.Wolverine` last), the first failure ending
 the run, so a push that fails never lets a package that depends on exactly it reach nuget.org. `--skip-duplicate` keeps a re-run after a
 partial failure safe. nuget.org still validates and indexes each package on its own, so for a few minutes after a release
 `DataStudio.Postgres` can be listed while its `DataStudio.Postgres.Diagnostics` or `DataStudio` is not yet restorable, `DataStudio.Marten` while its
-`DataStudio.Postgres` is not, and `DataStudio.Kafka` while its `DataStudio.Kafka.Core` is not. `ReleasePushOrderTests` pins the order and the stop.
+`DataStudio.Postgres` is not, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka` while their `DataStudio.Kafka.Core` is not. `ReleasePushOrderTests` pins the order and the stop.
 
 The whole ladder is exercisable locally, and should be before any tag:
 
@@ -319,8 +321,8 @@ None of these can be done from this repository, and the first tag will fail with
    `.github/workflows/` path); Environment `nuget`. The policy is not limited to one package id: the key it mints pushes
    every id of the repository, including one that does not exist yet (confirmed by the policy owner, 2026-10-26), so the
    seven 2.0 ids (`DataStudio`, `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics`, `DataStudio.Marten`,
-   `DataStudio.Kafka`, `DataStudio.Kafka.Core`, `DataStudio.Kafka.Wolverine`) need no policy of their own. The owner
-   confirms that, and that the seven ids are unowned on nuget.org, before the first 2.0 tag.
+   `DataStudio.Kafka`, `DataStudio.Kafka.Core`, `DataStudio.Kafka.Wolverine`) and 3.0's eighth, `DataStudio.Kafka.Confluent`, need no policy of their own. The owner
+   confirms that, and that the ids are unowned on nuget.org, before the first 2.0 tag (and, for `DataStudio.Kafka.Confluent`, the first 3.0 tag).
 2. **GitHub → Settings → Environments → `nuget`**, with a deployment branch/tag policy of `v*`. This is the
    second claim the nuget.org policy matches on, and it is what keeps a workflow run from a branch out of
    the publishing path.

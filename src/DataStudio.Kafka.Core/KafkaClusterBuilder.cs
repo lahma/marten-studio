@@ -1,8 +1,6 @@
-using Confluent.Kafka;
-
 namespace DataStudio.Kafka;
 
-/// <summary>What a host says about one cluster beyond its client configuration (AGENTS.md D36).</summary>
+/// <summary>What a host says about one cluster beyond how it is reached (AGENTS.md D36).</summary>
 public sealed class KafkaClusterBuilder
 {
     private readonly List<string> consumerGroups = [];
@@ -21,8 +19,11 @@ public sealed class KafkaClusterBuilder
     /// <summary>The profile, when one was set; <see langword="null" /> is no profile (the host's limits, unchanged).</summary>
     internal KafkaProfile? ProfileValue { get; private set; }
 
-    /// <summary>The OAuth token refresh hook, when one was set.</summary>
-    internal Action<IClient, string>? TokenRefresh { get; private set; }
+    /// <summary>
+    /// What the driver package keeps for this cluster beyond its connection (the Confluent driver's OAuth token refresh hook): one slot, the driver's own,
+    /// which the engine carries to the cluster's definition untouched and never reads. A driver's call on the builder writes it; the driver reads it back.
+    /// </summary>
+    internal object? DriverState { get; set; }
 
     /// <summary>The consumer groups the host's own consumers use, in the order declared.</summary>
     internal IReadOnlyList<string> ConsumerGroups => consumerGroups;
@@ -67,20 +68,6 @@ public sealed class KafkaClusterBuilder
         }
 
         ProfileValue = profile;
-        return this;
-    }
-
-    /// <summary>
-    /// The hook that gives the engine's own clients an OAuth bearer token when librdkafka asks for one. It is applied to the
-    /// engine's admin client and scan consumers and to nothing else; the host's own builder delegates are never run (D37). A
-    /// handler that throws is caught and reported to librdkafka as a failed refresh.
-    /// </summary>
-    /// <param name="handler">The refresh handler; sets the token with <c>OAuthBearerSetToken</c> on the client it is given.</param>
-    /// <returns>This builder.</returns>
-    public KafkaClusterBuilder OAuthBearerTokenRefresh(Action<IClient, string> handler)
-    {
-        ArgumentNullException.ThrowIfNull(handler);
-        TokenRefresh = handler;
         return this;
     }
 

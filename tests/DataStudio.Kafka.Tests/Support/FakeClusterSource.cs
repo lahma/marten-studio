@@ -1,5 +1,3 @@
-using Confluent.Kafka;
-
 using DataStudio.Kafka.Core.Clusters;
 
 namespace DataStudio.Kafka.Tests.Support;
@@ -21,7 +19,7 @@ internal sealed class FakeClusterSource(KafkaClusterContribution contribution, s
     {
         KafkaClusterBuilder builder = new();
         builder.DisplayName("Wolverine");
-        return new KafkaContributedCluster(key, tenant, new ConsumerConfig { BootstrapServers = "broker:9092" }, new AdminClientConfig { BootstrapServers = "broker:9092" }, builder, topics);
+        return new KafkaContributedCluster(key, tenant, new KafkaNeutralConnection(new KafkaNeutralEndpoint("broker:9092")), builder, topics);
     }
 
     /// <summary>A topic a source found, with the facts the topic overview shows.</summary>

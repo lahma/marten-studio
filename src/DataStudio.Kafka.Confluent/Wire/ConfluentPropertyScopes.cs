@@ -1,4 +1,4 @@
-namespace DataStudio.Kafka.Core.Wire.Confluent;
+namespace DataStudio.Kafka.Confluent.Wire;
 
 /// <summary>
 /// Which configuration keys belong to which role, so that the engine hands each client only keys it understands (decision 2.1).

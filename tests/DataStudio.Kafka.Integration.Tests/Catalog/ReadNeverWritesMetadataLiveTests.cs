@@ -5,7 +5,7 @@ using DataStudio.Kafka.Core.Catalog;
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Logging;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Core.Wire.Confluent;
+using DataStudio.Kafka.Confluent.Wire;
 using DataStudio.Kafka.Core.Windows;
 using DataStudio.Kafka.Integration.Tests.Support;
 using DataStudio.Kafka.Tests.Contract;
@@ -123,7 +123,7 @@ public abstract class ReadNeverWritesMetadataLiveTests(KafkaFixture fixture)
         WireResult<IReadOnlyList<WireGroupOffset>> read = await cluster.Wire.ListGroupOffsetsAsync(asked, [new WirePartition(topic, 0)], Token);
         read.IsOk.Should().BeTrue("a group that does not exist has no committed offsets, which is an answer");
 
-        KafkaAdminPool<ConfluentOffsetsReader> readers = cluster.Engine.Provider.GetRequiredService<KafkaAdminPool<ConfluentOffsetsReader>>();
+        KafkaAdminPool<ConfluentOffsetsReader> readers = ((ConfluentWireFactory)cluster.Engine.Provider.GetRequiredService<IKafkaWireFactory>()).OffsetsPool;
         readers.ClientCount.Should().Be(1, "the read created the cluster's offsets reader");
 
         string readerGroup;

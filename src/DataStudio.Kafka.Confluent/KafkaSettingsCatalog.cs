@@ -1,25 +1,7 @@
-using DataStudio.Kafka.Core.Wire.Confluent;
+using DataStudio.Kafka.Confluent.Wire;
+using DataStudio.Kafka.Core.Clusters;
 
-namespace DataStudio.Kafka.Core.Clusters;
-
-/// <summary>What the settings page may show of one configuration key (D33's idea, for librdkafka's keys).</summary>
-internal enum KafkaSettingExposure
-{
-    /// <summary>The value as the host set it (a URL's user info masked).</summary>
-    Shown,
-
-    /// <summary>Only whether it is set.</summary>
-    Secret,
-
-    /// <summary>A path, shown as given; the file is never opened.</summary>
-    Path,
-
-    /// <summary>A key the catalogue does not know: its value is not shown.</summary>
-    Withheld,
-
-    /// <summary>A key the engine's clients never use.</summary>
-    Removed,
-}
+namespace DataStudio.Kafka.Confluent;
 
 /// <summary>
 /// Classifies every configuration key (decision 3): a catalogue of the keys Confluent.Kafka's <c>ClientConfig</c>, <c>ConsumerConfig</c> and

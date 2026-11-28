@@ -1,3 +1,4 @@
+using DataStudio.Kafka.Confluent;
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Predicates;
@@ -66,7 +67,7 @@ public sealed class Wolverine7LiveTests(Kafka4Fixture broker)
             options.Discovery.DisableConventionalDiscovery();
             options.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
         });
-        builder.Services.AddDataStudio().AddKafka(kafka => kafka.UseWolverineKafka());
+        builder.Services.AddDataStudio().AddKafka(kafka => kafka.UseConfluent().UseWolverineKafka());
 
         await using WebApplication app = builder.Build();
         await app.StartAsync(Token);
@@ -85,9 +86,9 @@ public sealed class Wolverine7LiveTests(Kafka4Fixture broker)
             KafkaClusterRegistry registry = app.Services.GetRequiredService<KafkaClusterRegistry>();
             registry.Notes.Should().BeEmpty();
             KafkaClusterDefinition cluster = registry.Get("wolverine");
-            cluster.ConsumerSettings["bootstrap.servers"].Should().Be(broker.Bootstrap);
-            cluster.ConsumerSettings["security.protocol"].Should().Be("sasl_plaintext");
-            cluster.ConsumerSettings["sasl.mechanism"].Should().Be("PLAIN");
+            ConfluentCluster.ConsumerSettings(cluster)["bootstrap.servers"].Should().Be(broker.Bootstrap);
+            ConfluentCluster.ConsumerSettings(cluster)["security.protocol"].Should().Be("sasl_plaintext");
+            ConfluentCluster.ConsumerSettings(cluster)["sasl.mechanism"].Should().Be("PLAIN");
             cluster.Descriptor(listen).Discovered!.ConsumerGroup.Should().Be(service);
             cluster.Descriptor(send).Discovered!.Role.Should().Be(KafkaTopicRole.Sender);
             cluster.Descriptor(send).Discovered!.Partitioner.Should().BeSameAs(KafkaPartitioner.Murmur2);

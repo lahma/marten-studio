@@ -3,7 +3,7 @@ using DataStudio.Kafka.Core.Logging;
 
 using Microsoft.Extensions.Logging;
 
-namespace DataStudio.Kafka.Core.Wire.Confluent;
+namespace DataStudio.Kafka.Confluent.Wire;
 
 /// <summary>
 /// One client per cluster (the admin client, or the offsets reader: <c>clientKind</c> says which), created by the first call that needs it and disposed when it has been idle for the idle timeout

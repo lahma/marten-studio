@@ -1,4 +1,5 @@
 using DataStudio.Internal;
+using DataStudio.Kafka;
 using DataStudio.Services;
 using DataStudio.Services.Settings;
 
@@ -63,7 +64,7 @@ public class MapDataStudioTests
 
         if (kafka)
         {
-            studio.AddKafka(static options => options.AddCluster("primary", new Confluent.Kafka.ClientConfig { BootstrapServers = Cluster }));
+            studio.AddKafka(static options => options.AddCluster("primary", new global::Confluent.Kafka.ClientConfig { BootstrapServers = Cluster }));
         }
 
         configureServices?.Invoke(builder.Services);
@@ -317,7 +318,7 @@ public class MapDataStudioTests
         ServiceCollection reversed = new();
         reversed.AddLogging();
         reversed.AddSingleton<IStudioModule, OtherModule>();
-        reversed.AddDataStudio().AddKafka(static options => options.AddCluster("primary", new Confluent.Kafka.ClientConfig { BootstrapServers = Cluster }));
+        reversed.AddDataStudio().AddKafka(static options => options.AddCluster("primary", new global::Confluent.Kafka.ClientConfig { BootstrapServers = Cluster }));
         using ServiceProvider otherFirst = reversed.BuildServiceProvider();
 
         kafkaFirst.Services.GetRequiredService<StudioShellDescriptor>().Modules.Select(static x => x.Key).Should().Equal("kafka", "other");

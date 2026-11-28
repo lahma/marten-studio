@@ -4,7 +4,7 @@ Which packages to take and what they bring, registering and mounting, every opti
 
 ## Packages and modules
 
-Data Studio is seven packages, released together at one version.
+Data Studio is eight packages, released together at one version.
 
 | Package | What it is | Register | Pages |
 |---|---|---|---|
@@ -13,7 +13,8 @@ Data Studio is seven packages, released together at one version.
 | `DataStudio.Postgres` | The Postgres module, for any application that registers an `NpgsqlDataSource` and has no Marten | `.AddPostgres()` | `/studio/postgres/…` |
 | `DataStudio.Postgres.Diagnostics` | The findings in your own code, with no UI and no ASP.NET Core: a worker, a job host, a shared library | `services.AddPostgresDiagnostics()` | none |
 | `DataStudio.Kafka` | The Kafka module, over the application's own Kafka credentials; needs no database module | `.AddKafka()` | `/studio/kafka/…` |
-| `DataStudio.Kafka.Core` | The Kafka engine, with no ASP.NET Core; brought by `DataStudio.Kafka` | none: take `DataStudio.Kafka` | none |
+| `DataStudio.Kafka.Core` | The Kafka engine, with no ASP.NET Core and no Kafka client; brought by `DataStudio.Kafka` | none: take `DataStudio.Kafka` | none |
+| `DataStudio.Kafka.Confluent` | The Kafka engine's Confluent.Kafka driver: the client the Kafka module reads with. A Kafka host takes it beside `DataStudio.Kafka` | `kafka.AddCluster(...)` or `kafka.UseConfluent()` | none |
 | `DataStudio.Kafka.Wolverine` | Lists a Wolverine application's Kafka clusters and topics in the Kafka module | `kafka.UseWolverineKafka()` | none |
 
 **Which to choose.** If the application uses Marten, take `DataStudio.Marten`: it brings `DataStudio.Postgres` with it, at
@@ -83,8 +84,9 @@ exactly its own version. That brings `DataStudio.Postgres.Diagnostics`, the engi
 Marten 10 brings Npgsql 11.0.0), and `DataStudio`, the shell, and with it `Microsoft.AspNetCore.App.Internal.Assets`
 (floor `10.0.12`, three `.js` files and an MSBuild target, no runtime assembly). Everything else (Blazor, SignalR,
 authorization, endpoint routing) comes from the shared framework, so no package pins an ASP.NET Core patch onto your
-application. `DataStudio.Kafka` brings `DataStudio` and `DataStudio.Kafka.Core` (over `Confluent.Kafka`, floor `2.14.0`) and
-nothing that touches a database. Your application's Npgsql stays the one Marten brings, which is never below the Postgres
+application. `DataStudio.Kafka` brings `DataStudio` and `DataStudio.Kafka.Core` (which has no Kafka client) and
+nothing that touches a database; `DataStudio.Kafka.Confluent` brings `DataStudio.Kafka.Core` at exactly its own version and `Confluent.Kafka` (floor `2.14.0`), and is what a
+Kafka host adds for a client. Your application's Npgsql stays the one Marten brings, which is never below the Postgres
 module's floor; the Marten module is tested at Marten 10.0.0-rc.3, the floor, on the Npgsql 11.0.0 it brings.
 
 **PostgreSQL 15 to 19** are tested (19 on its release candidate until it is generally available, planned 2026-11-19). 14

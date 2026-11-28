@@ -4,10 +4,11 @@ using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Logging;
+using DataStudio.Kafka.Core.Wire;
 
 using Microsoft.Extensions.Logging;
 
-namespace DataStudio.Kafka.Core.Wire.Confluent;
+namespace DataStudio.Kafka.Confluent.Wire;
 
 /// <summary>
 /// What the engine's own log and error handlers do (decisions 2.4 and 3.4): librdkafka's lines go to 9656 at Debug and never to the

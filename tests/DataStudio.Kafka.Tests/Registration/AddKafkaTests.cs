@@ -33,7 +33,7 @@ public class AddKafkaTests
         using ServiceProvider provider = Build(static services =>
         {
             services.AddHttpContextAccessor();
-            services.AddDataStudio().AddKafka(static options => options.AddCluster("primary", new Confluent.Kafka.ClientConfig { BootstrapServers = "127.0.0.1:1" }));
+            services.AddDataStudio().AddKafka(static options => options.AddCluster("primary", new global::Confluent.Kafka.ClientConfig { BootstrapServers = "127.0.0.1:1" }));
         });
         using IServiceScope scope = provider.CreateScope();
 

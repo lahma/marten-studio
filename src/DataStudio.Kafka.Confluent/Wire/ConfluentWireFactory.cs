@@ -2,19 +2,47 @@ using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Logging;
+using DataStudio.Kafka.Core.Wire;
 
-namespace DataStudio.Kafka.Core.Wire.Confluent;
+namespace DataStudio.Kafka.Confluent.Wire;
 
-/// <summary>The production factory: one <see cref="ConfluentWire" /> per cluster, over the shared admin and offsets-reader pools.</summary>
+/// <summary>
+/// The production factory: one <see cref="ConfluentWire" /> per cluster, over the admin and offsets-reader pools it owns. It is made by the driver, so the
+/// container that holds it disposes it, and with it the pools (D36).
+/// </summary>
 internal sealed class ConfluentWireFactory(
     KafkaAdminPool<IAdminClient> pool,
     KafkaAdminPool<ConfluentOffsetsReader> offsetsPool,
     KafkaEngineSnapshot settings,
+    string groupIdPrefix,
     ConfluentClientEvents events,
-    KafkaEngineLoggers loggers) : IKafkaWireFactory
+    KafkaEngineLoggers loggers) : IKafkaWireFactory, IDisposable, IAsyncDisposable
 {
+    /// <summary>The admin client pool: one client per cluster, disposed when idle.</summary>
+    public KafkaAdminPool<IAdminClient> AdminPool => pool;
+
+    /// <summary>The offsets-reader pool of the group-offsets read (librdkafka #5040).</summary>
+    public KafkaAdminPool<ConfluentOffsetsReader> OffsetsPool => offsetsPool;
+
+    /// <summary>The handlers of the engine's own clients.</summary>
+    public ConfluentClientEvents Events => events;
+
     /// <inheritdoc />
-    public IKafkaWire Create(KafkaClusterDefinition cluster) => new ConfluentWire(cluster, pool, offsetsPool, settings, events, loggers);
+    public IKafkaWire Create(KafkaClusterDefinition cluster) => new ConfluentWire(cluster, pool, offsetsPool, settings, groupIdPrefix, events, loggers);
+
+    /// <summary>Disposes the pools, the offsets reader's first (the order they were made in, reversed).</summary>
+    public void Dispose()
+    {
+        offsetsPool.Dispose();
+        pool.Dispose();
+    }
+
+    /// <summary>Disposes the pools, waiting for the clients a call still holds.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        await offsetsPool.DisposeAsync().ConfigureAwait(false);
+        await pool.DisposeAsync().ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Builds the admin client of a cluster: the host's configuration with the engine's overrides, the engine's own log and error
@@ -31,7 +59,7 @@ internal sealed class ConfluentWireFactory(
             .SetLogHandler((_, message) => events.OnLog(key, "admin", message))
             .SetErrorHandler((_, error) => events.OnError(key, "admin", error));
 
-        if (cluster.TokenRefresh is { } refresh)
+        if (ConfluentCluster.TokenRefresh(cluster) is { } refresh)
         {
             builder.SetOAuthBearerTokenRefreshHandler((client, text) => RefreshToken(refresh, client, text, key, "admin", events));
         }

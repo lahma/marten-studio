@@ -1,8 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
-
-using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Clusters;
 
@@ -218,7 +217,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
             return;
         }
 
-        if (!TryConfigs(transport, label, notes, out ConsumerConfig? consumer, out AdminClientConfig? admin))
+        if (!TryConnection(transport, label, notes, out KafkaNeutralConnection? connection))
         {
             return;
         }
@@ -234,7 +233,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
                 "Only the first " + MaxConsumerGroups + " consumer groups of " + label + ", by name, are shown with lag."));
         }
 
-        clusters.Add(Build(key, tenantId: null, broker, consumer, admin, read, notes));
+        clusters.Add(Build(key, tenantId: null, broker, connection, read, notes));
 
         if (!listTenants)
         {
@@ -246,13 +245,13 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
         foreach (WolverineProbedTenant tenant in tenants.Tenants)
         {
-            if (!TryConfigs(tenant.Transport, "the tenant '" + tenant.TenantId + "' of " + label, notes, out ConsumerConfig? tenantConsumer, out AdminClientConfig? tenantAdmin))
+            if (!TryConnection(tenant.Transport, "the tenant '" + tenant.TenantId + "' of " + label, notes, out KafkaNeutralConnection? tenantConnection))
             {
                 continue;
             }
 
             // A tenant shares its parent's topology: the topics and groups found on the parent are the tenant's too (KafkaTenant.Compile).
-            clusters.Add(Build(key, tenant.TenantId, broker, tenantConsumer, tenantAdmin, read, notes));
+            clusters.Add(Build(key, tenant.TenantId, broker, tenantConnection, read, notes));
         }
     }
 
@@ -260,8 +259,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
         string key,
         string? tenantId,
         string? broker,
-        ConsumerConfig consumer,
-        AdminClientConfig admin,
+        KafkaNeutralConnection connection,
         WolverineTopicRead read,
         List<KafkaSourceNote> notes)
     {
@@ -285,19 +283,19 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
             }
         }
 
-        return new KafkaContributedCluster(key, tenantId, consumer, admin, builder, read.Topics, CanBeLeftOut: broker is not null);
+        return new KafkaContributedCluster(key, tenantId, connection, builder, read.Topics, CanBeLeftOut: broker is not null);
     }
 
     /// <summary>
-    /// The Confluent configuration the engine takes, built from the transport's own options as copies - nothing handed over can write to Wolverine's objects - from the
+    /// The neutral connection the engine takes (D36), built from the transport's own options as copies - nothing handed over can write to Wolverine's objects - from the
     /// plain getters of Wolverine 7's <c>KafkaConsumerOptions</c> and <c>KafkaAdminClientOptions</c> (never <c>GetEffectiveConsumerConfig</c>, which writes). A transport that set bootstrap
     /// servers on only one of the two is read with the other's whole connection (its servers, TLS and SASL), because the other was never configured.
     /// A SASL mechanism the options cannot carry (GSSAPI, OAuth bearer, AWS MSK IAM: Wolverine configures those in builder callbacks, which are never run) leaves the cluster unlisted, with a note.
+    /// What a driver makes of the connection is the driver's (the Confluent driver: <c>security.protocol</c> from TLS and SASL, <c>sasl.mechanism</c>, <c>sasl.username</c> and <c>sasl.password</c>).
     /// </summary>
-    private static bool TryConfigs(KafkaTransport transport, string label, List<KafkaSourceNote> notes, out ConsumerConfig consumer, out AdminClientConfig admin)
+    private static bool TryConnection(KafkaTransport transport, string label, List<KafkaSourceNote> notes, [NotNullWhen(true)] out KafkaNeutralConnection? connection)
     {
-        consumer = new ConsumerConfig();
-        admin = new AdminClientConfig();
+        connection = null;
 
         KafkaClientOptions consumerOptions = transport.ConsumerConfig;
         KafkaClientOptions adminOptions = transport.AdminClientConfig;
@@ -320,29 +318,35 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
             adminOptions = consumerOptions;
         }
 
-        return TryConnection(consumerOptions, consumer, label, notes) && TryConnection(adminOptions, admin, label, notes);
+        if (!TryEndpoint(consumerOptions, label, notes, out KafkaNeutralEndpoint? consumer) || !TryEndpoint(adminOptions, label, notes, out KafkaNeutralEndpoint? admin))
+        {
+            return false;
+        }
+
+        connection = new KafkaNeutralConnection(consumer, admin);
+        return true;
     }
 
     /// <summary>
-    /// One client's connection: <c>bootstrap.servers</c> and <c>client.id</c>, and <c>security.protocol</c> from TLS and SASL - <c>SASL_SSL</c> for both, <c>SSL</c> for TLS alone,
-    /// <c>SASL_PLAINTEXT</c> for SASL alone, <c>PLAINTEXT</c> for neither - with <c>sasl.mechanism</c>, <c>sasl.username</c> and <c>sasl.password</c> for PLAIN, SCRAM-SHA-256 and SCRAM-SHA-512.
+    /// One client's connection: its servers and client id, TLS, and the SASL mechanism with its user name and password for PLAIN, SCRAM-SHA-256 and SCRAM-SHA-512.
     /// </summary>
-    private static bool TryConnection(KafkaClientOptions options, ClientConfig target, string label, List<KafkaSourceNote> notes)
+    private static bool TryEndpoint(KafkaClientOptions options, string label, List<KafkaSourceNote> notes, [NotNullWhen(true)] out KafkaNeutralEndpoint? endpoint)
     {
-        Confluent.Kafka.SaslMechanism? mechanism = null;
+        endpoint = null;
+        KafkaSaslMechanism mechanism = KafkaSaslMechanism.None;
 
         // None is no SASL, exactly as Wolverine's own applySecurity reads it (is null or None).
         if (options.SaslMechanism is { } sasl && sasl != Dekaf.Security.Sasl.SaslMechanism.None)
         {
-            mechanism = sasl switch
+            KafkaSaslMechanism? mapped = sasl switch
             {
-                Dekaf.Security.Sasl.SaslMechanism.Plain => Confluent.Kafka.SaslMechanism.Plain,
-                Dekaf.Security.Sasl.SaslMechanism.ScramSha256 => Confluent.Kafka.SaslMechanism.ScramSha256,
-                Dekaf.Security.Sasl.SaslMechanism.ScramSha512 => Confluent.Kafka.SaslMechanism.ScramSha512,
+                Dekaf.Security.Sasl.SaslMechanism.Plain => KafkaSaslMechanism.Plain,
+                Dekaf.Security.Sasl.SaslMechanism.ScramSha256 => KafkaSaslMechanism.ScramSha256,
+                Dekaf.Security.Sasl.SaslMechanism.ScramSha512 => KafkaSaslMechanism.ScramSha512,
                 _ => null,
             };
 
-            if (mechanism is null)
+            if (mapped is null)
             {
                 string name = sasl.ToString();
                 notes.Add(new KafkaSourceNote(
@@ -351,32 +355,17 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
                     "Wolverine's " + label + " authenticates with " + name + ", which Wolverine configures in its builder callbacks that Data Studio cannot read, so it was not listed."));
                 return false;
             }
+
+            mechanism = mapped.Value;
         }
 
-        bool tls = options.UseTls == true;
-
-        target.BootstrapServers = options.BootstrapServers;
-
-        if (!string.IsNullOrWhiteSpace(options.ClientId))
-        {
-            target.ClientId = options.ClientId;
-        }
-
-        target.SecurityProtocol = (tls, mechanism is not null) switch
-        {
-            (true, true) => SecurityProtocol.SaslSsl,
-            (true, false) => SecurityProtocol.Ssl,
-            (false, true) => SecurityProtocol.SaslPlaintext,
-            _ => SecurityProtocol.Plaintext,
-        };
-
-        if (mechanism is { } chosen)
-        {
-            target.SaslMechanism = chosen;
-            target.SaslUsername = options.SaslUsername;
-            target.SaslPassword = options.SaslPassword;
-        }
-
+        endpoint = new KafkaNeutralEndpoint(
+            options.BootstrapServers,
+            string.IsNullOrWhiteSpace(options.ClientId) ? null : options.ClientId,
+            options.UseTls == true,
+            mechanism,
+            mechanism == KafkaSaslMechanism.None ? null : options.SaslUsername,
+            mechanism == KafkaSaslMechanism.None ? null : options.SaslPassword);
         return true;
     }
 

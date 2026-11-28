@@ -3,10 +3,12 @@ using System.Reflection.Emit;
 
 using Confluent.Kafka;
 
+using DataStudio.Kafka.Confluent;
+
 namespace DataStudio.Kafka.Tests.Wire;
 
 /// <summary>
-/// AGENTS.md hard rule 17 at the IL, the Kafka analogue of <c>StorageEnsuringCallTests</c>: DataStudio.Kafka.Core never calls an API that creates,
+/// AGENTS.md hard rule 17 at the IL, the Kafka analogue of <c>StorageEnsuringCallTests</c>: DataStudio.Kafka.Confluent (the engine's client, and so the only assembly that could) never calls an API that creates,
 /// alters, deletes, commits, subscribes, stores an offset, seeks, produces, lists every group, sends a single-topic metadata request, or
 /// assigns without explicit offsets (decision 2.4). The compiled methods are read (<c>GetMethodBody()</c>, then
 /// <c>Module.ResolveMethod</c> on each <c>call</c>, <c>callvirt</c>, <c>newobj</c>, <c>ldftn</c> and <c>ldvirtftn</c> token, and
@@ -47,7 +49,7 @@ public class ForbiddenConfluentCallsTests
     [Fact]
     public void Kafka_Core_calls_no_forbidden_confluent_api()
     {
-        Assembly core = typeof(KafkaEngineOptions).Assembly;
+        Assembly core = typeof(ConfluentDriver).Assembly;
         List<string> found = [.. Offenders(core.GetTypes())];
 
         found.Should().BeEmpty("hard rule 17: a read never writes. Found: " + string.Join("; ", found));
@@ -58,7 +60,7 @@ public class ForbiddenConfluentCallsTests
     {
         List<string> unresolved = [];
 
-        _ = CalledMethodsOf(typeof(KafkaEngineOptions).Assembly.GetTypes(), unresolved).ToList();
+        _ = CalledMethodsOf(typeof(ConfluentDriver).Assembly.GetTypes(), unresolved).ToList();
 
         unresolved.Should().BeEmpty("a token the scan could not resolve is a call it did not see");
     }
@@ -66,7 +68,7 @@ public class ForbiddenConfluentCallsTests
     [Fact]
     public void Kafka_Core_calls_no_reflection_entry_point()
     {
-        List<string> found = [.. ReflectionOffenders(typeof(KafkaEngineOptions).Assembly.GetTypes())];
+        List<string> found = [.. ReflectionOffenders(typeof(ConfluentDriver).Assembly.GetTypes())];
 
         found.Should().BeEmpty("a forbidden Confluent method could be reached through reflection, which the scan above cannot see. Found: " + string.Join("; ", found));
     }
@@ -90,7 +92,7 @@ public class ForbiddenConfluentCallsTests
     public void The_scan_reads_the_methods_it_is_meant_to_read()
     {
         // Anti-vacuity: the scan sees at least the Confluent calls the engine really makes.
-        List<string> calls = [.. CalledConfluentMethods(typeof(KafkaEngineOptions).Assembly.GetTypes()).Select(Format)];
+        List<string> calls = [.. CalledConfluentMethods(typeof(ConfluentDriver).Assembly.GetTypes()).Select(Format)];
 
         calls.Should().Contain(static x => x.Contains("IConsumer", StringComparison.Ordinal) && x.Contains("IncrementalAssign", StringComparison.Ordinal));
         calls.Should().Contain(static x => x.Contains("ListOffsetsAsync", StringComparison.Ordinal));

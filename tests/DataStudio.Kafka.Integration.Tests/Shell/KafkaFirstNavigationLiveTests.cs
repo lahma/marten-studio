@@ -9,7 +9,6 @@ using DotNet.Testcontainers.Containers;
 
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Core.Wire.Confluent;
 using DataStudio.Kafka.Integration.Tests.Support;
 
 using Marten;
@@ -76,7 +75,7 @@ public abstract class KafkaFirstNavigationLiveTests(KafkaFixture kafka)
     ];
 
     /// <summary>Counts the wires the engine creates, which is the engine's first contact with a cluster.</summary>
-    private sealed class CountingWireFactory(IKafkaWireFactory inner) : IKafkaWireFactory
+    private sealed class CountingWireFactory(IKafkaWireFactory inner) : IKafkaWireFactory, IAsyncDisposable
     {
         private int created;
 
@@ -87,6 +86,8 @@ public abstract class KafkaFirstNavigationLiveTests(KafkaFixture kafka)
             Interlocked.Increment(ref created);
             return inner.Create(cluster);
         }
+
+        public ValueTask DisposeAsync() => inner is IAsyncDisposable disposable ? disposable.DisposeAsync() : ValueTask.CompletedTask;
     }
 
     [KafkaFact]
@@ -153,7 +154,7 @@ public abstract class KafkaFirstNavigationLiveTests(KafkaFixture kafka)
         builder.Logging.ClearProviders();
         addHostStudio(builder, postgres);
         builder.Services.AddSingleton<IKafkaWireFactory>(provider =>
-            counting = new CountingWireFactory(ActivatorUtilities.CreateInstance<ConfluentWireFactory>(provider)));
+            counting = new CountingWireFactory(provider.GetRequiredService<KafkaEngineOptions>().Driver!.CreateWireFactory(provider)));
         builder.Services.AddDataStudio().AddKafka(options =>
         {
             options.AddCluster("live", kafka.Client("admin"), static cluster => cluster.DisplayName("Live"));

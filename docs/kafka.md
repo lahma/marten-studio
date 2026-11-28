@@ -3,7 +3,7 @@
 The Kafka module (the `DataStudio.Kafka` package) is the Kafka section of Data Studio, beside the Marten or Postgres pages
 or alone. It shows the clusters and topics your application's own Kafka credentials can describe, and, behind a capability
 that is off by default, searches their records. It runs inside your application, with your configuration and your
-policies, and it never writes to Kafka. Its three packages (`DataStudio.Kafka`, `DataStudio.Kafka.Core` and
+policies, and it never writes to Kafka. Its four packages (`DataStudio.Kafka`, `DataStudio.Kafka.Core`, `DataStudio.Kafka.Confluent` and
 `DataStudio.Kafka.Wolverine`) are versioned with the rest of Data Studio.
 
 Apache Kafka is a trademark of the Apache Software Foundation. Data Studio is not affiliated with or endorsed by the Apache
@@ -13,6 +13,7 @@ Software Foundation.
 
 ```shell
 dotnet add package DataStudio.Kafka
+dotnet add package DataStudio.Kafka.Confluent
 ```
 
 ```csharp
@@ -43,6 +44,11 @@ beside the other modules (the modules appear in the order the calls were written
 module, no diagnostics engine and no Npgsql, and its output folder holds none of them. The pages are under
 `/studio/kafka` (the mount, `/studio` unless the host chose another, and the module's segment): the topics, a topic,
 Search, a record, Related records, the Live tail and Settings.
+
+The Kafka module reads Kafka through a driver package, and 3.0 has one: **`DataStudio.Kafka.Confluent`**, over Confluent.Kafka. Add it beside `DataStudio.Kafka` (`dotnet add package
+DataStudio.Kafka.Confluent`); `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()` are its calls, in the same namespace (`DataStudio.Kafka`), and a host chooses one driver. A host that reads its
+clusters another way (`UseWolverineKafka()`) calls `kafka.UseConfluent()` once; `kafka.UseConfluent(o => o.GroupIdPrefix = "my-studio-")` is also where the scan consumers' group id prefix is set. With a cluster and
+no driver the host fails at startup, saying "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent)."
 
 `AddCluster` copies your `ClientConfig` (a `ConsumerConfig` or an `AdminClientConfig` will do) when the options are
 first resolved; the Kafka module never writes to your instance. A topic you do not declare is still listed and searchable,
@@ -322,10 +328,10 @@ dotnet add package DataStudio.Kafka.Wolverine
 ```
 
 ```csharp
-builder.Services.AddDataStudio().AddKafka(k => k.UseWolverineKafka());
+builder.Services.AddDataStudio().AddKafka(k => k.UseConfluent().UseWolverineKafka());
 ```
 
-It reads `WolverineOptions` once, when the Kafka module first needs its clusters, and starts, connects and writes nothing. Each
+`UseConfluent()` (package `DataStudio.Kafka.Confluent`) chooses the client the module reads Kafka with; the adapter chooses none, and Wolverine 7's own client is Dekaf. It reads `WolverineOptions` once, when the Kafka module first needs its clusters, and starts, connects and writes nothing. Each
 Kafka transport becomes a cluster (`wolverine`, or `wolverine-{broker}` for a named broker), and each broker-per-tenant
 registration becomes a cluster of its own, `wolverine/{tenant}`, which your policies see as `Cluster = "wolverine"`
 with `TenantId` set. Listener and sender endpoints become topics with their direction, message types, serializer and

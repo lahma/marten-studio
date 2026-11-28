@@ -4,8 +4,9 @@ using System.Text;
 using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Wire;
 
-namespace DataStudio.Kafka.Core.Wire.Confluent;
+namespace DataStudio.Kafka.Confluent.Wire;
 
 /// <summary>
 /// The overrides every client the engine builds gets (AGENTS.md D37): the host's configuration, cloned, with these values written
@@ -92,7 +93,7 @@ internal static class ConfluentClientSettings
         KafkaScanLimits limits,
         string groupIdPrefix,
         Action<string>? overridden = null) =>
-        new(Compose(cluster.ConsumerSettings, ConsumerEngineSettings(cluster, scanId, isolation, limits, groupIdPrefix), ConsumerRemoved, overridden));
+        new(Compose(ConfluentCluster.ConsumerSettings(cluster), ConsumerEngineSettings(cluster, scanId, isolation, limits, groupIdPrefix), ConsumerRemoved, overridden));
 
     /// <summary>The values the engine writes last into a scan consumer's configuration, in the order it writes them.</summary>
     /// <param name="cluster">The cluster.</param>
@@ -107,7 +108,7 @@ internal static class ConfluentClientSettings
         KafkaScanLimits limits,
         string groupIdPrefix)
     {
-        IReadOnlyDictionary<string, string> host = cluster.ConsumerSettings;
+        IReadOnlyDictionary<string, string> host = ConfluentCluster.ConsumerSettings(cluster);
 
         // The ceiling on one fetch: librdkafka needs receive.message.max.bytes >= fetch.max.bytes + 512.
         int receiveMax = IntOf(host, "receive.message.max.bytes", ReceiveMessageMaxBytesDefault);
@@ -145,7 +146,7 @@ internal static class ConfluentClientSettings
     /// <param name="cluster">The cluster.</param>
     /// <param name="overridden">Told the name of each host key that was replaced or dropped.</param>
     public static AdminClientConfig BuildAdminConfig(KafkaClusterDefinition cluster, Action<string>? overridden = null) =>
-        new(Compose(cluster.AdminSettings, AdminEngineSettings(cluster), AdminRemoved, overridden));
+        new(Compose(ConfluentCluster.AdminSettings(cluster), AdminEngineSettings(cluster), AdminRemoved, overridden));
 
     /// <summary>The values the engine writes last into the admin client's configuration.</summary>
     /// <param name="cluster">The cluster.</param>
@@ -153,7 +154,7 @@ internal static class ConfluentClientSettings
     [
         // A default admin client creates a topic on a single-topic metadata request when the principal may (SPIKE S1.6).
         new("allow.auto.create.topics", "false"),
-        new("client.id", ClientId(cluster.AdminSettings)),
+        new("client.id", ClientId(ConfluentCluster.AdminSettings(cluster))),
         new("statistics.interval.ms", "0"),
         new("enable.metrics.push", "false"),
     ];

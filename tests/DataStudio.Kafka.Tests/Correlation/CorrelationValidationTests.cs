@@ -207,7 +207,7 @@ public class CorrelationValidationTests
     public void A_cluster_topic_is_validated_too()
     {
         KafkaEngineOptions options = new();
-        options.AddCluster("prod", new Confluent.Kafka.ClientConfig { BootstrapServers = "broker:9092" }, c => c.Topic("orders", t => t.Correlation(x => x.Header("bad name"))));
+        options.AddCluster("prod", new global::Confluent.Kafka.ClientConfig { BootstrapServers = "broker:9092" }, c => c.Topic("orders", t => t.Correlation(x => x.Header("bad name"))));
 
         KafkaEngineOptionsValidation.Validate(options).Should().ContainSingle().Which.Should().Contain("correlation header 'bad name'");
     }

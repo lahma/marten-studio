@@ -3,8 +3,9 @@ using Confluent.Kafka.Admin;
 
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Logging;
+using DataStudio.Kafka.Core.Wire;
 
-namespace DataStudio.Kafka.Core.Wire.Confluent;
+namespace DataStudio.Kafka.Confluent.Wire;
 
 /// <summary>
 /// <see cref="IKafkaWire" /> over Confluent.Kafka (decisions 3 and 4.1): the admin calls run on the cluster's pooled admin client, a
@@ -15,6 +16,7 @@ internal sealed class ConfluentWire(
     KafkaAdminPool<IAdminClient> pool,
     KafkaAdminPool<ConfluentOffsetsReader> offsetsPool,
     KafkaEngineSnapshot options,
+    string groupIdPrefix,
     ConfluentClientEvents events,
     KafkaEngineLoggers loggers) : IKafkaWire
 {
@@ -302,7 +304,7 @@ internal sealed class ConfluentWire(
 
     /// <inheritdoc />
     public IWireScanReader OpenReader(WireReaderOptions readerOptions) =>
-        new ConfluentScanReader(cluster, options, readerOptions, events);
+        new ConfluentScanReader(cluster, groupIdPrefix, readerOptions, events);
 
     private static WireTopicDescription Describe(TopicDescription description) => new(
         description.Name,

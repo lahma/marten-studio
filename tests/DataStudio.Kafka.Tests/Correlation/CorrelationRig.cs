@@ -68,7 +68,7 @@ internal static class CorrelationRig
     public static IReadOnlyList<string> Validate(Action<KafkaTopicBuilder> topic)
     {
         KafkaEngineOptions options = new();
-        options.AddCluster("prod", new Confluent.Kafka.ClientConfig { BootstrapServers = "broker:9092" });
+        options.AddCluster("prod", new global::Confluent.Kafka.ClientConfig { BootstrapServers = "broker:9092" });
         options.Topic("orders.v1", topic);
         return KafkaEngineOptionsValidation.Validate(options);
     }

@@ -3,7 +3,8 @@ using Confluent.Kafka;
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Logging;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Core.Wire.Confluent;
+using DataStudio.Kafka.Confluent;
+using DataStudio.Kafka.Confluent.Wire;
 using DataStudio.Kafka.Tests.Contract;
 using DataStudio.Kafka.Tests.Support;
 using DataStudio.Kafka.Tests.Support.FakeKafka;
@@ -88,12 +89,12 @@ public class ClusterRegistrationTests
     {
         KafkaEngineOptions options = new()
         {
-            GroupIdPrefix = "no spaces allowed",
             RequestTimeout = TimeSpan.FromMilliseconds(10),
             AdminIdleTimeout = TimeSpan.FromDays(1),
         };
         options.Limits.MaxMatches = 0;
         options.Limits.BytesPerSecond = 1;
+        options.UseConfluent(static x => x.GroupIdPrefix = "no spaces allowed");
         options.AddCluster("prod", Config());
 
         IReadOnlyList<string> problems = KafkaEngineOptionsValidation.Validate(options);
@@ -219,9 +220,9 @@ public class ClusterRegistrationTests
 
         KafkaClusterDefinition definition = new KafkaClusterRegistry(options).Get("prod");
 
-        definition.ConsumerSettings["bootstrap.servers"].Should().Be("c:9092");
-        definition.AdminSettings["bootstrap.servers"].Should().Be("a:9092");
-        definition.AdminSettings.Should().NotContainKey("group.id");
+        ConfluentCluster.ConsumerSettings(definition)["bootstrap.servers"].Should().Be("c:9092");
+        ConfluentCluster.AdminSettings(definition)["bootstrap.servers"].Should().Be("a:9092");
+        ConfluentCluster.AdminSettings(definition).Should().NotContainKey("group.id");
     }
 
     [Fact]
@@ -272,7 +273,6 @@ public class ClusterRegistrationTests
         provider.GetRequiredService<KafkaClusterRegistry>();
         provider.GetRequiredService<Core.Catalog.IKafkaCatalog>();
         provider.GetRequiredService<Core.Windows.WindowResolver>();
-        provider.GetRequiredService<KafkaAdminPool<IAdminClient>>().ClientCount.Should().Be(0, "no admin client exists until a read needs one");
 
         cluster.Calls.Should().BeEmpty("nothing was asked of a cluster by registering and resolving");
         logs.Entries.Should().BeEmpty();
@@ -359,7 +359,7 @@ public class ClusterRegistrationTests
             {
                 using ConfluentScanReader reader = new(
                     definition,
-                    KafkaEngineSnapshot.Take(options),
+                    "data-studio-",
                     new WireReaderOptions(Guid.NewGuid(), WireIsolation.ReadCommitted, new KafkaScanLimits()),
                     events);
                 reader.Assign([new WirePartitionOffset("orders", 0, 0)]);

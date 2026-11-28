@@ -14,10 +14,10 @@ namespace DataStudio.Kafka.Wolverine.Tests.Conventions;
 public class KafkaWolverineFenceTests
 {
     /// <summary>What the adapter may never reference, as the third-party families' name prefixes.</summary>
-    private static readonly string[] ForbiddenFamilies = ["Marten", "Weasel", "Npgsql"];
+    private static readonly string[] ForbiddenFamilies = ["Marten", "Weasel", "Npgsql", "Confluent"];
 
     /// <summary>The studio projects it may never reference, exactly or below (REVIEW-V2-R finding 1): the database module and the engine under it, the Marten module and the samples.</summary>
-    private static readonly string[] ForbiddenDotted = ["DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Sample"];
+    private static readonly string[] ForbiddenDotted = ["DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Sample", "DataStudio.Kafka.Confluent"];
 
     /// <summary>The projects it may never reference, exactly: the shell, and the Kafka module that sits above the engine (its own engine, <c>DataStudio.Kafka.Core</c>, is below it).</summary>
     private static readonly string[] ForbiddenExact = ["DataStudio", "DataStudio.Kafka"];
@@ -37,6 +37,8 @@ public class KafkaWolverineFenceTests
     [InlineData("DataStudio.Sample.Kafka", true)]
     [InlineData("Npgsql", true)]
     [InlineData("Weasel.Postgresql", true)]
+    [InlineData("Confluent.Kafka", true)]
+    [InlineData("DataStudio.Kafka.Confluent", true)]
     [InlineData("DataStudio.Kafka.Core", false)]
     [InlineData("DataStudio.Kafka.Wolverine", false)]
     [InlineData("WolverineFx.Kafka", false)]
@@ -69,7 +71,7 @@ public class KafkaWolverineFenceTests
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(assets));
         string[] libraries = [.. document.RootElement.GetProperty("libraries").EnumerateObject().Select(static x => x.Name.Split('/')[0])];
 
-        libraries.Should().Contain("WolverineFx.Kafka").And.Contain("DataStudio.Kafka.Core").And.Contain("Confluent.Kafka", "the restore graph read is the real one");
+        libraries.Should().Contain("WolverineFx.Kafka").And.Contain("DataStudio.Kafka.Core").And.NotContain("Confluent.Kafka", "the adapter names no Kafka client: Wolverine 7 brings Dekaf and the Confluent driver is another package");
         libraries.Where(IsForbidden).Should().BeEmpty(
             "WolverineFx brings JasperFx and the Schema Registry serdes, and none of the Marten family, a studio or Npgsql");
     }

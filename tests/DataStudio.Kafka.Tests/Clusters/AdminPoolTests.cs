@@ -2,9 +2,8 @@ using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Core.Wire.Confluent;
+using DataStudio.Kafka.Confluent.Wire;
 using DataStudio.Kafka.Tests.Contract;
-using DataStudio.Kafka.Tests.Support.FakeKafka;
 
 using DataStudio.Marten.Tests.Support;
 
@@ -132,8 +131,9 @@ public class AdminPoolTests
     [Fact]
     public void The_registered_pool_is_disposed_by_a_synchronous_service_provider_dispose()
     {
-        EngineHarness harness = EngineHarness.ForWire(new FakeKafkaWire(new FakeKafkaCluster(TimeProvider.System), EngineHarness.ClusterKey));
-        _ = harness.Provider.GetRequiredService<KafkaAdminPool<IAdminClient>>();
+        // The real driver's factory, which owns the pools: the container disposes it, and it has a synchronous Dispose beside the asynchronous one.
+        EngineHarness harness = EngineHarness.ForClient(new ClientConfig { BootstrapServers = "127.0.0.1:1" });
+        _ = harness.Provider.GetRequiredService<IKafkaWireFactory>().Should().BeOfType<ConfluentWireFactory>().Which.AdminPool;
 
         Action dispose = harness.Provider.Dispose;
 

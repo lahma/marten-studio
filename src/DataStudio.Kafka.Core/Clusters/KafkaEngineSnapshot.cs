@@ -2,7 +2,7 @@ namespace DataStudio.Kafka.Core.Clusters;
 
 /// <summary>
 /// The engine options' values as they were when the registry validated them (decision 2.5, REVIEW-ENG-A 8). The options are mutable, so
-/// the engine reads <see cref="RequestTimeout" />, <see cref="GroupIdPrefix" />, <see cref="AdminIdleTimeout" /> and the limits from here
+/// the engine reads <see cref="RequestTimeout" />, <see cref="AdminIdleTimeout" /> and the limits from here
 /// and never from the options: a write after validation reaches nothing, so no bound can be skipped by it.
 /// </summary>
 /// <remarks>
@@ -17,7 +17,6 @@ internal sealed class KafkaEngineSnapshot
 
     private KafkaEngineSnapshot(KafkaEngineOptions options)
     {
-        GroupIdPrefix = options.GroupIdPrefix;
         RequestTimeout = options.RequestTimeout;
         AdminIdleTimeout = options.AdminIdleTimeout;
         limits = options.Limits.Copy();
@@ -30,9 +29,6 @@ internal sealed class KafkaEngineSnapshot
 
     /// <summary>The registered index's type name; <see langword="null" /> when none was registered.</summary>
     public string? RecordIndexName { get; }
-
-    /// <summary>The prefix of every scan consumer's group id.</summary>
-    public string GroupIdPrefix { get; }
 
     /// <summary>How long one request to a cluster may take.</summary>
     public TimeSpan RequestTimeout { get; }

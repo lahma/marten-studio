@@ -1,5 +1,3 @@
-using Confluent.Kafka;
-
 namespace DataStudio.Kafka.Core.Clusters;
 
 /// <summary>
@@ -51,20 +49,18 @@ internal sealed record KafkaClusterContribution(
 internal sealed record KafkaSourceNote(string What, string Reason, string Text);
 
 /// <summary>
-/// One cluster a source found. The configurations are cloned by the registry as <c>AddCluster</c> clones the host's, and never written.
+/// One cluster a source found, in the neutral connection form every driver accepts (D36).
 /// </summary>
 /// <param name="Key">The cluster's key (not the entry key); a tenant's cluster has its parent's key and a <paramref name="TenantId" />.</param>
 /// <param name="TenantId">The tenant this entry is a cluster of, or <see langword="null" />.</param>
-/// <param name="ConsumerConfig">The consumer-side configuration.</param>
-/// <param name="AdminConfig">The admin-side configuration.</param>
+/// <param name="Connection">How the cluster is reached: bootstrap servers, TLS and SASL, for the scan side and the metadata side.</param>
 /// <param name="Builder">What is said about the cluster beyond its configuration; the host's hook has already been applied to it.</param>
 /// <param name="Topics">The topics the source found.</param>
 /// <param name="CanBeLeftOut">Whether the source lets the host leave this cluster out of discovery (Wolverine: a named broker), which the Settings page says when two clusters share their servers.</param>
 internal sealed record KafkaContributedCluster(
     string Key,
     string? TenantId,
-    ConsumerConfig ConsumerConfig,
-    AdminClientConfig AdminConfig,
+    KafkaNeutralConnection Connection,
     KafkaClusterBuilder Builder,
     IReadOnlyList<KafkaDiscoveredTopic> Topics,
     bool CanBeLeftOut = false);

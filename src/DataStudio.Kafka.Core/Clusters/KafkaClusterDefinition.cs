@@ -1,7 +1,4 @@
-using Confluent.Kafka;
-
 using DataStudio.Kafka.Core.Correlation;
-using DataStudio.Kafka.Core.Wire.Confluent;
 
 namespace DataStudio.Kafka.Core.Clusters;
 
@@ -92,7 +89,7 @@ internal sealed class KafkaTopicDescriptor
 }
 
 /// <summary>
-/// One registered cluster as the engine uses it: the host's configuration cloned and split by role, never the host's instance
+/// One registered cluster as the engine uses it: its connection (a clone, never the host's instance)
 /// (decision 2.1).
 /// </summary>
 internal sealed class KafkaClusterDefinition
@@ -128,12 +125,11 @@ internal sealed class KafkaClusterDefinition
         DisplayName = registration.Builder.DisplayNameText ?? BaseKey;
         Environment = registration.Builder.EnvironmentText;
         Profile = registration.Builder.ProfileValue;
-        TokenRefresh = registration.Builder.TokenRefresh;
+        DriverState = registration.Builder.DriverState;
         DeclaredConsumerGroups = [.. registration.Builder.ConsumerGroups];
 
-        ConsumerSettings = ConfluentPropertyScopes.ForConsumer(registration.Consumer);
-        AdminSettings = ConfluentPropertyScopes.ForAdmin(registration.Admin);
-        ServersKey = ServersKeyOf(ConsumerSettings, AdminSettings);
+        Connection = registration.Connection;
+        ServersKey = ServersKeyOf(registration.Connection.BootstrapServers);
 
         topics = new Dictionary<string, KafkaTopicDescriptor>(StringComparer.Ordinal);
 
@@ -205,8 +201,11 @@ internal sealed class KafkaClusterDefinition
     /// <summary>The profile the host set with <c>KafkaClusterBuilder.Profile</c>, or <see langword="null" /> for none (never inferred: D47).</summary>
     public KafkaProfile? Profile { get; }
 
-    /// <summary>The OAuth token refresh hook, when one was set.</summary>
-    public Action<IClient, string>? TokenRefresh { get; }
+    /// <summary>How the cluster is reached: the neutral form, or the native form of the driver the host chose.</summary>
+    public KafkaClusterConnection Connection { get; }
+
+    /// <summary>What the driver package stored on the cluster's builder (the Confluent driver's OAuth hook): carried untouched, read only by that driver.</summary>
+    public object? DriverState { get; }
 
     /// <summary>The groups the host declared for the whole cluster with <c>KafkaClusterBuilder.ConsumerGroup</c>: read on every topic's page.</summary>
     public IReadOnlyList<string> DeclaredConsumerGroups { get; }
@@ -253,12 +252,8 @@ internal sealed class KafkaClusterDefinition
         return groups;
     }
 
-    private static string? ServersKeyOf(IReadOnlyDictionary<string, string> consumer, IReadOnlyDictionary<string, string> admin)
+    private static string? ServersKeyOf(string? servers)
     {
-        string? servers = consumer.TryGetValue("bootstrap.servers", out string? own) && !string.IsNullOrWhiteSpace(own)
-            ? own
-            : admin.TryGetValue("bootstrap.servers", out string? other) ? other : null;
-
         if (string.IsNullOrWhiteSpace(servers))
         {
             return null;
@@ -274,12 +269,6 @@ internal sealed class KafkaClusterDefinition
 
         return parts.Length == 0 ? null : string.Join(',', parts);
     }
-
-    /// <summary>The scan consumer's configuration: the clone minus producer-only keys. Never mutated.</summary>
-    public IReadOnlyDictionary<string, string> ConsumerSettings { get; }
-
-    /// <summary>The admin client's configuration: the clone minus consumer-only and producer-only keys. Never mutated.</summary>
-    public IReadOnlyDictionary<string, string> AdminSettings { get; }
 
     /// <summary>The declared topics by name.</summary>
     public IReadOnlyDictionary<string, KafkaTopicDescriptor> Topics => topics;

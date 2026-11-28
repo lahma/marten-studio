@@ -1,8 +1,9 @@
 using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Wire;
 
-namespace DataStudio.Kafka.Core.Wire.Confluent;
+namespace DataStudio.Kafka.Confluent.Wire;
 
 /// <summary>
 /// <see cref="IWireScanReader" /> over one Confluent consumer (decisions 3.1, 4.2 and D37). It is assigned explicit offsets only,
@@ -23,12 +24,12 @@ internal sealed class ConfluentScanReader : IWireScanReader
 
     /// <summary>Builds the consumer; nothing is fetched until <see cref="Assign" />.</summary>
     /// <param name="cluster">The cluster.</param>
-    /// <param name="options">The engine options as validated (the group id prefix).</param>
+    /// <param name="groupIdPrefix">The group id's prefix, as the driver validated it.</param>
     /// <param name="readerOptions">The scan's id, isolation and limits.</param>
     /// <param name="events">The engine's log and error handlers.</param>
     public ConfluentScanReader(
         KafkaClusterDefinition cluster,
-        KafkaEngineSnapshot options,
+        string groupIdPrefix,
         WireReaderOptions readerOptions,
         ConfluentClientEvents events)
     {
@@ -37,7 +38,7 @@ internal sealed class ConfluentScanReader : IWireScanReader
             readerOptions.ScanId,
             readerOptions.Isolation,
             readerOptions.Limits,
-            options.GroupIdPrefix,
+            groupIdPrefix,
             events.Overridden(cluster, "scan"));
 
         groupId = config.GroupId;
@@ -48,7 +49,7 @@ internal sealed class ConfluentScanReader : IWireScanReader
             .SetLogHandler((_, message) => events.OnLog(key, "scan", message))
             .SetErrorHandler((_, error) => events.OnError(key, "scan", error));
 
-        if (cluster.TokenRefresh is { } refresh)
+        if (ConfluentCluster.TokenRefresh(cluster) is { } refresh)
         {
             builder.SetOAuthBearerTokenRefreshHandler((client, text) => ConfluentWireFactory.RefreshToken(refresh, client, text, key, "scan", events));
         }

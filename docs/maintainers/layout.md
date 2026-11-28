@@ -383,8 +383,14 @@ src/DataStudio.Postgres.Diagnostics/Services/Connection/  The connection-insight
 tests/DataStudio.Postgres.Tests/Connection/  The catalogue against the loaded Npgsql, the reader's provenance and redaction, every hint
                                          each way, the pooler signs and the sentinel test - no database
 src/DataStudio.Kafka.Core/                        The Kafka engine (D36): catalog, window resolution, scan engine, predicates,
-                                         decoders, governor and redaction, over Confluent.Kafka behind the internal wire
-                                         seam. No ASP.NET Core, no shell, no Npgsql (KafkaCoreFenceTests)
+                                         decoders, governor and redaction, behind the internal wire and driver seams. No Kafka client, no
+                                         ASP.NET Core, no shell, no Npgsql (KafkaCoreFenceTests)
+src/DataStudio.Kafka.Confluent/                   The engine's Confluent.Kafka driver (D36): UseConfluent, AddCluster and OAuthBearerTokenRefresh, the wire,
+                                         the admin pool and the settings reader. References DataStudio.Kafka.Core and Confluent.Kafka only
+                                         (KafkaConfluentFenceTests)
+src/DataStudio.Kafka.Confluent/Wire/              The one implementation over Confluent.Kafka: the overrides (D37), the role filter for host
+                                         configuration, the error table, the admin pool, the wire and the scan reader
+src/DataStudio.Kafka.Core/Drivers/                The internal driver seam: IKafkaDriver, the settings reader's interface and the sentences about drivers
 src/DataStudio.Kafka/                             The Kafka module's Razor Class Library (D34, D35): AddKafka(), its options, capabilities
                                          and resource; no Marten (hard rule 16), no static web assets
 src/DataStudio.Kafka/Components/                  The module's components, under _Imports.razor
@@ -398,9 +404,7 @@ tests/DataStudio.Kafka.Tests/                     The Kafka module's fast suite,
                                          and the public API baseline. No Docker
 src/DataStudio.Kafka.Core/Wire/                   The wire seam (D36): IKafkaWire, the reader, the error values and the neutral records; no
                                          Confluent type crosses it
-src/DataStudio.Kafka.Core/Wire/Confluent/         The one implementation over Confluent.Kafka: the overrides (D37), the role filter for host
-                                         configuration, the error table, the admin pool, the wire and the scan reader
-src/DataStudio.Kafka.Core/Clusters/               The registered clusters: keys and names, the cloned host configuration split by role, the
+src/DataStudio.Kafka.Core/Clusters/               The registered clusters: keys and names, the connection (neutral or a driver's native form), the settings view, the
                                          option bounds and the container registration
 src/DataStudio.Kafka.Core/Catalog/                The catalog and overview reads: the cached reads, the ACL table and its sentences, the
                                          overview records and the throughput samples
@@ -438,7 +442,7 @@ tests/DataStudio.Kafka.Tests/Support/FakeKafka/   The hand-written fake broker (
                                          table, with a wire and a scan reader over it
 tests/DataStudio.Kafka.Tests/Contract/            WireContract and WindowContract, run on the fake here and on real brokers by the live suite, and
                                          the harness they run over
-tests/DataStudio.Kafka.Tests/Wire/                The overrides, the role filter, the error table, the forbidden-call IL scan and the reader
+tests/DataStudio.Kafka.Tests/Wire/                The Confluent driver's overrides, role filter, error table, neutral mapping, forbidden-call IL scan and reader
 tests/DataStudio.Kafka.Tests/Clusters/            Registration, key formats and the admin pool
 tests/DataStudio.Kafka.Tests/Catalog/             The overview reads, the ACL table, the snapshot cache and the throughput samples
 tests/DataStudio.Kafka.Tests/Windows/             Window resolution on the fake

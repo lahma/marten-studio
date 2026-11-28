@@ -37,7 +37,7 @@ public class KafkaWolverineDiscoveryNotesTests
         KafkaClusterBuilder builder = new();
         builder.DisplayName("Wolverine");
         configure?.Invoke(builder);
-        return new KafkaContributedCluster(key, tenant, new ConsumerConfig { BootstrapServers = servers }, new AdminClientConfig { BootstrapServers = servers }, builder, topics);
+        return new KafkaContributedCluster(key, tenant, new KafkaNeutralConnection(new KafkaNeutralEndpoint(servers)), builder, topics);
     }
 
     private static void Fill(FakeKafkaCluster cluster, string topic, int records)
@@ -55,7 +55,7 @@ public class KafkaWolverineDiscoveryNotesTests
             new FakeKafkaWire(cluster, EngineHarness.ClusterKey),
             new ManualTimeProvider(new DateTimeOffset(2026, 11, 8, 6, 0, 0, TimeSpan.Zero)),
             TimeSpan.FromSeconds(5),
-            options => options.ClusterSources.Add(_ => new FakeClusterSource(new KafkaClusterContribution(clusters, []))));
+            options => options.AddSourceForTest(_ => new FakeClusterSource(new KafkaClusterContribution(clusters, []))));
 
     [Fact]
     public async Task Four_listeners_and_four_groups_give_each_topic_its_own_group_only()
@@ -149,7 +149,7 @@ public class KafkaWolverineDiscoveryNotesTests
     public async Task A_group_a_listener_names_is_in_the_table_even_with_no_committed_offset_and_no_line_is_drawn()
     {
         await using KafkaCatalogRig rig = new(
-            engine: o => o.ClusterSources.Add(_ => new FakeClusterSource(new KafkaClusterContribution([Cluster("wolverine", "broker:9092", null, null, Listener("orders", "orders-app"))], []))),
+            engine: o => o.AddSourceForTest(_ => new FakeClusterSource(new KafkaClusterContribution([Cluster("wolverine", "broker:9092", null, null, Listener("orders", "orders-app"))], []))),
             cluster: "wolverine");
         rig.Topic("orders", 1, 10);
 
@@ -164,7 +164,7 @@ public class KafkaWolverineDiscoveryNotesTests
     public void Clusters_with_the_same_servers_are_marked_whatever_the_order_or_the_whitespace_and_never_by_connecting()
     {
         KafkaEngineOptions options = new();
-        options.ClusterSources.Add(_ => new FakeClusterSource(new KafkaClusterContribution(
+        options.AddSourceForTest(_ => new FakeClusterSource(new KafkaClusterContribution(
             [
                 Cluster("wolverine", "b:9092, a:9092", null, null),
                 Cluster("wolverine-besteffort", " a:9092,b:9092 ", null, null),
@@ -425,7 +425,7 @@ public class KafkaWolverineDiscoveryNotesTests
     public async Task A_topic_nothing_reads_on_a_cluster_with_groups_says_no_group_reads_it_and_a_cluster_with_none_says_none_are_declared()
     {
         await using KafkaCatalogRig rig = new(
-            engine: o => o.ClusterSources.Add(_ => new FakeClusterSource(new KafkaClusterContribution(
+            engine: o => o.AddSourceForTest(_ => new FakeClusterSource(new KafkaClusterContribution(
                 [Cluster("wolverine", "broker:9092", null, null, Listener("orders", "orders-app"), Listener("out.v1", null))], []))),
             cluster: "wolverine");
         rig.Topic("out.v1", 1, 1);
@@ -436,7 +436,7 @@ public class KafkaWolverineDiscoveryNotesTests
         page.Markup.Should().NotContain("No consumer groups are declared for this cluster");
         page.FindAll(".ms-k-idle-groups").Should().BeEmpty();
 
-        await using KafkaCatalogRig none = new(engine: o => o.ClusterSources.Add(_ => new FakeClusterSource(new KafkaClusterContribution(
+        await using KafkaCatalogRig none = new(engine: o => o.AddSourceForTest(_ => new FakeClusterSource(new KafkaClusterContribution(
             [Cluster("wolverine", "broker:9092", null, null, Listener("out.v1", null))], []))), cluster: "wolverine");
         none.Topic("out.v1", 1, 1);
 
@@ -449,7 +449,7 @@ public class KafkaWolverineDiscoveryNotesTests
     public void A_cluster_a_source_lets_the_host_leave_out_marks_the_pair_in_the_catalog()
     {
         KafkaEngineOptions options = new();
-        options.ClusterSources.Add(_ => new FakeClusterSource(new KafkaClusterContribution(
+        options.AddSourceForTest(_ => new FakeClusterSource(new KafkaClusterContribution(
             [
                 Cluster("wolverine", "a:9092", null, null),
                 Cluster("wolverine-besteffort", "a:9092", null, null) with { CanBeLeftOut = true },

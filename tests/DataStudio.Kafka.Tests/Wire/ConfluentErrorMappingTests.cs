@@ -3,7 +3,7 @@ using System.Reflection;
 using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Core.Wire.Confluent;
+using DataStudio.Kafka.Confluent.Wire;
 
 namespace DataStudio.Kafka.Tests.Wire;
 

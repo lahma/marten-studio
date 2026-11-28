@@ -1,9 +1,7 @@
-using Confluent.Kafka;
-
 using DataStudio.Kafka.Core.Catalog;
+using DataStudio.Kafka.Core.Drivers;
 using DataStudio.Kafka.Core.Logging;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Core.Wire.Confluent;
 using DataStudio.Kafka.Core.Windows;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -40,42 +38,17 @@ internal static class KafkaEngineRegistration
         // options delegate. Everything it needs that is registered here is resolved lazily by the sources themselves.
         services.TryAddSingleton(static provider =>
             new KafkaClusterRegistry(provider.GetRequiredService<KafkaEngineOptions>(), provider));
-        services.TryAddSingleton<KafkaSettingsReader>();
+
+        // The client is the driver's (D36), chosen by the host with UseConfluent() or the driver package's AddCluster. Each is made by the driver from the
+        // options on first use, so a factory a test registered first (the fake broker's) wins, and the container owns - and disposes - what the driver made.
+        services.TryAddSingleton(static provider => DriverOf(provider).CreateWireFactory(provider));
+        services.TryAddSingleton(static provider => DriverOf(provider).CreateSettingsReader(provider));
 
         // The options are validated once, by the registry, and read from this snapshot only (REVIEW-ENG-A 8).
         services.TryAddSingleton(static provider => provider.GetRequiredService<KafkaClusterRegistry>().Settings);
 
         services.TryAddSingleton(static provider => new KafkaLogOnce(provider.GetRequiredService<TimeProvider>()));
-        services.TryAddSingleton<ConfluentClientEvents>();
 
-        services.TryAddSingleton(static provider =>
-        {
-            ConfluentClientEvents events = provider.GetRequiredService<ConfluentClientEvents>();
-            KafkaEngineSnapshot snapshot = provider.GetRequiredService<KafkaEngineSnapshot>();
-            return new KafkaAdminPool<IAdminClient>(
-                cluster => ConfluentWireFactory.BuildAdminClient(cluster, events),
-                "admin",
-                provider.GetRequiredService<TimeProvider>(),
-                snapshot.AdminIdleTimeout,
-                provider.GetRequiredService<KafkaEngineLoggers>().Clients,
-                snapshot.RequestTimeout + TimeSpan.FromSeconds(1));
-        });
-
-        // The group-offsets read's own handle: a consumer that is never subscribed, with an admin client over it (D36, librdkafka #5040).
-        services.TryAddSingleton(static provider =>
-        {
-            ConfluentClientEvents events = provider.GetRequiredService<ConfluentClientEvents>();
-            KafkaEngineSnapshot snapshot = provider.GetRequiredService<KafkaEngineSnapshot>();
-            return new KafkaAdminPool<ConfluentOffsetsReader>(
-                cluster => new ConfluentOffsetsReader(cluster, snapshot.GroupIdPrefix, events),
-                "offsets",
-                provider.GetRequiredService<TimeProvider>(),
-                snapshot.AdminIdleTimeout,
-                provider.GetRequiredService<KafkaEngineLoggers>().Clients,
-                snapshot.RequestTimeout + TimeSpan.FromSeconds(1));
-        });
-
-        services.TryAddSingleton<IKafkaWireFactory, ConfluentWireFactory>();
         services.TryAddSingleton<KafkaWires>();
         services.TryAddSingleton(static provider => new KafkaSnapshotCache(provider.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton(static provider => new KafkaThroughputSamples(provider.GetRequiredService<TimeProvider>()));
@@ -88,5 +61,36 @@ internal static class KafkaEngineRegistration
 
         DataStudio.Kafka.Core.Scanning.ScanningRegistration.Add(services);
         return services;
+    }
+
+    /// <summary>
+    /// The driver the options chose. A host with no cluster and no source needs none, so what is made without one refuses at its first use, with the
+    /// sentence the options' validation says at startup.
+    /// </summary>
+    private static IKafkaDriver DriverOf(IServiceProvider provider) =>
+        provider.GetRequiredService<KafkaEngineOptions>().Driver ?? NoDriver.Instance;
+
+    /// <summary>The stand-in when no driver was chosen: it never reaches a cluster and says why.</summary>
+    private sealed class NoDriver : IKafkaDriver, IKafkaWireFactory, IKafkaClusterSettingsReader
+    {
+        public static readonly NoDriver Instance = new();
+
+        public string Name => "none";
+
+        public IKafkaWireFactory CreateWireFactory(IServiceProvider services) => this;
+
+        public IKafkaClusterSettingsReader CreateSettingsReader(IServiceProvider services) => this;
+
+        public void ValidateOptions(List<string> problems)
+        {
+        }
+
+        public void Validate(string label, KafkaClusterConnection connection, List<string> problems)
+        {
+        }
+
+        public IKafkaWire Create(KafkaClusterDefinition cluster) => throw new InvalidOperationException(KafkaDriverMessages.NoDriver);
+
+        public KafkaClusterSettingsView Read(KafkaClusterDefinition definition) => throw new InvalidOperationException(KafkaDriverMessages.NoDriver);
     }
 }

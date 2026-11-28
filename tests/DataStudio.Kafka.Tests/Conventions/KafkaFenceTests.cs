@@ -8,8 +8,8 @@ namespace DataStudio.Kafka.Tests.Conventions;
 /// <summary>
 /// The module's fences (AGENTS.md hard rule 16): DataStudio.Kafka references no Marten, JasperFx, Weasel or Wolverine, and - since v2 step 3, when it
 /// stopped referencing the database module - no Npgsql and no <c>DataStudio.Postgres*</c> assembly either, by project, restore graph and built
-/// references; and its built assembly references no Confluent assembly: the client is DataStudio.Kafka.Core's (D36), and the module's restore graph
-/// holds it only transitively.
+/// references; and its built assembly references no Kafka client and no driver package: the client is a driver package's (D36, DataStudio.Kafka.Confluent), which a host adds beside the module, and the module's
+/// restore graph holds neither.
 /// </summary>
 /// <remarks>
 /// Names are matched exactly or as a dotted prefix (REVIEW-V2-R finding 1): <c>DataStudio.Marten</c> is <c>DataStudio.Marten</c> and
@@ -28,8 +28,8 @@ public class KafkaFenceTests
     /// <summary>The third-party families the module must never reference, by the prefix their packages and assemblies share.</summary>
     private static readonly string[] ForbiddenFamilies = ["Marten", "JasperFx", "Weasel", "Wolverine", "Npgsql"];
 
-    /// <summary>What the built assembly may not name either: the Kafka client, which only the engine references.</summary>
-    private static readonly string[] ForbiddenInAssembly = ["Confluent", "librdkafka"];
+    /// <summary>What the built assembly and the restore graph may not name either: a Kafka client and a driver package, which only a driver references.</summary>
+    private static readonly string[] ForbiddenInAssembly = ["Confluent", "librdkafka", "Dekaf", "DataStudio.Kafka.Confluent"];
 
     private static bool IsForbidden(string name) =>
         ForbiddenNames.Any(forbidden => IsExactlyOrBelow(name, forbidden))
@@ -55,7 +55,7 @@ public class KafkaFenceTests
     }
 
     [Fact]
-    public void What_the_module_restores_holds_no_database_module_no_Npgsql_no_Marten_family_and_no_Wolverine_and_the_client_only_transitively()
+    public void What_the_module_restores_holds_no_database_module_no_Npgsql_no_Marten_family_and_no_Wolverine_and_no_Kafka_client_or_driver()
     {
         string assets = RepositoryRoot.Combine("src", "DataStudio.Kafka", "obj", "project.assets.json");
         File.Exists(assets).Should().BeTrue($"src/DataStudio.Kafka has been restored to build this suite, so {assets} must exist");
@@ -63,14 +63,14 @@ public class KafkaFenceTests
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(assets));
         string[] libraries = [.. document.RootElement.GetProperty("libraries").EnumerateObject().Select(static x => x.Name.Split('/')[0])];
 
-        libraries.Should().Contain("DataStudio").And.Contain("Confluent.Kafka", "the restore graph is read, and the client arrives through DataStudio.Kafka.Core");
-        libraries.Where(IsForbidden).Should().BeEmpty();
+        libraries.Should().Contain("DataStudio").And.Contain("DataStudio.Kafka.Core", "the restore graph is read");
+        libraries.Where(IsForbiddenInAssembly).Should().BeEmpty("neither the client nor a driver package reaches the module, even transitively");
 
         string[] direct = [.. document.RootElement.GetProperty("project").GetProperty("frameworks").EnumerateObject()
             .SelectMany(static framework => framework.Value.TryGetProperty("dependencies", out JsonElement dependencies)
                 ? dependencies.EnumerateObject().Select(static x => x.Name)
                 : Enumerable.Empty<string>())];
-        direct.Should().NotContain("Confluent.Kafka", "the module takes no dependency on the client of its own");
+        direct.Should().NotContain("Confluent.Kafka", "the module takes no dependency on the client of its own").And.NotContain("DataStudio.Kafka.Confluent", "nor on a driver package");
     }
 
     /// <summary>
@@ -139,8 +139,10 @@ public class KafkaFenceTests
     [Theory]
     [InlineData("Confluent.Kafka", true)]
     [InlineData("librdkafka.redist", true)]
+    [InlineData("Dekaf", true)]
+    [InlineData("DataStudio.Kafka.Confluent", true)]
     [InlineData("DataStudio.Kafka.Core", false)]
-    public void The_built_assembly_also_names_no_Confluent_assembly(string name, bool forbidden)
+    public void The_built_assembly_also_names_no_Kafka_client_or_driver_assembly(string name, bool forbidden)
     {
         IsForbiddenInAssembly(name).Should().Be(forbidden);
     }
