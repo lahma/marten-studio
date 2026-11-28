@@ -154,8 +154,19 @@ public class StoreInfoServiceTest
 
     /// <summary>
     /// The read still running when the wait gives up is cancelled, as the method's remarks say: the token it was handed is cancelled by the time
-    /// the method has returned, whichever of the wait's timer and the source's own fired first (the source is disposed on return, which stops its timer).
+    /// the method has returned. The fake read waits for its token to be cancelled and then honours it, as a real connection attempt does.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>What this proves:</b> the answer is unknown (<see langword="null" />) whichever of the wait's timer and the source's own timer fires first, and the
+    /// token the read was handed is cancelled once the method has returned, so a read that honours its token does not run on.
+    /// </para>
+    /// <para>
+    /// <b>What it cannot prove:</b> that the explicit <c>Cancel()</c> in the timeout path is what cancelled it. The wait and the source share one timeout, so on
+    /// the unfixed code the source's own timer cancels the token too, and only when the wait's timer wins (about 7% of runs alone, measured) is the read left
+    /// running when the source is disposed. The test therefore fails on the unfixed code only sometimes; a deterministic proof needs a <see cref="TimeProvider" /> seam.
+    /// </para>
+    /// </remarks>
     [Fact]
     public async Task A_version_read_that_is_abandoned_at_the_timeout_is_cancelled()
     {
@@ -168,6 +179,7 @@ public class StoreInfoServiceTest
                 started.SetResult(token);
                 await using CancellationTokenRegistration registration = token.Register(static state => ((TaskCompletionSource) state!).TrySetResult(), cancelled);
                 await cancelled.Task.Bounded();
+                token.ThrowIfCancellationRequested();
                 return new Version(17, 4);
             },
             TimeSpan.FromMilliseconds(100),

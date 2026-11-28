@@ -270,7 +270,7 @@ pooler keeps - the leader sits `idle in transaction`, with a snapshot, until the
 DistributedLock.Postgres), a `SELECT 1` after a minute of silence, whatever the connection string sets (read from
 `Weasel.Postgresql` 10.0.0 and measured live). Marten 9.39.1 to 9.57 ran DistributedLock's keepalive (`SELECT 0`) instead, and
 fell back to `pg_sleep` where the connection string set Npgsql's `Keepalive` or `Multiplexing`; Data Studio 2 judges that.
-That reaches C04's minute, so **the leader is recognised by its leadership
+The idle minute between keepalives reaches C04's minute, so **the leader is recognised by its leadership
 lock, never by its name**: a session that holds one of the store's daemon advisory lock ids, granted, in this
 database, and is idle in a transaction (`pg_locks` cannot say which scope the lock has), with the leader's shape - no
 transaction id and no relation lock - is not raised while it has been idle for less than three minutes

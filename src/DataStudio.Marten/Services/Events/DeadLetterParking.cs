@@ -11,9 +11,9 @@ internal static class DeadLetterParking
 {
     /// <summary>The one sentence the Dead letters page says when failures park, with the setting named.</summary>
     internal const string Notice =
-        "This store's async projections park a failing identity instead of recording a dead letter " +
-        "(StoreOptions.Projections.Errors.ApplyErrors or SerializationErrors is Park, Marten 10's default), " +
-        "so those failures appear as parked identities and not here.";
+        "This store's async projections park a failing identity where Marten can park it, and pause the projection where it cannot " +
+        "(StoreOptions.Projections.Errors.ApplyErrors or SerializationErrors is Park, Marten 10's default). " +
+        "Neither case writes a dead letter, so those failures are not listed here: parked identities are Marten's own list.";
 
     /// <summary>Whether either kind of failing event is parked rather than skipped on this store.</summary>
     /// <param name="options">The store's options.</param>

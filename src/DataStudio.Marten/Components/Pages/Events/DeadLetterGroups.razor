@@ -361,14 +361,15 @@
             return WritePolicyRefusal.For(StudioCapability.ManageDeadLetters);
         }
 
+        // The setting first, as the service refuses it: one sentence for one state, whether or not the column is there.
+        if (list is { SkippingEnabled: false })
+        {
+            return EventDataService.SkippingOffMessage;
+        }
+
         if (list is not { RecordsSkips: true })
         {
             return EventDataService.NoSkipColumnMessage;
-        }
-
-        if (!list.SkippingEnabled)
-        {
-            return EventDataService.SkippingOffMessage;
         }
 
         if (SkipScope(group) is null)

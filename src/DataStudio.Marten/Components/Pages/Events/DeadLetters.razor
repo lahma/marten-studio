@@ -40,7 +40,7 @@
     }
     else
     {
-    @if (shape is { ParksFailures: true })
+    @if (!IsGroupedView && shape is { ParksFailures: true })
     {
         <p class="ms-muted ms-dl-parked-notice">@DeadLetterParking.Notice</p>
     }
@@ -511,7 +511,7 @@
     private string SkipTitle(DeadLetterRow row) => !mayManage
         ? ManageRefusal
         : !SupportsSkipping
-            ? shape?.HasIsSkipped == true ? EventDataService.SkippingOffMessage : EventDataService.NoSkipColumnMessage
+            ? shape is { SkippingEnabled: false } ? EventDataService.SkippingOffMessage : EventDataService.NoSkipColumnMessage
             : PerTenantSequences
                 ? $"Marks tenant {row.TenantId}'s event skipped so the daemon steps over it; no other tenant's event of that number moves"
                 : "Marks the event skipped so the daemon steps over it";

@@ -299,6 +299,35 @@ public class DeadLetterGroupsTests
         skip.GetAttribute("title").Should().Be(EventDataService.SkippingOffMessage);
     }
 
+    /// <summary>With no is_skipped column and the setting off, the groups page says what the service says: the setting.</summary>
+    [Fact]
+    public async Task A_store_with_no_column_and_skipping_off_gets_the_services_sentence()
+    {
+        using StudioComponentContext context = await ContextAsync();
+        context.EventData.Groups = FakeEventDataService.GroupList(FakeEventDataService.Group()) with { RecordsSkips = false, SkippingEnabled = false };
+
+        Render(context, GroupedUri).Find(".ms-dl-group-skip").GetAttribute("title").Should().Be(EventDataService.SkippingOffMessage);
+    }
+
+    /// <summary>
+    /// Switching from the list to Grouped by cause keeps the list's shape in the page, so only the child may draw the sentence: it shows once.
+    /// </summary>
+    [Fact]
+    public async Task The_parked_sentence_shows_once_after_switching_from_the_list_to_the_grouped_view()
+    {
+        using StudioComponentContext context = await ContextAsync();
+        context.EventData.Shape = context.EventData.Shape with { ParksFailures = true };
+        context.EventData.Groups = FakeEventDataService.GroupList(FakeEventDataService.Group());
+
+        IRenderedComponent<DeadLetters> page = Render(context, "studio/marten/events/dead-letters");
+        page.FindAll(".ms-dl-parked-notice").Should().ContainSingle("the list draws it once");
+
+        context.Navigate(GroupedUri);
+
+        page.WaitForAssertion(() => page.FindAll(".ms-dl-group").Should().ContainSingle(), TimeSpan.FromSeconds(5));
+        page.FindAll(".ms-dl-parked-notice").Should().ContainSingle("under Grouped by cause only the child draws it");
+    }
+
     [Fact]
     public async Task The_grouped_view_says_where_parked_failures_went_too()
     {
