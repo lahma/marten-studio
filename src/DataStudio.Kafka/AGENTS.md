@@ -22,14 +22,14 @@ its `ReadOnly` turns every Kafka capability off (the Kafka module has no switch 
 a startup guard refuses a capability that no policy answers. A request naming a refused topic is refused whole, never
 silently narrowed. Full text: [kafka.md](../../docs/maintainers/kafka.md#d35).
 
-**D36 — `DataStudio.Kafka.Core` is the Kafka engine and references no Kafka client; `DataStudio.Kafka.Confluent` is its Confluent.Kafka driver, behind a wire seam that exists for the fake.** The engine holds
+**D36 — `DataStudio.Kafka.Core` is the Kafka engine and references no Kafka client; a driver package, `DataStudio.Kafka.Confluent` (Confluent.Kafka) or `DataStudio.Kafka.Dekaf` (Dekaf), brings its client behind a wire seam that exists for the fake.** The engine holds
 the catalog, window resolution, the scan engine, predicates, decoders, the governor and redaction, with no ASP.NET Core
 and no studio type, and no `Confluent.*`, `Dekaf*` or librdkafka reference of any kind (`KafkaCoreFenceTests`). The client sits behind the engine's internal `IKafkaDriver`
 (`CreateWireFactory`, `CreateSettingsReader`, and the validation of the driver's options and of each cluster's connection), granted by `InternalsVisibleTo` to the driver package, which checks its own
-build against the engine's (`KafkaConfluentVersionGuard`). A host chooses **one driver per application**, with `UseConfluent()` or the driver package's `AddCluster`: a second, different one is refused at once,
+build against the engine's (`KafkaConfluentVersionGuard`, `KafkaDekafVersionGuard`). A host chooses **one driver per application**, with `UseConfluent()`, `UseDekaf()` or the Confluent package's `AddCluster`: a second, different one is refused at once,
 naming both, and a host with a cluster or a cluster source and no driver fails its options validation with "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent)."
-A cluster is reached through an internal `KafkaClusterConnection`: the **neutral** form (servers, client id, TLS, a SASL mechanism of PLAIN or SCRAM with its credentials, for the scan side and the metadata side), which every driver accepts and a cluster
-source contributes, or a driver's **native** form (the Confluent driver's two property dictionaries), which every other driver refuses; what the driver stores beyond that on a cluster's builder (the OAuth hook) the engine carries untouched. Confluent.Kafka (floor 2.14.0) is the one driver (plan K2). Every broker call goes through the
+A cluster is reached through an internal `KafkaClusterConnection`: the **neutral** form (servers, client id, TLS, a SASL mechanism of PLAIN or SCRAM with its credentials, for the scan side and the metadata side), which every driver accepts, a cluster
+source contributes and a host adds with `AddCluster(key, KafkaConnection)` (public, and it chooses no driver), or a driver's **native** form (the Confluent driver's two property dictionaries), which every other driver refuses; what the driver stores beyond that on a cluster's builder (the OAuth hook) the engine carries untouched. Two drivers (plan K2 superseded): Confluent.Kafka (floor 2.14.0), and Dekaf (floor 1.25.0, Kafka 4.0 or later, managed code, neutral connection only, not packed or published until D37's telemetry gap closes). Every broker call goes through the
 internal `IKafkaWire`, whose only other implementation is the fast suite's hand-written fake broker; one contract suite
 runs on the fake and on real brokers (Kafka 3.9 and 4.x), so the fake cannot drift from Kafka. No Confluent type crosses
 the seam, and errors are values. Nothing connects at startup and nothing is a hosted service: one admin client per

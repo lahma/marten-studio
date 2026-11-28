@@ -35,6 +35,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/DataStudio.Kafka.Core/DataStudio.Kafka.Core.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka.Confluent/DataStudio.Kafka.Confluent.csproj" />
+    <ProjectReference Include="../../src/DataStudio.Kafka.Dekaf/DataStudio.Kafka.Dekaf.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka/DataStudio.Kafka.csproj" />
   </ItemGroup>
 

@@ -1,0 +1,125 @@
+using Dekaf.Errors;
+
+using DataStudio.Kafka.Core.Wire;
+using DataStudio.Kafka.Dekaf.Wire;
+
+using DekafErrorCode = Dekaf.Protocol.ErrorCode;
+
+namespace DataStudio.Kafka.Tests.Wire;
+
+/// <summary>
+/// The one table (<c>DekafErrors.Map</c>, SPIKE-310 decision 13): by <c>ErrorCode</c> first and by exception type second, so that the same code raised as an
+/// <see cref="AuthorizationException" />, a <see cref="GroupException" /> or a plain <see cref="KafkaException" /> is one error value, and nothing above the seam sees a Dekaf type.
+/// </summary>
+public class DekafErrorMappingTests
+{
+    [Theory]
+    [InlineData(DekafErrorCode.TopicAuthorizationFailed, "Fetch", "Read", "Topic")]
+    [InlineData(DekafErrorCode.TopicAuthorizationFailed, "DescribeConfigs", "DescribeConfigs", "Topic")]
+    [InlineData(DekafErrorCode.TopicAuthorizationFailed, "DescribeTopics", "Describe", "Topic")]
+    [InlineData(DekafErrorCode.GroupAuthorizationFailed, "DescribeGroup", "Describe", "Group")]
+    [InlineData(DekafErrorCode.ClusterAuthorizationFailed, "DescribeCluster", "Describe", "Cluster")]
+    public void A_refused_ACL_is_not_authorized_with_the_operation_the_call_needed(DekafErrorCode code, string call, string operation, string type)
+    {
+        WireError error = DekafErrors.Map(code, Enum.Parse<WireCall>(call), "orders");
+
+        error.Should().BeOfType<WireError.NotAuthorized>().Which.Should().Match<WireError.NotAuthorized>(
+            x => x.Operation == Enum.Parse<KafkaAclOperation>(operation) && x.ResourceType == Enum.Parse<KafkaResourceType>(type));
+    }
+
+    [Fact]
+    public void One_code_raised_as_three_exception_types_is_one_error()
+    {
+        WireError[] errors =
+        [
+            DekafErrors.Map(new AuthorizationException(DekafErrorCode.GroupAuthorizationFailed, "no"), WireCall.DescribeGroup, "g"),
+            DekafErrors.Map(new GroupException(DekafErrorCode.GroupAuthorizationFailed, "FindCoordinator failed"), WireCall.DescribeGroup, "g"),
+            DekafErrors.Map(new KafkaException(DekafErrorCode.GroupAuthorizationFailed, "no"), WireCall.DescribeGroup, "g"),
+        ];
+
+        errors.Distinct().Should().ContainSingle().Which.Should().Be(new WireError.NotAuthorized(KafkaAclOperation.Describe, KafkaResourceType.Group, "g"));
+    }
+
+    [Fact]
+    public void A_credential_failure_is_an_authentication_failure_and_names_the_code()
+    {
+        DekafErrors.Map(new AuthenticationException(DekafErrorCode.SaslAuthenticationFailed, "bad"), WireCall.Metadata)
+            .Should().Be(new WireError.AuthenticationFailed("SaslAuthenticationFailed"));
+        DekafErrors.Map(new AuthenticationException("TLS handshake failed"), WireCall.Metadata)
+            .Should().Be(new WireError.AuthenticationFailed("SaslAuthenticationFailed"));
+        DekafErrors.Map(DekafErrorCode.UnsupportedSaslMechanism, WireCall.Metadata).Should().BeOfType<WireError.AuthenticationFailed>();
+    }
+
+    [Fact]
+    public void An_offset_out_of_range_names_the_partition_and_the_position()
+    {
+        WirePartition partition = new("orders", 3);
+
+        DekafErrors.Map(DekafErrorCode.OffsetOutOfRange, WireCall.Fetch, "orders", partition, 42).Should().Be(new WireError.OffsetOutOfRange(partition, 42));
+        DekafErrors.Map(DekafErrorCode.OffsetOutOfRange, WireCall.Fetch, "orders").Should().Be(new WireError.OffsetOutOfRange(new WirePartition("orders", -1), null));
+    }
+
+    [Theory]
+    [InlineData(DekafErrorCode.UnknownTopicOrPartition, "Topic")]
+    [InlineData(DekafErrorCode.UnknownTopicId, "Topic")]
+    [InlineData(DekafErrorCode.GroupIdNotFound, "Group")]
+    public void An_unknown_resource_is_not_found(DekafErrorCode code, string type)
+    {
+        DekafErrors.Map(code, WireCall.DescribeTopics, "thing").Should().Be(new WireError.NotFound(Enum.Parse<KafkaResourceType>(type), "thing"));
+    }
+
+    [Theory]
+    [InlineData(DekafErrorCode.LeaderNotAvailable)]
+    [InlineData(DekafErrorCode.NotLeaderOrFollower)]
+    [InlineData(DekafErrorCode.RequestTimedOut)]
+    [InlineData(DekafErrorCode.BrokerNotAvailable)]
+    [InlineData(DekafErrorCode.NetworkException)]
+    [InlineData(DekafErrorCode.CoordinatorNotAvailable)]
+    [InlineData(DekafErrorCode.NotCoordinator)]
+    [InlineData(DekafErrorCode.CoordinatorLoadInProgress)]
+    [InlineData(DekafErrorCode.OffsetNotAvailable)]
+    public void A_cluster_that_did_not_answer_is_unavailable_and_retriable(DekafErrorCode code)
+    {
+        DekafErrors.Map(code, WireCall.ListOffsets, "orders").Should().Be(new WireError.Unavailable(code.ToString(), Retriable: true));
+    }
+
+    [Fact]
+    public void Timeouts_and_a_name_that_does_not_resolve_are_unavailable()
+    {
+        DekafErrors.Map(new KafkaTimeoutException("Consumer API operation 'InitializeAsync' did not complete"), WireCall.Metadata)
+            .Should().Be(new WireError.Unavailable("KafkaTimeoutException", Retriable: true));
+        DekafErrors.Map(new BootstrapResolutionException(["nowhere.invalid:9092"], TimeSpan.FromSeconds(1)), WireCall.Metadata)
+            .Should().Be(new WireError.Unavailable("BootstrapResolutionException", Retriable: true));
+        DekafErrors.Map(new TaskCanceledException(), WireCall.Metadata).Should().Be(new WireError.Unavailable(DekafErrors.DeadlineCode, Retriable: true));
+        DekafErrors.Map(new OperationCanceledException(), WireCall.Metadata).Should().Be(new WireError.Unavailable(DekafErrors.DeadlineCode, Retriable: true));
+    }
+
+    [Fact]
+    public void A_broker_without_an_API_is_unsupported_and_a_Kafka_3_broker_says_what_the_driver_needs()
+    {
+        DekafErrors.Map(new BrokerVersionException("DescribeTopicPartitions"), WireCall.DescribeTopics)
+            .Should().Be(new WireError.Unsupported(DekafErrors.NeedsKafka4));
+        DekafErrors.Map(new BrokerVersionException("x"), WireCall.ListOffsets).Should().Be(new WireError.Unsupported("ListOffsets"));
+        DekafErrors.Map(DekafErrorCode.UnsupportedVersion, WireCall.Metadata).Should().Be(new WireError.Unsupported("Metadata"));
+        DekafErrors.NeedsKafka4.Should().Contain("Kafka 4.0 or later");
+    }
+
+    [Fact]
+    public void A_missing_codec_ends_the_scan_instead_of_stalling_it()
+    {
+        ConsumeException missing = new("Failed to parse record batch", new NotSupportedException("Compression type Lz4 is not supported. Please register the appropriate codec."));
+
+        DekafErrors.IsCodecFailure(missing).Should().BeTrue();
+        DekafErrors.Map(missing, WireCall.Fetch, "orders").Should().Be(new WireError.Failed("UnsupportedCompressionType", IsFatal: true));
+        DekafErrors.Map(DekafErrorCode.UnsupportedCompressionType, WireCall.Fetch, "orders").Should().Be(new WireError.Failed("UnsupportedCompressionType", IsFatal: true));
+        DekafErrors.IsCodecFailure(new ConsumeException("plain")).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Anything_else_is_a_failure_named_by_its_code_or_its_type()
+    {
+        DekafErrors.Map(DekafErrorCode.InvalidRequest, WireCall.ListOffsets).Should().Be(new WireError.Failed("InvalidRequest", IsFatal: false));
+        DekafErrors.Map(new InvalidOperationException("boom"), WireCall.Metadata).Should().Be(new WireError.Failed("InvalidOperationException", IsFatal: false));
+        DekafErrors.CodeOf(new InvalidOperationException()).Should().BeNull();
+    }
+}

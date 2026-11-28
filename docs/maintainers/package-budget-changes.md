@@ -869,3 +869,20 @@ and `OAuthBearerTokenRefresh`. What moved in the budget:
   project empties `PackageValidationBaselineVersion` (`PackReadinessTests` allows that for it alone).
 
 Exit: a Dekaf driver (3.1) is a ninth package behind the same seam, with its own entries for Dekaf, its three codecs and what they bring.
+
+**2026-11-28 - `Dekaf`, `Dekaf.Compression.Lz4`, `.Zstd` and `.Snappy` `1.25.0` added to a new, unpacked project, `src/DataStudio.Kafka.Dekaf` (3.1, plan 2026-11-28 step 3, packet 310-D); `Microsoft.Extensions.*` unchanged.**
+The new project is the second driver of the engine (D36): the wire over Dekaf, behind the same internal seam as the Confluent driver. Nothing already in the budget can do the job: the engine has no Kafka client by design,
+the Confluent driver is another client with native librdkafka and a different failure model, and Dekaf is what Wolverine 7 itself uses, so a Wolverine host carries it already. It replaces nothing and has no exit but removal:
+it is the second client, not a stopgap.
+
+- **`Dekaf` `1.25.0`** (`DataStudioDekafFloor`; `DataStudioDekafVersion` is what is restored), an exact version: it is WolverineFx.Kafka 7's own pin, so a Wolverine host is never raised by the driver, and the 1.29.0 release behaved identically in every probe
+  the spike re-ran (SPIKE-310 Q8). MIT. It brings `Dekaf.Abstractions` `[1.25.0]`, `Reservoir` 1.10.0, `System.IO.Hashing` 10.0.14 and `Microsoft.Extensions.Logging.Abstractions` and `Options` 10.0.14 (the
+  Kafka projects' own rows, split on 2026-11-28, already take those at 10.0.14; `DataStudio.Kafka.Dekaf` sets `DataStudioKafkaCorePinsExtensions` too).
+- **`Dekaf.Compression.Lz4`, `.Zstd` and `.Snappy` `1.25.0`**, all three, because the studio must read whatever a producer wrote and Dekaf reads a batch compressed with a codec it has no package for as a failed batch (SPIKE-310 Q5). Gzip is built in.
+  They bring `K4os.Compression.LZ4.Streams` 1.3.8 (and `K4os.Compression.LZ4`, `K4os.Hash.xxHash` below it), `ZstdSharp.Port` 0.8.8 and `Snappier` 1.3.1, all MIT. The driver registers them explicitly (`CompressionCodecRegistry.Default.AddLz4().AddZstd().AddSnappy()`),
+  because the packages' module initializers are not something to rely on.
+- **Not packed, not published** (owner decision 2026-11-28, D37): every Dekaf client starts a KIP-714 client telemetry manager and Dekaf has no switch for it (thomhurst/Dekaf#4210), and D37 says the engine's clients push no metrics. `IsPackable` is `false`,
+  `Pack` still packs eight packages, and `KafkaDekafNotPackedTests` fails the day the project is made packable while the driver builds a client without turning telemetry off. There is no floor-only pack guard for it yet: it is written when the project is made packable.
+- **No version of any other package moves**, and no other project references a Dekaf package of its own (`KafkaDekafFenceTests`); the Wolverine adapter, its tests and the integration suite keep the Dekaf 1.25.0 that WolverineFx.Kafka 7.0.0-rc.1 brings, which the new central row now names.
+
+Exit: none planned. When Dekaf has the telemetry switch, the floor moves to the release that has it and the driver is packed (a ninth package, with a floor-only pack guard like the Confluent driver's).

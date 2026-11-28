@@ -208,6 +208,24 @@
   </ItemGroup>
 
   <!--
+    The Dekaf version of the Dekaf driver (src/DataStudio.Kafka.Dekaf; AGENTS.md D36; Package budget changes, 2026-11-28). DataStudioDekafFloor is 1.25.0, the version WolverineFx.Kafka 7
+    pins, so a Wolverine host is never raised by the driver. Dekaf 1.29.0 behaved identically in every probe the spike re-ran (SPIKE-310, Q8). The rows are exact: Dekaf is one
+    maintainer's client, its codec packages are versioned with it, and a range would let a host take a release nobody here has read. The driver is not packed
+    (310-D decision 2, thomhurst/Dekaf#4210).
+  -->
+  <PropertyGroup Label="Kafka Dekaf version">
+    <DataStudioDekafFloor>1.25.0</DataStudioDekafFloor>
+    <DataStudioDekafVersion Condition="'$(DataStudioDekafVersion)' == ''">$(DataStudioDekafFloor)</DataStudioDekafVersion>
+  </PropertyGroup>
+
+  <ItemGroup Label="Kafka Dekaf driver (src/DataStudio.Kafka.Dekaf)">
+    <PackageVersion Include="Dekaf" Version="$(DataStudioDekafVersion)" />
+    <PackageVersion Include="Dekaf.Compression.Lz4" Version="$(DataStudioDekafVersion)" />
+    <PackageVersion Include="Dekaf.Compression.Zstd" Version="$(DataStudioDekafVersion)" />
+    <PackageVersion Include="Dekaf.Compression.Snappy" Version="$(DataStudioDekafVersion)" />
+  </ItemGroup>
+
+  <!--
     Wolverine's Kafka transport (the Kafka module M4, WOLV; AGENTS.md D43; Package budget changes, 2026-11-1x entry "WolverineFx.Kafka 6.61.0", 2026-11-28 entry for 7.0.0-rc.1).
     Referenced by src/DataStudio.Kafka.Wolverine, tests/DataStudio.Kafka.Integration.Tests and samples/DataStudio.Sample.Kafka (tests/DataStudio.Kafka.Wolverine.Tests takes it through its reference to the adapter). 7.0.0-rc.1
     moves Wolverine's Kafka transport from Confluent.Kafka to Dekaf 1.25.0 (it brings no Confluent package) and needs JasperFx 3.16.0, Marten 10's own, so a project that holds both

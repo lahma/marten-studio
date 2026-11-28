@@ -34,6 +34,17 @@ namespace DataStudio.Kafka
         public System.DateTimeOffset ReadAt { get; init; }
         public System.Collections.Generic.IReadOnlyList<DataStudio.Kafka.KafkaTopicPresence> Topics { get; init; }
     }
+    public sealed class KafkaConnection
+    {
+        public KafkaConnection() { }
+        public required string BootstrapServers { get; init; }
+        public string? ClientId { get; init; }
+        public DataStudio.Kafka.KafkaSaslMechanism SaslMechanism { get; init; }
+        public string? SaslPassword { get; init; }
+        public string? SaslUsername { get; init; }
+        public bool UseTls { get; init; }
+        public override string ToString() { }
+    }
     public sealed class KafkaCorrelationBuilder
     {
         public DataStudio.Kafka.KafkaCorrelationField CloudEvent(string attribute) { }
@@ -75,6 +86,7 @@ namespace DataStudio.Kafka
         public System.TimeSpan AdminIdleTimeout { get; set; }
         public DataStudio.Kafka.KafkaScanLimits Limits { get; }
         public System.TimeSpan RequestTimeout { get; set; }
+        public DataStudio.Kafka.KafkaEngineOptions AddCluster(string key, DataStudio.Kafka.KafkaConnection connection, System.Action<DataStudio.Kafka.KafkaClusterBuilder>? configure = null) { }
         public DataStudio.Kafka.KafkaEngineOptions RecordIndex<TIndex>()
             where TIndex :  class, DataStudio.Kafka.IKafkaRecordIndex { }
         public DataStudio.Kafka.KafkaEngineOptions Topic(string name, System.Action<DataStudio.Kafka.KafkaTopicBuilder> configure) { }
@@ -238,6 +250,13 @@ namespace DataStudio.Kafka
     public sealed class KafkaRedactionRule
     {
         public DataStudio.Kafka.KafkaRedactionBuilder Searchable() { }
+    }
+    public enum KafkaSaslMechanism
+    {
+        None = 0,
+        Plain = 1,
+        ScramSha256 = 2,
+        ScramSha512 = 3,
     }
     public sealed class KafkaScanLimits
     {
