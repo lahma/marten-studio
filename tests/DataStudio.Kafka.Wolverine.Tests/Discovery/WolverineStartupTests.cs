@@ -1,5 +1,3 @@
-using Confluent.Kafka;
-
 using DataStudio.Kafka.Core.Clusters;
 
 using DataStudio.Kafka.Wolverine.Tests.Support;
@@ -51,7 +49,7 @@ public class WolverineStartupTests
 
         KafkaClusterRegistry registry = WolverineRig.Registry(
             options,
-            static host => host.AddCluster("host", new ClientConfig { BootstrapServers = "host:9092" }),
+            static host => host.AddRegistration("host", new KafkaNeutralConnection(new KafkaNeutralEndpoint("host:9092")), null),
             lifetime: lifetime,
             asked: () => asked++);
 
@@ -141,7 +139,7 @@ public class WolverineStartupTests
         KafkaClusterRegistry registry = WolverineRig.Registry(options);
 
         registry.Clusters.Select(static x => x.Key).Should().Equal("wolverine-payments-eu", "wolverine-payments-eu/acme");
-        registry.Get("wolverine-payments-eu").ConsumerSettings["bootstrap.servers"].Should().Be("first:9092");
+        ((KafkaNeutralConnection)registry.Get("wolverine-payments-eu").Connection).Consumer.BootstrapServers.Should().Be("first:9092");
         registry.Notes.Should().ContainSingle().Which.Text.Should().Contain("wolverine-payments-eu").And.Contain("another transport");
     }
 
@@ -153,7 +151,7 @@ public class WolverineStartupTests
 
         KafkaClusterRegistry registry = WolverineRig.Registry(
             options,
-            static host => host.AddCluster("host", new ClientConfig { BootstrapServers = "host:9092" }),
+            static host => host.AddRegistration("host", new KafkaNeutralConnection(new KafkaNeutralEndpoint("host:9092")), null),
             static o => o.Cluster(static (_, _) => throw new TaskCanceledException("cancelled")));
 
         registry.Clusters.Select(static x => x.Key).Should().Equal("host", "wolverine");

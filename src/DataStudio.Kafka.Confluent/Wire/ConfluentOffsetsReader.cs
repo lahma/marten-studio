@@ -2,7 +2,7 @@ using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Clusters;
 
-namespace DataStudio.Kafka.Core.Wire.Confluent;
+namespace DataStudio.Kafka.Confluent.Wire;
 
 /// <summary>
 /// The handle the group-offsets read runs on: a consumer that is never subscribed or assigned (so it never fetches, and is polled only to
@@ -39,7 +39,7 @@ internal sealed class ConfluentOffsetsReader : IDisposable
             .SetLogHandler((_, message) => events.OnLog(key, "offsets", message))
             .SetErrorHandler((_, error) => events.OnError(key, "offsets", error));
 
-        if (cluster.TokenRefresh is { } refresh)
+        if (ConfluentCluster.TokenRefresh(cluster) is { } refresh)
         {
             builder.SetOAuthBearerTokenRefreshHandler((client, text) => ConfluentWireFactory.RefreshToken(refresh, client, text, key, "offsets", events));
         }

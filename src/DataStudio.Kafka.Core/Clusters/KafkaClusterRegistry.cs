@@ -238,7 +238,7 @@ internal sealed class KafkaClusterRegistry
                 continue;
             }
 
-            IReadOnlyList<string> problems = KafkaEngineOptionsValidation.ValidateContributed(contributed);
+            IReadOnlyList<string> problems = KafkaEngineOptionsValidation.ValidateContributed(contributed, options.Driver);
 
             if (problems.Count > 0)
             {
@@ -263,11 +263,7 @@ internal sealed class KafkaClusterRegistry
             }
 
             KafkaContributedCluster cleaned = contributed with { Topics = ValidTopics(contributed.Topics) };
-            KafkaEngineOptions.ClusterRegistration registration = new(
-                entryKey,
-                new Dictionary<string, string>(contributed.ConsumerConfig, StringComparer.Ordinal),
-                new Dictionary<string, string>(contributed.AdminConfig, StringComparer.Ordinal),
-                contributed.Builder);
+            KafkaEngineOptions.ClusterRegistration registration = new(entryKey, contributed.Connection, contributed.Builder);
 
             KafkaClusterDefinition definition = new(registration, options.Topics, cleaned, sourceName);
             clusters.Add(definition);

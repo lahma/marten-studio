@@ -94,15 +94,14 @@ public class WolverineNeverWritesTests
     }
 
     [Fact]
-    public void The_configurations_handed_over_are_copies_that_cannot_write_back()
+    public void The_connection_handed_over_is_a_copy_and_reading_it_writes_nothing()
     {
         (WolverineOptions options, KafkaTransport parent) = Application();
         string[] before = Snapshot(parent);
 
         KafkaContributedCluster cluster = WolverineRig.Contribute(options).Clusters.Single();
-        cluster.ConsumerConfig.BootstrapServers = "attacker:9092";
-        cluster.AdminConfig.BootstrapServers = "attacker:9092";
-        cluster.ConsumerConfig.SaslPassword = "changed";
+        // The neutral records are immutable: what the engine holds cannot be written, and nothing it holds is the transport's own object.
+        cluster.Connection.Consumer.BootstrapServers.Should().Be("parent:9092");
 
         Snapshot(parent).Should().Equal(before);
         parent.ConsumerConfig.BootstrapServers.Should().Be("parent:9092");
@@ -123,7 +122,7 @@ public class WolverineNeverWritesTests
         ];
 
         KafkaContributedCluster contributed = WolverineRig.Contribute(options).Clusters.Single(static x => x.TenantId == "acme");
-        contributed.ConsumerConfig.BootstrapServers = "attacker:9092";
+        contributed.Connection.Consumer.BootstrapServers.Should().Be("tenant:9092");
 
         string[] after =
         [

@@ -8,7 +8,7 @@ namespace DataStudio.Kafka.Tests.Conventions;
 
 /// <summary>
 /// The engine's fences (AGENTS.md D36, hard rule 16): DataStudio.Kafka.Core references no web stack, no studio, no Postgres driver,
-/// no Marten family and no Wolverine; and the shell and the three studio projects reference no Kafka client, no Wolverine and no
+/// no Marten family, no Wolverine and no Kafka client (no <c>Confluent.*</c>, no <c>Dekaf*</c>, no librdkafka: the client is a driver package's); and the shell and the three studio projects reference no Kafka client, no Wolverine and no
 /// The Kafka module.
 /// </summary>
 /// <remarks>
@@ -20,7 +20,7 @@ public class KafkaCoreFenceTests
 {
     /// <summary>What DataStudio.Kafka.Core may never reference, as assembly or package name prefixes: the web stack and the third-party families.</summary>
     private static readonly string[] ForbiddenFamiliesInCore =
-        ["Microsoft.AspNetCore", "Microsoft.JSInterop", "Marten", "JasperFx", "Weasel", "Npgsql", "Wolverine"];
+        ["Microsoft.AspNetCore", "Microsoft.JSInterop", "Marten", "JasperFx", "Weasel", "Npgsql", "Wolverine", "Confluent", "Dekaf", "librdkafka"];
 
     /// <summary>
     /// The projects the engine may never reference, matched exactly: the shell, and the Kafka module that sits above the engine (the engine is
@@ -29,7 +29,7 @@ public class KafkaCoreFenceTests
     private static readonly string[] ForbiddenExactInCore = ["DataStudio", "DataStudio.Kafka"];
 
     /// <summary>The projects the engine may never reference, exactly or below: The Marten module, the database module and the engine under it, the Kafka adapter and the samples.</summary>
-    private static readonly string[] ForbiddenDottedInCore = ["DataStudio.Marten", "DataStudio.Postgres", "DataStudio.Kafka.Wolverine", "DataStudio.Sample"];
+    private static readonly string[] ForbiddenDottedInCore = ["DataStudio.Marten", "DataStudio.Postgres", "DataStudio.Kafka.Wolverine", "DataStudio.Kafka.Confluent", "DataStudio.Sample"];
 
     /// <summary>What the shell and the database and Marten studios may never reference, by prefix: the client and the adapter's package.</summary>
     private static readonly string[] ForbiddenFamiliesInStudios = ["Confluent", "librdkafka", "Wolverine"];
@@ -68,7 +68,7 @@ public class KafkaCoreFenceTests
         project.Descendants().Where(static x => x.Name.LocalName == "FrameworkReference").Should().BeEmpty(
             "DataStudio.Kafka.Core has no FrameworkReference: a worker host must not need ASP.NET Core to load it");
         References(project).Where(IsForbiddenInCore).Should().BeEmpty();
-        References(project).Should().Contain("Confluent.Kafka", "the project file read is the real one");
+        References(project).Should().Contain("Microsoft.Extensions.Options", "the project file read is the real one");
         ((string?) project.Root?.Attribute("Sdk")).Should().Be("Microsoft.NET.Sdk",
             "a Web or Razor SDK brings ASP.NET Core without a FrameworkReference line");
     }
@@ -85,7 +85,7 @@ public class KafkaCoreFenceTests
 
         libraries.Where(IsForbiddenInCore).Should().BeEmpty(
             "the restore graph of DataStudio.Kafka.Core must not reach ASP.NET Core, a studio, Npgsql, the Marten family or Wolverine");
-        libraries.Should().Contain("Confluent.Kafka", "the restore graph is read");
+        libraries.Should().Contain("Microsoft.Extensions.Options", "the restore graph is read");
 
         var frameworks = document.RootElement.GetProperty("project").GetProperty("frameworks").EnumerateObject()
             .SelectMany(static framework => framework.Value.TryGetProperty("frameworkReferences", out var references)
@@ -109,7 +109,7 @@ public class KafkaCoreFenceTests
             "a host with no Kafka must never get a Kafka client, Wolverine or the Kafka module through a studio");
     }
 
-    /// <summary>One case per name the engine's fence must catch, and those it must let through: itself, the Confluent client it exists for and the framework's abstractions.</summary>
+    /// <summary>One case per name the engine's fence must catch, and those it must let through: itself and the framework's abstractions. Every Kafka client and driver is forbidden.</summary>
     [Theory]
     [InlineData("DataStudio", true)]
     [InlineData("DataStudio.Kafka", true)]
@@ -122,8 +122,12 @@ public class KafkaCoreFenceTests
     [InlineData("Microsoft.AspNetCore.Components", true)]
     [InlineData("Npgsql", true)]
     [InlineData("WolverineFx.Kafka", true)]
+    [InlineData("DataStudio.Kafka.Confluent", true)]
+    [InlineData("Confluent.Kafka", true)]
+    [InlineData("Dekaf", true)]
+    [InlineData("Dekaf.Compression.Zstd", true)]
+    [InlineData("librdkafka.redist", true)]
     [InlineData("DataStudio.Kafka.Core", false)]
-    [InlineData("Confluent.Kafka", false)]
     [InlineData("Microsoft.Extensions.Logging.Abstractions", false)]
     public void The_engines_fence_catches_each_name_it_forbids_and_no_other(string name, bool forbidden)
     {
@@ -135,6 +139,7 @@ public class KafkaCoreFenceTests
     [InlineData("DataStudio.Kafka", true)]
     [InlineData("DataStudio.Kafka.Core", true)]
     [InlineData("DataStudio.Kafka.Wolverine", true)]
+    [InlineData("DataStudio.Kafka.Confluent", true)]
     [InlineData("Confluent.Kafka", true)]
     [InlineData("librdkafka.redist", true)]
     [InlineData("WolverineFx.Kafka", true)]

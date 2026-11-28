@@ -25,7 +25,7 @@ public abstract class PrunedScanLiveTests(KafkaFixture fixture)
 
     private static void Declare(KafkaEngineOptions options, string topic) => options.Topic(topic, t => t.Partitioner(KafkaPartitioner.Murmur2));
 
-    private ProducerConfig Producer() => new(fixture.Client("admin")) { Partitioner = Confluent.Kafka.Partitioner.Murmur2, LingerMs = 5, Acks = Acks.All };
+    private ProducerConfig Producer() => new(fixture.Client("admin")) { Partitioner = global::Confluent.Kafka.Partitioner.Murmur2, LingerMs = 5, Acks = Acks.All };
 
     private void ProduceKeyed(string topic, int from, int to)
     {

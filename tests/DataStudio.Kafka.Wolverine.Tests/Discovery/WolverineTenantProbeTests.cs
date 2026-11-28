@@ -70,8 +70,8 @@ public class WolverineTenantProbeTests
         KafkaClusterContribution contribution = WolverineRig.Contribute(options);
 
         contribution.Clusters.Select(static x => (x.Key, x.TenantId)).Should().Equal(("wolverine", null), ("wolverine", "acme"), ("wolverine", "globex"));
-        contribution.Clusters.Single(static x => x.TenantId == "acme").ConsumerConfig.BootstrapServers.Should().Be("tenant-a:9092");
-        contribution.Clusters.Single(static x => x.TenantId == "globex").AdminConfig.BootstrapServers.Should().Be("tenant-g:9092");
+        contribution.Clusters.Single(static x => x.TenantId == "acme").Connection.Consumer.BootstrapServers.Should().Be("tenant-a:9092");
+        contribution.Clusters.Single(static x => x.TenantId == "globex").Connection.Admin.BootstrapServers.Should().Be("tenant-g:9092");
         contribution.Clusters.Single(static x => x.TenantId == "acme").Topics.Select(static x => x.Name).Should().Equal("a.v1");
         contribution.Notes.Should().BeEmpty();
 
@@ -88,7 +88,7 @@ public class WolverineTenantProbeTests
         options.UseKafka("parent:9092").AddTenant("acme", static expression => expression.ConfigureClient(static c => c.BootstrapServers = "via-configure:9092"));
         WolverineRig.ConnectTenants(options, parent);
 
-        WolverineRig.Contribute(options).Clusters.Single(static x => x.TenantId == "acme").ConsumerConfig.BootstrapServers.Should().Be("via-configure:9092");
+        WolverineRig.Contribute(options).Clusters.Single(static x => x.TenantId == "acme").Connection.Consumer.BootstrapServers.Should().Be("via-configure:9092");
     }
 
     [Fact]

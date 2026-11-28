@@ -22,7 +22,6 @@ namespace DataStudio.Kafka
         public DataStudio.Kafka.KafkaClusterBuilder ConsumerGroup(string groupId) { }
         public DataStudio.Kafka.KafkaClusterBuilder DisplayName(string displayName) { }
         public DataStudio.Kafka.KafkaClusterBuilder Environment(string environment) { }
-        public DataStudio.Kafka.KafkaClusterBuilder OAuthBearerTokenRefresh(System.Action<Confluent.Kafka.IClient, string> handler) { }
         public DataStudio.Kafka.KafkaClusterBuilder Profile(DataStudio.Kafka.KafkaProfile profile) { }
         public DataStudio.Kafka.KafkaClusterBuilder Topic(string name, System.Action<DataStudio.Kafka.KafkaTopicBuilder> configure) { }
     }
@@ -74,11 +73,8 @@ namespace DataStudio.Kafka
     {
         public KafkaEngineOptions() { }
         public System.TimeSpan AdminIdleTimeout { get; set; }
-        public string GroupIdPrefix { get; set; }
         public DataStudio.Kafka.KafkaScanLimits Limits { get; }
         public System.TimeSpan RequestTimeout { get; set; }
-        public DataStudio.Kafka.KafkaEngineOptions AddCluster(string key, Confluent.Kafka.ClientConfig config, System.Action<DataStudio.Kafka.KafkaClusterBuilder>? configure = null) { }
-        public DataStudio.Kafka.KafkaEngineOptions AddCluster(string key, Confluent.Kafka.ConsumerConfig consumerConfig, Confluent.Kafka.AdminClientConfig adminConfig, System.Action<DataStudio.Kafka.KafkaClusterBuilder>? configure = null) { }
         public DataStudio.Kafka.KafkaEngineOptions RecordIndex<TIndex>()
             where TIndex :  class, DataStudio.Kafka.IKafkaRecordIndex { }
         public DataStudio.Kafka.KafkaEngineOptions Topic(string name, System.Action<DataStudio.Kafka.KafkaTopicBuilder> configure) { }

@@ -184,7 +184,7 @@ public class KafkaTopicPageTests
     public async Task Group_lag_and_a_refused_group()
     {
         await using KafkaCatalogRig rig = new(
-            engine: o => o.AddCluster("groups", new Confluent.Kafka.ClientConfig { BootstrapServers = "x:1" }, c => c.ConsumerGroup("billing").ConsumerGroup("denied-group")),
+            engine: o => o.AddCluster("groups", new global::Confluent.Kafka.ClientConfig { BootstrapServers = "x:1" }, c => c.ConsumerGroup("billing").ConsumerGroup("denied-group")),
             cluster: "groups");
         rig.Topic("orders", 1, 10);
         rig.Cluster.SetGroup("billing", "Stable", 3);

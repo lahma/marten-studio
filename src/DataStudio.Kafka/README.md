@@ -16,8 +16,9 @@ group joined.
 - `DataStudio.Kafka`: the pages. `services.AddDataStudio().AddKafka(k => k.AddCluster("orders", consumerConfig))`, beside
   `.AddMarten()` or `.AddPostgres()` or alone; `app.MapDataStudio()` serves the pages, at `/studio/kafka`. It brings the shell
   (`DataStudio`) and the engine, and references no database module, no diagnostics engine and no Npgsql.
-- `DataStudio.Kafka.Core`: the engine, with no ASP.NET Core, over Confluent.Kafka (it comes with `DataStudio.Kafka`).
-- `DataStudio.Kafka.Wolverine`: `k.UseWolverineKafka()` lists a Wolverine application's clusters and topics.
+- `DataStudio.Kafka.Core`: the engine, with no ASP.NET Core and no Kafka client (it comes with `DataStudio.Kafka`).
+- `DataStudio.Kafka.Confluent`: the Confluent.Kafka driver, the client the module reads with: `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()`. Add it beside `DataStudio.Kafka`.
+- `DataStudio.Kafka.Wolverine`: `k.UseWolverineKafka()` lists a Wolverine application's clusters and topics; a Wolverine host also calls `k.UseConfluent()`.
 
 Every capability is off by default (`SearchRecords`, `ReadPayloads`, `ExportRecords`, `LiveTail`), and each is asked of
 your policies per topic. See the documentation for authorization, redaction and limits.

@@ -156,7 +156,7 @@ public class KafkaRecordSearchLinksTests
         await using KafkaSearchRig rig = Rig(o =>
         {
             o.Topic("orders", static t => t.Correlation(static c => c.Header("order-id").Document("Order")));
-            o.ClusterSources.Add(_ => new FakeClusterSource(new KafkaClusterContribution(
+            o.AddSourceForTest(_ => new FakeClusterSource(new KafkaClusterContribution(
                 [FakeClusterSource.Cluster("wolverine"), FakeClusterSource.Cluster("wolverine", "acme"), FakeClusterSource.Cluster("wolverine", "globex")],
                 [])));
         });

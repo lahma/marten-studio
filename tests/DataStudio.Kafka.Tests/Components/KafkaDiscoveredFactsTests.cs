@@ -19,7 +19,7 @@ public class KafkaDiscoveredFactsTests
 
     private static KafkaCatalogRig Rig(Action<KafkaOptions>? studio, params KafkaSourceNote[] notes) =>
         new(
-            engine: o => o.ClusterSources.Add(_ => new FakeClusterSource(new KafkaClusterContribution(
+            engine: o => o.AddSourceForTest(_ => new FakeClusterSource(new KafkaClusterContribution(
                 [FakeClusterSource.Cluster("wolverine", null, FakeClusterSource.Topic("orders", KafkaTopicRole.ListenerAndSender), FakeClusterSource.Topic("wolverine-dlq", KafkaTopicRole.DeadLetter))],
                 notes))),
             studio: studio,
@@ -117,7 +117,7 @@ public class KafkaDiscoveredFactsTests
     public async Task The_sentence_that_waits_for_the_application_to_start_reads_in_general_words()
     {
         await using KafkaCatalogRig rig = new(
-            engine: o => o.ClusterSources.Add(_ => new FakeClusterSource(
+            engine: o => o.AddSourceForTest(_ => new FakeClusterSource(
                 new KafkaClusterContribution([FakeClusterSource.Cluster("wolverine")], [], Incomplete: true, IncompleteNote: "Tenant clusters are listed once the application has started.", CompleteWhen: new CancellationTokenSource().Token))),
             cluster: "wolverine");
 

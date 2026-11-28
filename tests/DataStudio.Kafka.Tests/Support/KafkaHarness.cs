@@ -5,6 +5,7 @@ using Confluent.Kafka;
 using DataStudio.Services.Settings;
 using DataStudio.Services;
 using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Drivers;
 using DataStudio.Kafka.Services;
 using DataStudio.Kafka.Tests.Contract;
 using DataStudio.Kafka.Tests.Support.FakeKafka;
@@ -189,7 +190,7 @@ internal sealed class KafkaHarness : IDisposable
             // The engine behind them: the fake broker's.
             services.AddSingleton(Engine.Catalog);
             services.AddSingleton(Engine.Provider.GetRequiredService<KafkaClusterRegistry>());
-            services.AddSingleton(Engine.Provider.GetRequiredService<KafkaSettingsReader>());
+            services.AddSingleton(Engine.Provider.GetRequiredService<IKafkaClusterSettingsReader>());
 
             // Search and the record page (UI-B): the engine's scanner and its owner budget over the same fake broker, and the services around them.
             services.AddSingleton<TimeProvider>(Engine.Clock);

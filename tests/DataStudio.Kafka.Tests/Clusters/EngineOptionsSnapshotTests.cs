@@ -5,7 +5,8 @@ using Confluent.Kafka;
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Logging;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Core.Wire.Confluent;
+using DataStudio.Kafka.Confluent;
+using DataStudio.Kafka.Confluent.Wire;
 using DataStudio.Kafka.Core.Windows;
 using DataStudio.Kafka.Tests.Contract;
 using DataStudio.Kafka.Tests.Support.FakeKafka;
@@ -39,7 +40,6 @@ public class EngineOptionsSnapshotTests
 
         options.RequestTimeout = TimeSpan.FromMilliseconds(1);
         options.AdminIdleTimeout = TimeSpan.FromMilliseconds(1);
-        options.GroupIdPrefix = "not valid!";
         options.Limits.CreateTimeMargin = TimeSpan.FromDays(9);
         options.Limits.QueueKilobytes = -5;
         options.Limits.FetchBytes = 1;
@@ -47,7 +47,6 @@ public class EngineOptionsSnapshotTests
         KafkaEngineSnapshot settings = registry.Settings;
         settings.RequestTimeout.Should().Be(TimeSpan.FromSeconds(10));
         settings.AdminIdleTimeout.Should().Be(TimeSpan.FromMinutes(5));
-        settings.GroupIdPrefix.Should().Be("data-studio-");
         settings.Limits.CreateTimeMargin.Should().Be(TimeSpan.FromMinutes(2));
         settings.Limits.QueueKilobytes.Should().Be(8192);
         settings.Limits.FetchBytes.Should().Be(8 * 1024 * 1024);
@@ -72,15 +71,16 @@ public class EngineOptionsSnapshotTests
     }
 
     [Fact]
-    public void The_scan_group_id_prefix_comes_from_the_snapshot()
+    public void The_scan_group_id_prefix_is_the_drivers_value_at_validation()
     {
         KafkaEngineOptions options = Options();
+        ConfluentDriver driver = (ConfluentDriver)options.Driver!;
         KafkaClusterRegistry registry = new(options);
-        options.GroupIdPrefix = "changed-";
+        driver.Options.GroupIdPrefix = "changed-";
 
         using ConfluentScanReader reader = new(
             registry.Get("main"),
-            registry.Settings,
+            driver.GroupIdPrefix,
             new WireReaderOptions(Guid.Parse("11111111-2222-3333-4444-555555555555"), WireIsolation.ReadCommitted, new KafkaScanLimits()),
             new ConfluentClientEvents(new KafkaEngineLoggers(new CapturingLoggerProvider().CreateFactory()), new KafkaLogOnce(TimeProvider.System), TimeProvider.System));
 

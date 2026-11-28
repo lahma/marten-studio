@@ -99,22 +99,36 @@ definition's raw dictionaries. "No match" is always drawn beside its count and e
 
 ## D36
 
-**DataStudio.Kafka.Core is the Kafka engine: Confluent.Kafka alone, behind a wire seam that exists for the fake.**
+**DataStudio.Kafka.Core is the Kafka engine and references no Kafka client; DataStudio.Kafka.Confluent is its Confluent.Kafka driver, behind a wire seam that exists for the fake.**
 
 `DataStudio.Kafka.Core` holds everything the Kafka module knows about Kafka: the catalog of clusters and topics, the topic overview, window
 resolution, the scan engine, the search predicates, the decoders, the governor and redaction. It has no ASP.NET Core
-(no `FrameworkReference`), references no shell, no module, no Npgsql, no Marten family and no Wolverine (`KafkaCoreFenceTests`,
+(no `FrameworkReference`), references no shell, no module, no Npgsql, no Marten family, no Wolverine and no Kafka client (no `Confluent.*`, `Dekaf*` or librdkafka, and not the driver package), at the project file, the restore graph and the built references (`KafkaCoreFenceTests`,
 which also holds the reverse: the shell, `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics` and `DataStudio.Marten` reference no Confluent,
-librdkafka, Wolverine or `DataStudio.Kafka*` package or project), and is packed at the family's version, like the other four packages. Its public types are in namespace `DataStudio.Kafka`, shared with the module above it: `KafkaEngineOptions` (the base of
+librdkafka, Wolverine or `DataStudio.Kafka*` package or project), and is packed at the family's version, like the other packages. Its public types are in namespace `DataStudio.Kafka`, shared with the module above it: `KafkaEngineOptions` (the base of
 the module's `KafkaOptions`), `KafkaClusterBuilder`, `KafkaTopicBuilder`, `KafkaKeyFormat`, `KafkaScanLimits`, and the decoder
 extension point (`IKafkaRecordDecoder`, `KafkaDecodeContext`, `KafkaDecodeResult`, `KafkaHeader`, `KafkaDecoders`). Later
 milestones add `KafkaRedactionBuilder` (M2, M3), `KafkaPartitioner` (M3) and the correlation and index seams (M4, M5),
-each a reviewed baseline change. Everything else is internal, with `InternalsVisibleTo` for `DataStudio.Kafka`, `DataStudio.Kafka.Wolverine` and the test
+each a reviewed baseline change. Everything else is internal, with `InternalsVisibleTo` for `DataStudio.Kafka`, `DataStudio.Kafka.Confluent`, `DataStudio.Kafka.Wolverine` and the test
 projects.
 
+**One driver per application, and one client in 3.0.** The engine reads Kafka through the internal `IKafkaDriver` (`DataStudio.Kafka.Core/Drivers`): its name for messages, `CreateWireFactory(IServiceProvider)` and
+`CreateSettingsReader(IServiceProvider)`, which build the wire factory and the Settings page's reader from the engine's options on first use (a factory a test registered first wins: `TryAdd`), `ValidateOptions` (the driver's
+own options, once per validation) and `Validate` (a cluster's connection: a driver refuses another driver's native form). The Confluent driver makes the admin pool, the offsets-reader pool and the client
+handlers itself, as one disposable object (`ConfluentWireFactory`) that the container owns, so no Confluent service is registered by the engine. `KafkaEngineOptions` holds at most one driver: choosing a second, different one
+throws at once (`InvalidOperationException`, naming both), choosing the same one again changes nothing, and a host with a cluster or a cluster source and no driver is a startup problem, reported through the options validation
+("No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent)."); a host with neither needs none. A cluster's connection is an internal `KafkaClusterConnection`, in one of two forms: the **neutral** one
+(`KafkaNeutralConnection`: servers, client id, TLS, a SASL mechanism of `None`, PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512 with user name and password, for the scan side and the metadata side) that every driver accepts and a cluster source contributes, or a driver's **native** form
+(the Confluent driver's `ConfluentConnection`: the host's consumer and admin property dictionaries, cloned and split by role). What a driver keeps on a cluster beyond its connection (the Confluent driver's OAuth hook) is one slot on the cluster's builder that the engine
+carries to the cluster's definition untouched. The Confluent driver maps a neutral connection with `security.protocol` from TLS and SASL (`SASL_SSL`, `SSL`, `SASL_PLAINTEXT` or `PLAINTEXT`), `sasl.mechanism`, `sasl.username`, `sasl.password`, `bootstrap.servers` and `client.id`
+(`ConfluentNeutralMappingTests`). Its calls are extension methods in namespace `DataStudio.Kafka`, so a host's call site compiles unchanged once it references the package: `UseConfluent(Action<KafkaConfluentOptions>?)`, `AddCluster` (both overloads; each
+also chooses the driver) and `KafkaClusterBuilder.OAuthBearerTokenRefresh`; `GroupIdPrefix` is `KafkaConfluentOptions.GroupIdPrefix`, taken at the first validation. `DataStudio.Kafka.Confluent` is packed with an exact dependency on its own `DataStudio.Kafka.Core` and checks it at startup
+(`KafkaConfluentVersionGuard`, with its IL test), and references `DataStudio.Kafka.Core` and Confluent.Kafka only (`KafkaConfluentFenceTests`). The wire, the scan reader, the offsets reader, the admin pool, the client events, the property scopes, the settings catalogue and the librdkafka half
+of the settings reader live there; their log events, ids, levels, templates and categories are unchanged and are written through the engine's `KafkaEngineLog`.
+
 **One client.** Confluent.Kafka is the only Kafka client (plan K2): floor 2.14.0 (the version WolverineFx.Kafka 6.61 pinned; a Wolverine 7 host has
-no Confluent.Kafka at all, because Dekaf is its client, and takes librdkafka only through this module until the driver split of 3.0's next packet),
-latest tested 2.16.0. It brings librdkafka's native binaries (`librdkafka.redist`) at its own version.
+no Confluent.Kafka of its own, because Dekaf is its client, and takes librdkafka only through the Confluent driver, which it adds itself with `UseConfluent()`),
+latest tested 2.16.0. It brings librdkafka's native binaries (`librdkafka.redist`) at its own version. A Dekaf driver is a second package behind the same seam (plan 2026-11-28, step 3).
 
 **The lag read has a consumer group.** The lag read uses a per-cluster consumer that is never subscribed, through a dependent admin
 client, because an admin handle has no consumer group and librdkafka 2.16.0 and earlier crash (#5040) on `NOT_COORDINATOR` in
@@ -671,8 +685,7 @@ transport, the adapter checks, by reflection and without invoking anything, that
 `AdminClientConfig` are Wolverine 7's own option types (`KafkaConsumerOptions`, `KafkaProducerOptions`, `KafkaAdminClientOptions`); a later Wolverine
 that changed one of them gets no cluster and one note ("Wolverine {version} keeps its Kafka configuration in a form Data Studio {own} cannot read, so no cluster was listed.", #103); a Wolverine 6 beside a 3.0 package is refused at restore (NU1605) and never gets that far. **Wolverine 7's facts, read at `V7.0.0-rc.1`:**
 the options hold `BootstrapServers`, `ClientId`, `UseTls`, `SaslMechanism` (Dekaf's enum), `SaslUsername` and `SaslPassword` and nothing more of the
-connection; the adapter builds the Confluent configuration the engine takes from them as copies, with `security.protocol` from TLS and SASL
-(`SASL_SSL`, `SSL`, `SASL_PLAINTEXT` or `PLAINTEXT`) and `sasl.mechanism` for PLAIN, SCRAM-SHA-256 and SCRAM-SHA-512, and a transport that set bootstrap servers on one
+connection; the adapter builds the engine's neutral connection from them as copies (the driver maps it: for Confluent, `security.protocol` from TLS and SASL and `sasl.mechanism` for PLAIN, SCRAM-SHA-256 and SCRAM-SHA-512), and a transport that set bootstrap servers on one
 of the consumer and admin options is read with the other's whole connection. A cluster that authenticates with GSSAPI, OAuth bearer or AWS MSK IAM
 (which Wolverine configures in builder callbacks that are never run, and refuses in the options at connect time) is not listed, with a note. Custom
 certificates and mutual TLS live in those callbacks too, so a cluster whose broker needs them is listed and then refused by the broker. Wolverine 7's
@@ -704,8 +717,7 @@ internals is touched (`UseWolverineKafka` names only the public `KafkaEngineOpti
 own, and `KafkaWolverineVersionGuardTests` scans the IL to keep it so). A public contributor interface would have frozen a seam with one
 consumer into DataStudio.Kafka.Core's baseline.
 
-**What a source may contribute.** Clusters, each with its consumer and admin configuration (cloned by the registry as `AddCluster` clones the
-host's, so a source cannot write back), a builder, and the topics it found; and notes. A cluster that breaks a rule of the host's own (a key, a
+**What a source may contribute.** Clusters, each with its neutral connection (immutable records, so a source cannot write back), a builder, and the topics it found; and notes. A cluster that breaks a rule of the host's own (a key, a
 display name, 50 groups, bootstrap servers, a topic name), or whose key a host cluster holds, is skipped and noted, never thrown: one bad discovery
 must not take down the host's own clusters. A source that throws costs a note. The Settings page shows each note in its general words only (`What` and `Reason`, built by `KafkaRegistryNote.Generic`), never the note's own sentence,
 which can name a tenant, a topic or a broker a visitor's policy refuses (D35); the log

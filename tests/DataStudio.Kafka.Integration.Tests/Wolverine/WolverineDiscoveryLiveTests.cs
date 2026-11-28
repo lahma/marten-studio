@@ -5,6 +5,7 @@ using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 
 using DataStudio.Kafka.Core.Catalog;
+using DataStudio.Kafka.Confluent;
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Scanning;
@@ -45,7 +46,7 @@ public sealed class WolverineDiscoveryLiveTests(Kafka4Fixture parent)
     {
         config.BootstrapServers = broker.Bootstrap;
         config.SecurityProtocol = SecurityProtocol.SaslPlaintext;
-        config.SaslMechanism = Confluent.Kafka.SaslMechanism.Plain;
+        config.SaslMechanism = global::Confluent.Kafka.SaslMechanism.Plain;
         config.SaslUsername = "admin";
         config.SaslPassword = KafkaFixture.Password("admin");
         return config;
@@ -95,7 +96,7 @@ public sealed class WolverineDiscoveryLiveTests(Kafka4Fixture parent)
             options.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
         });
         builder.Services.AddDataStudio().AddPostgres();
-        builder.Services.AddDataStudio().AddKafka(kafka => kafka.UseWolverineKafka(wolverine => wolverine.CloudEventsSerializer<LiveStructuredSerializer>()));
+        builder.Services.AddDataStudio().AddKafka(kafka => kafka.UseConfluent().UseWolverineKafka(wolverine => wolverine.CloudEventsSerializer<LiveStructuredSerializer>()));
 
         await using WebApplication app = builder.Build();
         await app.StartAsync(Token);
@@ -134,8 +135,8 @@ public sealed class WolverineDiscoveryLiveTests(Kafka4Fixture parent)
             KafkaClusterDefinition own = registry.Get("wolverine");
             KafkaClusterDefinition acme = registry.Get("wolverine/acme");
             (acme.BaseKey, acme.TenantId, acme.Source).Should().Be(("wolverine", "acme", "Wolverine"));
-            acme.ConsumerSettings["bootstrap.servers"].Should().Be(tenant.Bootstrap);
-            own.ConsumerSettings["bootstrap.servers"].Should().Be(parent.Bootstrap);
+            ConfluentCluster.ConsumerSettings(acme)["bootstrap.servers"].Should().Be(tenant.Bootstrap);
+            ConfluentCluster.ConsumerSettings(own)["bootstrap.servers"].Should().Be(parent.Bootstrap);
 
             // The catalog: the listener with its group, the sender, and the native dead-letter topic.
             KafkaDiscoveredTopic listener = own.Descriptor(listen).Discovered!;
@@ -162,7 +163,9 @@ public sealed class WolverineDiscoveryLiveTests(Kafka4Fixture parent)
             Topics(tenant).Should().Equal(tenantTopicsBefore);
             (await GroupsAsync(parent)).Should().Equal(groupsBefore);
             (await GroupsAsync(tenant)).Should().Equal(tenantGroupsBefore);
-            (await GroupsAsync(parent)).Concat(await GroupsAsync(tenant)).Should().NotContain(static x => x.StartsWith("data-studio-", StringComparison.Ordinal));
+            // Not a group the fixture's other classes left on the shared brokers (AclCatalogLiveTests commits one named data-studio-lag-{RunId} on purpose): none that is new.
+            (await GroupsAsync(parent)).Concat(await GroupsAsync(tenant)).Except(groupsBefore.Concat(tenantGroupsBefore))
+                .Should().NotContain(static x => x.StartsWith("data-studio-", StringComparison.Ordinal));
 
             HostConfigurations(transport).Should().Equal(hostBefore, "the adapter and the scans wrote nothing into the host's configuration");
         }

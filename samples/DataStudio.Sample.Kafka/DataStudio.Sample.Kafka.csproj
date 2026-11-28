@@ -12,7 +12,7 @@
     -->
   </PropertyGroup>
 
-  <!-- Confluent.Kafka arrives through DataStudio.Kafka.Core, with no reference of its own: the seeder is the one place this host uses it. -->
+  <!-- Confluent.Kafka arrives through DataStudio.Kafka.Confluent, with no reference of its own: the seeder is the one place this host uses it. -->
   <ItemGroup>
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Testcontainers.Kafka" />
@@ -33,6 +33,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/DataStudio.Marten/DataStudio.Marten.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka/DataStudio.Kafka.csproj" />
+    <ProjectReference Include="../../src/DataStudio.Kafka.Confluent/DataStudio.Kafka.Confluent.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka.Wolverine/DataStudio.Kafka.Wolverine.csproj" />
     <ProjectReference Include="../DataStudio.Sample.Marten.Domain/DataStudio.Sample.Marten.Domain.csproj" />
   </ItemGroup>

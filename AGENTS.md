@@ -22,10 +22,10 @@ endpoint pipeline:
   own credentials can read, alone or beside the others, and needs no database.
 - **The engines** have no UI: `DataStudio.Postgres.Diagnostics` (no ASP.NET Core) holds the health sweep and its checks, the
   facts they read, `IPostgresDiagnostics` and the health-check export, and a host with no UI to mount (a worker, a job host,
-  a shared library) takes it alone and calls `AddPostgresDiagnostics()`; `DataStudio.Kafka.Core` is the Kafka engine, and
-  `DataStudio.Kafka.Wolverine` lists a Wolverine application's clusters and topics.
+  a shared library) takes it alone and calls `AddPostgresDiagnostics()`; `DataStudio.Kafka.Core` is the Kafka engine and holds no Kafka client,
+  `DataStudio.Kafka.Confluent` is its Confluent.Kafka driver, and `DataStudio.Kafka.Wolverine` lists a Wolverine application's clusters and topics.
 
-That is seven packages at one version, each pinned exactly to the ones below it. Data Studio is not a standalone
+That is eight packages at one version, each pinned exactly to the ones below it. Data Studio is not a standalone
 application, a fleet monitor or a connection-string tool. Everything the Marten module knows, it knows because the host
 configured Marten that way: aliases, duplicated fields, soft delete, tenancy, projections and metadata columns all come from
 `StoreOptions`. That is the whole reason a Marten UI is better than pgAdmin, and it is why the data layer is keyed on
@@ -58,7 +58,7 @@ This file holds what applies in every directory. What applies to one area is in 
 | `src/DataStudio/`, or any component, stylesheet or script | [src/DataStudio/AGENTS.md](src/DataStudio/AGENTS.md) | hard rules 3; D2, D10, D11, D22, D23, D24, D25, D26, D34, D44 |
 | `src/DataStudio.Postgres/`, `src/DataStudio.Postgres.Diagnostics/` | [src/DataStudio.Postgres/AGENTS.md](src/DataStudio.Postgres/AGENTS.md) | hard rules 4; D8, D13, D27, D29, D31, D32, D33 |
 | `src/DataStudio.Marten/` | [src/DataStudio.Marten/AGENTS.md](src/DataStudio.Marten/AGENTS.md) | hard rules 10, 11, 14, 15; D6, D7, D9, D14, D28 |
-| `src/DataStudio.Kafka/`, `src/DataStudio.Kafka.Core/`, `src/DataStudio.Kafka.Wolverine/` | [src/DataStudio.Kafka/AGENTS.md](src/DataStudio.Kafka/AGENTS.md) | hard rules 17; D35, D36, D37, D38, D39, D40, D41, D42, D43, D45, D46, D47, D48, D50 |
+| `src/DataStudio.Kafka/`, `src/DataStudio.Kafka.Core/`, `src/DataStudio.Kafka.Confluent/`, `src/DataStudio.Kafka.Wolverine/` | [src/DataStudio.Kafka/AGENTS.md](src/DataStudio.Kafka/AGENTS.md) | hard rules 17; D35, D36, D37, D38, D39, D40, D41, D42, D43, D45, D46, D47, D48, D50 |
 | `tests/` | [tests/AGENTS.md](tests/AGENTS.md) | D16, D19; Testing |
 | `samples/` | [samples/AGENTS.md](samples/AGENTS.md) | D17, D18 |
 | `build/`, `Directory.*.props`, a package reference, `.github/workflows/`, a release | [build/AGENTS.md](build/AGENTS.md) | hard rules 2, 8; D15; the package budget, Build, Release engineering |
@@ -116,7 +116,8 @@ The rules that hold in every directory are whole here. The others are in their a
    the six inbound types (`IPostgresDatabaseSource`, `IPostgresCapacitySource` and their records), the D31 read model and the
    connection history's four (`AddPostgresConnectionHistory`, its options, `IPostgresConnectionHistoryStore` and
    `PostgresConnectionSample`). `DataStudio.Kafka.Core`'s is its own (its registration types, its extension points, and D50's
-   `IKafkaDiagnostics` with its read model, which is extend-only like D31's), and `DataStudio.Kafka.Wolverine`'s is one static class
+   `IKafkaDiagnostics` with its read model, which is extend-only like D31's), `DataStudio.Kafka.Confluent`'s is one static class and one class
+   (`KafkaConfluentExtensions`: `UseConfluent`, `AddCluster`, `OAuthBearerTokenRefresh`; `KafkaConfluentOptions`), and `DataStudio.Kafka.Wolverine`'s is one static class
    and one class (`UseWolverineKafka`, `KafkaWolverineOptions`).
    Anything else that appears in any baseline is a mistake, not a feature.
    Never hand-edit a `.verified.txt`: run the test, read the diff deliberately, say in the pull request what moved and
@@ -140,7 +141,7 @@ The rules that hold in every directory are whole here. The others are in their a
     behaviour is to stop and report the question, never to guess. Full text: hard rule 13.
 
 16. **The fences are the assemblies.** The references run one way: Marten → Postgres → shell, Postgres → engine, Kafka →
-    shell and Kafka.Core, Kafka.Wolverine → Kafka.Core. **The shell, `src/DataStudio`, references ASP.NET Core and nothing
+    shell and Kafka.Core, Kafka.Confluent → Kafka.Core, Kafka.Wolverine → Kafka.Core. **The shell, `src/DataStudio`, references ASP.NET Core and nothing
     else** (`ShellFenceTests`). **The Postgres module and the engine, `src/DataStudio.Postgres` and
     `src/DataStudio.Postgres.Diagnostics`, reference no Marten, JasperFx or Weasel assembly or package**, directly, through a
     project or transitively: `PostgresFenceTests` holds that line at the project files, the restore graphs, the built
@@ -152,9 +153,12 @@ The rules that hold in every directory are whole here. The others are in their a
     module, the engine and the Marten module reference no `Confluent.*`, `Wolverine*` or `DataStudio.Kafka*` assembly or
     package, and their source names no Kafka (`PostgresKafkaFenceTests`, `ModuleNeutralityTests`). **The Kafka module
     references the shell and its engine and no Postgres module, no engine of Postgres and no Npgsql**, no Marten, JasperFx,
-    Weasel or Wolverine, and its built assembly no `Confluent.*` (the client is `DataStudio.Kafka.Core`'s)
-    (`KafkaFenceTests`, `KafkaCoreFenceTests`). `DataStudio.Kafka.Wolverine` references `DataStudio.Kafka.Core` and
-    WolverineFx.Kafka only: no shell, no module, no Marten, Weasel or Npgsql (`KafkaWolverineFenceTests`), and
+    Weasel or Wolverine, and **no Kafka client and no driver**: neither it nor `DataStudio.Kafka.Core` references a `Confluent.*`, `Dekaf*` or
+    `librdkafka*` assembly or package, nor `DataStudio.Kafka.Confluent`, at the project file, the restore graph and the built references
+    (`KafkaFenceTests`, `KafkaCoreFenceTests`); the client is a driver package's, and a host adds the driver it uses. `DataStudio.Kafka.Confluent` references
+    `DataStudio.Kafka.Core` and `Confluent.Kafka` only: no shell, no module, no Wolverine, no database package, no ASP.NET Core (`KafkaConfluentFenceTests`).
+    `DataStudio.Kafka.Wolverine` references `DataStudio.Kafka.Core` and
+    WolverineFx.Kafka only: no shell, no module, no driver, no Marten, Weasel or Npgsql (`KafkaWolverineFenceTests`), and
     `DataStudio.Kafka.Tests` does not reference it. A page assembly's root is one segment, unique and never one the shell
     uses (`/postgres`, `/marten`, `/kafka`), and the route table refuses a route two pages claim. Full text: hard rule 16.
 
@@ -195,7 +199,7 @@ The decisions that hold in every directory are whole here. The others are in the
 | **D33** The Connection page shows a data source's settings one by one, never its connection string | [Postgres](src/DataStudio.Postgres/AGENTS.md) |
 | **D34** A module joins the shell: the Kafka module is one, and so are the database modules | [shell](src/DataStudio/AGENTS.md) |
 | **D35** The Kafka module is authorized on a resource of its own, by policies of its own | [Kafka](src/DataStudio.Kafka/AGENTS.md) |
-| **D36** `DataStudio.Kafka.Core` is the Kafka engine: Confluent.Kafka alone, behind a wire seam that exists for the fake | [Kafka](src/DataStudio.Kafka/AGENTS.md) |
+| **D36** `DataStudio.Kafka.Core` is the Kafka engine and references no Kafka client: a driver package, `DataStudio.Kafka.Confluent`, brings Confluent.Kafka behind a wire seam that exists for the fake | [Kafka](src/DataStudio.Kafka/AGENTS.md) |
 | **D37** In the Kafka module, a read never writes | [Kafka](src/DataStudio.Kafka/AGENTS.md) |
 | **D38** The Kafka module's windows and negatives are truthful | [Kafka](src/DataStudio.Kafka/AGENTS.md) |
 | **D39** The Kafka module's search predicates are one hand-written grammar, three-valued, and compared as bytes where they can be | [Kafka](src/DataStudio.Kafka/AGENTS.md) |
@@ -221,8 +225,9 @@ in `analyzers/` is `netstandard2.0`, which the compiler that loads it needs, and
 (`Marten`, floor `10.0.0-rc.3` and below 11.0.0, and the Postgres module at exactly its own version), plus the framework reference; it has no direct `Npgsql`, which
 arrives through `Weasel.Postgresql`. The engine (`DataStudio.Postgres.Diagnostics`) takes `Npgsql` (floor `9.0.4`) and four
 `Microsoft.Extensions.*` abstractions (floor `10.0.0`), with no framework reference at all. The Kafka module takes the shell and
-`DataStudio.Kafka.Core`, each at exactly its own version, plus the framework reference; the Kafka engine takes `Confluent.Kafka` (floor
-`2.14.0`) and three `Microsoft.Extensions.*` abstractions, and `DataStudio.Kafka.Wolverine` `DataStudio.Kafka.Core` at exactly its own
+`DataStudio.Kafka.Core`, each at exactly its own version, plus the framework reference; the Kafka engine takes three `Microsoft.Extensions.*` abstractions
+and no Kafka client; the Confluent driver `DataStudio.Kafka.Confluent` takes `DataStudio.Kafka.Core` at exactly its own version and `Confluent.Kafka` (floor
+`2.14.0`); and `DataStudio.Kafka.Wolverine` `DataStudio.Kafka.Core` at exactly its own
 version and `WolverineFx.Kafka` (floor `7.0.0-rc.1`). No `Marten.AspNetCore`. The floors follow the latest releases (*Package budget changes*,
 2026-11-03 and 2026-11-28), tested and packed as [build/AGENTS.md](build/AGENTS.md) says. Full text: [build-and-release.md](docs/maintainers/build-and-release.md#d3).
 
@@ -242,7 +247,7 @@ Full text: [authorization.md](docs/maintainers/authorization.md#d5).
 **D12 — The data seam is internal, across every assembly.** Per-area service interfaces (`IDocumentDataService`,
 `IEventDataService`, …) are internal, with `InternalsVisibleTo` for the test projects and along the references: from the shell to
 the three modules, from the engine to the Postgres and Marten modules, from the Postgres module to the Marten module, and from
-`DataStudio.Kafka.Core` to the Kafka module and `DataStudio.Kafka.Wolverine` (D30). Each package's *registration* surface is
+`DataStudio.Kafka.Core` to the Kafka module, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Wolverine` (D30). Each package's *registration* surface is
 snapshot-tested: the shell's two static classes and two classes; the Postgres module's one static class, two classes and one record; the Marten
 module's two static classes, two classes and two records; the Kafka module's one static class, two classes and one record; the engine's
 `AddPostgresDiagnostics`, the health-check extension, `PostgresDiagnosticsOptions`, the six inbound types (`IPostgresDatabaseSource`,
@@ -295,8 +300,8 @@ request that creates the directory, because `AgentsLayoutTests` fails on a direc
 longer exists. The roots in brief:
 - `src/DataStudio/` is the shell; `src/DataStudio.Postgres/` is the Postgres module, with no Marten, and
   `src/DataStudio.Postgres.Diagnostics/` the engine under it; `src/DataStudio.Marten/` holds the Marten screens and checks;
-  `src/DataStudio.Kafka/`, `src/DataStudio.Kafka.Core/` and `src/DataStudio.Kafka.Wolverine/` are the Kafka module, its engine and
-  its Wolverine adapter. A module has `Components/`, `Services/` and, where it has SQL, `Internal/Sql/` (hard rule 4).
+  `src/DataStudio.Kafka/`, `src/DataStudio.Kafka.Core/`, `src/DataStudio.Kafka.Confluent/` and `src/DataStudio.Kafka.Wolverine/` are the Kafka module, its engine,
+  the engine's Confluent.Kafka driver and its Wolverine adapter. A module has `Components/`, `Services/` and, where it has SQL, `Internal/Sql/` (hard rule 4).
 - `analyzers/` holds DS1305, the culture guard every project under `src/` compiles with (`src/Directory.Build.props`).
 - `samples/` holds the demo hosts and their demo data (D17, D18).
 - `tests/` holds the eight test projects ([tests/AGENTS.md](tests/AGENTS.md)).
@@ -315,7 +320,7 @@ projects that set `DataStudioPostgresPinsNpgsql`, and the shell they reference, 
 
 ```powershell
 .\build.ps1 Test                           # restore, compile, run all eight test projects
-.\build.ps1 Pack                           # the seven NuGet packages into artifacts/packages
+.\build.ps1 Pack                           # the eight NuGet packages into artifacts/packages
 dotnet test tests\DataStudio.Marten.Tests   # one fast suite alone
 ```
 

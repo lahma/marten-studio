@@ -6,7 +6,7 @@ using Confluent.Kafka.Admin;
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Logging;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Core.Wire.Confluent;
+using DataStudio.Kafka.Confluent.Wire;
 
 using DataStudio.Marten.Tests.Support;
 
@@ -55,7 +55,7 @@ public class ConfluentWireLeaseTests
                 Idle,
                 logs.CreateFactory().CreateLogger("test"));
 
-            Wire = new ConfluentWire(cluster, Admin, offsets, registry.Settings, events, loggers);
+            Wire = new ConfluentWire(cluster, Admin, offsets, registry.Settings, "data-studio-", events, loggers);
         }
 
         public KafkaClusterDefinition Cluster { get; }

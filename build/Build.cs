@@ -27,8 +27,8 @@ using Project = Fallout.Solutions.Project;
 /// Marten - the floor, or the latest-tested 9.x - in <c>Build.Marten.cs</c>, and the choice of Npgsql for
 /// the Postgres-only projects, with its second pass over <c>data-studio-postgres.slnf</c>, in
 /// <c>Build.Npgsql.cs</c>, and the choice of Confluent.Kafka for the Kafka projects in <c>Build.Confluent.cs</c>.
-/// There is no publish or archive target: Data Studio ships as seven NuGet packages (DataStudio.Postgres.Diagnostics, DataStudio,
-/// DataStudio.Postgres, DataStudio.Marten, DataStudio.Kafka.Core, DataStudio.Kafka and DataStudio.Kafka.Wolverine), released
+/// There is no publish or archive target: Data Studio ships as eight NuGet packages (DataStudio.Postgres.Diagnostics, DataStudio,
+/// DataStudio.Postgres, DataStudio.Marten, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka and DataStudio.Kafka.Wolverine), released
 /// together at one version, and nothing else.
 /// </remarks>
 [ShutdownDotNetAfterServerBuild]
@@ -147,7 +147,7 @@ partial class Build : FalloutBuild,
     // The Marten version goes to all three, the floor included (Build.Marten.cs says why). The Npgsql version of
     // this whole-solution pass is always the floor - never the requested one, which would reach the Marten module through
     // its Postgres module reference - and is said explicitly for the same reason (Build.Npgsql.cs). The Confluent.Kafka
-    // version goes to all three too: only the Kafka projects (DataStudio.Kafka.Wolverine among them, which takes it through WolverineFx.Kafka) reference the package (Build.Confluent.cs).
+    // version goes to all three too: only the Confluent driver and what references it reach the package (Build.Confluent.cs).
     Configure<DotNetRestoreSettings> IRestore.RestoreSettings => _ => _
         .SetProperty(MartenVersionProperty, ResolvedMartenVersion)
         .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)

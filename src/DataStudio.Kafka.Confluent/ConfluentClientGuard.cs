@@ -1,10 +1,10 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
-namespace DataStudio.Kafka.Core.Clusters;
+namespace DataStudio.Kafka.Confluent;
 
 /// <summary>
-/// Refuses to start the Kafka module on Confluent.Kafka 3 or later, and says what to do instead (#103).
+/// Refuses to start the Confluent driver on Confluent.Kafka 3 or later, and says what to do instead (#103).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -64,7 +64,7 @@ internal static class ConfluentClientGuard
     internal static string Refusal(Version confluent, string ownVersion) =>
         $"Data Studio {ownVersion} reads Kafka with Confluent.Kafka 2, and this application uses Confluent.Kafka " +
         $"{confluent.Major}.{confluent.Minor}.{Math.Max(confluent.Build, 0)}, a different client under the same package id. " +
-        "Keep Confluent.Kafka 2 for Data Studio 2.";
+        "Keep Confluent.Kafka 2 for this Data Studio.";
 
     /// <summary>The part of an assembly's informational version before the <c>+</c> build metadata, or its assembly version without one.</summary>
     private static string ReleaseVersion(Assembly assembly)

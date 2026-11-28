@@ -2,7 +2,8 @@ using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Logging;
-using DataStudio.Kafka.Core.Wire.Confluent;
+using DataStudio.Kafka.Core.Wire;
+using DataStudio.Kafka.Confluent.Wire;
 using DataStudio.Kafka.Tests.Contract;
 using DataStudio.Kafka.Tests.Support;
 
@@ -33,9 +34,9 @@ public class ConfluentOffsetsReaderTests
     public void A_reader_has_a_group_id_of_its_own_and_draining_and_disposing_it_are_safe_in_any_number()
     {
         (KafkaClusterDefinition cluster, ConfluentClientEvents events, KafkaEngineSnapshot snapshot) = Setup();
-        using ConfluentOffsetsReader reader = new(cluster, snapshot.GroupIdPrefix, events);
+        using ConfluentOffsetsReader reader = new(cluster, "data-studio-", events);
 
-        reader.GroupId.Should().StartWith(snapshot.GroupIdPrefix).And.HaveLength(snapshot.GroupIdPrefix.Length + 32);
+        reader.GroupId.Should().StartWith("data-studio-").And.HaveLength("data-studio-".Length + 32);
         reader.Admin.Should().NotBeNull();
 
         // Nothing is queued on a consumer nobody reads from, or the queue is served at once: neither blocks and neither throws.
@@ -53,8 +54,8 @@ public class ConfluentOffsetsReaderTests
     public void Two_readers_never_share_a_group_id()
     {
         (KafkaClusterDefinition cluster, ConfluentClientEvents events, KafkaEngineSnapshot snapshot) = Setup();
-        using ConfluentOffsetsReader first = new(cluster, snapshot.GroupIdPrefix, events);
-        using ConfluentOffsetsReader second = new(cluster, snapshot.GroupIdPrefix, events);
+        using ConfluentOffsetsReader first = new(cluster, "data-studio-", events);
+        using ConfluentOffsetsReader second = new(cluster, "data-studio-", events);
 
         first.GroupId.Should().NotBe(second.GroupId);
     }
@@ -83,7 +84,7 @@ public class ConfluentOffsetsReaderTests
         CapturingLoggerProvider logs = new();
         ConfluentClientEvents events = new(new KafkaEngineLoggers(logs.CreateFactory()), new KafkaLogOnce(TimeProvider.System), TimeProvider.System);
 
-        using ConfluentOffsetsReader reader = new(cluster, KafkaEngineSnapshot.Take(options).GroupIdPrefix, events);
+        using ConfluentOffsetsReader reader = new(cluster, "data-studio-", events);
         called.Task.IsCompleted.Should().BeFalse("the hook runs when the queue is served, on no thread of its own");
 
         reader.Drain();
@@ -93,7 +94,7 @@ public class ConfluentOffsetsReaderTests
     }
 
     [Fact]
-    public async Task The_engine_registers_the_readers_pool_and_creates_no_reader_until_a_lag_read_needs_one()
+    public async Task The_driver_makes_the_readers_pool_and_creates_no_client_until_a_read_needs_one()
     {
         ServiceCollection services = new();
         services.AddLogging();
@@ -103,6 +104,9 @@ public class ConfluentOffsetsReaderTests
 
         await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
 
-        provider.GetRequiredService<KafkaAdminPool<ConfluentOffsetsReader>>().ClientCount.Should().Be(0, "no consumer is built until the lag is read");
+        ConfluentWireFactory factory = provider.GetRequiredService<IKafkaWireFactory>().Should().BeOfType<ConfluentWireFactory>().Which;
+
+        factory.OffsetsPool.ClientCount.Should().Be(0, "no consumer is built until the lag is read");
+        factory.AdminPool.ClientCount.Should().Be(0, "no admin client exists until a read needs one");
     }
 }

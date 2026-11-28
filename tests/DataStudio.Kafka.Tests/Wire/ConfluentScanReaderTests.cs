@@ -5,7 +5,7 @@ using Confluent.Kafka;
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Logging;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Core.Wire.Confluent;
+using DataStudio.Kafka.Confluent.Wire;
 using DataStudio.Kafka.Tests.Support.FakeKafka;
 
 using DataStudio.Marten.Tests.Support;
@@ -29,7 +29,7 @@ public class ConfluentScanReaderTests
         CapturingLoggerProvider logs = new();
         ConfluentClientEvents events = new(new KafkaEngineLoggers(logs.CreateFactory()), new KafkaLogOnce(TimeProvider.System), TimeProvider.System);
 
-        return new ConfluentScanReader(cluster, KafkaEngineSnapshot.Take(options), new WireReaderOptions(Guid.NewGuid(), WireIsolation.ReadCommitted, new KafkaScanLimits()), events);
+        return new ConfluentScanReader(cluster, "data-studio-", new WireReaderOptions(Guid.NewGuid(), WireIsolation.ReadCommitted, new KafkaScanLimits()), events);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class ConfluentScanReaderTests
 
         Func<ConfluentScanReader> build = () => new ConfluentScanReader(
             cluster,
-            KafkaEngineSnapshot.Take(options),
+            "data-studio-",
             new WireReaderOptions(Guid.NewGuid(), WireIsolation.ReadCommitted, new KafkaScanLimits()),
             events);
 

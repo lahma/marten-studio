@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using DataStudio.Kafka.Core.Drivers;
+
 namespace DataStudio.Kafka.Core.Clusters;
 
 /// <summary>
@@ -13,7 +15,8 @@ internal static partial class KafkaEngineOptionsValidation
 
     /// <summary>The problems with <paramref name="cluster" />; empty when there are none.</summary>
     /// <param name="cluster">The contributed cluster.</param>
-    public static IReadOnlyList<string> ValidateContributed(KafkaContributedCluster cluster)
+    /// <param name="driver">The driver, which may refuse a connection it cannot use.</param>
+    public static IReadOnlyList<string> ValidateContributed(KafkaContributedCluster cluster, IKafkaDriver? driver)
     {
         ArgumentNullException.ThrowIfNull(cluster);
 
@@ -30,10 +33,12 @@ internal static partial class KafkaEngineOptionsValidation
             problems.Add(label + ": a tenant id must be 1 to " + KafkaClusterKey.MaxTenantIdLength.ToString(CultureInfo.InvariantCulture) + " characters with no control character.");
         }
 
-        if (string.IsNullOrWhiteSpace(cluster.ConsumerConfig.BootstrapServers) || string.IsNullOrWhiteSpace(cluster.AdminConfig.BootstrapServers))
+        if (!cluster.Connection.NamesBootstrapServers)
         {
             problems.Add(label + ": the configuration has no bootstrap.servers.");
         }
+
+        driver?.Validate(label, cluster.Connection, problems);
 
         string? displayName = cluster.Builder.DisplayNameText;
 

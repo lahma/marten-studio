@@ -1,7 +1,7 @@
 using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Core.Wire.Confluent;
+using DataStudio.Kafka.Confluent.Wire;
 using DataStudio.Kafka.Tests.Contract;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -23,7 +23,7 @@ public sealed class AdminPoolShutdownLiveTests
             new ClientConfig { BootstrapServers = "127.0.0.1:1" },
             configure: static options => options.RequestTimeout = TimeSpan.FromSeconds(5));
 
-        KafkaAdminPool<IAdminClient> pool = harness.Provider.GetRequiredService<KafkaAdminPool<IAdminClient>>();
+        KafkaAdminPool<IAdminClient> pool = ((ConfluentWireFactory)harness.Provider.GetRequiredService<IKafkaWireFactory>()).AdminPool;
         using CancellationTokenSource caller = new();
 
         Task<WireResult<WireMetadata>> read = harness.Wire.GetMetadataAsync(caller.Token);

@@ -5,6 +5,7 @@ using Bunit;
 using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Drivers;
 using DataStudio.Kafka.Core.Predicates;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Services;
@@ -224,7 +225,7 @@ public class KafkaRecordDetailTests
                 SaslPassword = Secret,
             }));
 
-        KafkaClusterSettingsView view = rig.Engine.Provider.GetRequiredService<KafkaSettingsReader>()
+        KafkaClusterSettingsView view = rig.Engine.Provider.GetRequiredService<IKafkaClusterSettingsReader>()
             .Read(rig.Engine.Provider.GetRequiredService<KafkaClusterRegistry>().Get("secured"));
 
         string command = KafkaMatchView.Kcat("orders.v1", 3, 1200, view);

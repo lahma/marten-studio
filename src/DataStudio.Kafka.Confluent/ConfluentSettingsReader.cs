@@ -1,44 +1,11 @@
 using System.Globalization;
 
+using DataStudio.Kafka.Confluent.Wire;
+using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Drivers;
 using DataStudio.Kafka.Core.Wire;
-using DataStudio.Kafka.Core.Wire.Confluent;
 
-namespace DataStudio.Kafka.Core.Clusters;
-
-/// <summary>Which of the engine's clients a setting of the host's reaches.</summary>
-internal enum KafkaSettingRole
-{
-    /// <summary>The scan consumer and the admin client (the configuration was one <c>ClientConfig</c>, or both configurations hold the same value).</summary>
-    Both,
-
-    /// <summary>Only the scan consumer: a consumer-only key, or a value that differs from the admin configuration's.</summary>
-    ScansOnly,
-
-    /// <summary>Only the admin client, which reads metadata: a value that differs from the consumer configuration's, or a key only it holds.</summary>
-    MetadataOnly,
-}
-
-/// <summary>One of the host's settings as the page shows it. <see cref="Shown" /> is never the raw value of a secret.</summary>
-/// <param name="Key">The configuration key.</param>
-/// <param name="Exposure">How the key is classified.</param>
-/// <param name="Shown">What the page may display.</param>
-/// <param name="Role">Which client uses it.</param>
-internal sealed record KafkaSettingRow(string Key, KafkaSettingExposure Exposure, string Shown, KafkaSettingRole Role);
-
-/// <summary>A value the engine's clients set over the host's, or a key they drop (D37).</summary>
-/// <param name="Key">The configuration key.</param>
-/// <param name="EngineValue">What the engine's clients use; <c>removed</c> for a key they drop.</param>
-/// <param name="Why">The reason, in D37's words.</param>
-internal sealed record KafkaSettingOverride(string Key, string EngineValue, string Why);
-
-/// <summary>A cluster's settings for the page.</summary>
-/// <param name="Host">What the host set, ordinal by key.</param>
-/// <param name="Overrides">What the engine's clients set over it, by key.</param>
-/// <param name="TokenRefreshDeclared">Whether an OAuth token refresh was declared; the delegate itself never leaves the definition.</param>
-internal sealed record KafkaClusterSettingsView(
-    IReadOnlyList<KafkaSettingRow> Host,
-    IReadOnlyList<KafkaSettingOverride> Overrides,
-    bool TokenRefreshDeclared);
+namespace DataStudio.Kafka.Confluent;
 
 /// <summary>
 /// Reads a cluster's configuration for display (decision 3, spec B.6.2: "the raw configuration never leaves the reader"). The cloned
@@ -46,7 +13,8 @@ internal sealed record KafkaClusterSettingsView(
 /// secret is only "set" or "not set", a path is never opened and a key nobody classified is withheld.
 /// </summary>
 /// <param name="settings">The engine options as validated.</param>
-internal sealed class KafkaSettingsReader(KafkaEngineSnapshot settings)
+/// <param name="groupIdPrefix">The scan consumers' group id prefix, as the driver validated it.</param>
+internal sealed class ConfluentSettingsReader(KafkaEngineSnapshot settings, string groupIdPrefix) : IKafkaClusterSettingsReader
 {
     private const string UserInfoMask = "•••";
 
@@ -71,12 +39,13 @@ internal sealed class KafkaSettingsReader(KafkaEngineSnapshot settings)
 
     /// <summary>The settings of a cluster for the page.</summary>
     /// <param name="definition">The cluster.</param>
+    /// <inheritdoc />
     public KafkaClusterSettingsView Read(KafkaClusterDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
 
-        IReadOnlyDictionary<string, string> consumer = definition.ConsumerSettings;
-        IReadOnlyDictionary<string, string> admin = definition.AdminSettings;
+        IReadOnlyDictionary<string, string> consumer = ConfluentCluster.ConsumerSettings(definition);
+        IReadOnlyDictionary<string, string> admin = ConfluentCluster.AdminSettings(definition);
         List<KafkaSettingRow> rows = [];
 
         foreach (string key in consumer.Keys.Union(admin.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal))
@@ -103,7 +72,7 @@ internal sealed class KafkaSettingsReader(KafkaEngineSnapshot settings)
             }
         }
 
-        return new KafkaClusterSettingsView(rows, Overrides(definition), definition.TokenRefresh is not null);
+        return new KafkaClusterSettingsView(rows, Overrides(definition), ConfluentCluster.TokenRefresh(definition) is not null);
     }
 
     private static KafkaSettingRow Row(string key, string value, KafkaSettingRole role)
@@ -144,7 +113,7 @@ internal sealed class KafkaSettingsReader(KafkaEngineSnapshot settings)
     private List<KafkaSettingOverride> Overrides(KafkaClusterDefinition definition)
     {
         KafkaScanLimits limits = settings.Limits;
-        string prefix = settings.GroupIdPrefix;
+        string prefix = groupIdPrefix;
         Guid scanId = Guid.Empty;
 
         IReadOnlyList<KeyValuePair<string, string>> consumer = ConfluentClientSettings.ConsumerEngineSettings(definition, scanId, WireIsolation.ReadCommitted, limits, prefix);

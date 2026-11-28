@@ -110,6 +110,7 @@ internal static class WolverineRig
         KafkaEngineOptions engine = new();
         host?.Invoke(engine);
         engine.UseWolverineKafka(configure);
+        engine.UseDriver(new TestKafkaDriver());
 
         if (asked is not null)
         {
@@ -159,5 +160,23 @@ internal sealed class CountingSource(IKafkaClusterSource inner, Action asked) : 
     {
         asked();
         return inner.Contribute();
+    }
+}
+
+/// <summary>A driver that is no client: the adapter's registry needs one chosen (AGENTS.md D36) and these tests reach no broker.</summary>
+internal sealed class TestKafkaDriver : global::DataStudio.Kafka.Core.Drivers.IKafkaDriver
+{
+    public string Name => "Test";
+
+    public global::DataStudio.Kafka.Core.Wire.IKafkaWireFactory CreateWireFactory(IServiceProvider services) => throw new NotSupportedException();
+
+    public global::DataStudio.Kafka.Core.Drivers.IKafkaClusterSettingsReader CreateSettingsReader(IServiceProvider services) => throw new NotSupportedException();
+
+    public void ValidateOptions(List<string> problems)
+    {
+    }
+
+    public void Validate(string label, KafkaClusterConnection connection, List<string> problems)
+    {
     }
 }

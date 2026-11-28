@@ -19,9 +19,7 @@ namespace DataStudio.Kafka.Tests.Clusters;
 /// </summary>
 public class ClusterSourceTests
 {
-    private static ConsumerConfig Consumer(string servers = "broker:9092") => new() { BootstrapServers = servers };
-
-    private static AdminClientConfig Admin(string servers = "broker:9092") => new() { BootstrapServers = servers };
+    private static KafkaNeutralConnection Connection(string? servers = "broker:9092") => new(new KafkaNeutralEndpoint(servers));
 
     private static KafkaContributedCluster Cluster(
         string key = "wolverine",
@@ -32,7 +30,7 @@ public class ClusterSourceTests
         KafkaClusterBuilder builder = new();
         builder.DisplayName("Wolverine");
         configure?.Invoke(builder);
-        return new KafkaContributedCluster(key, tenant, Consumer(), Admin(), builder, topics);
+        return new KafkaContributedCluster(key, tenant, Connection(), builder, topics);
     }
 
     private static KafkaDiscoveredTopic Topic(
@@ -48,7 +46,7 @@ public class ClusterSourceTests
         KafkaClusterContribution contribution,
         IServiceProvider? services = null)
     {
-        options.ClusterSources.Add(_ => new FakeSource(contribution));
+        options.AddSourceForTest(_ => new FakeSource(contribution));
         return new KafkaClusterRegistry(options, services ?? new ServiceCollection().BuildServiceProvider());
     }
 
@@ -95,7 +93,7 @@ public class ClusterSourceTests
                 Cluster("Not A Key"),
                 Cluster("good"),
                 Cluster("tenanted", new string('x', 129)),
-                new KafkaContributedCluster("nobootstrap", null, new ConsumerConfig(), new AdminClientConfig(), new KafkaClusterBuilder(), [])));
+                new KafkaContributedCluster("nobootstrap", null, Connection(null), new KafkaClusterBuilder(), [])));
 
         registry.Clusters.Select(static x => x.Key).Should().Equal("good");
         registry.Notes.Should().HaveCount(3).And.OnlyContain(static x => x.Source == "Fake");
@@ -107,7 +105,7 @@ public class ClusterSourceTests
         KafkaClusterRegistry registry = Registry(
             new KafkaEngineOptions(),
             Contribution(
-                new KafkaContributedCluster("broken", null, new ConsumerConfig(), new AdminClientConfig(), new KafkaClusterBuilder(), []),
+                new KafkaContributedCluster("broken", null, Connection(null), new KafkaClusterBuilder(), []),
                 Cluster("broken", "acme"),
                 Cluster("good"),
                 Cluster("good", "acme"),
@@ -126,7 +124,7 @@ public class ClusterSourceTests
     {
         KafkaEngineOptions options = new();
         options.AddCluster("host", new ClientConfig { BootstrapServers = "host:9092" });
-        options.ClusterSources.Add(static _ => new ThrowingSource(new TaskCanceledException("cancelled")));
+        options.AddSourceForTest(static _ => new ThrowingSource(new TaskCanceledException("cancelled")));
 
         KafkaClusterRegistry registry = new(options, new ServiceCollection().BuildServiceProvider());
 
@@ -141,7 +139,7 @@ public class ClusterSourceTests
         int calls = 0;
         KafkaEngineOptions options = new();
         options.AddCluster("host", new ClientConfig { BootstrapServers = "host:9092" });
-        options.ClusterSources.Add(_ => new TwoPhaseSource(() => ++calls, started.Token));
+        options.AddSourceForTest(_ => new TwoPhaseSource(() => ++calls, started.Token));
 
         KafkaClusterRegistry registry = new(options, new ServiceCollection().BuildServiceProvider());
 
@@ -172,7 +170,7 @@ public class ClusterSourceTests
     {
         int calls = 0;
         KafkaEngineOptions options = new();
-        options.ClusterSources.Add(_ => new CompleteSource(() => ++calls));
+        options.AddSourceForTest(_ => new CompleteSource(() => ++calls));
 
         KafkaClusterRegistry registry = new(options, new ServiceCollection().BuildServiceProvider());
 
@@ -186,7 +184,7 @@ public class ClusterSourceTests
     {
         using CancellationTokenSource started = new();
         KafkaEngineOptions options = new();
-        options.ClusterSources.Add(_ => new TwoPhaseSource(static () => 0, started.Token, throwOnSecond: true));
+        options.AddSourceForTest(_ => new TwoPhaseSource(static () => 0, started.Token, throwOnSecond: true));
         KafkaClusterRegistry registry = new(options, new ServiceCollection().BuildServiceProvider());
 
         started.Cancel();
@@ -200,7 +198,7 @@ public class ClusterSourceTests
     {
         KafkaEngineOptions options = new();
         options.AddCluster("host", new ClientConfig { BootstrapServers = "host:9092" });
-        options.ClusterSources.Add(static _ => new ThrowingSource());
+        options.AddSourceForTest(static _ => new ThrowingSource());
 
         KafkaClusterRegistry registry = new(options, new ServiceCollection().BuildServiceProvider());
 
@@ -212,7 +210,7 @@ public class ClusterSourceTests
     public void The_one_argument_constructor_refuses_options_that_name_a_source()
     {
         KafkaEngineOptions options = new();
-        options.ClusterSources.Add(static _ => new FakeSource(Contribution()));
+        options.AddSourceForTest(static _ => new FakeSource(Contribution()));
 
         Action build = () => _ = new KafkaClusterRegistry(options);
 
@@ -329,7 +327,7 @@ public class ClusterSourceTests
         int runs = 0;
         IServiceProvider? received = null;
         KafkaEngineOptions options = new();
-        options.ClusterSources.Add(provider =>
+        options.AddSourceForTest(provider =>
         {
             received = provider;
             return new CountingSource(() => runs++);
@@ -349,7 +347,7 @@ public class ClusterSourceTests
     {
         KafkaEngineOptions options = new();
         int runs = 0;
-        options.ClusterSources.Add(_ => new CountingSource(() => runs++));
+        options.AddSourceForTest(_ => new CountingSource(() => runs++));
         ServiceCollection services = new();
         services.AddLogging();
         KafkaEngineRegistration.Add(services, _ => options, _ => new StubSettings());
@@ -494,7 +492,7 @@ public class ClusterSourceTests
         public KafkaClusterContribution Contribute()
         {
             count();
-            return new KafkaClusterContribution([new KafkaContributedCluster("counted", null, new ConsumerConfig { BootstrapServers = "b:9092" }, new AdminClientConfig { BootstrapServers = "b:9092" }, new KafkaClusterBuilder(), [])], []);
+            return new KafkaClusterContribution([new KafkaContributedCluster("counted", null, Connection("b:9092"), new KafkaClusterBuilder(), [])], []);
         }
     }
 

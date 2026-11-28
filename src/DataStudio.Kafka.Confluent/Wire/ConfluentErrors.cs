@@ -1,6 +1,8 @@
 using Confluent.Kafka;
 
-namespace DataStudio.Kafka.Core.Wire.Confluent;
+using DataStudio.Kafka.Core.Wire;
+
+namespace DataStudio.Kafka.Confluent.Wire;
 
 /// <summary>
 /// The one table that turns Confluent's <see cref="ErrorCode" /> into the engine's error values (decision 3.4). Every Confluent exception

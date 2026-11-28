@@ -851,3 +851,21 @@ What each does to a host: a Marten 9 host stays on Data Studio 2.x; a Marten 10 
 loads librdkafka beside Dekaf through the Kafka module until the Dekaf driver. `Pack` packs at the floors and asserts the new ranges in the nuspecs. Exit: the 3.0.0 pull request
 moves the two release-candidate floors to their stable versions; the next Wolverine 7 release is read for a partitioner member on `KafkaProducerOptions` (it is not there at
 `rc.1`) and for `WolverineOptions.V6DefaultsRestored` becoming public, which would let the partitioner claim follow the host's choice.
+
+**2026-11-28 - `DataStudio.Kafka.Confluent` added as the eighth package, and `Confluent.Kafka` moves into it (3.0, issue 103); no third-party package added.**
+Wolverine 7 moves its Kafka transport to Dekaf, so a Wolverine 7 host has no Confluent.Kafka of its own, and the engine, which referenced it, made such a host load librdkafka for an
+admin page. 3.0 splits the engine from its client (plan 2026-11-28, decisions 3, 4 and 6; D36): `DataStudio.Kafka.Core` now references no Kafka client, and the new package,
+`DataStudio.Kafka.Confluent`, takes `Wire/Confluent/`, the admin pool, the settings catalogue and the librdkafka half of the settings reader, with the host-facing `UseConfluent`, `AddCluster`
+and `OAuthBearerTokenRefresh`. What moved in the budget:
+
+- **`Confluent.Kafka` `[2.14.0, 3.0.0)`** (`DataStudioConfluentFloor` 2.14.0, `DataStudioConfluentLatest` 2.16.0, unchanged) is referenced by `src/DataStudio.Kafka.Confluent` and by nothing else under
+  `src/`; the Kafka test projects and the Kafka sample reach it through that project. The row, the floor-only pack guard (`KafkaConfluentPackOnlyAtTheConfluentFloor`, the old `KafkaCorePackOnlyAtTheConfluentFloor`
+  moved with it) and `--confluent-version` follow it. `DataStudio.Kafka.Core`, `DataStudio.Kafka` and `DataStudio.Kafka.Wolverine` no longer carry a `Confluent.Kafka` line in their nuspecs.
+- **`DataStudio.Kafka.Confluent` depends on exactly its own `DataStudio.Kafka.Core`** (`[x.y.z]`, `DataStudioKafkaConfluentPinsCoreExactly`), on `Confluent.Kafka` and, through CPM's transitive pinning
+  (it sets `DataStudioKafkaCorePinsExtensions`), on the three `Microsoft.Extensions.*` abstractions at 10.0.14. Its nuspec lines are asserted by `Pack`, and the shell's, the engine's, the module's and the
+  adapter's nuspecs are asserted to depend on no `Confluent` and no `Dekaf` package and not on the driver.
+- **No package version moves.** Package validation compares `DataStudio.Kafka.Core` with 2.0.2 and finds the five members that moved (`KafkaEngineOptions.AddCluster` twice, `GroupIdPrefix` get and set,
+  `KafkaClusterBuilder.OAuthBearerTokenRefresh`); they are recorded in `src/DataStudio.Kafka.Core/CompatibilitySuppressions.xml` as the major's accepted break. The new package has no release to compare with, so its
+  project empties `PackageValidationBaselineVersion` (`PackReadinessTests` allows that for it alone).
+
+Exit: a Dekaf driver (3.1) is a ninth package behind the same seam, with its own entries for Dekaf, its three codecs and what they bring.

@@ -1,7 +1,5 @@
 using System.Text.Json;
 
-using Confluent.Kafka;
-
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Internal;
 
@@ -36,8 +34,8 @@ public class WolverineDiscoveryTests
 
         KafkaContributedCluster cluster = contribution.Clusters.Should().ContainSingle().Which;
         (cluster.Key, cluster.TenantId).Should().Be(("wolverine", null));
-        cluster.ConsumerConfig.BootstrapServers.Should().Be("kafka-1:9092,kafka-2:9092");
-        cluster.AdminConfig.BootstrapServers.Should().Be("kafka-1:9092,kafka-2:9092");
+        cluster.Connection.Consumer.BootstrapServers.Should().Be("kafka-1:9092,kafka-2:9092");
+        cluster.Connection.Admin.BootstrapServers.Should().Be("kafka-1:9092,kafka-2:9092");
         cluster.Builder.DisplayNameText.Should().Be("Wolverine");
     }
 
@@ -52,7 +50,7 @@ public class WolverineDiscoveryTests
 
         contribution.Clusters.Select(static x => x.Key).Should().Equal("wolverine", "wolverine-payments-eu");
         contribution.Clusters[1].Builder.DisplayNameText.Should().Be("Wolverine · Payments EU!");
-        contribution.Clusters[1].ConsumerConfig.BootstrapServers.Should().Be("pay:9092");
+        contribution.Clusters[1].Connection.Consumer.BootstrapServers.Should().Be("pay:9092");
     }
 
     [Theory]
@@ -103,7 +101,7 @@ public class WolverineDiscoveryTests
 
         KafkaClusterRegistry registry = WolverineRig.Registry(
             options,
-            static host => host.AddCluster("wolverine", new ClientConfig { BootstrapServers = "host:9092" }));
+            static host => host.AddRegistration("wolverine", new KafkaNeutralConnection(new KafkaNeutralEndpoint("host:9092")), null));
 
         registry.Clusters.Should().ContainSingle().Which.Source.Should().BeNull();
         registry.Notes.Should().ContainSingle().Which.Text.Should().Contain("already registered");
@@ -134,25 +132,25 @@ public class WolverineDiscoveryTests
 
         KafkaContributedCluster cluster = WolverineRig.Contribute(options).Clusters.Should().ContainSingle().Which;
 
-        cluster.AdminConfig.BootstrapServers.Should().Be("temp:9092");
+        cluster.Connection.Admin.BootstrapServers.Should().Be("temp:9092");
         transport.AdminClientConfig.BootstrapServers.Should().BeNull("the transport's own configuration is never written");
     }
 
     /// <summary>
-    /// Wolverine 7's options carry the whole of the connection the studio can read: servers, client id, TLS, a SASL mechanism and its credentials. The engine takes Confluent's
-    /// configuration, so <c>security.protocol</c> is derived (TLS and SASL: SASL_SSL; TLS: SSL; SASL: SASL_PLAINTEXT; neither: PLAINTEXT) and the mechanism is mapped, on the
-    /// consumer's configuration and the admin client's alike.
+    /// Wolverine 7's options carry the whole of the connection the studio can read: servers, client id, TLS, a SASL mechanism and its credentials. The adapter hands the engine
+    /// the neutral connection, on the consumer's side and the admin client's alike; what a driver makes of it (Confluent's <c>security.protocol</c>, say) is the driver's
+    /// and is tested with the driver.
     /// </summary>
     [Theory]
-    [InlineData(false, null, "Plaintext", null)]
-    [InlineData(true, null, "Ssl", null)]
-    [InlineData(false, "None", "Plaintext", null)]
-    [InlineData(true, "None", "Ssl", null)]
-    [InlineData(false, "Plain", "SaslPlaintext", "Plain")]
-    [InlineData(true, "Plain", "SaslSsl", "Plain")]
-    [InlineData(true, "ScramSha256", "SaslSsl", "ScramSha256")]
-    [InlineData(false, "ScramSha512", "SaslPlaintext", "ScramSha512")]
-    public void The_connection_is_read_from_the_options_into_Confluents_settings(bool tls, string? mechanism, string protocol, string? expectedMechanism)
+    [InlineData(false, null, null)]
+    [InlineData(true, null, null)]
+    [InlineData(false, "None", null)]
+    [InlineData(true, "None", null)]
+    [InlineData(false, "Plain", "Plain")]
+    [InlineData(true, "Plain", "Plain")]
+    [InlineData(true, "ScramSha256", "ScramSha256")]
+    [InlineData(false, "ScramSha512", "ScramSha512")]
+    public void The_connection_is_read_from_the_options_into_the_neutral_connection(bool tls, string? mechanism, string? expectedMechanism)
     {
         WolverineOptions options = WolverineRig.Options();
         KafkaTransport transport = WolverineRig.Default(options, "broker-1:9093");
@@ -172,12 +170,12 @@ public class WolverineDiscoveryTests
 
         KafkaContributedCluster cluster = WolverineRig.Contribute(options).Clusters.Should().ContainSingle().Which;
 
-        foreach (ClientConfig config in new ClientConfig[] { cluster.ConsumerConfig, cluster.AdminConfig })
+        foreach (KafkaNeutralEndpoint config in new[] { cluster.Connection.Consumer, cluster.Connection.Admin })
         {
             config.BootstrapServers.Should().Be("broker-1:9093");
             config.ClientId.Should().Be("orders");
-            config.SecurityProtocol.Should().Be(Enum.Parse<SecurityProtocol>(protocol));
-            config.SaslMechanism.Should().Be(expectedMechanism is null ? null : Enum.Parse<Confluent.Kafka.SaslMechanism>(expectedMechanism));
+            config.UseTls.Should().Be(tls);
+            config.SaslMechanism.Should().Be(expectedMechanism is null ? KafkaSaslMechanism.None : Enum.Parse<KafkaSaslMechanism>(expectedMechanism));
             config.SaslUsername.Should().Be(expectedMechanism is null ? null : "svc", "a None mechanism is no SASL, so no credentials are carried");
             config.SaslPassword.Should().Be(expectedMechanism is null ? null : "pw");
         }
@@ -216,10 +214,10 @@ public class WolverineDiscoveryTests
 
         KafkaContributedCluster cluster = WolverineRig.Contribute(options).Clusters.Should().ContainSingle().Which;
 
-        cluster.AdminConfig.BootstrapServers.Should().Be("secure:9094");
-        cluster.AdminConfig.SecurityProtocol.Should().Be(SecurityProtocol.SaslSsl);
-        cluster.AdminConfig.SaslMechanism.Should().Be(Confluent.Kafka.SaslMechanism.ScramSha256);
-        cluster.AdminConfig.SaslUsername.Should().Be("svc");
+        cluster.Connection.Admin.BootstrapServers.Should().Be("secure:9094");
+        cluster.Connection.Admin.UseTls.Should().BeTrue();
+        cluster.Connection.Admin.SaslMechanism.Should().Be(KafkaSaslMechanism.ScramSha256);
+        cluster.Connection.Admin.SaslUsername.Should().Be("svc");
     }
 
     [Fact]
@@ -509,12 +507,13 @@ public class WolverineDiscoveryTests
             {
                 brokers.Add(broker);
                 builder.DisplayName("Mine " + (broker ?? "default")).Environment("production");
-                builder.OAuthBearerTokenRefresh(static (_, _) => { });
+                // What a driver package's builder call (the Confluent driver's OAuthBearerTokenRefresh) stores, which the adapter carries untouched.
+                builder.DriverState = "a driver's state";
             }));
 
         brokers.Should().Equal(null, "payments");
         contribution.Clusters.Select(static x => x.Builder.DisplayNameText).Should().Equal("Mine default", "Mine payments");
-        contribution.Clusters.Should().OnlyContain(static x => x.Builder.EnvironmentText == "production" && x.Builder.TokenRefresh != null);
+        contribution.Clusters.Should().OnlyContain(static x => x.Builder.EnvironmentText == "production" && x.Builder.DriverState != null);
     }
 
     [Fact]

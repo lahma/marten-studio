@@ -63,14 +63,14 @@ Apache Software Foundation.
 |---|---|
 | Uses Marten | `dotnet add package DataStudio.Marten` |
 | Uses Npgsql with no Marten | `dotnet add package DataStudio.Postgres` |
-| Uses only Kafka | `dotnet add package DataStudio.Kafka` |
-| Uses Marten and Kafka | `dotnet add package DataStudio.Marten`, then `dotnet add package DataStudio.Kafka` |
-| Is a Wolverine application with Kafka | also `dotnet add package DataStudio.Kafka.Wolverine` |
+| Uses only Kafka | `dotnet add package DataStudio.Kafka`, then `dotnet add package DataStudio.Kafka.Confluent` |
+| Uses Marten and Kafka | `dotnet add package DataStudio.Marten`, then `DataStudio.Kafka` and `DataStudio.Kafka.Confluent` |
+| Is a Wolverine application with Kafka | also `dotnet add package DataStudio.Kafka.Wolverine`, and call `kafka.UseConfluent()` |
 | Wants only the health findings in its own code, with no UI | `dotnet add package DataStudio.Postgres.Diagnostics` |
 
-Seven packages, released together at one version and pinned exactly to each other, so upgrade them together.
+Eight packages, released together at one version and pinned exactly to each other, so upgrade them together.
 `DataStudio.Marten` brings `Marten` (floor `10.0.0-rc.3`, below 11) and the Postgres module; `Npgsql` has floor `9.0.4` and
-`Confluent.Kafka` floor `2.14.0`. PostgreSQL 15 to 19 are tested. What each package is and brings is in
+`Confluent.Kafka` (in `DataStudio.Kafka.Confluent`) floor `2.14.0`. PostgreSQL 15 to 19 are tested. What each package is and brings is in
 [docs/setup.md](https://github.com/lahma/marten-studio/blob/main/docs/setup.md#packages-and-modules).
 
 ## Quick start

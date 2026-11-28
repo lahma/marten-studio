@@ -32,6 +32,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/DataStudio.Kafka.Core/DataStudio.Kafka.Core.csproj" />
+    <ProjectReference Include="../../src/DataStudio.Kafka.Confluent/DataStudio.Kafka.Confluent.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka/DataStudio.Kafka.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka.Wolverine/DataStudio.Kafka.Wolverine.csproj" />
     <!-- Only for KafkaFirstNavigationLiveTests' Marten host case (D-SHELL 12.1): the Kafka module sits beside the Marten module in one host. Marten arrives through DataStudio.Marten. -->

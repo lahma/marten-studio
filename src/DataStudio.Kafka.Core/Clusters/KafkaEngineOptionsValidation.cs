@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 
 using DataStudio.Kafka.Core.Correlation;
+using DataStudio.Kafka.Core.Drivers;
 using DataStudio.Kafka.Core.Predicates;
 using DataStudio.Kafka.Core.Redaction;
 
@@ -46,20 +47,25 @@ internal static partial class KafkaEngineOptionsValidation
             problems.Add("At least one Kafka cluster is required: call AddCluster.");
         }
 
-        if (settings.GroupIdPrefix is null || !GroupIdPrefixPattern().IsMatch(settings.GroupIdPrefix))
-        {
-            problems.Add("GroupIdPrefix must be at most 100 characters of letters, digits, '.', '_' and '-'.");
-        }
-
         Range(problems, nameof(options.RequestTimeout), settings.RequestTimeout, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(2));
         Range(problems, nameof(options.AdminIdleTimeout), settings.AdminIdleTimeout, TimeSpan.FromSeconds(30), TimeSpan.FromHours(1));
         problems.AddRange(settings.Limits.Validate());
+
+        // The driver's own options, and a driver at all once there is a cluster to read (D36).
+        if (options.Driver is { } driver)
+        {
+            driver.ValidateOptions(problems);
+        }
+        else if (options.Clusters.Count > 0 || options.ClusterSources.Count > 0)
+        {
+            problems.Add(KafkaDriverMessages.NoDriver);
+        }
 
         HashSet<string> keys = new(StringComparer.Ordinal);
 
         foreach (KafkaEngineOptions.ClusterRegistration cluster in options.Clusters)
         {
-            ValidateCluster(problems, cluster, keys);
+            ValidateCluster(problems, options.Driver, cluster, keys);
         }
 
         foreach (KeyValuePair<string, KafkaTopicBuilder> topic in options.Topics)
@@ -70,7 +76,7 @@ internal static partial class KafkaEngineOptionsValidation
         return problems;
     }
 
-    private static void ValidateCluster(List<string> problems, KafkaEngineOptions.ClusterRegistration cluster, HashSet<string> keys)
+    private static void ValidateCluster(List<string> problems, IKafkaDriver? driver, KafkaEngineOptions.ClusterRegistration cluster, HashSet<string> keys)
     {
         string label = "Cluster '" + Display(cluster.Key) + "'";
 
@@ -83,11 +89,12 @@ internal static partial class KafkaEngineOptionsValidation
             problems.Add(label + ": the key is used by more than one cluster.");
         }
 
-        if (!cluster.Consumer.TryGetValue("bootstrap.servers", out string? consumerServers) || string.IsNullOrWhiteSpace(consumerServers)
-            || !cluster.Admin.TryGetValue("bootstrap.servers", out string? adminServers) || string.IsNullOrWhiteSpace(adminServers))
+        if (!cluster.Connection.NamesBootstrapServers)
         {
             problems.Add(label + ": the configuration has no bootstrap.servers.");
         }
+
+        driver?.Validate(label, cluster.Connection, problems);
 
         string? displayName = cluster.Builder.DisplayNameText;
 
@@ -274,9 +281,6 @@ internal static partial class KafkaEngineOptionsValidation
 
     [GeneratedRegex(@"\A[a-z0-9]{1,64}\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex AttributeNamePattern();
-
-    [GeneratedRegex("^[A-Za-z0-9._-]{0,100}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex GroupIdPrefixPattern();
 
     [GeneratedRegex(@"\A[A-Za-z0-9_-]{1,64}\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex PatternNamePattern();

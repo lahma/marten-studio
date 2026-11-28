@@ -1,0 +1,83 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- DataStudio.Kafka.Confluent (AGENTS.md D36): the Confluent.Kafka driver of the Kafka engine. It holds the wire over librdkafka, the admin pool and the
+       settings catalogue, and the host-facing AddCluster, OAuthBearerTokenRefresh and UseConfluent. It references DataStudio.Kafka.Core and Confluent.Kafka only: no
+       shell, no Kafka module, no Wolverine, no database package, no ASP.NET Core (KafkaConfluentFenceTests). -->
+  <PropertyGroup>
+    <AssemblyName>DataStudio.Kafka.Confluent</AssemblyName>
+    <RootNamespace>DataStudio.Kafka</RootNamespace>
+    <PackageId>DataStudio.Kafka.Confluent</PackageId>
+    <Title>Data Studio Kafka driver for Confluent.Kafka</Title>
+    <IsPackable>true</IsPackable>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- A new package in 3.0: there is no release of it on nuget.org to compare with (Directory.Build.props names the baseline of the others). -->
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
+    <PackageTags>kafka;blazor;studio;admin;confluent</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Product>Data Studio</Product>
+    <Description>The Confluent.Kafka driver of the Data Studio Kafka engine: the wire over librdkafka behind the engine's internal seam, and the AddCluster, OAuthBearerTokenRefresh and UseConfluent calls a host that uses Confluent.Kafka makes. Apache Kafka is a trademark of the Apache Software Foundation. Data Studio is not affiliated with or endorsed by the Apache Software Foundation.</Description>
+    <!-- Selects the conditional Microsoft.Extensions.* rows in Directory.Packages.props, as DataStudio.Kafka.Core does. -->
+    <DataStudioKafkaCorePinsExtensions>true</DataStudioKafkaCorePinsExtensions>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <!-- No FrameworkReference: the driver has no ASP.NET Core (KafkaConfluentFenceTests). -->
+
+  <ItemGroup>
+    <None Include="../DataStudio.Kafka/README.md" Pack="true" PackagePath="/" />
+    <None Include="../../icon.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio.Kafka.Core/DataStudio.Kafka.Core.csproj" />
+    <PackageReference Include="Confluent.Kafka" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DataStudio.Kafka.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Kafka.Integration.Tests" />
+  </ItemGroup>
+
+  <!-- Exactly its own build of what sits below it, as DataStudio.Kafka.Wolverine's DataStudioKafkaWolverinePinsCoreExactly does: `DataStudio.Kafka.Core [x.y.z]`
+       in the nuspec, not NuGet's default `>=`: the version NuGet reads is DataStudio.Kafka.Core's PackageVersion, the CHANGELOG's. -->
+  <Target Name="DataStudioKafkaConfluentPinsCoreExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Kafka.Core'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Kafka.Core'))' == ''"
+           Text="DataStudio.Kafka.Confluent must depend on exactly its own DataStudio.Kafka.Core build, and pack found no DataStudio.Kafka.Core project reference to pin." />
+  </Target>
+
+  <!--
+    The package is packed at the Confluent.Kafka floor and nowhere else - the same refusal, for the same reason, as
+    PostgresDiagnosticsPackOnlyAtTheNpgsqlFloor in src/DataStudio.Postgres.Diagnostics. A nupkg packed after a restore at
+    Confluent.Kafka 2.16.0 would say `Confluent.Kafka >= 2.16.0` and raise every host's Confluent.Kafka. The build's Pack target refuses first and names the
+    Fallout parameter (AssertPackingAtTheConfluentFloor); this is the refusal for a bare `dotnet pack`, by property and by project.assets.json
+    (the dependency range is written from that file, so a restore at the latest followed by a pack with no-restore would pass a property-only check).
+  -->
+  <Target Name="KafkaConfluentPackOnlyAtTheConfluentFloor" BeforeTargets="GenerateNuspec">
+    <PropertyGroup>
+      <_KafkaConfluentAssetsFileExists>false</_KafkaConfluentAssetsFileExists>
+      <_KafkaConfluentAssetsFileExists Condition="'$(ProjectAssetsFile)' != '' and Exists('$(ProjectAssetsFile)')">true</_KafkaConfluentAssetsFileExists>
+      <_KafkaConfluentFloorLibraryKey>"Confluent.Kafka/$(DataStudioConfluentFloor)"</_KafkaConfluentFloorLibraryKey>
+      <_KafkaConfluentFloorLibraryPattern>\x22Confluent\.Kafka/$(DataStudioConfluentFloor.Replace('.', '\.'))\x22</_KafkaConfluentFloorLibraryPattern>
+      <_KafkaConfluentAssets Condition="'$(_KafkaConfluentAssetsFileExists)' == 'true'">$([System.IO.File]::ReadAllText('$(ProjectAssetsFile)'))</_KafkaConfluentAssets>
+      <_KafkaConfluentAssetsAtFloor>false</_KafkaConfluentAssetsAtFloor>
+      <_KafkaConfluentAssetsAtFloor Condition="'$(_KafkaConfluentAssetsFileExists)' == 'true' and $([System.Text.RegularExpressions.Regex]::IsMatch($(_KafkaConfluentAssets), $(_KafkaConfluentFloorLibraryPattern)))">true</_KafkaConfluentAssetsAtFloor>
+    </PropertyGroup>
+
+    <Error Condition="'$(DataStudioConfluentVersion)' != '$(DataStudioConfluentFloor)'"
+           Text="DataStudio.Kafka.Confluent is packed only at the Confluent.Kafka floor ($(DataStudioConfluentFloor), Directory.Packages.props), and this pack asks for Confluent.Kafka $(DataStudioConfluentVersion). A package packed here would depend on Confluent.Kafka [$(DataStudioConfluentVersion), 3.0.0) and raise every host's Confluent.Kafka. Pack without DataStudioConfluentVersion, or raise DataStudioConfluentFloor deliberately and record why in AGENTS.md, Package budget changes." />
+    <Error Condition="'$(_KafkaConfluentAssetsFileExists)' != 'true'"
+           Text="DataStudio.Kafka.Confluent is packed only at the Confluent.Kafka floor ($(DataStudioConfluentFloor)), and there is no restore output to prove it ('$(ProjectAssetsFile)' does not exist). NuGet writes the package's dependency range from that file, so the guard refuses rather than guess. Pack with a restore (without --no-restore) at the floor." />
+    <Error Condition="'$(_KafkaConfluentAssetsFileExists)' == 'true' and '$(_KafkaConfluentAssetsAtFloor)' != 'true'"
+           Text="DataStudio.Kafka.Confluent is packed only at the Confluent.Kafka floor ($(DataStudioConfluentFloor)), but the last restore ('$(ProjectAssetsFile)') resolved another Confluent.Kafka - it has no $(_KafkaConfluentFloorLibraryKey) library. NuGet writes the package's dependency range from that file, so this pack would raise every host's Confluent.Kafka. Restore at the floor first: pack without --no-restore and without DataStudioConfluentVersion." />
+  </Target>
+
+</Project>

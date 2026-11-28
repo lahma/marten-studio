@@ -191,10 +191,10 @@
 
   <!--
     The Confluent.Kafka version of the Kafka projects, defined once and tested at both ends, like Marten's above.
-    DataStudioConfluentFloor is what DataStudio.Kafka.Core depends on: 2.14.0, the version WolverineFx.Kafka 6.61 pinned (a Wolverine 7
-    host has no Confluent.Kafka: Dekaf is its client; AGENTS.md, Package budget changes, 2026-11-09 and 2026-11-28). DataStudioConfluentLatest is the newest
+    DataStudioConfluentFloor is what DataStudio.Kafka.Confluent, the Confluent driver of the engine, depends on: 2.14.0, the version WolverineFx.Kafka 6.61 pinned (a Wolverine 7
+    host has no Confluent.Kafka: Dekaf is its client, and DataStudio.Kafka.Core references no client; AGENTS.md, Package budget changes, 2026-11-09 and 2026-11-28). DataStudioConfluentLatest is the newest
     release the suites are also run at. DataStudioConfluentVersion is what is restored; empty means the floor. Only the
-    Kafka projects reference Confluent.Kafka, so the property may be passed to the whole solution. The row is a range that excludes
+    Confluent driver and the Kafka test projects reference Confluent.Kafka, so the property may be passed to the whole solution. The row is a range that excludes
     Confluent.Kafka 3 and later: 4.x is another client under the same package id (Package budget changes, 2026-11-28).
   -->
   <PropertyGroup Label="Kafka Confluent.Kafka version">
@@ -203,7 +203,7 @@
     <DataStudioConfluentVersion Condition="'$(DataStudioConfluentVersion)' == ''">$(DataStudioConfluentFloor)</DataStudioConfluentVersion>
   </PropertyGroup>
 
-  <ItemGroup Label="Kafka engine (src/DataStudio.Kafka.Core)">
+  <ItemGroup Label="Kafka Confluent driver (src/DataStudio.Kafka.Confluent)">
     <PackageVersion Include="Confluent.Kafka" Version="[$(DataStudioConfluentVersion), 3.0.0)" />
   </ItemGroup>
 

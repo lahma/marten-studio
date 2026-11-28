@@ -278,7 +278,7 @@ public class CatalogReadsTests
             new FakeKafkaWire(cluster, EngineHarness.ClusterKey),
             clock,
             TimeSpan.FromSeconds(5),
-            options => options.AddCluster("groups", new Confluent.Kafka.ClientConfig { BootstrapServers = "x:1" }, builder => builder.ConsumerGroup("billing").ConsumerGroup("denied-group")));
+            options => options.AddCluster("groups", new global::Confluent.Kafka.ClientConfig { BootstrapServers = "x:1" }, builder => builder.ConsumerGroup("billing").ConsumerGroup("denied-group")));
 
         cluster.CreateTopic("orders", 1);
 

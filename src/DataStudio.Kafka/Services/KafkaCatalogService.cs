@@ -1,5 +1,6 @@
 using DataStudio.Kafka.Core.Catalog;
 using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Drivers;
 
 using Microsoft.Extensions.Logging;
 
@@ -96,7 +97,7 @@ internal sealed class KafkaCatalogService(
     KafkaAuthorization authorization,
     IKafkaCatalog catalog,
     KafkaClusterRegistry registry,
-    KafkaSettingsReader settings,
+    IKafkaClusterSettingsReader settings,
     ILogger<KafkaCatalogService> logger)
 {
     /// <summary>The home's page size, and so the most topics one span read is asked for.</summary>

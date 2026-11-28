@@ -1,5 +1,3 @@
-using Confluent.Kafka;
-
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Internal;
 using DataStudio.Kafka.Wolverine.Tests.Support;
@@ -70,7 +68,7 @@ public class WolverineShapeTests
 
         KafkaClusterContribution contribution = WolverineRig.Contribute(options);
 
-        contribution.Clusters.Should().ContainSingle().Which.ConsumerConfig.BootstrapServers.Should().Be("kafka-1:9092");
+        contribution.Clusters.Should().ContainSingle().Which.Connection.Consumer.BootstrapServers.Should().Be("kafka-1:9092");
         contribution.Notes.Should().NotContain(static note => note.Reason.Contains("cannot read", StringComparison.Ordinal));
     }
 
@@ -110,14 +108,18 @@ public class WolverineShapeTests
             .Should().StartWith($"Wolverine {wolverine} keeps its Kafka configuration in a form Data Studio {own} cannot read");
     }
 
-    // The shape of Wolverine 6's transport: Confluent's types where 7.x has its own option types.
+    // The shape of Wolverine 6's transport: another client's configuration types where 7.x has its own option types (Wolverine 6's were Confluent's).
+    private sealed class Wolverine6Options
+    {
+    }
+
     private sealed class Wolverine6Transport
     {
-        public ConsumerConfig ConsumerConfig { get; } = new();
+        public Wolverine6Options ConsumerConfig { get; } = new();
 
-        public ProducerConfig ProducerConfig { get; } = new();
+        public Wolverine6Options ProducerConfig { get; } = new();
 
-        public AdminClientConfig AdminClientConfig { get; } = new();
+        public Wolverine6Options AdminClientConfig { get; } = new();
     }
 
     private sealed class OnlyConsumerAndProducer
@@ -133,7 +135,7 @@ public class WolverineShapeTests
 
         public KafkaProducerOptions ProducerConfig { get; } = new();
 
-        public AdminClientConfig AdminClientConfig { get; } = new();
+        public Wolverine6Options AdminClientConfig { get; } = new();
     }
 
     private sealed class NotPublic
