@@ -15,8 +15,8 @@ candidates (Marten 10.0.0-rc.3, WolverineFx.Kafka 7.0.0-rc.1); 3.0.0 follows the
 - The leader-lock check (K08) judges Marten 10's daemon lock, which Weasel 10 holds itself and keeps alive every minute.
 - The rebuild dialog says Marten 10's rule: the live daemon parks a failing identity of a projection that can park one, and pauses any
   other. The leader-lock, multixact and dead-letter texts say what Marten 10 and Weasel 10 do.
-- The Dead letters page says when the store's async projections park failing identities (Marten 10's default) instead of writing dead
-  letters.
+- The Dead letters page says when the store's async projections no longer write dead letters (Marten 10's default): a failing identity
+  is parked where Marten can park it, and the projection pauses otherwise.
 - Skip event follows `StoreOptions.Events.EnableEventSkippingInProjectionsOrSubscriptions`: with it off the action is not offered, and a
   skip asked for anyway is refused and audited, with the setting named. Marten 10 always creates `mt_events.is_skipped`, so the column
   alone no longer says that skipping works.
