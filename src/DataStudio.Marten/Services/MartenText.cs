@@ -118,9 +118,10 @@ internal static class MartenText
         ReadOnlyWrites = "SaveChanges, append and projection write",
         ReadOnlyNeverAsks = "and Marten, like most data access, never asks",
         AmbiguousPoolNotChecked =
-            "More than one Npgsql pool in this process uses this database's connection string - the host's own "
-            + "AddNpgsqlDataSource beside Marten's, or NpgsqlConnections opened with Marten's connection string - and Npgsql "
-            + "reports each under that same name. Their numbers differ, so which pool is Marten's cannot be told, and the "
+            "More than one Npgsql pool in this process reports under the name of Marten's pool - its connection string, or on "
+            + "Npgsql 11 its Application Name. They are the host's own AddNpgsqlDataSource beside Marten's, "
+            + "NpgsqlConnections opened with Marten's connection string, or on Npgsql 11 a data source of another database "
+            + "with the same Application Name, and Npgsql reports each under that same name. Their numbers differ, so which pool is Marten's cannot be told, and the "
             + "pool is not judged; naming the host's data source (NpgsqlDataSourceBuilder.Name), or giving its connections an "
             + "Application Name of their own, tells them apart.",
         PoolBorrowers = "Every Marten session, query and daemon batch in this process",

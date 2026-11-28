@@ -5,7 +5,7 @@ shown only with PostgresOptions.Capabilities.ViewDatabaseActivity
 shown with PostgresOptions.Capabilities.ViewDatabaseActivity
 
 [AmbiguousPoolNotChecked]
-More than one Npgsql pool in this process uses this database's connection string - a second data source built from the same connection string, or NpgsqlConnections opened with it - and Npgsql reports each under that same name. Their numbers differ, so which pool is this data source's cannot be told, and the pool is not judged; naming the other data source (NpgsqlDataSourceBuilder.Name), or giving its connections an Application Name of their own, tells them apart.
+More than one Npgsql pool in this process reports under the name of this data source's pool - its connection string, or on Npgsql 11 its Application Name. They are a second data source built from the same connection string, NpgsqlConnections opened with it, or on Npgsql 11 a data source of another database with the same Application Name, and Npgsql reports each under that same name. Their numbers differ, so which pool is this data source's cannot be told, and the pool is not judged; naming the other data source (NpgsqlDataSourceBuilder.Name), or giving its connections an Application Name of their own, tells them apart.
 
 [AppendOnlyExamples]
 an event log, an audit or history table

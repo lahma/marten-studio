@@ -762,7 +762,8 @@ the data sources it already resolves - it adds no scan of your container:
 - in a Marten host, the data source of each database the store's tenancy already holds (its primary pool, not a read pool), for
   each Marten store the application registered. The Marten module has no
   `AddDataSource` (and `AddPostgresDiagnostics` is refused beside it), so a named pool that no store uses - the host's own
-  `AddNpgsqlDataSource`, Wolverine's standalone persistence - stays not judged for good. Drop its `Name`, or accept C18.
+  `AddNpgsqlDataSource`, Wolverine's standalone persistence - stays not judged for good. Drop its `Name` and its `Application Name`
+  (on Npgsql 11 either names the pool), or accept C18.
 
 A host's `AddDatabaseSource` is never asked: it is promised to hand over a data source only for a database somebody opens or a
 sweep reaches, so its pools stay not judged too - except the host-listed database being swept itself, which is identified through
@@ -782,11 +783,20 @@ identify them in time". A pool name that is a connection string naming no `Host`
 two data sources with the same `Application Name` (and no `Name`) are one tally the studio cannot split - the second data source built
 from the host's own connection string is the commonest case. The studio then counts neither of them and invents no finding; the note
 says so instead of "no pool it can identify connects to this database as this login": *"this data source's pool shares its name with
-N other pools of this process, which cannot be told apart"*. Give the other data source an `Application Name` of its own (or a
-`Name`), and the pools are counted again. The reasons the note lists, and the caveat, name the cause: a data source named with
-`NpgsqlDataSourceBuilder.Name`, or on Npgsql 11 given an `Application Name`, that the studio does not resolve. The same holds for C01 and
-Database › Sessions' pool summary: a pool several data sources report under one name is not judged, and C01's "not among the pools
-Npgsql reports" names the `Application Name` on Npgsql 11 beside `NpgsqlDataSourceBuilder.Name`.
+N other pools of this process, which cannot be told apart"*. When another pool is identified, the note says it is *besides* the data
+source's own (*"besides it, one pool of this process connects to this database as this login"*), and a finding's caveat says the own
+pool is not among the pools it counted, so the total is not read as all of them. A multi-host data source's own hosts are told as
+such (*"this data source's 2 pools, one for each of its hosts, report under one name"*): Npgsql reports one pool per host under the
+data source's name. Only **this data source's own pool** is counted again once the other data source has an `Application Name` of its
+own (or a `Name`); the other one is counted only when the studio resolves it (above) or when it has neither a `Name` nor an
+`Application Name`, so that its pool is named by its connection string. The reasons the note lists, and the caveat, name the cause: a
+data source named with `NpgsqlDataSourceBuilder.Name`, or on Npgsql 11 given an `Application Name`, that the studio does not resolve.
+The same naming holds for C01 and Database › Sessions' pool summary: a pool several data sources report under one name is **judged
+when the pools under the name agree on their numbers** (every one of them reports the same usage, so whichever is this data source's
+reports it too) and not judged when they differ, and C01's "not among the pools Npgsql reports" names the `Application Name` on
+Npgsql 11 beside `NpgsqlDataSourceBuilder.Name`. On Npgsql 11 the pools that cannot be told apart need not share a connection string:
+pools to different databases that share an `Application Name` (a database per tenant under one application name) report under one
+name too, and C01's ambiguity text says so.
 
 Several pools are sometimes deliberate - a separate pool for a long-running job - in which case accept the check with
 `AcceptedChecks`. Otherwise the remedy is one shared `NpgsqlDataSource` for the process: register it once
