@@ -84,9 +84,11 @@ internal static class DekafClientGuard
     {
         string? value = assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(static x => x.Key == FloorMetadataKey)?.Value;
 
+        // Shown outside the interpolation: the source scanners of the convention tests cannot follow a quoted literal inside a hole.
+        string shown = value is null ? "missing" : '"' + value + '"';
+
         return ParseCore(value)
-            ?? throw new InvalidOperationException(
-                $"DataStudio.Kafka.Dekaf was built without its Dekaf floor ({FloorMetadataKey} is {(value is null ? "missing" : "\"" + value + "\"")}); this is a defect of the package.");
+            ?? throw new InvalidOperationException($"DataStudio.Kafka.Dekaf was built without its Dekaf floor ({FloorMetadataKey} is {shown}); this is a defect of the package.");
     }
 
     /// <summary>The numeric part of a version string (<c>1.25.0</c> of <c>1.25.0-rc.1+abc</c>), or <see langword="null" /> when there is none.</summary>
