@@ -4,7 +4,7 @@ Which packages to take and what they bring, registering and mounting, every opti
 
 ## Packages and modules
 
-Data Studio is eight packages, released together at one version.
+Data Studio is nine packages, released together at one version.
 
 | Package | What it is | Register | Pages |
 |---|---|---|---|
@@ -14,7 +14,8 @@ Data Studio is eight packages, released together at one version.
 | `DataStudio.Postgres.Diagnostics` | The findings in your own code, with no UI and no ASP.NET Core: a worker, a job host, a shared library | `services.AddPostgresDiagnostics()` | none |
 | `DataStudio.Kafka` | The Kafka module, over the application's own Kafka credentials; needs no database module | `.AddKafka()` | `/studio/kafka/…` |
 | `DataStudio.Kafka.Core` | The Kafka engine, with no ASP.NET Core and no Kafka client; brought by `DataStudio.Kafka` | none: take `DataStudio.Kafka` | none |
-| `DataStudio.Kafka.Confluent` | The Kafka engine's Confluent.Kafka driver: the client the Kafka module reads with. A Kafka host takes it beside `DataStudio.Kafka` | `kafka.AddCluster(...)` or `kafka.UseConfluent()` | none |
+| `DataStudio.Kafka.Confluent` | The Kafka engine's Confluent.Kafka driver: the client the Kafka module reads with. A Kafka host takes it, or the Dekaf driver, beside `DataStudio.Kafka` | `kafka.AddCluster(...)` or `kafka.UseConfluent()` | none |
+| `DataStudio.Kafka.Dekaf` | The Kafka engine's Dekaf driver: the managed client a Wolverine 7 host already runs, with no native code. Taken instead of the Confluent driver | `kafka.UseDekaf()` | none |
 | `DataStudio.Kafka.Wolverine` | Lists a Wolverine application's Kafka clusters and topics in the Kafka module | `kafka.UseWolverineKafka()` | none |
 
 **Which to choose.** If the application uses Marten, take `DataStudio.Marten`: it brings `DataStudio.Postgres` with it, at

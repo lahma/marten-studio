@@ -2,6 +2,15 @@
 
 The second preview of 3.0, still on Marten 10.0.0-rc.3 and WolverineFx.Kafka 7.0.0-rc.1.
 
+- A new package, `DataStudio.Kafka.Dekaf`, is the Kafka engine's Dekaf driver (#109): `kafka.UseDekaf()` reads clusters with Dekaf, the
+  managed client Wolverine 7 itself runs, so a Wolverine 7 host needs neither Confluent.Kafka nor librdkafka's native code for the
+  studio. It reads the client-neutral `KafkaConnection` (servers, client id, TLS, PLAIN or SCRAM) and Kafka 3.8 and later. A host
+  chooses one driver, `UseConfluent()` or `UseDekaf()`; with a cluster and neither, it fails to start and the sentence names both. Data
+  Studio is now nine packages.
+- The Dekaf driver needs Dekaf 1.30.0 or later of major version 1, the first that can turn KIP-714 client telemetry off, which every
+  client it builds does; `UseDekaf()` refuses another Dekaf with the version found and the range accepted. A Wolverine 7 host that adds
+  it moves from the Dekaf 1.25.0 that `WolverineFx.Kafka` 7.0.0-rc.1 pins to 1.30.0. Its clients close an idle connection after 3
+  minutes and reconnect with a backoff from 500 ms to 10 s.
 - A Kafka cluster can be declared without naming a client: `kafka.AddCluster(key, new KafkaConnection { BootstrapServers = "…" })`,
   in `DataStudio.Kafka.Core`, takes a copy of the connection (bootstrap servers, client id, TLS, and PLAIN, SCRAM-SHA-256 or
   SCRAM-SHA-512 credentials through `KafkaSaslMechanism`) and chooses no driver: the one chosen with `UseConfluent()` reads it. A

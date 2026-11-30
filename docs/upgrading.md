@@ -16,18 +16,25 @@ Configuration page no longer shows Marten's sticky connection lifetimes, which M
 Marten 10 parks a failing identity by default instead of writing a dead letter, so on a default host the Dead letters page stays
 empty and says why; `opts.RestoreV9Defaults()` (or setting `Projections.Errors` back to skip) brings dead letters back. A store whose
 `Events.EnableEventSkippingInProjectionsOrSubscriptions` is off is not offered Skip event, and a skip asked for anyway is refused, with the
-setting named. In 3.0 the Kafka module reads Kafka with Confluent.Kafka (librdkafka) through `DataStudio.Kafka.Confluent`, beside the
-Dekaf client a Wolverine 7 host already loads; a Dekaf driver follows once Dekaf can turn off its client telemetry
-(thomhurst/Dekaf#4210).
+setting named. In 3.0 the Kafka module reads Kafka through a driver package: `DataStudio.Kafka.Confluent` (Confluent.Kafka, librdkafka)
+or, from `3.0.0-preview.2`, `DataStudio.Kafka.Dekaf` (Dekaf, the managed client a Wolverine 7 host already runs).
 
 The Kafka client moved out of the engine. Add `DataStudio.Kafka.Confluent` (`dotnet add package DataStudio.Kafka.Confluent --prerelease` <!-- preview: remove at 3.0.0 -->) beside
 `DataStudio.Kafka`. `AddCluster`, `OAuthBearerTokenRefresh` and the new `UseConfluent()` are extension methods in namespace
 `DataStudio.Kafka`: add `using DataStudio.Kafka;` to a file that calls them. `KafkaEngineOptions.GroupIdPrefix` is now
 `KafkaConfluentOptions.GroupIdPrefix`: `kafka.UseConfluent(o => o.GroupIdPrefix = "…")`. A Wolverine application calls
-`kafka.UseConfluent()` as well as `kafka.UseWolverineKafka()`; without a driver, a host with a cluster or a cluster source fails to
-start and says so. Confluent.Kafka 3 and later are refused by `UseConfluent()` and `AddCluster`, as `AddKafka()` refused them in 2.0.2.
-A cluster can also be declared without naming a client, with `kafka.AddCluster(key, new KafkaConnection { … })` (from
-`3.0.0-preview.2`): the driver chosen with `UseConfluent()` reads it.
+`kafka.UseConfluent()` or `kafka.UseDekaf()` as well as `kafka.UseWolverineKafka()`; without a driver, a host with a cluster or a
+cluster source fails to start and says so. Confluent.Kafka 3 and later are refused by `UseConfluent()` and `AddCluster`, as `AddKafka()`
+refused them in 2.0.2. A cluster can also be declared without naming a client, with `kafka.AddCluster(key, new KafkaConnection { … })`
+(from `3.0.0-preview.2`): the driver the host chose reads it.
+
+**Choosing the Dekaf driver** (from `3.0.0-preview.2`). Add `DataStudio.Kafka.Dekaf` (`dotnet add package DataStudio.Kafka.Dekaf --prerelease` <!-- preview: remove at 3.0.0 -->)
+instead of the Confluent package, and call `kafka.UseDekaf()` where you would call `kafka.UseConfluent()`: a host chooses one driver. It
+reads the client-neutral connection only (servers, client id, TLS, PLAIN or SCRAM), so a cluster declared with a `ClientConfig`, a
+certificate, GSSAPI, OAuth or MSK IAM needs the Confluent driver. Choose it for a Wolverine 7 host or an image where native code is a
+cost. It needs Dekaf 1.30.0 or later of major version 1, the first that can turn client telemetry off, which every client the driver
+builds does: a Wolverine 7 host that adds it moves from the Dekaf 1.25.0 that `WolverineFx.Kafka` 7.0.0-rc.1 pins to 1.30.0, and
+`UseDekaf()` refuses an older Dekaf with a sentence. It reads Kafka 3.8 and later.
 
 # Upgrading to 2.0.2
 

@@ -3,7 +3,7 @@
 ## Supported versions
 
 Data Studio's packages ship together, at one version, each pinned exactly to the ones below it: `DataStudio`,
-`DataStudio.Postgres.Diagnostics`, `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Kafka.Core`, `DataStudio.Kafka.Confluent` (from 3.0),
+`DataStudio.Postgres.Diagnostics`, `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Kafka.Core`, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Dekaf` (from 3.0),
 `DataStudio.Kafka` and `DataStudio.Kafka.Wolverine`. Security fixes are made in the latest release line only.
 
 | Version | Supported |
