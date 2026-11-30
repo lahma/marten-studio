@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Kafka.Core;
 using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Scanning;
 
@@ -163,7 +164,7 @@ internal static class KafkaTailText
 
         foreach (KeyValuePair<KafkaUnknownReason, long> pair in session.UndecidableByReason.Where(static x => x.Value > 0))
         {
-            Add(caveats, string.Create(c, $"{pair.Value:N0} {(pair.Value == 1 ? "record" : "records")} {KafkaUnknownReasonText.Describe(pair.Key, one: pair.Value == 1)}"));
+            Add(caveats, KafkaEngineText.UndecidableRecords(pair.Value, pair.Key));
         }
 
         if (session.NoTimestamp > 0)

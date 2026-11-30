@@ -1,3 +1,5 @@
+using DataStudio.Kafka.Core;
+
 namespace DataStudio.Kafka;
 
 /// <summary>
@@ -110,13 +112,13 @@ internal enum KafkaDecodeResultKind
 public static class KafkaDecoders
 {
     /// <summary>Values are CloudEvents in structured mode (a JSON envelope), whatever the <c>content-type</c> header says.</summary>
-    public static IKafkaRecordDecoder CloudEvents { get; } = new BuiltIn("CloudEvents (structured)", KafkaBuiltInDecoder.CloudEvents);
+    public static IKafkaRecordDecoder CloudEvents { get; } = new BuiltIn(KafkaEngineText.ValueFormatCloudEventStructured, KafkaBuiltInDecoder.CloudEvents);
 
     /// <summary>Values are JSON.</summary>
-    public static IKafkaRecordDecoder Json { get; } = new BuiltIn("JSON", KafkaBuiltInDecoder.Json);
+    public static IKafkaRecordDecoder Json { get; } = new BuiltIn(KafkaEngineText.ValueFormatJson, KafkaBuiltInDecoder.Json);
 
     /// <summary>Values are UTF-8 text.</summary>
-    public static IKafkaRecordDecoder Text { get; } = new BuiltIn("Text", KafkaBuiltInDecoder.Text);
+    public static IKafkaRecordDecoder Text { get; } = new BuiltIn(KafkaEngineText.ValueFormatText, KafkaBuiltInDecoder.Text);
 
     internal static KafkaBuiltInDecoder? BuiltInKind(IKafkaRecordDecoder? decoder) => decoder is BuiltIn builtIn ? builtIn.Kind : null;
 

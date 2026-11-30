@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using DataStudio.Kafka.Core;
 using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Predicates;
 using DataStudio.Kafka.Core.Redaction;
@@ -289,7 +290,7 @@ internal static class KafkaCompare
         KafkaValueKind.Json => "JSON",
         KafkaValueKind.Text => "text",
         KafkaValueKind.Binary => "binary",
-        KafkaValueKind.ConfluentWireFormat => "Confluent wire format",
+        KafkaValueKind.ConfluentWireFormat => KafkaEngineText.WireFormat,
         _ => record.ValueKind.ToString(),
     };
 

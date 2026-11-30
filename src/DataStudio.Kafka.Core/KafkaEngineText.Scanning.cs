@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Windows;
 
 namespace DataStudio.Kafka.Core;
@@ -35,6 +36,18 @@ internal static partial class KafkaEngineText
     public static string EstimateSomeSizesUnknown(long offsets, int topics) => string.Create(
         CultureInfo.InvariantCulture,
         $"About {offsets:N0} offsets (an upper bound: offsets are not records); the size of {topics} topic(s) is unknown, so the bytes are a lower bound.");
+
+    /// <summary>What the undecidable records of a scan or a tail could not be, for the line beside a negative: <c>12 records had a key that could not be read as text</c>.</summary>
+    /// <param name="count">How many records.</param>
+    /// <param name="reason">Why they could not be judged.</param>
+    public static string UndecidableRecords(long count, KafkaUnknownReason reason) => count == 1
+        ? UndecidableOneRecord(reason)
+        : string.Create(CultureInfo.InvariantCulture, $"{count:N0} records {KafkaUnknownReasonText.Describe(reason, one: false)}");
+
+    /// <summary>What one undecidable record could not be, for the line beside a negative.</summary>
+    /// <param name="reason">Why it could not be judged.</param>
+    public static string UndecidableOneRecord(KafkaUnknownReason reason) =>
+        string.Create(CultureInfo.InvariantCulture, $"{1:N0} record {KafkaUnknownReasonText.Describe(reason, one: true)}");
 
     /// <summary>A search error of one topic's own search, as a scan over several topics shows it.</summary>
     /// <param name="topic">The topic.</param>

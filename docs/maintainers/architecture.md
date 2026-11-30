@@ -305,13 +305,17 @@ every secret before the text is read, and keeps, logs, audits and connects to no
   member of its assembly's words type and nowhere else, which `KafkaEngineWordsScanTests` holds by refusing a string literal in `throw new InvalidOperationException(`, in
   `problems.Add(`, in the constructor of a source's or the registry's note, in the `IncompleteNote:` argument of a contribution and in the "why" of a settings override, and in each sink of a
   note that is not sentence-shaped (a correlation note's `notes.Add(`, a member place's `Detail` and `KafkaMemberPlace.Unknown(`, a scan estimate's basis, the reason `NotPruned(` gives, a record
-  read's `Without(` and the export's `Refused(`, the expression body of a window note's `Text` and of a window's `Problem`, and in the predicates folder `Fail(`, `Failure(`, `Error(`, `Unexpected(`, `Refuse(`,
-  `ParseLiteral(` and `new PredicateError(`), and by
+  read's `Without(` and the export's `Refused(`, a value's `FormatName =` and the decoding folder's `Plain(`, `Undecodable(`, `AsJson(`, `AsText(` and `Failed(`, a verdict's `Description =` and a
+  predicate error's `Message =`, the expression body of a window note's `Text`, of a window's `Problem`, and of an index's or a pruning's `Note`, `Caveat`, `VerdictText` and `AuditSuffix`, and in the
+  predicates folder `Fail(`, `Failure(`, `Error(`, `Unexpected(`, `Refuse(`, `ParseLiteral(`, `new PredicateError(` and the `(ClauseVerdictKind.…,` tuple of a verdict), and by
   refusing a sentence-shaped literal (a capital, a space and a full stop) anywhere else, a constant, a local or a field included. Allowed are the message of an `ArgumentException`-family
-  throw (a caller's misuse of an internal API) and a short reasoned list of invariants of internal types and of what `KafkaAccessText` pins. There is no debt list: **no sentence the engine says to a
-  host or a visitor is spelled outside its words type**. A predicate error keeps D39 there: no member takes the text of a literal (`KafkaEngineWordsTests` holds the parameters' names), and one that
-  names what the visitor typed names a field, a header name or a JSON path. A log
-  template (one per event, below) is not words.
+  throw (a caller's misuse of an internal API) and a short reasoned list of invariants of internal types and of what `KafkaAccessText` pins. There is no debt list, and a sink that matches nothing in the real source fails the scan, so it cannot drift past a rewritten call. **No sentence the engine says to a
+  host or a visitor is spelled outside its words type.** What is left outside is not a sentence: the labels a startup problem is told a cluster, a topic, a pattern, a correlation field or a source by
+  (`Cluster 'x'`, `Data Studio: topic 'x'`), the mask `••• (redacted by …)` (`KafkaMatchMasks`, which the module compares against), the grammar's own tokens that `PredicateFormatter` writes
+  back, the formatters (`KafkaRecordRead.Bytes`, `WindowNote.Time` and `Span`, `KafkaTopicPruning.List`, the log value's cut), the debugging `ToString` of a connection, a record value and a rule, and a
+  log template (one per event, below), which the event catalogue pins. Said two ways, and kept: the compiler's fallback reason for a prefix on a key format (`PredicateReasonPrefixNeedsTextKey`)
+  beside `KeyFormatNoPrefix`, which is what a visitor reads for every built-in format; "A value is saved from one record." in the engine and in the module's `KafkaText`. A predicate error keeps D39 there: no member takes the text of a literal (`KafkaEngineWordsTests` holds the parameters' names), and one that
+  names what the visitor typed names a field, a header name or a JSON path.
 - **One log template per event.** `StudioLog` and `PostgresStudioLog`, which kept two templates for one id so that 0.4's words never
   moved, are one class: each id has one template, says "Data Studio" where it names the product and calls a Marten store or a plain data
   source a "source". **An event id is a promise** (`docs/stability.md`), and the ids, the levels and the property names did not move, with three exceptions

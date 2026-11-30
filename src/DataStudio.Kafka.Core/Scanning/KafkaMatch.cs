@@ -472,7 +472,7 @@ internal static class KafkaMatchFactory
             TimestampType = record.TimestampType,
             LeaderEpoch = record.LeaderEpoch,
             Key = key,
-            KeyFormat = keyFormat.Name + (topic.Descriptor.KeyFormatDeclared ? string.Empty : " (assumed)"),
+            KeyFormat = topic.Descriptor.KeyFormatDeclared ? keyFormat.Name : KafkaEngineText.KeyFormatAssumed(keyFormat.Name),
             Headers = headers,
             HeadersOmitted = omitted,
             ValueKind = decoded.Kind,

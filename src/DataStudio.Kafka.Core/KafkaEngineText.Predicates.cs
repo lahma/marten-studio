@@ -198,6 +198,23 @@ internal static partial class KafkaEngineText
     /// <param name="problem">What the format said, which never contains the literal.</param>
     public static string PredicateKeyNotValid(string format, string? problem) => string.Create(CultureInfo.InvariantCulture, $"this value is not a valid {format} key: {problem}.");
 
+    /// <summary>What a key format says when a prefix search is made on it: the one a visitor sees for every built-in format. <see cref="PredicateReasonPrefixNeedsTextKey" /> is the compiler's shorter fallback for a format that gave no reason.</summary>
+    /// <param name="format">The key format's name.</param>
+    public static string KeyFormatNoPrefix(string format) => "a prefix needs a text key format, and this topic's keys are " + format;
+
+    /// <summary>What a whole-number key format says of a literal that is not one.</summary>
+    /// <param name="width">How many bytes the key holds.</param>
+    public static string KeyFormatExpectedWholeNumber(int width) => "expected a whole number that fits in " + width.ToString(CultureInfo.InvariantCulture) + " bytes";
+
+    /// <summary>What the GUID key format says of a literal that is not one.</summary>
+    public const string KeyFormatExpectedGuid = "expected a GUID";
+
+    /// <summary>What the bytes key format says of a literal that is not hexadecimal.</summary>
+    public const string KeyFormatExpectedHex = "expected hexadecimal digits in pairs, optionally starting with 0x";
+
+    /// <summary>The name of the rules that mask the built-in deny-list's headers, as a visitor reads it in "redacted by …" and in a predicate error.</summary>
+    public const string BuiltInDenyListRule = "the built-in header deny-list";
+
     /// <summary>The verdict of a text search on a key.</summary>
     /// <param name="format">The key format's name.</param>
     /// <param name="assumed">Whether the format is assumed and not declared.</param>

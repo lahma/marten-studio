@@ -1,4 +1,5 @@
 @using System.Globalization
+@using DataStudio.Kafka.Core
 @using DataStudio.Kafka.Core.Decoding
 @using DataStudio.Kafka.Core.Redaction
 @using DataStudio.Kafka.Core.Scanning
@@ -169,7 +170,7 @@
             {
                 builder.OpenElement(sequence++, "p");
                 builder.AddAttribute(sequence++, "class", "ms-muted");
-                builder.AddContent(sequence++, $"Confluent wire format, schema id {schema.ToString(CultureInfo.InvariantCulture)}");
+                builder.AddContent(sequence++, KafkaEngineText.WireFormatSchemaId(schema));
                 builder.CloseElement();
             }
 
