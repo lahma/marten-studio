@@ -293,12 +293,16 @@ every secret before the text is read, and keeps, logs, audits and connects to no
   (`WordsTests` in each suite). **The Kafka engine, each of its two drivers and the Wolverine adapter have a words type and a baseline of their own**, beside one per
   module and the Postgres engine's: `KafkaEngineText` (with `KafkaAccessText`, what a visitor is told of an engine error) in `DataStudio.Kafka.Core`
   (`WordsTests_DataStudioKafkaCore`), `KafkaConfluentText` (`…KafkaConfluent`), `KafkaDekafText` (`…KafkaDekaf`) and `KafkaWolverineText`
-  (`…KafkaWolverine`, in `DataStudio.Kafka.Wolverine.Tests`, because `DataStudio.Kafka.Tests` must not reference the adapter). A host-facing sentence is one a person
-  who did not write the call reads: a startup or options problem, a registration refusal (one driver, the version and client guards), a note or settings explanation a page shows, an
-  error text a visitor reads. It is a member of its assembly's words type and nowhere else, which `KafkaEngineWordsScanTests` holds by refusing a string literal in
-  `throw new InvalidOperationException(`, in `problems.Add(`, in the constructor of a source's or the registry's note and in the "why" of a settings override, with a
-  reasoned allow-list of internal invariants. An `ArgumentException` for a caller's misuse of an internal API, an invariant of an internal type and a log template
-  (one per event, below) are not words.
+  (`…KafkaWolverine`, in `DataStudio.Kafka.Wolverine.Tests`, because `DataStudio.Kafka.Tests` must not reference the adapter). What those four pin is the
+  engine's, the drivers' and the adapter's **host-facing sentences**: a startup or options problem, a registration refusal (one driver, the version and client guards), a note a
+  source or the registry gives for what it did not list, a settings explanation a page shows, and `KafkaAccessText`, what a visitor is told of an engine error. Such a sentence is a
+  member of its assembly's words type and nowhere else, which `KafkaEngineWordsScanTests` holds by refusing a string literal in `throw new InvalidOperationException(`, in
+  `problems.Add(`, in the constructor of a source's or the registry's note, in the `IncompleteNote:` argument of a contribution and in the "why" of a settings override, and by
+  refusing a sentence-shaped literal (a capital, a space and a full stop) anywhere else, a constant, a local or a field included. Allowed are the message of an `ArgumentException`-family
+  throw (a caller's misuse of an internal API), a short reasoned list of invariants of internal types and of what `KafkaAccessText` pins, and, file by file, the engine files that still hold
+  visitor text. **That visitor text is not yet in a words type and is not pinned**: the record read's refusals and stops, the export writer's, the record-index notes, the correlation notes
+  and the record-evaluation reasons, the member details and the predicate errors are task 4p2r, and each file on the scan's debt list says so and drops off it when its text moves. A log
+  template (one per event, below) is not words.
 - **One log template per event.** `StudioLog` and `PostgresStudioLog`, which kept two templates for one id so that 0.4's words never
   moved, are one class: each id has one template, says "Data Studio" where it names the product and calls a Marten store or a plain data
   source a "source". **An event id is a promise** (`docs/stability.md`), and the ids, the levels and the property names did not move, with three exceptions

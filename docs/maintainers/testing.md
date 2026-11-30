@@ -61,7 +61,7 @@ shell's and the Kafka module's own:
    - **Words and names** (D49): `WordsTests` in each module's suite, one Verify baseline of every sentence a module's words hold
      (`WordsTests_DataStudioMarten`, `…Postgres`, `…PostgresDiagnostics` for the engine alone, `…Kafka`), and one of each Kafka package that has no module's words
      (`KafkaEngineWordsTests`: `WordsTests_DataStudioKafkaCore`, `…KafkaConfluent`, `…KafkaDekaf`; `KafkaWolverineWordsTests` in `DataStudio.Kafka.Wolverine.Tests`:
-     `…KafkaWolverine`), with `KafkaEngineWordsScanTests` refusing a sentence spelled anywhere but its assembly's words type; `ProductNamesTests`, which holds every module's
+     `…KafkaWolverine`), with `KafkaEngineWordsScanTests` refusing a startup, guard or note sentence, or any sentence-shaped literal, spelled anywhere but its assembly's words type (the engine's visitor text still outside one is on the scan's debt list, task 4p2r); `ProductNamesTests`, which holds every module's
      words and every string literal and Razor text of `src/` free of a removed product name, with `ProductNameScan`'s reasoned allow-list;
      `PostgresWordsTests`, which renders every shared health check in the Postgres module's words and fails on a store word outside its reasoned
      allow-list, with an anti-vacuity fact in Marten's words (`PostgresWordsRenderTests` for the pages').

@@ -68,8 +68,12 @@ internal static class KafkaWolverineText
     /// <summary>The note of a transport with more consumer groups than are shown with lag.</summary>
     /// <param name="most">The most groups.</param>
     /// <param name="label">The transport as the sentence labels it.</param>
-    public static KafkaSourceNote TooManyConsumerGroups(int most, string label) =>
-        new("consumer groups", "there are more than " + most + " of them", "Only the first " + most + " consumer groups of " + label + ", by name, are shown with lag.");
+    public static KafkaSourceNote TooManyConsumerGroups(int most, string label)
+    {
+        string shown = most.ToString(CultureInfo.InvariantCulture);
+
+        return new("consumer groups", "there are more than " + shown + " of them", "Only the first " + shown + " consumer groups of " + label + ", by name, are shown with lag.");
+    }
 
     /// <summary>The note of a cluster callback of the host that threw.</summary>
     /// <param name="exceptionType">The exception's type name.</param>
@@ -108,11 +112,15 @@ internal static class KafkaWolverineText
     /// <summary>The note of a transport with more tenants than are listed.</summary>
     /// <param name="most">The most tenants.</param>
     /// <param name="skipped">How many were not listed.</param>
-    public static KafkaSourceNote TooManyTenants(int most, int skipped) =>
-        new(
+    public static KafkaSourceNote TooManyTenants(int most, int skipped)
+    {
+        string shown = most.ToString(CultureInfo.InvariantCulture);
+
+        return new(
             "tenant clusters",
-            "there are more than " + most + " of them",
-            "Only the first " + most + " tenant clusters of a transport, by id, are listed; " + skipped + " more were not.");
+            "there are more than " + shown + " of them",
+            "Only the first " + shown + " tenant clusters of a transport, by id, are listed; " + skipped.ToString(CultureInfo.InvariantCulture) + " more were not.");
+    }
 
     /// <summary>The note of tenant clusters that cannot be listed because Wolverine's cache has another shape.</summary>
     public static KafkaSourceNote TenantShapeMismatch() =>
