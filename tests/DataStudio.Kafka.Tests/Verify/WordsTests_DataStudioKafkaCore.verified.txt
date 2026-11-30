@@ -24,6 +24,30 @@ The host's record index did not answer; the whole window is read.
 [IndexPointedNowhere]
 The host's record index pointed nowhere in this window; the whole window is read.
 
+[JsonPathBracketNotClosed]
+has a '[' with no matching ']'.
+
+[JsonPathEmptyStep]
+has an empty step: write $.name, $.name[0] or $.name[*].
+
+[JsonPathIndexNotWhole]
+has an index that is not a whole number: write [0], [12] or [*].
+
+[JsonPathMemberNotWritable]
+has a member the search cannot write: write it in brackets, $['1a'].
+
+[JsonPathMemberTooLong]
+has a member longer than 128 characters.
+
+[JsonPathMustGoOn]
+must go on with . or [ after $.
+
+[JsonPathMustStartWithRoot]
+must start with $.
+
+[JsonPathTooManySteps]
+has more than 32 steps.
+
 [NoDriver]
 No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf).
 
@@ -50,6 +74,114 @@ the sample could not be read
 
 [NotPrunedSmallWindow]
 the window has fewer than 400 offsets, so it is read whole
+
+[PredicateAfterComma]
+','
+
+[PredicateAfterOpenParenthesis]
+'('
+
+[PredicateEmptyHeaderName]
+the header name is empty.
+
+[PredicateExpectedAndOrEnd]
+'and', 'or' or the end
+
+[PredicateExpectedCloseBracket]
+']'
+
+[PredicateExpectedCommaOrCloseParenthesis]
+',' or ')'
+
+[PredicateExpectedField]
+a field (key, header.<name>, ce.<attribute>, any, value or a $.json.path)
+
+[PredicateExpectedNull]
+'null'
+
+[PredicateExpectedOpenParenthesis]
+'('
+
+[PredicateExpectedOperator]
+an operator ('=', '^=', '~', '<', '<=', '>', '>=', 'in' or 'is')
+
+[PredicateExpectedString]
+a string
+
+[PredicateExpectedValue]
+a value
+
+[PredicateFoundEnd]
+the end
+
+[PredicateFoundJsonPath]
+a JSON path
+
+[PredicateFoundName]
+a name
+
+[PredicateFoundNumber]
+a number
+
+[PredicateFoundRedactedValue]
+a redacted value
+
+[PredicateFoundString]
+a string
+
+[PredicateNestedTooDeep]
+the query nests more than 16 levels.
+
+[PredicateNumberOutOfRange]
+this number is out of range.
+
+[PredicateParenthesisNotClosed]
+this '(' has no matching ')'.
+
+[PredicateReasonComparesNumbers]
+it compares numbers, and a value here is not one
+
+[PredicateReasonComparesText]
+it compares text, and a value here is not a string
+
+[PredicateReasonNullFields]
+is null applies to key, header.<name>, ce.<attribute> and value
+
+[PredicateReasonNumbersOnlyJsonPaths]
+numbers compare only JSON paths
+
+[PredicateReasonPrefixNeedsTextKey]
+a prefix needs a text key format
+
+[PredicateRedactedValueLeftOut]
+the link left out a redacted value here: type it in.
+
+[PredicateStringNotClosed]
+this string has no closing quote.
+
+[PredicateUnexpectedCharacter]
+unexpected character.
+
+[PredicateVerdictAny]
+slow: it reads the key, every header and every CloudEvents attribute as text
+
+[PredicateVerdictCloudEventHeaders]
+read from the ce_ headers; a structured event's value is parsed (slow) only on a record that carries one
+
+[PredicateVerdictCloudEventParsed]
+slow: each value is parsed as a structured CloudEvent
+
+[PredicateVerdictHeaderAsText]
+slow: each header value is decoded as text
+
+[PredicateVerdictHeaderBytes]
+compared as bytes
+
+[PredicateVerdictJsonPathMasked]
+slow: each value is parsed as JSON; the masked leaf is compared exactly, and never shown
+
+[PredicateVerdictValueNull]
+read from the record: a tombstone has no value, and nothing is decoded
 
 [SomeClustersListedAfterStart]
 Some clusters are listed once the application has started.
@@ -261,6 +393,168 @@ sample is not a regular expression .NET can read.
 
 [PatternTooLong("sample", 3, 3)]
 sample is 3 characters long; the most is 3.
+
+[PredicateAuditPhrase(Invalid)]
+invalid search text
+
+[PredicateAuditPhrase(Expected)]
+expected a value
+
+[PredicateAuditPhrase(UnexpectedToken)]
+unexpected token
+
+[PredicateAuditPhrase(UnexpectedCharacter)]
+unexpected character
+
+[PredicateAuditPhrase(UnclosedString)]
+unclosed string
+
+[PredicateAuditPhrase(ValueTooLong)]
+value too long
+
+[PredicateAuditPhrase(TextTooLong)]
+search text too long
+
+[PredicateAuditPhrase(TooManyConditions)]
+too many conditions
+
+[PredicateAuditPhrase(TooManyValues)]
+too many values
+
+[PredicateAuditPhrase(UnclosedParenthesis)]
+unclosed parenthesis
+
+[PredicateAuditPhrase(NestedTooDeep)]
+nested too deeply
+
+[PredicateAuditPhrase(EmptyHeaderName)]
+empty header name
+
+[PredicateAuditPhrase(UnknownField)]
+unknown field
+
+[PredicateAuditPhrase(NumberOutOfRange)]
+number out of range
+
+[PredicateAuditPhrase(RedactedValueLeftOut)]
+redacted value left out
+
+[PredicateAuditPhrase(JsonPath)]
+invalid JSON path
+
+[PredicateAuditPhrase(RedactedFieldOperator)]
+redacted field operator
+
+[PredicateAuditPhrase(ValuesNotAvailable)]
+values not available
+
+[PredicateAuditPhrase(OperatorNotAllowed)]
+operator not allowed on this field
+
+[PredicateAuditPhrase(LiteralType)]
+wrong kind of value
+
+[PredicateAuditPhrase(KeyNotValid)]
+value not valid for the key format
+
+[PredicateErrorShown(3, "sample")]
+Position 3: sample
+
+[PredicateExpectedAfterFound("sample", "sample", "sample")]
+expected sample after sample, found sample.
+
+[PredicateExpectedFound("sample", "sample")]
+expected sample, found sample.
+
+[PredicateFoundToken("sample")]
+'sample'
+
+[PredicateJsonPathProblem("sample", "sample")]
+the JSON path 'sample' sample
+
+[PredicateKeyNotValid("sample", "sample")]
+this value is not a valid sample key: sample.
+
+[PredicateOperatorNotAllowed("sample", "sample", "sample")]
+'sample' cannot be used on sample: sample.
+
+[PredicatePutInQuotes("sample")]
+put this value in quotes: sample compares as text.
+
+[PredicateReasonWriteNull("sample")]
+write sample = null for a JSON null
+
+[PredicateRedactedEqualsAndIn("sample", "sample")]
+sample is redacted by sample: only = and in can search it.
+
+[PredicateRedactedNotSearchable("sample", "sample")]
+sample is redacted by sample and cannot be searched.
+
+[PredicateTextTooLong(3)]
+the search text is 3 characters long; the most is 2,000.
+
+[PredicateTooManyConditions(3)]
+the query has 3 conditions; the most is 32.
+
+[PredicateTooManyValues(3)]
+the list has 3 values; the most is 100.
+
+[PredicateUnknownField("sample")]
+unknown field 'sample'. Search fields are key, header.<name>, ce.<attribute>, any, value and $.json.paths.
+
+[PredicateValueNotAvailable("sample")]
+sample reads the record's value, which is not available here.
+
+[PredicateValueTooLong(3)]
+this value is 3 characters long; the most is 1,000.
+
+[PredicateVerdictAnyWithPayload(false)]
+slow: it reads the key, every header, every CloudEvents attribute and every text in the value
+
+[PredicateVerdictAnyWithPayload(true)]
+slow: it reads the key, every header, every CloudEvents attribute and every text in the value; the topic's redaction rules run on each value
+
+[PredicateVerdictJsonPath(false, false)]
+slow: each value is parsed as JSON
+
+[PredicateVerdictJsonPath(false, true)]
+slow: each value is parsed as JSON; the topic's redaction rules run on each value
+
+[PredicateVerdictJsonPath(true, false)]
+slow: each event's data is parsed as JSON
+
+[PredicateVerdictJsonPath(true, true)]
+slow: each event's data is parsed as JSON; the topic's redaction rules run on each value
+
+[PredicateVerdictKeyAsText("sample", false)]
+slow: each key is formatted as text (sample)
+
+[PredicateVerdictKeyAsText("sample", true)]
+slow: each key is formatted as text (sample, assumed)
+
+[PredicateVerdictKeyBytes("sample", false)]
+compared as bytes (sample)
+
+[PredicateVerdictKeyBytes("sample", true)]
+compared as bytes (sample, assumed)
+
+[PredicateVerdictKeyDecoded("sample", false)]
+compared as bytes; a key with escapes is decoded (sample)
+
+[PredicateVerdictKeyDecoded("sample", true)]
+compared as bytes; a key with escapes is decoded (sample, assumed)
+
+[PredicateVerdictValueAsText(false, false)]
+slow: each value is decoded as text
+
+[PredicateVerdictValueAsText(false, true)]
+slow: each value is decoded as text; the topic's redaction rules run on each value
+
+[PredicateVerdictValueAsText(true, false)]
+slow: each event's data is decoded as text
+
+[PredicateVerdictValueAsText(true, true)]
+slow: each event's data is decoded as text; the topic's redaction rules run on each value
 
 [PruningAudit(false, "sample", "sample")]
 ; pruned to partitions sample of sample

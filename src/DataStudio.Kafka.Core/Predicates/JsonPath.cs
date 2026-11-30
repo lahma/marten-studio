@@ -115,7 +115,7 @@ internal sealed class JsonPathExpression
         // The search lexer only ever hands over a token that starts with $; a redaction rule's path comes from the host as typed.
         if (text.Length == 0 || text[0] != '$')
         {
-            error = Error(text, start, 0, "must start with $.");
+            error = Error(text, start, 0, KafkaEngineText.JsonPathMustStartWithRoot);
             return false;
         }
 
@@ -126,7 +126,7 @@ internal sealed class JsonPathExpression
         {
             if (steps.Count >= MaxSteps)
             {
-                error = Error(text, start, i, "has more than 32 steps.");
+                error = Error(text, start, i, KafkaEngineText.JsonPathTooManySteps);
                 return false;
             }
 
@@ -144,7 +144,7 @@ internal sealed class JsonPathExpression
 
                 if (to == from)
                 {
-                    error = Error(text, start, i, "has an empty step: write $.name, $.name[0] or $.name[*].");
+                    error = Error(text, start, i, KafkaEngineText.JsonPathEmptyStep);
                     return false;
                 }
 
@@ -152,13 +152,13 @@ internal sealed class JsonPathExpression
 
                 if (!(char.IsAsciiLetter(name[0]) || name[0] == '_'))
                 {
-                    error = Error(text, start, i, "has a member the search cannot write: write it in brackets, $['1a'].");
+                    error = Error(text, start, i, KafkaEngineText.JsonPathMemberNotWritable);
                     return false;
                 }
 
                 if (name.Length > MaxMemberLength)
                 {
-                    error = Error(text, start, i, "has a member longer than 128 characters.");
+                    error = Error(text, start, i, KafkaEngineText.JsonPathMemberTooLong);
                     return false;
                 }
 
@@ -179,8 +179,8 @@ internal sealed class JsonPathExpression
 
             // `$a` is the usual slip; any other stray character is a step that was not written properly.
             error = i == 1
-                ? Error(text, start, i, "must go on with . or [ after $.")
-                : Error(text, start, i, "has an empty step: write $.name, $.name[0] or $.name[*].");
+                ? Error(text, start, i, KafkaEngineText.JsonPathMustGoOn)
+                : Error(text, start, i, KafkaEngineText.JsonPathEmptyStep);
             return false;
         }
 
@@ -269,13 +269,13 @@ internal sealed class JsonPathExpression
 
             if (!closed || to >= text.Length || text[to] != ']')
             {
-                error = Error(text, start, open, "has a '[' with no matching ']'.");
+                error = Error(text, start, open, KafkaEngineText.JsonPathBracketNotClosed);
                 return false;
             }
 
             if (name.Length > MaxMemberLength)
             {
-                error = Error(text, start, open, "has a member longer than 128 characters.");
+                error = Error(text, start, open, KafkaEngineText.JsonPathMemberTooLong);
                 return false;
             }
 
@@ -289,7 +289,7 @@ internal sealed class JsonPathExpression
 
         if (end < 0)
         {
-            error = Error(text, start, open, "has a '[' with no matching ']'.");
+            error = Error(text, start, open, KafkaEngineText.JsonPathBracketNotClosed);
             return false;
         }
 
@@ -305,7 +305,7 @@ internal sealed class JsonPathExpression
         }
         else
         {
-            error = Error(text, start, open, "has an index that is not a whole number: write [0], [12] or [*].");
+            error = Error(text, start, open, KafkaEngineText.JsonPathIndexNotWhole);
             return false;
         }
 
@@ -339,6 +339,6 @@ internal sealed class JsonPathExpression
     {
         string shown = text.Length > ShownLength ? text[..ShownLength] : text;
 
-        return new PredicateError(start + at, 1, string.Create(CultureInfo.InvariantCulture, $"the JSON path '{shown}' {problem}"), PredicateErrorKind.JsonPath);
+        return new PredicateError(start + at, 1, KafkaEngineText.PredicateJsonPathProblem(shown, problem), PredicateErrorKind.JsonPath);
     }
 }

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Redaction;
 
@@ -122,7 +120,7 @@ internal static class PredicateCompiler
             errors.Add(new PredicateError(
                 clause.Field.Start,
                 clause.Field.Length,
-                $"{field} reads the record's value, which is not available here.",
+                KafkaEngineText.PredicateValueNotAvailable(field),
                 PredicateErrorKind.ValuesNotAvailable));
             return null;
         }
@@ -130,13 +128,13 @@ internal static class PredicateCompiler
         if (clause.Operator is PredicateOperator.Less or PredicateOperator.LessOrEqual or PredicateOperator.Greater or PredicateOperator.GreaterOrEqual
             && clause.Field is not JsonPathField)
         {
-            errors.Add(Refuse(clause, field, "numbers compare only JSON paths"));
+            errors.Add(Refuse(clause, field, KafkaEngineText.PredicateReasonNumbersOnlyJsonPaths));
             return null;
         }
 
         if (clause.Field is AnyField && isNull)
         {
-            errors.Add(Refuse(clause, field, "is null applies to key, header.<name>, ce.<attribute> and value"));
+            errors.Add(Refuse(clause, field, KafkaEngineText.PredicateReasonNullFields));
             return null;
         }
 
@@ -153,8 +151,8 @@ internal static class PredicateCompiler
                     clause.Field.Start,
                     clause.Field.Length,
                     rule.Searchable
-                        ? $"{field} is redacted by {rule.Name}: only = and in can search it."
-                        : $"{field} is redacted by {rule.Name} and cannot be searched.",
+                        ? KafkaEngineText.PredicateRedactedEqualsAndIn(field, rule.Name)
+                        : KafkaEngineText.PredicateRedactedNotSearchable(field, rule.Name),
                     PredicateErrorKind.RedactedFieldOperator));
                 return null;
             }
@@ -185,7 +183,7 @@ internal static class PredicateCompiler
                 errors.Add(new PredicateError(
                     literal.Start,
                     literal.Length,
-                    $"put this value in quotes: {field} compares as text.",
+                    KafkaEngineText.PredicatePutInQuotes(field),
                     PredicateErrorKind.LiteralType));
                 return null;
             }
@@ -226,7 +224,7 @@ internal static class PredicateCompiler
     {
         if (clause.Operator is PredicateOperator.IsNull or PredicateOperator.IsNotNull)
         {
-            errors.Add(Refuse(clause, field, string.Create(CultureInfo.InvariantCulture, $"write {field} = null for a JSON null")));
+            errors.Add(Refuse(clause, field, KafkaEngineText.PredicateReasonWriteNull(field)));
             return null;
         }
 
@@ -240,7 +238,7 @@ internal static class PredicateCompiler
                 errors.Add(Refuse(
                     clause,
                     field,
-                    "it compares numbers, and a value here is not one"));
+                    KafkaEngineText.PredicateReasonComparesNumbers));
                 return null;
             }
 
@@ -249,7 +247,7 @@ internal static class PredicateCompiler
                 errors.Add(Refuse(
                     clause,
                     field,
-                    "it compares text, and a value here is not a string"));
+                    KafkaEngineText.PredicateReasonComparesText));
                 return null;
             }
         }
@@ -273,7 +271,7 @@ internal static class PredicateCompiler
         {
             // The format words its own reason.
             _ = format.TryEncodePrefix(texts[0], out _, out string? reason);
-            errors.Add(Refuse(clause, field, reason ?? "a prefix needs a text key format"));
+            errors.Add(Refuse(clause, field, reason ?? KafkaEngineText.PredicateReasonPrefixNeedsTextKey));
             return null;
         }
 
@@ -290,7 +288,7 @@ internal static class PredicateCompiler
                 errors.Add(new PredicateError(
                     literal.Start,
                     literal.Length,
-                    string.Create(CultureInfo.InvariantCulture, $"this value is not a valid {format.Name} key: {problem}."),
+                    KafkaEngineText.PredicateKeyNotValid(format.Name, problem),
                     PredicateErrorKind.KeyNotValid));
                 return null;
             }
@@ -305,40 +303,38 @@ internal static class PredicateCompiler
         new(
             clause.Start,
             clause.Length,
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"'{PredicateFormatter.OperatorText(clause.Operator)}' cannot be used on {field}: {reason}."),
+            KafkaEngineText.PredicateOperatorNotAllowed(PredicateFormatter.OperatorText(clause.Operator), field, reason),
             PredicateErrorKind.OperatorNotAllowed);
 
     private static void AddVerdict(List<ClauseVerdict> verdicts, PredicateCompileContext context, ClauseNode clause, string field, bool leafRule = false)
     {
-        string assumed = context.KeyFormatDeclared ? string.Empty : ", assumed";
-        string rules = context.Redactor.HasPayloadRules ? "; the topic's redaction rules run on each value" : string.Empty;
-        string events = context.DeclaresCloudEvents ? "each event's data" : "each value";
+        bool assumed = !context.KeyFormatDeclared;
+        bool rules = context.Redactor.HasPayloadRules;
+        bool events = context.DeclaresCloudEvents;
 
         (ClauseVerdictKind kind, string text) = clause.Field switch
         {
             KeyField when clause.Operator == PredicateOperator.Contains =>
-                (ClauseVerdictKind.SlowScan, $"slow: each key is formatted as text ({context.KeyFormat.Name}{assumed})"),
+                (ClauseVerdictKind.SlowScan, KafkaEngineText.PredicateVerdictKeyAsText(context.KeyFormat.Name, assumed)),
             KeyField when ReferenceEquals(context.KeyFormat, KafkaKeyFormat.JsonString) && clause.Operator is not (PredicateOperator.IsNull or PredicateOperator.IsNotNull) =>
-                (ClauseVerdictKind.Scan, $"compared as bytes; a key with escapes is decoded ({context.KeyFormat.Name}{assumed})"),
-            KeyField => (ClauseVerdictKind.Scan, $"compared as bytes ({context.KeyFormat.Name}{assumed})"),
+                (ClauseVerdictKind.Scan, KafkaEngineText.PredicateVerdictKeyDecoded(context.KeyFormat.Name, assumed)),
+            KeyField => (ClauseVerdictKind.Scan, KafkaEngineText.PredicateVerdictKeyBytes(context.KeyFormat.Name, assumed)),
             HeaderField when clause.Operator == PredicateOperator.Contains =>
-                (ClauseVerdictKind.SlowScan, "slow: each header value is decoded as text"),
-            HeaderField => (ClauseVerdictKind.Scan, "compared as bytes"),
+                (ClauseVerdictKind.SlowScan, KafkaEngineText.PredicateVerdictHeaderAsText),
+            HeaderField => (ClauseVerdictKind.Scan, KafkaEngineText.PredicateVerdictHeaderBytes),
             CloudEventField when context.DeclaresCloudEvents =>
-                (ClauseVerdictKind.SlowScan, "slow: each value is parsed as a structured CloudEvent"),
+                (ClauseVerdictKind.SlowScan, KafkaEngineText.PredicateVerdictCloudEventParsed),
             CloudEventField =>
-                (ClauseVerdictKind.Scan, "read from the ce_ headers; a structured event's value is parsed (slow) only on a record that carries one"),
+                (ClauseVerdictKind.Scan, KafkaEngineText.PredicateVerdictCloudEventHeaders),
             ValueField when clause.Operator is PredicateOperator.IsNull or PredicateOperator.IsNotNull =>
-                (ClauseVerdictKind.Scan, "read from the record: a tombstone has no value, and nothing is decoded"),
-            ValueField => (ClauseVerdictKind.SlowScan, $"slow: {events} is decoded as text{rules}"),
+                (ClauseVerdictKind.Scan, KafkaEngineText.PredicateVerdictValueNull),
+            ValueField => (ClauseVerdictKind.SlowScan, KafkaEngineText.PredicateVerdictValueAsText(events, rules)),
             JsonPathField when leafRule =>
-                (ClauseVerdictKind.SlowScan, "slow: each value is parsed as JSON; the masked leaf is compared exactly, and never shown"),
-            JsonPathField => (ClauseVerdictKind.SlowScan, $"slow: {events} is parsed as JSON{rules}"),
+                (ClauseVerdictKind.SlowScan, KafkaEngineText.PredicateVerdictJsonPathMasked),
+            JsonPathField => (ClauseVerdictKind.SlowScan, KafkaEngineText.PredicateVerdictJsonPath(events, rules)),
             AnyField when context.Grant.HasFlag(KafkaReadGrant.Payload) =>
-                (ClauseVerdictKind.SlowScan, $"slow: it reads the key, every header, every CloudEvents attribute and every text in the value{rules}"),
-            _ => (ClauseVerdictKind.SlowScan, "slow: it reads the key, every header and every CloudEvents attribute as text"),
+                (ClauseVerdictKind.SlowScan, KafkaEngineText.PredicateVerdictAnyWithPayload(rules)),
+            _ => (ClauseVerdictKind.SlowScan, KafkaEngineText.PredicateVerdictAny),
         };
 
         verdicts.Add(new ClauseVerdict(context.Topic, field, kind, text, clause.Operator));

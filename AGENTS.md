@@ -292,7 +292,7 @@ module's words are its own (`MartenText`, `PostgresText`, `KafkaText`, D49), so 
 
 **D49 — One product, one wording, no 1.x.** The product is Data Studio and a module is Marten, Postgres or Kafka: no sentence,
 title, credit, tile, heading or log template says a removed product name (`ProductNamesTests`), there is no `StudioProduct`, each
-module's words are its own and are pinned in a `WordsTests` baseline of their own (one per module, one for the Postgres engine, and one for the Kafka engine, each Kafka driver and the Wolverine adapter, each with a words type of its own), and
+module's words are its own and are pinned in a `WordsTests` baseline of their own (one per module, one for the Postgres engine, and one for the Kafka engine, each Kafka driver and the Wolverine adapter, each with a words type of its own, the engine's holding every sentence it says to a host or a visitor, the predicate errors included), and
 each log event has one template, with its id, level and property names kept. Modules are shown in the order the host
 registered them. Nothing of 1.x is kept for compatibility: no old package id, registration call, option name, address (a 1.x
 address is a 404) or log category. Full text: [architecture.md](docs/maintainers/architecture.md#d49).

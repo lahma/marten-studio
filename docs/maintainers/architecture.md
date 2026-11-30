@@ -297,18 +297,20 @@ every secret before the text is read, and keeps, logs, audits and connects to no
   engine's, the drivers' and the adapter's **sentences a host or a visitor reads**: a startup or options problem, a registration refusal (one driver, the version and client guards), a note a
   source or the registry gives for what it did not list, a settings explanation a page shows, `KafkaAccessText`, what a visitor is told of an engine error, and the text the engine
   renders for a page or a host's code: the record page's texts and the refusals and stops of a scan (the audit records the same bytes), the export writer's refusals, the record-index notes,
-  the correlation notes, the scan estimates, the pruning and window notes, and the details of `KafkaMemberPlace` (a host reads them in its health-check data). The engine's type is partial,
-  one file for each area (`KafkaEngineText.Records.cs`, `.Export.cs`, `.Index.cs`, `.Correlation.cs`, `.Scanning.cs`, `.Diagnostics.cs`, `.Decoding.cs`), and a sentence composed from values is a
+  the correlation notes, the scan estimates, the pruning and window notes, the details of `KafkaMemberPlace` (a host reads them in its health-check data), and the predicate errors and verdicts of a
+  search. The engine's type is partial,
+  one file for each area (`KafkaEngineText.Records.cs`, `.Export.cs`, `.Index.cs`, `.Correlation.cs`, `.Scanning.cs`, `.Diagnostics.cs`, `.Decoding.cs`, `.Predicates.cs`), and a sentence composed from values is a
   method that takes them, so the baseline writes it once for samples of them; `KafkaUnknownReasonText`, which words why a record could not be judged, is pinned in the same baseline, and every ACL
   operation on every resource type is sampled in `KafkaAccessText`. Such a sentence is a
   member of its assembly's words type and nowhere else, which `KafkaEngineWordsScanTests` holds by refusing a string literal in `throw new InvalidOperationException(`, in
   `problems.Add(`, in the constructor of a source's or the registry's note, in the `IncompleteNote:` argument of a contribution and in the "why" of a settings override, and in each sink of a
   note that is not sentence-shaped (a correlation note's `notes.Add(`, a member place's `Detail` and `KafkaMemberPlace.Unknown(`, a scan estimate's basis, the reason `NotPruned(` gives, a record
-  read's `Without(` and the export's `Refused(`, and the expression body of a window note's `Text` and of a window's `Problem`), and by
+  read's `Without(` and the export's `Refused(`, the expression body of a window note's `Text` and of a window's `Problem`, and in the predicates folder `Fail(`, `Failure(`, `Error(`, `Unexpected(`, `Refuse(`,
+  `ParseLiteral(` and `new PredicateError(`), and by
   refusing a sentence-shaped literal (a capital, a space and a full stop) anywhere else, a constant, a local or a field included. Allowed are the message of an `ArgumentException`-family
-  throw (a caller's misuse of an internal API), a short reasoned list of invariants of internal types and of what `KafkaAccessText` pins, and, file by file, the engine files that still hold
-  visitor text. **The one visitor text still outside a words type is the predicate errors** (`PredicateParser`, `JsonPath` and the compiler's), task 4p2r part B, and its file is on the scan's debt list
-  until it moves. A log
+  throw (a caller's misuse of an internal API) and a short reasoned list of invariants of internal types and of what `KafkaAccessText` pins. There is no debt list: **no sentence the engine says to a
+  host or a visitor is spelled outside its words type**. A predicate error keeps D39 there: no member takes the text of a literal (`KafkaEngineWordsTests` holds the parameters' names), and one that
+  names what the visitor typed names a field, a header name or a JSON path. A log
   template (one per event, below) is not words.
 - **One log template per event.** `StudioLog` and `PostgresStudioLog`, which kept two templates for one id so that 0.4's words never
   moved, are one class: each id has one template, says "Data Studio" where it names the product and calls a Marten store or a plain data

@@ -52,6 +52,29 @@ public class KafkaEngineWordsTests
         System.Text.RegularExpressions.Regex.Matches(words, @"Marten Studio|Postgres Studio|KStudio").Select(static x => x.Value).Should().BeEmpty();
     }
 
+    /// <summary>
+    /// D39 for the words of the predicate errors: an error names a position and never repeats a literal. A member that takes what a visitor typed takes it as the grammar's own token, a field, a header
+    /// name or a JSON path (<c>field</c>, <c>path</c>), and no member takes a parameter that could be the text of a literal: the names allowed are the ones below, and a new one is a decision.
+    /// </summary>
+    [Fact]
+    public void No_predicate_error_takes_the_text_of_a_literal()
+    {
+        string[] allowed =
+        [
+            "length", "clauses", "count", "field", "expected", "after", "found", "token", "path", "problem", "operator", "reason", "rule", "format", "assumed", "cloudEvents", "rules", "kind", "position", "message",
+        ];
+
+        System.Reflection.MethodInfo[] members =
+        [
+            .. typeof(KafkaEngineText).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly)
+                .Where(static x => x.Name.StartsWith("Predicate", StringComparison.Ordinal) || x.Name.StartsWith("JsonPath", StringComparison.Ordinal)),
+        ];
+
+        members.Length.Should().BeGreaterThan(20, "the predicate errors are many members of the words type");
+        members.SelectMany(static x => x.GetParameters().Select(y => x.Name + "(" + y.Name + ")")).Where(x => !allowed.Contains(x[(x.IndexOf('(', StringComparison.Ordinal) + 1)..^1], StringComparer.Ordinal))
+            .Should().BeEmpty("a words member of a predicate error takes no literal's text (D39)");
+    }
+
     /// <summary>The note a source did not list, written as its three sentences: what, why, and what the page says.</summary>
     internal static string? RenderNote(object result) => result switch
     {

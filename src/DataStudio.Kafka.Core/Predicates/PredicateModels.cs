@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace DataStudio.Kafka.Core.Predicates;
 
 /// <summary>
@@ -14,36 +12,13 @@ namespace DataStudio.Kafka.Core.Predicates;
 internal sealed record PredicateError(int Start, int Length, string Message, PredicateErrorKind Kind = PredicateErrorKind.Invalid)
 {
     /// <summary>The page's wording: "Position {n}: {message}", the position counted from 1.</summary>
-    public string Shown => string.Create(CultureInfo.InvariantCulture, $"Position {Start + 1}: {Message}");
+    public string Shown => KafkaEngineText.PredicateErrorShown(Start + 1, Message);
 
     /// <summary>
     /// The constant phrase for this kind of problem, fit for the audit and the log (#75): it carries nothing the visitor typed - no field, header
     /// or rule name, no JSON path and no literal.
     /// </summary>
-    public string AuditPhrase => Kind switch
-    {
-        PredicateErrorKind.Expected => "expected a value",
-        PredicateErrorKind.UnexpectedToken => "unexpected token",
-        PredicateErrorKind.UnexpectedCharacter => "unexpected character",
-        PredicateErrorKind.UnclosedString => "unclosed string",
-        PredicateErrorKind.ValueTooLong => "value too long",
-        PredicateErrorKind.TextTooLong => "search text too long",
-        PredicateErrorKind.TooManyConditions => "too many conditions",
-        PredicateErrorKind.TooManyValues => "too many values",
-        PredicateErrorKind.UnclosedParenthesis => "unclosed parenthesis",
-        PredicateErrorKind.NestedTooDeep => "nested too deeply",
-        PredicateErrorKind.EmptyHeaderName => "empty header name",
-        PredicateErrorKind.UnknownField => "unknown field",
-        PredicateErrorKind.NumberOutOfRange => "number out of range",
-        PredicateErrorKind.RedactedValueLeftOut => "redacted value left out",
-        PredicateErrorKind.JsonPath => "invalid JSON path",
-        PredicateErrorKind.RedactedFieldOperator => "redacted field operator",
-        PredicateErrorKind.ValuesNotAvailable => "values not available",
-        PredicateErrorKind.OperatorNotAllowed => "operator not allowed on this field",
-        PredicateErrorKind.LiteralType => "wrong kind of value",
-        PredicateErrorKind.KeyNotValid => "value not valid for the key format",
-        _ => "invalid search text",
-    };
+    public string AuditPhrase => KafkaEngineText.PredicateAuditPhrase(Kind);
 }
 
 /// <summary>The kinds of <see cref="PredicateError" />, each with one constant audit phrase (#75).</summary>
