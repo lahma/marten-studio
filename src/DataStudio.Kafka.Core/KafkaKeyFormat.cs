@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
+using DataStudio.Kafka.Core;
+
 namespace DataStudio.Kafka;
 
 /// <summary>
@@ -67,7 +69,7 @@ public abstract class KafkaKeyFormat
     public virtual bool TryEncodePrefix(string literal, out IReadOnlyList<byte[]> forms, out string? problem)
     {
         forms = [];
-        problem = "a prefix needs a text key format, and this topic's keys are " + Name;
+        problem = KafkaEngineText.KeyFormatNoPrefix(Name);
         return false;
     }
 
@@ -213,7 +215,7 @@ public abstract class KafkaKeyFormat
                 return true;
             }
 
-            problem = "expected a whole number that fits in " + width.ToString(CultureInfo.InvariantCulture) + " bytes";
+            problem = KafkaEngineText.KeyFormatExpectedWholeNumber(width);
             return false;
         }
 
@@ -245,7 +247,7 @@ public abstract class KafkaKeyFormat
             }
 
             forms = [];
-            problem = "expected a GUID";
+            problem = KafkaEngineText.KeyFormatExpectedGuid;
             return false;
         }
 
@@ -276,7 +278,7 @@ public abstract class KafkaKeyFormat
             }
 
             forms = [];
-            problem = "expected hexadecimal digits in pairs, optionally starting with 0x";
+            problem = KafkaEngineText.KeyFormatExpectedHex;
             return false;
         }
 

@@ -42,12 +42,12 @@ internal static partial class KafkaEngineText
     /// <param name="ranges">How many ranges the plan reads.</param>
     /// <param name="topics">The topics the ranges belong to, each once.</param>
     /// <param name="offsetsRead">The offsets the narrowed plan reads.</param>
-    public static string IndexAuditSuffix(int ranges, IReadOnlyList<string> topics, long offsetsRead)
+    public static string IndexAuditSuffix(int ranges, string[] topics, long offsetsRead)
     {
-        string named = topics.Count switch
+        string named = topics.Length switch
         {
             1 => topics[0],
-            _ => string.Join(", ", topics.Take(topics.Count - 1)) + " and " + topics[^1],
+            _ => string.Join(", ", topics[..^1]) + " and " + topics[^1],
         };
 
         return string.Create(

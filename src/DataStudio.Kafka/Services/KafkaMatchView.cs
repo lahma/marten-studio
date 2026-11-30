@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+using DataStudio.Kafka.Core;
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Predicates;
@@ -378,7 +379,7 @@ internal static partial class KafkaMatchView
 
         string kind = match.ValueKind switch
         {
-            KafkaValueKind.ConfluentWireFormat => "Confluent wire format",
+            KafkaValueKind.ConfluentWireFormat => KafkaEngineText.WireFormat,
             var other => other.ToString(),
         };
 

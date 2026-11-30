@@ -1,5 +1,26 @@
 # KafkaEngineText
 
+[BuiltInDenyListRule]
+the built-in header deny-list
+
+[CloudEventBase64]
+data_base64
+
+[CloudEventBase64AsBinary]
+data_base64 as binary
+
+[CloudEventBase64AsJson]
+data_base64 as JSON
+
+[CloudEventBase64AsText]
+data_base64 as text
+
+[CloudEventDataAsJson]
+data as JSON
+
+[CloudEventDataAsText]
+data as text
+
 [ClusterRequired]
 At least one Kafka cluster is required: call AddCluster.
 
@@ -47,6 +68,12 @@ must start with $.
 
 [JsonPathTooManySteps]
 has more than 32 steps.
+
+[KeyFormatExpectedGuid]
+expected a GUID
+
+[KeyFormatExpectedHex]
+expected hexadecimal digits in pairs, optionally starting with 0x
 
 [NoDriver]
 No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf).
@@ -186,6 +213,27 @@ read from the record: a tombstone has no value, and nothing is decoded
 [SomeClustersListedAfterStart]
 Some clusters are listed once the application has started.
 
+[ValueFormatBinary]
+Binary
+
+[ValueFormatCloudEventNoData]
+CloudEvents (structured), no data
+
+[ValueFormatCloudEventStructured]
+CloudEvents (structured)
+
+[ValueFormatEmpty]
+Empty (0 bytes)
+
+[ValueFormatJson]
+JSON
+
+[ValueFormatText]
+Text
+
+[ValueFormatTombstone]
+Tombstone
+
 [ValueFromOneRecord]
 A value is saved from one record.
 
@@ -203,6 +251,9 @@ The window's times must be UTC.
 
 [WindowTieredStorage]
 Older records are in tiered storage: reading them is slower and may cost more
+
+[WireFormat]
+Confluent wire format
 
 [ClusterKeyAlreadyRegistered("sample")]
 What: a cluster
@@ -301,8 +352,14 @@ your hourly allowance of 1.2 KiB
 [HourlyAllowance(Cluster, 1234)]
 your hourly allowance on this cluster of 1.2 KiB
 
+[IndexAuditSuffix(3, ["alpha"], 1234)]
+; narrowed by the host's record index to 3 ranges of alpha (1,234 offsets)
+
 [IndexAuditSuffix(3, ["alpha", "beta"], 1234)]
 ; narrowed by the host's record index to 3 ranges of alpha and beta (1,234 offsets)
+
+[IndexAuditSuffix(3, ["alpha", "beta", "gamma"], 1234)]
+; narrowed by the host's record index to 3 ranges of alpha, beta and gamma (1,234 offsets)
 
 [IndexCaveat(1234, 1234)]
 Read only where the host's record index pointed (1,234 of 1,234 offsets); other matches in the window were not looked for.
@@ -318,6 +375,15 @@ No match in the 1,234 records read from the 3 ranges the host's record index nam
 
 [IndexOffsets(1234)]
 1,234 offsets
+
+[KeyFormatAssumed("sample")]
+sample (assumed)
+
+[KeyFormatExpectedWholeNumber(3)]
+expected a whole number that fits in 3 bytes
+
+[KeyFormatNoPrefix("sample")]
+a prefix needs a text key format, and this topic's keys are sample
 
 [LimitDurationOutOfRange("sample", "sample", 01:30:00, 01:30:00, 01:30:00)]
 samplesample must be between 01:30:00 and 01:30:00, but is 01:30:00.
@@ -721,6 +787,72 @@ sample 'sample': the name must be 1 to 249 characters of letters, digits, '.', '
 
 [TwoDrivers("sample", "sample")]
 Data Studio's Kafka engine already uses the sample driver, and sample was asked for as well: an application uses one Kafka driver.
+
+[UndecidableOneRecord(KeyNotText)]
+1 record had a key that could not be read as text
+
+[UndecidableOneRecord(HeaderNotText)]
+1 record had a header value that could not be read as text
+
+[UndecidableOneRecord(InvalidJson)]
+1 record could not be decoded as JSON
+
+[UndecidableOneRecord(TooLarge)]
+1 record was larger than the decode limit
+
+[UndecidableOneRecord(NotACloudEvent)]
+1 record was not a CloudEvent although the topic declares them
+
+[UndecidableOneRecord(ValueNotText)]
+1 record had a value that could not be read as text
+
+[UndecidableOneRecord(NumberOutOfRange)]
+1 record had a number too large to compare
+
+[UndecidableOneRecord(DecoderFailed)]
+1 record could not be decoded by the topic's decoder
+
+[UndecidableOneRecord(InvalidBase64)]
+1 record had CloudEvents data_base64 that is not valid base64
+
+[UndecidableOneRecord(RedactionNotApplied)]
+1 record could not be searched, because a redaction rule could not be applied to its value
+
+[UndecidableRecords(1234, KeyNotText)]
+1,234 records had a key that could not be read as text
+
+[UndecidableRecords(1234, HeaderNotText)]
+1,234 records had a header value that could not be read as text
+
+[UndecidableRecords(1234, InvalidJson)]
+1,234 records could not be decoded as JSON
+
+[UndecidableRecords(1234, TooLarge)]
+1,234 records were larger than the decode limit
+
+[UndecidableRecords(1234, NotACloudEvent)]
+1,234 records were not CloudEvents although the topic declares them
+
+[UndecidableRecords(1234, ValueNotText)]
+1,234 records had a value that could not be read as text
+
+[UndecidableRecords(1234, NumberOutOfRange)]
+1,234 records had a number too large to compare
+
+[UndecidableRecords(1234, DecoderFailed)]
+1,234 records could not be decoded by the topic's decoder
+
+[UndecidableRecords(1234, InvalidBase64)]
+1,234 records had CloudEvents data_base64 that is not valid base64
+
+[UndecidableRecords(1234, RedactionNotApplied)]
+1,234 records could not be searched, because a redaction rule could not be applied to their value
+
+[ValueFormatCloudEventBinary("sample")]
+CloudEvents (binary), sample
+
+[ValueFormatCloudEventStructuredOf("sample")]
+CloudEvents (structured), sample
 
 [ValueTooLarge(1234, 1234)]
 This value is 1.2 KiB, more than KafkaOptions.Limits.MaxExportBytes (1.2 KiB)

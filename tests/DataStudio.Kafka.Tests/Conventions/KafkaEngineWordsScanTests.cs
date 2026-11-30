@@ -73,6 +73,7 @@ public class KafkaEngineWordsScanTests
     public void No_sentence_is_spelled_in_a_sink_outside_its_assemblys_words_type()
     {
         List<Finding> findings = [];
+        Dictionary<string, int> counts = [];
         int sinks = 0;
 
         foreach ((string folder, string words) in Assemblies)
@@ -93,7 +94,7 @@ public class KafkaEngineWordsScanTests
                     continue;
                 }
 
-                (int count, IReadOnlyList<Finding> found) = Scan(relative, File.ReadAllText(file));
+                (int count, IReadOnlyList<Finding> found) = Scan(relative, File.ReadAllText(file), counts);
                 inThisAssembly += count;
                 findings.AddRange(found);
             }
@@ -103,6 +104,11 @@ public class KafkaEngineWordsScanTests
         }
 
         sinks.Should().BeGreaterThan(40, "the four assemblies call a good many sinks, all of them with a words member");
+
+        // A sink that matches nothing in the real source is a scan that stopped reading: the code moved (a call renamed, a note rewritten as another shape) and the scan did not.
+        string[] names = [.. CallSinks.Select(static x => x.Name), .. ValueSinks.Select(static x => x.Name), "new KafkaSettingOverride", "IncompleteNote:"];
+
+        names.Where(x => counts.GetValueOrDefault(x) == 0).Should().BeEmpty("this sink no longer matches anything: the code moved and the scan did not");
 
         // The rule that reads every literal sees the sentences of the words types themselves: a rule that found none there would be reading nothing.
         int sentencesInWords = Assemblies.Sum(x => WordsFiles(x.Folder, x.Words).Sum(file => Scan(SourceScanner.Relative(file), File.ReadAllText(file)).Found.Count(static y => y.Sink == SentenceRule)));
@@ -330,7 +336,7 @@ public class KafkaEngineWordsScanTests
 
         plantedSinks.Should().Be(9, "notes.Add, a scan estimate, NotPruned, Refused, Without, Detail, Unknown, Problem and Text are each a sink");
         planted.Where(static x => x.Sink != SentenceRule).Select(static x => x.Sink).Should().BeEquivalentTo(
-            "notes.Add", "new KafkaScanEstimate", "NotPruned", "Refused", "Without", "Detail =", "KafkaMemberPlace.Unknown", "Text =>", "Text =>");
+            "notes.Add", "new KafkaScanEstimate", "NotPruned", "Refused", "Without", "Detail =", "KafkaMemberPlace.Unknown", "Text =>", "Problem =>");
         quietSinks.Should().Be(9);
         quiet.Should().BeEmpty("a note spelled in the words type is a sink with no literal");
     }
@@ -385,6 +391,100 @@ public class KafkaEngineWordsScanTests
         elsewhere.Where(static x => x.Sink != SentenceRule).Should().BeEmpty();
     }
 
+    [Fact]
+    public void The_scan_finds_a_planted_verdict_a_format_name_a_message_and_an_expression_body_note()
+    {
+        const string Predicate = """
+            namespace X;
+            internal static class Planted
+            {
+                void A(bool assumed)
+                {
+                    (ClauseVerdictKind kind, string text) = clause.Field switch
+                    {
+                        HeaderField => (ClauseVerdictKind.Scan, "compared as bytes"),
+                        KeyField => (ClauseVerdictKind.Scan, KafkaEngineText.PredicateVerdictKeyBytes(format, assumed)),
+                    };
+                }
+            }
+            """;
+
+        const string Planted = """
+            namespace X;
+            internal static class Planted
+            {
+                void A(PredicateError error, string topic)
+                {
+                    var moved = error with { Message = "on " + topic };
+                    var verdict = verdict with { Description = verdict.Description + "; not pruned" };
+                    var value = new RecordValue { FormatName = "CloudEvents (structured)" };
+                }
+
+                public string Note => "The index did nothing";
+                public string? Caveat => !IsPruned ? null : "This search read only a part";
+                public string? VerdictText => "one partition";
+                public string AuditSuffix => "; pruned to partition 3";
+            }
+            """;
+
+        const string Quiet = """
+            namespace X;
+            internal static class Quiet
+            {
+                void A(PredicateError error, string topic)
+                {
+                    // var moved = error with { Message = "In a comment" };
+                    var moved = error with { Message = KafkaEngineText.OnTopic(topic, error.Message) };
+                    var verdict = verdict with { Description = KafkaEngineText.VerdictNotPruned(verdict.Description, reason) };
+                    var value = new RecordValue { FormatName = KafkaEngineText.ValueFormatCloudEventStructured };
+                    var copy = value with { FormatName = KafkaEngineText.ValueFormatCloudEventBinary(data.FormatName) };
+                }
+
+                public string Note => KafkaEngineText.IndexPointedNowhere;
+                public string? Caveat => !IsPruned ? null : KafkaEngineText.PruningCaveat(one, partitions, count, topic, partitioner, records);
+                public string? VerdictText => KafkaEngineText.PruningOnePartition(partitioner, partition, count, records);
+                public string AuditSuffix => KafkaEngineText.PruningAudit(one, partitions, topic);
+            }
+            """;
+
+        const string Decoding = """
+            namespace X;
+            internal static class Planted
+            {
+                RecordValue A(byte[] value)
+                {
+                    var tombstone = Plain(KafkaValueKind.Tombstone, "Tombstone", 0);
+                    var bad = Undecodable(value.Length, "JSON", KafkaUndecodableReason.TooLarge);
+                    var json = AsJson(value, "JSON", detection);
+                    var text = AsText(value, "Text", detection);
+                    return Failed(length, "data_base64", KafkaUndecodableReason.InvalidBase64);
+                }
+            }
+            """;
+
+        (int predicateSinks, IReadOnlyList<Finding> verdicts) = Scan(PredicatesFolder + "Planted.cs", Predicate);
+        (int plantedSinks, IReadOnlyList<Finding> planted) = Scan("src/DataStudio.Kafka.Core/Scanning/Planted.cs", Planted);
+        (int quietSinks, IReadOnlyList<Finding> quiet) = Scan("src/DataStudio.Kafka.Core/Scanning/Quiet.cs", Quiet);
+        (int decodingSinks, IReadOnlyList<Finding> decoding) = Scan(DecodingFolder + "Planted.cs", Decoding);
+        (int elsewhereSinks, IReadOnlyList<Finding> elsewhere) = Scan("src/DataStudio.Kafka.Core/Wire/Planted.cs", Decoding);
+        (int verdictsElsewhere, _) = Scan("src/DataStudio.Kafka.Core/Wire/Planted.cs", Predicate);
+
+        predicateSinks.Should().Be(2, "each clause verdict's tuple is a sink in the predicates folder, with its text or without a literal");
+        verdicts.Where(static x => x.Sink != SentenceRule).Select(static x => x.Sink).Should().Equal("ClauseVerdictKind,");
+        verdictsElsewhere.Should().Be(0, "a verdict tuple is read in the predicates folder only");
+
+        plantedSinks.Should().Be(7, "Message, Description, FormatName and the bodies of Note, Caveat, VerdictText and AuditSuffix are each a sink");
+        planted.Where(static x => x.Sink != SentenceRule).Select(static x => x.Sink).Should().BeEquivalentTo(
+            "with { Message =", "Description =", "FormatName =", "Note =>", "Caveat =>", "VerdictText =>", "AuditSuffix =>");
+        quietSinks.Should().Be(8);
+        quiet.Should().BeEmpty("a note spelled in the words type is a sink with no literal");
+
+        decodingSinks.Should().Be(5);
+        decoding.Where(static x => x.Sink != SentenceRule).Select(static x => x.Sink).Should().BeEquivalentTo("Plain", "Undecodable", "AsJson", "AsText", "Failed");
+        elsewhereSinks.Should().Be(0, "the format-name calls are read in the decoding folder only");
+        elsewhere.Where(static x => x.Sink != SentenceRule).Should().BeEmpty();
+    }
+
     /// <summary>One string literal found in the arguments of a sink.</summary>
     /// <param name="File">The file, relative to the repository root.</param>
     /// <param name="Line">The line of the sink.</param>
@@ -398,6 +498,9 @@ public class KafkaEngineWordsScanTests
     /// <summary>Where the predicate errors are made: the sinks of <c>Fail(</c> and its kind are read there and nowhere else, because other folders have calls of those names that are not errors.</summary>
     private const string PredicatesFolder = "src/DataStudio.Kafka.Core/Predicates/";
 
+    /// <summary>Where a value's format name is made.</summary>
+    private const string DecodingFolder = "src/DataStudio.Kafka.Core/Decoding/";
+
     private static readonly Regex Throw = new(@"\bthrow\s+new\s+InvalidOperationException\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
     private static readonly Regex ProblemsAdd = new(@"\bproblems\.Add\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
@@ -406,44 +509,66 @@ public class KafkaEngineWordsScanTests
 
     private static readonly Regex SettingOverride = new(@"\bnew\s*(?:KafkaSettingOverride)?\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
+    private static Regex Sink(string pattern) => new(pattern, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+
     /// <summary>
     /// The calls whose arguments are a sentence a visitor or a host reads (D49): startup problems and refusals, and the note kinds that are not sentence-shaped: a correlation note
-    /// (<c>notes.Add</c>), a member place's detail, a scan estimate's basis, the reason a topic is not pruned, a record read's text and an export's refusal.
+    /// (<c>notes.Add</c>), a member place's detail, a scan estimate's basis, the reason a topic is not pruned, a record read's text, an export's refusal, a value's format name, and in
+    /// the predicates folder a predicate error. A sink with a folder is read in that folder only, because other folders have calls of the same name that are not notes.
     /// </summary>
     private static readonly (Regex Regex, string Name, string? Folder)[] CallSinks =
     [
         (Throw, "throw new InvalidOperationException", null),
         (ProblemsAdd, "problems.Add", null),
         (NoteConstructor, "new note", null),
-        (new Regex(@"\bnotes\.Add\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "notes.Add", null),
-        (new Regex(@"\bKafkaMemberPlace\.Unknown\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "KafkaMemberPlace.Unknown", null),
-        (new Regex(@"\bnew\s+KafkaScanEstimate\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "new KafkaScanEstimate", null),
-        (new Regex(@"\bNotPruned\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "NotPruned", null),
-        (new Regex(@"\bRefused\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Refused", null),
-        (new Regex(@"\bWithout\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Without", null),
-        (new Regex(@"\bFail\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Fail", PredicatesFolder),
-        (new Regex(@"\bFailure\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Failure", PredicatesFolder),
-        (new Regex(@"\bError\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Error", PredicatesFolder),
-        (new Regex(@"\bUnexpected\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Unexpected", PredicatesFolder),
-        (new Regex(@"\bRefuse\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Refuse", PredicatesFolder),
-        (new Regex(@"\bParseLiteral\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "ParseLiteral", PredicatesFolder),
-        (new Regex(@"\bnew\s+PredicateError\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "new PredicateError", PredicatesFolder),
+        (Sink(@"\bnotes\.Add\s*\("), "notes.Add", null),
+        (Sink(@"\bKafkaMemberPlace\.Unknown\s*\("), "KafkaMemberPlace.Unknown", null),
+        (Sink(@"\bnew\s+KafkaScanEstimate\s*\("), "new KafkaScanEstimate", null),
+        (Sink(@"\bNotPruned\s*\("), "NotPruned", null),
+        (Sink(@"\bRefused\s*\("), "Refused", null),
+        (Sink(@"\bWithout\s*\("), "Without", null),
+        (Sink(@"\bPlain\s*\("), "Plain", DecodingFolder),
+        (Sink(@"\bUndecodable\s*\("), "Undecodable", DecodingFolder),
+        (Sink(@"\bAsJson\s*\("), "AsJson", DecodingFolder),
+        (Sink(@"\bAsText\s*\("), "AsText", DecodingFolder),
+        (Sink(@"\bFailed\s*\("), "Failed", DecodingFolder),
+        (Sink(@"\bFail\s*\("), "Fail", PredicatesFolder),
+        (Sink(@"\bFailure\s*\("), "Failure", PredicatesFolder),
+        (Sink(@"\bError\s*\("), "Error", PredicatesFolder),
+        (Sink(@"\bUnexpected\s*\("), "Unexpected", PredicatesFolder),
+        (Sink(@"\bRefuse\s*\("), "Refuse", PredicatesFolder),
+        (Sink(@"\bParseLiteral\s*\("), "ParseLiteral", PredicatesFolder),
+        (Sink(@"\bnew\s+PredicateError\s*\("), "new PredicateError", PredicatesFolder),
     ];
 
     /// <summary>
-    /// The values that are assigned and not passed: a member place's <c>Detail =</c>, and the expression body of a window note's <c>Text</c> and of a window's <c>Problem</c>, read to the
-    /// end of their statement.
+    /// The values that are assigned or returned and not passed, read from the sink to the end of the argument or, for an expression body, of the statement: a member place's
+    /// <c>Detail =</c>, a verdict's <c>Description =</c> and a predicate error's <c>with { Message = … }</c>, a value's <c>FormatName =</c>, the tuple of a clause verdict
+    /// (<c>(ClauseVerdictKind.Scan, …)</c>, in the predicates folder), and the expression body of a window note's <c>Text</c>, a window's <c>Problem</c>, an index's <c>Note</c> and
+    /// <c>Caveat</c>, a pruning's <c>VerdictText</c> and <c>Caveat</c> and its <c>AuditSuffix</c>.
     /// </summary>
-    private static readonly (Regex Regex, string Name, bool ToEndOfStatement)[] ValueSinks =
+    private static readonly (Regex Regex, string Name, bool ToEndOfStatement, string? Folder)[] ValueSinks =
     [
-        (new Regex(@"\bDetail\s*=(?![=>])", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Detail =", false),
-        (new Regex(@"\b(?:override\s+string\s+Text|string\?\s+Problem)\s*=>", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Text =>", true),
+        (Sink(@"\bDetail\s*=(?![=>])"), "Detail =", false, null),
+        (Sink(@"\bDescription\s*=(?![=>])"), "Description =", false, null),
+        (Sink(@"\bwith\s*\{\s*Message\s*=(?![=>])"), "with { Message =", false, null),
+        (Sink(@"\bFormatName\s*=(?![=>])"), "FormatName =", false, null),
+        (Sink(@"\(ClauseVerdictKind\.\w+\s*,"), "ClauseVerdictKind,", false, PredicatesFolder),
+        (Sink(@"\boverride\s+string\s+Text\s*=>"), "Text =>", true, null),
+        (Sink(@"\bstring\??\s+Problem\s*=>"), "Problem =>", true, null),
+        (Sink(@"\bstring\??\s+Note\s*=>"), "Note =>", true, null),
+        (Sink(@"\bstring\??\s+Caveat\s*=>"), "Caveat =>", true, null),
+        (Sink(@"\bstring\??\s+VerdictText\s*=>"), "VerdictText =>", true, null),
+        (Sink(@"\bstring\??\s+AuditSuffix\s*=>"), "AuditSuffix =>", true, null),
     ];
 
     /// <summary>The sinks one source file calls, and the literals among their arguments.</summary>
     /// <param name="file">The file's name for a report.</param>
     /// <param name="source">The file's text.</param>
-    private static (int Sinks, IReadOnlyList<Finding> Found) Scan(string file, string source)
+    private static (int Sinks, IReadOnlyList<Finding> Found) Scan(string file, string source) => Scan(file, source, []);
+
+    /// <summary>The sinks one source file calls, the literals among their arguments, and how many times each sink matched, which is added to <paramref name="counts" />.</summary>
+    private static (int Sinks, IReadOnlyList<Finding> Found) Scan(string file, string source, Dictionary<string, int> counts)
     {
         string code = SourceScanner.StripCommentsAndStrings(source);
         List<Finding> found = [];
@@ -463,6 +588,7 @@ public class KafkaEngineWordsScanTests
                 string arguments = source[start..end];
 
                 sinks++;
+                counts[name] = counts.GetValueOrDefault(name) + 1;
 
                 if (arguments.Contains('"', StringComparison.Ordinal))
                 {
@@ -472,14 +598,20 @@ public class KafkaEngineWordsScanTests
         }
 
         // The notes a visitor or a host reads that are not sentence-shaped: each is a value assigned or returned, whose text is read to the end of its member.
-        foreach ((Regex regex, string name, bool toEndOfStatement) in ValueSinks)
+        foreach ((Regex regex, string name, bool toEndOfStatement, string? folder) in ValueSinks)
         {
+            if (folder is not null && !file.StartsWith(folder, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             foreach (Match match in regex.Matches(code))
             {
                 int start = match.Index + match.Length;
                 string value = source[start..(toEndOfStatement ? EndOfStatement(code, start) : EndOfArgument(code, start))];
 
                 sinks++;
+                counts[name] = counts.GetValueOrDefault(name) + 1;
 
                 if (value.Contains('"', StringComparison.Ordinal))
                 {
@@ -502,6 +634,7 @@ public class KafkaEngineWordsScanTests
                 }
 
                 sinks++;
+                counts["new KafkaSettingOverride"] = counts.GetValueOrDefault("new KafkaSettingOverride") + 1;
                 string why = source[parts[2].Start..parts[2].End];
 
                 if (why.Contains('"', StringComparison.Ordinal))
@@ -517,6 +650,7 @@ public class KafkaEngineWordsScanTests
             string value = source[start..EndOfArgument(code, start)];
 
             sinks++;
+            counts["IncompleteNote:"] = counts.GetValueOrDefault("IncompleteNote:") + 1;
 
             if (value.Contains('"', StringComparison.Ordinal))
             {

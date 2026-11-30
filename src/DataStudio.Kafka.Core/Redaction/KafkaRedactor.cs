@@ -62,9 +62,6 @@ internal static class HeaderDenyList
     /// <summary>The five names, compared ignoring case.</summary>
     public static readonly IReadOnlyList<string> Names = ["authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key"];
 
-    /// <summary>The name a visitor reads for these rules.</summary>
-    public const string RuleName = "the built-in header deny-list";
-
     /// <summary>Whether a header name is on the list.</summary>
     /// <param name="name">The header's name.</param>
     public static bool Contains(string name)
@@ -334,7 +331,7 @@ internal sealed class KafkaRedactor : IKafkaRedactor
         {
             if (!allowed.Contains(name))
             {
-                denyListed[name] = new RedactionRule(RedactionTarget.Header, name, HeaderDenyList.RuleName, Searchable: false, BuiltIn: true);
+                denyListed[name] = new RedactionRule(RedactionTarget.Header, name, KafkaEngineText.BuiltInDenyListRule, Searchable: false, BuiltIn: true);
             }
         }
 

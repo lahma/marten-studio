@@ -166,7 +166,7 @@ internal static class CloudEventReader
         }
         catch (JsonException)
         {
-            return [ValueDetector.Undecodable(record.Value.Length, "CloudEvents (structured)", KafkaUndecodableReason.InvalidJson)];
+            return [ValueDetector.Undecodable(record.Value.Length, KafkaEngineText.ValueFormatCloudEventStructured, KafkaUndecodableReason.InvalidJson)];
         }
     }
 
@@ -188,7 +188,7 @@ internal static class CloudEventReader
                 return new RecordValue
                 {
                     Kind = KafkaValueKind.Text,
-                    FormatName = "CloudEvents (structured), data as text",
+                    FormatName = KafkaEngineText.ValueFormatCloudEventStructuredOf(KafkaEngineText.CloudEventDataAsText),
                     Length = length,
                     Utf8 = bytes,
                     Cut = cut,
@@ -199,7 +199,7 @@ internal static class CloudEventReader
             return new RecordValue
             {
                 Kind = KafkaValueKind.Json,
-                FormatName = "CloudEvents (structured), data as JSON",
+                FormatName = KafkaEngineText.ValueFormatCloudEventStructuredOf(KafkaEngineText.CloudEventDataAsJson),
                 Length = length,
                 Utf8 = Encoding.UTF8.GetBytes(data.GetRawText()),
                 Json = data.Clone(),
@@ -214,27 +214,27 @@ internal static class CloudEventReader
 
             if (!Convert.TryFromBase64String(base64, buffer, out int written))
             {
-                return Failed(length, "data_base64", KafkaUndecodableReason.InvalidBase64);
+                return Failed(length, KafkaEngineText.CloudEventBase64, KafkaUndecodableReason.InvalidBase64);
             }
 
             byte[] decoded = buffer.AsSpan(0, written).ToArray();
 
             if (decoded.Length > maxDecodeBytes)
             {
-                return Failed(length, "data_base64", KafkaUndecodableReason.TooLarge);
+                return Failed(length, KafkaEngineText.CloudEventBase64, KafkaUndecodableReason.TooLarge);
             }
 
             if (json && contentType is not null)
             {
                 if (!ValueDetector.TryParseJson(decoded, counters, keep: true, out JsonElement element))
                 {
-                    return Failed(length, "data_base64 as JSON", KafkaUndecodableReason.InvalidJson);
+                    return Failed(length, KafkaEngineText.CloudEventBase64AsJson, KafkaUndecodableReason.InvalidJson);
                 }
 
                 return new RecordValue
                 {
                     Kind = KafkaValueKind.Json,
-                    FormatName = "CloudEvents (structured), data_base64 as JSON",
+                    FormatName = KafkaEngineText.ValueFormatCloudEventStructuredOf(KafkaEngineText.CloudEventBase64AsJson),
                     Length = length,
                     Utf8 = decoded,
                     Json = element,
@@ -246,13 +246,13 @@ internal static class CloudEventReader
             {
                 if (!System.Text.Unicode.Utf8.IsValid(decoded))
                 {
-                    return Failed(length, "data_base64 as text", KafkaUndecodableReason.InvalidUtf8);
+                    return Failed(length, KafkaEngineText.CloudEventBase64AsText, KafkaUndecodableReason.InvalidUtf8);
                 }
 
                 return new RecordValue
                 {
                     Kind = KafkaValueKind.Text,
-                    FormatName = "CloudEvents (structured), data_base64 as text",
+                    FormatName = KafkaEngineText.ValueFormatCloudEventStructuredOf(KafkaEngineText.CloudEventBase64AsText),
                     Length = length,
                     Utf8 = decoded,
                     IsCloudEventData = true,
@@ -262,7 +262,7 @@ internal static class CloudEventReader
             return new RecordValue
             {
                 Kind = KafkaValueKind.Binary,
-                FormatName = "CloudEvents (structured), data_base64 as binary",
+                FormatName = KafkaEngineText.ValueFormatCloudEventStructuredOf(KafkaEngineText.CloudEventBase64AsBinary),
                 Length = length,
                 Preview = HeaderDecoder.Hex(decoded),
                 IsCloudEventData = true,
@@ -273,7 +273,7 @@ internal static class CloudEventReader
     }
 
     private static RecordValue Failed(int length, string what, KafkaUndecodableReason reason) =>
-        ValueDetector.Undecodable(length, "CloudEvents (structured), " + what, reason) with { IsCloudEventData = true };
+        ValueDetector.Undecodable(length, KafkaEngineText.ValueFormatCloudEventStructuredOf(what), reason) with { IsCloudEventData = true };
 
     private static CloudEventView ReadBinary(WireRecord record)
     {

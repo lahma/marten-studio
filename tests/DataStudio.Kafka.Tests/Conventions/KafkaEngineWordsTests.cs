@@ -84,7 +84,14 @@ public class KafkaEngineWordsTests
     };
 
     /// <summary>The spent allowance a sentence names: one is enough, because <c>HourlyAllowance</c> is pinned on its own for no allowance known, the process's and a cluster's.</summary>
-    private static object?[]? EngineObjects(Type type) => type == typeof(KafkaSpentBudget) ? [new KafkaSpentBudget(KafkaBudgetScope.Process, 2L * 1024 * 1024 * 1024)] : null;
+    private static object?[]? EngineObjects(Type type) => type switch
+    {
+        _ when type == typeof(KafkaSpentBudget) => [new KafkaSpentBudget(KafkaBudgetScope.Process, 2L * 1024 * 1024 * 1024)],
+
+        // The topics of an index's audit suffix: one, two and three, which are three shapes of "alpha", "alpha and beta" and "alpha, beta and gamma".
+        _ when type == typeof(string[]) => [new[] { "alpha" }, new[] { "alpha", "beta" }, new[] { "alpha", "beta", "gamma" }],
+        _ => null,
+    };
 
     /// <summary>Every ACL refusal: each operation on each resource type, so that every name <c>KafkaAccess</c> spells is in a sentence the baseline pins.</summary>
     private static IEnumerable<WireError.NotAuthorized> Refusals() =>

@@ -77,14 +77,14 @@ internal static class ValueDetector
         // 1. A null value is a tombstone and a zero-length one is empty: neither is ever an empty string.
         if (record.Value is null)
         {
-            return Plain(KafkaValueKind.Tombstone, "Tombstone", 0);
+            return Plain(KafkaValueKind.Tombstone, KafkaEngineText.ValueFormatTombstone, 0);
         }
 
         byte[] value = record.Value;
 
         if (value.Length == 0)
         {
-            return Plain(KafkaValueKind.Empty, "Empty (0 bytes)", 0);
+            return Plain(KafkaValueKind.Empty, KafkaEngineText.ValueFormatEmpty, 0);
         }
 
         detection.Counters.ValueDetected++;
@@ -98,7 +98,7 @@ internal static class ValueDetector
             CloudEventView view = knownView ?? CloudEventReader.Read(record, mode, detection.MaxDecodeBytes, detection.Counters);
             string? contentType = view.Events[0].Attributes.GetValueOrDefault("datacontenttype");
             RecordValue data = DataOf(value, contentType, payload, detection);
-            return data with { FormatName = "CloudEvents (binary), " + data.FormatName, CloudEvent = view, IsCloudEventData = true };
+            return data with { FormatName = KafkaEngineText.ValueFormatCloudEventBinary(data.FormatName), CloudEvent = view, IsCloudEventData = true };
         }
 
         // 3. CloudEvents structured: the attributes are the envelope's members, and under the payload grant the value is the event's data.
@@ -111,7 +111,7 @@ internal static class ValueDetector
                 return new RecordValue
                 {
                     Kind = KafkaValueKind.Undecodable,
-                    FormatName = "CloudEvents (structured)",
+                    FormatName = KafkaEngineText.ValueFormatCloudEventStructured,
                     Length = value.Length,
                     Reason = unreadable,
                     CloudEvent = view,
@@ -120,7 +120,7 @@ internal static class ValueDetector
 
             if (!payload)
             {
-                return new RecordValue { Kind = KafkaValueKind.Json, FormatName = "CloudEvents (structured)", Length = value.Length, CloudEvent = view };
+                return new RecordValue { Kind = KafkaValueKind.Json, FormatName = KafkaEngineText.ValueFormatCloudEventStructured, Length = value.Length, CloudEvent = view };
             }
 
             IReadOnlyList<RecordValue> parts = CloudEventReader.ReadData(record, detection.MaxDecodeBytes, detection.Counters);
@@ -166,7 +166,7 @@ internal static class ValueDetector
         new()
         {
             Kind = KafkaValueKind.Empty,
-            FormatName = "CloudEvents (structured), no data",
+            FormatName = KafkaEngineText.ValueFormatCloudEventNoData,
             Length = length,
             NoData = true,
             IsCloudEventData = true,
@@ -177,9 +177,9 @@ internal static class ValueDetector
         switch (forced)
         {
             case KafkaBuiltInDecoder.Json:
-                return AsJson(value, "JSON", detection);
+                return AsJson(value, KafkaEngineText.ValueFormatJson, detection);
             case KafkaBuiltInDecoder.Text:
-                return AsText(value, "Text", detection);
+                return AsText(value, KafkaEngineText.ValueFormatText, detection);
             case KafkaBuiltInDecoder.CloudEvents:
                 return null;
         }
@@ -233,7 +233,7 @@ internal static class ValueDetector
         {
             if (value.Length > detection.MaxDecodeBytes)
             {
-                return Undecodable(value.Length, "JSON", KafkaUndecodableReason.TooLarge);
+                return Undecodable(value.Length, KafkaEngineText.ValueFormatJson, KafkaUndecodableReason.TooLarge);
             }
 
             // Under the envelope grant the parse only decides the kind, so no copy of the document is kept.
@@ -242,7 +242,7 @@ internal static class ValueDetector
                 return new RecordValue
                 {
                     Kind = KafkaValueKind.Json,
-                    FormatName = "JSON",
+                    FormatName = KafkaEngineText.ValueFormatJson,
                     Length = value.Length,
                     Utf8 = payload ? value : null,
                     Json = payload ? element : null,
@@ -260,7 +260,7 @@ internal static class ValueDetector
             return new RecordValue
             {
                 Kind = KafkaValueKind.Text,
-                FormatName = "Text",
+                FormatName = KafkaEngineText.ValueFormatText,
                 Length = value.Length,
                 Utf8 = payload ? CutBytes(value, detection.MaxDecodeBytes, out cut) : null,
                 Cut = cut,
@@ -269,7 +269,7 @@ internal static class ValueDetector
         }
 
         // 8. Hex: everything else.
-        return new RecordValue { Kind = KafkaValueKind.Binary, FormatName = "Binary", Length = value.Length, Preview = payload ? HeaderDecoder.Hex(value) : null };
+        return new RecordValue { Kind = KafkaValueKind.Binary, FormatName = KafkaEngineText.ValueFormatBinary, Length = value.Length, Preview = payload ? HeaderDecoder.Hex(value) : null };
     }
 
     private static RecordValue DataOf(byte[] value, string? contentType, bool payload, ValueDetection detection)
@@ -277,15 +277,15 @@ internal static class ValueDetector
         if (contentType is not null && contentType.Contains("json", StringComparison.OrdinalIgnoreCase))
         {
             // Under the envelope grant the header decides: the value is not inspected.
-            return payload ? AsJson(value, "JSON", detection) : Plain(KafkaValueKind.Json, "JSON", value.Length);
+            return payload ? AsJson(value, KafkaEngineText.ValueFormatJson, detection) : Plain(KafkaValueKind.Json, KafkaEngineText.ValueFormatJson, value.Length);
         }
 
         if (contentType is not null && contentType.StartsWith("text/", StringComparison.OrdinalIgnoreCase))
         {
-            return payload ? AsText(value, "Text", detection) : Plain(KafkaValueKind.Text, "Text", value.Length);
+            return payload ? AsText(value, KafkaEngineText.ValueFormatText, detection) : Plain(KafkaValueKind.Text, KafkaEngineText.ValueFormatText, value.Length);
         }
 
-        return new RecordValue { Kind = KafkaValueKind.Binary, FormatName = "Binary", Length = value.Length, Preview = payload ? HeaderDecoder.Hex(value) : null };
+        return new RecordValue { Kind = KafkaValueKind.Binary, FormatName = KafkaEngineText.ValueFormatBinary, Length = value.Length, Preview = payload ? HeaderDecoder.Hex(value) : null };
     }
 
     /// <summary>JSON bytes read as JSON: parsed under the depth cap, kept whole up to <c>MaxDecodeBytes</c>.</summary>
