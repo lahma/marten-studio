@@ -76,7 +76,7 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
             options.Discovery.DisableConventionalDiscovery();
             options.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
         });
-        // The adapter chooses no driver (owner decision, thomhurst/Dekaf#4210): the host says which client reads its clusters.
+        // The adapter chooses no driver (#109: one explicit UseDekaf() or UseConfluent(), plan decision 4 as amended on 2026-11-30): the host says which client reads its clusters.
         builder.Services.AddDataStudio().AddKafka(kafka =>
         {
             _ = driver == KafkaDriverKind.Dekaf ? kafka.UseDekaf() : kafka.UseConfluent();

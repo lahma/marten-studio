@@ -27,8 +27,8 @@ using Project = Fallout.Solutions.Project;
 /// Marten - the floor, or the latest-tested 9.x - in <c>Build.Marten.cs</c>, and the choice of Npgsql for
 /// the Postgres-only projects, with its second pass over <c>data-studio-postgres.slnf</c>, in
 /// <c>Build.Npgsql.cs</c>, and the choice of Confluent.Kafka for the Kafka projects in <c>Build.Confluent.cs</c>.
-/// There is no publish or archive target: Data Studio ships as eight NuGet packages (DataStudio.Postgres.Diagnostics, DataStudio,
-/// DataStudio.Postgres, DataStudio.Marten, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka and DataStudio.Kafka.Wolverine), released
+/// There is no publish or archive target: Data Studio ships as nine NuGet packages (DataStudio.Postgres.Diagnostics, DataStudio,
+/// DataStudio.Postgres, DataStudio.Marten, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka.Dekaf, DataStudio.Kafka and DataStudio.Kafka.Wolverine), released
 /// together at one version, and nothing else.
 /// </remarks>
 [ShutdownDotNetAfterServerBuild]

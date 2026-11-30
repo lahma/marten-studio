@@ -52,18 +52,43 @@ public class DekafOverridesTests
     [Fact]
     public void Every_client_kind_turns_client_telemetry_off()
     {
-        // D37 "no metrics push" (310-F, Dekaf 1.30.0's WithMetricsPush(false), thomhurst/Dekaf#4221): the admin client through its options, which the fresh-metadata pool is built from too (a ConnectionPool
-        // and a MetadataManager start no telemetry of their own), and the scan consumer through its builder, read back at the floor Dekaf (v1.30.0: _enableMetricsPush).
+        // D37 "no metrics push" (310-F, Dekaf 1.30.0's WithMetricsPush(false), thomhurst/Dekaf#4221): the settings say it for each client kind (the admin client's options, which the fresh-metadata pool is built
+        // from too: a ConnectionPool and a MetadataManager start no telemetry of their own, and the scan consumer's builder). The two tests below read the built clients themselves.
         DekafConsumerSettings.MetricsPush.Should().BeFalse();
         DekafAdminSettings.MetricsPush.Should().BeFalse();
         DekafClientSettings.Admin(Definition(Host()), TimeSpan.FromSeconds(10)).ToOptions().EnableMetricsPush.Should().BeFalse("the admin client's options, which `new AdminClient(options, ...)` reads");
+    }
 
-        global::Dekaf.ConsumerBuilder<byte[], byte[]> builder = Consumer().CreateBuilder(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
-        FieldInfo field = typeof(global::Dekaf.ConsumerBuilder<byte[], byte[]>).GetField("_enableMetricsPush", BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException("Dekaf's ConsumerBuilder has no field _enableMetricsPush: the floor moved, so read its source again.");
+    [Fact]
+    public async Task The_scan_consumer_the_driver_builds_has_its_telemetry_manager_disabled_and_one_built_from_Dekafs_defaults_does_not()
+    {
+        // The consumer half of the proof, as the admin half below: no broker can show it (testing.md), so the built client is read. ConsumerBuilder.Build() constructs the consumer, and its constructor builds the
+        // ClientTelemetryManager from options.EnableMetricsPush; nothing connects until InitializeAsync (which BuildAsync adds and this test never calls). IsDisabled is what the loop reads before it requests a
+        // subscription. The control is a consumer built from Dekaf's defaults, so the reading can tell the two apart.
+        global::Dekaf.Consumer.IKafkaConsumer<byte[], byte[]> studio = Consumer().CreateBuilder(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance).Build();
+        global::Dekaf.Consumer.IKafkaConsumer<byte[], byte[]> control = global::Dekaf.Kafka.CreateConsumer<byte[], byte[]>().WithBootstrapServers("127.0.0.1:1").Build();
 
-        ((bool) field.GetValue(builder)!).Should().BeFalse("a scan consumer is built with WithMetricsPush(false)");
-        ((bool) field.GetValue(global::Dekaf.Kafka.CreateConsumer<byte[], byte[]>())!).Should().BeTrue("anti-vacuity: a builder nobody told keeps Dekaf's default, which is telemetry on");
+        try
+        {
+            TelemetryDisabled(studio).Should().BeTrue("the scan consumer the driver builds never requests a telemetry subscription");
+            TelemetryDisabled(control).Should().BeFalse("anti-vacuity: a consumer built from Dekaf's defaults has telemetry on");
+        }
+        finally
+        {
+            await studio.DisposeAsync();
+            await control.DisposeAsync();
+        }
+    }
+
+    /// <summary>The <c>IsDisabled</c> of the <c>ClientTelemetryManager</c> a Dekaf client holds in <c>_telemetryManager</c>, by reflection: neither is public, and the floor moving fails here with a sentence.</summary>
+    /// <param name="client">An admin client or a consumer.</param>
+    private static bool TelemetryDisabled(object client)
+    {
+        object manager = client.GetType().GetField("_telemetryManager", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(client)
+            ?? throw new InvalidOperationException($"Dekaf's {client.GetType().Name} has no _telemetryManager: the floor moved, so read its source again.");
+
+        return (bool) (manager.GetType().GetProperty("IsDisabled", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)?.GetValue(manager)
+            ?? throw new InvalidOperationException("Dekaf's ClientTelemetryManager has no IsDisabled: the floor moved, so read its source again."));
     }
 
     [Fact]
@@ -72,18 +97,9 @@ public class DekafOverridesTests
         // No broker can show this (310-F, measured on Kafka 4.4.0): a stock broker advertises neither GetTelemetrySubscriptions nor PushTelemetry in ApiVersions without a ClientTelemetry plugin, and Dekaf then
         // disables its own telemetry, so a client left on defaults sends nothing there either and a live count of zero would prove nothing (testing.md). So the client is read: the constructor builds its
         // ClientTelemetryManager from options.EnableMetricsPush, nothing connects until the first call, and the manager's IsDisabled is what the loop reads before it requests a subscription. The second client,
-        // built from Dekaf's defaults, is the positive control: the reading can tell the two apart.
+        // built from Dekaf's defaults, is the positive control: the reading can tell the two apart (the consumer's twin is above).
         global::Dekaf.Admin.AdminClientOptions studio = DekafClientSettings.Admin(Definition(Host()), TimeSpan.FromSeconds(10)).ToOptions();
         global::Dekaf.Admin.AdminClientOptions defaults = new() { BootstrapServers = ["127.0.0.1:1"] };
-
-        static bool TelemetryDisabled(global::Dekaf.Admin.AdminClient client)
-        {
-            object manager = typeof(global::Dekaf.Admin.AdminClient).GetField("_telemetryManager", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(client)
-                ?? throw new InvalidOperationException("Dekaf's AdminClient has no _telemetryManager: the floor moved, so read its source again.");
-
-            return (bool) (manager.GetType().GetProperty("IsDisabled", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)?.GetValue(manager)
-                ?? throw new InvalidOperationException("Dekaf's ClientTelemetryManager has no IsDisabled: the floor moved, so read its source again."));
-        }
 
         await using (global::Dekaf.Admin.AdminClient built = new(studio, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance, DekafClientSettings.Admin(Definition(Host()), TimeSpan.FromSeconds(10)).ToMetadataOptions()))
         {
