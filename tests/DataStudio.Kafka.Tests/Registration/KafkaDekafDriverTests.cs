@@ -1,13 +1,19 @@
 using Confluent.Kafka;
 
+using Dekaf.Compression;
+using Dekaf.Compression.Zstd;
+
 using DataStudio.Kafka.Confluent;
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Drivers;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Dekaf;
 using DataStudio.Kafka.Tests.Contract;
+using DataStudio.Kafka.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
+
+using DekafCompressionType = Dekaf.Protocol.Records.CompressionType;
 
 namespace DataStudio.Kafka.Tests.Registration;
 
@@ -120,5 +126,55 @@ public class KafkaDekafDriverTests
 
         factory.Should().BeOfType<DataStudio.Kafka.Dekaf.Wire.DekafWireFactory>().Which.AdminPool.ClientCount.Should().Be(0, "a client is created by the first call that needs it");
         provider.GetRequiredService<IKafkaClusterSettingsReader>().Should().BeOfType<DekafSettingsReader>();
+    }
+
+    [Fact]
+    public void The_driver_registers_a_codec_only_where_the_registry_has_none()
+    {
+        // The registry is process-wide and the host's too (a Wolverine 7 host registers its own Zstd level): Register replaces, so the driver must not.
+        CompressionCodecRegistry registry = new();
+        CountingCodec host = new(new ZstdCompressionCodec(19));
+        registry.Register(host);
+
+        DekafDriver.RegisterCodecs(registry);
+
+        registry.GetCodec(DekafCompressionType.Zstd).Should().BeSameAs(host, "the host's codec stays in force");
+        registry.IsSupported(DekafCompressionType.Lz4).Should().BeTrue();
+        registry.IsSupported(DekafCompressionType.Snappy).Should().BeTrue();
+
+        // Idempotent: a second call replaces nothing either.
+        ICompressionCodec lz4 = registry.GetCodec(DekafCompressionType.Lz4);
+        DekafDriver.RegisterCodecs(registry);
+        registry.GetCodec(DekafCompressionType.Lz4).Should().BeSameAs(lz4);
+    }
+
+    [Fact]
+    public async Task A_codec_the_host_registered_first_is_still_the_one_in_force_after_UseDekaf_makes_its_wire_factory()
+    {
+        CompressionCodecRegistry registry = CompressionCodecRegistry.Default;
+        registry.AddZstd();
+        ICompressionCodec real = registry.GetCodec(DekafCompressionType.Zstd);
+        CountingCodec host = new(real);
+        registry.Register(host);
+
+        try
+        {
+            KafkaEngineOptions options = new();
+            options.UseDekaf();
+            options.AddCluster("main", new KafkaConnection { BootstrapServers = "127.0.0.1:1" });
+
+            ServiceCollection services = new();
+            services.AddLogging();
+            KafkaEngineRegistration.Add(services, _ => options, _ => new TestEngineSettings(TimeSpan.FromSeconds(5)));
+            await using ServiceProvider provider = services.BuildServiceProvider();
+
+            provider.GetRequiredService<IKafkaWireFactory>().Should().BeOfType<DataStudio.Kafka.Dekaf.Wire.DekafWireFactory>();
+
+            registry.GetCodec(DekafCompressionType.Zstd).Should().BeSameAs(host);
+        }
+        finally
+        {
+            registry.Register(real);
+        }
     }
 }

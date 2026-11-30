@@ -4,7 +4,7 @@ namespace DataStudio.Kafka.Core.Logging;
 
 /// <summary>
 /// The engine's log events, 9650 to 9699 (decision 11). Engine events carry cluster keys, topic names, partitions, offsets, counts,
-/// error code names, exception type names and librdkafka's own text, each string through <see cref="KafkaLogValue" />. They never carry
+/// error code names, exception type names and librdkafka's and Dekaf's own text, each string through <see cref="KafkaLogValue" />. They never carry
 /// a predicate, a literal, a key, a header, a value, an owner or a user.
 /// </summary>
 internal static partial class KafkaEngineLog
@@ -21,6 +21,10 @@ internal static partial class KafkaEngineLog
 
     [LoggerMessage(EventId = 9656, Level = LogLevel.Debug, Message = "librdkafka ({Cluster}, {Client}) {Facility}: {Text}")]
     public static partial void ClientLog(ILogger logger, string cluster, string client, string facility, string text);
+
+    /// <summary>9682: Dekaf's own client log lines, as 9656 is librdkafka's: the same level and properties, and a template that names the right client library.</summary>
+    [LoggerMessage(EventId = 9682, Level = LogLevel.Debug, Message = "Dekaf ({Cluster}, {Client}) {Facility}: {Text}")]
+    public static partial void DekafClientLog(ILogger logger, string cluster, string client, string facility, string text);
 
     [LoggerMessage(EventId = 9657, Level = LogLevel.Debug, Message = "Kafka client {Client} of cluster {Cluster} reported {Code}")]
     public static partial void ClientError(ILogger logger, string client, string cluster, string code);

@@ -76,6 +76,9 @@ internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTim
 
     /// <summary>The metadata layer's options: the one place auto-creation is turned off for an admin client.</summary>
     public MetadataOptions ToMetadataOptions() => new() { AllowAutoTopicCreation = AllowAutoTopicCreation };
+
+    /// <summary>The options of the driver's own metadata manager (D38): auto-creation off as above, and no background refresh, because every read forces its own.</summary>
+    public MetadataOptions ToFreshMetadataOptions() => new() { AllowAutoTopicCreation = AllowAutoTopicCreation, EnableBackgroundRefresh = false };
 }
 
 /// <summary>

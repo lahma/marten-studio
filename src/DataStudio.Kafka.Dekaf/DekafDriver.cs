@@ -1,4 +1,5 @@
 using Dekaf.Compression;
+using Dekaf.Protocol.Records;
 using Dekaf.Compression.Lz4;
 using Dekaf.Compression.Snappy;
 using Dekaf.Compression.Zstd;
@@ -54,9 +55,7 @@ internal sealed class DekafDriver : IKafkaDriver
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        // Dekaf's three codec packages register themselves through a module initializer when their assembly loads, which the docs tell a host not to rely on and the spike showed an
-        // accidental JIT load can trigger early or never: register them here, explicitly and idempotently, before any client reads a batch (SPIKE-310 Q5). Gzip is built in.
-        CompressionCodecRegistry.Default.AddLz4().AddZstd().AddSnappy();
+        RegisterCodecs(CompressionCodecRegistry.Default);
 
         KafkaEngineSnapshot snapshot = services.GetRequiredService<KafkaEngineSnapshot>();
         TimeProvider time = services.GetRequiredService<TimeProvider>();
@@ -72,6 +71,33 @@ internal sealed class DekafDriver : IKafkaDriver
             retiredWait);
 
         return new DekafWireFactory(admin, snapshot, clientLoggers, loggers);
+    }
+
+    /// <summary>
+    /// Dekaf's three codec packages register themselves through a module initializer when their assembly loads, which the docs tell a host not to rely on and the spike showed an
+    /// accidental JIT load can trigger early or never: they are registered here, explicitly, before any client reads a batch (SPIKE-310 Q5). Gzip is built in. The registry is
+    /// process-wide and is the host's too (a Wolverine 7 host registers its own Zstd level on it), and <c>Register</c> replaces what is there, so a codec is added only where the registry
+    /// has none for its type: registering Data Studio never changes how the host's own producers compress.
+    /// </summary>
+    /// <param name="registry">The registry; Dekaf's default one in production.</param>
+    internal static void RegisterCodecs(CompressionCodecRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+
+        if (!registry.IsSupported(CompressionType.Lz4))
+        {
+            registry.AddLz4();
+        }
+
+        if (!registry.IsSupported(CompressionType.Zstd))
+        {
+            registry.AddZstd();
+        }
+
+        if (!registry.IsSupported(CompressionType.Snappy))
+        {
+            registry.AddSnappy();
+        }
     }
 
     /// <inheritdoc />

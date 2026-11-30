@@ -188,6 +188,22 @@ internal sealed class FakeKafkaCluster(TimeProvider clock)
         }
     }
 
+    /// <summary>Gives the topic empty partitions up to <paramref name="total" />, as a Kafka admin's create-partitions does.</summary>
+    /// <param name="name">The topic.</param>
+    /// <param name="total">The new partition count.</param>
+    public void AddPartitions(string name, int total)
+    {
+        lock (gate)
+        {
+            FakeTopic topic = topics[name];
+
+            while (topic.Partitions.Count < total)
+            {
+                topic.Partitions.Add(new FakePartition());
+            }
+        }
+    }
+
     public FakeTopic? Topic(string name)
     {
         lock (gate)
@@ -204,19 +220,22 @@ internal sealed class FakeKafkaCluster(TimeProvider clock)
         }
     }
 
-    /// <summary>Appends a record; a <c>LogAppendTime</c> topic stamps it with the cluster clock whatever the caller gave.</summary>
+    /// <summary>
+    /// Appends a record; a <c>LogAppendTime</c> topic stamps it with the cluster clock whatever the caller gave, and a negative <paramref name="timestampMs" /> is a record with no timestamp
+    /// (<see cref="WireTimestampType.NotAvailable" />, -1), as the Dekaf driver reports every <c>LogAppendTime</c> record.
+    /// </summary>
     public long Produce(string topic, int partition, byte[]? key, byte[]? value, WireHeader[]? headers, long timestampMs, long? transaction = null)
     {
         lock (gate)
         {
             FakeTopic t = topics[topic];
             bool append = t.IsLogAppendTime;
-            long stamp = append ? Clock.GetUtcNow().ToUnixTimeMilliseconds() : timestampMs;
+            long stamp = append ? Clock.GetUtcNow().ToUnixTimeMilliseconds() : Math.Max(-1, timestampMs);
 
             return t.Partitions[partition].Append(
                 new WireRecord(
                     topic, partition, 0, key, value, headers ?? [], stamp,
-                    append ? WireTimestampType.LogAppendTime : WireTimestampType.CreateTime, 0),
+                    append ? WireTimestampType.LogAppendTime : timestampMs < 0 ? WireTimestampType.NotAvailable : WireTimestampType.CreateTime, 0),
                 transaction);
         }
     }

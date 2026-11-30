@@ -1,5 +1,13 @@
+using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Logging;
+using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Dekaf.Wire;
+
+using DataStudio.Kafka.Tests.Scanning;
+using DataStudio.Kafka.Tests.Support;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 using DekafTimestampType = Dekaf.Consumer.TimestampType;
 
@@ -206,5 +214,90 @@ public class DekafScanReaderRulesTests
 
         reported.Should().Be(Enum.Parse<WireTimestampType>(expectedType));
         ms.Should().Be(expectedMilliseconds);
+    }
+
+    // ---- W1: a failure with no partition ends the scan truthfully
+
+    [Fact]
+    public void An_offset_out_of_range_that_names_no_assigned_partition_is_a_fatal_failure_and_never_a_silent_stall()
+    {
+        WirePartition[] assigned = [new("orders", 0)];
+
+        WireReadOutcome.Failure failure = DekafScanReader.Classify(
+            new global::Dekaf.Errors.KafkaException(global::Dekaf.Protocol.ErrorCode.OffsetOutOfRange, "No committed offset for ghost-9 and auto.offset.reset is 'none'"), assigned);
+
+        failure.Partition.Should().BeNull();
+        failure.Error.Should().Be(new WireError.Failed("OffsetOutOfRange", IsFatal: true));
+    }
+
+    [Fact]
+    public void A_topic_the_principal_may_not_read_that_names_no_assigned_partition_is_a_fatal_failure_too()
+    {
+        WireReadOutcome.Failure failure = DekafScanReader.Classify(
+            new global::Dekaf.Errors.AuthorizationException(global::Dekaf.Protocol.ErrorCode.TopicAuthorizationFailed, "Fetch failed for somewhere: TopicAuthorizationFailed"), [new WirePartition("orders", 0)]);
+
+        failure.Partition.Should().BeNull();
+        failure.Error.Should().BeOfType<WireError.Failed>().Which.IsFatal.Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_failure_that_names_an_assigned_partition_keeps_it_and_is_the_engines_to_act_on()
+    {
+        WireReadOutcome.Failure failure = DekafScanReader.Classify(
+            new global::Dekaf.Errors.KafkaException(global::Dekaf.Protocol.ErrorCode.OffsetOutOfRange, "No committed offset for orders-3 and auto.offset.reset is 'none'"), [new WirePartition("orders", 3)]);
+
+        failure.Partition.Should().Be(new WirePartition("orders", 3));
+        failure.Error.Should().BeOfType<WireError.OffsetOutOfRange>();
+    }
+
+    [Fact]
+    public async Task A_partition_less_failure_of_the_reader_ends_the_scan_with_the_failed_stop_reason()
+    {
+        ScanEngineTests.ScriptedScan scan = await ScanEngineTests.ScriptedScan.StartAsync();
+        await using ScanEngineTests.ScriptedScan guard = scan;
+
+        scan.Reader.Enqueue(DekafScanReader.Classify(
+            new global::Dekaf.Errors.KafkaException(global::Dekaf.Protocol.ErrorCode.OffsetOutOfRange, "No committed offset for ghost-9 and auto.offset.reset is 'none'"), [new WirePartition("orders", 0)]));
+
+        KafkaScanResult result = await scan.Handle.Result.Bounded();
+
+        result.StopReason.Should().Be(KafkaScanStopReason.Failed, "the engine ends the scan with the failure it knows, and says so, instead of reading on past what it cannot place");
+    }
+
+    // ---- W1: a rebuild that fails leaves the reader dead
+
+    [Fact]
+    public void A_rebuild_that_fails_leaves_the_reader_dead_so_the_next_read_tries_again_and_never_reads_a_disposed_consumer()
+    {
+        DekafConsumerSettings settings = DekafClientSettings.Consumer(
+            new KafkaClusterRegistry(Registered()).Get("c"), new WireReaderOptions(Guid.NewGuid(), WireIsolation.ReadCommitted, new KafkaScanLimits()), TimeSpan.FromSeconds(5));
+        int builds = 0;
+
+        using DekafScanReader reader = new(
+            settings,
+            "c",
+            new DekafClientLoggers(new KafkaEngineLoggers(NullLoggerFactory.Instance)),
+            () => ++builds == 1 ? settings.CreateBuilder(NullLoggerFactory.Instance).Build() : throw new InvalidOperationException("no consumer"));
+
+        reader.Failed(new global::Dekaf.Errors.KafkaException(global::Dekaf.Protocol.ErrorCode.UnknownServerError, "dead"));
+        reader.IsDead.Should().BeTrue();
+
+        WireReadOutcome first = reader.Read(TimeSpan.FromMilliseconds(10));
+
+        first.Should().BeOfType<WireReadOutcome.Failure>("the rebuild failed and the failure is reported");
+        reader.IsDead.Should().BeTrue("a reader is alive again only when its new consumer exists");
+        reader.Rebuilds.Should().Be(0);
+        builds.Should().Be(2);
+
+        reader.Read(TimeSpan.FromMilliseconds(10)).Should().BeOfType<WireReadOutcome.Failure>();
+        builds.Should().Be(3, "the next read builds again, as it must, and does not touch the consumer that was disposed");
+    }
+
+    private static KafkaEngineOptions Registered()
+    {
+        KafkaEngineOptions options = new();
+        options.UseDekaf();
+        options.AddCluster("c", new KafkaConnection { BootstrapServers = "127.0.0.1:1" });
+        return options;
     }
 }

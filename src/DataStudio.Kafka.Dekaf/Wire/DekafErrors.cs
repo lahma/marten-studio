@@ -1,5 +1,6 @@
 using Dekaf.Errors;
 
+using DataStudio.Kafka.Core.Catalog;
 using DataStudio.Kafka.Core.Wire;
 
 using DekafErrorCode = Dekaf.Protocol.ErrorCode;
@@ -14,10 +15,10 @@ namespace DataStudio.Kafka.Dekaf.Wire;
 internal static class DekafErrors
 {
     /// <summary>The code a call that ran into its deadline carries: Dekaf has no code for it, and a TLS mismatch cannot be told from an unreachable host.</summary>
-    public const string DeadlineCode = "TimedOut";
+    public const string DeadlineCode = KafkaAccessText.DeadlineCode;
 
-    /// <summary>The refusal of a Kafka 3.x broker, which has no DescribeTopicPartitions: the sentence the engine shows for <see cref="WireError.Unsupported" /> of this call.</summary>
-    public const string NeedsKafka4 = "DescribeTopicPartitions: the Dekaf driver needs Kafka 4.0 or later";
+    /// <summary>The refusal of a broker older than Kafka 3.8, which has no DescribeTopicPartitions: the sentence the engine shows for <see cref="WireError.Unsupported" /> of this call.</summary>
+    public const string NeedsKafka38 = "DescribeTopicPartitions: the Dekaf driver needs Kafka 3.8 or later";
 
     /// <summary>Maps an exception a call raised.</summary>
     /// <param name="exception">The exception.</param>
@@ -33,7 +34,7 @@ internal static class DekafErrors
         {
             // A caller's own cancellation never gets here (the wire rethrows it); this is a deadline, or Dekaf's own cancellation of a call.
             OperationCanceledException => new WireError.Unavailable(DeadlineCode, Retriable: true),
-            BrokerVersionException => new WireError.Unsupported(call == WireCall.DescribeTopics ? NeedsKafka4 : call.ToString()),
+            BrokerVersionException => new WireError.Unsupported(call == WireCall.DescribeTopics ? NeedsKafka38 : call.ToString()),
             KafkaTimeoutException or BootstrapResolutionException => new WireError.Unavailable(exception.GetType().Name, Retriable: true),
             AuthenticationException => new WireError.AuthenticationFailed(CodeOf(exception) ?? DekafErrorCode.SaslAuthenticationFailed.ToString()),
             KafkaException { ErrorCode: { } code } => Map(code, call, resourceName, partition, position, IsCodecFailure(exception)),

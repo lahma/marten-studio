@@ -33,21 +33,21 @@ internal sealed class DekafWire(
             ClusterKey,
             async (admin, token) =>
             {
-                IReadOnlyList<TopicListing> listed = await admin.ListTopicsAsync(token).ConfigureAwait(false);
+                // One all-topics Metadata request sent for this call (D38): never Dekaf's cache, which is up to 15 minutes old.
+                DekafMetadataView view = await admin.ReadMetadataAsync(token).ConfigureAwait(false);
                 List<WireTopicInfo> topics = [];
 
-                foreach (TopicListing listing in listed)
+                foreach (TopicInfo info in view.Topics)
                 {
-                    TopicInfo? info = admin.CachedTopic(listing.Name);
                     topics.Add(new WireTopicInfo(
-                        listing.Name,
-                        [.. (info?.Partitions ?? []).Select(ToPartitionInfo)],
-                        info is { ErrorCode: not DekafErrorCode.None } ? DekafErrors.Map(info.ErrorCode, WireCall.Metadata, listing.Name) : null));
+                        info.Name,
+                        [.. info.Partitions.Select(ToPartitionInfo)],
+                        info.ErrorCode != DekafErrorCode.None ? DekafErrors.Map(info.ErrorCode, WireCall.Metadata, info.Name) : null));
                 }
 
                 return WireResult<WireMetadata>.Ok(new WireMetadata(topics)
                 {
-                    Brokers = [.. admin.CachedBrokers().Select(static x => new WireNode(x.NodeId, x.Host, x.Port))],
+                    Brokers = [.. view.Brokers.Select(static x => new WireNode(x.NodeId, x.Host, x.Port))],
                 });
             },
             cancellationToken);
@@ -59,7 +59,7 @@ internal sealed class DekafWire(
             topics.Count == 1 ? topics[0].Value : ClusterKey,
             async (admin, token) =>
             {
-                // DescribeTopicPartitions (Kafka 4.0 or later) and never DescribeTopicsAsync, which sends a single-topic metadata request that creates the topic (SPIKE-310 Q1).
+                // DescribeTopicPartitions (Kafka 3.8 and later) and never DescribeTopicsAsync, which sends a single-topic metadata request that creates the topic (SPIKE-310 Q1).
                 IReadOnlyDictionary<string, TopicDescription> described = await admin.DescribeTopicPartitionsAsync(topics.Select(static x => x.Value), token).ConfigureAwait(false);
 
                 // A topic the principal may not know is answered by name with an error code; one the broker left out is not found.
@@ -79,13 +79,14 @@ internal sealed class DekafWire(
             ClusterKey,
             async (admin, token) =>
             {
-                ClusterDescription result = await admin.DescribeClusterAsync(token).ConfigureAwait(false);
+                // Dekaf answers a cluster description from its cached metadata too, so it is read from the fresh answer. It has no authorized operations of the cluster, and the pages read
+                // none of them (SPIKE-310 Q1).
+                DekafMetadataView view = await admin.ReadMetadataAsync(token).ConfigureAwait(false);
 
-                // Dekaf's description has no authorized operations of the cluster, and the pages read none of them (SPIKE-310 Q1).
                 return WireResult<WireClusterDescription>.Ok(new WireClusterDescription(
-                    result.ClusterId,
-                    result.ControllerId >= 0 ? result.ControllerId : null,
-                    [.. result.Nodes.Select(static x => new WireNode(x.NodeId, x.Host, x.Port))],
+                    view.ClusterId,
+                    view.ControllerId >= 0 ? view.ControllerId : null,
+                    [.. view.Brokers.Select(static x => new WireNode(x.NodeId, x.Host, x.Port))],
                     []));
             },
             cancellationToken);
@@ -114,15 +115,14 @@ internal sealed class DekafWire(
             async (admin, token) =>
             {
                 // Dekaf answers a partition it cannot lead-look-up with a whole-call LeaderNotAvailable after about 700 ms, never a per-partition value (SPIKE-310 Q1), so the partitions
-                // are checked against the principal's metadata first and the rest is asked.
-                IReadOnlyList<TopicListing> listed = await admin.ListTopicsAsync(token).ConfigureAwait(false);
-                HashSet<string> known = new(listed.Select(static x => x.Name), StringComparer.Ordinal);
+                // are checked against the principal's metadata first, read afresh for this call, and the rest is asked.
+                DekafMetadataView view = await admin.ReadMetadataAsync(token).ConfigureAwait(false);
                 Dictionary<WirePartition, WireOffset> answers = [];
                 List<WirePartition> askable = [];
 
                 foreach (WirePartition partition in partitions)
                 {
-                    WireError? absent = AbsentPartition(admin, known, partition);
+                    WireError? absent = AbsentPartition(view, partition);
 
                     if (absent is null)
                     {
@@ -151,6 +151,9 @@ internal sealed class DekafWire(
                         WireOffsetSpecKind.MaxTimestamp => OffsetSpec.MaxTimestamp,
                         _ => OffsetSpec.Timestamp,
                     };
+
+                    // Dekaf routes the request by its own cached leaders, so the client is first replaced by a fresh one when its cache differs from the answer above.
+                    admin.AlignRouting(view, askable.Select(static x => new DekafTopicPartition(x.Topic, x.Partition)));
 
                     IReadOnlyDictionary<DekafTopicPartition, ListOffsetsResultInfo> result = await admin
                         .ListOffsetsAsync(
@@ -211,8 +214,8 @@ internal sealed class DekafWire(
             {
                 // No dependent client and no timeout-retire: managed code has neither librdkafka's NOT_COORDINATOR crash (#5040) nor its timeout-path use-after-free (#4605).
                 // A request that names an unknown topic costs about 700 ms of Dekaf's retries, so the partitions go through the metadata first (SPIKE-310 Q1).
-                IReadOnlyList<TopicListing> listed = await admin.ListTopicsAsync(token).ConfigureAwait(false);
-                HashSet<string> known = new(listed.Select(static x => x.Name), StringComparer.Ordinal);
+                DekafMetadataView view = await admin.ReadMetadataAsync(token).ConfigureAwait(false);
+                HashSet<string> known = new(view.Topics.Select(static x => x.Name), StringComparer.Ordinal);
                 List<WirePartition> askable = [.. partitions.Where(x => known.Contains(x.Topic))];
                 Dictionary<WirePartition, WireGroupOffset> answers = [];
 
@@ -288,18 +291,18 @@ internal sealed class DekafWire(
     public IWireScanReader OpenReader(WireReaderOptions readerOptions) =>
         new DekafScanReader(DekafClientSettings.Consumer(cluster, readerOptions, options.RequestTimeout), cluster.Key, clientLoggers);
 
-    /// <summary>Why a partition cannot be asked for its offsets, from the principal's cached metadata: not listed, no such partition, or no leader. <see langword="null" /> when it can be asked.</summary>
-    private static WireError? AbsentPartition(DekafAdminReads admin, HashSet<string> known, WirePartition partition)
+    /// <summary>Why a partition cannot be asked for its offsets, from the metadata read for this call: not listed, no such partition, or no leader. <see langword="null" /> when it can be asked.</summary>
+    private static WireError? AbsentPartition(DekafMetadataView view, WirePartition partition)
     {
-        if (!known.Contains(partition.Topic))
+        TopicInfo? topic = view.Topic(partition.Topic);
+
+        if (topic is null)
         {
             return new WireError.NotFound(KafkaResourceType.Topic, partition.Topic);
         }
 
-        TopicInfo? topic = admin.CachedTopic(partition.Topic);
-
         // A partition the topic does not have is a partition with no leader, as it is for the Confluent driver: the topic is listed, so the answer must not say it is not found.
-        if (topic is null || !topic.Partitions.Any(x => x.PartitionIndex == partition.Partition) || admin.CachedLeader(partition.Topic, partition.Partition) is null)
+        if (!topic.Partitions.Any(x => x.PartitionIndex == partition.Partition) || view.Leader(partition.Topic, partition.Partition) is null)
         {
             return new WireError.Unavailable("LeaderNotAvailable", Retriable: true);
         }

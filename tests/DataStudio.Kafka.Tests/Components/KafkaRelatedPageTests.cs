@@ -401,4 +401,18 @@ public class KafkaRelatedPageTests
         limiter.TryAcquire(owner.Key, out IDisposable? lease).Should().BeNull("the owner's slot is free");
         lease?.Dispose();
     }
+
+    [Fact]
+    public async Task A_record_with_no_timestamp_is_shown_without_a_date_and_the_search_starts_from_the_default_window_and_says_why()
+    {
+        await using KafkaSearchRig rig = new();
+        rig.Topic("orders.in");
+        rig.Cluster.Produce("orders.in", 0, System.Text.Encoding.UTF8.GetBytes("k"), System.Text.Encoding.UTF8.GetBytes("v"), [new DataStudio.Kafka.Core.Wire.WireHeader("correlation-id", System.Text.Encoding.UTF8.GetBytes("c-1"))], -1);
+
+        IRenderedComponent<KafkaRelatedPage> page = await OpenAsync(rig, "&topic=orders.in&partition=0&offset=0");
+
+        page.WaitForAssertion(() => page.Markup.Should().Contain(KafkaText.RelatedAnchorNoTimestamp));
+        page.Markup.Should().Contain(KafkaText.TimestampNotAvailable).And.NotContain("1970");
+        page.Markup.Should().NotContain("±5 min", "the presets around an anchor need an anchor with a time");
+    }
 }

@@ -103,7 +103,7 @@
                                 }
                                 else
                                 {
-                                    <td class="ms-table-cell">@Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss")</td>
+                                    <td class="ms-table-cell">@(match.HasTimestamp ? Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss") : KafkaText.TimestampNotAvailable)</td>
                                     <td class="ms-table-cell"><span class="@KeyClass(match)">@KafkaMatchView.KeyDisplay(match.Key)</span></td>
                                     <td class="ms-table-cell">@KafkaMatchView.TypeOf(match)</td>
                                     <td class="ms-table-cell">
@@ -393,7 +393,8 @@
     /// <summary>A search of this topic, five minutes either side of the record, with no predicate.</summary>
     private string? SearchAroundHref(KafkaRecordRead read)
     {
-        KafkaMatch? near = read.Record ?? read.Before.LastOrDefault() ?? read.After.FirstOrDefault();
+        // A record with no timestamp has no time to search around: the record's own, else the nearest neighbour's that has one, else no link.
+        KafkaMatch? near = new[] { read.Record, read.Before.LastOrDefault(), read.After.FirstOrDefault() }.FirstOrDefault(static x => x is { HasTimestamp: true });
         if (near is null)
         {
             return null;

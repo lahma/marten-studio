@@ -43,6 +43,7 @@ internal sealed class DekafScanReader : IWireScanReader
     private readonly DekafConsumerSettings settings;
     private readonly string cluster;
     private readonly DekafClientLoggers loggers;
+    private readonly Func<IKafkaConsumer<byte[], byte[]>> build;
     private readonly DekafOutcomeQueue queue = new();
     private readonly DekafEndHolds ends = new();
     private readonly Dictionary<WirePartition, long> next = [];
@@ -63,18 +64,35 @@ internal sealed class DekafScanReader : IWireScanReader
     /// <param name="cluster">The cluster's key.</param>
     /// <param name="loggers">The engine's logger adapter.</param>
     public DekafScanReader(DekafConsumerSettings settings, string cluster, DekafClientLoggers loggers)
+        : this(settings, cluster, loggers, () => settings.CreateBuilder(loggers.For(cluster, "scan")).BuildAsync().AsTask().GetAwaiter().GetResult())
+    {
+    }
+
+    /// <summary>Builds the consumer with a factory of a test's own: the way a failing rebuild is made without a broker.</summary>
+    /// <param name="settings">The consumer's settings.</param>
+    /// <param name="cluster">The cluster's key.</param>
+    /// <param name="loggers">The engine's logger adapter.</param>
+    /// <param name="build">Builds one consumer.</param>
+    internal DekafScanReader(DekafConsumerSettings settings, string cluster, DekafClientLoggers loggers, Func<IKafkaConsumer<byte[], byte[]>> build)
     {
         this.settings = settings;
         this.cluster = cluster;
         this.loggers = loggers;
+        this.build = build;
         consumer = Build();
     }
+
+    /// <summary>Whether the consumer is dead and the next read rebuilds it, for a test.</summary>
+    internal bool IsDead => dead;
 
     /// <summary>How many times the consumer was rebuilt, for a test.</summary>
     internal int Rebuilds { get; private set; }
 
     /// <summary>How many records of a paused partition Dekaf itself delivered and the reader held, for a test.</summary>
     internal int HeldStrays => queue.Strays;
+
+    /// <summary>How many partition ends Dekaf raised while the reader had not yet read the partition up to them and the reader held, for a test (W2).</summary>
+    internal int EarlyEnds { get; private set; }
 
     /// <inheritdoc />
     public void Assign(IReadOnlyList<WirePartitionOffset> start)
@@ -272,7 +290,7 @@ internal sealed class DekafScanReader : IWireScanReader
     {
         try
         {
-            return settings.CreateBuilder(loggers.For(cluster, "scan")).BuildAsync().AsTask().GetAwaiter().GetResult();
+            return build();
         }
         catch (Exception exception)
         {
@@ -287,13 +305,15 @@ internal sealed class DekafScanReader : IWireScanReader
 
         // A pending end is a promise of the old consumer's, and the new one raises its own.
         ends.Clear();
+        cancellation.Dispose();
         cancellation = new CancellationTokenSource();
         enumerator = null;
         pending = null;
+
+        // The reader is alive again only once the new consumer exists: a rebuild that fails leaves it dead, so the next read tries again and never reads the disposed one.
+        consumer = Build();
         dead = false;
         Rebuilds++;
-
-        consumer = Build();
         unassignedPaused.Clear();
 
         List<DekafTopicPartitionOffset> start = [];
@@ -329,6 +349,11 @@ internal sealed class DekafScanReader : IWireScanReader
         {
             if (batch.PartitionEofOffset is { } end)
             {
+                if (Position(partition) < end)
+                {
+                    EarlyEnds++;
+                }
+
                 ends.Hold(partition, end);
             }
 
@@ -409,7 +434,8 @@ internal sealed class DekafScanReader : IWireScanReader
     }
 
     /// <summary>Turns what the enumerator threw into a failure the scan can act on, and leaves the consumer dead (SPIKE-310 Q2: no recovery works on it).</summary>
-    private WireReadOutcome Failed(Exception exception)
+    /// <param name="exception">What the enumerator threw.</param>
+    internal WireReadOutcome Failed(Exception exception)
     {
         dead = true;
 
@@ -419,6 +445,25 @@ internal sealed class DekafScanReader : IWireScanReader
             return WireReadOutcome.Idle;
         }
 
+        WireReadOutcome.Failure failure = Classify(exception, assigned);
+
+        if (failure.Partition is { } named)
+        {
+            failedPartition = named;
+            ends.Forget(named);
+        }
+
+        return failure;
+    }
+
+    /// <summary>
+    /// What a failure of the consumer is, and which partition it is about (W1). A failure that names none of the assigned partitions and is an offset out of range or a topic the principal may not
+    /// read is reported as a <b>fatal</b> failure: the engine could not act on it per partition, and ignoring it would be a silent stall, so the scan ends with the failure it knows.
+    /// </summary>
+    /// <param name="exception">What the enumerator threw.</param>
+    /// <param name="assigned">The partitions the reader has assigned.</param>
+    internal static WireReadOutcome.Failure Classify(Exception exception, IEnumerable<WirePartition> assigned)
+    {
         WirePartition? partition = exception is LogTruncationException truncation && truncation.TruncationOffsets.Count == 1
             ? new WirePartition(truncation.TruncationOffsets[0].Topic, truncation.TruncationOffsets[0].Partition)
             : DekafPartitionNames.Find(exception.Message, assigned);
@@ -427,14 +472,7 @@ internal sealed class DekafScanReader : IWireScanReader
 
         if (partition is null && error is WireError.OffsetOutOfRange or WireError.NotAuthorized { ResourceType: KafkaResourceType.Topic })
         {
-            // Without the partition the engine could not act on it, and ignoring it would be a silent stall: end the scan with the failure it knows.
             return new WireReadOutcome.Failure(new WireError.Failed(error.Code, IsFatal: true), null);
-        }
-
-        if (partition is { } named)
-        {
-            failedPartition = named;
-            ends.Forget(named);
         }
 
         return new WireReadOutcome.Failure(error, partition);

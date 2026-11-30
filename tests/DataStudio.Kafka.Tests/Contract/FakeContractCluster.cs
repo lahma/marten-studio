@@ -48,6 +48,12 @@ internal sealed class FakeContractCluster : IContractCluster
         return Task.CompletedTask;
     }
 
+    public Task AddPartitionsAsync(string topic, int totalPartitions)
+    {
+        Cluster.AddPartitions(topic, totalPartitions);
+        return Task.CompletedTask;
+    }
+
     public Task<bool> TopicExistsAsync(string topic) => Task.FromResult(Cluster.Topic(topic) is not null);
 
     public Task ProduceAsync(string topic, int partition, IReadOnlyList<ContractRecord> records)

@@ -1,3 +1,5 @@
+using System.Reflection;
+
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Dekaf.Wire;
@@ -162,12 +164,33 @@ public class DekafOverridesTests
     }
 
     [Fact]
-    public void The_builder_is_given_exactly_the_settings_and_a_group_is_never_among_them()
+    public void The_builder_is_given_exactly_these_settings_and_no_others_so_no_group_no_interceptor_and_no_offset_commit_is_among_them()
     {
-        // Applying the settings builds nothing and connects to nothing: BuildAsync is what does.
-        global::Dekaf.ConsumerBuilder<byte[], byte[]> builder = Consumer().CreateBuilder(new Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory());
+        // The builder cannot be read back, so the compiled method that applies the settings is read: the full set of ConsumerBuilder members it calls is compared with the expected set, not a
+        // subset of it. A call added (WithGroupId, WithEnableAutoCommit, RegisterMetricForSubscription...) or removed (WithAllowAutoCreateTopics) fails here.
+        MethodInfo create = typeof(DekafConsumerSettings).GetMethod(nameof(DekafConsumerSettings.CreateBuilder))!;
+        List<string> unresolved = [];
+        MethodBase[] calls = [.. ForbiddenDekafCallsTests.CalledMethods(create, unresolved).Where(static x => x.DeclaringType?.Assembly.GetName().Name == "Dekaf")];
 
-        builder.Should().NotBeNull();
-        typeof(DekafConsumerSettings).GetProperties().Select(static x => x.Name).Should().NotContain("Interceptors").And.NotContain("Configure");
+        unresolved.Should().BeEmpty();
+        calls.Where(static x => x.DeclaringType!.Name.StartsWith("ConsumerBuilder", StringComparison.Ordinal) && !x.IsConstructor).Select(static x => x.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            .Should().Equal(
+                "UseTls",
+                "WithAllowAutoCreateTopics",
+                "WithAutoOffsetReset",
+                "WithBootstrapResolveTimeout",
+                "WithBootstrapServers",
+                "WithClientId",
+                "WithDefaultApiTimeout",
+                "WithFetchMaxBytes",
+                "WithIsolationLevel",
+                "WithLoggerFactory",
+                "WithMaxPartitionFetchBytes",
+                "WithPartitionEof",
+                "WithQueuedMaxMessagesKbytes",
+                "WithSaslPlain",
+                "WithSaslScramSha256",
+                "WithSaslScramSha512");
+        calls.Select(static x => x.DeclaringType!.Name + "." + x.Name).Where(static x => x.StartsWith("Kafka.", StringComparison.Ordinal)).Should().Equal("Kafka.CreateConsumer");
     }
 }

@@ -17,7 +17,7 @@ public enum KafkaDriverKind
     /// <summary>Confluent.Kafka, on Kafka 3.9 and 4.4.</summary>
     Confluent,
 
-    /// <summary>Dekaf, on Kafka 4.4 only: it needs Kafka 4.0 or later.</summary>
+    /// <summary>Dekaf, on Kafka 4.4 only: Dekaf documents Kafka 4.0 as its floor (the driver reads 3.8 and later).</summary>
     Dekaf,
 }
 

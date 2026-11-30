@@ -136,6 +136,9 @@ This record link is not valid.
 [RefusedEntry]
 Refused by the cluster or topic policy.
 
+[RelatedAnchorNoTimestamp]
+This record has no timestamp, so no window is built around it: the search starts from the last 24 hours, and you can change the window.
+
 [RelatedChooseTopic]
 Choose at least one topic to search.
 
@@ -198,6 +201,9 @@ The live tail failed. The application's log has the reason.
 
 [TailGrantChanged]
 Your access changed since this tail started. Start a new tail.
+
+[TimestampNotAvailable]
+timestamp not available
 
 [TopicMissing]
 No topic was named. Open one from the Topics page.

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace DataStudio.Kafka.Tests.Logging;
 
 /// <summary>
-/// The engine's log events (decision 11): ids unique and inside 9650 to 9699 (ENG-A's are 9650 to 9664, ENG-B's 9665 to 9674, ENG-D's 9675, ENG-E's 9676, WOLV's 9677 and 9678, INDEX's 9679, D50's 9680 and 9681), each level as designed, and no
+/// The engine's log events (decision 11): ids unique and inside 9650 to 9699 (ENG-A's are 9650 to 9664, ENG-B's 9665 to 9674, ENG-D's 9675, ENG-E's 9676, WOLV's 9677 and 9678, INDEX's 9679, D50's 9680 and 9681, the Dekaf driver's 9682), each level as designed, and no
 /// parameter that could carry content. Engine events carry cluster keys, topics, partitions, offsets, counts, code names and librdkafka's own
 /// text, and never a predicate, a literal, a key, a header, a value, an owner or a user.
 /// </summary>
@@ -62,6 +62,9 @@ public class EngineLogEventsTests
         // D50: a client replaced after a stale group coordinator; a read of the diagnostics API (code only).
         [9680] = LogLevel.Debug,
         [9681] = LogLevel.Debug,
+
+        // The Dekaf driver's own client log lines, as 9656 is librdkafka's (D49: one template per event).
+        [9682] = LogLevel.Debug,
     };
 
     private static readonly string[] AllowedParameters =
@@ -91,15 +94,15 @@ public class EngineLogEventsTests
     }
 
     [Fact]
-    public void The_engine_defines_exactly_ENG_As_events_9650_to_9664_ENG_Bs_9665_to_9674_ENG_Ds_9675_ENG_Es_9676_WOLVs_9677_and_9678_INDEXs_9679_and_D50s_9680_and_9681()
+    public void The_engine_defines_exactly_ENG_As_events_9650_to_9664_ENG_Bs_9665_to_9674_ENG_Ds_9675_ENG_Es_9676_WOLVs_9677_and_9678_INDEXs_9679_and_D50s_9680_and_9681_and_the_Dekaf_drivers_9682()
     {
         Events().Select(static x => x.Attribute.EventId).Order().Should().Equal(EngineEvents.Keys.Order());
     }
 
     [Fact]
-    public void D50_leaves_9682_to_9699_for_the_later_milestones()
+    public void The_Dekaf_driver_leaves_9683_to_9699_for_the_later_milestones()
     {
-        Events().Select(static x => x.Attribute.EventId).Should().NotContain(static x => x >= 9682, "9682 to 9699 are for the later packets");
+        Events().Select(static x => x.Attribute.EventId).Should().NotContain(static x => x >= 9683, "9683 to 9699 are for the later packets");
     }
 
     [Fact]
@@ -138,10 +141,12 @@ public class EngineLogEventsTests
     [Fact]
     public void Only_the_text_parameter_carries_librdkafkas_own_words_and_it_is_the_only_unbounded_string()
     {
-        MethodInfo clientLog = typeof(KafkaEngineLog).GetMethod(nameof(KafkaEngineLog.ClientLog), Methods)!;
+        foreach (string name in new[] { nameof(KafkaEngineLog.ClientLog), nameof(KafkaEngineLog.DekafClientLog) })
+        {
+            typeof(KafkaEngineLog).GetMethod(name, Methods)!.GetParameters().Select(static x => x.Name).Should().Contain("text");
+        }
 
-        clientLog.GetParameters().Select(static x => x.Name).Should().Contain("text");
-        Events().Where(static x => x.Attribute.EventId != 9656).SelectMany(static x => x.Method.GetParameters()).Select(static x => x.Name).Should().NotContain("text");
+        Events().Where(static x => x.Attribute.EventId is not (9656 or 9682)).SelectMany(static x => x.Method.GetParameters()).Select(static x => x.Name).Should().NotContain("text");
     }
 
     [Fact]

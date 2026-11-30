@@ -1,7 +1,15 @@
+using Confluent.Kafka;
+
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Dekaf.Wire;
 using DataStudio.Kafka.Integration.Tests.Support;
 using DataStudio.Kafka.Tests.Contract;
+using DataStudio.Kafka.Tests.Support;
+
+using Dekaf.Compression;
+using Dekaf.Compression.Zstd;
+
+using DekafCompressionType = Dekaf.Protocol.Records.CompressionType;
 
 namespace DataStudio.Kafka.Integration.Tests.Wire;
 
@@ -38,6 +46,48 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
     }
 
     private static IEnumerable<WireRecord> Records(IEnumerable<WireReadOutcome> outcomes) => outcomes.OfType<WireReadOutcome.Record>().Select(static x => x.Value);
+
+    [Fact]
+    public async Task A_codec_the_host_registered_first_is_the_one_that_decompresses_the_scan()
+    {
+        // The registry is Dekaf's, process-wide and the host's too: registering the studio's codecs replaced a codec of the host's before. The host's codec here wraps the real Zstd one and
+        // counts; the driver is started after it was registered, and a scan of a Zstd topic must decompress through it.
+        CompressionCodecRegistry registry = CompressionCodecRegistry.Default;
+        registry.AddZstd();
+        ICompressionCodec real = registry.GetCodec(DekafCompressionType.Zstd);
+        CountingCodec host = new(real);
+        registry.Register(host);
+
+        try
+        {
+            await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
+            string topic = cluster.NewTopic("codec");
+            await cluster.CreateTopicAsync(topic, 1);
+
+            using (IProducer<byte[], byte[]> producer = new ProducerBuilder<byte[], byte[]>(new ProducerConfig(fixture.Client("admin")) { CompressionType = global::Confluent.Kafka.CompressionType.Zstd, LingerMs = 5 }).Build())
+            {
+                for (int i = 0; i < 50; i++)
+                {
+                    producer.Produce(new TopicPartition(topic, 0), new Message<byte[], byte[]> { Key = [1], Value = new byte[512], Timestamp = new Timestamp(LiveScanEngine.T0.ToUnixTimeMilliseconds(), TimestampType.CreateTime) });
+                }
+
+                producer.Flush(TimeSpan.FromSeconds(30));
+            }
+
+            using DekafScanReader reader = Open(cluster);
+            reader.Assign([new WirePartitionOffset(topic, 0, 0)]);
+
+            List<WireReadOutcome> outcomes = ReadUntil(reader, static x => x.OfType<WireReadOutcome.PartitionEnd>().Any());
+
+            Records(outcomes).Should().HaveCount(50);
+            host.Decompressions.Should().BeGreaterThan(0, "the scan decompressed through the host's codec");
+            registry.GetCodec(DekafCompressionType.Zstd).Should().BeSameAs(host);
+        }
+        finally
+        {
+            registry.Register(real);
+        }
+    }
 
     [Fact]
     public async Task A_record_of_a_LogAppendTime_topic_has_no_timestamp_and_one_of_a_CreateTime_topic_keeps_its_own()
@@ -161,6 +211,7 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
             }
         }
 
+        reader.EarlyEnds.Should().BeGreaterThan(0, "Dekaf raised an end ahead of the records at least once, so the hold was exercised and not merely never needed");
         deliveredAtEnd.Should().HaveCount(2, "both partitions ended");
         deliveredAtEnd[0].Should().Be(Count, "the end of partition 0 came after all its records");
         deliveredAtEnd[1].Should().Be(Count, "the end of partition 1 came after all its records");
@@ -191,7 +242,31 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
 
         long[] offsets = [.. Records(first).Where(static x => x.Partition == 0).Concat(Records(rest).Where(static x => x.Partition == 0)).Select(static x => x.Offset)];
         offsets.Should().Equal(Enumerable.Range(0, 200).Select(static x => (long) x), "no record lost and none twice across the pause");
-        reader.HeldStrays.Should().BeGreaterThanOrEqualTo(0);
+    }
+
+    [Fact]
+    public async Task A_partition_paused_before_anything_was_fetched_delivers_nothing_and_holds_no_stray()
+    {
+        // A pause that does not race a delivery is exact: no record of the partition reaches the reader while it is paused, so the hold of strays stays at zero, and the resume gives it all.
+        await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
+        string topic = cluster.NewTopic("pause-first");
+        await cluster.CreateTopicAsync(topic, 2);
+        await cluster.ProduceAsync(topic, 0, [.. Enumerable.Range(0, 100).Select(static i => LiveRecords.At(i, "k", "v"))]);
+        await cluster.ProduceAsync(topic, 1, [.. Enumerable.Range(0, 100).Select(static i => LiveRecords.At(i, "k", "v"))]);
+
+        using DekafScanReader reader = Open(cluster);
+        reader.Assign([new WirePartitionOffset(topic, 0, 0), new WirePartitionOffset(topic, 1, 0)]);
+        reader.Pause([new WirePartition(topic, 0)]);
+
+        List<WireReadOutcome> during = ReadUntil(reader, static x => Records(x).Count(static r => r.Partition == 1) >= 100, TimeSpan.FromSeconds(60));
+        Records(during).Should().OnlyContain(static x => x.Partition == 1);
+        reader.HeldStrays.Should().Be(0);
+
+        reader.Resume([new WirePartition(topic, 0)]);
+        List<WireReadOutcome> rest = ReadUntil(reader, static x => Records(x).Count(static r => r.Partition == 0) >= 100);
+
+        Records(rest).Where(static x => x.Partition == 0).Select(static x => x.Offset).Should().Equal(Enumerable.Range(0, 100).Select(static x => (long) x));
+        reader.HeldStrays.Should().Be(0);
     }
 
     [Fact]

@@ -11,8 +11,10 @@
     <!--
       NOT PACKED, NOT PUBLISHED (owner decision 2026-11-28, D37): Dekaf 1.25 starts a KIP-714 client telemetry manager in every client it builds and has no switch to turn
       it off (thomhurst/Dekaf#4210), and D37 says the engine's clients push no metrics. The driver is built and tested in this repository; it ships once a Dekaf release has
-      the switch and this driver turns it off. KafkaDekafNotPackedTests fails if this is made packable while the driver builds a client without that switch. Pack still packs
-      the other eight packages (Build.Publish.cs names its projects), so nothing else here is for a pack: the project keeps no PackageReadmeFile or package validation.
+      the switch and this driver turns it off. KafkaDekafNotPackedTests pins IsPackable=false and fails on any other value. All three must be true before it is lifted
+      (and that test changed in the same pull request): a Dekaf release with a switch for client telemetry, the driver calling it for every client it builds (admin, the
+      fresh-metadata connection and the scan consumer), and a test proving that no GetTelemetrySubscriptions request is sent. Pack still packs the other eight packages
+      (Build.Publish.cs names its projects), so nothing else here is for a pack: the project keeps no PackageReadmeFile or package validation.
     -->
     <IsPackable>false</IsPackable>
     <PackageTags>kafka;blazor;studio;admin;dekaf</PackageTags>

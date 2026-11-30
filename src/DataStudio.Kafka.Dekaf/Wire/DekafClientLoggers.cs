@@ -5,9 +5,9 @@ using Microsoft.Extensions.Logging;
 namespace DataStudio.Kafka.Dekaf.Wire;
 
 /// <summary>
-/// The engine's logger as Dekaf's own: every line a Dekaf client writes goes to event 9656 at Debug and never to the host's logging as Dekaf would write it (D37, SPIKE-310
+/// The engine's logger as Dekaf's own: every line a Dekaf client writes goes to event 9682 at Debug (9656 is librdkafka's, with the same level and properties) and never to the host's logging as Dekaf would write it (D37, SPIKE-310
 /// decision 10), with the cluster and the kind of client attached, each string through <see cref="KafkaLogValue" />. A line the engine can do nothing about is dropped: Dekaf
-/// warns once per consumer that the process runs Workstation GC. The same event as the Confluent driver's, whose template says librdkafka.
+/// warns once per consumer that the process runs Workstation GC. Its own event, so that each event keeps one template (D49): 9656 says librdkafka.
 /// </summary>
 /// <param name="loggers">The engine's loggers.</param>
 internal sealed class DekafClientLoggers(KafkaEngineLoggers loggers)
@@ -63,7 +63,7 @@ internal sealed class DekafClientLoggers(KafkaEngineLoggers loggers)
             string facility = KafkaLogValue.Cap(category) ?? string.Empty;
             string capped = KafkaLogValue.CapText(line) ?? string.Empty;
             string clusterText = KafkaLogValue.Cap(cluster) ?? string.Empty;
-            KafkaEngineLog.ClientLog(target, clusterText, client, facility, capped);
+            KafkaEngineLog.DekafClientLog(target, clusterText, client, facility, capped);
         }
     }
 }
