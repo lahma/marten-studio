@@ -27,6 +27,7 @@ internal sealed class DekafWireFactory(DekafAdminPool pool, KafkaEngineSnapshot 
     /// <param name="cluster">The cluster.</param>
     /// <param name="requestTimeout">The engine's request timeout.</param>
     /// <param name="clientLoggers">The engine's logger adapter.</param>
-    public static DekafAdminReads BuildAdmin(KafkaClusterDefinition cluster, TimeSpan requestTimeout, DekafClientLoggers clientLoggers) =>
-        new(DekafClientSettings.Admin(cluster, requestTimeout), clientLoggers.For(cluster.Key, "admin"));
+    /// <param name="time">The clock a replaced client's age is read from: the engine's.</param>
+    public static DekafAdminReads BuildAdmin(KafkaClusterDefinition cluster, TimeSpan requestTimeout, DekafClientLoggers clientLoggers, TimeProvider? time = null) =>
+        new(DekafClientSettings.Admin(cluster, requestTimeout), clientLoggers.For(cluster.Key, "admin"), time);
 }

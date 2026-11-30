@@ -14,8 +14,23 @@ namespace DataStudio.Kafka.Dekaf.Wire;
 /// </summary>
 internal static class DekafErrors
 {
-    /// <summary>The code a call that ran into its deadline carries: Dekaf has no code for it, and a TLS mismatch cannot be told from an unreachable host.</summary>
+    /// <summary>The code a call that ran into its deadline carries: Dekaf has no code for it, and a deadline cannot be told from an unreachable host.</summary>
     public const string DeadlineCode = KafkaAccessText.DeadlineCode;
+
+    /// <summary>The code of a deadline on a cluster whose connection is TLS (<see cref="KafkaAccessText.DeadlineTlsCode" />): what the wire turns <see cref="DeadlineCode" /> into for such a cluster.</summary>
+    public const string DeadlineTlsCode = KafkaAccessText.DeadlineTlsCode;
+
+    /// <summary>The error a cluster's calls carry for a deadline: <see cref="DeadlineTlsCode" /> on a TLS connection, else the error as mapped.</summary>
+    /// <param name="error">The mapped error.</param>
+    /// <param name="useTls">Whether the cluster's admin connection is TLS.</param>
+    public static WireError ForCluster(WireError error, bool useTls) =>
+        useTls && error is WireError.Unavailable { UnavailableCode: DeadlineCode } ? new WireError.Unavailable(DeadlineTlsCode, Retriable: true) : error;
+
+    /// <summary>The full name of the exception Dekaf's metadata manager throws when a refresh failed against every endpoint (internal in Dekaf, so matched by name).</summary>
+    internal const string MetadataRefreshFailedTypeName = "Dekaf.Networking.MetadataRefreshFailedException";
+
+    /// <summary>The code of a metadata refresh that failed against every endpoint after the first read: an outage, which is not a failure of the call.</summary>
+    public const string MetadataRefreshFailedCode = "MetadataRefreshFailed";
 
     /// <summary>The refusal of a broker older than Kafka 3.8, which has no DescribeTopicPartitions: the sentence the engine shows for <see cref="WireError.Unsupported" /> of this call.</summary>
     public const string NeedsKafka38 = "DescribeTopicPartitions: the Dekaf driver needs Kafka 3.8 or later";
@@ -35,6 +50,7 @@ internal static class DekafErrors
             // A caller's own cancellation never gets here (the wire rethrows it); this is a deadline, or Dekaf's own cancellation of a call.
             OperationCanceledException => new WireError.Unavailable(DeadlineCode, Retriable: true),
             BrokerVersionException => new WireError.Unsupported(call == WireCall.DescribeTopics ? NeedsKafka38 : call.ToString()),
+            _ when exception.GetType().FullName == MetadataRefreshFailedTypeName => new WireError.Unavailable(MetadataRefreshFailedCode, Retriable: true),
             KafkaTimeoutException or BootstrapResolutionException => new WireError.Unavailable(exception.GetType().Name, Retriable: true),
             AuthenticationException => new WireError.AuthenticationFailed(CodeOf(exception) ?? DekafErrorCode.SaslAuthenticationFailed.ToString()),
             KafkaException { ErrorCode: { } code } => Map(code, call, resourceName, partition, position, IsCodecFailure(exception)),

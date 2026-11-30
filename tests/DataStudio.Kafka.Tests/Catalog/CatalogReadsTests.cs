@@ -168,6 +168,21 @@ public class CatalogReadsTests
     }
 
     [Fact]
+    public async Task An_outage_the_driver_reports_as_unavailable_is_warned_once_per_cluster()
+    {
+        // The Dekaf driver reports a broker that went away after the first read as Unavailable("MetadataRefreshFailed"), and the engine's once-per-cluster warning (9654) says so.
+        await using Rig rig = new();
+        rig.Cluster.CreateTopic("orders", 1);
+        rig.Cluster.FailNext(WireCall.Metadata, new WireError.Unavailable("MetadataRefreshFailed", Retriable: true));
+
+        await rig.Catalog.ListTopicsAsync(EngineHarness.ClusterKey, Token);
+
+        CapturedLogEntry[] warnings = [.. rig.Engine.Logs.Entries.Where(static x => x.EventId.Id == 9654)];
+        warnings.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
+        warnings[0].Message.Should().Contain("MetadataRefreshFailed");
+    }
+
+    [Fact]
     public async Task A_refusal_is_logged_once_at_debug_per_ten_minutes_and_never_as_a_warning()
     {
         await using Rig rig = new();

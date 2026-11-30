@@ -158,6 +158,31 @@ public class KafkaTailPageTests
     // ---- running, pausing, resuming
 
     [Fact]
+    public async Task A_record_with_no_timestamp_shows_that_and_never_the_epoch_in_the_tail()
+    {
+        await using KafkaSearchRig rig = Rig();
+        Seed(rig, count: 1);
+        IRenderedComponent<KafkaTailPage> page = await OpenAsync(rig);
+
+        Task start = ClickAsync(page, "Start");
+        WaitUntilLive(page);
+
+        // A tail judges a record that has no timestamp (a scan counts it undecidable), as the Dekaf driver reports every LogAppendTime record.
+        rig.Cluster.Produce("orders", 0, System.Text.Encoding.UTF8.GetBytes("n1"), System.Text.Encoding.UTF8.GetBytes("x"), null, -1);
+        rig.Produce("orders", 0, 10, "n2", "x");
+        page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 2", "0 / 1"), Wait);
+
+        AngleSharp.Dom.IElement[] cells = [.. page.FindAll("table.ms-k-tail-matches > tbody > tr.ms-table-row").Select(static x => x.QuerySelectorAll("td")[0])];
+        cells[0].TextContent.Should().Contain("2026-11-08", "the record that has a time shows it");
+        cells[1].TextContent.Trim().Should().Be(KafkaText.TimestampNotAvailable);
+        cells[1].GetAttribute("title").Should().Be(KafkaText.TimestampNotAvailable);
+        page.Markup.Should().NotContain("1970");
+
+        await ClickAsync(page, "Stop");
+        await start.Bounded();
+    }
+
+    [Fact]
     public async Task A_tail_shows_what_arrives_newest_first_and_a_pause_and_a_resume_lose_nothing_and_it_is_one_entry()
     {
         await using KafkaSearchRig rig = Rig();

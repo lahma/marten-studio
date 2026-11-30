@@ -18,12 +18,12 @@ namespace DataStudio.Kafka.Dekaf.Wire;
 /// </summary>
 internal sealed class DekafAdminReads : IDisposable
 {
-    private const int MaxRetired = 4;
-
     private readonly DekafAdminSettings settings;
     private readonly ILoggerFactory loggerFactory;
+    private readonly TimeProvider time;
+    private readonly Func<AdminClient, Task> disposeClient;
     private readonly Lock gate = new();
-    private readonly List<AdminClient> retired = [];
+    private readonly List<(AdminClient Client, DateTimeOffset RetiredAt)> retired = [];
     private AdminClient client;
     private readonly DekafFreshMetadata fresh;
     private readonly int timeoutMs;
@@ -32,11 +32,24 @@ internal sealed class DekafAdminReads : IDisposable
     /// <summary>Builds the client; nothing connects until the first call.</summary>
     /// <param name="settings">The admin settings: the endpoint, the request timeout and no auto-creation.</param>
     /// <param name="loggerFactory">The engine's logger adapter.</param>
-    public DekafAdminReads(DekafAdminSettings settings, ILoggerFactory loggerFactory)
+    /// <param name="time">The clock the age of a replaced client is read from: the engine's.</param>
+    public DekafAdminReads(DekafAdminSettings settings, ILoggerFactory loggerFactory, TimeProvider? time = null)
+        : this(settings, loggerFactory, time, static client => client.DisposeAsync().AsTask())
+    {
+    }
+
+    /// <summary>Builds the facade with a disposal of a test's own, to see when and where a replaced client is disposed.</summary>
+    /// <param name="settings">The admin settings.</param>
+    /// <param name="loggerFactory">The engine's logger adapter.</param>
+    /// <param name="time">The clock.</param>
+    /// <param name="disposeClient">Disposes one client.</param>
+    internal DekafAdminReads(DekafAdminSettings settings, ILoggerFactory loggerFactory, TimeProvider? time, Func<AdminClient, Task> disposeClient)
     {
         ArgumentNullException.ThrowIfNull(settings);
         this.settings = settings;
         this.loggerFactory = loggerFactory;
+        this.time = time ?? TimeProvider.System;
+        this.disposeClient = disposeClient;
         timeoutMs = settings.RequestTimeoutMs;
         client = new AdminClient(settings.ToOptions(), loggerFactory, settings.ToMetadataOptions());
         fresh = new DekafFreshMetadata(settings, loggerFactory);
@@ -59,6 +72,8 @@ internal sealed class DekafAdminReads : IDisposable
     /// <returns>Whether the client was replaced, for a test.</returns>
     public bool AlignRouting(DekafMetadataView view, IEnumerable<DekafTopicPartition> partitions)
     {
+        DisposeExpired();
+
         AdminClient current = Volatile.Read(ref client);
 
         // A client that has not made its first call has no cache yet, and that call reads all topics afresh.
@@ -68,26 +83,75 @@ internal sealed class DekafAdminReads : IDisposable
             return false;
         }
 
+        return Replace(current);
+    }
+
+    /// <summary>The client calls are made on now, for a test.</summary>
+    internal AdminClient Current => Volatile.Read(ref client);
+
+    /// <summary>The lock the facade's state is under, for a test that proves no disposal runs under it.</summary>
+    internal Lock Gate => gate;
+
+    /// <summary>How many replaced clients are still kept, for a test.</summary>
+    internal int RetiredCount
+    {
+        get
+        {
+            lock (gate)
+            {
+                return retired.Count;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Replaces <paramref name="current" /> by a new client, which is built with the same settings and reads all topics afresh on its first call, and retires it: a call may still be running on
+    /// it, so it is disposed only once it has been retired for longer than twice the request timeout, and never under the lock.
+    /// </summary>
+    /// <param name="current">The client that is stale.</param>
+    /// <returns>Whether it was replaced: not when another call did, or the facade is shutting down.</returns>
+    internal bool Replace(AdminClient current)
+    {
         lock (gate)
         {
             if (Volatile.Read(ref disposed) != 0 || !ReferenceEquals(Volatile.Read(ref client), current))
             {
-                // Another call replaced it, or the facade is shutting down.
                 return false;
             }
 
             Volatile.Write(ref client, new AdminClient(settings.ToOptions(), loggerFactory, settings.ToMetadataOptions()));
-            retired.Add(current);
-
-            // A client replaced long ago has no call left in it (every call has a deadline): the oldest goes once there are more than a few.
-            while (retired.Count > MaxRetired)
-            {
-                DisposeQuietly(retired[0]);
-                retired.RemoveAt(0);
-            }
+            retired.Add((current, time.GetUtcNow()));
         }
 
+        DisposeExpired();
         return true;
+    }
+
+    /// <summary>How long a replaced client is kept: every call has a deadline of the request timeout, and a call that began on it just before it was replaced may take as long again.</summary>
+    private TimeSpan RetireAfter => TimeSpan.FromMilliseconds(2L * timeoutMs);
+
+    /// <summary>Disposes the replaced clients that are old enough, after leaving the lock.</summary>
+    private void DisposeExpired()
+    {
+        AdminClient[] expired;
+
+        lock (gate)
+        {
+            if (retired.Count == 0)
+            {
+                return;
+            }
+
+            DateTimeOffset now = time.GetUtcNow();
+            TimeSpan bound = RetireAfter;
+            expired = [.. retired.Where(x => now - x.RetiredAt > bound).Select(static x => x.Client)];
+            retired.RemoveAll(x => now - x.RetiredAt > bound);
+        }
+
+        foreach (AdminClient each in expired)
+        {
+            DisposeQuietly(each);
+        }
     }
 
     /// <summary>Partitions, replicas, ISR and the authorized operations (Kafka 3.8 and later). Never <c>DescribeTopicsAsync</c>.</summary>
@@ -139,7 +203,7 @@ internal sealed class DekafAdminReads : IDisposable
 
             lock (gate)
             {
-                replaced = [.. retired];
+                replaced = [.. retired.Select(static x => x.Client)];
                 current = client;
                 retired.Clear();
             }
@@ -161,11 +225,11 @@ internal sealed class DekafAdminReads : IDisposable
         }
     }
 
-    private static void DisposeQuietly(AdminClient each)
+    private void DisposeQuietly(AdminClient each)
     {
         try
         {
-            each.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            disposeClient(each).GetAwaiter().GetResult();
         }
         catch (Exception)
         {

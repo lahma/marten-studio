@@ -14,7 +14,7 @@ namespace DataStudio.Kafka.Dekaf.Wire;
 /// <summary>
 /// <see cref="IKafkaWire" /> over Dekaf (D36): the admin calls run on the cluster's pooled admin facade under a deadline of the engine's request timeout, and a caller's
 /// cancellation abandons the wait and never the call. Every Dekaf exception is mapped to a value here (<see cref="DekafErrors" />), and a call that ran into its deadline is
-/// <c>Unavailable</c>: Dekaf cannot tell a TLS mismatch from an unreachable host, so neither can the engine (the cluster's note says so).
+/// <c>Unavailable</c>: Dekaf cannot tell a listener that does not speak TLS from an unreachable host, so neither can the engine, and on a TLS cluster the code says so (<c>TimedOutTls</c>).
 /// </summary>
 internal sealed class DekafWire(
     KafkaClusterDefinition cluster,
@@ -25,6 +25,8 @@ internal sealed class DekafWire(
 {
     /// <inheritdoc />
     public string ClusterKey => cluster.Key;
+
+    private bool UseTls => DekafClientSettings.AdminEndpoint(cluster).UseTls;
 
     /// <inheritdoc />
     public Task<WireResult<WireMetadata>> GetMetadataAsync(CancellationToken cancellationToken) =>
@@ -336,7 +338,7 @@ internal sealed class DekafWire(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return WireResult<T>.Fail(DekafErrors.Map(exception, call, resource));
+            return WireResult<T>.Fail(DekafErrors.ForCluster(DekafErrors.Map(exception, call, resource), UseTls));
         }
 
         // The call has its own deadline, independent of the caller's: a caller's token abandons the wait and the call finishes (or times out) under its lease.
@@ -371,7 +373,7 @@ internal sealed class DekafWire(
         }
         catch (Exception exception)
         {
-            WireError error = DekafErrors.Map(exception, call, resource);
+            WireError error = DekafErrors.ForCluster(DekafErrors.Map(exception, call, resource), UseTls);
 
             // Only a failure that is not an ordinary answer is worth a line: the code names it, the exception's own text may quote a host value and is dropped.
             if (error is WireError.Failed)

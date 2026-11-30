@@ -42,14 +42,17 @@ internal static class KafkaAccess
 /// <summary>The one formatter for what an engine error says to a visitor (decision 5.4).</summary>
 internal static class KafkaAccessText
 {
-    /// <summary>
-    /// The code of a call that ran into its deadline on a driver that cannot say why (the Dekaf driver: a TLS setting that does not match the listener, in either direction, ends as a
-    /// timeout, as does a host that cannot be reached). The Confluent driver has its own codes and never says this one.
-    /// </summary>
+    /// <summary>The code of a call that ran into its deadline on a driver that cannot say why (the Dekaf driver). The Confluent driver has its own codes and never says this one.</summary>
     public const string DeadlineCode = "TimedOut";
 
-    /// <summary>What the visitor is told beside <see cref="DeadlineCode" />: the one cause this driver cannot tell from the others and the setting that decides it.</summary>
-    public const string DeadlineNote = "A host that cannot be reached and a TLS setting that does not match the listener look the same here: check the servers and the cluster's use.tls.";
+    /// <summary>
+    /// The code of a deadline on a cluster whose connection is TLS: the one case measured (SPIKE-310 Q4), a TLS client against a listener that does not speak TLS, which ends as a timeout
+    /// and cannot be told from a host that is not there. It is shown to the visitor as <see cref="DeadlineCode" />, with <see cref="DeadlineNote" />.
+    /// </summary>
+    public const string DeadlineTlsCode = "TimedOutTls";
+
+    /// <summary>What the visitor is told beside <see cref="DeadlineTlsCode" />: a host that cannot be reached and a listener that does not speak TLS look the same, and the setting that decides it.</summary>
+    public const string DeadlineNote = "A host that cannot be reached and a listener that does not speak TLS look the same here: check the servers and the cluster's use.tls.";
 
     /// <summary>
     /// "Not available: needs <c>READ</c> on topic <c>orders.v1</c>" for a refusal by an ACL; the cluster has no name:
@@ -76,7 +79,7 @@ internal static class KafkaAccessText
             CultureInfo.InvariantCulture,
             $"Not found: {KafkaAccess.ResourceTypeName(notFound.ResourceType)} `{notFound.Name}`"),
         WireError.OffsetOutOfRange => "Not available: the offset is below the log start",
-        WireError.Unavailable { Code: DeadlineCode } unavailable => "Not available: the cluster did not answer (" + unavailable.Code + "). " + DeadlineNote,
+        WireError.Unavailable { Code: DeadlineTlsCode } => "Not available: the cluster did not answer (" + DeadlineCode + "). " + DeadlineNote,
         WireError.Unavailable unavailable => "Not available: the cluster did not answer (" + unavailable.Code + ")",
         WireError.Failed failed => "Not available: " + failed.Code,
         _ => "Not available",

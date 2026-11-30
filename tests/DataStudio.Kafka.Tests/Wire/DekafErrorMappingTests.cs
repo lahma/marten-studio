@@ -105,6 +105,37 @@ public class DekafErrorMappingTests
     }
 
     [Fact]
+    public void Dekafs_internal_metadata_refresh_failure_still_exists_under_the_name_the_driver_matches_so_a_rename_fails_here_and_not_in_production()
+    {
+        Type.GetType(DekafErrors.MetadataRefreshFailedTypeName + ", Dekaf").Should().NotBeNull("the driver matches Dekaf's internal MetadataRefreshFailedException by its full name");
+        DekafErrors.MetadataRefreshFailedTypeName.Should().Be("Dekaf.Networking.MetadataRefreshFailedException");
+    }
+
+    [Fact]
+    public void An_outage_after_the_first_read_is_unavailable_and_not_a_failure_of_the_call()
+    {
+        // Dekaf throws it when every endpoint failed after the manager was initialized; its inner exception is the last endpoint's failure.
+        Type type = Type.GetType(DekafErrors.MetadataRefreshFailedTypeName + ", Dekaf")!;
+        Exception thrown = (Exception) Activator.CreateInstance(type, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic, null, [new IOException("refused")], null)!;
+
+        DekafErrors.Map(thrown, WireCall.Metadata).Should().Be(new WireError.Unavailable("MetadataRefreshFailed", Retriable: true));
+        DekafErrors.Map(thrown, WireCall.ListOffsets, "orders").Should().Be(new WireError.Unavailable("MetadataRefreshFailed", Retriable: true));
+        DekafErrors.Map(new InvalidOperationException("an invariant"), WireCall.Metadata).Should().BeOfType<WireError.Failed>("only Dekaf's own refresh failure is an outage");
+    }
+
+    [Fact]
+    public void A_deadline_on_a_tls_cluster_carries_the_tls_code_and_on_any_other_the_plain_one()
+    {
+        WireError deadline = DekafErrors.Map(new OperationCanceledException(), WireCall.Metadata);
+
+        deadline.Should().Be(new WireError.Unavailable("TimedOut", Retriable: true));
+        DekafErrors.ForCluster(deadline, useTls: false).Should().Be(new WireError.Unavailable("TimedOut", Retriable: true));
+        DekafErrors.ForCluster(deadline, useTls: true).Should().Be(new WireError.Unavailable("TimedOutTls", Retriable: true));
+        DekafErrors.ForCluster(new WireError.Unavailable("MetadataRefreshFailed", Retriable: true), useTls: true).Should().Be(new WireError.Unavailable("MetadataRefreshFailed", Retriable: true), "only a deadline is changed");
+        DekafErrors.ForCluster(new WireError.NotFound(KafkaResourceType.Topic, "t"), useTls: true).Should().Be(new WireError.NotFound(KafkaResourceType.Topic, "t"));
+    }
+
+    [Fact]
     public void A_missing_codec_ends_the_scan_instead_of_stalling_it()
     {
         ConsumeException missing = new("Failed to parse record batch", new NotSupportedException("Compression type Lz4 is not supported. Please register the appropriate codec."));

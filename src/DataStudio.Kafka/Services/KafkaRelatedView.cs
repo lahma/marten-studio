@@ -81,10 +81,10 @@ internal static class KafkaRelatedView
         _ => match.MaskedPaths.Count > 0 || match.MaskedPathsOmitted > 0 || match.ValueMaskedBy.Count > 0,
     };
 
-    /// <summary>The records in the order of the table: by time, then topic, partition and offset.</summary>
+    /// <summary>The records in the order of the table: by time (a record with no timestamp after those that have one), then topic, partition and offset.</summary>
     /// <param name="matches">The records found.</param>
     public static IEnumerable<KafkaMatch> InOrder(IEnumerable<KafkaMatch> matches) =>
-        matches.OrderBy(static x => x.Timestamp).ThenBy(static x => x.Topic, StringComparer.Ordinal).ThenBy(static x => x.Partition).ThenBy(static x => x.Offset);
+        KafkaMatchView.InTimeOrder(matches);
 
     /// <summary>A record's place in the table, for <c>@key</c>.</summary>
     /// <param name="match">The record.</param>

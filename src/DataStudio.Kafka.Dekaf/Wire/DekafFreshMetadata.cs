@@ -36,10 +36,22 @@ internal sealed record DekafMetadataView(IReadOnlyList<TopicInfo> Topics, IReadO
 /// no topic and therefore never creates one; this class owns one over a connection pool of its own (the client's settings, no background refresh, auto-creation off) and sends that request
 /// for each read. It starts no telemetry: only Dekaf's admin client does.
 /// </summary>
+/// <remarks>
+/// <b>One request for the calls that wait together.</b> A call takes the answer of a request that <i>began after the call did</i>, so every answer is of a request sent for it (D38) and none
+/// is older than the call. A call that arrives while a request is running therefore waits for the next one, and every call that arrives meanwhile shares that next request: a window
+/// resolution's concurrent calls cost one or two requests, not one each. A failure is shared by the calls that joined that request, and the next call starts afresh. A call's own cancellation
+/// ends its wait and never the request another call is waiting on; the request has its own deadline.
+/// </remarks>
 internal sealed class DekafFreshMetadata : IDisposable
 {
-    private readonly ConnectionPool pool;
-    private readonly MetadataManager manager;
+    private readonly ConnectionPool? pool;
+    private readonly MetadataManager? manager;
+    private readonly Func<CancellationToken, Task<DekafMetadataView>> request;
+    private readonly TimeSpan requestTimeout;
+    private readonly CancellationTokenSource shutdown = new();
+    private readonly Lock gate = new();
+    private Flight? running;
+    private Flight? next;
     private int disposed;
 
     /// <summary>Builds the pool and the manager; nothing connects until the first read.</summary>
@@ -50,38 +62,92 @@ internal sealed class DekafFreshMetadata : IDisposable
         ArgumentNullException.ThrowIfNull(settings);
         AdminClientOptions options = settings.ToOptions();
 
-        pool = new ConnectionPool(
-            options.ClientId,
-            new ConnectionOptions
-            {
-                UseTls = options.UseTls,
-                TlsConfig = options.TlsConfig,
-                RemoteCertificateValidationCallback = options.RemoteCertificateValidationCallback,
-                ConnectionTimeout = options.ConnectionTimeout,
-                ConnectionTimeoutMax = options.ConnectionTimeoutMax,
-                EnableTcpKeepAlive = options.EnableTcpKeepAlive,
-                TcpKeepAliveTime = options.TcpKeepAliveTime,
-                TcpKeepAliveInterval = options.TcpKeepAliveInterval,
-                TcpKeepAliveRetryCount = options.TcpKeepAliveRetryCount,
-                RequestTimeout = TimeSpan.FromMilliseconds(options.RequestTimeoutMs),
-                ReconnectBackoff = TimeSpan.FromMilliseconds(options.ReconnectBackoffMs),
-                ReconnectBackoffMax = TimeSpan.FromMilliseconds(options.ReconnectBackoffMaxMs),
-                ConnectionsMaxIdleMs = options.ConnectionsMaxIdleMs,
-                SaslMechanism = options.SaslMechanism,
-                SaslUsername = options.SaslUsername,
-                SaslPassword = options.SaslPassword,
-            },
-            loggerFactory);
-
+        pool = new ConnectionPool(options.ClientId, ConnectionOptionsOf(options), loggerFactory);
         manager = new MetadataManager(pool, options.BootstrapServers, settings.ToFreshMetadataOptions(), loggerFactory.CreateLogger<MetadataManager>());
+        requestTimeout = TimeSpan.FromMilliseconds(settings.RequestTimeoutMs);
+        request = SendAsync;
     }
 
-    /// <summary>Sends an all-topics Metadata request and returns what it answered.</summary>
-    /// <param name="cancellationToken">The call's deadline.</param>
-    public async Task<DekafMetadataView> ReadAsync(CancellationToken cancellationToken)
+    /// <summary>A source of a test's own: what sends one request, for counting them.</summary>
+    /// <param name="request">Sends one request and returns what it answered.</param>
+    /// <param name="requestTimeout">The deadline of one request.</param>
+    internal DekafFreshMetadata(Func<CancellationToken, Task<DekafMetadataView>> request, TimeSpan requestTimeout)
+    {
+        this.request = request;
+        this.requestTimeout = requestTimeout;
+    }
+
+    /// <summary>
+    /// The connection options the fresh connection is built with, from the admin client's own options: every setting Dekaf's <c>AdminClient</c> maps to its connection that the driver sets
+    /// (<c>DekafFreshMetadataTests</c> reads <c>ConnectionOptions</c> and fails on a property that is in neither this mapping nor its list of defaults).
+    /// </summary>
+    /// <param name="options">The admin client's options.</param>
+    internal static ConnectionOptions ConnectionOptionsOf(AdminClientOptions options) => new()
+    {
+        UseTls = options.UseTls,
+        TlsConfig = options.TlsConfig,
+        RemoteCertificateValidationCallback = options.RemoteCertificateValidationCallback,
+        ConnectionTimeout = options.ConnectionTimeout,
+        ConnectionTimeoutMax = options.ConnectionTimeoutMax,
+        EnableTcpKeepAlive = options.EnableTcpKeepAlive,
+        TcpKeepAliveTime = options.TcpKeepAliveTime,
+        TcpKeepAliveInterval = options.TcpKeepAliveInterval,
+        TcpKeepAliveRetryCount = options.TcpKeepAliveRetryCount,
+        RequestTimeout = TimeSpan.FromMilliseconds(options.RequestTimeoutMs),
+        ReconnectBackoff = TimeSpan.FromMilliseconds(options.ReconnectBackoffMs),
+        ReconnectBackoffMax = TimeSpan.FromMilliseconds(options.ReconnectBackoffMaxMs),
+        ConnectionsMaxIdleMs = options.ConnectionsMaxIdleMs,
+        SaslMechanism = options.SaslMechanism,
+        SaslUsername = options.SaslUsername,
+        SaslPassword = options.SaslPassword,
+    };
+
+    /// <summary>Returns what an all-topics Metadata request, sent after this call began, answered.</summary>
+    /// <param name="cancellationToken">The call's deadline: it ends this call's wait only.</param>
+    public Task<DekafMetadataView> ReadAsync(CancellationToken cancellationToken)
+    {
+        Flight flight;
+
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+
+            if (running is null)
+            {
+                flight = running = new Flight();
+                Start(flight);
+            }
+            else
+            {
+                // A request is already running and began before this call: this call waits for the next one, which the calls that arrive meanwhile share.
+                flight = next ??= new Flight();
+            }
+        }
+
+        return flight.Source.Task.WaitAsync(cancellationToken);
+    }
+
+    /// <summary>Disposes the manager and the pool; a failing dispose is the caller's to log.</summary>
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref disposed, 1) == 0)
+        {
+            shutdown.Cancel();
+
+            if (manager is not null && pool is not null)
+            {
+                manager.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                pool.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+
+            shutdown.Dispose();
+        }
+    }
+
+    private async Task<DekafMetadataView> SendAsync(CancellationToken cancellationToken)
     {
         // The first read initializes the manager, which is itself an all-topics request; every later one forces one.
-        if (manager.Metadata.LastRefreshed == default)
+        if (manager!.Metadata.LastRefreshed == default)
         {
             await manager.InitializeAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -94,13 +160,48 @@ internal sealed class DekafFreshMetadata : IDisposable
         return new DekafMetadataView(metadata.GetTopics(), metadata.GetBrokers(), metadata.ClusterId, metadata.ControllerId);
     }
 
-    /// <summary>Disposes the manager and the pool; a failing dispose is the caller's to log.</summary>
-    public void Dispose()
+    /// <summary>Starts a request off the caller's thread; when it ends, the next one starts if calls are waiting for it.</summary>
+    private void Start(Flight flight) => _ = Task.Run(() => RunAsync(flight));
+
+    private async Task RunAsync(Flight flight)
     {
-        if (Interlocked.Exchange(ref disposed, 1) == 0)
+        try
         {
-            manager.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            pool.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
+            deadline.CancelAfter(requestTimeout);
+            flight.Source.TrySetResult(await request(deadline.Token).ConfigureAwait(false));
         }
+        catch (Exception exception)
+        {
+            flight.Source.TrySetException(exception);
+        }
+        finally
+        {
+            lock (gate)
+            {
+                running = next;
+                next = null;
+
+                if (running is not null)
+                {
+                    if (Volatile.Read(ref disposed) == 0)
+                    {
+                        Start(running);
+                    }
+                    else
+                    {
+                        // Shut down: the calls waiting for a request that will never be sent are told so.
+                        running.Source.TrySetException(new ObjectDisposedException(nameof(DekafFreshMetadata)));
+                        running = null;
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>One request and the calls that take its answer.</summary>
+    private sealed class Flight
+    {
+        public TaskCompletionSource<DekafMetadataView> Source { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }

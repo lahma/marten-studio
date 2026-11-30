@@ -27,11 +27,11 @@ internal sealed record KafkaDuplicateGroup(KafkaDuplicateBasis Basis, string Top
     /// <summary>How many copies.</summary>
     public int Count => Copies.Count;
 
-    /// <summary>The first copy's time.</summary>
-    public DateTimeOffset First => Copies[0].Timestamp;
+    /// <summary>The first copy's time, or <see langword="null" /> when no copy has a timestamp (the copies are ordered with those that have none last).</summary>
+    public DateTimeOffset? First => Copies.Where(static x => x.HasTimestamp).Select(static x => (DateTimeOffset?) x.Timestamp).FirstOrDefault();
 
-    /// <summary>The last copy's time.</summary>
-    public DateTimeOffset Last => Copies[^1].Timestamp;
+    /// <summary>The last copy's time, or <see langword="null" /> when no copy has a timestamp.</summary>
+    public DateTimeOffset? Last => Copies.Where(static x => x.HasTimestamp).Select(static x => (DateTimeOffset?) x.Timestamp).LastOrDefault();
 }
 
 /// <summary>
@@ -75,12 +75,12 @@ internal static class KafkaDuplicateFinder
             }
 
             (string topic, KafkaDuplicateBasis basis) = (bucket.Topic, bucket.Basis);
-            KafkaMatch[] ordered = [.. copies.OrderBy(static x => x.Timestamp).ThenBy(static x => x.Partition).ThenBy(static x => x.Offset)];
+            KafkaMatch[] ordered = [.. copies.OrderBy(static x => x.HasTimestamp ? 0 : 1).ThenBy(static x => x.HasTimestamp ? x.Timestamp : DateTimeOffset.MinValue).ThenBy(static x => x.Partition).ThenBy(static x => x.Offset)];
             bool asShown = basis == KafkaDuplicateBasis.KeyAndValue && ordered.Any(static x => x.ValueMaskedBy.Count > 0);
             groups.Add(new KafkaDuplicateGroup(basis, topic, ordered, asShown));
         }
 
-        return [.. groups.OrderByDescending(static x => x.Count).ThenBy(static x => x.First).ThenBy(static x => x.Topic, StringComparer.Ordinal)];
+        return [.. groups.OrderByDescending(static x => x.Count).ThenBy(static x => x.First ?? DateTimeOffset.MaxValue).ThenBy(static x => x.Topic, StringComparer.Ordinal)];
     }
 
     private static (KafkaDuplicateBasis Basis, string First, string? Second)? Identity(KafkaMatch match)

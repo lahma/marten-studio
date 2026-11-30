@@ -1,6 +1,7 @@
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 
+using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Integration.Tests.Support;
 using DataStudio.Kafka.Tests.Contract;
@@ -14,6 +15,19 @@ namespace DataStudio.Kafka.Integration.Tests.Wire;
 public abstract class WireContractLiveTests(KafkaFixture fixture, KafkaDriverKind driver = KafkaDriverKind.Confluent) : WireContract
 {
     internal override Task<IContractCluster> OpenAsync() => Task.FromResult<IContractCluster>(LiveContractCluster.Open(fixture, driver: driver));
+
+    /// <inheritdoc />
+    internal override async Task ScanAfterPartitionAddedAsync(IContractCluster cluster, string topic)
+    {
+        // N10: the scan the engine runs, not only the window it plans: it must read the partition that was added after the first read, and say Completed.
+        await using LiveScanEngine engine = LiveScanEngine.Create(fixture, "admin", driver: driver);
+
+        (_, KafkaScanResult result, IReadOnlyList<KafkaMatch> matches) = await engine.RunAsync(LiveScanEngine.Request([topic]), TestContext.Current.CancellationToken);
+
+        result.StopReason.Should().Be(KafkaScanStopReason.Completed);
+        matches.Where(static x => x.Partition == 1).Select(static x => x.Offset).Order().Should().Equal([0L, 1L], "the records of the added partition are matched");
+        matches.Should().HaveCount(3, "one record in partition 0 and two in the added partition 1");
+    }
 
     /// <inheritdoc />
     protected override string RepositionNotAssignedCode => driver == KafkaDriverKind.Dekaf ? "NotAssigned" : base.RepositionNotAssignedCode;
