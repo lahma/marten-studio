@@ -17,14 +17,15 @@ namespace DataStudio.Kafka.Tests.Conventions;
 /// (why) of a <c>KafkaSettingOverride</c>, written with its type or target-typed in a file that names it; and the <c>IncompleteNote:</c> argument of a source's contribution. The notes that are
 /// not sentence-shaped have a sink of their own, which a literal in it fails: a correlation note's <c>notes.Add(</c>; a member place's <c>Detail =</c> and <c>KafkaMemberPlace.Unknown(</c>; a scan
 /// estimate's basis (<c>new KafkaScanEstimate(</c>); the reason <c>NotPruned(</c> gives; a record read's <c>Without(</c> and an export's <c>Refused(</c>; and the expression body of a window note's
-/// <c>Text</c> and of a window's <c>Problem</c>. An <c>ArgumentException</c>-family throw is a caller's misuse of an internal API and is not a sink. A log template is pinned by the event catalogue
+/// <c>Text</c> and of a window's <c>Problem</c>. The predicate errors have theirs, in the engine's <c>Predicates</c> folder only: the arguments of <c>Fail(</c>, <c>Failure(</c>, <c>Error(</c>,
+/// <c>Unexpected(</c>, <c>Refuse(</c> and <c>ParseLiteral(</c>, and of <c>new PredicateError(</c> (D39: an error names a position and never repeats a literal). An <c>ArgumentException</c>-family throw is a caller's misuse of an internal API and is not a sink. A log template is pinned by the event catalogue
 /// (D49: one template per event) and is not read here.
 /// </para>
 /// <para>
 /// One rule needs no sink: a <b>sentence-shaped</b> string literal (it starts with an uppercase letter, contains a space and ends with a full stop; an interpolated literal is judged by
 /// its text without the holes) outside the assembly's words type fails, whatever it is passed to or kept in, a constant, a field, a local or a dictionary entry. It is allowed in the
-/// arguments of an <c>ArgumentException</c>-family constructor, in the reasoned lists below (<see cref="Invariants" />, <see cref="Pinned" />), and, file by file, in the engine files
-/// that still hold visitor text for task 4p2r (<see cref="Debt" />).
+/// arguments of an <c>ArgumentException</c>-family constructor and in the reasoned lists below (<see cref="Invariants" />, <see cref="Pinned" />): there is no debt list, and every
+/// sentence the engine says to a host or a visitor is in its words type.
 /// </para>
 /// <para>
 /// The scan reads the source with comments and literals blanked to find where a sink is called, then reads the call's arguments from the original text, so a sink named in a
@@ -56,6 +57,7 @@ public class KafkaEngineWordsScanTests
         ("src/DataStudio.Kafka.Core/Wire/WireErrors.cs", "The wire call failed: ", "reading the value of a failed wire result is a caller's bug: the engine checks the error first"),
         ("src/DataStudio.Kafka.Confluent/ConfluentCluster.cs", "The cluster's connection is another Kafka driver's: the Confluent driver cannot use it.", "unreachable: Validate refuses another driver's connection at startup"),
         ("src/DataStudio.Kafka.Dekaf/Wire/DekafClientSettings.cs", "The cluster's connection is another Kafka driver's: the Dekaf driver cannot use it.", "unreachable: Validate refuses another driver's connection at startup"),
+        ("src/DataStudio.Kafka.Core/Predicates/PredicateParser.cs", "The search text is not valid.", "the message of the parser's internal control-flow exception, which Parse always catches and never shows"),
         ("src/DataStudio.Kafka.Core/Clusters/KafkaClusterRegistry.cs", "No Kafka cluster is registered under that key.", "a lookup by an internal key, which the engine took from its own registry: a caller's misuse of an internal API, as an ArgumentException would be"),
     ];
 
@@ -66,16 +68,6 @@ public class KafkaEngineWordsScanTests
     ];
 
     private static readonly (string File, string Literal, string Reason)[] Excused = [.. Invariants, .. Pinned];
-
-    /// <summary>
-    /// The engine files that still spell a sentence a visitor reads outside <c>KafkaEngineText</c>, each excused for the rule that sees a sentence-shaped literal anywhere (and
-    /// only for that rule: a sink is never excused here). The debt is written down so that it cannot grow unseen; a file whose text has moved fails the test until it is removed
-    /// from the list.
-    /// </summary>
-    private static readonly (string File, string Reason)[] Debt =
-    [
-        ("src/DataStudio.Kafka.Core/Predicates/PredicateParser.cs", "task 4p2r, part B"),
-    ];
 
     [Fact]
     public void No_sentence_is_spelled_in_a_sink_outside_its_assemblys_words_type()
@@ -120,8 +112,6 @@ public class KafkaEngineWordsScanTests
         List<Finding> unexcused = [];
         HashSet<int> used = [];
 
-        HashSet<string> debtUsed = [];
-
         foreach (Finding finding in findings)
         {
             int index = Array.FindIndex(Excused, x => x.File == finding.File && finding.Literal.Contains(x.Literal, StringComparison.Ordinal));
@@ -130,17 +120,11 @@ public class KafkaEngineWordsScanTests
             {
                 used.Add(index);
             }
-            else if (finding.Sink == SentenceRule && Array.Exists(Debt, x => x.File == finding.File))
-            {
-                debtUsed.Add(finding.File);
-            }
             else
             {
                 unexcused.Add(finding);
             }
         }
-
-        Debt.Select(static x => x.File).Where(x => !debtUsed.Contains(x)).Should().BeEmpty("a file whose visitor text has moved is removed from the debt list (task 4p2r)");
 
         string.Join("\n", unexcused.Select(static x => x.ToString())).Should().BeEmpty(
             "a sentence a host or a visitor reads is a member of its assembly's words type (D49), where its baseline pins it; an internal invariant is added to the list with a reason");
@@ -351,6 +335,56 @@ public class KafkaEngineWordsScanTests
         quiet.Should().BeEmpty("a note spelled in the words type is a sink with no literal");
     }
 
+    [Fact]
+    public void The_scan_finds_a_planted_predicate_error_in_the_predicates_folder_and_nowhere_else()
+    {
+        const string Planted = """
+            namespace X;
+            internal static class Planted
+            {
+                void A(int i, string text, string field)
+                {
+                    throw Fail(i, 1, PredicateErrorKind.UnexpectedCharacter, "unexpected character.");
+                    var failure = Failure(0, text.Length, PredicateErrorKind.TextTooLong, $"the search text is {text.Length} long");
+                    error = Error(text, start, i, "has an empty step");
+                    throw Unexpected("a value", after);
+                    errors.Add(Refuse(clause, field, "numbers compare only JSON paths"));
+                    LiteralNode literal = ParseLiteral("'('");
+                    errors.Add(new PredicateError(0, 1, "put this value in quotes", PredicateErrorKind.LiteralType));
+                }
+            }
+            """;
+
+        const string Quiet = """
+            namespace X;
+            internal static class Quiet
+            {
+                void A(int i, string text, string field)
+                {
+                    // throw Fail(i, 1, PredicateErrorKind.UnexpectedCharacter, "In a comment.");
+                    throw Fail(i, 1, PredicateErrorKind.UnexpectedCharacter, KafkaEngineText.PredicateUnexpectedCharacter);
+                    var failure = Failure(0, text.Length, PredicateErrorKind.TextTooLong, KafkaEngineText.PredicateTextTooLong(text.Length));
+                    error = Error(text, start, i, KafkaEngineText.JsonPathEmptyStep);
+                    throw Unexpected(KafkaEngineText.PredicateExpectedValue, after);
+                    errors.Add(Refuse(clause, field, KafkaEngineText.PredicateReasonNumbersOnlyJsonPaths));
+                    LiteralNode literal = ParseLiteral(KafkaEngineText.PredicateAfterComma);
+                    errors.Add(new PredicateError(0, 1, KafkaEngineText.PredicatePutInQuotes(field), PredicateErrorKind.LiteralType));
+                }
+            }
+            """;
+
+        (int plantedSinks, IReadOnlyList<Finding> planted) = Scan(PredicatesFolder + "Planted.cs", Planted);
+        (int quietSinks, IReadOnlyList<Finding> quiet) = Scan(PredicatesFolder + "Quiet.cs", Quiet);
+        (int elsewhereSinks, IReadOnlyList<Finding> elsewhere) = Scan("src/DataStudio.Kafka.Core/Wire/Planted.cs", Planted);
+
+        plantedSinks.Should().Be(7, "Fail, Failure, Error, Unexpected, Refuse, ParseLiteral and new PredicateError are each a sink in the predicates folder");
+        planted.Where(static x => x.Sink != SentenceRule).Select(static x => x.Sink).Should().BeEquivalentTo("Fail", "Failure", "Error", "Unexpected", "Refuse", "ParseLiteral", "new PredicateError");
+        quietSinks.Should().Be(7);
+        quiet.Should().BeEmpty("an error spelled in the words type is a sink with no literal");
+        elsewhereSinks.Should().Be(0, "a call named Fail or Error elsewhere is not a predicate error");
+        elsewhere.Where(static x => x.Sink != SentenceRule).Should().BeEmpty();
+    }
+
     /// <summary>One string literal found in the arguments of a sink.</summary>
     /// <param name="File">The file, relative to the repository root.</param>
     /// <param name="Line">The line of the sink.</param>
@@ -360,6 +394,9 @@ public class KafkaEngineWordsScanTests
     {
         public override string ToString() => File + ":" + Line.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + Sink + "(" + Literal + ")";
     }
+
+    /// <summary>Where the predicate errors are made: the sinks of <c>Fail(</c> and its kind are read there and nowhere else, because other folders have calls of those names that are not errors.</summary>
+    private const string PredicatesFolder = "src/DataStudio.Kafka.Core/Predicates/";
 
     private static readonly Regex Throw = new(@"\bthrow\s+new\s+InvalidOperationException\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
@@ -373,17 +410,24 @@ public class KafkaEngineWordsScanTests
     /// The calls whose arguments are a sentence a visitor or a host reads (D49): startup problems and refusals, and the note kinds that are not sentence-shaped: a correlation note
     /// (<c>notes.Add</c>), a member place's detail, a scan estimate's basis, the reason a topic is not pruned, a record read's text and an export's refusal.
     /// </summary>
-    private static readonly (Regex Regex, string Name)[] CallSinks =
+    private static readonly (Regex Regex, string Name, string? Folder)[] CallSinks =
     [
-        (Throw, "throw new InvalidOperationException"),
-        (ProblemsAdd, "problems.Add"),
-        (NoteConstructor, "new note"),
-        (new Regex(@"\bnotes\.Add\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "notes.Add"),
-        (new Regex(@"\bKafkaMemberPlace\.Unknown\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "KafkaMemberPlace.Unknown"),
-        (new Regex(@"\bnew\s+KafkaScanEstimate\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "new KafkaScanEstimate"),
-        (new Regex(@"\bNotPruned\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "NotPruned"),
-        (new Regex(@"\bRefused\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Refused"),
-        (new Regex(@"\bWithout\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Without"),
+        (Throw, "throw new InvalidOperationException", null),
+        (ProblemsAdd, "problems.Add", null),
+        (NoteConstructor, "new note", null),
+        (new Regex(@"\bnotes\.Add\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "notes.Add", null),
+        (new Regex(@"\bKafkaMemberPlace\.Unknown\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "KafkaMemberPlace.Unknown", null),
+        (new Regex(@"\bnew\s+KafkaScanEstimate\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "new KafkaScanEstimate", null),
+        (new Regex(@"\bNotPruned\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "NotPruned", null),
+        (new Regex(@"\bRefused\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Refused", null),
+        (new Regex(@"\bWithout\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Without", null),
+        (new Regex(@"\bFail\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Fail", PredicatesFolder),
+        (new Regex(@"\bFailure\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Failure", PredicatesFolder),
+        (new Regex(@"\bError\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Error", PredicatesFolder),
+        (new Regex(@"\bUnexpected\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Unexpected", PredicatesFolder),
+        (new Regex(@"\bRefuse\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Refuse", PredicatesFolder),
+        (new Regex(@"\bParseLiteral\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "ParseLiteral", PredicatesFolder),
+        (new Regex(@"\bnew\s+PredicateError\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "new PredicateError", PredicatesFolder),
     ];
 
     /// <summary>
@@ -405,8 +449,13 @@ public class KafkaEngineWordsScanTests
         List<Finding> found = [];
         int sinks = 0;
 
-        foreach ((Regex regex, string name) in CallSinks)
+        foreach ((Regex regex, string name, string? folder) in CallSinks)
         {
+            if (folder is not null && !file.StartsWith(folder, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             foreach (Match match in regex.Matches(code))
             {
                 int open = match.Index + match.Length - 1;

@@ -43,7 +43,7 @@ internal static class PredicateParser
 
         if (text.Length > MaxTextLength)
         {
-            return Failure(0, text.Length, PredicateErrorKind.TextTooLong, string.Create(CultureInfo.InvariantCulture, $"the search text is {text.Length:N0} characters long; the most is 2,000."));
+            return Failure(0, text.Length, PredicateErrorKind.TextTooLong, KafkaEngineText.PredicateTextTooLong(text.Length));
         }
 
         List<Token> tokens = [];
@@ -121,19 +121,19 @@ internal static class PredicateParser
         public string Describe() =>
             Kind switch
             {
-                TokenKind.Word when IsKeyword => "'" + Text.ToLowerInvariant() + "'",
-                TokenKind.Word => "a name",
-                TokenKind.String => "a string",
-                TokenKind.Number => "a number",
-                TokenKind.Operator => "'" + Text + "'",
-                TokenKind.LeftParen => "'('",
-                TokenKind.RightParen => "')'",
-                TokenKind.LeftBracket => "'['",
-                TokenKind.RightBracket => "']'",
-                TokenKind.Comma => "','",
-                TokenKind.JsonPath => "a JSON path",
-                TokenKind.Placeholder => "a redacted value",
-                _ => "the end",
+                TokenKind.Word when IsKeyword => KafkaEngineText.PredicateFoundToken(Text.ToLowerInvariant()),
+                TokenKind.Word => KafkaEngineText.PredicateFoundName,
+                TokenKind.String => KafkaEngineText.PredicateFoundString,
+                TokenKind.Number => KafkaEngineText.PredicateFoundNumber,
+                TokenKind.Operator => KafkaEngineText.PredicateFoundToken(Text),
+                TokenKind.LeftParen => KafkaEngineText.PredicateFoundToken("("),
+                TokenKind.RightParen => KafkaEngineText.PredicateFoundToken(")"),
+                TokenKind.LeftBracket => KafkaEngineText.PredicateFoundToken("["),
+                TokenKind.RightBracket => KafkaEngineText.PredicateFoundToken("]"),
+                TokenKind.Comma => KafkaEngineText.PredicateFoundToken(","),
+                TokenKind.JsonPath => KafkaEngineText.PredicateFoundJsonPath,
+                TokenKind.Placeholder => KafkaEngineText.PredicateFoundRedactedValue,
+                _ => KafkaEngineText.PredicateFoundEnd,
             };
     }
 
@@ -242,7 +242,7 @@ internal static class PredicateParser
                     continue;
                 }
 
-                throw Fail(i, 1, PredicateErrorKind.UnexpectedCharacter, "unexpected character.");
+                throw Fail(i, 1, PredicateErrorKind.UnexpectedCharacter, KafkaEngineText.PredicateUnexpectedCharacter);
             }
 
             tokens.Add(new Token(TokenKind.End, string.Empty, text.Length, 0));
@@ -258,7 +258,7 @@ internal static class PredicateParser
             {
                 if (i >= text.Length)
                 {
-                    throw Fail(start, text.Length - start, PredicateErrorKind.UnclosedString, "this string has no closing quote.");
+                    throw Fail(start, text.Length - start, PredicateErrorKind.UnclosedString, KafkaEngineText.PredicateStringNotClosed);
                 }
 
                 char c = text[i];
@@ -282,7 +282,7 @@ internal static class PredicateParser
 
             if (value.Length > MaxLiteralLength)
             {
-                throw Fail(start, i - start, PredicateErrorKind.ValueTooLong, string.Create(CultureInfo.InvariantCulture, $"this value is {value.Length:N0} characters long; the most is 1,000."));
+                throw Fail(start, i - start, PredicateErrorKind.ValueTooLong, KafkaEngineText.PredicateValueTooLong(value.Length));
             }
 
             return new Token(TokenKind.String, string.Empty, start, i - start, value.ToString());
@@ -403,8 +403,6 @@ internal static class PredicateParser
 
     private sealed class Parser(List<Token> tokens)
     {
-        private const string FieldExpectation = "a field (key, header.<name>, ce.<attribute>, any, value or a $.json.path)";
-
         private int position;
         private int depth;
         private int clauses;
@@ -422,12 +420,12 @@ internal static class PredicateParser
 
             if (Current.Kind != TokenKind.End)
             {
-                throw Unexpected("'and', 'or' or the end");
+                throw Unexpected(KafkaEngineText.PredicateExpectedAndOrEnd);
             }
 
             if (clauses > MaxClauses)
             {
-                throw Fail(0, tokens[^1].Start, PredicateErrorKind.TooManyConditions, string.Create(CultureInfo.InvariantCulture, $"the query has {clauses} conditions; the most is 32."));
+                throw Fail(0, tokens[^1].Start, PredicateErrorKind.TooManyConditions, KafkaEngineText.PredicateTooManyConditions(clauses));
             }
 
             return new PredicateParseResult(tree, []);
@@ -438,8 +436,10 @@ internal static class PredicateParser
             Fail(
                 Current.Start,
                 Math.Max(1, Current.Length),
-                expected.StartsWith("a value", StringComparison.Ordinal) ? PredicateErrorKind.Expected : PredicateErrorKind.UnexpectedToken,
-                string.Create(CultureInfo.InvariantCulture, $"expected {expected}{(after is null ? string.Empty : " after " + after)}, found {Current.Describe()}."));
+                string.Equals(expected, KafkaEngineText.PredicateExpectedValue, StringComparison.Ordinal) ? PredicateErrorKind.Expected : PredicateErrorKind.UnexpectedToken,
+                after is null
+                    ? KafkaEngineText.PredicateExpectedFound(expected, Current.Describe())
+                    : KafkaEngineText.PredicateExpectedAfterFound(expected, after, Current.Describe()));
 
         private PredicateNode ParseOr()
         {
@@ -514,7 +514,7 @@ internal static class PredicateParser
 
                 if (Current.Kind != TokenKind.RightParen)
                 {
-                    throw Fail(open.Start, 1, PredicateErrorKind.UnclosedParenthesis, "this '(' has no matching ')'.");
+                    throw Fail(open.Start, 1, PredicateErrorKind.UnclosedParenthesis, KafkaEngineText.PredicateParenthesisNotClosed);
                 }
 
                 position++;
@@ -531,7 +531,7 @@ internal static class PredicateParser
 
             if (depth > MaxNesting)
             {
-                throw Fail(at.Start, Math.Max(1, at.Length), PredicateErrorKind.NestedTooDeep, "the query nests more than 16 levels.");
+                throw Fail(at.Start, Math.Max(1, at.Length), PredicateErrorKind.NestedTooDeep, KafkaEngineText.PredicateNestedTooDeep);
             }
         }
 
@@ -544,7 +544,7 @@ internal static class PredicateParser
             if (next.Kind == TokenKind.Operator)
             {
                 position++;
-                LiteralNode literal = ParseLiteral("'" + next.Text + "'");
+                LiteralNode literal = ParseLiteral(KafkaEngineText.PredicateFoundToken(next.Text));
                 PredicateOperator op = next.Text switch
                 {
                     "=" => PredicateOperator.Equals,
@@ -565,21 +565,21 @@ internal static class PredicateParser
 
                 if (Current.Kind != TokenKind.LeftParen)
                 {
-                    throw Unexpected("'('");
+                    throw Unexpected(KafkaEngineText.PredicateExpectedOpenParenthesis);
                 }
 
                 position++;
-                List<LiteralNode> literals = [ParseLiteral("'('")];
+                List<LiteralNode> literals = [ParseLiteral(KafkaEngineText.PredicateAfterOpenParenthesis)];
 
                 while (Current.Kind == TokenKind.Comma)
                 {
                     position++;
-                    literals.Add(ParseLiteral("','"));
+                    literals.Add(ParseLiteral(KafkaEngineText.PredicateAfterComma));
                 }
 
                 if (Current.Kind != TokenKind.RightParen)
                 {
-                    throw Unexpected("',' or ')'");
+                    throw Unexpected(KafkaEngineText.PredicateExpectedCommaOrCloseParenthesis);
                 }
 
                 Token close = Current;
@@ -591,7 +591,7 @@ internal static class PredicateParser
                         literals[0].Start,
                         close.Start - literals[0].Start,
                         PredicateErrorKind.TooManyValues,
-                        string.Create(CultureInfo.InvariantCulture, $"the list has {literals.Count} values; the most is 100."));
+                        KafkaEngineText.PredicateTooManyValues(literals.Count));
                 }
 
                 return new ClauseNode(field, PredicateOperator.In, literals, field.Start, close.Start + 1 - field.Start);
@@ -610,7 +610,7 @@ internal static class PredicateParser
 
                 if (!Current.IsWord("null"))
                 {
-                    throw Unexpected("'null'");
+                    throw Unexpected(KafkaEngineText.PredicateExpectedNull);
                 }
 
                 Token last = Current;
@@ -623,7 +623,7 @@ internal static class PredicateParser
                     last.Start + last.Length - field.Start);
             }
 
-            throw Unexpected("an operator ('=', '^=', '~', '<', '<=', '>', '>=', 'in' or 'is')");
+            throw Unexpected(KafkaEngineText.PredicateExpectedOperator);
         }
 
         private FieldNode ParseField()
@@ -643,7 +643,7 @@ internal static class PredicateParser
 
             if (token.Kind != TokenKind.Word)
             {
-                throw Unexpected(FieldExpectation);
+                throw Unexpected(KafkaEngineText.PredicateExpectedField);
             }
 
             string word = token.Text;
@@ -678,7 +678,7 @@ internal static class PredicateParser
 
                 if (Current.Kind != TokenKind.String)
                 {
-                    throw Unexpected("a string");
+                    throw Unexpected(KafkaEngineText.PredicateExpectedString);
                 }
 
                 string name = Current.Value!;
@@ -686,7 +686,7 @@ internal static class PredicateParser
 
                 if (Current.Kind != TokenKind.RightBracket)
                 {
-                    throw Unexpected("']'");
+                    throw Unexpected(KafkaEngineText.PredicateExpectedCloseBracket);
                 }
 
                 Token close = Current;
@@ -694,7 +694,7 @@ internal static class PredicateParser
 
                 if (name.Length == 0)
                 {
-                    throw Fail(token.Start, close.Start + 1 - token.Start, PredicateErrorKind.EmptyHeaderName, "the header name is empty.");
+                    throw Fail(token.Start, close.Start + 1 - token.Start, PredicateErrorKind.EmptyHeaderName, KafkaEngineText.PredicateEmptyHeaderName);
                 }
 
                 return new HeaderField(name, token.Start, close.Start + 1 - token.Start);
@@ -709,7 +709,7 @@ internal static class PredicateParser
             // `header` and `ce` on their own are fields that were not finished, so they get the message that lists the fields.
             if (token.IsKeyword && !word.Equals("header", StringComparison.OrdinalIgnoreCase) && !word.Equals("ce", StringComparison.OrdinalIgnoreCase))
             {
-                throw Unexpected(FieldExpectation);
+                throw Unexpected(KafkaEngineText.PredicateExpectedField);
             }
 
             string shown = word.Length > 64 ? word[..64] : word;
@@ -717,7 +717,7 @@ internal static class PredicateParser
                 token.Start,
                 token.Length,
                 PredicateErrorKind.UnknownField,
-                string.Create(CultureInfo.InvariantCulture, $"unknown field '{shown}'. Search fields are key, header.<name>, ce.<attribute>, any, value and $.json.paths."));
+                KafkaEngineText.PredicateUnknownField(shown));
         }
 
         private static bool IsAttribute(string text)
@@ -753,7 +753,7 @@ internal static class PredicateParser
 
                     if (!decimal.TryParse(token.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number))
                     {
-                        throw Fail(token.Start, token.Length, PredicateErrorKind.NumberOutOfRange, "this number is out of range.");
+                        throw Fail(token.Start, token.Length, PredicateErrorKind.NumberOutOfRange, KafkaEngineText.PredicateNumberOutOfRange);
                     }
 
                     return new NumberLiteral(number, token.Start, token.Length);
@@ -763,7 +763,7 @@ internal static class PredicateParser
                         token.Start,
                         token.Length,
                         PredicateErrorKind.RedactedValueLeftOut,
-                        "the link left out a redacted value here: type it in.");
+                        KafkaEngineText.PredicateRedactedValueLeftOut);
 
                 case TokenKind.Word when token.IsWord("null"):
                     position++;
@@ -778,7 +778,7 @@ internal static class PredicateParser
                     return new BoolLiteral(false, token.Start, token.Length);
 
                 default:
-                    throw Unexpected("a value", after);
+                    throw Unexpected(KafkaEngineText.PredicateExpectedValue, after);
             }
         }
 
