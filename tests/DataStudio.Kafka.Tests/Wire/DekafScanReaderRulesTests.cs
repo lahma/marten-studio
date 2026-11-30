@@ -200,16 +200,16 @@ public class DekafScanReaderRulesTests
         holds.Released(_ => 100).Should().BeEmpty();
     }
 
-    // ---- B1: a LogAppendTime record has no timestamp
+    // ---- B1: a LogAppendTime record has the broker's timestamp (Dekaf 1.30.0, thomhurst/Dekaf#4220)
 
     [Theory]
     [InlineData(DekafTimestampType.CreateTime, 1000L, "CreateTime", 1000L)]
-    [InlineData(DekafTimestampType.LogAppendTime, 1000L, "NotAvailable", -1L)]
+    [InlineData(DekafTimestampType.LogAppendTime, 1000L, "LogAppendTime", 1000L)]
     [InlineData(DekafTimestampType.NotAvailable, -1L, "NotAvailable", -1L)]
-    public void A_timestamp_is_reported_as_it_is_only_when_it_is_the_producers(DekafTimestampType type, long milliseconds, string expectedType, long expectedMilliseconds)
+    public void A_timestamp_is_reported_with_the_kind_Dekaf_gives_it_and_a_record_with_none_has_none(DekafTimestampType type, long milliseconds, string expectedType, long expectedMilliseconds)
     {
-        // Dekaf returns the producer's CreateTime and labels it LogAppendTime (thomhurst/Dekaf#4209): reporting it would put the record in a window it is not in. When the floor moves to a
-        // Dekaf that reads the broker's time, the LogAppendTime row of this test changes with DekafScanReader.Timestamp.
+        // Dekaf 1.25 to 1.29 returned the producer's CreateTime under the broker's label (thomhurst/Dekaf#4209), which the driver reported as no timestamp; 1.30.0 (#4220) reads the batch's maximum
+        // timestamp, the broker's, so the record is reported as it is and the engine judges it against the window.
         (WireTimestampType reported, long ms) = DekafScanReader.Timestamp(type, milliseconds);
 
         reported.Should().Be(Enum.Parse<WireTimestampType>(expectedType));

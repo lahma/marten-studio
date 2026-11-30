@@ -259,7 +259,7 @@ public class ExternalLinkTemplateTests
     [InlineData("https://x.example.com/{traceId}?from={from}")]
     public void A_template_that_names_the_time_is_not_offered_for_a_record_with_no_timestamp(string template)
     {
-        // 310-D2: a record with no timestamp (a LogAppendTime record read through Dekaf) has no window to link to, so the link is left out, not drawn with a hole or with 1970.
+        // 310-D2: a record with no timestamp (a record of an old format) has no window to link to, so the link is left out, not drawn with a hole or with 1970.
         ExternalLinkTemplate.Fill(Link("Window", template), new KafkaExternalLinkValues("t-1", "c-1", null)).Should().BeNull();
         ExternalLinkTemplate.Fill(Link("Window", template), new KafkaExternalLinkValues("t-1", "c-1", Sent)).Should().NotBeNull("the same record with a timestamp has its link");
     }

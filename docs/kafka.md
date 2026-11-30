@@ -49,7 +49,7 @@ Search, a record, Related records, the Live tail and Settings.
 The Kafka module reads Kafka through a driver package, and 3.0 has one: **`DataStudio.Kafka.Confluent`**, over Confluent.Kafka. Add it beside `DataStudio.Kafka` (`dotnet add package
 DataStudio.Kafka.Confluent --prerelease` <!-- preview: remove at 3.0.0 -->); `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()` are its calls, extension methods in namespace `DataStudio.Kafka` (a file that calls them needs `using DataStudio.Kafka;`), and a host chooses one driver. A host that reads its
 clusters another way (`UseWolverineKafka()`) calls `kafka.UseConfluent()` once; `kafka.UseConfluent(o => o.GroupIdPrefix = "my-studio-")` is also where the scan consumers' group id prefix is set. With a cluster and
-no driver the host fails to start (the Kafka module's startup guard makes this check, and connects nothing), saying "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent)."
+no driver the host fails to start (the Kafka module's startup guard makes this check, and connects nothing), saying "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf)."
 
 `AddCluster` copies your `ClientConfig` (a `ConsumerConfig` or an `AdminClientConfig` will do) when the options are
 first resolved; the Kafka module never writes to your instance. A topic you do not declare is still listed and searchable,
@@ -320,11 +320,13 @@ k.UseWolverineKafka(w => w.Cluster((tenant, c) => c.Profile(KafkaProfile.Product
 
 The cluster selector and the Settings page show each cluster's profile and the limits it comes to.
 
-## The Dekaf driver (not published yet)
+## The Dekaf driver
 
-The repository also builds and tests **`DataStudio.Kafka.Dekaf`**, a second driver over [Dekaf](https://github.com/thomhurst/Dekaf), the client Wolverine 7 itself uses. **It is not packed or published**, and this section says why. Every Dekaf client starts a KIP-714
-client-telemetry manager, and Dekaf 1.25 has no switch to turn it off ([thomhurst/Dekaf#4210](https://github.com/thomhurst/Dekaf/issues/4210)); the Kafka module promises that its clients push no metrics, so the driver ships once a Dekaf release has the switch and the driver uses it. Until then `UseWolverineKafka()`
-chooses no driver, and a Wolverine host that wants Dekaf adds the project and chooses it itself:
+**`DataStudio.Kafka.Dekaf`** is a second driver, over [Dekaf](https://github.com/thomhurst/Dekaf), the client Wolverine 7 itself uses. Add it beside `DataStudio.Kafka` instead of the Confluent driver (`dotnet add package DataStudio.Kafka.Dekaf --prerelease` <!-- preview: remove at 3.0.0 -->); `UseDekaf()` is its call, an extension method in namespace `DataStudio.Kafka`, and a host chooses one driver.
+
+**Which driver.** Choose Dekaf for a Wolverine 7 host (its own client is Dekaf, so the studio reads with the code and the Dekaf version the application already runs), for a managed image or container where native code is a cost (Dekaf is managed code, with no `librdkafka`), or when you want the studio's reads to never be able to take the process down with a native fault. Choose Confluent when you need what only it reads: a certificate, GSSAPI, OAuth or MSK IAM connection, or the host's own `ClientConfig` (the Dekaf driver reads the neutral connection below and nothing else), or a broker older than Kafka 3.8. The Kafka module's own rules (a read never writes, no topic created, no offset committed, no group joined, no metrics pushed) hold on both.
+
+**Client telemetry is off.** Dekaf starts a KIP-714 client-telemetry manager in every client unless told not to, and the Kafka module promises that its clients push no metrics. Dekaf 1.30.0 is the first release that can say so (`WithMetricsPush(false)`, [thomhurst/Dekaf#4221](https://github.com/thomhurst/Dekaf/pull/4221)), so it is the floor, and every client this driver builds (the admin client and the scan consumers) says it. The pool the driver reads metadata with is a connection pool and a metadata manager, which start none. A Wolverine 7 host is raised from the Dekaf 1.25.0 that `WolverineFx.Kafka` 7.0.0-rc.1 pins to 1.30.0 by adding the driver, a minor release of the same major. `UseWolverineKafka()` chooses no driver, and a Wolverine host that wants Dekaf chooses it itself:
 
 ```csharp
 builder.Services.AddDataStudio().AddKafka(k => k
@@ -342,8 +344,8 @@ builder.Services.AddDataStudio().AddKafka(k => k
 
 `KafkaConnection` is the client-neutral cluster (`AddCluster(key, KafkaConnection)` is in `DataStudio.Kafka.Core` and chooses no driver): servers, client id, TLS, and PLAIN or SCRAM. **Both drivers read it**, and the Dekaf driver reads nothing else
 (certificates, GSSAPI, OAuth and MSK IAM wait for an authentication hook of their own). The driver reads Kafka 3.8 and later: a topic is described with `DescribeTopicPartitions`, which arrived in 3.8. It was measured on 3.9.2 and 4.4.0 and is tested on 4.4.0 (3.8 itself was not measured); Dekaf's own documented floor, for its group consumers, is Kafka 4.0, which is Dekaf's and not this driver's. A broker older than 3.8 is told "the Dekaf driver needs Kafka 3.8 or later".
-Two things differ from the Confluent driver, both measured. A topic with `message.timestamp.type=LogAppendTime` reads with **no timestamps** (Dekaf 1.25 gives the producer's time under the broker's label, [#4209](https://github.com/thomhurst/Dekaf/issues/4209)), so a time window counts its records as unreadable instead of
-placing them wrongly, and says so. And a consumer has **no group id at all**: a principal with no ACL on any group reads, with none of the refusal the Confluent consumer reports once. Dekaf is managed code, so none of librdkafka's native faults applies (the group-offsets read needs no dependent client).
+Two things differ from the Confluent driver. A consumer has **no group id at all**: a principal with no ACL on any group reads, with none of the refusal the Confluent consumer reports once. And Dekaf is managed code, so none of librdkafka's native faults applies (the group-offsets read needs no dependent client). A topic with `message.timestamp.type=LogAppendTime` reads with the broker's timestamp on both drivers (Dekaf 1.30.0 gives it, [#4220](https://github.com/thomhurst/Dekaf/pull/4220); 1.25 to 1.29 gave the producer's time under the broker's label, which the driver then reported as no timestamp).
+A group's **type** (`Consumer` or `Classic`) is inferred by this driver from what each of Dekaf's two describe calls fills (the group epoch), because Dekaf 1.30.0's `GroupDescription` still has no `GroupType` (only a group listing has one, and the driver lists no groups).
 
 **Connections.** A cluster costs one admin client with its own connections and one fresh-metadata pool (each to the brokers it talks to), both created by the first read and disposed when the cluster has been idle for five minutes and with the host,
 plus one consumer for each scan that is running (at most two at a time in a process). There is no client per page view. Every client closes a connection of its own that has been idle for three minutes, below the four minutes some managed services cut at, and reconnects after a failure with a backoff that
@@ -352,7 +354,7 @@ starts at 500 ms and doubles to 10 s, never longer than the request timeout of a
 **Logging, for a host.** Data Studio's own Dekaf clients write every line as event 9682 at Debug, under the Kafka engine's category, and never at Error; a routine broker roll or an idle disconnect reaches your logs as at most the engine's own one Warning ("could not reach Kafka cluster", event 9654, once in ten minutes), not
 from a client. The Dekaf clients your own Wolverine application runs are yours, and log under `Dekaf.*` as you configure them.
 
-**The Dekaf you run.** `UseDekaf()` runs on the Dekaf your application has loaded (a Wolverine 7 host's own), and refuses with a sentence a Dekaf below 1.25.0 or of a major version other than 1: "Data Studio 3.0.0 reads Kafka with Dekaf 1.25.0 up to, but not including, 2.0.0, and this application uses Dekaf 1.24.0. Use a Dekaf 1.25.0 or later of major version 1 for this Data Studio."
+**The Dekaf you run.** `UseDekaf()` runs on the Dekaf your application has loaded (a Wolverine 7 host's own), and refuses with a sentence a Dekaf below 1.30.0 or of a major version other than 1: "Data Studio 3.0.0 reads Kafka with Dekaf 1.30.0 up to, but not including, 2.0.0, and this application uses Dekaf 1.25.0. Use a Dekaf 1.30.0 or later of major version 1 for this Data Studio."
 
 ## Wolverine
 

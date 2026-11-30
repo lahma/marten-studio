@@ -56,8 +56,9 @@ internal sealed record DekafEndpoint(IReadOnlyList<string> BootstrapServers, str
 }
 
 /// <summary>
-/// What the Dekaf admin client is built from (D37, SPIKE-310 Q1): the endpoint, the engine's own request timeout, and <b>no topic auto-creation</b>, which <c>AdminClientBuilder</c>
-/// cannot say and the constructor's <see cref="MetadataOptions" /> can: Dekaf's metadata layer creates a topic on a single-topic metadata request by default.
+/// What the Dekaf admin client is built from (D37, SPIKE-310 Q1): the endpoint, the engine's own request timeout, <b>no topic auto-creation</b>, which <c>AdminClientBuilder</c>
+/// cannot say and the constructor's <see cref="MetadataOptions" /> can (Dekaf's metadata layer creates a topic on a single-topic metadata request by default), and <b>no client telemetry</b>
+/// (<see cref="MetricsPush" />). The fresh-metadata pool (<see cref="DekafFreshMetadata" />) is a connection pool and a metadata manager, which start no telemetry: only a Dekaf client does.
 /// </summary>
 /// <param name="Endpoint">The connection.</param>
 /// <param name="RequestTimeoutMs">The engine's request timeout, which Dekaf's own does not honour on a connection that never opens: every call runs under a deadline of its own as well.</param>
@@ -65,6 +66,9 @@ internal sealed record DekafEndpoint(IReadOnlyList<string> BootstrapServers, str
 /// <param name="TrustedRoots">The roots a TLS connection trusts in addition to the system's: <see langword="null" /> except in the live suite (<see cref="DekafTrust" />).</param>
 internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTimeoutMs, bool AllowAutoTopicCreation, X509Certificate2Collection? TrustedRoots = null)
 {
+    /// <summary>Never push client metrics (KIP-714, D37): <c>AdminClientOptions.EnableMetricsPush</c> is false, so the client sends no <c>GetTelemetrySubscriptions</c> and no <c>PushTelemetry</c> request.</summary>
+    public static bool MetricsPush => false;
+
     /// <summary>How long a connection of this client may sit unused before it is closed here, below what a managed service closes at (<see cref="DekafConnectionSettings.IdleClose" />).</summary>
     public static TimeSpan ConnectionsMaxIdle => DekafConnectionSettings.IdleClose;
 
@@ -88,6 +92,7 @@ internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTim
         SaslUsername = Endpoint.Sasl == KafkaSaslMechanism.None ? null : Endpoint.Username,
         SaslPassword = Endpoint.Sasl == KafkaSaslMechanism.None ? null : Endpoint.Password,
         RequestTimeoutMs = RequestTimeoutMs,
+        EnableMetricsPush = MetricsPush,
     };
 
     /// <summary>The metadata layer's options: the one place auto-creation is turned off for an admin client.</summary>
@@ -100,7 +105,8 @@ internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTim
 /// <summary>
 /// What a scan consumer is built from (D37, SPIKE-310 Q2): <b>no group id at all</b> (nothing to commit, no coordinator asked), explicit offsets only (the reader never calls an assign
 /// without them), <see cref="AutoOffsetReset" /> of <c>None</c> so that an offset deleted during a scan is reported and never skipped, no topic auto-creation, an explicit isolation
-/// level, partition end, the engine's fetch and queue sizes always (Dekaf's defaults prefetch 143 MiB), the engine's logger, and no interceptor and no builder delegate of the host's.
+/// level, partition end, the engine's fetch and queue sizes always (Dekaf's defaults prefetch 143 MiB), <b>no client telemetry</b> (<see cref="MetricsPush" />), the engine's logger, and no interceptor and no builder
+/// delegate of the host's.
 /// </summary>
 /// <param name="Endpoint">The connection.</param>
 /// <param name="Isolation">The isolation level.</param>
@@ -129,6 +135,9 @@ internal sealed record DekafConsumerSettings(
     /// <summary>Never create a topic.</summary>
     public static bool AllowAutoCreateTopics => false;
 
+    /// <summary>Never push client metrics (KIP-714, D37): Dekaf 1.30.0's <c>WithMetricsPush(false)</c>, which sends no <c>GetTelemetrySubscriptions</c> and no <c>PushTelemetry</c> request.</summary>
+    public static bool MetricsPush => false;
+
     /// <summary>The engine must know a partition ran out.</summary>
     public static bool PartitionEof => true;
 
@@ -153,6 +162,7 @@ internal sealed record DekafConsumerSettings(
             .WithClientId(Endpoint.ClientId)
             .WithAutoOffsetReset(AutoOffsetReset)
             .WithAllowAutoCreateTopics(AllowAutoCreateTopics)
+            .WithMetricsPush(MetricsPush)
             .WithIsolationLevel(DekafIsolation)
             .WithPartitionEof(PartitionEof)
             .WithFetchMaxBytes(FetchMaxBytes)

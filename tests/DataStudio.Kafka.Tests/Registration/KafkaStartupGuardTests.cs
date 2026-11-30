@@ -22,7 +22,7 @@ public class KafkaStartupGuardTests
         return provider.GetServices<IHostedService>().OfType<KafkaStartupGuard>().Single().StartAsync(Ct);
     }
 
-    private const string NoDriver = "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent).";
+    private const string NoDriver = "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf).";
 
     [Fact]
     public async Task A_cluster_source_and_no_driver_refuses_to_start_with_the_sentence()

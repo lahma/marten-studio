@@ -33,9 +33,9 @@ namespace DataStudio.Kafka.Dekaf.Wire;
 /// held until the partition's position (the reader's own, from the records and from <c>TryGetNextOffset</c>, which counts trailing control records, or Dekaf's, whichever is further) reaches it.
 /// </para>
 /// <para>
-/// <b>B1, <c>LogAppendTime</c>.</b> Dekaf reports a <c>LogAppendTime</c> record's producer <c>CreateTime</c> under the broker's label (thomhurst/Dekaf#4209), which would put it in the wrong
-/// window, so such a record is reported with no timestamp (<see cref="WireTimestampType.NotAvailable" />) and the engine counts it undecidable (D38). The day the floor moves to a fixed Dekaf, this
-/// changes with <c>DekafLogAppendTimeTests</c>.
+/// <b>B1, <c>LogAppendTime</c>.</b> Since Dekaf 1.30.0 (thomhurst/Dekaf#4220) a <c>LogAppendTime</c> record carries the broker's time (the batch's maximum timestamp, which is every
+/// record's under KIP-32), so it is reported as <see cref="WireTimestampType.LogAppendTime" /> with those milliseconds and is judged against the window like any other (D38). Under 1.25 to 1.29 it carried
+/// the producer's <c>CreateTime</c> under the broker's label (thomhurst/Dekaf#4209) and was reported with none; the floor is 1.30.0, so that case no longer exists here.
 /// </para>
 /// </remarks>
 internal sealed class DekafScanReader : IWireScanReader
@@ -400,14 +400,15 @@ internal sealed class DekafScanReader : IWireScanReader
     }
 
     /// <summary>
-    /// B1: what a record's timestamp is reported as. A <c>LogAppendTime</c> record has none (Dekaf reports the producer's <c>CreateTime</c> under the broker's label, thomhurst/Dekaf#4209), so the engine
-    /// counts it undecidable and a negative stays true (D38); a <c>CreateTime</c> record keeps its own, and an unavailable one stays unavailable.
+    /// B1: what a record's timestamp is reported as. A <c>CreateTime</c> record keeps the producer's and a <c>LogAppendTime</c> record the broker's (Dekaf 1.30.0 reads it from the batch,
+    /// thomhurst/Dekaf#4220); a record with no timestamp (a pre-0.10 one, or a type this Dekaf does not know) stays unavailable and the engine counts it undecidable (D38).
     /// </summary>
     /// <param name="type">What Dekaf says the timestamp is.</param>
     /// <param name="milliseconds">Dekaf's timestamp in Unix milliseconds.</param>
     internal static (WireTimestampType Type, long Milliseconds) Timestamp(DekafTimestampType type, long milliseconds) => type switch
     {
         DekafTimestampType.CreateTime => (WireTimestampType.CreateTime, milliseconds),
+        DekafTimestampType.LogAppendTime => (WireTimestampType.LogAppendTime, milliseconds),
         _ => (WireTimestampType.NotAvailable, -1),
     };
 

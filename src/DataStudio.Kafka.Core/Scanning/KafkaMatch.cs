@@ -70,7 +70,7 @@ internal sealed class KafkaMatch
     /// <summary>Whether the timestamp is the producer's or the broker's, or <see cref="WireTimestampType.NotAvailable" />: a record with none has <see cref="Timestamp" /> at the epoch, which is not a time.</summary>
     public required WireTimestampType TimestampType { get; init; }
 
-    /// <summary>Whether the record has a timestamp at all: a <c>LogAppendTime</c> record read through the Dekaf driver has none (thomhurst/Dekaf#4209), nor has a record of an old format.</summary>
+    /// <summary>Whether the record has a timestamp at all: a record of an old format (before Kafka 0.10) has none; a <c>LogAppendTime</c> record has the broker's, through either driver.</summary>
     public bool HasTimestamp => TimestampType != WireTimestampType.NotAvailable;
 
     /// <summary>The leader epoch, when known.</summary>

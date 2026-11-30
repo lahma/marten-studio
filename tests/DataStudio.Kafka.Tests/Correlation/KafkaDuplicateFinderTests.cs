@@ -29,7 +29,7 @@ public class KafkaDuplicateFinderTests
     [Fact]
     public void Copies_with_no_timestamp_are_still_copies_and_the_group_has_no_time()
     {
-        // 310-D2: a record with no timestamp (LogAppendTime read through Dekaf) is a copy like any other, ordered by partition and offset, and the group has no first or last time to show.
+        // 310-D2: a record with no timestamp (a record of an old format) is a copy like any other, ordered by partition and offset, and the group has no first or last time to show.
         KafkaTopicBuilder builder = CorrelationRig.Declare();
         KafkaMatch[] matches = [Untimed(builder, 9, "m-1", partition: 1), Untimed(builder, 4, "m-1"), Untimed(builder, 7, "m-1")];
 

@@ -167,7 +167,7 @@ public class KafkaTailPageTests
         Task start = ClickAsync(page, "Start");
         WaitUntilLive(page);
 
-        // A tail judges a record that has no timestamp (a scan counts it undecidable), as the Dekaf driver reports every LogAppendTime record.
+        // A tail judges a record that has no timestamp (a scan counts it undecidable), as a record of an old format (before Kafka 0.10) is reported.
         rig.Cluster.Produce("orders", 0, System.Text.Encoding.UTF8.GetBytes("n1"), System.Text.Encoding.UTF8.GetBytes("x"), null, -1);
         rig.Produce("orders", 0, 10, "n2", "x");
         page.WaitForAssertion(() => Rows(page).Should().Equal("0 / 2", "0 / 1"), Wait);

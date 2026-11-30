@@ -5,7 +5,7 @@ using DataStudio.Marten.Tests.Conventions;
 namespace DataStudio.Kafka.Tests.Conventions;
 
 /// <summary>
-/// What the Kafka module ships (design D-CORR 10.1 and 10.2): the four Kafka projects carry their package metadata and the exact pins,
+/// What the Kafka module ships (design D-CORR 10.1 and 10.2): the five Kafka projects carry their package metadata and the exact pins,
 /// are packable, take the family's one version like every other project (no project sets a version or a label of its own), and the build
 /// packs and pushes them after the family's four. Read as text, so a package cannot drift unseen.
 /// </summary>
@@ -18,11 +18,10 @@ public class PackReadinessTests
     {
         { "DataStudio.Kafka.Core", "kafka;blazor;studio;admin", "" },
         { "DataStudio.Kafka.Confluent", "kafka;blazor;studio;admin;confluent", "DataStudioKafkaConfluentPinsCoreExactly" },
+        { "DataStudio.Kafka.Dekaf", "kafka;blazor;studio;admin;dekaf", "DataStudioKafkaDekafPinsCoreExactly" },
         { "DataStudio.Kafka", "kafka;blazor;studio;admin", "DataStudioKafkaPinsFamilyExactly" },
         { "DataStudio.Kafka.Wolverine", "kafka;blazor;studio;admin;wolverine", "DataStudioKafkaWolverinePinsCoreExactly" },
     };
-
-    private static readonly string[] Names = ["DataStudio.Kafka.Core", "DataStudio.Kafka.Confluent", "DataStudio.Kafka", "DataStudio.Kafka.Wolverine"];
 
     private static XElement Load(string project) =>
         XDocument.Load(RepositoryRoot.Combine("src", project, project + ".csproj")).Root!;
@@ -43,8 +42,19 @@ public class PackReadinessTests
         Property(root, "PackageReadmeFile").Should().Be("README.md");
         Property(root, "IsPackable").Should().Be("true", "the Kafka module ships with the family");
         Property(root, "EnablePackageValidation").Should().Be("true");
-        root.Descendants().Where(static x => x.Name.LocalName == "PackageValidationBaselineVersion")
-            .Should().BeEmpty("the baseline is Directory.Build.props' alone, the same for every package that has had a release");
+
+        // A new id has no release to compare with, so its project empties the baseline (Directory.Build.props' is the last release's); every package that has had a release inherits it.
+        // DataStudio.Kafka.Dekaf is new in 3.0.0-preview.2 and is the one exception, until the release that follows it.
+        string[] baseline = [.. root.Descendants().Where(static x => x.Name.LocalName == "PackageValidationBaselineVersion").Select(static x => x.Value)];
+
+        if (project == "DataStudio.Kafka.Dekaf")
+        {
+            baseline.Should().Equal([string.Empty], "DataStudio.Kafka.Dekaf is new in 3.0.0-preview.2 and has no release to compare with: its project empties the baseline until the release after it");
+        }
+        else
+        {
+            baseline.Should().BeEmpty("the baseline is Directory.Build.props' alone, the same for every package that has had a release");
+        }
 
         root.Descendants().Where(static x => x.Name.LocalName == "None"
                 && ((string?) x.Attribute("Include"))?.Replace('\\', '/') == "../DataStudio.Kafka/README.md")
@@ -74,6 +84,10 @@ public class PackReadinessTests
         confluent.Should().Contain("Condition=\"'%(Filename)' == 'DataStudio.Kafka.Core'\"");
         confluent.Should().Contain("<ProjectVersion>[%(ProjectVersion)]</ProjectVersion>");
 
+        var dekaf = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Kafka.Dekaf", "DataStudio.Kafka.Dekaf.csproj"));
+        dekaf.Should().Contain("Condition=\"'%(Filename)' == 'DataStudio.Kafka.Core'\"");
+        dekaf.Should().Contain("<ProjectVersion>[%(ProjectVersion)]</ProjectVersion>");
+
         var wolverine = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Kafka.Wolverine", "DataStudio.Kafka.Wolverine.csproj"));
         wolverine.Should().Contain("Condition=\"'%(Filename)' == 'DataStudio.Kafka.Core'\"");
         wolverine.Should().Contain("<ProjectVersion>[%(ProjectVersion)]</ProjectVersion>");
@@ -89,20 +103,21 @@ public class PackReadinessTests
     }
 
     [Fact]
-    public void The_build_packs_and_publishes_the_four_Kafka_projects_after_Marten()
+    public void The_build_packs_and_publishes_the_five_Kafka_projects_after_Marten()
     {
         string publish = File.ReadAllText(RepositoryRoot.Combine("build", "Build.Publish.cs"));
 
         publish.Should().Contain("const string KafkaCorePackageId = \"DataStudio.Kafka.Core\";")
             .And.Contain("const string KafkaConfluentPackageId = \"DataStudio.Kafka.Confluent\";")
+            .And.Contain("const string KafkaDekafPackageId = \"DataStudio.Kafka.Dekaf\";")
             .And.Contain("const string KafkaPackageId = \"DataStudio.Kafka\";")
             .And.Contain("const string KafkaWolverinePackageId = \"DataStudio.Kafka.Wolverine\";");
 
-        // Pack's loop runs the eight projects in dependency order, the four Kafka ones after the family's.
-        publish.Should().MatchRegex(@"MartenProject,\s*KafkaCoreProject, KafkaConfluentProject, KafkaProject, KafkaWolverineProject");
+        // Pack's loop runs the nine projects in dependency order, the five Kafka ones after the family's.
+        publish.Should().MatchRegex(@"MartenProject,\s*KafkaCoreProject, KafkaConfluentProject, KafkaDekafProject, KafkaProject, KafkaWolverineProject");
     }
 
-    /// <summary>All eight packages have one version, the CHANGELOG's: no project sets a version, a package version or a label of its own.</summary>
+    /// <summary>All nine packages have one version, the CHANGELOG's: no project sets a version, a package version or a label of its own.</summary>
     [Fact]
     public void No_project_sets_its_own_version_and_no_label_exists()
     {
@@ -114,7 +129,7 @@ public class PackReadinessTests
             string name = Path.GetFileNameWithoutExtension(file);
             string text = File.ReadAllText(file);
 
-            text.Should().NotContain("PrereleaseLabel", $"{name}: the eight packages have one version, with no label of their own");
+            text.Should().NotContain("PrereleaseLabel", $"{name}: the nine packages have one version, with no label of their own");
             text.Should().NotContain("<PackageVersion>", $"{name}: the CHANGELOG is the one version authority for every project");
             text.Should().NotContain("<InformationalVersion>", $"{name}: the SDK derives it from the CHANGELOG's version");
         }
@@ -123,7 +138,7 @@ public class PackReadinessTests
 
         foreach (string file in Directory.EnumerateFiles(RepositoryRoot.Combine("build"), "*.cs"))
         {
-            File.ReadAllText(file).Should().NotContain("PrereleaseLabel", $"{file}: the build packs all eight packages at the CHANGELOG's version");
+            File.ReadAllText(file).Should().NotContain("PrereleaseLabel", $"{file}: the build packs all nine packages at the CHANGELOG's version");
         }
     }
 }

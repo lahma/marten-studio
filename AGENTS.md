@@ -23,9 +23,9 @@ endpoint pipeline:
 - **The engines** have no UI: `DataStudio.Postgres.Diagnostics` (no ASP.NET Core) holds the health sweep and its checks, the
   facts they read, `IPostgresDiagnostics` and the health-check export, and a host with no UI to mount (a worker, a job host,
   a shared library) takes it alone and calls `AddPostgresDiagnostics()`; `DataStudio.Kafka.Core` is the Kafka engine and holds no Kafka client,
-  `DataStudio.Kafka.Confluent` is its Confluent.Kafka driver, `DataStudio.Kafka.Dekaf` its Dekaf driver (built and tested, not yet published: D37), and `DataStudio.Kafka.Wolverine` lists a Wolverine application's clusters and topics.
+  `DataStudio.Kafka.Confluent` is its Confluent.Kafka driver, `DataStudio.Kafka.Dekaf` its Dekaf driver, and `DataStudio.Kafka.Wolverine` lists a Wolverine application's clusters and topics.
 
-That is eight packages at one version, each pinned exactly to the ones below it. Data Studio is not a standalone
+That is nine packages at one version, each pinned exactly to the ones below it. Data Studio is not a standalone
 application, a fleet monitor or a connection-string tool. Everything the Marten module knows, it knows because the host
 configured Marten that way: aliases, duplicated fields, soft delete, tenancy, projections and metadata columns all come from
 `StoreOptions`. That is the whole reason a Marten UI is better than pgAdmin, and it is why the data layer is keyed on
@@ -231,8 +231,8 @@ arrives through `Weasel.Postgresql`. The engine (`DataStudio.Postgres.Diagnostic
 `Microsoft.Extensions.*` abstractions (floor `10.0.0`), with no framework reference at all. The Kafka module takes the shell and
 `DataStudio.Kafka.Core`, each at exactly its own version, plus the framework reference; the Kafka engine takes three `Microsoft.Extensions.*` abstractions
 and no Kafka client; the Confluent driver `DataStudio.Kafka.Confluent` takes `DataStudio.Kafka.Core` at exactly its own version and `Confluent.Kafka` (floor
-`2.14.0`); the Dekaf driver `DataStudio.Kafka.Dekaf` (not packed: D37) `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three codec packages (floor
-`1.25.0`, Wolverine 7's own pin); and `DataStudio.Kafka.Wolverine` `DataStudio.Kafka.Core` at exactly its own
+`2.14.0`); the Dekaf driver `DataStudio.Kafka.Dekaf` `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three codec packages (floor
+`1.30.0`, the first Dekaf that can turn client telemetry off: D37) and the three `Microsoft.Extensions.*` abstractions at `10.0.15`, which that Dekaf asks for (its own rows, so the engine's, the Confluent driver's and the adapter's stay at `10.0.14`); and `DataStudio.Kafka.Wolverine` `DataStudio.Kafka.Core` at exactly its own
 version and `WolverineFx.Kafka` (floor `7.0.0-rc.1`). No `Marten.AspNetCore`. The floors follow the latest releases (*Package budget changes*,
 2026-11-03 and 2026-11-28), tested and packed as [build/AGENTS.md](build/AGENTS.md) says. Full text: [build-and-release.md](docs/maintainers/build-and-release.md#d3).
 
@@ -325,7 +325,7 @@ projects that set `DataStudioPostgresPinsNpgsql`, and the shell they reference, 
 
 ```powershell
 .\build.ps1 Test                           # restore, compile, run all eight test projects
-.\build.ps1 Pack                           # the eight NuGet packages into artifacts/packages
+.\build.ps1 Pack                           # the nine NuGet packages into artifacts/packages
 dotnet test tests\DataStudio.Marten.Tests   # one fast suite alone
 ```
 
