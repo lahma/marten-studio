@@ -302,7 +302,7 @@ day. Dekaf 1.30.0 (2026-11-29) fixes both:
 - [x] The contract, read-never-writes and override suites per driver, with Dekaf on Kafka 4.4 only.
 - [x] D36 rewritten as an engine with drivers, D37 per driver, D41's $C$ per driver and K2 superseded, with the layout,
       the budget and `docs/kafka.md`.
-- [ ] The review's follow-ups (REVIEW-310-D2, N1 to N10; packet 310-D3): an outage after the first read is `Unavailable`, concurrent
+- [x] The review's follow-ups (REVIEW-310-D2, N1 to N10; packet 310-D3): an outage after the first read is `Unavailable`, concurrent
       fresh reads share one request, the read-only allow-list covers constructors and setters, replaced clients go by age.
 - [ ] Ship it (#109 1, 2): the floor of decision 7, `WithMetricsPush(false)` on every client the driver builds, real `LogAppendTime`
       timestamps, `IsPackable`, nine packages, and a guard that refuses a loaded Dekaf below the floor or of another major with a
