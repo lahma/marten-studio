@@ -2,7 +2,7 @@
 title: Data Studio 3 for Marten 10 and Wolverine 7, and Dekaf as a second Kafka client
 status: in-progress
 created: 2026-11-28
-summary: Wolverine 7 moves its Kafka transport to Dekaf and needs JasperFx 3, so Marten 10 and Npgsql 11 come with it, and Data Studio 2.0.1 breaks on all three (#103). A 2.0.2 fixes the Npgsql 11 break that already hits 2.0.1 hosts and makes the other breaks loud. 3.0 moves to Marten 10 and Wolverine 7 and splits the Kafka engine from its client. 3.1 adds a Dekaf driver beside the Confluent one, and a Wolverine 7 host uses it.
+summary: Wolverine 7 moves its Kafka transport to Dekaf and needs JasperFx 3, so Marten 10 and Npgsql 11 come with it, and Data Studio 2.0.1 breaks on all three (#103). A 2.0.2 fixes the Npgsql 11 break that already hits 2.0.1 hosts and makes the other breaks loud. 3.0 moves to Marten 10 and Wolverine 7, splits the Kafka engine from its client, and adds a Dekaf driver beside the Confluent one for Wolverine 7 hosts (#109).
 ---
 
 # Data Studio 3 for Marten 10 and Wolverine 7, and Dekaf as a second Kafka client
@@ -162,7 +162,7 @@ runtime control).
    show parked identities and paused shards. Replaying or discarding one is a capability-gated, audited write
    (hard rule 5), and a health check gets a code of its own in `docs/health/codes.md`. Our progression reads must
    also handle the new row at 0.
-2. **The Dekaf driver** (3.1, above).
+2. **The Dekaf driver** (3.0, step 3).
 3. **Schema Registry decoding.** Wolverine 7 ships `SchemaRegistryAvroSerializer` and `SchemaRegistryJsonSerializer`,
    and their records arrive as a magic byte and a schema id, which our decoders show as undecodable. This is an
    `IKafkaRecordDecoder` behind its own package and budget entry, which the spec listed for 1.x. Discovery can name the
@@ -177,19 +177,15 @@ runtime control).
 
 ```mermaid
 flowchart LR
-  A["2.0.2 on main<br/>Npgsql 11 fixed,<br/>next majors refused clearly"] --> B["3.0<br/>Marten 10, Wolverine 7,<br/>engine split, Confluent driver"]
-  B --> C["3.1<br/>Dekaf driver,<br/>UseWolverineKafka uses it"]
+  A["2.0.2 on main<br/>Npgsql 11 fixed,<br/>next majors refused clearly"] --> B["3.0<br/>Marten 10, Wolverine 7,<br/>engine split, Confluent and Dekaf drivers"]
   A --> D["release/2.x<br/>Marten 9, Wolverine 6:<br/>fixes only"]
 ```
 
 - **2.0.2** helps every 2.x host now.
 - **3.0 is forced** by the binary breaks, and should be ready when Wolverine 7 and Marten 10 go stable. It also does the
-  engine split, so the public API breaks once, in a major. A Wolverine 7 host runs on the Confluent driver in 3.0.
-- **3.1 is additive**: a new package and a new call.
-
-If Wolverine 7 reaches GA before the split is ready, ship 3.0 without it: Wolverine 7 is then supported through the
-Confluent engine, using the same neutral connection inside. 3.1 then moves `AddCluster(ClientConfig)` into the
-Confluent package, which is a break in a minor (decision 3).
+  engine split (done in 3.0.0-preview.1), so the public API breaks once, in a major.
+- **The Dekaf driver** joined 3.0 on 2026-11-30 (#109): a new package and a new call, so a Wolverine 7 host runs on the
+  client it already loads. The Confluent driver stays for every other host.
 
 Routing follows D21. Each design-bearing packet goes to `studio-implementer` with its decisions written in, and
 `studio-reviewer` reviews every packet that touches `src/`. Each worktree runs `git rebase origin/main` before it
@@ -278,16 +274,18 @@ Release:
       reads `KafkaProducerOptions.Partitioner` and `RestoreV6Defaults` (both arrived after rc.1, GH-6000); until then every
       Wolverine 7 topic claims Dekaf's murmur2.
 
-### Step 3: 3.1, the Dekaf driver
+### Step 3: the Dekaf driver, shipped in 3.0 (#109)
 
-The owner's decisions of 2026-11-28, after the spike (`SPIKE-310.md` in the campaign's reports):
+On 2026-11-30 the owner moved the Dekaf driver into 3.0: #109 lists what a Wolverine 7 host needs from it, and 3.0.0 closes #109 and,
+with step 2, #103. `UseWolverineKafka()` chooses no driver: #109 asks for one explicit `UseDekaf()`.
 
-- **Timestamps of `LogAppendTime` records** (Dekaf reports the producer's `CreateTime`, thomhurst/Dekaf#4209): until Dekaf is fixed, the
-  driver reports such a record's timestamp as not available, so the engine counts it as undecidable and a negative stays true (D38).
-  The floor moves to the fixed Dekaf, and the driver reads the real timestamp, once #4209 ships.
-- **Client telemetry** (no switch for KIP-714, thomhurst/Dekaf#4210): D37's "no metrics push" stands. The driver is built and tested,
-  but not packed or published, and `UseWolverineKafka()` does not default to it, until a Dekaf release has the switch.
-- Both issues were filed upstream on 2026-11-28, after a search found none.
+The owner's decisions of 2026-11-28, after the spike (`SPIKE-310.md` in the campaign's reports), waited on two Dekaf issues filed that
+day. Dekaf 1.30.0 (2026-11-29) fixes both:
+
+- **Timestamps of `LogAppendTime` records** (thomhurst/Dekaf#4209, fixed by #4220): below 1.30 the driver reports such a record's
+  timestamp as not available, so the engine counts it as undecidable and a negative stays true (D38).
+- **Client telemetry** (thomhurst/Dekaf#4210, fixed by #4221's `WithMetricsPush`): D37's "no metrics push" stands, so the driver is
+  packed only on a floor that can turn the push off (decision 7).
 
 - [x] A spike first, with nothing under `src/`. Run Dekaf 1.25 against the contract suite's questions on Kafka 4.4:
   - list offsets by time, at the end and at the maximum timestamp, under both isolation levels;
@@ -299,15 +297,29 @@ The owner's decisions of 2026-11-28, after the spike (`SPIKE-310.md` in the camp
 - [x] `DataStudio.Kafka.Dekaf`: the wire, the reader, the overrides, the codecs and the errors, plus `kafka.UseDekaf()`.
       The floor is Dekaf 1.25.0, Wolverine 7's own pin, so a Wolverine host is never raised. Every metadata read sends an
       all-topics request of its own (Dekaf's admin client answers from a 15-minute cache), and a host's own codecs are kept.
-      With it, a public client-neutral `AddCluster(key, KafkaConnection)` in `DataStudio.Kafka.Core`. Both ship in
-      `3.0.0-preview.2`, not in a 3.1: 3.0.0 is not out yet, and the driver itself is not packed until #4210.
-- [ ] An authentication hook for Dekaf clusters (certificates, GSSAPI, OAuth, MSK IAM) on a narrowed facade of the
-      builder, so D37 still holds and Wolverine's callbacks are never run.
-- [ ] `UseWolverineKafka()` selects the Dekaf driver unless the host chose one (decision 4), once the telemetry switch exists
-      (thomhurst/Dekaf#4210); until then a Wolverine host chooses its driver.
+      With it, a public client-neutral `AddCluster(key, KafkaConnection)` in `DataStudio.Kafka.Core` (PR #110,
+      `3.0.0-preview.2`).
 - [x] The contract, read-never-writes and override suites per driver, with Dekaf on Kafka 4.4 only.
 - [x] D36 rewritten as an engine with drivers, D37 per driver, D41's $C$ per driver and K2 superseded, with the layout,
       the budget and `docs/kafka.md`.
+- [ ] The review's follow-ups (REVIEW-310-D2, N1 to N10; packet 310-D3): an outage after the first read is `Unavailable`, concurrent
+      fresh reads share one request, the read-only allow-list covers constructors and setters, replaced clients go by age.
+- [ ] Ship it (#109 1, 2): the floor of decision 7, `WithMetricsPush(false)` on every client the driver builds, real `LogAppendTime`
+      timestamps, `IsPackable`, nine packages, and a guard that refuses a loaded Dekaf below the floor or of another major with a
+      sentence. "No Kafka driver is configured" names both drivers. `KafkaDekafOptions` has no `GroupIdPrefix`: the driver names no
+      group, so a host grants it none.
+- [ ] Groups under both protocols (#109 5): D50's read model gains a group's type (classic or consumer) and a member's target
+      assignment (extend-only), both drivers fill them, and the group page shows them, so a member standing by without a partition is
+      told from one that is not a member. Live tests on Kafka 4.4: a KIP-848 group, and one group with classic and consumer members.
+- [ ] Recovery and connections (#109 6, 7): `BrokerRestartGroupReadLiveTests` through the Dekaf driver. Per cluster, one admin pool and
+      one fresh-metadata pool, idle connections closed by the client before a managed service closes them, a patient reconnect
+      backoff, everything disposed when idle and with the host.
+- [ ] TLS (#109 10): the live suite over SASL/PLAIN on a TLS listener, the test CA trusted through an internal test seam only, and over
+      plaintext as today.
+- [ ] Logging (#109 8): the studio's own Dekaf clients log as event 9682 at Debug under the engine's client category, never at Error;
+      the host's Wolverine clients log under `Dekaf.*` as the host configures.
+- [ ] Wolverine's builder callbacks (#109 3, decision 8), on a Wolverine release with JasperFx/wolverine#5999.
+- [ ] The partitioner from Wolverine's options (#109 9), on a Wolverine release with JasperFx/wolverine#6000 (step 2's 3.0.0 item).
 
 ## Decisions for the owner
 
@@ -322,6 +334,17 @@ The owner's decisions of 2026-11-28, after the spike (`SPIKE-310.md` in the camp
 5. **When to publish 3.0 previews**: now, on the rc versions your own application already runs, or only after GA.
 6. **One driver per application, or one per cluster.** The recommendation is one per application: simpler, and no
    known host needs two.
+7. **The Dekaf floor of the shipped driver (open, 2026-11-30).** #109 asks for Wolverine 7's own pin, 1.25.0, so a host's Dekaf is
+   never raised; turning telemetry off needs 1.30.0. The recommendation is 1.30.0: D37 holds without an exception, records get their
+   broker timestamps, and a live test proves a Wolverine 7 rc.1 application runs on Dekaf 1.30. The cost: a Wolverine 7 host's Dekaf
+   moves from 1.25 to 1.30, unless Wolverine moves its pin before 7.0 (a request the owner may want to make). The alternative, 1.25.0
+   with the switch applied where the loaded Dekaf has it, leaves telemetry on in a host below 1.30.
+8. **Wolverine's builder callbacks (open, 2026-11-30).** #109 asks to consider running the transport's admin and consumer callbacks
+   on the driver's builders, so a cluster reached with OAuth, custom TLS or MSK IAM is listed. That reverses D37's and D43's "never
+   run". The recommendation is to run them, then the driver's overrides last, and to list the cluster only if the built options pass
+   the read-only check (no group id, no commit, no auto-creation, no metrics push, no interceptor), with a note otherwise. The
+   alternative keeps D37 and D43 whole and gives the host a narrowed authentication hook of the studio's own, at the cost of
+   declaring the authentication twice.
 
 ## Risks
 
@@ -331,4 +354,4 @@ The owner's decisions of 2026-11-28, after the spike (`SPIKE-310.md` in the camp
 | Dekaf has one maintainer and a Kafka 4.0 floor | the contract suite, and the Confluent driver as the fallback; Wolverine shares the dependency |
 | Confluent.Kafka 4 (Rust) arrives under the same id | the refusal in step 1, then a third driver when it is stable |
 | Two drivers lengthen the Kafka live suites (CI takes about 35 minutes today) | Dekaf runs on Kafka 4.4 only; the fake broker carries most of the contract |
-| Wolverine 7 clusters that authenticate in callbacks (MSK IAM, GSSAPI, OAuth) cannot connect through the Confluent driver in 3.0 | the note names the hook; the Dekaf driver's hook in 3.1 |
+| Wolverine 7 clusters that authenticate in callbacks (MSK IAM, GSSAPI, OAuth) cannot connect through the Confluent driver in 3.0 | the note says so; the Dekaf driver's decision 8 |
