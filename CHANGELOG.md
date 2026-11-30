@@ -1,3 +1,16 @@
+# 3.0.0-preview.2
+
+The second preview of 3.0, still on Marten 10.0.0-rc.3 and WolverineFx.Kafka 7.0.0-rc.1.
+
+- A Kafka cluster can be declared without naming a client: `kafka.AddCluster(key, new KafkaConnection { BootstrapServers = "…" })`,
+  in `DataStudio.Kafka.Core`, takes a copy of the connection (bootstrap servers, client id, TLS, and PLAIN, SCRAM-SHA-256 or
+  SCRAM-SHA-512 credentials through `KafkaSaslMechanism`) and chooses no driver: the one chosen with `UseConfluent()` reads it. A
+  `KafkaConnection`'s `ToString()` never shows its password.
+- A record with no timestamp (a message format older than Kafka 0.10) shows "timestamp not available" where its time would be, on
+  the record page, in a record's detail and on the Related page, instead of a date in 1970. Search around starts from the nearest
+  record that has a timestamp, and the Related page builds no window around such a record: it searches the last 24 hours and says
+  why.
+
 # 3.0.0-preview.1
 
 3.0 is the Data Studio line for Marten 10 and Wolverine 7 (#103), which come together: both need JasperFx 3, and Marten 10 brings

@@ -209,8 +209,8 @@
 
   <!--
     The Dekaf version of the Dekaf driver (src/DataStudio.Kafka.Dekaf; AGENTS.md D36; Package budget changes, 2026-11-28). DataStudioDekafFloor is 1.25.0, the version WolverineFx.Kafka 7
-    pins, so a Wolverine host is never raised by the driver. Dekaf 1.29.0 behaved identically in every probe the spike re-ran (SPIKE-310, Q8). The rows are exact: Dekaf is one
-    maintainer's client, its codec packages are versioned with it, and a range would let a host take a release nobody here has read. The driver is not packed
+    pins, so a Wolverine host is never raised by the driver. Dekaf 1.29.0 behaved identically in every probe the spike re-ran (SPIKE-310, Q8). The four rows are one floor, as
+    NuGet reads a bare version: the codec packages are versioned with Dekaf, so they move together, and only to a release read here. The driver is not packed
     (310-D decision 2, thomhurst/Dekaf#4210).
 
     Conditional, like the Microsoft.Extensions rows below: a central PackageVersion that names Dekaf would, through CentralPackageTransitivePinningEnabled, write Dekaf into the nuspec of every packed project that
