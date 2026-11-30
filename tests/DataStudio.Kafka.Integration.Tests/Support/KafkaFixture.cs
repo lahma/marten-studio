@@ -103,7 +103,8 @@ public abstract class KafkaFixture : IAsyncLifetime
     /// <param name="packet">The agent packet, for the <c>kstudio.packet</c> label; <see langword="null" /> adds none.</param>
     /// <param name="hostPort">A host port to bind the broker's to, for a test that restarts the container (Docker gives a random one a new number
     /// at every start, and the advertised listener names the old one); <see langword="null" /> lets Docker choose.</param>
-    public static KafkaContainer CreateContainer(string image, bool reuse, string? packet, int? hostPort = null)
+    /// <param name="customize">Changes the builder last, for a fixture that needs a listener or a file of its own (the TLS fixture); <see langword="null" /> for the plain broker.</param>
+    public static KafkaContainer CreateContainer(string image, bool reuse, string? packet, int? hostPort = null, Func<KafkaBuilder, KafkaBuilder>? customize = null)
     {
         string users = string.Concat(UserNames.Select(static x => $" user_{x}=\"{Password(x)}\""));
         string jaas = "org.apache.kafka.common.security.plain.PlainLoginModule required username=\"admin\" password=\"admin-secret\"" + users + ";";
@@ -148,16 +149,31 @@ public abstract class KafkaFixture : IAsyncLifetime
             builder = builder.WithPortBinding(port, KafkaBuilder.KafkaPort);
         }
 
+        if (customize is not null)
+        {
+            builder = customize(builder);
+        }
+
         return builder.Build();
     }
 
     /// <summary>A client configuration for a principal, pointing at this broker.</summary>
     /// <param name="user">The principal: <c>admin</c>, <c>reader</c>, <c>configreader</c>, <c>nogroup</c> or <c>describeonly</c>.</param>
-    public ClientConfig Client(string user) => ClientFor(Bootstrap, user, Password(user));
+    public virtual ClientConfig Client(string user) => ClientFor(Bootstrap, user, Password(user));
 
     /// <summary>The same principal as <see cref="Client" />, client-neutral: what the Dekaf driver is given (SASL PLAIN, no TLS).</summary>
     /// <param name="user">The principal.</param>
-    public KafkaConnection Connection(string user) => ConnectionFor(Bootstrap, user, Password(user));
+    public virtual KafkaConnection Connection(string user) => ConnectionFor(Bootstrap, user, Password(user));
+
+    /// <summary>
+    /// The certificates the Dekaf driver trusts for this broker instead of the system's, through its internal seam (<c>KafkaDekafOptions.TrustedRoots</c>): <see langword="null" /> for a broker that speaks no TLS, which is every
+    /// fixture but the TLS one.
+    /// </summary>
+    public virtual System.Security.Cryptography.X509Certificates.X509Certificate2Collection? DekafTrust => null;
+
+    /// <summary>Changes the broker's container last: a fixture with a listener or a file of its own overrides it.</summary>
+    /// <param name="builder">The builder, with the plain broker's configuration.</param>
+    protected virtual KafkaBuilder Customize(KafkaBuilder builder) => builder;
 
     /// <summary>A client-neutral connection with a given user and password, for a wrong-password test.</summary>
     /// <param name="bootstrap">The broker.</param>
@@ -194,7 +210,7 @@ public abstract class KafkaFixture : IAsyncLifetime
             return;
         }
 
-        container = CreateContainer(Image, Reuse, Environment.GetEnvironmentVariable(PacketEnvironmentVariable), HostPort);
+        container = CreateContainer(Image, Reuse, Environment.GetEnvironmentVariable(PacketEnvironmentVariable), HostPort, Customize);
         await container.StartAsync();
         Bootstrap = $"{container.Hostname}:{container.GetMappedPublicPort(KafkaBuilder.KafkaPort)}";
         volumes = await DockerCli.VolumesOfAsync(container.Id);
@@ -211,7 +227,7 @@ public abstract class KafkaFixture : IAsyncLifetime
     }
 
     /// <summary>Stops the broker and removes its volumes, or leaves both when reuse is on.</summary>
-    public async ValueTask DisposeAsync()
+    public virtual async ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
 
@@ -329,6 +345,71 @@ public sealed class Kafka39Fixture() : KafkaFixture(Image39);
 public sealed class Kafka4Fixture() : KafkaFixture(Image4);
 
 /// <summary>
+/// Kafka 4.4 with a SASL_SSL listener (310-E, #109 10): the broker's certificate is signed by a CA the fixture generates in this process, the broker reads it as a PEM keystore, and the clients trust that CA and nothing else
+/// (<c>ssl.ca.location</c> for the Confluent driver, the Dekaf driver's internal seam for Dekaf). The principals and ACLs are the plain broker's; only the transport differs. Never reused: its listener is not the plain
+/// 4.4 broker's, which shares its reuse label.
+/// </summary>
+public sealed class TlsKafka4Fixture : KafkaFixture
+{
+    private const string KeystorePath = "/tmp/data-studio-tls/broker.pem";
+
+    private readonly TlsTestCertificates certificates;
+
+    /// <summary>Makes the CA and the broker's certificate, which names the hosts a Docker host can be reached by.</summary>
+    public TlsKafka4Fixture()
+        : base(Image4)
+    {
+        certificates = TlsTestCertificates.Create(["localhost", "127.0.0.1", "::1", "host.docker.internal", System.Net.Dns.GetHostName()]);
+    }
+
+    /// <inheritdoc />
+    protected override bool Reuse => false;
+
+    /// <inheritdoc />
+    public override ClientConfig Client(string user) => new()
+    {
+        BootstrapServers = Bootstrap,
+        SecurityProtocol = SecurityProtocol.SaslSsl,
+        SslCaLocation = certificates.CaFile,
+        SaslMechanism = SaslMechanism.Plain,
+        SaslUsername = user,
+        SaslPassword = Password(user),
+    };
+
+    /// <inheritdoc />
+    public override KafkaConnection Connection(string user) => new()
+    {
+        BootstrapServers = Bootstrap,
+        UseTls = true,
+        SaslMechanism = KafkaSaslMechanism.Plain,
+        SaslUsername = user,
+        SaslPassword = Password(user),
+    };
+
+    /// <inheritdoc />
+    public override System.Security.Cryptography.X509Certificates.X509Certificate2Collection? DekafTrust => certificates.Roots;
+
+    /// <inheritdoc />
+    protected override KafkaBuilder Customize(KafkaBuilder builder) =>
+        builder
+            // TC-0 is the loopback listener Testcontainers adds for the one WithListener call of the plain broker (see CreateContainer), which the map must still name.
+            .WithEnvironment("KAFKA_LISTENER_SECURITY_PROTOCOL_MAP", "BROKER:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT:SASL_SSL,TC-0:PLAINTEXT")
+            .WithEnvironment("KAFKA_SSL_KEYSTORE_TYPE", "PEM")
+            .WithEnvironment("KAFKA_SSL_KEYSTORE_LOCATION", KeystorePath)
+            .WithResourceMapping(
+                certificates.BrokerKeystore,
+                KeystorePath,
+                0b110_100_100); // rw-r--r--: the broker's user reads it
+
+    /// <inheritdoc />
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        certificates.Dispose();
+    }
+}
+
+/// <summary>
 /// A broker of its own, never reused and never warmed up: the first group request it sees is the test's, which is how a pristine cluster
 /// behaves (<c>FreshBrokerLagReadLiveTests</c>).
 /// </summary>
@@ -389,6 +470,9 @@ public static class KafkaCollections
     /// </summary>
     public const string V4Alone = "kafka-4-alone";
 
+    /// <summary>Kafka 4.x with a TLS listener, a broker of its own (<c>TlsKafka4Fixture</c>).</summary>
+    public const string V4Tls = "kafka-4-tls";
+
     /// <summary>
     /// A collection that runs alone and has no fixture: a class in it starts, stops and restarts a broker of its own, and measures how long a
     /// read takes to recover, which another class's load would blur (<c>BrokerRestartGroupReadLiveTests</c>).
@@ -407,6 +491,10 @@ public sealed class Kafka39Group : ICollectionFixture<Kafka39Fixture>;
 /// <summary>Kafka 4.x: one broker for every class in the collection.</summary>
 [CollectionDefinition(KafkaCollections.V4)]
 public sealed class Kafka4Group : ICollectionFixture<Kafka4Fixture>;
+
+/// <summary>Kafka 4.x behind TLS and SASL/PLAIN: one broker for every class in the collection.</summary>
+[CollectionDefinition(KafkaCollections.V4Tls)]
+public sealed class Kafka4TlsGroup : ICollectionFixture<TlsKafka4Fixture>;
 
 /// <summary>Kafka 4.x, with nothing else of the run executing beside it: for the tests that measure the process's own memory.</summary>
 [CollectionDefinition(KafkaCollections.V4Alone, DisableParallelization = true)]

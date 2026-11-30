@@ -8,8 +8,10 @@ using DataStudio.Kafka.Core.Catalog;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Integration.Tests.Support;
 using DataStudio.Kafka.Tests.Contract;
+using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace DataStudio.Kafka.Integration.Tests.Wire;
 
@@ -39,9 +41,24 @@ namespace DataStudio.Kafka.Integration.Tests.Wire;
 /// next caller of the key (one read per key at a time); reads of different keys on one client still overlap, which this test does not cover (D36).
 /// </para>
 /// </remarks>
+/// <remarks>
+/// <para>
+/// <b>Through the Dekaf driver too</b> (310-E, #109 6). Dekaf is managed code, so there is no process to crash, but the rest of the claim is the same and is asserted: every group and admin call made during
+/// the outage ends within a deadline as a value (the engine's request timeout, twice for the one read that falls back to a second request, D36), the reads recover on their own once the broker
+/// answers, and no line the driver's clients write reaches the host above Debug (the host's log is captured: event 9682 for Dekaf, 9656 for librdkafka).
+/// </para>
+/// </remarks>
 [Collection(KafkaCollections.Restart)]
-public abstract class BrokerRestartGroupReadLiveTests(string image)
+public abstract class BrokerRestartGroupReadLiveTests(string image, KafkaDriverKind driver = KafkaDriverKind.Confluent)
 {
+    /// <summary>The engine's default request timeout, which bounds every call it makes.</summary>
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// How long a call may take during the outage: the request timeout, twice for a list-offsets read that falls back to a metadata read (D36), and five seconds for the scheduling of a loaded host.
+    /// </summary>
+    private static readonly TimeSpan CallDeadline = (2 * RequestTimeout) + TimeSpan.FromSeconds(5);
+
     /// <summary>How long after the broker answers metadata again both reads must have answered: a rebuild and one refresh, with margin.</summary>
     public static readonly TimeSpan Deadline = TimeSpan.FromSeconds(90);
 
@@ -70,7 +87,7 @@ public abstract class BrokerRestartGroupReadLiveTests(string image)
     {
         await using RestartableKafkaFixture broker = new(image);
         await broker.InitializeAsync();
-        await using LiveContractCluster cluster = LiveContractCluster.Open(broker, catalogTimeToLive: RefreshInterval);
+        await using LiveContractCluster cluster = LiveContractCluster.Open(broker, catalogTimeToLive: RefreshInterval, driver: driver);
 
         string topic = cluster.NewTopic("restart");
         string group = "data-studio-restart-" + broker.RunId;
@@ -130,6 +147,30 @@ public abstract class BrokerRestartGroupReadLiveTests(string image)
         committer.FailuresBeforeValue.Should().BeGreaterThan(0, summary);
         (describedAt ?? TimeSpan.MaxValue).Should().BeLessThan(Deadline, summary);
         (committedAt ?? TimeSpan.MaxValue).Should().BeLessThan(Deadline, summary);
+
+        // Every call ended as a value inside its deadline (one that never ended would have kept the reader from its next read, so the readers' own loop would not have counted failures), and the longest each took is the measurement.
+        string longest = string.Create(CultureInfo.InvariantCulture, $"longest call: DescribeGroup {describer.Longest.TotalSeconds:F1}s, GroupOffsets {committer.Longest.TotalSeconds:F1}s (deadline {CallDeadline.TotalSeconds:F0}s)");
+        TestContext.Current.SendDiagnosticMessage(longest);
+        describer.Longest.Should().BeLessThan(CallDeadline, longest + "\n" + summary);
+        committer.Longest.Should().BeLessThan(CallDeadline, longest + "\n" + summary);
+
+        // The host's own log: nothing a client of the driver wrote reaches it above Debug (9682 is Dekaf's line, 9656 librdkafka's); and the capture does see them, so that "none above Debug" is not vacuous.
+        CapturedLogEntry[] clientLines = [.. cluster.Engine.Logs.Entries.Where(static x => x.EventId.Id is 9682 or 9656)];
+        CapturedLogEntry[] loud = [.. cluster.Engine.Logs.Entries.Where(static x => x.Level >= LogLevel.Warning)];
+        string logged = $"{clientLines.Length} client line(s) captured, {loud.Length} line(s) at Warning or above: "
+            + string.Join("; ", loud.Take(5).Select(static x => $"{x.Level} {x.EventId.Id} {x.Message}"));
+        TestContext.Current.SendDiagnosticMessage(logged);
+
+        clientLines.Should().OnlyContain(static x => x.Level <= LogLevel.Debug, logged);
+
+        if (driver == KafkaDriverKind.Dekaf)
+        {
+
+            // The engine's own report that a cluster could not be reached (9654) is a Warning once within ten minutes and Debug afterwards, by design (D36); it is the only line above Debug a broker roll costs the host.
+            loud.Should().OnlyContain(static x => x.EventId.Id == 9654, "nothing a client of the driver wrote, and nothing else of the engine's, reaches a host that alerts on Warning or Error: " + logged);
+            loud.Length.Should().BeLessThanOrEqualTo(1, "the engine says it once: " + logged);
+            clientLines.Should().NotBeEmpty("Dekaf writes lines while its broker is away, and the capture must see them: " + logged);
+        }
     }
 
     /// <summary>What one reader saw: how many of its reads failed <c>Unavailable</c>, and how many had by the time it got its first value.</summary>
@@ -142,6 +183,11 @@ public abstract class BrokerRestartGroupReadLiveTests(string image)
         public int Failures => Volatile.Read(ref failures);
 
         public int FailuresBeforeValue { get; set; }
+
+        /// <summary>The longest a call that ended took, from its start to its answer.</summary>
+        public TimeSpan Longest { get; private set; }
+
+        public void Took(TimeSpan duration) => Longest = duration > Longest ? duration : Longest;
 
         public void Failed() => Interlocked.Increment(ref failures);
     }
@@ -178,6 +224,7 @@ public abstract class BrokerRestartGroupReadLiveTests(string image)
                     WireResult<T> result = await read(given.Token);
                     ok = result.IsOk;
                     outcome = ok ? "value" : result.Error!.Kind + ":" + result.Error.Code;
+                    reader.Took(clock.Elapsed - begun);
 
                     if (result.Error is WireError.Unavailable)
                     {
@@ -247,3 +294,6 @@ public abstract class BrokerRestartGroupReadLiveTests(string image)
 
 /// <summary><see cref="BrokerRestartGroupReadLiveTests" /> on Kafka 4.4.0.</summary>
 public sealed class BrokerRestartGroupReadLiveTests4() : BrokerRestartGroupReadLiveTests(KafkaFixture.Image4);
+
+/// <summary><see cref="BrokerRestartGroupReadLiveTests" /> on Kafka 4.4.0 through the Dekaf driver (310-E, #109 6).</summary>
+public sealed class BrokerRestartGroupReadLiveTestsDekaf4() : BrokerRestartGroupReadLiveTests(KafkaFixture.Image4, KafkaDriverKind.Dekaf);

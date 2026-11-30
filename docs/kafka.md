@@ -345,6 +345,15 @@ builder.Services.AddDataStudio().AddKafka(k => k
 Two things differ from the Confluent driver, both measured. A topic with `message.timestamp.type=LogAppendTime` reads with **no timestamps** (Dekaf 1.25 gives the producer's time under the broker's label, [#4209](https://github.com/thomhurst/Dekaf/issues/4209)), so a time window counts its records as unreadable instead of
 placing them wrongly, and says so. And a consumer has **no group id at all**: a principal with no ACL on any group reads, with none of the refusal the Confluent consumer reports once. Dekaf is managed code, so none of librdkafka's native faults applies (the group-offsets read needs no dependent client).
 
+**Connections.** A cluster costs one admin client with its own connections and one fresh-metadata pool (each to the brokers it talks to), both created by the first read and disposed when the cluster has been idle for five minutes and with the host,
+plus one consumer for each scan that is running (at most two at a time in a process). There is no client per page view. Every client closes a connection of its own that has been idle for three minutes, below the four minutes some managed services cut at, and reconnects after a failure with a backoff that
+starts at 500 ms and doubles to 10 s, never longer than the request timeout of a call.
+
+**Logging, for a host.** Data Studio's own Dekaf clients write every line as event 9682 at Debug, under the Kafka engine's category, and never at Error; a routine broker roll or an idle disconnect reaches your logs as at most the engine's own one Warning ("could not reach Kafka cluster", event 9654, once in ten minutes), not
+from a client. The Dekaf clients your own Wolverine application runs are yours, and log under `Dekaf.*` as you configure them.
+
+**The Dekaf you run.** `UseDekaf()` runs on the Dekaf your application has loaded (a Wolverine 7 host's own), and refuses with a sentence a Dekaf below 1.25.0 or of a major version other than 1: "Data Studio 3.0.0 reads Kafka with Dekaf 1.25.0 up to, but not including, 2.0.0, and this application uses Dekaf 1.24.0. Use a Dekaf 1.25.0 or later of major version 1 for this Data Studio."
+
 ## Wolverine
 
 `DataStudio.Kafka.Wolverine` lists the Kafka clusters and topics of the application's Wolverine configuration:

@@ -48,7 +48,7 @@ internal sealed class LiveScanEngine : IAsyncDisposable
 
         CapturingLoggerProvider logs = new();
         KafkaEngineOptions options = new();
-        EngineHarness.AddLiveCluster(options, fixture.Client(user), fixture.Connection(user), driver);
+        EngineHarness.AddLiveCluster(options, fixture.Client(user), fixture.Connection(user), driver, fixture.DekafTrust);
         configure?.Invoke(options);
 
         ServiceCollection services = new();

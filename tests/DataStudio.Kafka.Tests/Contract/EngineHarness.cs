@@ -1,3 +1,5 @@
+using System.Security.Cryptography.X509Certificates;
+
 using Confluent.Kafka;
 
 using DataStudio.Kafka.Core.Catalog;
@@ -85,19 +87,21 @@ internal sealed class EngineHarness : IAsyncDisposable
     public static EngineHarness ForDekaf(
         KafkaConnection connection,
         TimeSpan? catalogTimeToLive = null,
-        Action<KafkaEngineOptions>? configure = null) =>
-        Build(null, null, catalogTimeToLive, configure, new ClientConfig(), null, connection);
+        Action<KafkaEngineOptions>? configure = null,
+        X509Certificate2Collection? trustedRoots = null) =>
+        Build(null, null, catalogTimeToLive, configure, new ClientConfig(), null, connection, trustedRoots);
 
     /// <summary>Adds the cluster of a live suite to the options with the driver it runs on.</summary>
     /// <param name="options">The engine's options.</param>
     /// <param name="client">The broker as a Confluent client configuration.</param>
     /// <param name="connection">The same broker, client-neutral.</param>
     /// <param name="driver">The driver.</param>
-    public static void AddLiveCluster(KafkaEngineOptions options, ClientConfig client, KafkaConnection connection, KafkaDriverKind driver)
+    /// <param name="trustedRoots">The roots the Dekaf driver trusts instead of the system's (its internal seam); <see langword="null" /> for a broker with no TLS.</param>
+    public static void AddLiveCluster(KafkaEngineOptions options, ClientConfig client, KafkaConnection connection, KafkaDriverKind driver, X509Certificate2Collection? trustedRoots = null)
     {
         if (driver == KafkaDriverKind.Dekaf)
         {
-            options.UseDekaf();
+            options.UseDekaf(o => o.TrustedRoots = trustedRoots);
             options.AddCluster(ClusterKey, connection);
         }
         else
@@ -113,7 +117,8 @@ internal sealed class EngineHarness : IAsyncDisposable
         Action<KafkaEngineOptions>? configure,
         ClientConfig client,
         Action<KafkaClusterBuilder>? cluster,
-        KafkaConnection? neutral = null)
+        KafkaConnection? neutral = null,
+        X509Certificate2Collection? trustedRoots = null)
     {
         CapturingLoggerProvider logs = new();
         TimeProvider time = clock ?? TimeProvider.System;
@@ -122,7 +127,7 @@ internal sealed class EngineHarness : IAsyncDisposable
 
         if (neutral is not null)
         {
-            options.UseDekaf();
+            options.UseDekaf(o => o.TrustedRoots = trustedRoots);
             options.AddCluster(ClusterKey, neutral, cluster);
         }
         else

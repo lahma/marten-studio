@@ -56,7 +56,8 @@ internal sealed class LiveContractCluster : IContractCluster
                 ? EngineHarness.ForDekaf(
                     fixture.Connection(user),
                     catalogTimeToLive,
-                    configure: requestTimeout is { } dekafTimeout ? options => options.RequestTimeout = dekafTimeout : null)
+                    configure: requestTimeout is { } dekafTimeout ? options => options.RequestTimeout = dekafTimeout : null,
+                    trustedRoots: fixture.DekafTrust)
                 : EngineHarness.ForClient(
                     fixture.Client(user),
                     catalogTimeToLive,

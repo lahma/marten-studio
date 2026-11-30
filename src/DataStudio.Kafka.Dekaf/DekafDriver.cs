@@ -64,13 +64,13 @@ internal sealed class DekafDriver : IKafkaDriver
         TimeSpan retiredWait = snapshot.RequestTimeout + TimeSpan.FromSeconds(1);
 
         DekafAdminPool admin = new(
-            cluster => DekafWireFactory.BuildAdmin(cluster, snapshot.RequestTimeout, clientLoggers, time),
+            cluster => DekafWireFactory.BuildAdmin(cluster, snapshot.RequestTimeout, clientLoggers, time, options.TrustedRoots),
             time,
             snapshot.AdminIdleTimeout,
             loggers.Clients,
             retiredWait);
 
-        return new DekafWireFactory(admin, snapshot, clientLoggers, loggers);
+        return new DekafWireFactory(admin, snapshot, clientLoggers, loggers, options.TrustedRoots);
     }
 
     /// <summary>
