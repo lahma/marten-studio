@@ -6,7 +6,7 @@ using DataStudio.Kafka.Dekaf.Wire;
 namespace DataStudio.Kafka.Tests.Wire;
 
 /// <summary>
-/// The group's protocol, as the Dekaf driver reads it (310-E, measured on Kafka 4.4.0): Dekaf 1.25.0 has no <c>GroupType</c> on a group description, and the two requests it describes a group with leave one
+/// The group's protocol, as the Dekaf driver reads it (310-E, measured on Kafka 4.4.0): Dekaf has no <c>GroupType</c> on a group description (1.25.0 and 1.30.0 alike: only <c>GroupListing</c> has one), and the two requests it describes a group with leave one
 /// difference, the epoch that only <c>ConsumerGroupDescribe</c> fills. <c>WireContractLiveTestsDekaf4</c> proves the answers on a broker.
 /// </summary>
 public class DekafGroupTypeTests

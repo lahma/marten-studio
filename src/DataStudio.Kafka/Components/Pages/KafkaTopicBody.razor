@@ -269,7 +269,7 @@
             @foreach (KafkaGroupOverview group in readingGroups.Where(static x => x.State.IsAvailable && x.State.Value.Members.Count > 0))
             {
                 @* A member of a consumer-protocol group (KIP-848) also has a target assignment, the broker's wish; it is shown only where it differs from what the member holds, which is a member still taking partitions over or giving them up (310-E). *@
-                <details class="ms-k-group-lag" @key="@("members:" + group.GroupId)">
+                <details class="ms-k-group-lag" @key="@(("members", group.GroupId))">
                     <summary>@KafkaText.GroupMembers(group.GroupId)</summary>
                     <TableScroll Label="@KafkaText.GroupMembers(group.GroupId)">
                         <table class="ms-table">
@@ -281,9 +281,10 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (WireGroupMember member in group.State.Value.Members.OrderBy(static x => x.ClientId, StringComparer.Ordinal).ThenBy(static x => x.MemberId, StringComparer.Ordinal))
+                                @foreach ((int position, WireGroupMember member) in group.State.Value.Members.OrderBy(static x => x.ClientId, StringComparer.Ordinal).ThenBy(static x => x.MemberId, StringComparer.Ordinal).Index())
                                 {
-                                    <tr class="ms-table-row" @key="member.MemberId">
+                                    @* The position in the list is part of the key: a member id the broker left empty, or two members that share one, cannot collide. *@
+                                    <tr class="ms-table-row" @key="@(("member", position, member.MemberId))">
                                         <td class="ms-table-cell"><code>@member.ClientId</code></td>
                                         <td class="ms-table-cell">@PartitionsText(member.Assignment)</td>
                                         <td class="ms-table-cell">@TargetText(member)</td>

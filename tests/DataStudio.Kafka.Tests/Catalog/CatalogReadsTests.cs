@@ -309,7 +309,7 @@ public class CatalogReadsTests
         KafkaTopicOverview overview = (await engine.Catalog.GetTopicOverviewAsync("groups", new KafkaTopicName("orders"), Token)).Value;
 
         KafkaGroupOverview billing = overview.Groups.Single(static x => x.GroupId == "billing");
-        billing.State.Value.Should().Be(new WireGroupDescription("billing", "Stable", 3, null));
+        billing.State.Value.Should().Be(new WireGroupDescription("billing", "Stable", 3, null) { GroupType = WireGroupType.Classic });
         KafkaGroupLag lag = billing.Lag.Value.Single();
         (lag.Committed.Value, lag.Lag).Should().Be((4L, 6L));
 

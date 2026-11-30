@@ -65,7 +65,7 @@ public class DekafTrustSeamTests
         DekafConsumerSettings consumer = DekafClientSettings.Consumer(tls, new WireReaderOptions(ScanId, WireIsolation.ReadCommitted, new KafkaScanLimits()), TimeSpan.FromSeconds(10), roots);
 
         admin.ToOptions().TlsConfig!.CaCertificateCollection.Should().BeSameAs(roots);
-        admin.ToOptions().TlsConfig!.ValidateServerCertificate.Should().BeTrue("the roots replace the system's, they do not switch validation off");
+        admin.ToOptions().TlsConfig!.ValidateServerCertificate.Should().BeTrue("the roots are added to the system's, they do not switch validation off");
         admin.ToOptions().TlsConfig!.ValidateServerCertificateHostName.Should().BeTrue();
         DekafFreshMetadata.ConnectionOptionsOf(admin.ToOptions()).TlsConfig!.CaCertificateCollection.Should().BeSameAs(roots);
         DekafTrust.ConfigFor(consumer.Endpoint, consumer.TrustedRoots)!.CaCertificateCollection.Should().BeSameAs(roots);

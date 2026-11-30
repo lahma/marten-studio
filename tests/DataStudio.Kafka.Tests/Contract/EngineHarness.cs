@@ -96,7 +96,7 @@ internal sealed class EngineHarness : IAsyncDisposable
     /// <param name="client">The broker as a Confluent client configuration.</param>
     /// <param name="connection">The same broker, client-neutral.</param>
     /// <param name="driver">The driver.</param>
-    /// <param name="trustedRoots">The roots the Dekaf driver trusts instead of the system's (its internal seam); <see langword="null" /> for a broker with no TLS.</param>
+    /// <param name="trustedRoots">The roots the Dekaf driver trusts in addition to the system's (its internal seam); <see langword="null" /> for a broker with no TLS.</param>
     public static void AddLiveCluster(KafkaEngineOptions options, ClientConfig client, KafkaConnection connection, KafkaDriverKind driver, X509Certificate2Collection? trustedRoots = null)
     {
         if (driver == KafkaDriverKind.Dekaf)
