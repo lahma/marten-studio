@@ -64,7 +64,9 @@ shell's and the Kafka module's own:
      `…KafkaWolverine`), with `KafkaEngineWordsScanTests` refusing a startup, guard or note sentence, or any sentence-shaped literal, spelled anywhere but its assembly's words type (the engine's visitor text still outside one is on the scan's debt list, task 4p2r); `ProductNamesTests`, which holds every module's
      words and every string literal and Razor text of `src/` free of a removed product name, with `ProductNameScan`'s reasoned allow-list;
      `PostgresWordsTests`, which renders every shared health check in the Postgres module's words and fails on a store word outside its reasoned
-     allow-list, with an anti-vacuity fact in Marten's words (`PostgresWordsRenderTests` for the pages').
+     allow-list, with an anti-vacuity fact in Marten's words (`PostgresWordsRenderTests` for the pages'). A words method is sampled one distinct value a parameter
+     (a string is its name in angle brackets, the second int, `TimeSpan` or date of a method is not the first), so a baseline shows a sentence that swaps, repeats or
+     drops an argument; `WordsSnapshotSampleTests` holds that.
    - **The log scans** (D49): `LogEventConventionsTests` (the Marten module), `PostgresLogEventConventionsTests`, `ShellLogEventConventionsTests` and
      `KafkaLogEventConventionsTests`, over one `LogEventScan`, hold that each event id is declared once across `src/` and that no template
      names a removed product; `EngineLogEventsTests` pins the Kafka engine's ids and levels; `LogLevelsTests` reads every partial of `StudioLog` and `MartenLog` and names
