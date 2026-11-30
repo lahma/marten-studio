@@ -166,7 +166,7 @@ public abstract class KafkaFixture : IAsyncLifetime
     public virtual KafkaConnection Connection(string user) => ConnectionFor(Bootstrap, user, Password(user));
 
     /// <summary>
-    /// The certificates the Dekaf driver trusts for this broker instead of the system's, through its internal seam (<c>KafkaDekafOptions.TrustedRoots</c>): <see langword="null" /> for a broker that speaks no TLS, which is every
+    /// The certificates the Dekaf driver trusts for this broker in addition to the system's, through its internal seam (<c>KafkaDekafOptions.TrustedRoots</c>): <see langword="null" /> for a broker that speaks no TLS, which is every
     /// fixture but the TLS one.
     /// </summary>
     public virtual System.Security.Cryptography.X509Certificates.X509Certificate2Collection? DekafTrust => null;

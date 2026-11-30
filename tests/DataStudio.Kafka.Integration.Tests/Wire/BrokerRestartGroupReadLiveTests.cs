@@ -148,7 +148,10 @@ public abstract class BrokerRestartGroupReadLiveTests(string image, KafkaDriverK
         (describedAt ?? TimeSpan.MaxValue).Should().BeLessThan(Deadline, summary);
         (committedAt ?? TimeSpan.MaxValue).Should().BeLessThan(Deadline, summary);
 
-        // Every call ended as a value inside its deadline (one that never ended would have kept the reader from its next read, so the readers' own loop would not have counted failures), and the longest each took is the measurement.
+        // Every call ended as a value inside its deadline: each read is bounded by WaitAsync(CallDeadline), so a call that never returns ends its reader as hung and fails here, as a failure with the log and not as a hung run.
+        // The longest each call that returned took is the measurement.
+        describer.Hung.Should().BeFalse("a call that does not end within its deadline is a failure: " + summary);
+        committer.Hung.Should().BeFalse("a call that does not end within its deadline is a failure: " + summary);
         string longest = string.Create(CultureInfo.InvariantCulture, $"longest call: DescribeGroup {describer.Longest.TotalSeconds:F1}s, GroupOffsets {committer.Longest.TotalSeconds:F1}s (deadline {CallDeadline.TotalSeconds:F0}s)");
         TestContext.Current.SendDiagnosticMessage(longest);
         describer.Longest.Should().BeLessThan(CallDeadline, longest + "\n" + summary);
@@ -187,6 +190,9 @@ public abstract class BrokerRestartGroupReadLiveTests(string image, KafkaDriverK
         /// <summary>The longest a call that ended took, from its start to its answer.</summary>
         public TimeSpan Longest { get; private set; }
 
+        /// <summary>Whether a call did not return within <see cref="CallDeadline" />: the reader stopped there, and the test fails with the log.</summary>
+        public bool Hung { get; set; }
+
         public void Took(TimeSpan duration) => Longest = duration > Longest ? duration : Longest;
 
         public void Failed() => Interlocked.Increment(ref failures);
@@ -221,7 +227,7 @@ public abstract class BrokerRestartGroupReadLiveTests(string image, KafkaDriverK
 
                 try
                 {
-                    WireResult<T> result = await read(given.Token);
+                    WireResult<T> result = await read(given.Token).WaitAsync(CallDeadline, given.Token);
                     ok = result.IsOk;
                     outcome = ok ? "value" : result.Error!.Kind + ":" + result.Error.Code;
                     reader.Took(clock.Elapsed - begun);
@@ -235,6 +241,12 @@ public abstract class BrokerRestartGroupReadLiveTests(string image, KafkaDriverK
                 {
                     outcome = "the caller gave up";
                 }
+                catch (TimeoutException)
+                {
+                    // The call has not returned in CallDeadline, with its own deadline long past: it is a failure, and this reader reads no more.
+                    outcome = "never returned (" + CallDeadline.TotalSeconds.ToString("F0", CultureInfo.InvariantCulture) + "s)";
+                    reader.Hung = true;
+                }
             }
 
             TimeSpan ended = clock.Elapsed;
@@ -242,6 +254,11 @@ public abstract class BrokerRestartGroupReadLiveTests(string image, KafkaDriverK
             lock (log)
             {
                 log.AppendLine(string.Create(CultureInfo.InvariantCulture, $"{reader.Name} +{begun.TotalSeconds:F1}s took {(ended - begun).TotalSeconds:F1}s: {outcome}"));
+            }
+
+            if (reader.Hung)
+            {
+                return null;
             }
 
             if (ok && reader.Failures > 0)

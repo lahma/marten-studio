@@ -507,21 +507,24 @@ public abstract class WireContract
     /// </summary>
     private static async Task<WireGroupDescription> DescribedWhenAsync(IContractCluster cluster, string group, Func<WireGroupDescription, bool> ready)
     {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(60);
         WireGroupDescription? last = null;
 
-        while (DateTime.UtcNow < deadline)
+        // The suite's own wait on a condition (SpinWait.SpinUntil, as LiveContractCluster waits for the broker), on a thread of its own: it backs off between two describe requests instead of spinning on the broker.
+        bool reached = await Task.Run(
+            () => SpinWait.SpinUntil(
+                () =>
+                {
+                    WireResult<WireGroupDescription> described = cluster.Wire.DescribeGroupAsync(group, Token).GetAwaiter().GetResult();
+                    described.Error.Should().BeNull();
+                    last = described.Value;
+                    return ready(last);
+                },
+                TimeSpan.FromSeconds(60)),
+            Token);
+
+        if (reached)
         {
-            WireResult<WireGroupDescription> described = await cluster.Wire.DescribeGroupAsync(group, Token);
-            described.Error.Should().BeNull();
-            last = described.Value;
-
-            if (ready(last))
-            {
-                return last;
-            }
-
-            await Task.Yield();
+            return last!;
         }
 
         throw new TimeoutException(

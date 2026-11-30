@@ -62,7 +62,7 @@ internal sealed record DekafEndpoint(IReadOnlyList<string> BootstrapServers, str
 /// <param name="Endpoint">The connection.</param>
 /// <param name="RequestTimeoutMs">The engine's request timeout, which Dekaf's own does not honour on a connection that never opens: every call runs under a deadline of its own as well.</param>
 /// <param name="AllowAutoTopicCreation">Always <see langword="false" />; a field so that a test reads what the builder was given.</param>
-/// <param name="TrustedRoots">The roots a TLS connection trusts instead of the system's: <see langword="null" /> except in the live suite (<see cref="DekafTrust" />).</param>
+/// <param name="TrustedRoots">The roots a TLS connection trusts in addition to the system's: <see langword="null" /> except in the live suite (<see cref="DekafTrust" />).</param>
 internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTimeoutMs, bool AllowAutoTopicCreation, X509Certificate2Collection? TrustedRoots = null)
 {
     /// <summary>How long a connection of this client may sit unused before it is closed here, below what a managed service closes at (<see cref="DekafConnectionSettings.IdleClose" />).</summary>
@@ -109,7 +109,7 @@ internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTim
 /// <param name="QueuedMaxMessagesKbytes">The prefetch queue's size.</param>
 /// <param name="ApiTimeout">How long the consumer's own operations (the first connection, a metadata lookup) may take: the engine's request timeout.</param>
 /// <param name="BootstrapResolveTimeout">How long a name that does not resolve is tried: the engine's request timeout.</param>
-/// <param name="TrustedRoots">The roots a TLS connection trusts instead of the system's: <see langword="null" /> except in the live suite (<see cref="DekafTrust" />).</param>
+/// <param name="TrustedRoots">The roots a TLS connection trusts in addition to the system's: <see langword="null" /> except in the live suite (<see cref="DekafTrust" />).</param>
 internal sealed record DekafConsumerSettings(
     DekafEndpoint Endpoint,
     WireIsolation Isolation,
@@ -211,7 +211,7 @@ internal static class DekafConnectionSettings
 
 /// <summary>
 /// The one place a connection's TLS configuration is made from a trust (310-E, #109 10). With no trust (a host's, always) it is <see langword="null" />, so Dekaf uses its default, the system's roots, exactly as before; with
-/// one (the live suite's own CA, by <c>KafkaDekafOptions.TrustedRoots</c>, which is internal) it replaces the system's roots for the connections that use TLS, and still validates the chain and the host name.
+/// one (the live suite's own CA, by <c>KafkaDekafOptions.TrustedRoots</c>, which is internal) it is trusted for the connections that use TLS in addition to the system's roots (Dekaf builds its own chain only when the system's validation reports a chain error), and the chain and the host name are still validated.
 /// </summary>
 internal static class DekafTrust
 {
@@ -232,7 +232,7 @@ internal static class DekafClientSettings
     /// <param name="cluster">The cluster.</param>
     /// <param name="readerOptions">The scan's isolation and limits.</param>
     /// <param name="requestTimeout">The engine's request timeout.</param>
-    /// <param name="trustedRoots">The roots a TLS connection trusts instead of the system's; <see langword="null" /> outside the live suite.</param>
+    /// <param name="trustedRoots">The roots a TLS connection trusts in addition to the system's; <see langword="null" /> outside the live suite.</param>
     public static DekafConsumerSettings Consumer(KafkaClusterDefinition cluster, WireReaderOptions readerOptions, TimeSpan requestTimeout, X509Certificate2Collection? trustedRoots = null)
     {
         ArgumentNullException.ThrowIfNull(cluster);
@@ -252,7 +252,7 @@ internal static class DekafClientSettings
     /// <summary>The admin client's settings.</summary>
     /// <param name="cluster">The cluster.</param>
     /// <param name="requestTimeout">The engine's request timeout.</param>
-    /// <param name="trustedRoots">The roots a TLS connection trusts instead of the system's; <see langword="null" /> outside the live suite.</param>
+    /// <param name="trustedRoots">The roots a TLS connection trusts in addition to the system's; <see langword="null" /> outside the live suite.</param>
     public static DekafAdminSettings Admin(KafkaClusterDefinition cluster, TimeSpan requestTimeout, X509Certificate2Collection? trustedRoots = null)
     {
         ArgumentNullException.ThrowIfNull(cluster);

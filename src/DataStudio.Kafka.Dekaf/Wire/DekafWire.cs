@@ -299,7 +299,7 @@ internal sealed class DekafWire(
             cancellationToken);
 
     /// <summary>
-    /// The group's protocol. Dekaf 1.25.0 has no <c>GroupType</c> on a description, so it is read from what each of Dekaf's two describe calls fills (measured on Kafka 4.4.0): <c>ConsumerGroupDescribe</c> (a consumer-protocol
+    /// The group's protocol. Dekaf has no <c>GroupType</c> on a description (1.25.0 and 1.30.0 alike: only <c>GroupListing</c> has one, and the driver lists no groups, D37), so it is read from what each of Dekaf's two describe calls fills (measured on Kafka 4.4.0): <c>ConsumerGroupDescribe</c> (a consumer-protocol
     /// group, including a classic group a consumer-protocol member has joined) sets <c>GroupEpoch</c>, and the classic <c>DescribeGroups</c> never does. A <c>Dead</c> group is <see cref="WireGroupType.Unknown" />.
     /// </summary>
     internal static WireGroupType GroupTypeOf(GroupDescription description) =>

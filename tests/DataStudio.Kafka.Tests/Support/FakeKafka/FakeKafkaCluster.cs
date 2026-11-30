@@ -267,13 +267,25 @@ internal sealed class FakeKafkaCluster(TimeProvider clock)
         }
     }
 
+    /// <summary>
+    /// A group by state alone. A live group is a classic one, as Kafka describes a group no consumer-protocol member has joined (<see cref="SetGroupMembers(string, string, WireGroupType, WireGroupMember[])" /> says another); a
+    /// <c>Dead</c> group is not known to the broker and has no type, as on both drivers.
+    /// </summary>
     public void SetGroup(string group, string state, int members)
     {
         lock (gate)
         {
             groups[group] = (state, members);
             this.members.Remove(group);
-            groupTypes.Remove(group);
+
+            if (string.Equals(state, "Dead", StringComparison.OrdinalIgnoreCase))
+            {
+                groupTypes.Remove(group);
+            }
+            else
+            {
+                groupTypes[group] = WireGroupType.Classic;
+            }
         }
     }
 

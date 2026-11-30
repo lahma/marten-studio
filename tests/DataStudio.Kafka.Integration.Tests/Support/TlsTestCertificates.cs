@@ -14,9 +14,12 @@ internal sealed class TlsTestCertificates : IDisposable
     private readonly X509Certificate2 ca;
     private readonly string caFile;
 
+    private readonly X509Certificate2Collection roots;
+
     private TlsTestCertificates(X509Certificate2 ca, byte[] brokerKeystore, string caFile)
     {
         this.ca = ca;
+        roots = [X509CertificateLoader.LoadCertificate(ca.RawData)];
         BrokerKeystore = brokerKeystore;
         this.caFile = caFile;
     }
@@ -27,8 +30,8 @@ internal sealed class TlsTestCertificates : IDisposable
     /// <summary>The CA's certificate as a file: librdkafka's <c>ssl.ca.location</c>.</summary>
     public string CaFile => caFile;
 
-    /// <summary>The CA's public certificate alone, for a client that takes certificates and not a file (the Dekaf driver's internal seam).</summary>
-    public X509Certificate2Collection Roots => [X509CertificateLoader.LoadCertificate(ca.RawData)];
+    /// <summary>The CA's public certificate alone, for a client that takes certificates and not a file (the Dekaf driver's internal seam): made once, and disposed with these certificates.</summary>
+    public X509Certificate2Collection Roots => roots;
 
     /// <summary>Makes a CA and a broker certificate that names the given hosts.</summary>
     /// <param name="hosts">The host names and addresses the broker is reached by: each is a subject alternative name.</param>
@@ -85,6 +88,11 @@ internal sealed class TlsTestCertificates : IDisposable
     /// <summary>Deletes the CA's file and releases its certificate.</summary>
     public void Dispose()
     {
+        foreach (X509Certificate2 root in roots)
+        {
+            root.Dispose();
+        }
+
         ca.Dispose();
 
         try
