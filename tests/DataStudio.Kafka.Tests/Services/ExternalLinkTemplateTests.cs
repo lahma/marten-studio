@@ -251,6 +251,28 @@ public class ExternalLinkTemplateTests
         millis.Href.Should().Be($"https://x.example.com/{Sent.AddMinutes(-15).ToUnixTimeMilliseconds()}/{Sent.AddMinutes(15).ToUnixTimeMilliseconds()}");
     }
 
+    [Theory]
+    [InlineData("https://x.example.com/?from={from}&to={to}")]
+    [InlineData("https://x.example.com/?from={fromMs}&to={toMs}")]
+    [InlineData("https://x.example.com/?from={from}")]
+    [InlineData("https://x.example.com/?to={toMs}")]
+    [InlineData("https://x.example.com/{traceId}?from={from}")]
+    public void A_template_that_names_the_time_is_not_offered_for_a_record_with_no_timestamp(string template)
+    {
+        // 310-D2: a record with no timestamp (a LogAppendTime record read through Dekaf) has no window to link to, so the link is left out, not drawn with a hole or with 1970.
+        ExternalLinkTemplate.Fill(Link("Window", template), new KafkaExternalLinkValues("t-1", "c-1", null)).Should().BeNull();
+        ExternalLinkTemplate.Fill(Link("Window", template), new KafkaExternalLinkValues("t-1", "c-1", Sent)).Should().NotBeNull("the same record with a timestamp has its link");
+    }
+
+    [Fact]
+    public void A_template_that_names_no_time_is_still_offered_for_a_record_with_no_timestamp()
+    {
+        KafkaExternalLink? link = ExternalLinkTemplate.Fill(Link("Trace", "https://x.example.com/{traceId}/{correlationId}"), new KafkaExternalLinkValues("t-1", "c-1", null));
+
+        link.Should().NotBeNull();
+        link!.Href.Should().Be("https://x.example.com/t-1/c-1");
+    }
+
     [Fact]
     public void A_timestamp_in_another_offset_is_written_in_utc()
     {
