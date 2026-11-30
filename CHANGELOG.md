@@ -6,6 +6,13 @@ The second preview of 3.0, still on Marten 10.0.0-rc.3 and WolverineFx.Kafka 7.0
   in `DataStudio.Kafka.Core`, takes a copy of the connection (bootstrap servers, client id, TLS, and PLAIN, SCRAM-SHA-256 or
   SCRAM-SHA-512 credentials through `KafkaSaslMechanism`) and chooses no driver: the one chosen with `UseConfluent()` reads it. A
   `KafkaConnection`'s `ToString()` never shows its password.
+- `IKafkaDiagnostics` says which protocol a consumer group uses and where a member is headed: `KafkaGroupStatus.GroupType`
+  (`KafkaGroupType`: `Unknown`, `Classic`, or `Consumer` for Kafka 4's KIP-848 groups) and `KafkaGroupMember.TargetAssignment`, the
+  partitions the broker means a consumer-protocol member to have (`null` for a classic member). `PlaceOf` answers the new
+  `KafkaMemberState.Assigning` for a member that has a target but no partition yet, which was reported as standing by;
+  `HasNothingToRead` is false for it.
+- The topic page shows each consumer group's protocol and its members, with a member's target where it differs from what it holds.
+  A group in a rolling upgrade from classic to consumer-protocol members (Wolverine 6 to 7) lists its classic members too.
 - A record with no timestamp (a message format older than Kafka 0.10) shows "timestamp not available" wherever its time would be
   (the record page, a record's detail, the Related page, the Search page's results and live tail, the duplicates panel and the record
   comparison) instead of a date in 1970, and sorts after the records that have one. Search around starts from the nearest record that
