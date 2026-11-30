@@ -27,7 +27,7 @@ public class KafkaSearchServiceTests
         KafkaSearchService search = rig.Search();
 
         KafkaSearchPlanResult.Planned plan = (KafkaSearchPlanResult.Planned) await search.PlanAsync(rig.Input(["orders"], "key = 'k1'"), Ct);
-        rig.Studio.Authorization.Calls.Clear();
+        rig.Studio.Authorization.ClearCalls();
 
         KafkaSearchStartResult start = await search.StartAsync(plan.Value, confirmed: false, Ct);
 

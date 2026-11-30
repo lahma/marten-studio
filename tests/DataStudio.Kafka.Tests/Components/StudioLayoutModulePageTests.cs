@@ -73,7 +73,7 @@ public class StudioLayoutModulePageTests
         using KafkaHarness harness = Harness(withHostModule: true);
         await harness.Context.ReadyAsync();
         harness.Authorization.AllowHost(static _ => false);
-        harness.Authorization.Calls.Clear();
+        harness.Authorization.ClearCalls();
 
         IRenderedComponent<StudioRoutes> layout = await RenderAtAsync(harness, "/studio/kafka");
 

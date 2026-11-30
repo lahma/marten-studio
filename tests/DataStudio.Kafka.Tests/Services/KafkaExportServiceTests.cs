@@ -234,7 +234,7 @@ public class KafkaExportServiceTests
         Seed(rig);
         (KafkaSearchPlanned planned, List<KafkaMatch> matches, KafkaScanResult result) = await SearchAsync(rig, ["orders"]);
         Capture capture = new();
-        rig.Studio.Authorization.Calls.Clear();
+        rig.Studio.Authorization.ClearCalls();
 
         KafkaExportOutcome outcome = await rig.Export().ExportAsync(InputOf(rig, planned, matches, result), capture.DeliverAsync, Ct);
 
@@ -307,7 +307,7 @@ public class KafkaExportServiceTests
         await using KafkaSearchRig rig = Rig(studio: static o => o.CapabilityAuthorizationPolicy = "kafka-search");
         Seed(rig);
         (KafkaSearchPlanned planned, List<KafkaMatch> matches, KafkaScanResult result) = await SearchAsync(rig, ["orders"]);
-        rig.Studio.Authorization.Calls.Clear();
+        rig.Studio.Authorization.ClearCalls();
 
         await rig.Export().ExportAsync(InputOf(rig, planned, matches, result), new Capture().DeliverAsync, Ct);
 
