@@ -354,7 +354,7 @@ internal sealed class EventShapeCheckService : IEventShapeCheck
         RunState state = Prepare(resolved, eventType);
 
         using CancellationTokenSource budget = CancellationTokenSource.CreateLinkedTokenSource(shared);
-        budget.CancelAfter(Budget);
+        ShapeCheckLimits.Start(budget, Budget);
 
         TimeSpan statementTimeout = StatementTimeoutOverride
             ?? (options.Value.QueryTimeout < ShapeCheckLimits.StatementTimeout
