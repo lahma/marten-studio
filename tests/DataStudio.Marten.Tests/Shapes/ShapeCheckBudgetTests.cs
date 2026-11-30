@@ -14,7 +14,7 @@ public class ShapeCheckBudgetTests
 
             ShapeCheckLimits.Start(budget, length);
 
-            Assert.True(budget.IsCancellationRequested);
+            budget.IsCancellationRequested.Should().BeTrue("a budget of " + length + " is spent before the check starts");
         }
     }
 
@@ -25,6 +25,6 @@ public class ShapeCheckBudgetTests
 
         ShapeCheckLimits.Start(budget, TimeSpan.FromMinutes(5));
 
-        Assert.False(budget.IsCancellationRequested);
+        budget.IsCancellationRequested.Should().BeFalse("a budget of five minutes is not spent at once");
     }
 }
