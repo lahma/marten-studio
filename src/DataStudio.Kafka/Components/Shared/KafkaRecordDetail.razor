@@ -18,9 +18,16 @@
             <dt>Partition</dt><dd>@match.Partition</dd>
             <dt>Offset</dt><dd>@KafkaDisplay.Number(match.Offset)</dd>
             <dt>Timestamp</dt>
-            <dd title="@match.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture)">
-                @Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss") (@match.TimestampType)
-            </dd>
+            @if (match.HasTimestamp)
+            {
+                <dd title="@match.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture)">
+                    @Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss") (@match.TimestampType)
+                </dd>
+            }
+            else
+            {
+                <dd>@KafkaText.TimestampNotAvailable</dd>
+            }
             @if (match.LeaderEpoch is { } epoch)
             {
                 <dt>Leader epoch</dt><dd>@epoch</dd>

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 
 using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Windows;
 using DataStudio.Kafka.Core.Wire;
 
 namespace DataStudio.Kafka.Tests.Contract;
@@ -502,6 +503,55 @@ public abstract class WireContract
 
         offsets.Error.Should().Be(new WireError.Unavailable("LeaderNotAvailable", Retriable: true));
         (await cluster.TopicExistsAsync(topic)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Metadata_offsets_and_windows_are_read_afresh_so_an_added_partition_and_topic_are_seen_by_the_next_read_and_the_next_scan()
+    {
+        // D38: the wire's metadata is never a cache. The wire reads once (warming whatever a driver keeps), then a partition is added to a topic and a topic is created, and the very
+        // next reads must show both: the metadata, the offsets of the added partition, the engine's window over it and a reader over that window.
+        await using IContractCluster cluster = await OpenAsync();
+        string topic = cluster.NewTopic("fresh");
+        string created = cluster.NewTopic("fresh-new");
+        await cluster.CreateTopicAsync(topic, 1);
+        await cluster.ProduceAsync(topic, 0, Sequence(1));
+
+        WireMetadata before = Ok(await cluster.Wire.GetMetadataAsync(Token));
+        before.Topics.Single(x => x.Name == topic).Partitions.Should().HaveCount(1);
+        before.Topics.Should().NotContain(x => x.Name == created);
+        Ok(await cluster.Wire.DescribeClusterAsync(Token));
+        (await Offsets(cluster, [new WirePartition(topic, 0)], WireOffsetSpec.Latest)).Single().Offset.Should().Be(1);
+
+        await cluster.AddPartitionsAsync(topic, 2);
+        await cluster.ProduceAsync(topic, 1, Sequence(2));
+        await cluster.CreateTopicAsync(created, 1);
+        await cluster.ProduceAsync(created, 0, Sequence(1));
+
+        WireMetadata after = Ok(await cluster.Wire.GetMetadataAsync(Token));
+        after.Topics.Single(x => x.Name == topic).Partitions.Select(static x => x.Partition).Order().Should().Equal(0, 1);
+        after.Topics.Should().ContainSingle(x => x.Name == created);
+
+        (await Offsets(cluster, [new WirePartition(topic, 1)], WireOffsetSpec.Latest)).Single().Offset.Should().Be(2, "the added partition's end is asked, not reported as having no leader");
+        (await Offsets(cluster, [new WirePartition(created, 0)], WireOffsetSpec.Latest)).Single().Offset.Should().Be(1, "a topic created after the first read is not 'not found'");
+
+        ResolvedWindow window = await cluster.Engine.Resolver.ResolveAsync(
+            EngineHarness.ClusterKey,
+            [new KafkaTopicName(topic)],
+            new KafkaWindow(DateTimeOffset.FromUnixTimeMilliseconds(T0 - (10 * Second)), DateTimeOffset.FromUnixTimeMilliseconds(T0 + (100 * Second))),
+            KafkaIsolation.Committed,
+            TimeSpan.Zero,
+            Token);
+
+        window.Ranges.Select(static x => x.Partition).Order().Should().Equal(0, 1);
+        window.Ranges.Single(static x => x.Partition == 1).End.Should().Be(2, "the window covers the partition that was added");
+
+        List<WireReadOutcome> outcomes = await OnReaderThread(cluster, WireIsolation.ReadCommitted, reader =>
+        {
+            reader.Assign([new WirePartitionOffset(topic, 1, 0)]);
+            return DrainUntil(reader, list => list.OfType<WireReadOutcome.PartitionEnd>().Any());
+        });
+
+        outcomes.OfType<WireReadOutcome.Record>().Select(static x => x.Value.Offset).Should().Equal(0, 1);
     }
 
     // ---- helpers ----

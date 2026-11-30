@@ -15,7 +15,7 @@ internal sealed class LiveContractCluster : IContractCluster
 {
     private readonly KafkaFixture fixture;
     private readonly IAdminClient admin;
-    private readonly IProducer<byte[], byte[]> producer;
+    private IProducer<byte[], byte[]> producer;
     private readonly List<string> topics = [];
     private int counter;
 
@@ -87,6 +87,25 @@ internal sealed class LiveContractCluster : IContractCluster
         // CreateTopics returns before every broker serves the topic's metadata: a DescribeConfigs straight after can answer "unknown topic"
         // (seen once on 3.9.2). Wait, bounded, until the topic is listed (a condition, not a delay).
         SpinWait.SpinUntil(() => TopicExists(fixture, topic), TimeSpan.FromSeconds(30)).Should().BeTrue("the broker lists the topic that was just created");
+    }
+
+    public async Task AddPartitionsAsync(string topic, int totalPartitions)
+    {
+        await admin.CreatePartitionsAsync([new PartitionsSpecification { Topic = topic, IncreaseTo = totalPartitions }]);
+
+        // Like a created topic, the new partitions are served by every broker a moment later: wait, bounded, until the all-topics metadata shows them.
+        SpinWait.SpinUntil(() => PartitionCount(fixture, topic) >= totalPartitions, TimeSpan.FromSeconds(30)).Should().BeTrue("the broker lists the partitions that were just added");
+
+        // The seeding producer keeps the topic's partition count it first saw (librdkafka refreshes it only periodically): a new one sees the added partitions at once.
+        producer.Flush(TimeSpan.FromSeconds(30));
+        producer.Dispose();
+        producer = new ProducerBuilder<byte[], byte[]>(new ProducerConfig(fixture.Client("admin")) { LingerMs = 5, Acks = Acks.All }).Build();
+    }
+
+    private static int PartitionCount(KafkaFixture fixture, string topic)
+    {
+        using IAdminClient check = new AdminClientBuilder(new AdminClientConfig(fixture.Client("admin")) { AllowAutoCreateTopics = false }).Build();
+        return check.GetMetadata(TimeSpan.FromSeconds(10)).Topics.FirstOrDefault(x => x.Topic == topic && x.Error.Code == ErrorCode.NoError)?.Partitions.Count ?? 0;
     }
 
     public Task<bool> TopicExistsAsync(string topic) => Task.FromResult(TopicExists(fixture, topic));

@@ -341,7 +341,7 @@ builder.Services.AddDataStudio().AddKafka(k => k
 ```
 
 `KafkaConnection` is the client-neutral cluster (`AddCluster(key, KafkaConnection)` is in `DataStudio.Kafka.Core` and chooses no driver): servers, client id, TLS, and PLAIN or SCRAM. **Both drivers read it**, and the Dekaf driver reads nothing else
-(certificates, GSSAPI, OAuth and MSK IAM wait for an authentication hook of their own). The driver reads Kafka 4.0 or later, the version Dekaf supports; Kafka 3.8 and 3.9 were measured to work and an older broker is told "the Dekaf driver needs Kafka 4.0 or later".
+(certificates, GSSAPI, OAuth and MSK IAM wait for an authentication hook of their own). The driver reads Kafka 3.8 and later: a topic is described with `DescribeTopicPartitions`, which arrived in 3.8. It was measured on 3.9.2 and 4.4.0 and is tested on 4.4.0 (3.8 itself was not measured); Dekaf's own documented floor, for its group consumers, is Kafka 4.0, which is Dekaf's and not this driver's. A broker older than 3.8 is told "the Dekaf driver needs Kafka 3.8 or later".
 Two things differ from the Confluent driver, both measured. A topic with `message.timestamp.type=LogAppendTime` reads with **no timestamps** (Dekaf 1.25 gives the producer's time under the broker's label, [#4209](https://github.com/thomhurst/Dekaf/issues/4209)), so a time window counts its records as unreadable instead of
 placing them wrongly, and says so. And a consumer has **no group id at all**: a principal with no ACL on any group reads, with none of the refusal the Confluent consumer reports once. Dekaf is managed code, so none of librdkafka's native faults applies (the group-offsets read needs no dependent client).
 

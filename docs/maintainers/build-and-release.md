@@ -14,7 +14,7 @@ This is the full text of D3, D21, the *Package budget changes* and *Held deliber
 | `DataStudio.Marten` | `Marten` (floor `10.0.0-rc.3`, below `11.0.0`) and `DataStudio.Postgres` at exactly its own version, and the framework reference |
 | `DataStudio.Kafka.Core` (the Kafka engine, which references no Kafka client) | three `Microsoft.Extensions.*` abstractions (floor `10.0.14`, the minimum Dekaf 1.25 asks for through WolverineFx.Kafka 7); no framework reference |
 | `DataStudio.Kafka.Confluent` (the Confluent.Kafka driver) | `DataStudio.Kafka.Core` at exactly its own version and `Confluent.Kafka` (floor `2.14.0`, below `3.0.0`); no framework reference |
-| `DataStudio.Kafka.Dekaf` (the Dekaf driver; **not packed**, D37) | `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three `Dekaf.Compression.*` packages (exactly `1.25.0`); no framework reference |
+| `DataStudio.Kafka.Dekaf` (the Dekaf driver; **not packed**, D37) | `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three `Dekaf.Compression.*` packages (floor `1.25.0`: a NuGet version is a minimum, so the guard of a packed driver would have to say `[1.25.0]`); no framework reference |
 | `DataStudio.Kafka` | `DataStudio` and `DataStudio.Kafka.Core`, each at exactly its own version, and the framework reference |
 | `DataStudio.Kafka.Wolverine` | `DataStudio.Kafka.Core` at exactly its own version and `WolverineFx.Kafka` (floor `7.0.0-rc.1`, below `8.0.0`) |
 

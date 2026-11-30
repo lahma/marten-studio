@@ -69,8 +69,12 @@
         {
             <p class="ms-muted ms-k-record-address">
                 Around <a href="@RecordHref(anchored)"><code>@anchored.Topic</code> · partition @anchored.Partition · offset @KafkaDisplay.Number(anchored.Offset)</a>
-                · @Preferences.FormatInSelectedTimeZone(anchored.Timestamp, "yyyy-MM-dd HH:mm:ss")
+                · @(anchored.HasTimestamp ? Preferences.FormatInSelectedTimeZone(anchored.Timestamp, "yyyy-MM-dd HH:mm:ss") : KafkaText.TimestampNotAvailable)
             </p>
+            @if (!anchored.HasTimestamp)
+            {
+                <p class="ms-k-note" role="note">@KafkaText.RelatedAnchorNoTimestamp</p>
+            }
             <KafkaExternalLinks Model="@anchored" />
         }
 
@@ -315,7 +319,7 @@
                             {
                                 bool isAnchor = IsAnchor(match);
                                 <tr class="ms-table-row@(isAnchor ? " ms-k-anchor-row" : string.Empty)" @key="@KafkaRelatedView.RowKey(match)" aria-current="@(isAnchor ? "true" : null)">
-                                    <td class="ms-table-cell" title="@TimeTitle(match)">@Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss")</td>
+                                    <td class="ms-table-cell" title="@TimeTitle(match)">@(match.HasTimestamp ? Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss") : KafkaText.TimestampNotAvailable)</td>
                                     <td class="ms-table-cell">@match.Topic</td>
                                     <td class="ms-table-cell"><a href="@RecordHref(match)">@match.Partition / @KafkaDisplay.Number(match.Offset)</a></td>
                                     <td class="ms-table-cell">@KafkaMatchView.TypeOf(match)</td>
@@ -595,7 +599,7 @@
             return;
         }
 
-        if (anchor is not null)
+        if (anchor is { HasTimestamp: true })
         {
             DateTimeOffset center = Truncate(anchor.Timestamp.ToUniversalTime());
             fromUtc = center - KafkaCorrelationService.DefaultHalfWindow;
@@ -609,14 +613,14 @@
         presetMinutes = 1_440;
     }
 
-    private (string Label, int Minutes)[] Presets() => anchor is not null ? AnchorPresets : SeedPresets;
+    private (string Label, int Minutes)[] Presets() => anchor is { HasTimestamp: true } ? AnchorPresets : SeedPresets;
 
     private void SetPreset(int minutes)
     {
         presetMinutes = minutes;
         windowProblem = null;
 
-        if (anchor is not null)
+        if (anchor is { HasTimestamp: true })
         {
             DateTimeOffset center = Truncate(anchor.Timestamp.ToUniversalTime());
             fromUtc = center.AddMinutes(-minutes);
@@ -1083,7 +1087,7 @@
         KafkaAddress.Href(KafkaAddress.TopicRoute, State.ActiveCluster?.Key, (KafkaAddress.TopicParameter, topic));
 
     private static string TimeTitle(KafkaMatch match) =>
-        match.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture) + " (" + match.TimestampType + ")";
+        !match.HasTimestamp ? KafkaText.TimestampNotAvailable : match.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture) + " (" + match.TimestampType + ")";
 
     public async ValueTask DisposeAsync()
     {

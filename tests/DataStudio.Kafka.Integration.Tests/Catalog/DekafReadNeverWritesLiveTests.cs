@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using DekafAdminClient = Dekaf.Admin.AdminClient;
 using DekafAdminClientOptions = Dekaf.Admin.AdminClientOptions;
 using DekafErrorCode = Dekaf.Protocol.ErrorCode;
+using DekafTopicPartition = Dekaf.TopicPartition;
 using DekafSaslMechanism = Dekaf.Security.Sasl.SaslMechanism;
 
 namespace DataStudio.Kafka.Integration.Tests.Catalog;
@@ -20,7 +21,8 @@ namespace DataStudio.Kafka.Integration.Tests.Catalog;
 /// <summary>
 /// AGENTS.md hard rule 17 on the broker, for the Dekaf driver's metadata and admin reads (the twin of <c>ReadNeverWritesMetadataLiveTests</c>), on Kafka 4.4 as <c>admin</c>, who may create
 /// topics on a broker that auto-creates them. SPIKE-310 Q1: Dekaf's <c>DescribeTopicsAsync</c> sends a single-topic metadata request that creates the topic under the default
-/// <c>MetadataOptions</c>; the driver never calls it, builds its admin client with <c>AllowAutoTopicCreation = false</c>, and asks about topics with <c>DescribeTopicPartitionsAsync</c>.
+/// <c>MetadataOptions</c>; the driver builds its admin client with <c>AllowAutoTopicCreation = false</c>, asks about topics with <c>DescribeTopicPartitionsAsync</c>, and calls
+/// <c>DescribeTopicsAsync</c> for nothing but the routing refresh of a topic the all-topics answer lists (D38).
 /// </summary>
 [Collection(KafkaCollections.V4)]
 public sealed class DekafReadNeverWritesLiveTests(Kafka4Fixture fixture)
@@ -28,6 +30,14 @@ public sealed class DekafReadNeverWritesLiveTests(Kafka4Fixture fixture)
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static bool Exists(KafkaFixture fixture, string topic) => LiveContractCluster.TopicExists(fixture, topic);
+
+    private KafkaClusterDefinition Definition()
+    {
+        KafkaEngineOptions options = new();
+        options.UseDekaf();
+        options.AddCluster("live", fixture.Connection("admin"));
+        return new KafkaClusterRegistry(options).Get("live");
+    }
 
     [Fact]
     public async Task The_control_proves_this_broker_would_have_created_the_topic_for_a_default_Dekaf_admin_client()
@@ -46,31 +56,78 @@ public sealed class DekafReadNeverWritesLiveTests(Kafka4Fixture fixture)
             await plain.DescribeTopicsAsync([topic], Token);
         }
 
-        Exists(fixture, topic).Should().BeTrue("Dekaf's DescribeTopicsAsync creates the topic under its defaults here: the tests below mean something");
+        // The broker creates the topic as it answers, and lists it a moment later: a wait on that condition, bounded.
+        SpinWait.SpinUntil(() => Exists(fixture, topic), TimeSpan.FromSeconds(15)).Should().BeTrue("Dekaf's DescribeTopicsAsync creates the topic under its defaults here: the tests below mean something");
 
         using IAdminClient delete = new AdminClientBuilder(fixture.Client("admin")).Build();
         await delete.DeleteTopicsAsync([topic]);
     }
 
     [Fact]
-    public async Task The_drivers_admin_client_does_not_create_a_topic_when_asked_about_it_by_name()
+    public async Task The_drivers_admin_settings_make_the_same_call_the_control_makes_create_nothing()
     {
+        // The true twin of the control: the same client and the same DescribeTopicsAsync call, built from the driver's own settings. Remove AllowAutoTopicCreation = false from them and this fails.
         await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
         string topic = cluster.NewTopic("dekaf-override");
+        KafkaClusterDefinition definition = Definition();
+        DekafAdminSettings settings = DekafClientSettings.Admin(definition, TimeSpan.FromSeconds(10));
 
-        KafkaEngineOptions options = new();
-        options.UseDekaf();
-        options.AddCluster("live", fixture.Connection("admin"));
-        KafkaClusterDefinition definition = new KafkaClusterRegistry(options).Get("live");
+        settings.AllowAutoTopicCreation.Should().BeFalse();
 
-        using (DekafAdminReads admin = DekafWireFactory.BuildAdmin(definition, TimeSpan.FromSeconds(10), new DekafClientLoggers(new KafkaEngineLoggers(NullLoggerFactory.Instance))))
+        await using (DekafAdminClient twin = new(settings.ToOptions(), loggerFactory: null, settings.ToMetadataOptions()))
         {
-            await admin.ListTopicsAsync(Token);
+            await twin.DescribeTopicsAsync([topic], Token);
+        }
+
+        Exists(fixture, topic).Should().BeFalse("the driver's admin client is built with AllowAutoTopicCreation = false, so the call the control shows creating a topic creates none");
+    }
+
+    [Fact]
+    public async Task The_drivers_admin_facade_reads_create_nothing_for_a_topic_that_is_not_there()
+    {
+        await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
+        string topic = cluster.NewTopic("dekaf-facade");
+
+        using (DekafAdminReads admin = DekafWireFactory.BuildAdmin(Definition(), TimeSpan.FromSeconds(10), new DekafClientLoggers(new KafkaEngineLoggers(NullLoggerFactory.Instance))))
+        {
+            DekafMetadataView view = await admin.ReadMetadataAsync(Token);
+            view.Topic(topic).Should().BeNull();
             (await admin.DescribeTopicPartitionsAsync([topic], Token)).Should().ContainKey(topic).WhoseValue.ErrorCode.Should().NotBe(DekafErrorCode.None);
             await admin.DescribeConfigsAsync(topic, Token).ContinueWith(static _ => { }, TaskScheduler.Default);
         }
 
-        Exists(fixture, topic).Should().BeFalse("the driver's admin client is built with AllowAutoTopicCreation = false");
+        Exists(fixture, topic).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_partition_added_after_the_admin_client_started_replaces_the_client_and_is_then_asked_for_its_offsets()
+    {
+        // D38: Dekaf's ListOffsets routes by the client's own cache. The facade replaces the client when the fresh answer and that cache disagree, and sends no single-topic request to do so.
+        await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
+        string topic = cluster.NewTopic("dekaf-align");
+        await cluster.CreateTopicAsync(topic, 1);
+        await cluster.ProduceAsync(topic, 0, [LiveRecords.At(0, "k", "v")]);
+
+        using DekafAdminReads admin = DekafWireFactory.BuildAdmin(Definition(), TimeSpan.FromSeconds(10), new DekafClientLoggers(new KafkaEngineLoggers(NullLoggerFactory.Instance)));
+
+        // The first call starts the client and fills its cache.
+        (await admin.DescribeTopicPartitionsAsync([topic], Token)).Should().ContainKey(topic);
+        admin.AlignRouting(await admin.ReadMetadataAsync(Token), [new DekafTopicPartition(topic, 0)]).Should().BeFalse("the client's cache and the fresh answer agree");
+
+        await cluster.AddPartitionsAsync(topic, 2);
+        await cluster.ProduceAsync(topic, 1, [LiveRecords.At(0, "k", "v"), LiveRecords.At(1, "k", "v")]);
+
+        DekafMetadataView view = await admin.ReadMetadataAsync(Token);
+
+        admin.AlignRouting(view, [new DekafTopicPartition(topic, 1)]).Should().BeTrue("the client's cache has no leader for the new partition");
+
+        IReadOnlyDictionary<DekafTopicPartition, global::Dekaf.Admin.ListOffsetsResultInfo> offsets = await admin.ListOffsetsAsync(
+            [new global::Dekaf.Admin.TopicPartitionOffsetSpec { TopicPartition = new DekafTopicPartition(topic, 1), Spec = global::Dekaf.Admin.OffsetSpec.Latest }],
+            global::Dekaf.Protocol.Messages.IsolationLevel.ReadUncommitted,
+            Token);
+
+        offsets[new DekafTopicPartition(topic, 1)].Offset.Should().Be(2);
+        admin.AlignRouting(view, [new DekafTopicPartition(topic, 1)]).Should().BeFalse("the new client knows the partition");
     }
 
     [Fact]

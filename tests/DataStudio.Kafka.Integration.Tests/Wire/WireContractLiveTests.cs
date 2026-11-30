@@ -20,7 +20,7 @@ public abstract class WireContractLiveTests(KafkaFixture fixture, KafkaDriverKin
 }
 
 /// <summary>
-/// <see cref="WireContractLiveTests" /> through the Dekaf driver, on Kafka 4.4.0 only: Dekaf needs Kafka 4.0 or later (a topic is described with an API that came with it).
+/// <see cref="WireContractLiveTests" /> through the Dekaf driver, on Kafka 4.4.0 only: Dekaf documents Kafka 4.0 as its own floor (the driver reads 3.8 and later, measured on 3.9.2 by `DekafKafka39LiveTests`).
 /// The same contract the fake and the Confluent driver meet, so a fast test may rely on a behaviour of Kafka only because the driver shows it too.
 /// </summary>
 [Collection(KafkaCollections.V4)]

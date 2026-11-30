@@ -41,10 +41,18 @@ public class KafkaConnectionTests
         options.AddCluster("main", connection);
 
         KafkaNeutralEndpoint before = ((KafkaNeutralConnection) options.Clusters.Single().Connection).Consumer;
-        KafkaConnection changed = new() { BootstrapServers = "other:1" };
 
-        changed.BootstrapServers.Should().Be("other:1");
-        ((KafkaNeutralConnection) options.Clusters.Single().Connection).Consumer.Should().Be(before);
+        // The properties are init-only, so only a setter called through reflection can change the instance a host still holds.
+        typeof(KafkaConnection).GetProperty(nameof(KafkaConnection.BootstrapServers))!.SetValue(connection, "other:1");
+        typeof(KafkaConnection).GetProperty(nameof(KafkaConnection.SaslPassword))!.SetValue(connection, "changed");
+
+        connection.BootstrapServers.Should().Be("other:1", "the instance did change");
+
+        KafkaNeutralEndpoint after = ((KafkaNeutralConnection) options.Clusters.Single().Connection).Consumer;
+
+        after.Should().Be(before);
+        after.BootstrapServers.Should().Be("a:9092");
+        after.SaslPassword.Should().Be("p", "the cluster kept the copy it took when it was added");
     }
 
     [Fact]

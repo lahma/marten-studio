@@ -43,6 +43,82 @@ public class ForbiddenDekafCallsTests
         found.Should().BeEmpty("hard rule 17: a read never writes. Found: " + string.Join("; ", found));
     }
 
+    /// <summary>
+    /// Every Dekaf method or constructor the driver calls, by <c>Type.Member</c>, property accessors apart: a call to anything else fails <c>Kafka_Dekaf_calls_only_the_dekaf_members_it_uses_today</c>, so
+    /// a new member (<c>ForceTerminateTransactionAsync</c>, <c>RegisterMetricForSubscription</c>, a mutating admin call, a builder option that changes what a client does) is a decision a reviewer
+    /// sees in this list, and not a name a pattern had to think of. D37's overrides are what these calls are: the reads the wire makes and the builder settings of the consumer.
+    /// </summary>
+    private static readonly string[] AllowedDekafMembers =
+    [
+        "AdminClient.DescribeConfigsAsync",
+        "AdminClient.DescribeConsumerGroupsAsync",
+        "AdminClient.DescribeTopicPartitionsAsync",
+        "AdminClient.DisposeAsync",
+        "AdminClient.ListConsumerGroupOffsetsAsync",
+        "AdminClient.ListOffsetsAsync",
+        "ClusterMetadata.GetBrokers",
+        "ClusterMetadata.GetPartitionLeader",
+        "ClusterMetadata.GetTopics",
+        "CompressionCodecRegistry.IsSupported",
+        "ConfigResource.Topic",
+        "ConnectionPool.DisposeAsync",
+        "ConsumeRawBatch.GetEnumerator",
+        "ConsumeRawBatch.TryGetNextOffset",
+        "ConsumerBuilder`2.BuildAsync",
+        "ConsumerBuilder`2.UseTls",
+        "ConsumerBuilder`2.WithAllowAutoCreateTopics",
+        "ConsumerBuilder`2.WithAutoOffsetReset",
+        "ConsumerBuilder`2.WithBootstrapResolveTimeout",
+        "ConsumerBuilder`2.WithBootstrapServers",
+        "ConsumerBuilder`2.WithClientId",
+        "ConsumerBuilder`2.WithDefaultApiTimeout",
+        "ConsumerBuilder`2.WithFetchMaxBytes",
+        "ConsumerBuilder`2.WithIsolationLevel",
+        "ConsumerBuilder`2.WithLoggerFactory",
+        "ConsumerBuilder`2.WithMaxPartitionFetchBytes",
+        "ConsumerBuilder`2.WithPartitionEof",
+        "ConsumerBuilder`2.WithQueuedMaxMessagesKbytes",
+        "ConsumerBuilder`2.WithSaslPlain",
+        "ConsumerBuilder`2.WithSaslScramSha256",
+        "ConsumerBuilder`2.WithSaslScramSha512",
+        "Enumerator.MoveNext",
+        "IConsumerPartitions.IncrementalAssign",
+        "IConsumerPartitions.IncrementalUnassign",
+        "IConsumerPartitions.Pause",
+        "IConsumerPartitions.Resume",
+        "IConsumerPositions.GetPosition",
+        "IKafkaConsumer`2.CloseAsync",
+        "IKafkaConsumer`2.ConsumeRawBatchAsync",
+        "Kafka.CreateConsumer",
+        "Lz4CompressionExtensions.AddLz4",
+        "MetadataManager.DisposeAsync",
+        "MetadataManager.InitializeAsync",
+        "MetadataManager.RefreshMetadataAsync",
+        "SnappyCompressionExtensions.AddSnappy",
+        "ZstdCompressionExtensions.AddZstd",
+    ];
+
+    [Fact]
+    public void Kafka_Dekaf_calls_only_the_dekaf_members_it_uses_today()
+    {
+        string[] used = [.. CalledDekafMethods(typeof(DekafDriver).Assembly.GetTypes()).Where(static x => !x.IsSpecialName).Select(Member).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+        used.Except(AllowedDekafMembers, StringComparer.Ordinal).Should().BeEmpty(
+            "hard rule 17: the driver names only the Dekaf members this list names. Add a member here only after reading what it sends.");
+        AllowedDekafMembers.Except(used, StringComparer.Ordinal).Should().BeEmpty("a member nobody calls is taken off the list");
+    }
+
+    [Fact]
+    public void The_allow_list_catches_a_member_that_is_not_on_it()
+    {
+        // Anti-vacuity: the fixture's calls are on no list, and the scan names every one of them.
+        string[] used = [.. CalledDekafMethods(WithNested(typeof(Fixture))).Where(static x => !x.IsSpecialName).Select(Member).Distinct(StringComparer.Ordinal)];
+
+        used.Except(AllowedDekafMembers, StringComparer.Ordinal).Should().Contain(static x => x.EndsWith(".DeleteConsumerGroupsAsync", StringComparison.Ordinal))
+            .And.Contain(static x => x.EndsWith(".ForceTerminateTransactionAsync", StringComparison.Ordinal))
+            .And.Contain(static x => x.EndsWith(".RegisterMetricForSubscription", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void No_method_token_of_Kafka_Dekaf_goes_unresolved()
     {
@@ -72,7 +148,7 @@ public class ForbiddenDekafCallsTests
         calls.Should().Contain(static x => x.Contains("DescribeConfigsAsync", StringComparison.Ordinal));
         calls.Should().Contain(static x => x.Contains("DescribeConsumerGroupsAsync", StringComparison.Ordinal));
         calls.Should().Contain(static x => x.Contains("ListConsumerGroupOffsetsAsync", StringComparison.Ordinal));
-        calls.Should().Contain(static x => x.Contains("ListTopicsAsync", StringComparison.Ordinal));
+        calls.Should().Contain(static x => x.Contains("RefreshMetadataAsync", StringComparison.Ordinal), "the fresh metadata of D38");
     }
 
     [Fact]
@@ -185,13 +261,15 @@ public class ForbiddenDekafCallsTests
         }
     }
 
+    private static string Member(MethodBase method) => method.DeclaringType!.Name + "." + (method.IsConstructor ? "ctor" : method.Name);
+
     private static string Format(MethodBase method) =>
         method.DeclaringType!.Name + "." + (method.IsConstructor ? "ctor" : method.Name) + "(" + string.Join(", ", method.GetParameters().Select(static x => Name(x.ParameterType))) + ")";
 
     private static string Name(Type type) =>
         type.IsGenericType ? type.Name + "<" + string.Join(", ", type.GetGenericArguments().Select(Name)) + ">" : type.Name;
 
-    private static IEnumerable<MethodBase> CalledMethods(MethodBase method, List<string> unresolved)
+    internal static IEnumerable<MethodBase> CalledMethods(MethodBase method, List<string> unresolved)
     {
         byte[]? il = method.GetMethodBody()?.GetILAsByteArray();
 
@@ -273,6 +351,8 @@ public class ForbiddenDekafCallsTests
             await admin.DescribeTopicsAsync([]);
             await admin.CreateTopicsAsync([]);
             await admin.AlterConsumerGroupOffsetsAsync("g", []);
+            await ((AdminClient) admin).ForceTerminateTransactionAsync("t");
+            _ = builder.RegisterMetricForSubscription(default!);
             consumer.Partitions.Assign(partition);
             consumer.Positions.Seek(new DekafTopicPartitionOffset("t", 0, 0));
             await consumer.CommitAsync();

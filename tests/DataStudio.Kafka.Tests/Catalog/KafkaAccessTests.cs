@@ -55,4 +55,14 @@ public class KafkaAccessTests
         KafkaAccessText.Describe(new WireError.Unavailable("Local_TimedOut", true)).Should().Contain("did not answer");
         KafkaAccessText.Describe(new WireError.Failed("InvalidRequest", false)).Should().Contain("InvalidRequest");
     }
+
+    [Fact]
+    public void A_deadline_the_driver_cannot_explain_says_that_a_tls_mismatch_looks_like_an_unreachable_host()
+    {
+        // The Dekaf driver ends a call that ran into its deadline with this code; it is what a visitor reads on the page whose read failed, so the sentence is here and not only in the docs.
+        string text = KafkaAccessText.Describe(new WireError.Unavailable("TimedOut", true));
+
+        text.Should().StartWith("Not available: the cluster did not answer (TimedOut).").And.Contain("TLS setting").And.Contain("use.tls");
+        KafkaAccessText.Describe(new WireError.Unavailable("Local_TimedOut", true)).Should().NotContain("TLS", "librdkafka's own code says what it says");
+    }
 }

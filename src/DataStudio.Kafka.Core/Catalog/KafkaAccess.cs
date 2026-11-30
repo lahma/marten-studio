@@ -43,6 +43,15 @@ internal static class KafkaAccess
 internal static class KafkaAccessText
 {
     /// <summary>
+    /// The code of a call that ran into its deadline on a driver that cannot say why (the Dekaf driver: a TLS setting that does not match the listener, in either direction, ends as a
+    /// timeout, as does a host that cannot be reached). The Confluent driver has its own codes and never says this one.
+    /// </summary>
+    public const string DeadlineCode = "TimedOut";
+
+    /// <summary>What the visitor is told beside <see cref="DeadlineCode" />: the one cause this driver cannot tell from the others and the setting that decides it.</summary>
+    public const string DeadlineNote = "A host that cannot be reached and a TLS setting that does not match the listener look the same here: check the servers and the cluster's use.tls.";
+
+    /// <summary>
     /// "Not available: needs <c>READ</c> on topic <c>orders.v1</c>" for a refusal by an ACL; the cluster has no name:
     /// "Not available: needs <c>DESCRIBE</c> on the cluster".
     /// </summary>
@@ -67,6 +76,7 @@ internal static class KafkaAccessText
             CultureInfo.InvariantCulture,
             $"Not found: {KafkaAccess.ResourceTypeName(notFound.ResourceType)} `{notFound.Name}`"),
         WireError.OffsetOutOfRange => "Not available: the offset is below the log start",
+        WireError.Unavailable { Code: DeadlineCode } unavailable => "Not available: the cluster did not answer (" + unavailable.Code + "). " + DeadlineNote,
         WireError.Unavailable unavailable => "Not available: the cluster did not answer (" + unavailable.Code + ")",
         WireError.Failed failed => "Not available: " + failed.Code,
         _ => "Not available",

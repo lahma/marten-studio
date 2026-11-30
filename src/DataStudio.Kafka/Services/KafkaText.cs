@@ -232,6 +232,13 @@ internal static class KafkaText
         _ => reason.ToString(),
     };
 
+    /// <summary>What a record with no timestamp shows where its time would be: never a date at the epoch.</summary>
+    public const string TimestampNotAvailable = "timestamp not available";
+
+    /// <summary>The note of the Related page when the record it is around has no timestamp: the window is the page's default, not one built around it.</summary>
+    public const string RelatedAnchorNoTimestamp =
+        "This record has no timestamp, so no window is built around it: the search starts from the last 24 hours, and you can change the window.";
+
     /// <summary>The row of the neighbours table for an offset with no record.</summary>
     public const string NoRecordAtThisOffset = "no record at this offset";
 

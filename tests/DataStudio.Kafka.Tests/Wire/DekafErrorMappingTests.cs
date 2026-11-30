@@ -98,10 +98,10 @@ public class DekafErrorMappingTests
     public void A_broker_without_an_API_is_unsupported_and_a_Kafka_3_broker_says_what_the_driver_needs()
     {
         DekafErrors.Map(new BrokerVersionException("DescribeTopicPartitions"), WireCall.DescribeTopics)
-            .Should().Be(new WireError.Unsupported(DekafErrors.NeedsKafka4));
+            .Should().Be(new WireError.Unsupported(DekafErrors.NeedsKafka38));
         DekafErrors.Map(new BrokerVersionException("x"), WireCall.ListOffsets).Should().Be(new WireError.Unsupported("ListOffsets"));
         DekafErrors.Map(DekafErrorCode.UnsupportedVersion, WireCall.Metadata).Should().Be(new WireError.Unsupported("Metadata"));
-        DekafErrors.NeedsKafka4.Should().Contain("Kafka 4.0 or later");
+        DekafErrors.NeedsKafka38.Should().Contain("Kafka 3.8 or later");
     }
 
     [Fact]

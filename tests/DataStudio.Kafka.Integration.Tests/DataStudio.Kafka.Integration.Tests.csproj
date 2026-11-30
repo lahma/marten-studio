@@ -52,6 +52,7 @@
     <Compile Include="../DataStudio.Kafka.Tests/Contract/IContractCluster.cs" Link="Contract/IContractCluster.cs" />
     <Compile Include="../DataStudio.Kafka.Tests/Contract/EngineHarness.cs" Link="Contract/EngineHarness.cs" />
     <Compile Include="../DataStudio.Kafka.Tests/Support/TestLogEscape.cs" Link="Support/Linked/TestLogEscape.cs" />
+    <Compile Include="../DataStudio.Kafka.Tests/Support/CountingCodec.cs" Link="Support/Linked/CountingCodec.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Support/ComposedRailAssertions.cs" Link="Support/Linked/ComposedRailAssertions.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Support/CapturingLoggerProvider.cs" Link="Support/Linked/CapturingLoggerProvider.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />

@@ -44,6 +44,9 @@ internal interface IContractCluster : IAsyncDisposable
     /// <summary>Whether the topic exists, asked in a way that cannot create it (the live cluster asks as the seeding principal with auto-creation off).</summary>
     Task<bool> TopicExistsAsync(string topic);
 
+    /// <summary>Raises the topic's partition count to <paramref name="totalPartitions" />, as a Kafka admin does; the cluster is wholly in the new state when this returns.</summary>
+    Task AddPartitionsAsync(string topic, int totalPartitions);
+
     /// <summary>Appends records to one partition, in order.</summary>
     Task ProduceAsync(string topic, int partition, IReadOnlyList<ContractRecord> records);
 

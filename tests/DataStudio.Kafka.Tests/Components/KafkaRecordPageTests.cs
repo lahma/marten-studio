@@ -160,4 +160,23 @@ public class KafkaRecordPageTests
         page.WaitForAssertion(() => page.Markup.Should().Contain(KafkaText.NoRecordAtThisOffset));
         page.Find(".ms-k-note").TextContent.Should().Contain("No record at offset 3");
     }
+
+    [Fact]
+    public async Task A_record_with_no_timestamp_says_so_and_never_shows_the_epoch_or_offers_a_search_around_it()
+    {
+        // A LogAppendTime record read through the Dekaf driver has no timestamp (thomhurst/Dekaf#4209), as a record of an old format never had one.
+        await using KafkaSearchRig rig = new();
+        rig.Topic("orders");
+
+        for (int i = 0; i < 3; i++)
+        {
+            rig.Cluster.Produce("orders", 0, System.Text.Encoding.UTF8.GetBytes("k" + i), System.Text.Encoding.UTF8.GetBytes("v" + i), [], -1);
+        }
+
+        IRenderedComponent<KafkaRecordPage> page = await OpenAsync(rig, "topic=orders&partition=0&offset=1");
+
+        page.WaitForAssertion(() => page.FindAll("table.ms-k-neighbours tbody tr").Should().HaveCount(3));
+        page.Markup.Should().Contain(KafkaText.TimestampNotAvailable).And.NotContain("1970");
+        page.Markup.Should().NotContain("Search around this record", "a window cannot be built around a time the record does not have");
+    }
 }
