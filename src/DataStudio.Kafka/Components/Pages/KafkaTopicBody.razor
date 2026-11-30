@@ -3,6 +3,7 @@
 @using DataStudio.Kafka.Core.Catalog
 @using DataStudio.Kafka.Core.Clusters
 @using DataStudio.Kafka.Core.Windows
+@using DataStudio.Kafka.Core.Wire
 @using Microsoft.Extensions.Logging
 @inject KafkaState State
 @inject KafkaCatalogService Catalog
@@ -204,6 +205,7 @@
                         <tr>
                             <th>Group</th>
                             <th>State</th>
+                            <th>Protocol</th>
                             <th>Members</th>
                             <th title="@KafkaDisplay.OffsetSpanTitle">Total lag</th>
                         </tr>
@@ -216,11 +218,12 @@
                                 @if (group.State.IsAvailable)
                                 {
                                     <td class="ms-table-cell">@group.State.Value.State</td>
+                                    <td class="ms-table-cell">@KafkaText.GroupType(group.State.Value.GroupType)</td>
                                     <td class="ms-table-cell">@group.State.Value.MemberCount</td>
                                 }
                                 else
                                 {
-                                    <td class="ms-table-cell ms-muted" colspan="2">@KafkaAccessText.Describe(group.State.Error!)</td>
+                                    <td class="ms-table-cell ms-muted" colspan="3">@KafkaAccessText.Describe(group.State.Error!)</td>
                                 }
                                 <td class="ms-table-cell ms-k-span">@TotalLagText(group)</td>
                             </tr>
@@ -255,6 +258,35 @@
                                         <td class="ms-table-cell">@lag.Partition.Partition</td>
                                         <td class="ms-table-cell">@CommittedText(lag)</td>
                                         <td class="ms-table-cell">@(lag.Lag is { } value ? KafkaDisplay.Number(value) : "—")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </TableScroll>
+                </details>
+            }
+
+            @foreach (KafkaGroupOverview group in readingGroups.Where(static x => x.State.IsAvailable && x.State.Value.Members.Count > 0))
+            {
+                @* A member of a consumer-protocol group (KIP-848) also has a target assignment, the broker's wish; it is shown only where it differs from what the member holds, which is a member still taking partitions over or giving them up (310-E). *@
+                <details class="ms-k-group-lag" @key="@("members:" + group.GroupId)">
+                    <summary>@KafkaText.GroupMembers(group.GroupId)</summary>
+                    <TableScroll Label="@KafkaText.GroupMembers(group.GroupId)">
+                        <table class="ms-table">
+                            <thead>
+                                <tr>
+                                    <th>Client</th>
+                                    <th>Partitions</th>
+                                    <th>Target</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (WireGroupMember member in group.State.Value.Members.OrderBy(static x => x.ClientId, StringComparer.Ordinal).ThenBy(static x => x.MemberId, StringComparer.Ordinal))
+                                {
+                                    <tr class="ms-table-row" @key="member.MemberId">
+                                        <td class="ms-table-cell"><code>@member.ClientId</code></td>
+                                        <td class="ms-table-cell">@PartitionsText(member.Assignment)</td>
+                                        <td class="ms-table-cell">@TargetText(member)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -542,6 +574,22 @@
     }
 
     private static string ConfigText(long? value) => value is { } number ? (number < 0 ? "-1 (unlimited)" : KafkaDisplay.Number(number)) : "not set";
+
+    private static string PartitionsText(IReadOnlyList<WirePartition> partitions) =>
+        partitions.Count == 0
+            ? KafkaText.NoPartitions
+            : string.Join(", ", partitions.OrderBy(static x => x.Topic, StringComparer.Ordinal).ThenBy(static x => x.Partition).Select(static x => x.ToString()));
+
+    /// <summary>The member's target where it differs from what it holds; nothing otherwise (a classic member has none).</summary>
+    private static string TargetText(WireGroupMember member)
+    {
+        if (member.TargetAssignment is not { } target || target.OrderBy(static x => x.Topic, StringComparer.Ordinal).ThenBy(static x => x.Partition).SequenceEqual(member.Assignment.OrderBy(static x => x.Topic, StringComparer.Ordinal).ThenBy(static x => x.Partition)))
+        {
+            return string.Empty;
+        }
+
+        return target.Count == 0 ? KafkaText.TargetNone : PartitionsText(target);
+    }
 
     private static string TotalLagText(KafkaGroupOverview group)
     {

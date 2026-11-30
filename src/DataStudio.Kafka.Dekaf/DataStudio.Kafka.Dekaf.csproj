@@ -42,6 +42,11 @@
     <PackageReference Include="Dekaf.Compression.Snappy" />
   </ItemGroup>
 
+  <!-- The floor the Dekaf client guard compares the loaded Dekaf with (DekafClientGuard): the build's own DataStudioDekafFloor, so that no literal in the source can drift from it. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="DataStudioDekafFloor" Value="$(DataStudioDekafFloor)" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="DataStudio.Kafka.Tests" />
     <InternalsVisibleTo Include="DataStudio.Kafka.Integration.Tests" />

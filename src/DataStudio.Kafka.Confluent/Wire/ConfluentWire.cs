@@ -290,13 +290,17 @@ internal sealed class ConfluentWire(
                     description.Members?.Count ?? 0,
                     description.PartitionAssignor)
                 {
+                    GroupType = GroupTypeOf(description),
                     Members =
                     [
                         .. (description.Members ?? []).Select(static member => new WireGroupMember(
                             member.ConsumerId ?? string.Empty,
                             member.ClientId ?? string.Empty,
                             member.Host ?? string.Empty,
-                            [.. (member.Assignment?.TopicPartitions ?? []).Select(static x => new WirePartition(x.Topic, x.Partition.Value))])),
+                            [.. (member.Assignment?.TopicPartitions ?? []).Select(static x => new WirePartition(x.Topic, x.Partition.Value))],
+
+                            // librdkafka answers a target assignment for a consumer-protocol member (an empty list for one that has none) and none for a classic member (310-E).
+                            member.TargetAssignment is { } target ? [.. (target.TopicPartitions ?? []).Select(static x => new WirePartition(x.Topic, x.Partition.Value))] : null)),
                     ],
                 });
             },
@@ -305,6 +309,20 @@ internal sealed class ConfluentWire(
     /// <inheritdoc />
     public IWireScanReader OpenReader(WireReaderOptions readerOptions) =>
         new ConfluentScanReader(cluster, groupIdPrefix, readerOptions, events);
+
+    /// <summary>
+    /// The group's protocol as librdkafka reports it. A group the broker does not know is <c>Dead</c> and still reports <c>Classic</c> (measured on Kafka 4.4.0, Confluent.Kafka 2.14.0), so it is
+    /// <see cref="WireGroupType.Unknown" />, as the Dekaf driver reports it.
+    /// </summary>
+    private static WireGroupType GroupTypeOf(ConsumerGroupDescription description) =>
+        description.State == ConsumerGroupState.Dead
+            ? WireGroupType.Unknown
+            : description.GroupType switch
+            {
+                ConsumerGroupType.Classic => WireGroupType.Classic,
+                ConsumerGroupType.Consumer => WireGroupType.Consumer,
+                _ => WireGroupType.Unknown,
+            };
 
     private static WireTopicDescription Describe(TopicDescription description) => new(
         description.Name,

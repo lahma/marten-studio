@@ -218,6 +218,7 @@ internal sealed class KafkaDiagnostics(
             ReadAt = Now(),
             Problem = description.Error is { } describeError && !unknown ? Problem(describeError) : null,
             State = description.Error is null ? description.Value.State : unknown ? "Dead" : string.Empty,
+            GroupType = description.Error is null ? GroupTypeOf(description.Value.GroupType) : KafkaGroupType.Unknown,
             Members = members,
             Partitions = [.. rows.Values.OrderBy(static x => x.Topic, StringComparer.Ordinal).ThenBy(static x => x.Partition)],
             OffsetsProblem = offsetsProblem,
@@ -342,13 +343,23 @@ internal sealed class KafkaDiagnostics(
         MemberId = member.MemberId,
         ClientId = member.ClientId,
         Host = member.Host,
-        Assignment =
-        [
-            .. member.Assignment
-                .OrderBy(static x => x.Topic, StringComparer.Ordinal)
-                .ThenBy(static x => x.Partition)
-                .Select(static x => new KafkaTopicPartition { Topic = x.Topic, Partition = x.Partition }),
-        ],
+        Assignment = Ordered(member.Assignment),
+        TargetAssignment = member.TargetAssignment is { } target ? Ordered(target) : null,
+    };
+
+    private static KafkaTopicPartition[] Ordered(IReadOnlyList<WirePartition> partitions) =>
+    [
+        .. partitions
+            .OrderBy(static x => x.Topic, StringComparer.Ordinal)
+            .ThenBy(static x => x.Partition)
+            .Select(static x => new KafkaTopicPartition { Topic = x.Topic, Partition = x.Partition }),
+    ];
+
+    private static KafkaGroupType GroupTypeOf(WireGroupType type) => type switch
+    {
+        WireGroupType.Classic => KafkaGroupType.Classic,
+        WireGroupType.Consumer => KafkaGroupType.Consumer,
+        _ => KafkaGroupType.Unknown,
     };
 
     /// <summary>A wire error as the API returns it: its kind, its code and the studio's sentence (<see cref="KafkaAccessText" />).</summary>

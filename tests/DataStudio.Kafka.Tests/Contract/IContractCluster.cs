@@ -68,4 +68,35 @@ internal interface IContractCluster : IAsyncDisposable
     /// has assigned it every partition of the topic; disposing it leaves the group (D50's member list).
     /// </summary>
     Task<IAsyncDisposable> JoinGroupAsync(string group, string clientId, string topic);
+
+    /// <summary>
+    /// Starts one more member of <paramref name="group" /> under a protocol (310-E), which keeps polling until it is disposed or told to stop, so that a second member can be given its share. With
+    /// <paramref name="awaitAssignment" /> it returns once the member owns a partition; without, as soon as the broker has it in the group (a member that has nothing yet).
+    /// </summary>
+    /// <param name="group">The group.</param>
+    /// <param name="clientId">The member's client id.</param>
+    /// <param name="topic">The topic.</param>
+    /// <param name="protocol">The group protocol the member joins with.</param>
+    /// <param name="awaitAssignment">Whether to wait until the member owns a partition.</param>
+    Task<IContractMember> JoinGroupMemberAsync(string group, string clientId, string topic, ContractGroupProtocol protocol, bool awaitAssignment);
+}
+
+/// <summary>The group protocol a contract member joins with.</summary>
+internal enum ContractGroupProtocol
+{
+    /// <summary>The classic protocol.</summary>
+    Classic,
+
+    /// <summary>Kafka 4's consumer protocol (KIP-848).</summary>
+    Consumer,
+}
+
+/// <summary>A member of a group a contract test started: leaving the group when disposed.</summary>
+internal interface IContractMember : IAsyncDisposable
+{
+    /// <summary>
+    /// Stops the member polling, as a consumer stuck in its processing does: it stays in the group but never acknowledges a revocation, so a partition it owns is not given to anyone else while the
+    /// broker still means to (the member that is to take it over has it as its target and not yet as its assignment).
+    /// </summary>
+    void StopPolling();
 }

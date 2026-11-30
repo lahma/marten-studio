@@ -12,7 +12,7 @@ namespace DataStudio.Kafka.Tests.Conventions;
 /// <remarks>
 /// The catalog's records are the engine's API (D-ENGINE 10.4: "the catalog's records only"), and some of their fields are wire value types: a field is a
 /// <c>KafkaField&lt;T&gt;</c> whose error is a <c>WireError</c>, a cluster overview holds a <c>WireClusterDescription</c>, a group overview a
-/// <c>WireGroupDescription</c> and a lag a <c>WirePartition</c>, and a match says whether its timestamp is <c>CreateTime</c> or <c>LogAppendTime</c> in a <c>WireTimestampType</c> (UI-B draws it). Those carry metadata, never a record's key, headers or value; everything that could
+/// <c>WireGroupDescription</c> with its <c>WireGroupMember</c>s and <c>WireGroupType</c> (the topic page lists a group's members, 310-E) and a lag a <c>WirePartition</c>, and a match says whether its timestamp is <c>CreateTime</c> or <c>LogAppendTime</c> in a <c>WireTimestampType</c> (UI-B draws it). Those carry metadata, never a record's key, headers or value; everything that could
 /// (<c>WireRecord</c>, <c>WireHeader</c>, <c>IKafkaWire</c>, <c>IWireScanReader</c>, <c>WireReadOutcome</c>) is refused.
 /// </remarks>
 public class WireTypesStayInTheEngineTests
@@ -24,6 +24,8 @@ public class WireTypesStayInTheEngineTests
         "DataStudio.Kafka.Core.Wire.WireClusterDescription",
         "DataStudio.Kafka.Core.Wire.WireNode",
         "DataStudio.Kafka.Core.Wire.WireGroupDescription",
+        "DataStudio.Kafka.Core.Wire.WireGroupMember",
+        "DataStudio.Kafka.Core.Wire.WireGroupType",
         "DataStudio.Kafka.Core.Wire.WirePartition",
         "DataStudio.Kafka.Core.Wire.KafkaAclOperation",
         "DataStudio.Kafka.Core.Wire.KafkaResourceType",

@@ -171,6 +171,12 @@ internal sealed record WireGroupOffset(WirePartition Partition, long? Committed,
 /// <param name="PartitionAssignor">The assignor, when known.</param>
 internal sealed record WireGroupDescription(string GroupId, string State, int MemberCount, string? PartitionAssignor)
 {
+    /// <summary>
+    /// The protocol the group is on, as the broker says it (310-E): <see cref="WireGroupType.Classic" />, <see cref="WireGroupType.Consumer" /> (KIP-848, which a classic group becomes when a consumer-protocol member joins it
+    /// and the broker's migration policy allows it), or <see cref="WireGroupType.Unknown" /> for a group the broker does not know (a <c>Dead</c> one) or a type this build does not name.
+    /// </summary>
+    public WireGroupType GroupType { get; init; }
+
     /// <summary>The group's members with their assignments, as the describe answered them (D50).</summary>
     public IReadOnlyList<WireGroupMember> Members { get; init; } = [];
 }
@@ -180,7 +186,24 @@ internal sealed record WireGroupDescription(string GroupId, string State, int Me
 /// <param name="ClientId">The member's <c>client.id</c>.</param>
 /// <param name="Host">The member's address as the coordinator sees it.</param>
 /// <param name="Assignment">The partitions assigned to it; none for a member that stands by.</param>
-internal sealed record WireGroupMember(string MemberId, string ClientId, string Host, IReadOnlyList<WirePartition> Assignment);
+/// <param name="TargetAssignment">
+/// The partitions the broker means it to own (KIP-848): where it differs from <paramref name="Assignment" /> the member is still taking over or giving up partitions. Empty for a consumer-protocol member that has none, and
+/// <see langword="null" /> where the protocol has no such thing: a member of a classic group.
+/// </param>
+internal sealed record WireGroupMember(string MemberId, string ClientId, string Host, IReadOnlyList<WirePartition> Assignment, IReadOnlyList<WirePartition>? TargetAssignment = null);
+
+/// <summary>The group protocol a group is on (310-E).</summary>
+internal enum WireGroupType
+{
+    /// <summary>The group is not known to the broker, or its type is one this build does not name.</summary>
+    Unknown,
+
+    /// <summary>The classic protocol: the group leader assigns, and a member has no target assignment.</summary>
+    Classic,
+
+    /// <summary>The consumer protocol (KIP-848): the broker assigns, and a member has a target assignment.</summary>
+    Consumer,
+}
 
 /// <summary>The kind of timestamp a record carries.</summary>
 internal enum WireTimestampType

@@ -146,6 +146,7 @@ internal sealed class FakeKafkaCluster(TimeProvider clock)
     private readonly Dictionary<(string Group, string Topic, int Partition), long> committed = [];
     private readonly Dictionary<string, (string State, int Members)> groups = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlyList<WireGroupMember>> members = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, WireGroupType> groupTypes = new(StringComparer.Ordinal);
     private readonly HashSet<(KafkaAclOperation, KafkaResourceType, string)> denied = [];
     private readonly Dictionary<WireCall, Queue<WireError>> failures = [];
     private readonly List<FakeCall> calls = [];
@@ -272,16 +273,31 @@ internal sealed class FakeKafkaCluster(TimeProvider clock)
         {
             groups[group] = (state, members);
             this.members.Remove(group);
+            groupTypes.Remove(group);
         }
     }
 
-    /// <summary>A group with these members and their assignments, as a describe lists them (D50).</summary>
-    public void SetGroupMembers(string group, string state, params WireGroupMember[] groupMembers)
+    /// <summary>A classic group with these members and their assignments, as a describe lists them (D50).</summary>
+    public void SetGroupMembers(string group, string state, params WireGroupMember[] groupMembers) =>
+        SetGroupMembers(group, state, WireGroupType.Classic, groupMembers);
+
+    /// <summary>A group of a protocol with these members, their assignments and, for a consumer-protocol group, their target assignments (310-E).</summary>
+    public void SetGroupMembers(string group, string state, WireGroupType type, params WireGroupMember[] groupMembers)
     {
         lock (gate)
         {
             groups[group] = (state, groupMembers.Length);
             members[group] = [.. groupMembers];
+            groupTypes[group] = type;
+        }
+    }
+
+    /// <summary>The protocol of a group; unknown for a group the fake does not hold.</summary>
+    public WireGroupType GroupType(string group)
+    {
+        lock (gate)
+        {
+            return groupTypes.TryGetValue(group, out WireGroupType value) ? value : WireGroupType.Unknown;
         }
     }
 
