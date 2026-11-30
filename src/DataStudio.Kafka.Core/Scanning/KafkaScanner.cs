@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Globalization;
 
 using DataStudio.Kafka.Core.Catalog;
 using DataStudio.Kafka.Core.Clusters;
@@ -346,7 +345,7 @@ internal sealed partial class KafkaScanner(
         return new KafkaScanPlan(image, window, ranges, compiled.Contexts, compiled.Errors, compiled.Verdicts, TailEstimate(ranges.Count), limits, audit, tail: request, gaps: gaps);
     }
 
-    private static KafkaScanEstimate TailEstimate(int partitions) => new(0, null, null, partitions, false, "A live tail reads what arrives.");
+    private static KafkaScanEstimate TailEstimate(int partitions) => new KafkaScanEstimate(0, null, null, partitions, false, KafkaEngineText.EstimateTail);
 
     /// <summary>
     /// Where each partition of a tail is read from (D-M5 decision 3.1): its end, which is the last stable offset under <c>read_committed</c> (a
@@ -454,7 +453,7 @@ internal sealed partial class KafkaScanner(
         return string.Join("; ", topics.GroupBy(x => formatted[x.Value], StringComparer.Ordinal).Select(g => string.Join(", ", g.Select(static x => x.Value)) + ": " + g.Key));
     }
 
-    private static PredicateError OnTopic(string topic, PredicateError error) => error with { Message = "on " + topic + ": " + error.Message };
+    private static PredicateError OnTopic(string topic, PredicateError error) => error with { Message = KafkaEngineText.OnTopic(topic, error.Message) };
 
     /// <summary>
     /// Asks the verifier about every topic that has a key clause to explain: a topic that declared a partitioner, or one whose search fixes
@@ -550,9 +549,9 @@ internal sealed partial class KafkaScanner(
                 // Only the clause that fixes the key is pruned; a `~` beside it is still a scan of what is read.
                 result.Add(fixesKey ? verdict with { Kind = topic.VerdictKind, Description = topic.VerdictText! } : verdict);
             }
-            else if (fixesKey || topic.NotPrunedReason == "the search does not fix the key with = or in")
+            else if (fixesKey || topic.NotPrunedReason == KafkaEngineText.NotPrunedKeyNotFixed)
             {
-                result.Add(verdict with { Description = verdict.Description + "; not pruned: " + topic.NotPrunedReason });
+                result.Add(verdict with { Description = KafkaEngineText.VerdictNotPruned(verdict.Description, topic.NotPrunedReason!) });
             }
             else
             {
@@ -796,7 +795,7 @@ internal sealed partial class KafkaScanner(
 
         if (offsets == 0)
         {
-            return new KafkaScanEstimate(0, null, 0, 0, false, "Nothing to read.");
+            return new KafkaScanEstimate(0, null, 0, 0, false, KafkaEngineText.EstimateNothing);
         }
 
         WireIsolation isolation = request.Isolation == KafkaIsolation.Committed ? WireIsolation.ReadCommitted : WireIsolation.ReadUncommitted;
@@ -827,16 +826,16 @@ internal sealed partial class KafkaScanner(
         bool needs = (bytes is { } b && b > limits.ConfirmAboveBytes) || offsets > limits.ConfirmAboveRecords;
 
         string basis = knownOffsets == 0
-            ? string.Create(CultureInfo.InvariantCulture, $"About {offsets:N0} offsets (an upper bound: offsets are not records); the record size is unknown.")
+            ? KafkaEngineText.EstimateSizeUnknown(offsets)
             : unknownTopics == 0
-                ? string.Create(CultureInfo.InvariantCulture, $"About {offsets:N0} offsets (an upper bound: offsets are not records) of about {overall:N0} bytes each, from a sample of at most {RecordSizeSampler.MaxRecords} records.")
-                : string.Create(CultureInfo.InvariantCulture, $"About {offsets:N0} offsets (an upper bound: offsets are not records); the size of {unknownTopics} topic(s) is unknown, so the bytes are a lower bound.");
+                ? KafkaEngineText.EstimateSampled(offsets, overall!.Value, RecordSizeSampler.MaxRecords)
+                : KafkaEngineText.EstimateSomeSizesUnknown(offsets, unknownTopics);
 
         return new KafkaScanEstimate(offsets, overall, bytes, partitions, needs, basis);
     }
 
     private static KafkaScanEstimate Unknown(long offsets, int partitions) =>
-        new(offsets, null, null, partitions, false, "Not estimated: the search text has errors.");
+        new KafkaScanEstimate(offsets, null, null, partitions, false, KafkaEngineText.EstimateNotEstimated);
 }
 
 /// <summary>Holds every running scan, and stops them when the host stops (decision 4.3). No hosted service: disposing the container is the trigger.</summary>

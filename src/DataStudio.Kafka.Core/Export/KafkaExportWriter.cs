@@ -56,9 +56,6 @@ internal sealed record KafkaExportFile(
 /// </summary>
 internal static class KafkaExportWriter
 {
-    /// <summary>What a value that has no text to save says (D-M5 2.3).</summary>
-    public const string NoValueText = "This value has no text to save";
-
     private static readonly UTF8Encoding Utf8 = new(false);
 
     // A cell is read by a person in a spreadsheet: the characters stay as they are (a header's ä is not \u00E4); the cell is quoted by RFC 4180, not by JSON.
@@ -142,7 +139,7 @@ internal static class KafkaExportWriter
     {
         if (ordered.Length != 1)
         {
-            return Refused("A value is saved from one record.");
+            return Refused(KafkaEngineText.ValueFromOneRecord);
         }
 
         KafkaMatch match = ordered[0];
@@ -150,7 +147,7 @@ internal static class KafkaExportWriter
         // A match read without the payload grant holds no value, whatever the visitor's grant is now; a withheld value is withheld in a file too.
         if (!match.ReadWithPayload || match.ValueWithheldBy is not null || match.ValueText is not { } text)
         {
-            return Refused(NoValueText);
+            return Refused(KafkaEngineText.NoValueText);
         }
 
         bool json = match.ValueTextKind == KafkaValueTextKind.Json;
@@ -161,9 +158,7 @@ internal static class KafkaExportWriter
         // A value over the limit is refused by name, so that the visitor learns which setting to raise; it is never an empty file.
         if (content.Length > maxBytes)
         {
-            return Refused(string.Create(
-                CultureInfo.InvariantCulture,
-                $"This value is {KafkaRecordRead.Bytes(content.Length)}, more than KafkaOptions.Limits.MaxExportBytes ({KafkaRecordRead.Bytes(maxBytes)})"));
+            return Refused(KafkaEngineText.ValueTooLarge(content.Length, maxBytes));
         }
 
         return new KafkaExportFile(KafkaExportFormat.Value, content, extension, contentType, 1, 0, true, match.ValueTruncated, null);

@@ -6,11 +6,12 @@ namespace DataStudio.Kafka.Core;
 
 /// <summary>
 /// The Kafka engine's own words (D49): every sentence it says to a host that registers it (the driver refusals, the options' problems, the
-/// cluster registry's refusals) and every note the Settings page shows about a cluster a source did not list. A sentence is a constant, or a method
-/// that composes it from values; nothing else in this assembly spells one, which <c>KafkaEngineWordsScanTests</c> holds. The sentences are pinned in
-/// <c>WordsTests_DataStudioKafkaCore</c>, beside <see cref="Catalog.KafkaAccessText" />, which words what a visitor is told of an engine error.
+/// cluster registry's refusals), every note the Settings page shows about a cluster a source did not list, and every text it renders for a page or a host's code (a record read's
+/// texts, a scan's refusals and stops, the export's refusals, the record-index, correlation, estimate, pruning and window notes, and a member place's detail). A sentence is a constant, or a method
+/// that composes it from values; nothing else in this assembly spells one, which <c>KafkaEngineWordsScanTests</c> holds. The type is partial, one file for each area
+/// (<c>KafkaEngineText.Records.cs</c> and the others), and one baseline pins it all: <c>WordsTests_DataStudioKafkaCore</c>, beside <see cref="Catalog.KafkaAccessText" />, which words what a visitor is told of an engine error.
 /// </summary>
-internal static class KafkaEngineText
+internal static partial class KafkaEngineText
 {
     /// <summary>The startup problem of a cluster with no driver.</summary>
     public const string NoDriver = "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf).";

@@ -81,7 +81,7 @@ internal static partial class CorrelationQueryBuilder
         if (redactor.ForHeader(field.Name) is not null)
         {
             // `^=` is refused on a redacted field (D40), searchable or not.
-            notes.Add("`" + field.Grammar + "` is redacted on this topic and is not searched.");
+            notes.Add(KafkaEngineText.CorrelationRedactedNotSearched(field.Grammar));
             return;
         }
 
@@ -110,20 +110,20 @@ internal static partial class CorrelationQueryBuilder
 
         if (field.Source == CorrelationSource.Header && HeaderDenyList.Contains(field.Name))
         {
-            notes.Add("`" + field.Grammar + "` is never searched.");
+            notes.Add(KafkaEngineText.CorrelationNeverSearched(field.Grammar));
             return;
         }
 
         if (field.Source == CorrelationSource.JsonPath && !payloadGranted)
         {
-            notes.Add("`" + field.Grammar + "` needs `ReadPayloads`.");
+            notes.Add(KafkaEngineText.CorrelationNeedsReadPayloads(field.Grammar));
             return;
         }
 
         // `=` and `in` search a redacted field only where the rule says it may be searched.
         if (rule is not null && !rule.Searchable)
         {
-            notes.Add("`" + field.Grammar + "` is redacted on this topic and is not searched.");
+            notes.Add(KafkaEngineText.CorrelationRedactedNotSearched(field.Grammar));
             return;
         }
 
@@ -143,7 +143,7 @@ internal static partial class CorrelationQueryBuilder
 
         if (unsearchable > 0)
         {
-            notes.Add(string.Create(CultureInfo.InvariantCulture, $"{field.Grammar}: {unsearchable} {(unsearchable == 1 ? "value cannot" : "values cannot")} be held in this topic's key format and {(unsearchable == 1 ? "was" : "were")} not searched."));
+            notes.Add(KafkaEngineText.CorrelationValuesNotHeld(field.Grammar, unsearchable));
         }
 
         if (literals.Count == 0)
@@ -211,7 +211,7 @@ internal static partial class CorrelationQueryBuilder
 
             foreach (string kind in dropped.Select(static x => x.Kind).Distinct(StringComparer.Ordinal))
             {
-                notes.Add("`" + kind + "` was not searched on this topic: the search would be too long.");
+                notes.Add(KafkaEngineText.CorrelationKindNotSearched(kind));
             }
 
             clauses = [.. clauses.Where(x => GroupOf(x.Kind) != group)];

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace DataStudio.Kafka.Core.Index;
 
 /// <summary>What the host's record index did for one search plan (AGENTS.md D48).</summary>
@@ -35,12 +33,6 @@ internal sealed record KafkaIndexRange(string Topic, int Partition, long From, l
 /// </summary>
 internal sealed class KafkaIndexNarrowing
 {
-    /// <summary>The note beside a plan whose hints named nothing the plan reads.</summary>
-    public const string PointedNowhereNote = "The host's record index pointed nowhere in this window; the whole window is read.";
-
-    /// <summary>The note beside a plan whose index did not answer.</summary>
-    public const string DidNotAnswerNote = "The host's record index did not answer; the whole window is read.";
-
     private KafkaIndexNarrowing(KafkaIndexOutcome outcome, IReadOnlyList<KafkaIndexRange> ranges, int hintsUsed, int hintsNotUsed, long offsetsInWindow)
     {
         Outcome = outcome;
@@ -74,29 +66,22 @@ internal sealed class KafkaIndexNarrowing
     /// <summary>The sentence for the plan's notes, before the search runs: what the index did to the plan.</summary>
     public string Note => Outcome switch
     {
-        KafkaIndexOutcome.PointedNowhere => PointedNowhereNote,
-        KafkaIndexOutcome.DidNotAnswer => DidNotAnswerNote,
-        _ => string.Create(
-            CultureInfo.InvariantCulture,
-            $"The host's record index narrowed this search to {Ranges.Count:N0} {(Ranges.Count == 1 ? "range" : "ranges")} ({OffsetsRead:N0} of {OffsetsInWindow:N0} offsets of the window)."),
+        KafkaIndexOutcome.PointedNowhere => KafkaEngineText.IndexPointedNowhere,
+        KafkaIndexOutcome.DidNotAnswer => KafkaEngineText.IndexDidNotAnswer,
+        _ => KafkaEngineText.IndexNarrowed(Ranges.Count, OffsetsRead, OffsetsInWindow),
     };
 
     /// <summary>The sentence beside a narrowed result's matches: what the search did not look for.</summary>
     public string? Caveat => !IsNarrowed
         ? null
-        : string.Create(
-            CultureInfo.InvariantCulture,
-            $"Read only where the host's record index pointed ({OffsetsRead:N0} of {OffsetsInWindow:N0} offsets); other matches in the window were not looked for.{NotUsed}");
+        : KafkaEngineText.IndexCaveat(OffsetsRead, OffsetsInWindow) + NotUsed;
 
     /// <summary>
     /// The sentence of a narrowed run with no match: a negative is said only of what <b>this run</b> read, never of the ranges as a whole, because a
     /// run that continues another reads the rest of them and the first may have found matches there.
     /// </summary>
     /// <param name="records">The records this run read.</param>
-    public string NoMatch(long records) =>
-        string.Create(
-            CultureInfo.InvariantCulture,
-            $"No match in the {records:N0} {(records == 1 ? "record" : "records")} read from the {Ranges.Count:N0} {(Ranges.Count == 1 ? "range" : "ranges")} the host's record index named. The rest of the window was not read.");
+    public string NoMatch(long records) => KafkaEngineText.IndexNoMatch(records, Ranges.Count);
 
     /// <summary>What the audit message adds: <c>; narrowed by the host's record index to 2 ranges of orders (60 offsets)</c>; empty when the index narrowed nothing.</summary>
     public string AuditSuffix
@@ -109,21 +94,14 @@ internal sealed class KafkaIndexNarrowing
             }
 
             string[] topics = [.. Ranges.Select(static x => x.Topic).Distinct(StringComparer.Ordinal)];
-            string named = topics.Length switch
-            {
-                1 => topics[0],
-                _ => string.Join(", ", topics[..^1]) + " and " + topics[^1],
-            };
 
-            return string.Create(
-                CultureInfo.InvariantCulture,
-                $"; narrowed by the host's record index to {Ranges.Count:N0} {(Ranges.Count == 1 ? "range" : "ranges")} of {named} ({Offsets(OffsetsRead)})");
+            return KafkaEngineText.IndexAuditSuffix(Ranges.Count, topics, OffsetsRead);
         }
     }
 
     private string NotUsed => HintsNotUsed == 0
         ? string.Empty
-        : string.Create(CultureInfo.InvariantCulture, $" {HintsNotUsed:N0} further {(HintsNotUsed == 1 ? "hint was" : "hints were")} not used.");
+        : KafkaEngineText.IndexHintsNotUsed(HintsNotUsed);
 
     /// <summary>An index that narrowed a plan.</summary>
     /// <param name="ranges">The partitions read.</param>
@@ -140,8 +118,4 @@ internal sealed class KafkaIndexNarrowing
     /// <summary>An index that did not answer.</summary>
     /// <param name="offsetsInWindow">What the plan reads.</param>
     public static KafkaIndexNarrowing DidNotAnswer(long offsetsInWindow) => new(KafkaIndexOutcome.DidNotAnswer, [], 0, 0, offsetsInWindow);
-
-    /// <summary>A count of offsets as a sentence writes it: <c>1 offset</c>, <c>60 offsets</c>.</summary>
-    /// <param name="count">The count.</param>
-    public static string Offsets(long count) => string.Create(CultureInfo.InvariantCulture, $"{count:N0} {(count == 1 ? "offset" : "offsets")}");
 }

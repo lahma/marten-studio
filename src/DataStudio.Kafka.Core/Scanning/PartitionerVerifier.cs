@@ -71,22 +71,20 @@ internal sealed record KafkaTopicPruning(
     public string? VerdictText => !IsPruned
         ? null
         : Partitions.Count == 1
-            ? string.Create(CultureInfo.InvariantCulture, $"one partition: {Partitioner} maps the key to partition {Partitions[0]} of {PartitionCount} (verified on {Checked:N0} records)")
-            : string.Create(CultureInfo.InvariantCulture, $"pruned to partitions {List(Partitions)} of {PartitionCount} ({Partitioner}, verified on {Checked:N0} records)");
+            ? KafkaEngineText.PruningOnePartition(Partitioner!, Partitions[0], PartitionCount, Checked)
+            : KafkaEngineText.PruningSeveralPartitions(List(Partitions), PartitionCount, Partitioner!, Checked);
 
     /// <summary>The sentence beside a result's negatives: what the search did not read.</summary>
     public string? Caveat => !IsPruned
         ? null
-        : string.Create(
-            CultureInfo.InvariantCulture,
-            $"This search read only {(Partitions.Count == 1 ? "partition" : "partitions")} {List(Partitions)} of {PartitionCount} of {Topic} ({Partitioner}, verified on {Checked:N0} records).");
+        : KafkaEngineText.PruningCaveat(Partitions.Count == 1, List(Partitions), PartitionCount, Topic, Partitioner!, Checked);
 
     /// <summary>What the audit message adds for this topic: <c>; pruned to partition 3 of orders</c>, or <c>; pruned to 1 of 6 partitions of orders</c> where the key is masked.</summary>
     public string AuditSuffix => !IsPruned
         ? string.Empty
         : KeyRedacted
-            ? string.Create(CultureInfo.InvariantCulture, $"; pruned to {Partitions.Count} of {PartitionCount} partitions of {Topic}")
-            : string.Create(CultureInfo.InvariantCulture, $"; pruned to {(Partitions.Count == 1 ? "partition" : "partitions")} {List(Partitions)} of {Topic}");
+            ? KafkaEngineText.PruningAuditMasked(Partitions.Count, PartitionCount, Topic)
+            : KafkaEngineText.PruningAudit(Partitions.Count == 1, List(Partitions), Topic);
 
     /// <summary>Writes partitions as <c>3</c>, <c>1 and 3</c> or <c>1, 2 and 3</c>.</summary>
     /// <param name="partitions">The partitions.</param>
@@ -177,17 +175,17 @@ internal sealed class PartitionerVerifier(
 
         if (partitioner is null)
         {
-            return NotPruned(request, null, null, "the topic declares no partitioner");
+            return NotPruned(request, null, null, KafkaEngineText.NotPrunedNoPartitioner);
         }
 
         if (request.KeySet is not { } keySet)
         {
-            return NotPruned(request, partitioner, null, "the search does not fix the key with = or in");
+            return NotPruned(request, partitioner, null, KafkaEngineText.NotPrunedKeyNotFixed);
         }
 
         if (request.DisablePruning)
         {
-            return NotPruned(request, partitioner, null, "you asked to search every partition");
+            return NotPruned(request, partitioner, null, KafkaEngineText.NotPrunedEveryPartitionAsked);
         }
 
         KafkaKeyFormat format = request.Descriptor.KeyFormat;
@@ -198,13 +196,13 @@ internal sealed class PartitionerVerifier(
                 request,
                 partitioner,
                 null,
-                "a JSON-string key with characters other than letters, digits, space and -_.:@ is escaped differently by different serializers");
+                KafkaEngineText.NotPrunedKeyEscaped);
         }
 
         if (KeyPruning.Forms(format, keySet) is not { Count: > 0 } forms)
         {
             // A literal the format cannot write is a compile error long before this point; if it is ever reached, nothing is claimed.
-            return NotPruned(request, partitioner, null, "the search does not fix the key with = or in");
+            return NotPruned(request, partitioner, null, KafkaEngineText.NotPrunedKeyNotFixed);
         }
 
         List<byte[]> offenders;
@@ -217,7 +215,7 @@ internal sealed class PartitionerVerifier(
         {
             // Host code: a plan never fails for it.
             LogFailure(request, exception.GetType().Name);
-            return NotPruned(request, partitioner, new PartitionerCheck.NotReadable(), "the sample could not be read");
+            return NotPruned(request, partitioner, new PartitionerCheck.NotReadable(), KafkaEngineText.NotPrunedSampleNotReadable);
         }
 
         if (offenders.Count > 0)
@@ -227,19 +225,19 @@ internal sealed class PartitionerVerifier(
                 partitioner,
                 null,
                 offenders.Any(static x => x.Length == 0)
-                    ? $"{partitioner.Name} does not decide the partition of an empty key"
-                    : $"{partitioner.Name} does not decide the partition of every key the search names");
+                    ? KafkaEngineText.NotPrunedEmptyKey(partitioner.Name)
+                    : KafkaEngineText.NotPrunedKeyUndecided(partitioner.Name));
         }
 
         // Where the keys map to is known before anything is read: a key set that reaches every partition has nothing to skip.
         if (!TryPartitions(request, partitioner, forms, out List<int> partitions))
         {
-            return NotPruned(request, partitioner, new PartitionerCheck.NotReadable(), "the sample could not be read");
+            return NotPruned(request, partitioner, new PartitionerCheck.NotReadable(), KafkaEngineText.NotPrunedSampleNotReadable);
         }
 
         if (partitions.Count >= request.PartitionCount)
         {
-            return NotPruned(request, partitioner, null, "the keys the search names map to every partition of the topic, so there is nothing to skip");
+            return NotPruned(request, partitioner, null, KafkaEngineText.NotPrunedKeysReachEveryPartition);
         }
 
         if (request.Previous is { IsPruned: true } previous
@@ -255,7 +253,7 @@ internal sealed class PartitionerVerifier(
 
         if (offsets < MinWindowOffsets)
         {
-            return NotPruned(request, partitioner, null, "the window has fewer than 400 offsets, so it is read whole");
+            return NotPruned(request, partitioner, null, KafkaEngineText.NotPrunedSmallWindow);
         }
 
         PartitionerCheck check = await CheckAsync(request, partitioner, owner, cost, cancellationToken).ConfigureAwait(false);
@@ -266,27 +264,24 @@ internal sealed class PartitionerVerifier(
                 return new KafkaTopicPruning(request.Topic, partitioner.Name, request.PartitionCount, partitions, check, null, request.KeyRedacted);
 
             case PartitionerCheck.Mismatch mismatch:
-                string expected = request.KeyRedacted ? "another partition" : "partition " + mismatch.Expected.ToString(CultureInfo.InvariantCulture);
                 return NotPruned(
                     request,
                     partitioner,
                     check,
-                    string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"record {mismatch.Partition}/{mismatch.Offset} is in partition {mismatch.Partition}, and {partitioner.Name} maps its key to {expected}"));
+                    KafkaEngineText.NotPrunedMismatch(mismatch.Partition, mismatch.Offset, partitioner.Name, request.KeyRedacted, mismatch.Expected));
 
             case PartitionerCheck.TooFewKeys few:
                 return NotPruned(
                     request,
                     partitioner,
                     check,
-                    string.Create(CultureInfo.InvariantCulture, $"only {few.Checked:N0} keyed records could be checked; at least {MinCheckedRecords} are needed"));
+                    KafkaEngineText.NotPrunedTooFewKeys(few.Checked, MinCheckedRecords));
 
             case PartitionerCheck.RangeWithoutKeys without:
-                return NotPruned(request, partitioner, check, string.Create(CultureInfo.InvariantCulture, $"partition {without.Partition} gave no keyed record to check"));
+                return NotPruned(request, partitioner, check, KafkaEngineText.NotPrunedRangeWithoutKeys(without.Partition));
 
             default:
-                return NotPruned(request, partitioner, check, "the sample could not be read");
+                return NotPruned(request, partitioner, check, KafkaEngineText.NotPrunedSampleNotReadable);
         }
     }
 

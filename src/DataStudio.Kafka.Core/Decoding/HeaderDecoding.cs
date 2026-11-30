@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -142,8 +141,4 @@ internal static class ConfluentWireFormat
         schemaId = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(value.Slice(1, 4));
         return true;
     }
-
-    /// <summary>How the format reads in the match.</summary>
-    /// <param name="schemaId">The schema id.</param>
-    public static string Describe(int schemaId) => string.Create(CultureInfo.InvariantCulture, $"Confluent wire format, schema id {schemaId}");
 }

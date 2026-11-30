@@ -6,169 +6,472 @@ At least one Kafka cluster is required: call AddCluster.
 [ClusterSourceNeedsServices]
 Data Studio's Kafka options name a cluster source, which needs the application's services to run.
 
+[EstimateNotEstimated]
+Not estimated: the search text has errors.
+
+[EstimateNothing]
+Nothing to read.
+
+[EstimateRecordRead]
+A record read: at most 21 offsets.
+
+[EstimateTail]
+A live tail reads what arrives.
+
+[IndexDidNotAnswer]
+The host's record index did not answer; the whole window is read.
+
+[IndexPointedNowhere]
+The host's record index pointed nowhere in this window; the whole window is read.
+
 [NoDriver]
 No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf).
+
+[NoValueText]
+This value has no text to save
+
+[NotPrunedEveryPartitionAsked]
+you asked to search every partition
+
+[NotPrunedKeyEscaped]
+a JSON-string key with characters other than letters, digits, space and -_.:@ is escaped differently by different serializers
+
+[NotPrunedKeyNotFixed]
+the search does not fix the key with = or in
+
+[NotPrunedKeysReachEveryPartition]
+the keys the search names map to every partition of the topic, so there is nothing to skip
+
+[NotPrunedNoPartitioner]
+the topic declares no partitioner
+
+[NotPrunedSampleNotReadable]
+the sample could not be read
+
+[NotPrunedSmallWindow]
+the window has fewer than 400 offsets, so it is read whole
 
 [SomeClustersListedAfterStart]
 Some clusters are listed once the application has started.
 
-[ClusterKeyAlreadyRegistered("<entryKey>")]
+[ValueFromOneRecord]
+A value is saved from one record.
+
+[WindowCompactedTopic]
+Compacted topic: a time-window search can miss superseded keys and sees tombstones
+
+[WindowEndsBeforeStart]
+The window must start before it ends.
+
+[WindowIncludesUncommitted]
+Includes uncommitted records: a record may belong to a transaction that is later aborted
+
+[WindowNotUtc]
+The window's times must be UTC.
+
+[WindowTieredStorage]
+Older records are in tiered storage: reading them is slower and may cost more
+
+[ClusterKeyAlreadyRegistered("sample")]
 What: a cluster
 Reason: its key is already used
-Text: A cluster keyed '<entryKey>' is already registered, so the one found was not listed.
+Text: A cluster keyed 'sample' is already registered, so the one found was not listed.
 
-[ClusterKeyDuplicate("<label>")]
-<label>: the key is used by more than one cluster.
+[ClusterKeyDuplicate("sample")]
+sample: the key is used by more than one cluster.
 
-[ClusterKeyInvalid("<label>")]
-<label>: the key must be lower-case letters, digits and hyphens, starting with a letter or digit, at most 63 characters.
+[ClusterKeyInvalid("sample")]
+sample: the key must be lower-case letters, digits and hyphens, starting with a letter or digit, at most 63 characters.
 
-[ConsumerGroupIdLength("<label>")]
-<label>: a consumer group id must be 1 to 255 characters.
+[ConsumerGroupIdLength("sample")]
+sample: a consumer group id must be 1 to 255 characters.
 
-[ContributedClusterBreaksRule(["<problems> 1", "<problems> 2"])]
+[ContributedClusterBreaksRule(["alpha", "beta"])]
 What: a cluster
 Reason: it breaks a rule for clusters
-Text: <problems> 1 <problems> 2
+Text: alpha beta
 
-[CorrelationAttributeNameInvalid("<where>", "<field>")]
-<where> <field>: a CloudEvents attribute name is 1 to 20 lower-case letters and digits.
+[CorrelationAttributeNameInvalid("sample", "sample")]
+sample sample: a CloudEvents attribute name is 1 to 20 lower-case letters and digits.
 
-[CorrelationDocumentAndStream("<where>", "<field>")]
-<where> <field>: Document and Stream cannot both be called on one field.
+[CorrelationDocumentAndStream("sample", "sample")]
+sample sample: Document and Stream cannot both be called on one field.
 
-[CorrelationDocumentTypeInvalid("<where>", "<field>", 3)]
-<where> <field>: a document type is 1 to 3 characters with no control character.
+[CorrelationDocumentTypeInvalid("sample", "sample", 3)]
+sample sample: a document type is 1 to 3 characters with no control character.
 
-[CorrelationFieldTwice("<where>", "<field>")]
-<where> <field> is declared twice (names are compared ignoring case).
+[CorrelationFieldTwice("sample", "sample")]
+sample sample is declared twice (names are compared ignoring case).
 
-[CorrelationHeaderDenied("<where>", "<field>")]
-<where> <field> is on the header deny-list and is never a correlation field.
+[CorrelationHeaderDenied("sample", "sample")]
+sample sample is on the header deny-list and is never a correlation field.
 
-[CorrelationHeaderNameInvalid("<where>", "<field>")]
-<where> <field>: a header name is 1 to 256 letters, digits, '.', '_' and '-'.
+[CorrelationHeaderNameInvalid("sample", "sample")]
+sample sample: a header name is 1 to 256 letters, digits, '.', '_' and '-'.
 
-[CorrelationKindInvalid("<where>", "<field>")]
-<where> <field>: a kind is a lower-case letter then up to 39 lower-case letters, digits and '-', or 'document:' and a document type.
+[CorrelationKindInvalid("sample", "sample")]
+sample sample: a kind is a lower-case letter then up to 39 lower-case letters, digits and '-', or 'document:' and a document type.
 
-[CorrelationPathInvalid("<where>", "<field>", 3)]
-<where> <field>: not a JSON path the search can read ($.name, $.name[0], $.name[*], at most 3 steps).
+[CorrelationKindNotSearched("sample")]
+`sample` was not searched on this topic: the search would be too long.
 
-[CorrelationStoreInvalid("<where>", "<field>", 3)]
-<where> <field>: a store is 1 to 3 characters.
+[CorrelationKindValuesNotUsed(3, "sample")]
+3 more `sample` values were not used.
 
-[CorrelationTooManyFields("<where>", 3, 5)]
-<where> has 3 fields, the defaults included; the most is 5. Call WithoutDefaults() to drop the defaults.
+[CorrelationNeedsReadPayloads("sample")]
+`sample` needs `ReadPayloads`.
 
-[CorrelationTraceNeedsHeader("<where>", "<grammar>")]
-<where> <grammar>: the kind 'trace' is for headers that carry a W3C trace context.
+[CorrelationNeverSearched("sample")]
+`sample` is never searched.
 
-[DisplayNameLength("<label>")]
-<label>: DisplayName must be 1 to 100 characters.
+[CorrelationPathInvalid("sample", "sample", 3)]
+sample sample: not a JSON path the search can read ($.name, $.name[0], $.name[*], at most 3 steps).
 
-[EnvironmentLength("<label>")]
-<label>: Environment must be 1 to 40 characters.
+[CorrelationRedactedNotSearched("sample")]
+`sample` is redacted on this topic and is not searched.
 
-[LimitDurationOutOfRange("<prefix>", "<name>", 01:30:00, 00:00:45, 02:00:00)]
-<prefix><name> must be between 00:00:45 and 02:00:00, but is 01:30:00.
+[CorrelationStoreInvalid("sample", "sample", 3)]
+sample sample: a store is 1 to 3 characters.
 
-[LimitOutOfRange("<prefix>", "<name>", 1234, 5678, 9012)]
-<prefix><name> must be between 5,678 and 9,012, but is 1,234.
+[CorrelationTooManyFields("sample", 3, 3)]
+sample has 3 fields, the defaults included; the most is 3. Call WithoutDefaults() to drop the defaults.
 
-[NoBootstrapServers("<label>")]
-<label>: the configuration has no bootstrap.servers.
+[CorrelationTraceNeedsHeader("sample", "sample")]
+sample sample: the kind 'trace' is for headers that carry a W3C trace context.
 
-[NotListed("<what>", "<reason>")]
-Not listed: <what>, because <reason>.
+[CorrelationValuesNotHeld("sample", 3)]
+sample: 3 values cannot be held in this topic's key format and were not searched.
 
-[OptionOutOfRange("<name>", 01:30:00, 00:00:45, 02:00:00)]
-<name> must be between 00:00:45 and 02:00:00, but is 01:30:00.
+[CorrelationValuesNotUsed(3)]
+3 more values were not used.
 
-[OptionsNotValid(["<problems> 1", "<problems> 2"])]
-Data Studio's Kafka options are not valid: <problems> 1 <problems> 2
+[DisplayNameLength("sample")]
+sample: DisplayName must be 1 to 100 characters.
 
-[PatternMatchesEmpty("<shown>")]
-<shown> matches an empty text, so it would mask nothing and run on every value.
+[EnvironmentLength("sample")]
+sample: Environment must be 1 to 40 characters.
 
-[PatternNameInvalid("<label>")]
-<label>: a pattern name is 1 to 64 letters, digits, '-' or '_'.
+[EstimateSampled(1234, 1234, 3)]
+About 1,234 offsets (an upper bound: offsets are not records) of about 1,234 bytes each, from a sample of at most 3 records.
 
-[PatternNeedsBacktracking("<shown>")]
-<shown> uses a construct that cannot run without backtracking (backreferences, lookarounds, atomic groups and conditionals are refused).
+[EstimateSizeUnknown(1234)]
+About 1,234 offsets (an upper bound: offsets are not records); the record size is unknown.
 
-[PatternNotARegularExpression("<shown>")]
-<shown> is not a regular expression .NET can read.
+[EstimateSomeSizesUnknown(1234, 3)]
+About 1,234 offsets (an upper bound: offsets are not records); the size of 3 topic(s) is unknown, so the bytes are a lower bound.
 
-[PatternTooLong("<shown>", 3, 5)]
-<shown> is 3 characters long; the most is 5.
+[HourlyAllowance(null, 1234)]
+your hourly allowance
 
-[RedactionAttributeNameInvalid("<label>")]
-<label>: a redaction rule's CloudEvents attribute name must be 1 to 64 lower-case letters and digits.
+[HourlyAllowance(Process, 1234)]
+your hourly allowance of 1.2 KiB
 
-[RedactionAttributeTwice("<label>", "<attribute>")]
-<label> declares a redaction rule on CloudEvents attribute '<attribute>' twice.
+[HourlyAllowance(Cluster, 1234)]
+your hourly allowance on this cluster of 1.2 KiB
 
-[RedactionHeaderDenied("<label>", "<header>")]
-<label>: header '<header>' is on the built-in deny-list, which can never be searched. Remove Searchable().
+[IndexAuditSuffix(3, ["alpha", "beta"], 1234)]
+; narrowed by the host's record index to 3 ranges of alpha and beta (1,234 offsets)
 
-[RedactionHeaderNameLength("<label>")]
-<label>: a redaction rule's header name must be 1 to 256 characters with no control character.
+[IndexCaveat(1234, 1234)]
+Read only where the host's record index pointed (1,234 of 1,234 offsets); other matches in the window were not looked for.
 
-[RedactionHeaderTwice("<label>", "<header>")]
-<label> declares a redaction rule on header '<header>' twice (names are compared ignoring case).
+[IndexHintsNotUsed(3)]
+ 3 further hints were not used.
 
-[RedactionKeyTwice("<label>")]
-<label> declares a redaction rule on the key twice.
+[IndexNarrowed(3, 1234, 1234)]
+The host's record index narrowed this search to 3 ranges (1,234 of 1,234 offsets of the window).
 
-[RedactionPathInvalid("<label>", "<path>")]
-<label>: the redaction path '<path>' is not a JSON path the search can read ($.name, $.name[0], $.name[*]).
+[IndexNoMatch(1234, 3)]
+No match in the 1,234 records read from the 3 ranges the host's record index named. The rest of the window was not read.
 
-[RedactionPathTwice("<label>", "<path>")]
-<label> declares a redaction rule on '<path>' twice (member names are compared ignoring case).
+[IndexOffsets(1234)]
+1,234 offsets
 
-[SourceFailed("<exceptionType>")]
+[LimitDurationOutOfRange("sample", "sample", 01:30:00, 01:30:00, 01:30:00)]
+samplesample must be between 01:30:00 and 01:30:00, but is 01:30:00.
+
+[LimitOutOfRange("sample", "sample", 1234, 1234, 1234)]
+samplesample must be between 1,234 and 1,234, but is 1,234.
+
+[MemberBehind(1234, 3, "sample")]
+1234 record(s) waiting on its 3 partition(s) in consumer group sample
+
+[MemberEndOffsetUnknown("sample", 3)]
+the end offset of sample partition 3 is not known
+
+[MemberFirstOffsetUnknown("sample", 3)]
+the first offset of sample partition 3 is not known, and the group has committed none
+
+[MemberGroupNotRead("sample", "sample")]
+consumer group sample could not be read: sample
+
+[MemberNotAMember("sample", "sample", 3)]
+not a member of consumer group sample (sample, 3 member(s))
+
+[MemberOffsetsNotRead("sample", 3, "sample")]
+the offsets of sample partition 3 could not be read: sample
+
+[MemberTakingOver(3, "sample")]
+taking over 3 partition(s) in consumer group sample
+
+[NoBootstrapServers("sample")]
+sample: the configuration has no bootstrap.servers.
+
+[NotListed("sample", "sample")]
+Not listed: sample, because sample.
+
+[NotPrunedEmptyKey("sample")]
+sample does not decide the partition of an empty key
+
+[NotPrunedKeyUndecided("sample")]
+sample does not decide the partition of every key the search names
+
+[NotPrunedMismatch(3, 1234, "sample", false, 3)]
+record 3/1234 is in partition 3, and sample maps its key to partition 3
+
+[NotPrunedMismatch(3, 1234, "sample", true, 3)]
+record 3/1234 is in partition 3, and sample maps its key to another partition
+
+[NotPrunedRangeWithoutKeys(3)]
+partition 3 gave no keyed record to check
+
+[NotPrunedTooFewKeys(3, 3)]
+only 3 keyed records could be checked; at least 3 are needed
+
+[OnTopic("sample", "sample")]
+on sample: sample
+
+[OptionOutOfRange("sample", 01:30:00, 01:30:00, 01:30:00)]
+sample must be between 01:30:00 and 01:30:00, but is 01:30:00.
+
+[OptionsNotValid(["alpha", "beta"])]
+Data Studio's Kafka options are not valid: alpha beta
+
+[PatternMatchesEmpty("sample")]
+sample matches an empty text, so it would mask nothing and run on every value.
+
+[PatternNameInvalid("sample")]
+sample: a pattern name is 1 to 64 letters, digits, '-' or '_'.
+
+[PatternNeedsBacktracking("sample")]
+sample uses a construct that cannot run without backtracking (backreferences, lookarounds, atomic groups and conditionals are refused).
+
+[PatternNotARegularExpression("sample")]
+sample is not a regular expression .NET can read.
+
+[PatternTooLong("sample", 3, 3)]
+sample is 3 characters long; the most is 3.
+
+[PruningAudit(false, "sample", "sample")]
+; pruned to partitions sample of sample
+
+[PruningAudit(true, "sample", "sample")]
+; pruned to partition sample of sample
+
+[PruningAuditMasked(3, 3, "sample")]
+; pruned to 3 of 3 partitions of sample
+
+[PruningCaveat(false, "sample", 3, "sample", "sample", 3)]
+This search read only partitions sample of 3 of sample (sample, verified on 3 records).
+
+[PruningCaveat(true, "sample", 3, "sample", "sample", 3)]
+This search read only partition sample of 3 of sample (sample, verified on 3 records).
+
+[PruningOnePartition("sample", 3, 3, 3)]
+one partition: sample maps the key to partition 3 of 3 (verified on 3 records)
+
+[PruningSeveralPartitions("sample", 3, "sample", 3)]
+pruned to partitions sample of 3 (sample, verified on 3 records)
+
+[RecordGone(1234, "sample", 3, 1234)]
+Offset 1234 is gone: the earliest offset sample/3 still holds is 1234 (retention or DeleteRecords removed the rest).
+
+[RecordNoneAtOffset(1234)]
+No record at offset 1234: the topic is compacted, or the offset holds a transaction marker or an aborted record. The nearest records are shown.
+
+[RecordNotAnOffset(1234)]
+Offset 1234 is not an offset.
+
+[RecordNotWritten(1234, "sample", 3, 1234)]
+Offset 1234 has not been written yet: sample/3 ends at offset 1234.
+
+[RecordPartitionNotFound(3, "sample")]
+Partition 3 of topic sample was not found, or this application's credentials cannot describe it.
+
+[RecordPastLastStable(1234, 1234)]
+Offset 1234 is past the last stable offset 1234: an open transaction holds it.
+
+[RecordStop(Completed, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+The read failed. The application's log has the reason.
+
+[RecordStop(MatchLimit, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+The read failed. The application's log has the reason.
+
+[RecordStop(ByteBudget, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+Stopped: the read reached the byte budget of a search.
+
+[RecordStop(RecordBudget, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+Stopped: the read reached the record budget of a search.
+
+[RecordStop(OwnerBudget, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+Stopped: you have read your hourly allowance of 2 GiB.
+
+[RecordStop(Deadline, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+Stopped after 90 min, the longest a record read runs.
+
+[RecordStop(Cancelled, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+Stopped by you.
+
+[RecordStop(CallerGone, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+Stopped by you.
+
+[RecordStop(Shutdown, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+Stopped: the application is shutting down.
+
+[RecordStop(NotAuthorized, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+The read failed. The application's log has the reason.
+
+[RecordStop(Unavailable, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+Stopped: the cluster stopped answering.
+
+[RecordStop(Failed, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+The read failed. The application's log has the reason.
+
+[RecordStop(Paused, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+The read failed. The application's log has the reason.
+
+[RedactionAttributeNameInvalid("sample")]
+sample: a redaction rule's CloudEvents attribute name must be 1 to 64 lower-case letters and digits.
+
+[RedactionAttributeTwice("sample", "sample")]
+sample declares a redaction rule on CloudEvents attribute 'sample' twice.
+
+[RedactionHeaderDenied("sample", "sample")]
+sample: header 'sample' is on the built-in deny-list, which can never be searched. Remove Searchable().
+
+[RedactionHeaderNameLength("sample")]
+sample: a redaction rule's header name must be 1 to 256 characters with no control character.
+
+[RedactionHeaderTwice("sample", "sample")]
+sample declares a redaction rule on header 'sample' twice (names are compared ignoring case).
+
+[RedactionKeyTwice("sample")]
+sample declares a redaction rule on the key twice.
+
+[RedactionPathInvalid("sample", "sample")]
+sample: the redaction path 'sample' is not a JSON path the search can read ($.name, $.name[0], $.name[*]).
+
+[RedactionPathTwice("sample", "sample")]
+sample declares a redaction rule on 'sample' twice (member names are compared ignoring case).
+
+[ScanRefusal(ProcessBusy, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+The most searches this application runs at once are already running. Try again when one has finished.
+
+[ScanRefusal(OwnerBusy, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+Another search of yours is running, in this tab or another. Stop it, or wait for it to finish.
+
+[ScanRefusal(OwnerBudgetSpent, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+You have read your hourly allowance of 2 GiB. It frees up as the hour rolls on.
+
+[ScanRefusal(NeedsConfirmation, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+This search needs your confirmation first.
+
+[ScanRefusal(PredicateInvalid, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+The search text has errors.
+
+[ScanRefusal(ShuttingDown, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+The application is shutting down.
+
+[ScanRefusal(ProfileForbids, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
+This cluster's profile forbids this.
+
+[SourceFailed("sample")]
 What: clusters
-Reason: the source failed (<exceptionType>)
-Text: The source failed and listed nothing (<exceptionType>).
+Reason: the source failed (sample)
+Text: The source failed and listed nothing (sample).
 
-[SourceFailedAgain("<exceptionType>")]
+[SourceFailedAgain("sample")]
 What: tenant clusters
-Reason: the source failed (<exceptionType>)
-Text: The source failed when it was asked again, so its tenant clusters were not listed (<exceptionType>).
+Reason: the source failed (sample)
+Text: The source failed when it was asked again, so its tenant clusters were not listed (sample).
 
-[SourceIncomplete("<source>", "<text>")]
-Source: <source>
+[SourceIncomplete("sample", "sample")]
+Source: sample
 What: some clusters
 Reason: the application had not started
-Text: <text>
+Text: sample
 Generic: Not listed: some clusters, because the application had not started.
 
-[TenantIdInvalid("<label>", 3)]
-<label>: a tenant id must be 1 to 3 characters with no control character.
+[TenantIdInvalid("sample", 3)]
+sample: a tenant id must be 1 to 3 characters with no control character.
 
-[TenantParentNotListed("<key>")]
+[TenantParentNotListed("sample")]
 What: a tenant cluster
 Reason: its cluster was not listed
-Text: Tenant clusters of '<key>' were not listed because that cluster was not.
+Text: Tenant clusters of 'sample' were not listed because that cluster was not.
 
-[TooManyConsumerGroups("<label>", 3)]
-<label>: at most 3 consumer groups can be declared.
+[TooManyConsumerGroups("sample", 3)]
+sample: at most 3 consumer groups can be declared.
 
-[TooManyPathRules("<label>", 3, 5)]
-<label> declares 3 JSON-path redaction rules; the most is 5.
+[TooManyPathRules("sample", 3, 3)]
+sample declares 3 JSON-path redaction rules; the most is 3.
 
-[TooManyPatterns("<label>", 3, 5)]
-<label> declares 3 redaction patterns; the most is 5.
+[TooManyPatterns("sample", 3, 3)]
+sample declares 3 redaction patterns; the most is 3.
 
-[TopicDescriptionLength("<label>", "<name>")]
-<label> '<name>': Description must be 1 to 500 characters.
+[TopicDescriptionLength("sample", "sample")]
+sample 'sample': Description must be 1 to 500 characters.
 
-[TopicNameInvalid("<label>", "<name>")]
-<label> '<name>': the name must be 1 to 249 characters of letters, digits, '.', '_' and '-', and not '.' or '..'.
+[TopicNameInvalid("sample", "sample")]
+sample 'sample': the name must be 1 to 249 characters of letters, digits, '.', '_' and '-', and not '.' or '..'.
 
-[TwoDrivers("<existing>", "<requested>")]
-Data Studio's Kafka engine already uses the <existing> driver, and <requested> was asked for as well: an application uses one Kafka driver.
+[TwoDrivers("sample", "sample")]
+Data Studio's Kafka engine already uses the sample driver, and sample was asked for as well: an application uses one Kafka driver.
+
+[ValueTooLarge(1234, 1234)]
+This value is 1.2 KiB, more than KafkaOptions.Limits.MaxExportBytes (1.2 KiB)
+
+[VerdictNotPruned("sample", "sample")]
+sample; not pruned: sample
+
+[WindowApiUnsupported("sample")]
+This broker does not support sample, so the window does not use it
+
+[WindowConfigNotReadable("sample")]
+sample. The topic's timestamp type is assumed to be CreateTime, so a margin is read past the window's end
+
+[WindowMarginRead(01:30:00, 1234)]
+A record stamped more than 90 min before a later one is not found after offset 1234
+
+[WindowNoMargin(1234)]
+No margin is read past the window's end: a record stamped earlier than one before offset 1234 but appended after it is not found
+
+[WindowPartitionAddedToTail(3, "sample")]
+Partition 3 of sample was added after the tail started; it is read from its end.
+
+[WindowPartitionsFixed(11/02/2026 06:00:00 +00:00)]
+A partition added after 2026-11-02 06:00:00Z is not read: a window reads the partitions its topics had when it was resolved
+
+[WindowPartitionsPruned(false, "sample", "sample", "sample", 3)]
+Only partitions sample of sample are read: sample maps the key to them, verified on 3 records of this window.
+
+[WindowPartitionsPruned(true, "sample", "sample", "sample", 3)]
+Only partition sample of sample is read: sample maps the key to it, verified on 3 records of this window.
+
+[WindowRetentionGap(null, 1234)]
+Records before offset 1234 are gone (retention): the earliest retained record is offset 1234
+
+[WindowRetentionGap(11/02/2026 06:00:00 +00:00, 1234)]
+Records before 2026-11-02 06:00:00Z are gone (retention): the earliest retained record is offset 1234
+
+[WindowStoppedAtLso(1234, 1234)]
+Stopped at offset 1234: an open transaction holds offsets up to 1234. Include uncommitted records to read past it.
+
+[WindowTailPastEnd(3, "sample", 1234)]
+Partition 3 of sample is shorter than where the tail paused (recreated or truncated); it is read from offset 1234.
+
+[WireFormatSchemaId(3)]
+Confluent wire format, schema id 3
 
 # KafkaAccessText
 
@@ -181,14 +484,32 @@ A host that cannot be reached and a listener that does not speak TLS look the sa
 [DeadlineTlsCode]
 TimedOutTls
 
-[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = DescribeConfigs, ResourceType = Topic, ResourceName = orders.v1 })]
-Not available: needs `DESCRIBE_CONFIGS` on topic `orders.v1`
+[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Read, ResourceType = Topic, ResourceName = orders.v1 })]
+Not available: needs `READ` on topic `orders.v1`
 
-[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Describe, ResourceType = Group, ResourceName = billing })]
-Not available: needs `DESCRIBE` on group `billing`
+[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Read, ResourceType = Group, ResourceName = orders.v1 })]
+Not available: needs `READ` on group `orders.v1`
+
+[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Read, ResourceType = Cluster, ResourceName =  })]
+Not available: needs `READ` on the cluster
+
+[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Describe, ResourceType = Topic, ResourceName = orders.v1 })]
+Not available: needs `DESCRIBE` on topic `orders.v1`
+
+[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Describe, ResourceType = Group, ResourceName = orders.v1 })]
+Not available: needs `DESCRIBE` on group `orders.v1`
 
 [Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Describe, ResourceType = Cluster, ResourceName =  })]
 Not available: needs `DESCRIBE` on the cluster
+
+[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = DescribeConfigs, ResourceType = Topic, ResourceName = orders.v1 })]
+Not available: needs `DESCRIBE_CONFIGS` on topic `orders.v1`
+
+[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = DescribeConfigs, ResourceType = Group, ResourceName = orders.v1 })]
+Not available: needs `DESCRIBE_CONFIGS` on group `orders.v1`
+
+[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = DescribeConfigs, ResourceType = Cluster, ResourceName =  })]
+Not available: needs `DESCRIBE_CONFIGS` on the cluster
 
 [Describe(AuthenticationFailed { Kind = AuthenticationFailed, Code = SaslAuthenticationFailed, AuthCode = SaslAuthenticationFailed })]
 Not available: the cluster refused Data Studio's credentials (SaslAuthenticationFailed)
@@ -198,6 +519,12 @@ Not available: this broker does not support ListOffsets
 
 [Describe(NotFound { Kind = NotFound, Code = NotFound, ResourceType = Topic, Name = orders.v1 })]
 Not found: topic `orders.v1`
+
+[Describe(NotFound { Kind = NotFound, Code = NotFound, ResourceType = Group, Name = orders.v1 })]
+Not found: group `orders.v1`
+
+[Describe(NotFound { Kind = NotFound, Code = NotFound, ResourceType = Cluster, Name = orders.v1 })]
+Not found: cluster `orders.v1`
 
 [Describe(OffsetOutOfRange { Kind = OffsetOutOfRange, Code = OffsetOutOfRange, Partition = orders.v1[0], Position = 12 })]
 Not available: the offset is below the log start
@@ -214,5 +541,118 @@ Not available: Local_Fail
 [Needs(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Read, ResourceType = Topic, ResourceName = orders.v1 })]
 Not available: needs `READ` on topic `orders.v1`
 
+[Needs(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Read, ResourceType = Group, ResourceName = orders.v1 })]
+Not available: needs `READ` on group `orders.v1`
+
+[Needs(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Read, ResourceType = Cluster, ResourceName =  })]
+Not available: needs `READ` on the cluster
+
+[Needs(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Describe, ResourceType = Topic, ResourceName = orders.v1 })]
+Not available: needs `DESCRIBE` on topic `orders.v1`
+
+[Needs(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Describe, ResourceType = Group, ResourceName = orders.v1 })]
+Not available: needs `DESCRIBE` on group `orders.v1`
+
 [Needs(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Describe, ResourceType = Cluster, ResourceName =  })]
 Not available: needs `DESCRIBE` on the cluster
+
+[Needs(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = DescribeConfigs, ResourceType = Topic, ResourceName = orders.v1 })]
+Not available: needs `DESCRIBE_CONFIGS` on topic `orders.v1`
+
+[Needs(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = DescribeConfigs, ResourceType = Group, ResourceName = orders.v1 })]
+Not available: needs `DESCRIBE_CONFIGS` on group `orders.v1`
+
+[Needs(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = DescribeConfigs, ResourceType = Cluster, ResourceName =  })]
+Not available: needs `DESCRIBE_CONFIGS` on the cluster
+
+# KafkaUnknownReasonText
+
+[Describe(KeyNotText)]
+had a key that could not be read as text
+
+[Describe(HeaderNotText)]
+had a header value that could not be read as text
+
+[Describe(InvalidJson)]
+could not be decoded as JSON
+
+[Describe(TooLarge)]
+were larger than the decode limit
+
+[Describe(NotACloudEvent)]
+were not CloudEvents although the topic declares them
+
+[Describe(ValueNotText)]
+had a value that could not be read as text
+
+[Describe(NumberOutOfRange)]
+had a number too large to compare
+
+[Describe(DecoderFailed)]
+could not be decoded by the topic's decoder
+
+[Describe(InvalidBase64)]
+had CloudEvents data_base64 that is not valid base64
+
+[Describe(RedactionNotApplied)]
+could not be searched, because a redaction rule could not be applied to their value
+
+[Describe(KeyNotText, false)]
+had a key that could not be read as text
+
+[Describe(KeyNotText, true)]
+had a key that could not be read as text
+
+[Describe(HeaderNotText, false)]
+had a header value that could not be read as text
+
+[Describe(HeaderNotText, true)]
+had a header value that could not be read as text
+
+[Describe(InvalidJson, false)]
+could not be decoded as JSON
+
+[Describe(InvalidJson, true)]
+could not be decoded as JSON
+
+[Describe(TooLarge, false)]
+were larger than the decode limit
+
+[Describe(TooLarge, true)]
+was larger than the decode limit
+
+[Describe(NotACloudEvent, false)]
+were not CloudEvents although the topic declares them
+
+[Describe(NotACloudEvent, true)]
+was not a CloudEvent although the topic declares them
+
+[Describe(ValueNotText, false)]
+had a value that could not be read as text
+
+[Describe(ValueNotText, true)]
+had a value that could not be read as text
+
+[Describe(NumberOutOfRange, false)]
+had a number too large to compare
+
+[Describe(NumberOutOfRange, true)]
+had a number too large to compare
+
+[Describe(DecoderFailed, false)]
+could not be decoded by the topic's decoder
+
+[Describe(DecoderFailed, true)]
+could not be decoded by the topic's decoder
+
+[Describe(InvalidBase64, false)]
+had CloudEvents data_base64 that is not valid base64
+
+[Describe(InvalidBase64, true)]
+had CloudEvents data_base64 that is not valid base64
+
+[Describe(RedactionNotApplied, false)]
+could not be searched, because a redaction rule could not be applied to their value
+
+[Describe(RedactionNotApplied, true)]
+could not be searched, because a redaction rule could not be applied to its value

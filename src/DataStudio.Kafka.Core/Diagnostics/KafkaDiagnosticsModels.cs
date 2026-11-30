@@ -1,3 +1,5 @@
+using DataStudio.Kafka.Core;
+
 namespace DataStudio.Kafka;
 
 /// <summary>What kind of problem kept a read of <see cref="IKafkaDiagnostics" /> from its answer. Values are explicit and may gain members (D50).</summary>
@@ -249,11 +251,11 @@ public sealed record KafkaGroupStatus
         if (member is null)
         {
             return Problem is { } problem
-                ? KafkaMemberPlace.Unknown($"consumer group {GroupId} could not be read: {problem.Sentence}")
+                ? KafkaMemberPlace.Unknown(KafkaEngineText.MemberGroupNotRead(GroupId, problem.Sentence))
                 : new KafkaMemberPlace
                 {
                     State = KafkaMemberState.NotAMember,
-                    Detail = $"not a member of consumer group {GroupId} ({State}, {Members.Count} member(s))",
+                    Detail = KafkaEngineText.MemberNotAMember(GroupId, State, Members.Count),
                 };
         }
 
@@ -264,7 +266,7 @@ public sealed record KafkaGroupStatus
                 ? new KafkaMemberPlace
                 {
                     State = KafkaMemberState.Assigning,
-                    Detail = $"taking over {target.Count} partition(s) in consumer group {GroupId}",
+                    Detail = KafkaEngineText.MemberTakingOver(target.Count, GroupId),
                 }
                 : new KafkaMemberPlace { State = KafkaMemberState.Standby };
         }
@@ -286,12 +288,12 @@ public sealed record KafkaGroupStatus
 
             if (row?.Problem is { } problem)
             {
-                return KafkaMemberPlace.Unknown($"the offsets of {owned.Topic} partition {owned.Partition} could not be read: {problem.Sentence}");
+                return KafkaMemberPlace.Unknown(KafkaEngineText.MemberOffsetsNotRead(owned.Topic, owned.Partition, problem.Sentence));
             }
 
             if (row?.EndOffset is not { } end)
             {
-                return KafkaMemberPlace.Unknown($"the end offset of {owned.Topic} partition {owned.Partition} is not known");
+                return KafkaMemberPlace.Unknown(KafkaEngineText.MemberEndOffsetUnknown(owned.Topic, owned.Partition));
             }
 
             // Nothing committed: from the first record the partition still holds, never from offset 0, which retention may have long passed.
@@ -302,7 +304,7 @@ public sealed record KafkaGroupStatus
 
             if (start is not { } from)
             {
-                return KafkaMemberPlace.Unknown($"the first offset of {owned.Topic} partition {owned.Partition} is not known, and the group has committed none");
+                return KafkaMemberPlace.Unknown(KafkaEngineText.MemberFirstOffsetUnknown(owned.Topic, owned.Partition));
             }
 
             waiting += Math.Max(0, end - from);
@@ -313,7 +315,7 @@ public sealed record KafkaGroupStatus
             {
                 State = KafkaMemberState.Behind,
                 RecordsWaiting = waiting,
-                Detail = $"{waiting} record(s) waiting on its {member.Assignment.Count} partition(s) in consumer group {GroupId}",
+                Detail = KafkaEngineText.MemberBehind(waiting, member.Assignment.Count, GroupId),
             }
             : new KafkaMemberPlace { State = KafkaMemberState.CaughtUp, RecordsWaiting = 0 };
     }

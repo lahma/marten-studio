@@ -1,6 +1,8 @@
 using DataStudio.Kafka.Core;
 using DataStudio.Kafka.Core.Catalog;
 using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Decoding;
+using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Confluent;
 using DataStudio.Kafka.Dekaf;
@@ -18,8 +20,9 @@ public class KafkaEngineWordsTests
     [Fact]
     public Task The_Kafka_engines_words_are_pinned() =>
         Verify(
-                "# KafkaEngineText\n\n" + WordsSnapshot.OfStatic(typeof(KafkaEngineText), objects: null, RenderNote)
-                + "\n# KafkaAccessText\n\n" + WordsSnapshot.OfStatic(typeof(KafkaAccessText), AccessObjects),
+                "# KafkaEngineText\n\n" + WordsSnapshot.OfStatic(typeof(KafkaEngineText), EngineObjects, RenderNote)
+                + "\n# KafkaAccessText\n\n" + WordsSnapshot.OfStatic(typeof(KafkaAccessText), AccessObjects)
+                + "\n# KafkaUnknownReasonText\n\n" + WordsSnapshot.OfStatic(typeof(KafkaUnknownReasonText)),
                 extension: "txt")
             .UseDirectory("../Verify")
             .UseFileName("WordsTests_DataStudioKafkaCore");
@@ -40,8 +43,9 @@ public class KafkaEngineWordsTests
     public void No_sentence_of_the_engines_or_the_drivers_words_says_a_removed_product_name()
     {
         string words = string.Concat(
-            WordsSnapshot.OfStatic(typeof(KafkaEngineText), objects: null, RenderNote),
+            WordsSnapshot.OfStatic(typeof(KafkaEngineText), EngineObjects, RenderNote),
             WordsSnapshot.OfStatic(typeof(KafkaAccessText), AccessObjects),
+            WordsSnapshot.OfStatic(typeof(KafkaUnknownReasonText)),
             WordsSnapshot.OfStatic(typeof(KafkaConfluentText), ConfluentObjects),
             WordsSnapshot.OfStatic(typeof(KafkaDekafText), DekafObjects));
 
@@ -56,22 +60,25 @@ public class KafkaEngineWordsTests
         _ => null,
     };
 
-    /// <summary>What an engine error is made of: each kind of error, and a deadline on a TLS cluster, which says a second sentence.</summary>
+    /// <summary>The spent allowance a sentence names: one is enough, because <c>HourlyAllowance</c> is pinned on its own for no allowance known, the process's and a cluster's.</summary>
+    private static object?[]? EngineObjects(Type type) => type == typeof(KafkaSpentBudget) ? [new KafkaSpentBudget(KafkaBudgetScope.Process, 2L * 1024 * 1024 * 1024)] : null;
+
+    /// <summary>Every ACL refusal: each operation on each resource type, so that every name <c>KafkaAccess</c> spells is in a sentence the baseline pins.</summary>
+    private static IEnumerable<WireError.NotAuthorized> Refusals() =>
+        from operation in Enum.GetValues<KafkaAclOperation>()
+        from resource in Enum.GetValues<KafkaResourceType>()
+        select new WireError.NotAuthorized(operation, resource, resource == KafkaResourceType.Cluster ? string.Empty : "orders.v1");
+
+    /// <summary>What an engine error is made of: each kind of error, an ACL refusal of every operation on every resource type, and a deadline on a TLS cluster, which says a second sentence.</summary>
     private static object?[]? AccessObjects(Type type) => type switch
     {
-        _ when type == typeof(WireError.NotAuthorized) =>
-        [
-            new WireError.NotAuthorized(KafkaAclOperation.Read, KafkaResourceType.Topic, "orders.v1"),
-            new WireError.NotAuthorized(KafkaAclOperation.Describe, KafkaResourceType.Cluster, string.Empty),
-        ],
+        _ when type == typeof(WireError.NotAuthorized) => [.. Refusals()],
         _ when type == typeof(WireError) =>
         [
-            new WireError.NotAuthorized(KafkaAclOperation.DescribeConfigs, KafkaResourceType.Topic, "orders.v1"),
-            new WireError.NotAuthorized(KafkaAclOperation.Describe, KafkaResourceType.Group, "billing"),
-            new WireError.NotAuthorized(KafkaAclOperation.Describe, KafkaResourceType.Cluster, string.Empty),
+            .. Refusals(),
             new WireError.AuthenticationFailed("SaslAuthenticationFailed"),
             new WireError.Unsupported("ListOffsets"),
-            new WireError.NotFound(KafkaResourceType.Topic, "orders.v1"),
+            .. Enum.GetValues<KafkaResourceType>().Select(static x => new WireError.NotFound(x, "orders.v1")),
             new WireError.OffsetOutOfRange(new WirePartition("orders.v1", 0), 12),
             new WireError.Unavailable("Local_Transport", Retriable: true),
             new WireError.Unavailable(KafkaAccessText.DeadlineTlsCode, Retriable: true),
