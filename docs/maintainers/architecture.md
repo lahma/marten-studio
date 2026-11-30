@@ -95,7 +95,7 @@ only with `DATASTUDIO_KAFKA_SAMPLE_REUSE`.
 
 ## D30
 
-**D30 — One shell, three modules, and an engine you can take alone.** Data Studio is one product in eight packages. The shell,
+**D30 — One shell, three modules, and an engine you can take alone.** Data Studio is one product in nine packages. The shell,
 **`DataStudio`**, is the chrome every module draws into: the mount, the layout and rail, the front page, the Activity page, the
 authorization of every endpoint, the JSON toolkit, the stylesheet, the script and the assets; it references ASP.NET Core and
 nothing else, so a host with only Kafka gets no Npgsql and no Marten through it (hard rule 16). A **module** is what the shell
@@ -106,10 +106,10 @@ Sessions, the Health page, the SQL console, Relationships, the router's database
 (the health sweep and its checks (D29), the facts and their readers and caches, the sources `IPostgresDatabaseSource` and
 `IPostgresCapacitySource` and the data-source registry, the SQL builders they need (the first of the three hard-rule-4 folders),
 `IPostgresDiagnostics` and its read model (D31), the health-check export, `PostgresDiagnosticsOptions` and `AddPostgresDiagnostics`),
-`DataStudio.Kafka.Core`, which holds no Kafka client, and its driver `DataStudio.Kafka.Confluent` (D36). A host calls `AddDataStudio()` once and adds a module to the builder it returns:
+`DataStudio.Kafka.Core`, which holds no Kafka client, and its two drivers, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Dekaf` (D36). A host calls `AddDataStudio()` once and adds a module to the builder it returns:
 `AddPostgres()`, `AddMarten()` and `AddKafka()`, in the order it wants them shown, and `MapDataStudio()` serves them all.
 
-*The references.* Marten → Postgres → shell and Postgres → engine; Kafka → shell and Kafka.Core; Kafka.Confluent → Kafka.Core; Kafka.Wolverine → Kafka.Core.
+*The references.* Marten → Postgres → shell and Postgres → engine; Kafka → shell and Kafka.Core; Kafka.Confluent → Kafka.Core; Kafka.Dekaf → Kafka.Core; Kafka.Wolverine → Kafka.Core.
 Each package is packed with an **exact** dependency (`[x.y.z]`) on the ones it is built on and checks it at startup, so the
 packages are one program in many files, as the nuspec says (*Build*): the Marten module is packed with
 `DataStudio.Postgres [x.y.z]` (`DataStudioMartenPinsPostgresExactly`), the Postgres module with `DataStudio.Postgres.Diagnostics [x.y.z]` and

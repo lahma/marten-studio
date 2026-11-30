@@ -18,12 +18,12 @@ using Serilog;
 using static Fallout.Common.Tools.DotNet.DotNetTasks;
 
 /// <summary>
-/// The NuGet distribution channel (D17): <c>Pack</c> builds the eight packages - DataStudio.Postgres.Diagnostics, the
+/// The NuGet distribution channel (D17): <c>Pack</c> builds the nine packages - DataStudio.Postgres.Diagnostics, the
 /// engine; DataStudio, the shell (v2 step 3); DataStudio.Postgres, a Razor Class Library which depends on exactly the engine and the shell packed beside it; DataStudio.Marten,
 /// which depends on exactly the DataStudio.Postgres packed beside it; and, since K8, DataStudio.Kafka.Core (the Kafka engine, which references no Kafka client), DataStudio.Kafka.Confluent (the Confluent.Kafka driver, exactly the DataStudio.Kafka.Core
-/// packed beside it), DataStudio.Kafka
+/// packed beside it), DataStudio.Kafka.Dekaf (the Dekaf driver, exactly the DataStudio.Kafka.Core packed beside it), DataStudio.Kafka
 /// (which depends on exactly the DataStudio and DataStudio.Kafka.Core packed beside it) and DataStudio.Kafka.Wolverine (exactly the
-/// DataStudio.Kafka.Core) - and <c>Publish</c> pushes all eight to nuget.org with one short-lived API key minted from the
+/// DataStudio.Kafka.Core) - and <c>Publish</c> pushes all nine to nuget.org with one short-lived API key minted from the
 /// workflow's GitHub OIDC token (trusted publishing - no stored NuGet API key anywhere).
 /// </summary>
 /// <remarks>
@@ -34,7 +34,7 @@ using static Fallout.Common.Tools.DotNet.DotNetTasks;
 /// feed for untagged builds: every tagged version is published from <c>publish.yml</c> by trusted publishing, which
 /// is why <c>Publish</c> is a single-source target gated on <see cref="Build.IsTaggedBuild"/> rather than
 /// a two-way switch between a release feed and a development one. A prerelease of the family (a hyphen in the CHANGELOG's version, such as
-/// <c>2.0.0-beta.1</c>) is all eight packages at that version, pushed to the same feed by the same tag.
+/// <c>2.0.0-beta.1</c>) is all nine packages at that version, pushed to the same feed by the same tag.
 /// </remarks>
 partial class Build
 {
@@ -70,22 +70,30 @@ partial class Build
     const string MartenPackageId = "DataStudio.Marten";
     const string KafkaCorePackageId = "DataStudio.Kafka.Core";
     const string KafkaConfluentPackageId = "DataStudio.Kafka.Confluent";
+    const string KafkaDekafPackageId = "DataStudio.Kafka.Dekaf";
     const string KafkaPackageId = "DataStudio.Kafka";
     const string KafkaWolverinePackageId = "DataStudio.Kafka.Wolverine";
+
+    /// <summary>The MSBuild property <c>Directory.Packages.props</c> takes the Dekaf version from; Pack says it explicitly, at the floor, for the same reason it says the others.</summary>
+    const string DekafVersionProperty = "DataStudioDekafVersion";
+
+    /// <summary><c>DataStudioDekafFloor</c> from <c>Directory.Packages.props</c>: the Dekaf version the Dekaf driver is packed at, and the only one.</summary>
+    string DekafFloor => ReadPackagesProperty(XDocument.Load(PackagesPropsFile), "DataStudioDekafFloor");
 
     AbsolutePath ShellProject => SourceDirectory / "DataStudio" / "DataStudio.csproj";
     AbsolutePath KafkaCoreProject => SourceDirectory / "DataStudio.Kafka.Core" / "DataStudio.Kafka.Core.csproj";
     AbsolutePath KafkaConfluentProject => SourceDirectory / "DataStudio.Kafka.Confluent" / "DataStudio.Kafka.Confluent.csproj";
+    AbsolutePath KafkaDekafProject => SourceDirectory / "DataStudio.Kafka.Dekaf" / "DataStudio.Kafka.Dekaf.csproj";
     AbsolutePath KafkaProject => SourceDirectory / "DataStudio.Kafka" / "DataStudio.Kafka.csproj";
     AbsolutePath KafkaWolverineProject => SourceDirectory / "DataStudio.Kafka.Wolverine" / "DataStudio.Kafka.Wolverine.csproj";
 
     /// <summary>
-    /// The eight packages a release consists of, in the order they are packed and pushed, each below the one that
+    /// The nine packages a release consists of, in the order they are packed and pushed, each below the one that
     /// depends on exactly it: DataStudio.Postgres.Diagnostics, then DataStudio (the shell), then DataStudio.Postgres (which needs both), then
-    /// DataStudio.Marten, then DataStudio.Kafka.Core, then DataStudio.Kafka.Confluent (which needs DataStudio.Kafka.Core), then DataStudio.Kafka (which needs DataStudio and DataStudio.Kafka.Core), then
+    /// DataStudio.Marten, then DataStudio.Kafka.Core, then DataStudio.Kafka.Confluent and DataStudio.Kafka.Dekaf (each of which needs DataStudio.Kafka.Core), then DataStudio.Kafka (which needs DataStudio and DataStudio.Kafka.Core), then
     /// DataStudio.Kafka.Wolverine (which needs DataStudio.Kafka.Core). Pushing in
     /// this order means a failed push stops the run before any package that needs it is uploaded. It does not make
-    /// the eight appear together: nuget.org validates and indexes each package on its own, so for a few minutes DataStudio.Postgres
+    /// the nine appear together: nuget.org validates and indexes each package on its own, so for a few minutes DataStudio.Postgres
     /// can be listed while its DataStudio.Postgres.Diagnostics or DataStudio is not yet restorable (and DataStudio.Marten while its
     /// DataStudio.Postgres is not, and DataStudio.Kafka while its DataStudio.Kafka.Core is not), and a host restoring in that window gets NU1102
     /// until it is.
@@ -98,12 +106,13 @@ partial class Build
         PackagesDirectory / $"{MartenPackageId}.{Version}.nupkg",
         PackagesDirectory / $"{KafkaCorePackageId}.{Version}.nupkg",
         PackagesDirectory / $"{KafkaConfluentPackageId}.{Version}.nupkg",
+        PackagesDirectory / $"{KafkaDekafPackageId}.{Version}.nupkg",
         PackagesDirectory / $"{KafkaPackageId}.{Version}.nupkg",
         PackagesDirectory / $"{KafkaWolverinePackageId}.{Version}.nupkg",
     ];
 
     Target Pack => _ => _
-        .Description("Packs the DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Postgres, DataStudio.Marten, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka and DataStudio.Kafka.Wolverine NuGet packages into artifacts/packages")
+        .Description("Packs the DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Postgres, DataStudio.Marten, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka.Dekaf, DataStudio.Kafka and DataStudio.Kafka.Wolverine NuGet packages into artifacts/packages")
         .Produces(PackagesDirectory / "*.nupkg")
         .Executes(() =>
         {
@@ -114,7 +123,7 @@ partial class Build
             AssertPackingAtTheConfluentFloor();
 
             // Independent of Compile for the same reason PublishAot is: this is a Release build of
-            // eight projects, and `dotnet pack` runs its own build anyway.
+            // nine projects, and `dotnet pack` runs its own build anyway.
             PackagesDirectory.CreateOrCleanDirectory();
 
             // One project at a time, the engine first, in a plain loop rather than the combinatorial overload
@@ -123,7 +132,7 @@ partial class Build
             foreach (var project in new[]
                      {
                          DiagnosticsProject, ShellProject, PostgresProject, MartenProject,
-                         KafkaCoreProject, KafkaConfluentProject, KafkaProject, KafkaWolverineProject,
+                         KafkaCoreProject, KafkaConfluentProject, KafkaDekafProject, KafkaProject, KafkaWolverineProject,
                      })
             {
                 DotNetPack(_ => _
@@ -136,7 +145,9 @@ partial class Build
                     .SetProperty(MartenVersionProperty, MartenFloor)
                     .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)
                     .SetProperty(ExtensionsVersionProperty, ExtensionsFloor)
-                    .SetProperty(ConfluentVersionProperty, ConfluentFloor));
+                    .SetProperty(ConfluentVersionProperty, ConfluentFloor)
+                    // The Dekaf driver is packed at the Dekaf floor only (KafkaDekafPackOnlyAtTheDekafFloor in its project); said explicitly, like the others.
+                    .SetProperty(DekafVersionProperty, DekafFloor));
             }
 
             AssertTheReleasePackagesAndNothingElse();
@@ -155,6 +166,7 @@ partial class Build
                          PackagesDirectory / $"{ShellPackageId}.{Version}.nupkg",
                          PackagesDirectory / $"{KafkaCorePackageId}.{Version}.nupkg",
                          PackagesDirectory / $"{KafkaConfluentPackageId}.{Version}.nupkg",
+                         PackagesDirectory / $"{KafkaDekafPackageId}.{Version}.nupkg",
                          PackagesDirectory / $"{KafkaPackageId}.{Version}.nupkg",
                          PackagesDirectory / $"{KafkaWolverinePackageId}.{Version}.nupkg",
                      })
@@ -162,8 +174,9 @@ partial class Build
                 AssertNuspecDependsOnNoneOf(package, PostgresPackageId, DiagnosticsPackageId, MartenPackageId, "Npgsql", "Marten", "JasperFx", "Weasel");
             }
 
-            // The client is a driver package's (D36): neither the shell, the engine, the Kafka module nor the Wolverine adapter depends on Confluent.Kafka or on the driver, and a
-            // host that reads Kafka with Confluent.Kafka adds DataStudio.Kafka.Confluent itself.
+            // The client is a driver package's (D36): neither the shell, the engine, the Kafka module nor the Wolverine adapter depends on Confluent.Kafka, on Dekaf or on either driver, and a
+            // host that reads Kafka with Confluent.Kafka adds DataStudio.Kafka.Confluent itself, and one that reads it with Dekaf adds DataStudio.Kafka.Dekaf. (The adapter's WolverineFx.Kafka brings Dekaf
+            // as Wolverine's own client, which is not a dependency of the adapter's nuspec and is asserted below.)
             foreach (var package in new[]
                      {
                          PackagesDirectory / $"{ShellPackageId}.{Version}.nupkg",
@@ -172,7 +185,7 @@ partial class Build
                          PackagesDirectory / $"{KafkaWolverinePackageId}.{Version}.nupkg",
                      })
             {
-                AssertNuspecDependsOnNoneOf(package, KafkaConfluentPackageId, "Confluent", "Dekaf");
+                AssertNuspecDependsOnNoneOf(package, KafkaConfluentPackageId, KafkaDekafPackageId, "Confluent", "Dekaf");
             }
 
             // DataStudio.Marten depends on exactly its own DataStudio.Postgres and on Marten from its floor up to, and not including, 11.0.0 (#103). The exact range comes
@@ -257,6 +270,23 @@ partial class Build
                     ["Microsoft.Extensions.Options"] = CentralPackageVersion("Microsoft.Extensions.Options", "DataStudioKafkaCorePinsExtensions"),
                 });
 
+            // DataStudio.Kafka.Dekaf depends on exactly its own DataStudio.Kafka.Core (DataStudioKafkaDekafPinsCoreExactly) and on Dekaf and its three codec packages at the Dekaf floor (a minimum, as
+            // NuGet reads a bare version: KafkaDekafPackOnlyAtTheDekafFloor holds the pack at it). The three Microsoft.Extensions.* abstractions are CPM's transitive pinning at the driver's own
+            // rows (DataStudioKafkaDekafDriver, 10.0.15: what Dekaf's net10.0 asset asks for), so DataStudio.Kafka.Core's, the Confluent driver's and the adapter's stay where they are. No shell, no
+            // Kafka module, no Confluent, no Wolverine and no database package: the fence is KafkaDekafFenceTests.
+            AssertNuspecDependencies(PackagesDirectory / $"{KafkaDekafPackageId}.{Version}.nupkg",
+                new Dictionary<string, string>
+                {
+                    [KafkaCorePackageId] = $"[{Version}]",
+                    ["Dekaf"] = CentralPackageVersion("Dekaf", "DataStudioKafkaDekafDriver"),
+                    ["Dekaf.Compression.Lz4"] = CentralPackageVersion("Dekaf.Compression.Lz4", "DataStudioKafkaDekafDriver"),
+                    ["Dekaf.Compression.Zstd"] = CentralPackageVersion("Dekaf.Compression.Zstd", "DataStudioKafkaDekafDriver"),
+                    ["Dekaf.Compression.Snappy"] = CentralPackageVersion("Dekaf.Compression.Snappy", "DataStudioKafkaDekafDriver"),
+                    ["Microsoft.Extensions.DependencyInjection.Abstractions"] = CentralPackageVersion("Microsoft.Extensions.DependencyInjection.Abstractions", "DataStudioKafkaDekafDriver"),
+                    ["Microsoft.Extensions.Logging.Abstractions"] = CentralPackageVersion("Microsoft.Extensions.Logging.Abstractions", "DataStudioKafkaDekafDriver"),
+                    ["Microsoft.Extensions.Options"] = CentralPackageVersion("Microsoft.Extensions.Options", "DataStudioKafkaDekafDriver"),
+                });
+
             // DataStudio.Kafka depends on exactly its own DataStudio and exactly its own DataStudio.Kafka.Core
             // (both the family version): DataStudioKafkaPinsFamilyExactly in DataStudio.Kafka.csproj, which takes each range from the referenced
             // project's PackageVersion. It depends on no database module, no Npgsql, no driver and no Kafka client (KafkaFenceTests holds the same on the
@@ -292,6 +322,7 @@ partial class Build
                 .AddPair("Marten floor", MartenFloor)
                 .AddPair("Npgsql floor", NpgsqlFloor)
                 .AddPair("Confluent.Kafka floor", ConfluentFloor)
+                .AddPair("Dekaf floor", DekafFloor)
                 .AddPair("Packages", ReleasePackages.Length.ToString()));
         });
 
@@ -303,7 +334,7 @@ partial class Build
         {
             AssertPublishContext();
 
-            // All eight packages or none: a DataStudio.Postgres on nuget.org whose exact DataStudio.Postgres.Diagnostics or DataStudio is not
+            // All nine packages or none: a DataStudio.Postgres on nuget.org whose exact DataStudio.Postgres.Diagnostics or DataStudio is not
             // there, a DataStudio.Marten whose exact DataStudio.Postgres is not, or a DataStudio.Kafka whose exact DataStudio or DataStudio.Kafka.Core
             // is not, cannot be restored by anybody. Checked
             // before the key is minted, so a wrong set wastes nothing that expires.
@@ -311,7 +342,7 @@ partial class Build
             var packages = ReleasePackages;
 
             // Minted here rather than in an earlier target or job: the key lives 15-60 minutes and
-            // one OIDC token mints exactly one key - which pushes all eight packages, in ReleasePackages' order.
+            // one OIDC token mints exactly one key - which pushes all nine packages, in ReleasePackages' order.
             var apiKey = GetTrustedPublishingApiKey();
 
             // One push per package, in order, and the first failure ends the run: a single DotNetNuGetPush throws
@@ -343,8 +374,8 @@ partial class Build
         });
 
     /// <summary>
-    /// <c>artifacts/packages</c> holds exactly the eight release packages - all at the CHANGELOG version - no ninth package, no stale version left behind,
-    /// none of the eight missing.
+    /// <c>artifacts/packages</c> holds exactly the nine release packages - all at the CHANGELOG version - no tenth package, no stale version left behind,
+    /// none of the nine missing.
     /// </summary>
     void AssertTheReleasePackagesAndNothingElse()
     {
@@ -353,7 +384,7 @@ partial class Build
 
         Assert.True(found.SequenceEqual(expected),
             $"'{PackagesDirectory}' must hold exactly {string.Join(", ", expected)}; it holds " +
-            $"[{string.Join(", ", found)}]. Run Pack, which packs all eight at the CHANGELOG version {Version} " +
+            $"[{string.Join(", ", found)}]. Run Pack, which packs all nine at the CHANGELOG version {Version} " +
             $"(the Kafka packages as {Version}).");
     }
 
@@ -449,6 +480,8 @@ partial class Build
         {
             "$(" + ExtensionsVersionProperty + ")" or "$(DataStudioExtensionsFloor)" => ExtensionsFloor,
             "$(DataStudioKafkaExtensionsVersion)" => ReadPackagesProperty(XDocument.Load(PackagesPropsFile), "DataStudioKafkaExtensionsVersion"),
+            "$(DataStudioDekafVersion)" => DekafFloor,
+            "$(DataStudioDekafExtensionsVersion)" => ReadPackagesProperty(XDocument.Load(PackagesPropsFile), "DataStudioDekafExtensionsVersion"),
             var other => other,
         };
     }

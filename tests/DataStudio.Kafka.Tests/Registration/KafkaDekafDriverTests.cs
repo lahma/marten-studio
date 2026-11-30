@@ -106,7 +106,7 @@ public class KafkaDekafDriverTests
         view.Host.Should().Contain(static x => x.Key == "sasl.password" && x.Shown == "set" && x.Exposure == KafkaSettingExposure.Secret);
         view.Host.Should().Contain(static x => x.Key == "sasl.username" && x.Shown == "alice");
         view.Host.Select(static x => x.Shown).Should().NotContain("s3cr3t-pa55");
-        view.Overrides.Select(static x => x.Key).Should().Contain(["allow.auto.create.topics", "group.id", "auto.offset.reset", "client telemetry (KIP-714)"]);
+        view.Overrides.Select(static x => x.Key).Should().Contain(["allow.auto.create.topics", "group.id", "auto.offset.reset", "enable.metrics.push"]);
         view.TokenRefreshDeclared.Should().BeFalse();
     }
 

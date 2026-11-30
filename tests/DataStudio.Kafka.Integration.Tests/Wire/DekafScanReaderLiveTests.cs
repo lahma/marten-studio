@@ -15,7 +15,7 @@ namespace DataStudio.Kafka.Integration.Tests.Wire;
 
 /// <summary>
 /// The Dekaf scan reader on a real broker, Kafka 4.4 only (310-D decisions 7 and 8; SPIKE-310 W1, W2 and B1): a deleted offset kills Dekaf's consumer and the reader rebuilds it at its own
-/// tracked offsets, a partition end that races ahead of a slow consumer is held until the partition is read up to it, and a <c>LogAppendTime</c> record has no timestamp. The wire
+/// tracked offsets, a partition end that races ahead of a slow consumer is held until the partition is read up to it, and a <c>LogAppendTime</c> record has the broker's timestamp (Dekaf 1.30.0). The wire
 /// contract on the same driver is <c>WireContractLiveTestsDekaf4</c>.
 /// </summary>
 [Collection(KafkaCollections.V4)]
@@ -90,16 +90,19 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
     }
 
     [Fact]
-    public async Task A_record_of_a_LogAppendTime_topic_has_no_timestamp_and_one_of_a_CreateTime_topic_keeps_its_own()
+    public async Task A_record_of_a_LogAppendTime_topic_has_the_brokers_timestamp_and_one_of_a_CreateTime_topic_keeps_its_own()
     {
-        // B1 (thomhurst/Dekaf#4209): Dekaf reports the producer's CreateTime under the broker's label. Produced with CreateTime 1000 ms on a LogAppendTime topic, Confluent reads the broker's
-        // time (about now) and Dekaf read 1000. The driver reports no timestamp, so the engine counts the record undecidable. When the floor moves to a fixed Dekaf this test changes with it.
+        // B1 (D38): since Dekaf 1.30.0 (thomhurst/Dekaf#4220) a LogAppendTime record carries the broker's time. Produced with CreateTime 1000 ms on a LogAppendTime topic, the broker stamps its own
+        // clock on the batch (about now) and the driver reports exactly that, as LogAppendTime; under Dekaf 1.25 to 1.29 it read 1000, the producer's, under the broker's label. The window allows the
+        // container's clock to differ from this machine's by half a minute.
         await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
         string append = cluster.NewTopic("b1-append");
         string create = cluster.NewTopic("b1-create");
         await cluster.CreateTopicAsync(append, 1, new Dictionary<string, string> { ["message.timestamp.type"] = "LogAppendTime" });
         await cluster.CreateTopicAsync(create, 1);
+        long before = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         await cluster.ProduceAsync(append, 0, [new ContractRecord("k", "v", 1000), new ContractRecord("k2", "v2", 2000)]);
+        long after = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         await cluster.ProduceAsync(create, 0, [new ContractRecord("k", "v", LiveScanEngine.T0.ToUnixTimeMilliseconds())]);
 
         using DekafScanReader reader = Open(cluster);
@@ -109,7 +112,8 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
 
         WireRecord[] appended = [.. Records(outcomes).Where(x => x.Topic == append)];
         appended.Should().HaveCount(2);
-        appended.Should().OnlyContain(static x => x.TimestampType == WireTimestampType.NotAvailable && x.TimestampMs == -1, "a LogAppendTime record has no timestamp on Dekaf 1.25 (thomhurst/Dekaf#4209)");
+        appended.Should().OnlyContain(x => x.TimestampType == WireTimestampType.LogAppendTime && x.TimestampMs >= before - 30_000 && x.TimestampMs <= after + 30_000,
+            "a LogAppendTime record carries the broker's time, inside the window the produce happened in, and not the producer's 1000 or 2000 ms (Dekaf 1.30.0, thomhurst/Dekaf#4220)");
         Records(outcomes).Single(x => x.Topic == create).Should().Match<WireRecord>(static x => x.TimestampType == WireTimestampType.CreateTime && x.TimestampMs == LiveScanEngine.T0.ToUnixTimeMilliseconds());
     }
 

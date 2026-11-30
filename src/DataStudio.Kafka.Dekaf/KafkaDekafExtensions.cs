@@ -10,8 +10,8 @@ namespace DataStudio.Kafka;
 /// connection only, so there is no Dekaf-typed <c>AddCluster</c> yet.
 /// </summary>
 /// <remarks>
-/// The driver reads Kafka 3.8 and later: the description of a topic uses <c>DescribeTopicPartitions</c>, which arrived in 3.8 (measured on 3.9.2 and 4.4.0, tested on 4.4.0). Dekaf's own documented floor, for its group consumers, is Kafka 4.0, which is Dekaf's. This driver is built and tested here but not published until a Dekaf release can turn off
-/// the client telemetry it starts in every client (thomhurst/Dekaf#4210, D37).
+/// The driver reads Kafka 3.8 and later: the description of a topic uses <c>DescribeTopicPartitions</c>, which arrived in 3.8 (measured on 3.9.2 and 4.4.0, tested on 4.4.0). Dekaf's own documented floor, for its group consumers, is Kafka 4.0, which is Dekaf's. The driver needs Dekaf 1.30.0 or later (a Dekaf of the same major
+/// is loaded as the host's own): the first release that can turn off client telemetry, which every client this driver builds does (thomhurst/Dekaf#4221, D37), and that reads a <c>LogAppendTime</c> record's broker timestamp (#4220, D38).
 /// </remarks>
 public static class KafkaDekafExtensions
 {

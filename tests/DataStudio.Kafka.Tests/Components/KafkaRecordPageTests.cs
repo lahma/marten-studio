@@ -164,7 +164,7 @@ public class KafkaRecordPageTests
     [Fact]
     public async Task A_record_with_no_timestamp_says_so_and_never_shows_the_epoch_or_offers_a_search_around_it()
     {
-        // A LogAppendTime record read through the Dekaf driver has no timestamp (thomhurst/Dekaf#4209), as a record of an old format never had one.
+        // A record of an old format (before Kafka 0.10) has no timestamp, and the page says so (a LogAppendTime record has the broker's, through either driver).
         await using KafkaSearchRig rig = new();
         rig.Topic("orders");
 

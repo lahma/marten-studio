@@ -28,9 +28,9 @@ public class KafkaDriverTests
 
         IReadOnlyList<string> problems = KafkaEngineOptionsValidation.Validate(options);
 
-        problems.Should().ContainSingle().Which.Should().Be("No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent).");
+        problems.Should().ContainSingle().Which.Should().Be("No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf).");
         FluentActions.Invoking(() => new KafkaClusterRegistry(options)).Should().Throw<InvalidOperationException>()
-            .WithMessage("*No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent).*");
+            .WithMessage("*No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf).*");
     }
 
     [Fact]

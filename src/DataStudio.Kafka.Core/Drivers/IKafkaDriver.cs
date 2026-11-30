@@ -47,7 +47,7 @@ internal interface IKafkaClusterSettingsReader
 internal static class KafkaDriverMessages
 {
     /// <summary>The startup problem of a cluster with no driver.</summary>
-    public const string NoDriver = "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent).";
+    public const string NoDriver = "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf).";
 
     /// <summary>The refusal of a second, different driver.</summary>
     /// <param name="existing">The driver already chosen.</param>

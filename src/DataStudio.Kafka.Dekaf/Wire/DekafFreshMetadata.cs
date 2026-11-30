@@ -34,7 +34,7 @@ internal sealed record DekafMetadataView(IReadOnlyList<TopicInfo> Topics, IReadO
 /// it forces a refresh of every topic, so a topic or a partition added since the client started would be missing from a window built on it, and the scan would report a negative that is not
 /// true. Dekaf's <see cref="MetadataManager" /> is public, and <see cref="MetadataManager.RefreshMetadataAsync(CancellationToken)" /> sends an all-topics Metadata request, which names
 /// no topic and therefore never creates one; this class owns one over a connection pool of its own (the client's settings, no background refresh, auto-creation off) and sends that request
-/// for each read. It starts no telemetry: only Dekaf's admin client does.
+/// for each read. It starts no telemetry (D37): a connection pool and a metadata manager send no <c>GetTelemetrySubscriptions</c> request, only a Dekaf client does, and the clients the driver builds turn that off (<c>DekafAdminSettings.MetricsPush</c>).
 /// </summary>
 /// <remarks>
 /// <b>One request for the calls that wait together.</b> A call takes the answer of a request that <i>began after the call did</i>, so every answer is of a request sent for it (D38) and none

@@ -79,7 +79,7 @@ internal sealed class DekafSettingsReader(KafkaEngineSnapshot settings) : IKafka
             new("connections.max.idle.ms", ((int)DekafConnectionSettings.IdleClose.TotalMilliseconds).ToString(CultureInfo.InvariantCulture), "an idle connection is closed here before the four minutes some managed services cut it at"),
             new("reconnect.backoff.ms, reconnect.backoff.max.ms", ReconnectText(consumer), "a client whose broker is away comes back patiently, never waiting past a call's deadline"),
             new("interceptors, host builder delegates and handlers", "none", "the host's code never runs in the studio's clients"),
-            new("client telemetry (KIP-714)", "not turned off", "Dekaf has no switch for it yet (thomhurst/Dekaf#4210), which is why this driver is not published"),
+            new("enable.metrics.push", "false", "the studio's clients never appear in the cluster's client metrics (KIP-714 client telemetry is off in every client, admin and scan)"),
         ];
     }
 }

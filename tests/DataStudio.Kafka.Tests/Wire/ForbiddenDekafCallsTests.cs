@@ -58,6 +58,7 @@ public class ForbiddenDekafCallsTests
         "AdminClient.ListConsumerGroupOffsetsAsync",
         "AdminClient.ListOffsetsAsync",
         "AdminClient.get_Metadata",
+        "AdminClientOptions.set_EnableMetricsPush",
         "AdminClientOptions..ctor()",
         "AdminClientOptions.get_BootstrapServers",
         "AdminClientOptions.get_ClientId",
@@ -150,6 +151,7 @@ public class ForbiddenDekafCallsTests
         "ConsumerBuilder`2.WithIsolationLevel",
         "ConsumerBuilder`2.WithLoggerFactory",
         "ConsumerBuilder`2.WithMaxPartitionFetchBytes",
+        "ConsumerBuilder`2.WithMetricsPush",
         "ConsumerBuilder`2.WithPartitionEof",
         "ConsumerBuilder`2.WithQueuedMaxMessagesKbytes",
         "ConsumerBuilder`2.WithReconnectBackoff",
@@ -285,6 +287,46 @@ public class ForbiddenDekafCallsTests
                 if (calls.Any(static x => x.IsConstructor && x.DeclaringType == typeof(AdminClient)) && !calls.Any(static x => x.Name == "ToMetadataOptions"))
                 {
                     yield return type.Name + "." + method.Name;
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_client_the_driver_builds_turns_client_telemetry_off()
+    {
+        // D37, "no metrics push" (310-F; Dekaf 1.30.0, thomhurst/Dekaf#4221): Dekaf starts a KIP-714 telemetry manager in every client unless told not to, and the member list cannot tell `new AdminClient(options, ...)`
+        // with options that say so from options that do not. So a method that builds an admin client must call DekafAdminSettings.ToOptions, whose body sets AdminClientOptions.EnableMetricsPush (to
+        // DekafAdminSettings.MetricsPush, which DekafOverridesTests pins to false), and a method that creates a consumer builder must call WithMetricsPush on it. The fresh-metadata pool is a
+        // ConnectionPool and a MetadataManager, which start no telemetry (a Dekaf client does), and so are no client to turn it off on.
+        List<string> offenders = [.. ClientsBuiltWithTelemetry(typeof(DekafDriver).Assembly.GetTypes())];
+
+        offenders.Should().BeEmpty("hard rule 17 and D37: a Dekaf client left with its defaults pushes the studio's client metrics to the cluster. Found: " + string.Join("; ", offenders));
+        ClientsBuiltWithTelemetry(WithNested(typeof(TelemetryFixture))).Should().HaveCount(2, "the scan sees the fixture's admin client built with options that say nothing, and its consumer builder with no WithMetricsPush");
+
+        MethodInfo toOptions = typeof(DataStudio.Kafka.Dekaf.Wire.DekafAdminSettings).GetMethod(nameof(DataStudio.Kafka.Dekaf.Wire.DekafAdminSettings.ToOptions))!;
+
+        CalledMethods(toOptions, []).Select(static x => x.DeclaringType!.Name + "." + x.Name).Should().Contain("AdminClientOptions.set_EnableMetricsPush");
+    }
+
+    private static IEnumerable<string> ClientsBuiltWithTelemetry(IEnumerable<Type> types)
+    {
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+        foreach (Type type in types)
+        {
+            foreach (MethodBase method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
+            {
+                MethodBase[] calls = [.. CalledMethods(method, [])];
+
+                if (calls.Any(static x => x.IsConstructor && x.DeclaringType == typeof(AdminClient)) && !calls.Any(static x => x.Name == "ToOptions"))
+                {
+                    yield return type.Name + "." + method.Name + " builds an admin client with options that are not DekafAdminSettings.ToOptions()";
+                }
+
+                if (calls.Any(static x => x.Name == "CreateConsumer" && x.DeclaringType == typeof(DekafKafka)) && !calls.Any(static x => x.Name == "WithMetricsPush"))
+                {
+                    yield return type.Name + "." + method.Name + " creates a consumer builder and never calls WithMetricsPush";
                 }
             }
         }
@@ -538,6 +580,16 @@ public class ForbiddenDekafCallsTests
             // Allowed: the one assign the reader makes, and a read.
             consumer.Partitions.IncrementalAssign([new DekafTopicPartitionOffset("t", 0, 0)]);
             await admin.ListOffsetsAsync([]);
+        }
+    }
+
+    /// <summary>A client of each kind built with Dekaf's defaults, telemetry on. Never called.</summary>
+    private static class TelemetryFixture
+    {
+        public static void Build()
+        {
+            _ = new AdminClient(new AdminClientOptions(), null, new global::Dekaf.Metadata.MetadataOptions());
+            _ = DekafKafka.CreateConsumer<byte[], byte[]>();
         }
     }
 

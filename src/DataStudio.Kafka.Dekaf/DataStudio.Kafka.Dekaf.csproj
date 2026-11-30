@@ -8,21 +8,16 @@
     <RootNamespace>DataStudio.Kafka</RootNamespace>
     <PackageId>DataStudio.Kafka.Dekaf</PackageId>
     <Title>Data Studio Kafka driver for Dekaf</Title>
-    <!--
-      NOT PACKED, NOT PUBLISHED (owner decision 2026-11-28, D37): Dekaf 1.25 starts a KIP-714 client telemetry manager in every client it builds and has no switch to turn
-      it off (thomhurst/Dekaf#4210), and D37 says the engine's clients push no metrics. The driver is built and tested in this repository; it ships once a Dekaf release has
-      the switch and this driver turns it off. KafkaDekafNotPackedTests pins IsPackable=false and fails on any other value. All three must be true before it is lifted
-      (and that test changed in the same pull request): a Dekaf release with a switch for client telemetry, the driver calling it for every client it builds (admin, the
-      fresh-metadata connection and the scan consumer), and a test proving that no GetTelemetrySubscriptions request is sent. Pack still packs the other eight packages
-      (Build.Publish.cs names its projects), so nothing else here is for a pack: the project keeps no PackageReadmeFile or package validation.
-    -->
-    <IsPackable>false</IsPackable>
+    <IsPackable>true</IsPackable>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- A new id has no release to compare with (3.0.0-preview.2 is its first): no baseline until the release that follows, as DataStudio.Kafka.Confluent had in 3.0. PackReadinessTests allows this for it alone. -->
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
     <PackageTags>kafka;blazor;studio;admin;dekaf</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <Product>Data Studio</Product>
     <Description>The Dekaf driver of the Data Studio Kafka engine: the wire over Dekaf behind the engine's internal seam, and the UseDekaf call a host that reads Kafka with Dekaf makes. Apache Kafka is a trademark of the Apache Software Foundation. Data Studio is not affiliated with or endorsed by the Apache Software Foundation.</Description>
-    <!-- Selects the conditional Microsoft.Extensions.* rows in Directory.Packages.props, as DataStudio.Kafka.Core does: Dekaf 1.25's net10.0 asset asks for 10.0.14. -->
-    <DataStudioKafkaCorePinsExtensions>true</DataStudioKafkaCorePinsExtensions>
-    <!-- Selects the Dekaf rows in Directory.Packages.props, which no other project sees (it would write Dekaf into the Wolverine adapter's nuspec). -->
+    <!-- Selects the Dekaf rows in Directory.Packages.props, which no other project sees (it would write Dekaf into the Wolverine adapter's nuspec), and this driver's own Microsoft.Extensions.* rows (10.0.15, which
+         Dekaf 1.30.0's net10.0 asset asks for), so that DataStudio.Kafka.Core's, the Confluent driver's and the adapter's stay at DataStudioKafkaExtensionsVersion. This project does not set DataStudioKafkaCorePinsExtensions. -->
     <DataStudioKafkaDekafDriver>true</DataStudioKafkaDekafDriver>
   </PropertyGroup>
 
@@ -32,6 +27,11 @@
   </PropertyGroup>
 
   <!-- No FrameworkReference: the driver has no ASP.NET Core (KafkaDekafFenceTests). -->
+
+  <ItemGroup>
+    <None Include="../DataStudio.Kafka/README.md" Pack="true" PackagePath="/" />
+    <None Include="../../icon.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../DataStudio.Kafka.Core/DataStudio.Kafka.Core.csproj" />
@@ -51,5 +51,40 @@
     <InternalsVisibleTo Include="DataStudio.Kafka.Tests" />
     <InternalsVisibleTo Include="DataStudio.Kafka.Integration.Tests" />
   </ItemGroup>
+
+  <!-- Exactly its own build of what sits below it, as the Confluent driver's DataStudioKafkaConfluentPinsCoreExactly does: `DataStudio.Kafka.Core [x.y.z]` in the nuspec, not NuGet's default `>=`. -->
+  <Target Name="DataStudioKafkaDekafPinsCoreExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Kafka.Core'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Kafka.Core'))' == ''"
+           Text="DataStudio.Kafka.Dekaf must depend on exactly its own DataStudio.Kafka.Core build, and pack found no DataStudio.Kafka.Core project reference to pin." />
+  </Target>
+
+  <!--
+    The package is packed at the Dekaf floor and nowhere else, as the Confluent driver is at its own (KafkaConfluentPackOnlyAtTheConfluentFloor): a nupkg packed after a restore at a newer
+    Dekaf would say `Dekaf >= that` and raise every host's Dekaf. The build's Pack target names the property explicitly; this is the refusal for a bare `dotnet pack`, by property and by
+    project.assets.json (the dependency range is written from that file, so a restore at another version followed by a pack with no-restore would pass a property-only check).
+  -->
+  <Target Name="KafkaDekafPackOnlyAtTheDekafFloor" BeforeTargets="GenerateNuspec">
+    <PropertyGroup>
+      <_KafkaDekafAssetsFileExists>false</_KafkaDekafAssetsFileExists>
+      <_KafkaDekafAssetsFileExists Condition="'$(ProjectAssetsFile)' != '' and Exists('$(ProjectAssetsFile)')">true</_KafkaDekafAssetsFileExists>
+      <_KafkaDekafFloorLibraryKey>"Dekaf/$(DataStudioDekafFloor)"</_KafkaDekafFloorLibraryKey>
+      <_KafkaDekafFloorLibraryPattern>\x22Dekaf/$(DataStudioDekafFloor.Replace('.', '\.'))\x22</_KafkaDekafFloorLibraryPattern>
+      <_KafkaDekafAssets Condition="'$(_KafkaDekafAssetsFileExists)' == 'true'">$([System.IO.File]::ReadAllText('$(ProjectAssetsFile)'))</_KafkaDekafAssets>
+      <_KafkaDekafAssetsAtFloor>false</_KafkaDekafAssetsAtFloor>
+      <_KafkaDekafAssetsAtFloor Condition="'$(_KafkaDekafAssetsFileExists)' == 'true' and $([System.Text.RegularExpressions.Regex]::IsMatch($(_KafkaDekafAssets), $(_KafkaDekafFloorLibraryPattern)))">true</_KafkaDekafAssetsAtFloor>
+    </PropertyGroup>
+
+    <Error Condition="'$(DataStudioDekafVersion)' != '$(DataStudioDekafFloor)'"
+           Text="DataStudio.Kafka.Dekaf is packed only at the Dekaf floor ($(DataStudioDekafFloor), Directory.Packages.props), and this pack asks for Dekaf $(DataStudioDekafVersion). A package packed here would depend on Dekaf $(DataStudioDekafVersion) and raise every host's Dekaf. Pack without DataStudioDekafVersion, or raise DataStudioDekafFloor deliberately and record why in AGENTS.md, Package budget changes." />
+    <Error Condition="'$(_KafkaDekafAssetsFileExists)' != 'true'"
+           Text="DataStudio.Kafka.Dekaf is packed only at the Dekaf floor ($(DataStudioDekafFloor)), and there is no restore output to prove it ('$(ProjectAssetsFile)' does not exist). NuGet writes the package's dependency range from that file, so the guard refuses rather than guess. Pack with a restore (without --no-restore) at the floor." />
+    <Error Condition="'$(_KafkaDekafAssetsFileExists)' == 'true' and '$(_KafkaDekafAssetsAtFloor)' != 'true'"
+           Text="DataStudio.Kafka.Dekaf is packed only at the Dekaf floor ($(DataStudioDekafFloor)), but the last restore ('$(ProjectAssetsFile)') resolved another Dekaf - it has no $(_KafkaDekafFloorLibraryKey) library. NuGet writes the package's dependency range from that file, so this pack would raise every host's Dekaf. Restore at the floor first: pack without --no-restore and without DataStudioDekafVersion." />
+  </Target>
 
 </Project>

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
-/// <c>Publish</c> pushes DataStudio.Postgres.Diagnostics, then DataStudio (the shell), then DataStudio.Postgres, then DataStudio.Marten, then (K8) DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka and
+/// <c>Publish</c> pushes DataStudio.Postgres.Diagnostics, then DataStudio (the shell), then DataStudio.Postgres, then DataStudio.Marten, then (K8) DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka.Dekaf, DataStudio.Kafka and
 /// DataStudio.Kafka.Wolverine, one <c>dotnet nuget push</c> at a time, and the first failure ends the run - so a push that fails never leaves behind a package that depends on
 /// exactly the version that is not there.
 /// </summary>
@@ -28,7 +28,7 @@ public class ReleasePushOrderTests
     }
 
     [Fact]
-    public void The_release_packages_are_the_engine_then_the_shell_then_Postgres_then_Marten_then_the_four_Kafka_packages_and_nothing_else()
+    public void The_release_packages_are_the_engine_then_the_shell_then_Postgres_then_Marten_then_the_five_Kafka_packages_and_nothing_else()
     {
         Match list = Regex.Match(PublishSource, @"AbsolutePath\[\] ReleasePackages =>\s*\[(?<items>[^\]]*)\]", RegexOptions.CultureInvariant);
 
@@ -36,20 +36,21 @@ public class ReleasePushOrderTests
 
         string[] items = [.. list.Groups["items"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)];
 
-        items.Should().HaveCount(8);
+        items.Should().HaveCount(9);
         items[0].Should().Contain("DiagnosticsPackageId", "the Postgres module depends on exactly DataStudio.Postgres.Diagnostics, so the engine is pushed first");
         items[1].Should().Contain("ShellPackageId", "the Postgres module and the Kafka module depend on exactly DataStudio, so the shell is pushed before both");
         items[2].Should().Contain("PostgresPackageId", "the Marten module depends on exactly the Postgres module, so the Postgres module is pushed before it");
         items[3].Should().Contain("MartenPackageId");
-        items[4].Should().Contain("KafkaCorePackageId", "the Kafka module, DataStudio.Kafka.Confluent and DataStudio.Kafka.Wolverine depend on exactly DataStudio.Kafka.Core, so the Kafka engine is pushed before all three");
+        items[4].Should().Contain("KafkaCorePackageId", "the Kafka module, both drivers and DataStudio.Kafka.Wolverine depend on exactly DataStudio.Kafka.Core, so the Kafka engine is pushed before all four");
         items[5].Should().Contain("KafkaConfluentPackageId", "the Confluent driver depends on exactly DataStudio.Kafka.Core, pushed before it");
-        items[6].Should().Contain("KafkaPackageId", "the Kafka module depends on exactly DataStudio and DataStudio.Kafka.Core, both pushed before it");
-        items[7].Should().Contain("KafkaWolverinePackageId");
+        items[6].Should().Contain("KafkaDekafPackageId", "the Dekaf driver depends on exactly DataStudio.Kafka.Core, pushed before it");
+        items[7].Should().Contain("KafkaPackageId", "the Kafka module depends on exactly DataStudio and DataStudio.Kafka.Core, both pushed before it");
+        items[8].Should().Contain("KafkaWolverinePackageId");
 
         foreach (string package in items)
         {
-            package.Should().Contain("{Version}", "all eight packages carry the CHANGELOG's one version");
-            package.Should().NotContain("KafkaVersion", "there is no version of the Kafka four of their own");
+            package.Should().Contain("{Version}", "all nine packages carry the CHANGELOG's one version");
+            package.Should().NotContain("KafkaVersion", "there is no version of the Kafka five of their own");
         }
     }
 

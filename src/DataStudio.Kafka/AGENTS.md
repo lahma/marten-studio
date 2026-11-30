@@ -27,9 +27,9 @@ the catalog, window resolution, the scan engine, predicates, decoders, the gover
 and no studio type, and no `Confluent.*`, `Dekaf*` or librdkafka reference of any kind (`KafkaCoreFenceTests`). The client sits behind the engine's internal `IKafkaDriver`
 (`CreateWireFactory`, `CreateSettingsReader`, and the validation of the driver's options and of each cluster's connection), granted by `InternalsVisibleTo` to the driver package, which checks its own
 build against the engine's (`KafkaConfluentVersionGuard`, `KafkaDekafVersionGuard`), and `DekafClientGuard` refuses a loaded Dekaf below the build's floor or of a major other than 1, with the version found and the range accepted. A host chooses **one driver per application**, with `UseConfluent()`, `UseDekaf()` or the Confluent package's `AddCluster`: a second, different one is refused at once,
-naming both, and a host with a cluster or a cluster source and no driver fails its options validation with "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent)."
+naming both, and a host with a cluster or a cluster source and no driver fails its options validation with "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf)."
 A cluster is reached through an internal `KafkaClusterConnection`: the **neutral** form (servers, client id, TLS, a SASL mechanism of PLAIN or SCRAM with its credentials, for the scan side and the metadata side), which every driver accepts, a cluster
-source contributes and a host adds with `AddCluster(key, KafkaConnection)` (public, and it chooses no driver), or a driver's **native** form (the Confluent driver's two property dictionaries), which every other driver refuses; what the driver stores beyond that on a cluster's builder (the OAuth hook) the engine carries untouched. Two drivers (plan K2 superseded): Confluent.Kafka (floor 2.14.0), and Dekaf (floor 1.25.0, reads Kafka 3.8 and later and is tested on 4.4, Dekaf's own documented floor being 4.0, managed code, neutral connection only, not packed or published until D37's telemetry gap closes). Every broker call goes through the
+source contributes and a host adds with `AddCluster(key, KafkaConnection)` (public, and it chooses no driver), or a driver's **native** form (the Confluent driver's two property dictionaries), which every other driver refuses; what the driver stores beyond that on a cluster's builder (the OAuth hook) the engine carries untouched. Two drivers (plan K2 superseded): Confluent.Kafka (floor 2.14.0), and Dekaf (floor 1.30.0, the first Dekaf that can turn client telemetry off, D37; reads Kafka 3.8 and later and is tested on 4.4, Dekaf's own documented floor being 4.0, managed code, neutral connection only). Every broker call goes through the
 internal `IKafkaWire`, whose only other implementation is the fast suite's hand-written fake broker; one contract suite
 runs on the fake and on real brokers (Kafka 3.9 and 4.x), so the fake cannot drift from Kafka. No Confluent type crosses
 the seam, and errors are values. Nothing connects at startup and nothing is a hosted service: one admin client per
@@ -46,7 +46,7 @@ Remove the retire only once the floor has upstream's fix of the timeout path. Fu
 **D37 — In the Kafka module, a read never writes.** Every client the engine builds is a clone of the host's configuration with the
 engine's overrides: no topic auto-creation, no commit and no offset store, explicit offsets on every assign, a group id of
 its own that is never subscribed, `auto.offset.reset=error`, an explicit isolation level, the engine's own fetch and queue
-sizes, no statistics, no metrics push, and the engine's own log and error handlers (the Dekaf driver keeps the same rules in Dekaf's terms, with no group id at all, except "no metrics push": Dekaf has no switch for KIP-714 client telemetry yet, thomhurst/Dekaf#4210, which is why that driver is not packed or published). The host's builder delegates and
+sizes, no statistics, no metrics push, and the engine's own log and error handlers (the Dekaf driver keeps the same rules in Dekaf's terms, with no group id at all, and turns KIP-714 client telemetry off in every client it builds with Dekaf 1.30.0's `WithMetricsPush(false)`, thomhurst/Dekaf#4221, which is why 1.30.0 is its floor). The host's builder delegates and
 handlers are never run or inherited; the one hook a host may give is OAuth token refresh, applied to the engine's own
 clients only. The engine sends no single-topic metadata request, lists no consumer groups, and has no produce, commit,
 delete or alter call at all: the seam does not have one. Live tests prove on the broker that scans created no topic,
@@ -54,7 +54,7 @@ committed no offset and left no group. Full text: [kafka.md](../../docs/maintain
 
 **D38 — The Kafka module's windows and negatives are truthful.** A window is `[from, to)`. Per partition, its start is
 offsets-for-times at `from`, which is exact; its end is offsets-for-times at `to` plus a margin under `CreateTime`, and at
-`to` under `LogAppendTime`; a record matches only if its own timestamp is in the window (a `LogAppendTime` record read through Dekaf has none, thomhurst/Dekaf#4209, and counts undecidable), so the margin widens the scan,
+`to` under `LogAppendTime`; a record matches only if its own timestamp is in the window (a record with no timestamp, one of an old format, counts undecidable), so the margin widens the scan,
 never the window. Under `read_committed` a partition stops at its last stable offset and says so. Records lost to
 retention before or during a scan, records past the margin, undecidable records, pruned partitions and every stop are
 reported as values, so "no match" is said only of what was read. A scan stops for exactly one `KafkaScanStopReason` and

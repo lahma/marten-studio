@@ -11,7 +11,7 @@ using DataStudio.Kafka.Tests.Support;
 namespace DataStudio.Kafka.Tests.Components;
 
 /// <summary>
-/// The possible-duplicates panel (D-CORR decision 4) for records that carry no timestamp (310-D2: a <c>LogAppendTime</c> record read through Dekaf has none): the group's span and each copy's time say
+/// The possible-duplicates panel (D-CORR decision 4) for records that carry no timestamp (310-D2: a record of an old format has none): the group's span and each copy's time say
 /// "timestamp not available", never 1970, and a group with a timestamp still shows its span.
 /// </summary>
 public class KafkaDuplicatesTests

@@ -105,6 +105,19 @@ public class NpgsqlVersionTests
 
         SingleProperty("DataStudioKafkaExtensionsVersion").Should().Be("10.0.14", "Dekaf 1.25, which WolverineFx.Kafka 7 brings, asks for Logging.Abstractions and Options 10.0.14");
 
+        // The Dekaf driver has rows of its own (DataStudioKafkaDekafDriver): Dekaf 1.30.0 asks for 10.0.15, and neither the Kafka engine, the Confluent driver nor the adapter packs with that (310-F).
+        foreach (string id in kafkaIds.Where(static x => x != "Microsoft.Extensions.Hosting"))
+        {
+            XElement row = PackagesProps.Value.Descendants()
+                .Where(x => x.Name.LocalName == "PackageVersion" && (string?) x.Attribute("Include") == id
+                    && ((string?) x.Parent!.Attribute("Condition"))!.Contains("DataStudioKafkaDekafDriver", StringComparison.Ordinal))
+                .Should().ContainSingle($"Directory.Packages.props has one row for {id} in the Dekaf driver's group").Subject;
+
+            ((string?) row.Attribute("Version")).Should().Be("$(DataStudioDekafExtensionsVersion)");
+        }
+
+        SingleProperty("DataStudioDekafExtensionsVersion").Should().Be("10.0.15", "Dekaf 1.30.0's net10.0 asset asks for Logging.Abstractions and Options 10.0.15");
+
         SingleProperty("DataStudioExtensionsFloor").Should().Be("10.0.0");
     }
 
