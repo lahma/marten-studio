@@ -323,8 +323,9 @@ None of these can be done from this repository, and the first tag will fail with
    `.github/workflows/` path); Environment `nuget`. The policy is not limited to one package id: the key it mints pushes
    every id of the repository, including one that does not exist yet (confirmed by the policy owner, 2026-10-26), so the
    seven 2.0 ids (`DataStudio`, `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics`, `DataStudio.Marten`,
-   `DataStudio.Kafka`, `DataStudio.Kafka.Core`, `DataStudio.Kafka.Wolverine`) 3.0's eighth, `DataStudio.Kafka.Confluent`, and its ninth, `DataStudio.Kafka.Dekaf`, need no policy of their own. The owner
-   confirms that, and that the ids are unowned on nuget.org, before the first 2.0 tag (and, for `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Dekaf`, the first 3.0 tag).
+   `DataStudio.Kafka`, `DataStudio.Kafka.Core`, `DataStudio.Kafka.Wolverine`), 3.0's eighth, `DataStudio.Kafka.Confluent`, and its ninth, `DataStudio.Kafka.Dekaf`, need no policy of their own. Before
+   the tag that first pushes an id, confirm that the id is unowned on nuget.org (search with `semVerLevel=2.0.0`, or a prerelease is not found): the 2.0 ids before 2.0.0's
+   first tag, `DataStudio.Kafka.Confluent` before 3.0.0-preview.1 (whose push it then made under the policy) and `DataStudio.Kafka.Dekaf` before 3.0.0-preview.2 (unowned on 2026-11-30).
 2. **GitHub → Settings → Environments → `nuget`**, with a deployment branch/tag policy of `v*`. This is the
    second claim the nuget.org policy matches on, and it is what keeps a workflow run from a branch out of
    the publishing path.
