@@ -203,7 +203,7 @@ CHANGELOG's top version without the suffix), so the suffix lives only in the CHA
 version with a hyphen, so the GitHub Release of a beta is marked a prerelease, and the release body is the section's bullets as for any release.
 The version guards compare informational versions up to the `+`, so the suffix is part of what must match:
 `KafkaWolverineVersionGuard` compares the adapter with `DataStudio.Kafka.Core`, and `KafkaCoreVersionGuard` compares the shell and
-`DataStudio.Kafka.Core` with the Kafka module's own. Package validation runs on all eight (the driver, new in 3.0, has no release to compare with, and the engine records the five members it moved in `CompatibilitySuppressions.xml`) against the last release (below). The documentation of a
+`DataStudio.Kafka.Core` with the Kafka module's own. Package validation runs on all eight against the last release (below). The documentation of a
 beta said so in marked places (the README's note and install lines, the package READMEs' and the Kafka and database pages' install lines, the notes of `docs/upgrading.md` and `docs/stability.md`, and `SECURITY.md`'s 1.3.x row), each carrying an HTML comment that one `git grep` found; 2.0.0 removed what each marked. A later prerelease marks its places the same way: in prose and tables an HTML comment, and for a command block the comment on the line directly above its fence, because inside the fence it would be shown and a `#` comment after a command breaks it when pasted into `cmd.exe`. 3.0's previews mark theirs with `<!-- preview: remove at 3.0.0 -->`, and `3.0.0` finds them with `git grep "preview: remove at 3.0.0"`.
 
 `build/_build.csproj` restores with no warnings. Fallout 10.4.0 brought `System.Security.Cryptography.Xml` and `.Pkcs` 10.0.10
@@ -240,14 +240,14 @@ then tag that commit.
 **Package validation.** Each shipped project has `EnablePackageValidation`, and `PackageValidationBaselineVersion` names the release the
 packages are compared with at `Pack`: `Pack` restores that version of each package from nuget.org and fails on a breaking change to the
 public surface (a removed or changed member, an interface member without a default body). `Directory.Build.props`' element is the same
-for all seven that had a release, and the pull request that lands a release's CHANGELOG section moves it to the release before it, so the next release is
+for every package that had a release, and the pull request that lands a release's CHANGELOG section moves it to the release before it, so the next release is
 compared with the last one shipped (2.0.0 had none: its ids were new, and restore refuses a baseline it cannot find, NU1101). A
 deliberate break is a major version, and its `CompatibilitySuppressions.xml` is a reviewed file like a Verify baseline. A change to a Razor
 component's members is not a break: components are public only because Razor makes them so, and no baseline lists them
 (D20, `docs/stability.md`). Package validation still reports one, so suppress it in the project's
 `CompatibilitySuppressions.xml` (generate it with `-p:GenerateCompatibilitySuppressionFile=true`, then make it LF without a
 BOM and say why in its comment), reviewed the same way; a suppression that is no longer needed fails `Pack` (the SDK's default,
-`ApiCompatPermitUnnecessarySuppressions` unset), so it goes when the baseline moves past it. `src/DataStudio.Kafka.Core/CompatibilitySuppressions.xml` holds the one today: the four members that moved to `DataStudio.Kafka.Confluent` in 3.0 (both `AddCluster` overloads, `GroupIdPrefix` and `OAuthBearerTokenRefresh`), and it goes when the baseline moves to 3.0.0.
+`ApiCompatPermitUnnecessarySuppressions` unset), so it goes when the baseline moves past it. No project has one today: 3.0's break against 2.0.2 was suppressed until the baseline moved to `3.0.0-preview.1`.
 
 The GitHub Release carries **no assets** (`ICreateGitHubRelease.AssetFiles => []`). All eight packages are consumed
 by `PackageReference`; there is nothing a user could usefully download, and attaching a copy of a .nupkg

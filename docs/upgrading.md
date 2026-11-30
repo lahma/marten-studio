@@ -1,7 +1,7 @@
 # Upgrading to 3.0
 
 <!-- preview: remove at 3.0.0 -->
-**3.0 is in preview** (`3.0.0-preview.1`), on Marten 10 and Wolverine 7's release candidates: names and options may still move
+**3.0 is in preview** (`3.0.0-preview.2`), on Marten 10 and Wolverine 7's release candidates: names and options may still move
 before `3.0.0` ([stability.md](stability.md)). Every package is a prerelease, so install with `--prerelease`, and pin the preview
 version exactly.
 
@@ -17,7 +17,8 @@ Marten 10 parks a failing identity by default instead of writing a dead letter, 
 empty and says why; `opts.RestoreV9Defaults()` (or setting `Projections.Errors` back to skip) brings dead letters back. A store whose
 `Events.EnableEventSkippingInProjectionsOrSubscriptions` is off is not offered Skip event, and a skip asked for anyway is refused, with the
 setting named. In 3.0 the Kafka module reads Kafka with Confluent.Kafka (librdkafka) through `DataStudio.Kafka.Confluent`, beside the
-Dekaf client a Wolverine 7 host already loads; a Dekaf driver is planned for 3.1.
+Dekaf client a Wolverine 7 host already loads; a Dekaf driver follows once Dekaf can turn off its client telemetry
+(thomhurst/Dekaf#4210).
 
 The Kafka client moved out of the engine. Add `DataStudio.Kafka.Confluent` (`dotnet add package DataStudio.Kafka.Confluent --prerelease` <!-- preview: remove at 3.0.0 -->) beside
 `DataStudio.Kafka`. `AddCluster`, `OAuthBearerTokenRefresh` and the new `UseConfluent()` are extension methods in namespace
@@ -25,6 +26,8 @@ The Kafka client moved out of the engine. Add `DataStudio.Kafka.Confluent` (`dot
 `KafkaConfluentOptions.GroupIdPrefix`: `kafka.UseConfluent(o => o.GroupIdPrefix = "…")`. A Wolverine application calls
 `kafka.UseConfluent()` as well as `kafka.UseWolverineKafka()`; without a driver, a host with a cluster or a cluster source fails to
 start and says so. Confluent.Kafka 3 and later are refused by `UseConfluent()` and `AddCluster`, as `AddKafka()` refused them in 2.0.2.
+A cluster can also be declared without naming a client, with `kafka.AddCluster(key, new KafkaConnection { … })` (from
+`3.0.0-preview.2`): the driver chosen with `UseConfluent()` reads it.
 
 # Upgrading to 2.0.2
 

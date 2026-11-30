@@ -296,14 +296,17 @@ The owner's decisions of 2026-11-28, after the spike (`SPIKE-310.md` in the camp
   - out-of-range repositioning, as Confluent's SPIKE S3d did;
   - partition end;
   - memory per consumer at the studio's fetch sizes.
-- [ ] `DataStudio.Kafka.Dekaf`: the wire, the reader, the overrides, the codecs and the errors, plus `kafka.UseDekaf()`.
-      The floor is Dekaf 1.25.0, Wolverine 7's own pin, so a Wolverine host is never raised.
+- [x] `DataStudio.Kafka.Dekaf`: the wire, the reader, the overrides, the codecs and the errors, plus `kafka.UseDekaf()`.
+      The floor is Dekaf 1.25.0, Wolverine 7's own pin, so a Wolverine host is never raised. Every metadata read sends an
+      all-topics request of its own (Dekaf's admin client answers from a 15-minute cache), and a host's own codecs are kept.
+      With it, a public client-neutral `AddCluster(key, KafkaConnection)` in `DataStudio.Kafka.Core`. Both ship in
+      `3.0.0-preview.2`, not in a 3.1: 3.0.0 is not out yet, and the driver itself is not packed until #4210.
 - [ ] An authentication hook for Dekaf clusters (certificates, GSSAPI, OAuth, MSK IAM) on a narrowed facade of the
       builder, so D37 still holds and Wolverine's callbacks are never run.
 - [ ] `UseWolverineKafka()` selects the Dekaf driver unless the host chose one (decision 4), once the telemetry switch exists
       (thomhurst/Dekaf#4210); until then a Wolverine host chooses its driver.
-- [ ] The contract, read-never-writes and override suites per driver, with Dekaf on Kafka 4.4 only.
-- [ ] D36 rewritten as an engine with drivers, D37 per driver, D41's $C$ per driver and K2 superseded, with the layout,
+- [x] The contract, read-never-writes and override suites per driver, with Dekaf on Kafka 4.4 only.
+- [x] D36 rewritten as an engine with drivers, D37 per driver, D41's $C$ per driver and K2 superseded, with the layout,
       the budget and `docs/kafka.md`.
 
 ## Decisions for the owner

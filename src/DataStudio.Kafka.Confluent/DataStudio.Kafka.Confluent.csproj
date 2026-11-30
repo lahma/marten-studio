@@ -10,8 +10,6 @@
     <Title>Data Studio Kafka driver for Confluent.Kafka</Title>
     <IsPackable>true</IsPackable>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <!-- A new package in 3.0: there is no release of it on nuget.org to compare with (Directory.Build.props names the baseline of the others). -->
-    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
     <PackageTags>kafka;blazor;studio;admin;confluent</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Product>Data Studio</Product>

@@ -8,7 +8,7 @@ Data Studio's packages ship together, at one version, each pinned exactly to the
 
 | Version | Supported |
 |---|---|
-| 3.0.0-preview.1 | For trial: a fix comes in the next preview <!-- preview: remove at 3.0.0 --> |
+| 3.0.0-preview.2 | For trial: a fix comes in the next preview <!-- preview: remove at 3.0.0 --> |
 | 2.x (latest minor) | Yes |
 | 1.3.x (Marten Studio, Postgres Studio, KStudio) | No: upgrade to 2.x ([docs/upgrading.md](docs/upgrading.md)) |
 | 1.2 and earlier | No |

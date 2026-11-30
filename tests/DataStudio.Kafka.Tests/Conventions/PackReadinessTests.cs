@@ -43,17 +43,8 @@ public class PackReadinessTests
         Property(root, "PackageReadmeFile").Should().Be("README.md");
         Property(root, "IsPackable").Should().Be("true", "the Kafka module ships with the family");
         Property(root, "EnablePackageValidation").Should().Be("true");
-        XElement[] baselines = [.. root.Descendants().Where(static x => x.Name.LocalName == "PackageValidationBaselineVersion")];
-
-        if (project == "DataStudio.Kafka.Confluent")
-        {
-            // New in 3.0: there is no release of it to compare with, so the baseline the others share is emptied here and nowhere else.
-            baselines.Should().ContainSingle().Which.Value.Should().BeEmpty();
-        }
-        else
-        {
-            baselines.Should().BeEmpty("the baseline is Directory.Build.props' alone, the same for every package that has had a release");
-        }
+        root.Descendants().Where(static x => x.Name.LocalName == "PackageValidationBaselineVersion")
+            .Should().BeEmpty("the baseline is Directory.Build.props' alone, the same for every package that has had a release");
 
         root.Descendants().Where(static x => x.Name.LocalName == "None"
                 && ((string?) x.Attribute("Include"))?.Replace('\\', '/') == "../DataStudio.Kafka/README.md")
