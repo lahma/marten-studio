@@ -3,6 +3,7 @@ using System.Diagnostics;
 using DataStudio.Kafka.Core.Correlation;
 using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Scanning;
+using DataStudio.Kafka.Core.Wire;
 
 namespace DataStudio.Kafka.Tests.Correlation;
 
@@ -21,6 +22,60 @@ public class KafkaDuplicateFinderTests
         long seconds = 0,
         (string Name, string? Value)[]? headers = null) =>
         CorrelationRig.Match(builder, grant, key, value, headers ?? [], topic, offset, 0, 1_700_000_000_000 + (seconds * 1000));
+
+    private static KafkaMatch Untimed(KafkaTopicBuilder builder, long offset, string id, string topic = "orders", int partition = 0) =>
+        CorrelationRig.Match(builder, KafkaReadGrant.Envelope, "k" + offset, null, [("id", id)], topic, offset, partition, 0, WireTimestampType.NotAvailable);
+
+    [Fact]
+    public void Copies_with_no_timestamp_are_still_copies_and_the_group_has_no_time()
+    {
+        // 310-D2: a record with no timestamp (LogAppendTime read through Dekaf) is a copy like any other, ordered by partition and offset, and the group has no first or last time to show.
+        KafkaTopicBuilder builder = CorrelationRig.Declare();
+        KafkaMatch[] matches = [Untimed(builder, 9, "m-1", partition: 1), Untimed(builder, 4, "m-1"), Untimed(builder, 7, "m-1")];
+
+        KafkaDuplicateGroup group = KafkaDuplicateFinder.Find(matches).Should().ContainSingle().Subject;
+
+        group.Basis.Should().Be(KafkaDuplicateBasis.EnvelopeId);
+        group.Copies.Should().OnlyContain(static x => !x.HasTimestamp);
+        group.Copies.Select(static x => (x.Partition, x.Offset)).Should().Equal([(0, 4L), (0, 7L), (1, 9L)], "with no time to order by, partition then offset");
+        group.First.Should().BeNull();
+        group.Last.Should().BeNull();
+    }
+
+    [Fact]
+    public void Copies_with_a_timestamp_come_first_and_the_group_spans_only_those()
+    {
+        KafkaTopicBuilder builder = CorrelationRig.Declare();
+        KafkaMatch[] matches =
+        [
+            Untimed(builder, 1, "m-1"),
+            Made(builder, KafkaReadGrant.Envelope, "b", null, offset: 2, seconds: 30, headers: [("id", "m-1")]),
+            Made(builder, KafkaReadGrant.Envelope, "c", null, offset: 3, seconds: 10, headers: [("id", "m-1")]),
+        ];
+
+        KafkaDuplicateGroup group = KafkaDuplicateFinder.Find(matches).Should().ContainSingle().Subject;
+
+        group.Copies.Select(static x => x.Offset).Should().Equal([3L, 2L, 1L], "by time, and the copy with none last, whatever its offset");
+        group.First.Should().Be(group.Copies[0].Timestamp);
+        group.Last.Should().Be(group.Copies[1].Timestamp, "the copy with no timestamp is neither the first nor the last time");
+    }
+
+    [Fact]
+    public void A_group_with_no_time_is_listed_after_one_of_the_same_size_that_has_one()
+    {
+        KafkaTopicBuilder builder = CorrelationRig.Declare();
+        KafkaMatch[] matches =
+        [
+            Untimed(builder, 1, "m-untimed"),
+            Untimed(builder, 2, "m-untimed"),
+            Made(builder, KafkaReadGrant.Envelope, "a", null, offset: 3, seconds: 5, headers: [("id", "m-timed")]),
+            Made(builder, KafkaReadGrant.Envelope, "b", null, offset: 4, seconds: 6, headers: [("id", "m-timed")]),
+        ];
+
+        IReadOnlyList<KafkaDuplicateGroup> groups = KafkaDuplicateFinder.Find(matches);
+
+        groups.Select(static x => x.First.HasValue).Should().Equal(true, false);
+    }
 
     [Fact]
     public void Two_records_with_one_envelope_id_on_one_topic_are_copies()

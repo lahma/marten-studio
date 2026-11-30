@@ -44,8 +44,9 @@ internal static class CorrelationRig
         string topic = Topic,
         long offset = 7,
         int partition = 0,
-        long timestampMs = 1_700_000_000_000) =>
-        Match(builder, grant, key, value is null ? null : Encoding.UTF8.GetBytes(value), [.. (headers ?? []).Select(static x => new WireHeader(x.Name, x.Value is null ? null : Encoding.UTF8.GetBytes(x.Value)))], topic, offset, partition, timestampMs);
+        long timestampMs = 1_700_000_000_000,
+        WireTimestampType timestampType = WireTimestampType.CreateTime) =>
+        Match(builder, grant, key, value is null ? null : Encoding.UTF8.GetBytes(value), [.. (headers ?? []).Select(static x => new WireHeader(x.Name, x.Value is null ? null : Encoding.UTF8.GetBytes(x.Value)))], topic, offset, partition, timestampMs, timestampType);
 
     /// <summary>A match of a record with these exact bytes.</summary>
     public static KafkaMatch Match(
@@ -57,9 +58,10 @@ internal static class CorrelationRig
         string topic = Topic,
         long offset = 7,
         int partition = 0,
-        long timestampMs = 1_700_000_000_000) =>
+        long timestampMs = 1_700_000_000_000,
+        WireTimestampType timestampType = WireTimestampType.CreateTime) =>
         KafkaMatchFactory.Create(
-            new WireRecord(topic, partition, offset, key is null ? null : Encoding.UTF8.GetBytes(key), value, headers, timestampMs, WireTimestampType.CreateTime, 0),
+            new WireRecord(topic, partition, offset, key is null ? null : Encoding.UTF8.GetBytes(key), value, headers, timestampMs, timestampType, 0),
             Context(builder, topic),
             grant,
             new KafkaScanLimits(),

@@ -13,10 +13,31 @@ public abstract class WireContractLiveTests(KafkaFixture fixture, KafkaDriverKin
     internal override Task<IContractCluster> OpenAsync() => Task.FromResult<IContractCluster>(LiveContractCluster.Open(fixture, driver: driver));
 
     /// <inheritdoc />
-    internal override async Task ScanAfterPartitionAddedAsync(IContractCluster cluster, string topic)
+    internal override async Task<IAsyncDisposable?> WarmScanAsync(IContractCluster cluster, string topic)
     {
-        // N10: the scan the engine runs, not only the window it plans: it must read the partition that was added after the first read, and say Completed.
-        await using LiveScanEngine engine = LiveScanEngine.Create(fixture, "admin", driver: driver);
+        // R1: the engine is built and has read the topic while it has one partition, before the partition is added, so that the scan below runs on an engine that has something to be stale about.
+        LiveScanEngine engine = LiveScanEngine.Create(fixture, "admin", driver: driver);
+
+        try
+        {
+            (_, KafkaScanResult warm, IReadOnlyList<KafkaMatch> matches) = await engine.RunAsync(LiveScanEngine.Request([topic]), TestContext.Current.CancellationToken);
+
+            warm.StopReason.Should().Be(KafkaScanStopReason.Completed);
+            matches.Should().ContainSingle("the topic has one partition with one record when the engine warms");
+            return engine;
+        }
+        catch
+        {
+            await engine.DisposeAsync();
+            throw;
+        }
+    }
+
+    /// <inheritdoc />
+    internal override async Task ScanAfterPartitionAddedAsync(IContractCluster cluster, string topic, IAsyncDisposable? warmed)
+    {
+        // N10, R1: the scan the engine runs, not only the window it plans: the engine that read the topic with one partition must read the partition that was added after, and say Completed.
+        LiveScanEngine engine = (LiveScanEngine) warmed!;
 
         (_, KafkaScanResult result, IReadOnlyList<KafkaMatch> matches) = await engine.RunAsync(LiveScanEngine.Request([topic]), TestContext.Current.CancellationToken);
 

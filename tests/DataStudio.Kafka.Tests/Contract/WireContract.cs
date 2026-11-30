@@ -28,7 +28,17 @@ public abstract class WireContract
     /// </summary>
     /// <param name="cluster">The cluster.</param>
     /// <param name="topic">The topic, which now has two partitions with one and two records.</param>
-    internal virtual Task ScanAfterPartitionAddedAsync(IContractCluster cluster, string topic) => Task.CompletedTask;
+    /// <param name="warmed">What <see cref="WarmScanAsync" /> returned: the engine that has already read the topic when it had one partition, which must be the one that scans now.</param>
+    internal virtual Task ScanAfterPartitionAddedAsync(IContractCluster cluster, string topic, IAsyncDisposable? warmed) => Task.CompletedTask;
+
+    /// <summary>
+    /// What the live suite does before the partition is added: builds a scan engine and warms it with one scan of the topic while it has one partition, so that whatever the engine or its driver keeps from that read is
+    /// already there when the partition appears (a scan engine built afterwards would pass without any freshness at all). The fast suite's fake has the engine's own scan tests, so it does nothing.
+    /// </summary>
+    /// <param name="cluster">The cluster.</param>
+    /// <param name="topic">The topic, which has one partition with one record.</param>
+    /// <returns>The warmed engine, which <see cref="ScanAfterPartitionAddedAsync" /> uses and the test disposes; <see langword="null" /> when there is none.</returns>
+    internal virtual Task<IAsyncDisposable?> WarmScanAsync(IContractCluster cluster, string topic) => Task.FromResult<IAsyncDisposable?>(null);
 
     [Fact]
     public async Task Earliest_and_latest_are_offsets_that_carry_no_timestamp()
@@ -671,6 +681,7 @@ public abstract class WireContract
         before.Topics.Should().NotContain(x => x.Name == created);
         Ok(await cluster.Wire.DescribeClusterAsync(Token));
         (await Offsets(cluster, [new WirePartition(topic, 0)], WireOffsetSpec.Latest)).Single().Offset.Should().Be(1);
+        await using IAsyncDisposable? warmed = await WarmScanAsync(cluster, topic);
 
         await cluster.AddPartitionsAsync(topic, 2);
         await cluster.ProduceAsync(topic, 1, Sequence(2));
@@ -684,7 +695,7 @@ public abstract class WireContract
         (await Offsets(cluster, [new WirePartition(topic, 1)], WireOffsetSpec.Latest)).Single().Offset.Should().Be(2, "the added partition's end is asked, not reported as having no leader");
         (await Offsets(cluster, [new WirePartition(created, 0)], WireOffsetSpec.Latest)).Single().Offset.Should().Be(1, "a topic created after the first read is not 'not found'");
 
-        await ScanAfterPartitionAddedAsync(cluster, topic);
+        await ScanAfterPartitionAddedAsync(cluster, topic, warmed);
 
         ResolvedWindow window = await cluster.Engine.Resolver.ResolveAsync(
             EngineHarness.ClusterKey,
