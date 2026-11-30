@@ -148,7 +148,7 @@ internal sealed class DocumentShapeCheckService : IDocumentShapeCheck
         RunState state = new();
 
         using CancellationTokenSource budget = CancellationTokenSource.CreateLinkedTokenSource(shared);
-        budget.CancelAfter(Budget);
+        ShapeCheckLimits.Start(budget, Budget);
 
         TimeSpan statementTimeout = options.Value.QueryTimeout < ShapeCheckLimits.StatementTimeout
             ? options.Value.QueryTimeout
