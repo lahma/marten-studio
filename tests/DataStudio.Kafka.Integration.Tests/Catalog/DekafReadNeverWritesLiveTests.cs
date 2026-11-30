@@ -21,8 +21,8 @@ namespace DataStudio.Kafka.Integration.Tests.Catalog;
 /// <summary>
 /// AGENTS.md hard rule 17 on the broker, for the Dekaf driver's metadata and admin reads (the twin of <c>ReadNeverWritesMetadataLiveTests</c>), on Kafka 4.4 as <c>admin</c>, who may create
 /// topics on a broker that auto-creates them. SPIKE-310 Q1: Dekaf's <c>DescribeTopicsAsync</c> sends a single-topic metadata request that creates the topic under the default
-/// <c>MetadataOptions</c>; the driver builds its admin client with <c>AllowAutoTopicCreation = false</c>, asks about topics with <c>DescribeTopicPartitionsAsync</c>, and calls
-/// <c>DescribeTopicsAsync</c> for nothing but the routing refresh of a topic the all-topics answer lists (D38).
+/// <c>MetadataOptions</c>; the driver builds its admin client with <c>AllowAutoTopicCreation = false</c>, asks about topics with <c>DescribeTopicPartitionsAsync</c>, never calls
+/// <c>DescribeTopicsAsync</c>, and replaces the admin client when its cached leaders disagree with the fresh answer (<c>AlignRouting</c>, D38).
 /// </summary>
 [Collection(KafkaCollections.V4)]
 public sealed class DekafReadNeverWritesLiveTests(Kafka4Fixture fixture)

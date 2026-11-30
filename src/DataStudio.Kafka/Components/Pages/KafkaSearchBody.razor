@@ -414,7 +414,7 @@
                         {
                             string rowKey = RowKey(match);
                             <tr class="ms-table-row" @key="rowKey">
-                                <td class="ms-table-cell" title="@TimeTitle(match)">@Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss")</td>
+                                <td class="ms-table-cell" title="@TimeTitle(match)">@(match.HasTimestamp ? Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss") : KafkaText.TimestampNotAvailable)</td>
                                 <td class="ms-table-cell">@match.Topic</td>
                                 <td class="ms-table-cell"><a href="@RecordHref(match)">@match.Partition / @KafkaDisplay.Number(match.Offset)</a></td>
                                 <td class="ms-table-cell" title="@(match.Key.Text)">
@@ -1385,7 +1385,7 @@
 
     private IEnumerable<KafkaMatch> Sorted() => sort switch
     {
-        MatchSort.Time => matches.OrderBy(static x => x.Timestamp),
+        MatchSort.Time => KafkaMatchView.InTimeOrder(matches),
         MatchSort.Position => matches.OrderBy(static x => x.Topic, StringComparer.Ordinal).ThenBy(static x => x.Partition).ThenBy(static x => x.Offset),
         _ => matches,
     };
@@ -1544,7 +1544,7 @@
             (KafkaAddress.OffsetParameter, match.Offset.ToString(CultureInfo.InvariantCulture)));
 
     private static string TimeTitle(KafkaMatch match) =>
-        match.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture) + " (" + match.TimestampType + ")";
+        !match.HasTimestamp ? KafkaText.TimestampNotAvailable : match.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture) + " (" + match.TimestampType + ")";
 
     private static string KeyClass(KafkaMatch match) => match.Key.IsRedacted ? "ms-k-redacted" : match.Key.IsNull ? "ms-k-null" : string.Empty;
 

@@ -134,9 +134,26 @@ internal static partial class KafkaMatchView
             return [];
         }
 
-        KafkaExternalLinkValues values = new(LiteralTraceId(match), LiteralCorrelationId(match), match.Timestamp);
+        KafkaExternalLinkValues values = new(LiteralTraceId(match), LiteralCorrelationId(match), match.HasTimestamp ? match.Timestamp : null);
 
         return [.. registrations.Select(x => ExternalLinkTemplate.Fill(x, values)).OfType<KafkaExternalLink>()];
+    }
+
+    /// <summary>
+    /// The records in the order of a time column: by timestamp, then topic, partition and offset, and a record with no timestamp after every record that has one (it has no place in time, and
+    /// the epoch it would otherwise sort at is not a time).
+    /// </summary>
+    /// <param name="matches">The records.</param>
+    public static IEnumerable<KafkaMatch> InTimeOrder(IEnumerable<KafkaMatch> matches)
+    {
+        ArgumentNullException.ThrowIfNull(matches);
+
+        return matches
+            .OrderBy(static x => x.HasTimestamp ? 0 : 1)
+            .ThenBy(static x => x.HasTimestamp ? x.Timestamp : DateTimeOffset.MinValue)
+            .ThenBy(static x => x.Topic, StringComparer.Ordinal)
+            .ThenBy(static x => x.Partition)
+            .ThenBy(static x => x.Offset);
     }
 
     /// <summary>The predicate that finds this key, or <see langword="null" /> when copying it would copy a different value (null, masked, cut, not text, too long).</summary>

@@ -19,7 +19,14 @@
                     @group.Topic · @KafkaDisplay.Count(group.Count, "copy", "copies") · @BasisText(group.Basis)
                 </h3>
                 <p class="ms-muted">
-                    @Preferences.FormatInSelectedTimeZone(group.First, "yyyy-MM-dd HH:mm:ss") to @Preferences.FormatInSelectedTimeZone(group.Last, "yyyy-MM-dd HH:mm:ss")
+                    @if (group.First is { } first && group.Last is { } last)
+                    {
+                        <span>@Preferences.FormatInSelectedTimeZone(first, "yyyy-MM-dd HH:mm:ss") to @Preferences.FormatInSelectedTimeZone(last, "yyyy-MM-dd HH:mm:ss")</span>
+                    }
+                    else
+                    {
+                        <span>@KafkaText.TimestampNotAvailable</span>
+                    }
                     @if (group.ComparedAsShown)
                     {
                         <span> · @KafkaText.DuplicatesComparedAsShown</span>
@@ -37,7 +44,7 @@
                             @foreach (KafkaMatch copy in group.Copies)
                             {
                                 <tr class="ms-table-row" @key="@(copy.Partition + "/" + copy.Offset)">
-                                    <td class="ms-table-cell">@Preferences.FormatInSelectedTimeZone(copy.Timestamp, "yyyy-MM-dd HH:mm:ss")</td>
+                                    <td class="ms-table-cell">@(copy.HasTimestamp ? Preferences.FormatInSelectedTimeZone(copy.Timestamp, "yyyy-MM-dd HH:mm:ss") : KafkaText.TimestampNotAvailable)</td>
                                     <td class="ms-table-cell"><a href="@RecordHref(copy)">@copy.Partition / @KafkaDisplay.Number(copy.Offset)</a></td>
                                 </tr>
                             }

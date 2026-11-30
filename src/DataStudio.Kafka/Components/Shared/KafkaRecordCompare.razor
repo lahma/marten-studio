@@ -120,7 +120,7 @@
     }
 
     private string Time(KafkaMatch match) =>
-        Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss") + " (" + match.TimestampType + ")";
+        !match.HasTimestamp ? KafkaText.TimestampNotAvailable : Preferences.FormatInSelectedTimeZone(match.Timestamp, "yyyy-MM-dd HH:mm:ss") + " (" + match.TimestampType + ")";
 
     private static string KeyClass(KafkaMatch match) => match.Key.IsRedacted ? "ms-k-redacted" : match.Key.IsNull ? "ms-k-null" : string.Empty;
 

@@ -15,7 +15,7 @@ internal sealed record KafkaExternalLinkRegistration(string Label, string Templa
 /// <param name="TraceId">The record's trace id, set only when the header it came from is a literal, or <see langword="null" />.</param>
 /// <param name="CorrelationId">The first literal <c>correlation-id</c> header, or <see langword="null" />.</param>
 /// <param name="Timestamp">The record's timestamp.</param>
-internal sealed record KafkaExternalLinkValues(string? TraceId, string? CorrelationId, DateTimeOffset Timestamp);
+internal sealed record KafkaExternalLinkValues(string? TraceId, string? CorrelationId, DateTimeOffset? Timestamp);
 
 /// <summary>A link to the host's own tracing or log tool, filled for one record.</summary>
 /// <param name="Label">The link's text.</param>
@@ -124,18 +124,19 @@ internal static partial class ExternalLinkTemplate
 
     private static string? ValueOf(string placeholder, KafkaExternalLinkValues values)
     {
-        DateTimeOffset utc = values.Timestamp.ToUniversalTime();
-        DateTimeOffset from = utc - Margin;
-        DateTimeOffset to = utc + Margin;
+        // A record with no timestamp has no window to link to: a template that names one is not offered for it, as for any value the record does not have.
+        DateTimeOffset? utc = values.Timestamp?.ToUniversalTime();
+        DateTimeOffset? from = utc - Margin;
+        DateTimeOffset? to = utc + Margin;
 
         return placeholder switch
         {
             "traceId" => NonEmpty(values.TraceId),
             "correlationId" => NonEmpty(values.CorrelationId),
-            "from" => Iso(from),
-            "to" => Iso(to),
-            "fromMs" => from.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture),
-            "toMs" => to.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture),
+            "from" => from is { } start ? Iso(start) : null,
+            "to" => to is { } end ? Iso(end) : null,
+            "fromMs" => from?.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture),
+            "toMs" => to?.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture),
             _ => null,
         };
     }

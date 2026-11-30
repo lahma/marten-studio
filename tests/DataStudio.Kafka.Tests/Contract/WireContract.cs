@@ -22,6 +22,14 @@ public abstract class WireContract
 
     internal abstract Task<IContractCluster> OpenAsync();
 
+    /// <summary>
+    /// What the live suite adds to the freshness test: a scan of the topic through the engine, which must match the records of the partition that was added after the first read and end
+    /// <c>Completed</c>. The fast suite's fake has the engine's own scan tests, so it adds nothing.
+    /// </summary>
+    /// <param name="cluster">The cluster.</param>
+    /// <param name="topic">The topic, which now has two partitions with one and two records.</param>
+    internal virtual Task ScanAfterPartitionAddedAsync(IContractCluster cluster, string topic) => Task.CompletedTask;
+
     [Fact]
     public async Task Earliest_and_latest_are_offsets_that_carry_no_timestamp()
     {
@@ -533,6 +541,8 @@ public abstract class WireContract
 
         (await Offsets(cluster, [new WirePartition(topic, 1)], WireOffsetSpec.Latest)).Single().Offset.Should().Be(2, "the added partition's end is asked, not reported as having no leader");
         (await Offsets(cluster, [new WirePartition(created, 0)], WireOffsetSpec.Latest)).Single().Offset.Should().Be(1, "a topic created after the first read is not 'not found'");
+
+        await ScanAfterPartitionAddedAsync(cluster, topic);
 
         ResolvedWindow window = await cluster.Engine.Resolver.ResolveAsync(
             EngineHarness.ClusterKey,

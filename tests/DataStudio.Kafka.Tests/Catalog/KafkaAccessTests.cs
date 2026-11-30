@@ -57,12 +57,16 @@ public class KafkaAccessTests
     }
 
     [Fact]
-    public void A_deadline_the_driver_cannot_explain_says_that_a_tls_mismatch_looks_like_an_unreachable_host()
+    public void A_deadline_on_a_tls_cluster_says_that_a_listener_without_tls_looks_like_an_unreachable_host_and_no_other_does()
     {
-        // The Dekaf driver ends a call that ran into its deadline with this code; it is what a visitor reads on the page whose read failed, so the sentence is here and not only in the docs.
-        string text = KafkaAccessText.Describe(new WireError.Unavailable("TimedOut", true));
+        // The Dekaf driver ends a call that ran into its deadline on a TLS cluster with TimedOutTls, the one case measured (SPIKE-310 Q4); the visitor reads (TimedOut) and the sentence.
+        string text = KafkaAccessText.Describe(new WireError.Unavailable("TimedOutTls", true));
 
-        text.Should().StartWith("Not available: the cluster did not answer (TimedOut).").And.Contain("TLS setting").And.Contain("use.tls");
+        text.Should().Be("Not available: the cluster did not answer (TimedOut). A host that cannot be reached and a listener that does not speak TLS look the same here: check the servers and the cluster's use.tls.");
+        text.Should().NotContain("TimedOutTls", "the code is the driver's way to say it, not something the visitor reads");
+
+        KafkaAccessText.Describe(new WireError.Unavailable("TimedOut", true)).Should().Be("Not available: the cluster did not answer (TimedOut)", "a deadline on a cluster that is not TLS has no note");
         KafkaAccessText.Describe(new WireError.Unavailable("Local_TimedOut", true)).Should().NotContain("TLS", "librdkafka's own code says what it says");
+        KafkaAccessText.Describe(new WireError.Unavailable("MetadataRefreshFailed", true)).Should().Be("Not available: the cluster did not answer (MetadataRefreshFailed)");
     }
 }

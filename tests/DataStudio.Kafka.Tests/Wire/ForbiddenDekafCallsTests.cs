@@ -50,20 +50,89 @@ public class ForbiddenDekafCallsTests
     /// </summary>
     private static readonly string[] AllowedDekafMembers =
     [
+        "AdminClient..ctor(AdminClientOptions, ILoggerFactory, MetadataOptions)",
         "AdminClient.DescribeConfigsAsync",
         "AdminClient.DescribeConsumerGroupsAsync",
         "AdminClient.DescribeTopicPartitionsAsync",
         "AdminClient.DisposeAsync",
         "AdminClient.ListConsumerGroupOffsetsAsync",
         "AdminClient.ListOffsetsAsync",
+        "AdminClient.get_Metadata",
+        "AdminClientOptions..ctor()",
+        "AdminClientOptions.get_BootstrapServers",
+        "AdminClientOptions.get_ClientId",
+        "AdminClientOptions.get_ConnectionTimeout",
+        "AdminClientOptions.get_ConnectionTimeoutMax",
+        "AdminClientOptions.get_ConnectionsMaxIdleMs",
+        "AdminClientOptions.get_EnableTcpKeepAlive",
+        "AdminClientOptions.get_ReconnectBackoffMaxMs",
+        "AdminClientOptions.get_ReconnectBackoffMs",
+        "AdminClientOptions.get_RemoteCertificateValidationCallback",
+        "AdminClientOptions.get_RequestTimeoutMs",
+        "AdminClientOptions.get_SaslMechanism",
+        "AdminClientOptions.get_SaslPassword",
+        "AdminClientOptions.get_SaslUsername",
+        "AdminClientOptions.get_TcpKeepAliveInterval",
+        "AdminClientOptions.get_TcpKeepAliveRetryCount",
+        "AdminClientOptions.get_TcpKeepAliveTime",
+        "AdminClientOptions.get_TlsConfig",
+        "AdminClientOptions.get_UseTls",
+        "AdminClientOptions.set_BootstrapServers",
+        "AdminClientOptions.set_ClientId",
+        "AdminClientOptions.set_RequestTimeoutMs",
+        "AdminClientOptions.set_SaslMechanism",
+        "AdminClientOptions.set_SaslPassword",
+        "AdminClientOptions.set_SaslUsername",
+        "AdminClientOptions.set_UseTls",
+        "BrokerNode.get_Host",
+        "BrokerNode.get_NodeId",
+        "BrokerNode.get_Port",
         "ClusterMetadata.GetBrokers",
         "ClusterMetadata.GetPartitionLeader",
         "ClusterMetadata.GetTopics",
+        "ClusterMetadata.get_ClusterId",
+        "ClusterMetadata.get_ControllerId",
+        "ClusterMetadata.get_LastRefreshed",
         "CompressionCodecRegistry.IsSupported",
+        "CompressionCodecRegistry.get_Default",
+        "ConfigEntry.get_IsSensitive",
+        "ConfigEntry.get_Name",
+        "ConfigEntry.get_Value",
         "ConfigResource.Topic",
+        "ConnectionOptions..ctor()",
+        "ConnectionOptions.set_ConnectionTimeout",
+        "ConnectionOptions.set_ConnectionTimeoutMax",
+        "ConnectionOptions.set_ConnectionsMaxIdleMs",
+        "ConnectionOptions.set_EnableTcpKeepAlive",
+        "ConnectionOptions.set_ReconnectBackoff",
+        "ConnectionOptions.set_ReconnectBackoffMax",
+        "ConnectionOptions.set_RemoteCertificateValidationCallback",
+        "ConnectionOptions.set_RequestTimeout",
+        "ConnectionOptions.set_SaslMechanism",
+        "ConnectionOptions.set_SaslPassword",
+        "ConnectionOptions.set_SaslUsername",
+        "ConnectionOptions.set_TcpKeepAliveInterval",
+        "ConnectionOptions.set_TcpKeepAliveRetryCount",
+        "ConnectionOptions.set_TcpKeepAliveTime",
+        "ConnectionOptions.set_TlsConfig",
+        "ConnectionOptions.set_UseTls",
+        "ConnectionPool..ctor(String, ConnectionOptions, ILoggerFactory, Int32)",
         "ConnectionPool.DisposeAsync",
         "ConsumeRawBatch.GetEnumerator",
         "ConsumeRawBatch.TryGetNextOffset",
+        "ConsumeRawBatch.get_IsPartitionEof",
+        "ConsumeRawBatch.get_Partition",
+        "ConsumeRawBatch.get_PartitionEofOffset",
+        "ConsumeRawBatch.get_Topic",
+        "ConsumeRawRecord.get_Headers",
+        "ConsumeRawRecord.get_IsKeyNull",
+        "ConsumeRawRecord.get_IsValueNull",
+        "ConsumeRawRecord.get_Key",
+        "ConsumeRawRecord.get_LeaderEpoch",
+        "ConsumeRawRecord.get_Offset",
+        "ConsumeRawRecord.get_TimestampMs",
+        "ConsumeRawRecord.get_TimestampType",
+        "ConsumeRawRecord.get_Value",
         "ConsumerBuilder`2.BuildAsync",
         "ConsumerBuilder`2.UseTls",
         "ConsumerBuilder`2.WithAllowAutoCreateTopics",
@@ -81,7 +150,20 @@ public class ForbiddenDekafCallsTests
         "ConsumerBuilder`2.WithSaslPlain",
         "ConsumerBuilder`2.WithSaslScramSha256",
         "ConsumerBuilder`2.WithSaslScramSha512",
+        "ConsumerGroupOffsetResult.get_ErrorCode",
+        "ConsumerGroupOffsetResult.get_Offset",
+        "ConsumerGroupOffsetsResult.get_ErrorCode",
+        "ConsumerGroupOffsetsResult.get_Offsets",
         "Enumerator.MoveNext",
+        "Enumerator.get_Current",
+        "GroupDescription.get_AssignorName",
+        "GroupDescription.get_GroupId",
+        "GroupDescription.get_Members",
+        "GroupDescription.get_ProtocolData",
+        "GroupDescription.get_State",
+        "Header.get_IsValueNull",
+        "Header.get_Key",
+        "Header.get_Value",
         "IConsumerPartitions.IncrementalAssign",
         "IConsumerPartitions.IncrementalUnassign",
         "IConsumerPartitions.Pause",
@@ -89,22 +171,69 @@ public class ForbiddenDekafCallsTests
         "IConsumerPositions.GetPosition",
         "IKafkaConsumer`2.CloseAsync",
         "IKafkaConsumer`2.ConsumeRawBatchAsync",
+        "IKafkaConsumer`2.get_Partitions",
+        "IKafkaConsumer`2.get_Positions",
         "Kafka.CreateConsumer",
+        "KafkaException.get_ErrorCode",
+        "ListConsumerGroupOffsetsOptions..ctor()",
+        "ListConsumerGroupOffsetsOptions.set_TimeoutMs",
+        "ListConsumerGroupOffsetsSpec..ctor()",
+        "ListConsumerGroupOffsetsSpec.set_TopicPartitions",
+        "ListOffsetsOptions..ctor()",
+        "ListOffsetsOptions.set_IsolationLevel",
+        "ListOffsetsOptions.set_TimeoutMs",
+        "ListOffsetsResultInfo.get_LeaderEpoch",
+        "ListOffsetsResultInfo.get_Offset",
+        "ListOffsetsResultInfo.get_Timestamp",
+        "LogTruncationException.get_TruncationOffsets",
         "Lz4CompressionExtensions.AddLz4",
+        "MemberDescription.get_Assignment",
+        "MemberDescription.get_ClientHost",
+        "MemberDescription.get_ClientId",
+        "MemberDescription.get_MemberId",
+        "MetadataManager..ctor(IConnectionPool, IEnumerable`1<String>, MetadataOptions, ILogger`1<MetadataManager>)",
         "MetadataManager.DisposeAsync",
         "MetadataManager.InitializeAsync",
         "MetadataManager.RefreshMetadataAsync",
+        "MetadataManager.get_Metadata",
+        "MetadataOptions..ctor()",
+        "MetadataOptions.set_AllowAutoTopicCreation",
+        "MetadataOptions.set_EnableBackgroundRefresh",
+        "PartitionInfo.get_IsrNodes",
+        "PartitionInfo.get_LeaderId",
+        "PartitionInfo.get_PartitionIndex",
+        "PartitionInfo.get_ReplicaNodes",
         "SnappyCompressionExtensions.AddSnappy",
+        "TopicDescription.get_ErrorCode",
+        "TopicDescription.get_IsInternal",
+        "TopicDescription.get_Name",
+        "TopicDescription.get_Partitions",
+        "TopicDescription.get_TopicAuthorizedOperations",
+        "TopicInfo.get_ErrorCode",
+        "TopicInfo.get_Name",
+        "TopicInfo.get_Partitions",
+        "TopicPartition..ctor(String, Int32)",
+        "TopicPartition.get_Partition",
+        "TopicPartition.get_Topic",
+        "TopicPartitionOffset..ctor(String, Int32, Int64)",
+        "TopicPartitionOffset.get_Offset",
+        "TopicPartitionOffset.get_Partition",
+        "TopicPartitionOffset.get_Topic",
+        "TopicPartitionOffsetSpec..ctor()",
+        "TopicPartitionOffsetSpec.set_Spec",
+        "TopicPartitionOffsetSpec.set_Timestamp",
+        "TopicPartitionOffsetSpec.set_TopicPartition",
         "ZstdCompressionExtensions.AddZstd",
     ];
 
     [Fact]
     public void Kafka_Dekaf_calls_only_the_dekaf_members_it_uses_today()
     {
-        string[] used = [.. CalledDekafMethods(typeof(DekafDriver).Assembly.GetTypes()).Where(static x => !x.IsSpecialName).Select(Member).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        // Constructors and property accessors are members too: a client built with a group id, or without the metadata options that turn auto-creation off, is one `new` and one `init` away.
+        string[] used = [.. CalledDekafMethods(typeof(DekafDriver).Assembly.GetTypes()).Select(Member).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
         used.Except(AllowedDekafMembers, StringComparer.Ordinal).Should().BeEmpty(
-            "hard rule 17: the driver names only the Dekaf members this list names. Add a member here only after reading what it sends.");
+            "hard rule 17: the driver names only the Dekaf members this list names, constructors (`Type..ctor`) and accessors (`get_X`, `set_X`) included. Add a member here only after reading what it sends.");
         AllowedDekafMembers.Except(used, StringComparer.Ordinal).Should().BeEmpty("a member nobody calls is taken off the list");
     }
 
@@ -112,11 +241,42 @@ public class ForbiddenDekafCallsTests
     public void The_allow_list_catches_a_member_that_is_not_on_it()
     {
         // Anti-vacuity: the fixture's calls are on no list, and the scan names every one of them.
-        string[] used = [.. CalledDekafMethods(WithNested(typeof(Fixture))).Where(static x => !x.IsSpecialName).Select(Member).Distinct(StringComparer.Ordinal)];
+        string[] used = [.. CalledDekafMethods(WithNested(typeof(Fixture))).Select(Member).Distinct(StringComparer.Ordinal)];
 
         used.Except(AllowedDekafMembers, StringComparer.Ordinal).Should().Contain(static x => x.EndsWith(".DeleteConsumerGroupsAsync", StringComparison.Ordinal))
             .And.Contain(static x => x.EndsWith(".ForceTerminateTransactionAsync", StringComparison.Ordinal))
-            .And.Contain(static x => x.EndsWith(".RegisterMetricForSubscription", StringComparison.Ordinal));
+            .And.Contain(static x => x.EndsWith(".RegisterMetricForSubscription", StringComparison.Ordinal))
+            .And.Contain(static x => x.StartsWith("KafkaConsumer`2..ctor(", StringComparison.Ordinal), "a consumer built directly, with its options")
+            .And.Contain("ConsumerOptions.set_GroupId", "a group id set through an init accessor");
+    }
+
+    [Fact]
+    public void Every_admin_client_the_driver_builds_is_built_with_the_metadata_options_that_turn_auto_creation_off()
+    {
+        // `new AdminClient(options)` is the same constructor as `new AdminClient(options, loggers, metadataOptions)` with two arguments left out, so the member list cannot tell them apart: the method
+        // that builds one must also call DekafAdminSettings.ToMetadataOptions, whose AllowAutoTopicCreation = false is what the driver's tests prove.
+        List<string> offenders = [.. AdminClientsBuiltWithoutTheOverride(typeof(DekafDriver).Assembly.GetTypes())];
+
+        offenders.Should().BeEmpty("hard rule 17: an admin client with Dekaf's default metadata options creates a topic it is asked about. Found: " + string.Join("; ", offenders));
+        AdminClientsBuiltWithoutTheOverride(WithNested(typeof(Fixture))).Should().NotBeEmpty("the scan sees the fixture's `new AdminClient(options)`, which has no metadata options");
+    }
+
+    private static IEnumerable<string> AdminClientsBuiltWithoutTheOverride(IEnumerable<Type> types)
+    {
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+        foreach (Type type in types)
+        {
+            foreach (MethodBase method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
+            {
+                MethodBase[] calls = [.. CalledMethods(method, [])];
+
+                if (calls.Any(static x => x.IsConstructor && x.DeclaringType == typeof(AdminClient)) && !calls.Any(static x => x.Name == "ToMetadataOptions"))
+                {
+                    yield return type.Name + "." + method.Name;
+                }
+            }
+        }
     }
 
     [Fact]
@@ -261,7 +421,9 @@ public class ForbiddenDekafCallsTests
         }
     }
 
-    private static string Member(MethodBase method) => method.DeclaringType!.Name + "." + (method.IsConstructor ? "ctor" : method.Name);
+    /// <summary>A member as the allow-list names it: <c>Type.Method</c>, and for a constructor its parameter types too, because an overload that leaves out an argument (<c>new AdminClient(options)</c> has no metadata options) is not the one that was read.</summary>
+    private static string Member(MethodBase method) =>
+        method.DeclaringType!.Name + "." + method.Name + (method.IsConstructor ? "(" + string.Join(", ", method.GetParameters().Select(static x => Name(x.ParameterType))) + ")" : string.Empty);
 
     private static string Format(MethodBase method) =>
         method.DeclaringType!.Name + "." + (method.IsConstructor ? "ctor" : method.Name) + "(" + string.Join(", ", method.GetParameters().Select(static x => Name(x.ParameterType))) + ")";
@@ -352,6 +514,8 @@ public class ForbiddenDekafCallsTests
             await admin.CreateTopicsAsync([]);
             await admin.AlterConsumerGroupOffsetsAsync("g", []);
             await ((AdminClient) admin).ForceTerminateTransactionAsync("t");
+            _ = new KafkaConsumer<byte[], byte[]>(new ConsumerOptions { BootstrapServers = ["b:9092"], GroupId = "g" }, null!, null!);
+            _ = new AdminClient(new AdminClientOptions());
             _ = builder.RegisterMetricForSubscription(default!);
             consumer.Partitions.Assign(partition);
             consumer.Positions.Seek(new DekafTopicPartitionOffset("t", 0, 0));
