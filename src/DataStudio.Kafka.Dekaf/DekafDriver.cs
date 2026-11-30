@@ -46,7 +46,7 @@ internal sealed class DekafDriver : IKafkaDriver
 
         if (connection is not KafkaNeutralConnection)
         {
-            problems.Add(label + ": the connection was made for another Kafka driver, and the Dekaf driver cannot use it.");
+            problems.Add(KafkaDekafText.ConnectionForAnotherDriver(label));
         }
     }
 

@@ -59,7 +59,9 @@ shell's and the Kafka module's own:
      `KafkaWolverineFenceTests` (`DataStudio.Kafka.Wolverine.Tests`) for the Kafka three. Each fence test carries a theory that proves its
      name list catches what it forbids and lets through what it must (the shell, a module and its own engine are all named `DataStudio…`).
    - **Words and names** (D49): `WordsTests` in each module's suite, one Verify baseline of every sentence a module's words hold
-     (`WordsTests_DataStudioMarten`, `…Postgres`, `…PostgresDiagnostics` for the engine alone, `…Kafka`); `ProductNamesTests`, which holds every module's
+     (`WordsTests_DataStudioMarten`, `…Postgres`, `…PostgresDiagnostics` for the engine alone, `…Kafka`), and one of each Kafka package that has no module's words
+     (`KafkaEngineWordsTests`: `WordsTests_DataStudioKafkaCore`, `…KafkaConfluent`, `…KafkaDekaf`; `KafkaWolverineWordsTests` in `DataStudio.Kafka.Wolverine.Tests`:
+     `…KafkaWolverine`), with `KafkaEngineWordsScanTests` refusing a sentence spelled anywhere but its assembly's words type; `ProductNamesTests`, which holds every module's
      words and every string literal and Razor text of `src/` free of a removed product name, with `ProductNameScan`'s reasoned allow-list;
      `PostgresWordsTests`, which renders every shared health check in the Postgres module's words and fails on a store word outside its reasoned
      allow-list, with an anti-vacuity fact in Marten's words (`PostgresWordsRenderTests` for the pages').

@@ -1,3 +1,4 @@
+using DataStudio.Kafka.Core;
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Drivers;
 
@@ -95,7 +96,7 @@ public class KafkaEngineOptions
             return Driver;
         }
 
-        throw new InvalidOperationException(KafkaDriverMessages.TwoDrivers(Driver.Name, driver.Name));
+        throw new InvalidOperationException(KafkaEngineText.TwoDrivers(Driver.Name, driver.Name));
     }
 
     /// <summary>Adds a cluster whose connection a driver package built: the registration behind that package's <c>AddCluster</c>.</summary>

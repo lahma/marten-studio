@@ -46,11 +46,7 @@ internal static class KafkaWolverineVersionGuard
         }
         catch (FileNotFoundException e)
         {
-            throw new InvalidOperationException(
-                $"DataStudio.Kafka.Wolverine {required} needs {EngineAssemblyName} {required} exactly, and this application was deployed " +
-                $"without {EngineAssemblyName}. The packages are released together: pin {EngineAssemblyName} to {required}, or remove its " +
-                $"PackageVersion row and let DataStudio.Kafka.Wolverine bring it.",
-                e);
+            throw new InvalidOperationException(KafkaWolverineText.EngineNotDeployed(required, EngineAssemblyName), e);
         }
 
         string? loadedVersion = InformationalVersion(loaded);
@@ -65,10 +61,7 @@ internal static class KafkaWolverineVersionGuard
         string shownRequired = commits ? selfVersion! : required;
         string shownFound = commits ? loadedVersion! : ReleaseVersion(loadedVersion);
 
-        throw new InvalidOperationException(
-            $"DataStudio.Kafka.Wolverine {shownRequired} needs {EngineAssemblyName} {shownRequired} exactly, and found {EngineAssemblyName} " +
-            $"{shownFound}. The packages are released together and must be upgraded together: a central PackageVersion or a " +
-            $"PackageReference for {EngineAssemblyName} must say {required}, or be removed and let DataStudio.Kafka.Wolverine bring it.");
+        throw new InvalidOperationException(KafkaWolverineText.EngineVersionMismatch(shownRequired, shownFound, required, EngineAssemblyName));
     }
 
     /// <summary>Whether two informational versions name the same build (the rule in the remarks).</summary>

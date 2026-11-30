@@ -1,0 +1,77 @@
+[ClientIdTellsApart]
+broker metrics and client-id quotas tell the studio apart
+
+[DebugContextsNotTheStudios]
+the host's debug contexts are not the studio's
+
+[EveryConsumeResultField]
+every consume-result field is needed
+
+[ExplicitNeverInherited]
+explicit, never inherited
+
+[GroupIdNeverSubscribed]
+Confluent's consumer requires one; it is never subscribed and never committed
+
+[GroupIdPrefixInvalid]
+GroupIdPrefix must be at most 100 characters of letters, digits, '.', '_' and '-'.
+
+[InterceptorWouldProduce]
+a host's interceptor would make the studio's clients produce to the host's monitoring topic
+
+[IsolationValue]
+read_committed, or read_uncommitted when a scan includes uncommitted records
+
+[MessageMaxBytes]
+librdkafka refuses a consumer whose fetch.max.bytes is below message.max.bytes
+
+[NoMetricsPush]
+the studio's clients never appear in the cluster's client metrics
+
+[NoStaticMembership]
+no static membership
+
+[NoStatistics]
+no statistics
+
+[NoTopicCreation]
+a metadata request must never create a topic
+
+[NothingCommitted]
+nothing is committed or stored
+
+[OffsetDeletedReported]
+an offset deleted during a scan is reported, never skipped
+
+[OneSettingTwoNames]
+one setting under two names never reaches the client twice
+
+[OneTestedPath]
+one tested path
+
+[PartitionRanOut]
+the engine must know a partition ran out
+
+[PrefetchSize]
+the clients' defaults prefetch 64 MiB per consumer
+
+[SetByTheEngine]
+set by the engine for its own clients
+
+[SettingRemoved]
+removed: Data Studio's clients never use it
+
+[SettingWithheld]
+value withheld: Data Studio does not know this setting
+
+[ClientRefusal(3.1.0, "sample")]
+Data Studio sample reads Kafka with Confluent.Kafka 2, and this application uses Confluent.Kafka 3.1.0, a different client under the same package id. Keep Confluent.Kafka 2 for this Data Studio.
+
+[ConnectionForAnotherDriver("sample")]
+sample: the connection was made for another Kafka driver, and the Confluent driver cannot use it.
+
+[EngineNotDeployed("sample", "sample")]
+DataStudio.Kafka.Confluent sample needs sample sample exactly, and this application was deployed without sample. The packages are released together: pin sample to sample, or remove its PackageVersion row and let DataStudio.Kafka.Confluent bring it.
+
+[EngineVersionMismatch("sample", "sample", "sample", "sample")]
+DataStudio.Kafka.Confluent sample needs sample sample exactly, and found sample sample. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for sample must say sample, or be removed and let DataStudio.Kafka.Confluent bring it.

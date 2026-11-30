@@ -290,7 +290,15 @@ every secret before the text is read, and keeps, logs, audits and connects to no
   suite its words, with an allow-list of the few literals that name a 1.x thing on purpose). A module says what only it knows in its own words, and the nouns a module's source kind needs ("Marten
   store", "data source") stay descriptor data. The words of each module are pinned in a baseline of its own, so a change of wording is read as a
   diff and never by accident: `WordsTests_DataStudioMarten`, `…Postgres`, `…PostgresDiagnostics` (the engine alone) and `…Kafka`
-  (`WordsTests` in each suite).
+  (`WordsTests` in each suite). **The Kafka engine, each of its two drivers and the Wolverine adapter have a words type and a baseline of their own**, beside one per
+  module and the Postgres engine's: `KafkaEngineText` (with `KafkaAccessText`, what a visitor is told of an engine error) in `DataStudio.Kafka.Core`
+  (`WordsTests_DataStudioKafkaCore`), `KafkaConfluentText` (`…KafkaConfluent`), `KafkaDekafText` (`…KafkaDekaf`) and `KafkaWolverineText`
+  (`…KafkaWolverine`, in `DataStudio.Kafka.Wolverine.Tests`, because `DataStudio.Kafka.Tests` must not reference the adapter). A host-facing sentence is one a person
+  who did not write the call reads: a startup or options problem, a registration refusal (one driver, the version and client guards), a note or settings explanation a page shows, an
+  error text a visitor reads. It is a member of its assembly's words type and nowhere else, which `KafkaEngineWordsScanTests` holds by refusing a string literal in
+  `throw new InvalidOperationException(`, in `problems.Add(`, in the constructor of a source's or the registry's note and in the "why" of a settings override, with a
+  reasoned allow-list of internal invariants. An `ArgumentException` for a caller's misuse of an internal API, an invariant of an internal type and a log template
+  (one per event, below) are not words.
 - **One log template per event.** `StudioLog` and `PostgresStudioLog`, which kept two templates for one id so that 0.4's words never
   moved, are one class: each id has one template, says "Data Studio" where it names the product and calls a Marten store or a plain data
   source a "source". **An event id is a promise** (`docs/stability.md`), and the ids, the levels and the property names did not move, with three exceptions

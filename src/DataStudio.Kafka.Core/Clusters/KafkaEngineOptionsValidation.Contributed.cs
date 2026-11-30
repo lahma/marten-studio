@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using DataStudio.Kafka.Core.Drivers;
 
 namespace DataStudio.Kafka.Core.Clusters;
@@ -25,17 +23,17 @@ internal static partial class KafkaEngineOptionsValidation
 
         if (!KafkaClusterKey.IsValid(cluster.Key))
         {
-            problems.Add(label + ": the key must be lower-case letters, digits and hyphens, starting with a letter or digit, at most 63 characters.");
+            problems.Add(KafkaEngineText.ClusterKeyInvalid(label));
         }
 
         if (cluster.TenantId is not null && !KafkaClusterKey.IsValidTenantId(cluster.TenantId))
         {
-            problems.Add(label + ": a tenant id must be 1 to " + KafkaClusterKey.MaxTenantIdLength.ToString(CultureInfo.InvariantCulture) + " characters with no control character.");
+            problems.Add(KafkaEngineText.TenantIdInvalid(label, KafkaClusterKey.MaxTenantIdLength));
         }
 
         if (!cluster.Connection.NamesBootstrapServers)
         {
-            problems.Add(label + ": the configuration has no bootstrap.servers.");
+            problems.Add(KafkaEngineText.NoBootstrapServers(label));
         }
 
         driver?.Validate(label, cluster.Connection, problems);
@@ -44,24 +42,24 @@ internal static partial class KafkaEngineOptionsValidation
 
         if (displayName is not null && (displayName.Length is < 1 or > 100))
         {
-            problems.Add(label + ": DisplayName must be 1 to 100 characters.");
+            problems.Add(KafkaEngineText.DisplayNameLength(label));
         }
 
         string? environment = cluster.Builder.EnvironmentText;
 
         if (environment is not null && (environment.Length is < 1 or > 40))
         {
-            problems.Add(label + ": Environment must be 1 to 40 characters.");
+            problems.Add(KafkaEngineText.EnvironmentLength(label));
         }
 
         if (cluster.Builder.ConsumerGroups.Count > MaxConsumerGroups)
         {
-            problems.Add(label + ": at most " + MaxConsumerGroups.ToString(CultureInfo.InvariantCulture) + " consumer groups can be declared.");
+            problems.Add(KafkaEngineText.TooManyConsumerGroups(label, MaxConsumerGroups));
         }
 
         if (cluster.Builder.ConsumerGroups.Any(static x => string.IsNullOrWhiteSpace(x) || x.Length > 255))
         {
-            problems.Add(label + ": a consumer group id must be 1 to 255 characters.");
+            problems.Add(KafkaEngineText.ConsumerGroupIdLength(label));
         }
 
         foreach (KeyValuePair<string, KafkaTopicBuilder> topic in cluster.Builder.Topics)

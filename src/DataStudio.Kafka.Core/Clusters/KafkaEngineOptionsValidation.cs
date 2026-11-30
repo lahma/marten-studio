@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 
 using DataStudio.Kafka.Core.Correlation;
@@ -44,7 +43,7 @@ internal static partial class KafkaEngineOptionsValidation
 
         if (options.Clusters.Count == 0 && options.ClusterSources.Count == 0)
         {
-            problems.Add("At least one Kafka cluster is required: call AddCluster.");
+            problems.Add(KafkaEngineText.ClusterRequired);
         }
 
         Range(problems, nameof(options.RequestTimeout), settings.RequestTimeout, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(2));
@@ -58,7 +57,7 @@ internal static partial class KafkaEngineOptionsValidation
         }
         else if (options.Clusters.Count > 0 || options.ClusterSources.Count > 0)
         {
-            problems.Add(KafkaDriverMessages.NoDriver);
+            problems.Add(KafkaEngineText.NoDriver);
         }
 
         HashSet<string> keys = new(StringComparer.Ordinal);
@@ -82,16 +81,16 @@ internal static partial class KafkaEngineOptionsValidation
 
         if (!KafkaClusterKey.IsValid(cluster.Key))
         {
-            problems.Add(label + ": the key must be lower-case letters, digits and hyphens, starting with a letter or digit, at most 63 characters.");
+            problems.Add(KafkaEngineText.ClusterKeyInvalid(label));
         }
         else if (!keys.Add(cluster.Key))
         {
-            problems.Add(label + ": the key is used by more than one cluster.");
+            problems.Add(KafkaEngineText.ClusterKeyDuplicate(label));
         }
 
         if (!cluster.Connection.NamesBootstrapServers)
         {
-            problems.Add(label + ": the configuration has no bootstrap.servers.");
+            problems.Add(KafkaEngineText.NoBootstrapServers(label));
         }
 
         driver?.Validate(label, cluster.Connection, problems);
@@ -100,24 +99,24 @@ internal static partial class KafkaEngineOptionsValidation
 
         if (displayName is not null && (displayName.Length is < 1 or > 100))
         {
-            problems.Add(label + ": DisplayName must be 1 to 100 characters.");
+            problems.Add(KafkaEngineText.DisplayNameLength(label));
         }
 
         string? environment = cluster.Builder.EnvironmentText;
 
         if (environment is not null && (environment.Length is < 1 or > 40))
         {
-            problems.Add(label + ": Environment must be 1 to 40 characters.");
+            problems.Add(KafkaEngineText.EnvironmentLength(label));
         }
 
         if (cluster.Builder.ConsumerGroups.Count > MaxConsumerGroups)
         {
-            problems.Add(label + ": at most " + MaxConsumerGroups.ToString(CultureInfo.InvariantCulture) + " consumer groups can be declared.");
+            problems.Add(KafkaEngineText.TooManyConsumerGroups(label, MaxConsumerGroups));
         }
 
         if (cluster.Builder.ConsumerGroups.Any(static x => string.IsNullOrWhiteSpace(x) || x.Length > 255))
         {
-            problems.Add(label + ": a consumer group id must be 1 to 255 characters.");
+            problems.Add(KafkaEngineText.ConsumerGroupIdLength(label));
         }
 
         foreach (KeyValuePair<string, KafkaTopicBuilder> topic in cluster.Builder.Topics)
@@ -130,14 +129,14 @@ internal static partial class KafkaEngineOptionsValidation
     {
         if (!KafkaTopicName.IsValid(name))
         {
-            problems.Add(label + " '" + Display(name) + "': the name must be 1 to 249 characters of letters, digits, '.', '_' and '-', and not '.' or '..'.");
+            problems.Add(KafkaEngineText.TopicNameInvalid(label, Display(name)));
         }
 
         string? description = topic.DescriptionText;
 
         if (description is not null && (description.Length is < 1 or > 500))
         {
-            problems.Add(label + " '" + Display(name) + "': Description must be 1 to 500 characters.");
+            problems.Add(KafkaEngineText.TopicDescriptionLength(label, Display(name)));
         }
 
         if (topic.Rules is { } rules)
@@ -170,7 +169,7 @@ internal static partial class KafkaEngineOptionsValidation
                 case RedactionTarget.Key:
                     if (seenKey)
                     {
-                        problems.Add(label + " declares a redaction rule on the key twice.");
+                        problems.Add(KafkaEngineText.RedactionKeyTwice(label));
                     }
 
                     seenKey = true;
@@ -179,16 +178,16 @@ internal static partial class KafkaEngineOptionsValidation
                 case RedactionTarget.Header:
                     if (field.Length is < 1 or > 256 || field.Any(char.IsControl))
                     {
-                        problems.Add(label + ": a redaction rule's header name must be 1 to 256 characters with no control character.");
+                        problems.Add(KafkaEngineText.RedactionHeaderNameLength(label));
                     }
                     else if (!seenHeaders.Add(field))
                     {
-                        problems.Add(label + " declares a redaction rule on header '" + Display(field) + "' twice (names are compared ignoring case).");
+                        problems.Add(KafkaEngineText.RedactionHeaderTwice(label, Display(field)));
                     }
 
                     if (searchable && HeaderDenyList.Contains(field))
                     {
-                        problems.Add(label + ": header '" + Display(field) + "' is on the built-in deny-list, which can never be searched. Remove Searchable().");
+                        problems.Add(KafkaEngineText.RedactionHeaderDenied(label, Display(field)));
                     }
 
                     break;
@@ -198,11 +197,11 @@ internal static partial class KafkaEngineOptionsValidation
 
                     if (!JsonPathExpression.TryParse(field, 0, out JsonPathExpression? path, out _))
                     {
-                        problems.Add(label + ": the redaction path '" + Display(field) + "' is not a JSON path the search can read ($.name, $.name[0], $.name[*]).");
+                        problems.Add(KafkaEngineText.RedactionPathInvalid(label, Display(field)));
                     }
                     else if (!seenPaths.Add(path!.Text))
                     {
-                        problems.Add(label + " declares a redaction rule on '" + Display(path.Text) + "' twice (member names are compared ignoring case).");
+                        problems.Add(KafkaEngineText.RedactionPathTwice(label, Display(path.Text)));
                     }
 
                     break;
@@ -215,11 +214,11 @@ internal static partial class KafkaEngineOptionsValidation
                 default:
                     if (!AttributeNamePattern().IsMatch(field))
                     {
-                        problems.Add(label + ": a redaction rule's CloudEvents attribute name must be 1 to 64 lower-case letters and digits.");
+                        problems.Add(KafkaEngineText.RedactionAttributeNameInvalid(label));
                     }
                     else if (!seenAttributes.Add(field))
                     {
-                        problems.Add(label + " declares a redaction rule on CloudEvents attribute '" + Display(field) + "' twice.");
+                        problems.Add(KafkaEngineText.RedactionAttributeTwice(label, Display(field)));
                     }
 
                     break;
@@ -228,12 +227,12 @@ internal static partial class KafkaEngineOptionsValidation
 
         if (paths > MaxPathRules)
         {
-            problems.Add(label + " declares " + paths.ToString(CultureInfo.InvariantCulture) + " JSON-path redaction rules; the most is " + MaxPathRules.ToString(CultureInfo.InvariantCulture) + ".");
+            problems.Add(KafkaEngineText.TooManyPathRules(label, paths, MaxPathRules));
         }
 
         if (patterns > MaxPatternRules)
         {
-            problems.Add(label + " declares " + patterns.ToString(CultureInfo.InvariantCulture) + " redaction patterns; the most is " + MaxPatternRules.ToString(CultureInfo.InvariantCulture) + ".");
+            problems.Add(KafkaEngineText.TooManyPatterns(label, patterns, MaxPatternRules));
         }
     }
 
@@ -244,7 +243,7 @@ internal static partial class KafkaEngineOptionsValidation
 
         if (!PatternNamePattern().IsMatch(name))
         {
-            problems.Add(label + ": a pattern name is 1 to 64 letters, digits, '-' or '_'.");
+            problems.Add(KafkaEngineText.PatternNameInvalid(label));
             return;
         }
 
@@ -253,16 +252,16 @@ internal static partial class KafkaEngineOptionsValidation
         switch (PayloadPatterns.TryCompile(pattern, out _))
         {
             case PayloadPatternProblem.TooLong:
-                problems.Add(shown + " is " + pattern.Length.ToString(CultureInfo.InvariantCulture) + " characters long; the most is " + PayloadPatterns.MaxLength.ToString(CultureInfo.InvariantCulture) + ".");
+                problems.Add(KafkaEngineText.PatternTooLong(shown, pattern.Length, PayloadPatterns.MaxLength));
                 break;
             case PayloadPatternProblem.NotARegularExpression:
-                problems.Add(shown + " is not a regular expression .NET can read.");
+                problems.Add(KafkaEngineText.PatternNotARegularExpression(shown));
                 break;
             case PayloadPatternProblem.NeedsBacktracking:
-                problems.Add(shown + " uses a construct that cannot run without backtracking (backreferences, lookarounds, atomic groups and conditionals are refused).");
+                problems.Add(KafkaEngineText.PatternNeedsBacktracking(shown));
                 break;
             case PayloadPatternProblem.MatchesEmpty:
-                problems.Add(shown + " matches an empty text, so it would mask nothing and run on every value.");
+                problems.Add(KafkaEngineText.PatternMatchesEmpty(shown));
                 break;
         }
     }
@@ -271,7 +270,7 @@ internal static partial class KafkaEngineOptionsValidation
     {
         if (value < min || value > max)
         {
-            problems.Add(string.Create(CultureInfo.InvariantCulture, $"{name} must be between {min} and {max}, but is {value}."));
+            problems.Add(KafkaEngineText.OptionOutOfRange(name, value, min, max));
         }
     }
 

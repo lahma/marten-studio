@@ -1,0 +1,218 @@
+# KafkaEngineText
+
+[ClusterRequired]
+At least one Kafka cluster is required: call AddCluster.
+
+[ClusterSourceNeedsServices]
+Data Studio's Kafka options name a cluster source, which needs the application's services to run.
+
+[NoDriver]
+No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf).
+
+[SomeClustersListedAfterStart]
+Some clusters are listed once the application has started.
+
+[ClusterKeyAlreadyRegistered("sample")]
+What: a cluster
+Reason: its key is already used
+Text: A cluster keyed 'sample' is already registered, so the one found was not listed.
+
+[ClusterKeyDuplicate("sample")]
+sample: the key is used by more than one cluster.
+
+[ClusterKeyInvalid("sample")]
+sample: the key must be lower-case letters, digits and hyphens, starting with a letter or digit, at most 63 characters.
+
+[ConsumerGroupIdLength("sample")]
+sample: a consumer group id must be 1 to 255 characters.
+
+[ContributedClusterBreaksRule(["alpha", "beta"])]
+What: a cluster
+Reason: it breaks a rule for clusters
+Text: alpha beta
+
+[CorrelationAttributeNameInvalid("sample", "sample")]
+sample sample: a CloudEvents attribute name is 1 to 20 lower-case letters and digits.
+
+[CorrelationDocumentAndStream("sample", "sample")]
+sample sample: Document and Stream cannot both be called on one field.
+
+[CorrelationDocumentTypeInvalid("sample", "sample", 3)]
+sample sample: a document type is 1 to 3 characters with no control character.
+
+[CorrelationFieldTwice("sample", "sample")]
+sample sample is declared twice (names are compared ignoring case).
+
+[CorrelationHeaderDenied("sample", "sample")]
+sample sample is on the header deny-list and is never a correlation field.
+
+[CorrelationHeaderNameInvalid("sample", "sample")]
+sample sample: a header name is 1 to 256 letters, digits, '.', '_' and '-'.
+
+[CorrelationKindInvalid("sample", "sample")]
+sample sample: a kind is a lower-case letter then up to 39 lower-case letters, digits and '-', or 'document:' and a document type.
+
+[CorrelationPathInvalid("sample", "sample", 3)]
+sample sample: not a JSON path the search can read ($.name, $.name[0], $.name[*], at most 3 steps).
+
+[CorrelationStoreInvalid("sample", "sample", 3)]
+sample sample: a store is 1 to 3 characters.
+
+[CorrelationTooManyFields("sample", 3, 3)]
+sample has 3 fields, the defaults included; the most is 3. Call WithoutDefaults() to drop the defaults.
+
+[CorrelationTraceNeedsHeader("sample", "sample")]
+sample sample: the kind 'trace' is for headers that carry a W3C trace context.
+
+[DisplayNameLength("sample")]
+sample: DisplayName must be 1 to 100 characters.
+
+[EnvironmentLength("sample")]
+sample: Environment must be 1 to 40 characters.
+
+[LimitDurationOutOfRange("sample", "sample", 01:30:00, 01:30:00, 01:30:00)]
+samplesample must be between 01:30:00 and 01:30:00, but is 01:30:00.
+
+[LimitOutOfRange("sample", "sample", 1234, 1234, 1234)]
+samplesample must be between 1,234 and 1,234, but is 1,234.
+
+[NoBootstrapServers("sample")]
+sample: the configuration has no bootstrap.servers.
+
+[NotListed("sample", "sample")]
+Not listed: sample, because sample.
+
+[OptionOutOfRange("sample", 01:30:00, 01:30:00, 01:30:00)]
+sample must be between 01:30:00 and 01:30:00, but is 01:30:00.
+
+[OptionsNotValid(["alpha", "beta"])]
+Data Studio's Kafka options are not valid: alpha beta
+
+[PatternMatchesEmpty("sample")]
+sample matches an empty text, so it would mask nothing and run on every value.
+
+[PatternNameInvalid("sample")]
+sample: a pattern name is 1 to 64 letters, digits, '-' or '_'.
+
+[PatternNeedsBacktracking("sample")]
+sample uses a construct that cannot run without backtracking (backreferences, lookarounds, atomic groups and conditionals are refused).
+
+[PatternNotARegularExpression("sample")]
+sample is not a regular expression .NET can read.
+
+[PatternTooLong("sample", 3, 3)]
+sample is 3 characters long; the most is 3.
+
+[RedactionAttributeNameInvalid("sample")]
+sample: a redaction rule's CloudEvents attribute name must be 1 to 64 lower-case letters and digits.
+
+[RedactionAttributeTwice("sample", "sample")]
+sample declares a redaction rule on CloudEvents attribute 'sample' twice.
+
+[RedactionHeaderDenied("sample", "sample")]
+sample: header 'sample' is on the built-in deny-list, which can never be searched. Remove Searchable().
+
+[RedactionHeaderNameLength("sample")]
+sample: a redaction rule's header name must be 1 to 256 characters with no control character.
+
+[RedactionHeaderTwice("sample", "sample")]
+sample declares a redaction rule on header 'sample' twice (names are compared ignoring case).
+
+[RedactionKeyTwice("sample")]
+sample declares a redaction rule on the key twice.
+
+[RedactionPathInvalid("sample", "sample")]
+sample: the redaction path 'sample' is not a JSON path the search can read ($.name, $.name[0], $.name[*]).
+
+[RedactionPathTwice("sample", "sample")]
+sample declares a redaction rule on 'sample' twice (member names are compared ignoring case).
+
+[SourceFailed("sample")]
+What: clusters
+Reason: the source failed (sample)
+Text: The source failed and listed nothing (sample).
+
+[SourceFailedAgain("sample")]
+What: tenant clusters
+Reason: the source failed (sample)
+Text: The source failed when it was asked again, so its tenant clusters were not listed (sample).
+
+[SourceIncomplete("sample", "sample")]
+Source: sample
+What: some clusters
+Reason: the application had not started
+Text: sample
+Generic: Not listed: some clusters, because the application had not started.
+
+[TenantIdInvalid("sample", 3)]
+sample: a tenant id must be 1 to 3 characters with no control character.
+
+[TenantParentNotListed("sample")]
+What: a tenant cluster
+Reason: its cluster was not listed
+Text: Tenant clusters of 'sample' were not listed because that cluster was not.
+
+[TooManyConsumerGroups("sample", 3)]
+sample: at most 3 consumer groups can be declared.
+
+[TooManyPathRules("sample", 3, 3)]
+sample declares 3 JSON-path redaction rules; the most is 3.
+
+[TooManyPatterns("sample", 3, 3)]
+sample declares 3 redaction patterns; the most is 3.
+
+[TopicDescriptionLength("sample", "sample")]
+sample 'sample': Description must be 1 to 500 characters.
+
+[TopicNameInvalid("sample", "sample")]
+sample 'sample': the name must be 1 to 249 characters of letters, digits, '.', '_' and '-', and not '.' or '..'.
+
+[TwoDrivers("sample", "sample")]
+Data Studio's Kafka engine already uses the sample driver, and sample was asked for as well: an application uses one Kafka driver.
+
+# KafkaAccessText
+
+[DeadlineCode]
+TimedOut
+
+[DeadlineNote]
+A host that cannot be reached and a listener that does not speak TLS look the same here: check the servers and the cluster's use.tls.
+
+[DeadlineTlsCode]
+TimedOutTls
+
+[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = DescribeConfigs, ResourceType = Topic, ResourceName = orders.v1 })]
+Not available: needs `DESCRIBE_CONFIGS` on topic `orders.v1`
+
+[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Describe, ResourceType = Group, ResourceName = billing })]
+Not available: needs `DESCRIBE` on group `billing`
+
+[Describe(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Describe, ResourceType = Cluster, ResourceName =  })]
+Not available: needs `DESCRIBE` on the cluster
+
+[Describe(AuthenticationFailed { Kind = AuthenticationFailed, Code = SaslAuthenticationFailed, AuthCode = SaslAuthenticationFailed })]
+Not available: the cluster refused Data Studio's credentials (SaslAuthenticationFailed)
+
+[Describe(Unsupported { Kind = Unsupported, Code = Unsupported, Api = ListOffsets })]
+Not available: this broker does not support ListOffsets
+
+[Describe(NotFound { Kind = NotFound, Code = NotFound, ResourceType = Topic, Name = orders.v1 })]
+Not found: topic `orders.v1`
+
+[Describe(OffsetOutOfRange { Kind = OffsetOutOfRange, Code = OffsetOutOfRange, Partition = orders.v1[0], Position = 12 })]
+Not available: the offset is below the log start
+
+[Describe(Unavailable { Kind = Unavailable, Code = Local_Transport, UnavailableCode = Local_Transport, Retriable = True })]
+Not available: the cluster did not answer (Local_Transport)
+
+[Describe(Unavailable { Kind = Unavailable, Code = TimedOutTls, UnavailableCode = TimedOutTls, Retriable = True })]
+Not available: the cluster did not answer (TimedOut). A host that cannot be reached and a listener that does not speak TLS look the same here: check the servers and the cluster's use.tls.
+
+[Describe(Failed { Kind = Failed, Code = Local_Fail, FailedCode = Local_Fail, IsFatal = False })]
+Not available: Local_Fail
+
+[Needs(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Read, ResourceType = Topic, ResourceName = orders.v1 })]
+Not available: needs `READ` on topic `orders.v1`
+
+[Needs(NotAuthorized { Kind = NotAuthorized, Code = NotAuthorized, Operation = Describe, ResourceType = Cluster, ResourceName =  })]
+Not available: needs `DESCRIBE` on the cluster

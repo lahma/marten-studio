@@ -114,7 +114,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
             if (wolverine is null)
             {
-                notes.Add(new KafkaSourceNote("clusters", "Wolverine is not registered in this application", "Wolverine is not registered in this application, so no cluster was listed."));
+                notes.Add(KafkaWolverineText.WolverineNotRegistered());
                 return new KafkaClusterContribution(clusters, notes);
             }
 
@@ -137,13 +137,13 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
             if (clusters.Count == 0 && notes.Count == 0)
             {
-                notes.Add(new KafkaSourceNote("clusters", "Wolverine has no Kafka transport", "Wolverine has no Kafka transport in this application, so no cluster was listed."));
+                notes.Add(KafkaWolverineText.NoKafkaTransport());
             }
         }
         catch (Exception e)
         {
             // Never thrown from a source, cancellation included: the host's own clusters must still list.
-            notes.Add(new KafkaSourceNote("clusters", "reading Wolverine's configuration failed (" + e.GetType().Name + ")", "Reading Wolverine's configuration failed (" + e.GetType().Name + "), so some clusters were not listed."));
+            notes.Add(KafkaWolverineText.ReadingFailed(e.GetType().Name));
         }
 
         return incomplete
@@ -152,7 +152,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
     }
 
     /// <summary>The Settings page's sentence while the tenants are not read yet.</summary>
-    internal const string IncompleteNote = "Tenant clusters are listed once the application has started.";
+    internal const string IncompleteNote = KafkaWolverineText.TenantClustersListedAfterStart;
 
     /// <summary>
     /// Whether a transport type keeps its Kafka configuration the way this build reads it: the public instance properties <c>ConsumerConfig</c>, <c>ProducerConfig</c> and
@@ -179,10 +179,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
     internal static KafkaSourceNote? ShapeRefusal(Type transport, string wolverineVersion, string ownVersion) =>
         HasWolverine7Shape(transport)
             ? null
-            : new KafkaSourceNote(
-                "clusters",
-                "this Wolverine version keeps its Kafka configuration in a form Data Studio cannot read",
-                "Wolverine " + wolverineVersion + " keeps its Kafka configuration in a form Data Studio " + ownVersion + " cannot read, so no cluster was listed.");
+            : KafkaWolverineText.ShapeRefused(wolverineVersion, ownVersion);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void AddTransport(
@@ -206,14 +203,14 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
         if (key is null)
         {
-            notes.Add(new KafkaSourceNote("a cluster", "its broker name makes no cluster key", "The Kafka transport '" + broker + "' was not listed: its name makes no cluster key."));
+            notes.Add(KafkaWolverineText.BrokerNameMakesNoKey(broker!));
             return;
         }
 
         // Two named brokers whose names make one slug: the second is not listed, and neither are its tenants, which would otherwise stand under the first's cluster.
         if (!usedKeys.Add(key))
         {
-            notes.Add(new KafkaSourceNote("a cluster", "its key is already used", "The Kafka transport '" + broker + "' was not listed: its name makes the cluster key '" + key + "', which another transport has."));
+            notes.Add(KafkaWolverineText.BrokerKeyAlreadyUsed(broker!, key));
             return;
         }
 
@@ -227,10 +224,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
         if (read.ConsumerGroups.Count > MaxConsumerGroups)
         {
-            notes.Add(new KafkaSourceNote(
-                "consumer groups",
-                "there are more than " + MaxConsumerGroups + " of them",
-                "Only the first " + MaxConsumerGroups + " consumer groups of " + label + ", by name, are shown with lag."));
+            notes.Add(KafkaWolverineText.TooManyConsumerGroups(MaxConsumerGroups, label));
         }
 
         clusters.Add(Build(key, tenantId: null, broker, connection, read, notes));
@@ -276,10 +270,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
             }
             catch (Exception e)
             {
-                notes.Add(new KafkaSourceNote(
-                    "a cluster callback",
-                    "it threw (" + e.GetType().Name + ")",
-                    "A Cluster callback threw (" + e.GetType().Name + "), so the rest of what it set for this cluster was not applied."));
+                notes.Add(KafkaWolverineText.ClusterCallbackThrew(e.GetType().Name));
             }
         }
 
@@ -305,7 +296,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
         if (!hasConsumer && !hasAdmin)
         {
-            notes.Add(new KafkaSourceNote("a cluster", "it has no bootstrap servers", "Wolverine's " + label + " has no bootstrap servers, so it was not listed."));
+            notes.Add(KafkaWolverineText.NoBootstrapServers(label));
             return false;
         }
 
@@ -349,10 +340,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
             if (mapped is null)
             {
                 string name = sasl.ToString();
-                notes.Add(new KafkaSourceNote(
-                    "a cluster",
-                    "it authenticates with " + name + ", which Wolverine configures in builder callbacks",
-                    "Wolverine's " + label + " authenticates with " + name + ", which Wolverine configures in its builder callbacks that Data Studio cannot read, so it was not listed."));
+                notes.Add(KafkaWolverineText.MechanismInCallbacks(name, label));
                 return false;
             }
 

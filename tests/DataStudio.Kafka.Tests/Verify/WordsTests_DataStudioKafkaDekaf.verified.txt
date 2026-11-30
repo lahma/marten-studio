@@ -1,0 +1,62 @@
+[ClientIdTellsApart]
+broker metrics and client-id quotas tell the studio apart
+
+[ComesBackPatiently]
+a client whose broker is away comes back patiently, never waiting past a call's deadline
+
+[ConnectionNeverOpens]
+a connection that never opens would otherwise wait 60 s
+
+[ExplicitNeverInherited]
+explicit, never inherited
+
+[HostCodeNeverRuns]
+the host's code never runs in the studio's clients
+
+[IdleClosedFirst]
+an idle connection is closed here before the four minutes some managed services cut it at
+
+[IsolationValue]
+read_committed, or read_uncommitted when a scan includes uncommitted records
+
+[NoGroup]
+the scan consumers join no group, so nothing is committed or stored and no group coordinator is asked
+
+[NoMetricsPush]
+the studio's clients never appear in the cluster's client metrics (KIP-714 client telemetry is off in every client, admin and scan)
+
+[NoTopicCreation]
+a metadata request must never create a topic
+
+[OffsetDeletedReported]
+an offset deleted during a scan is reported, never skipped
+
+[PartitionRanOut]
+the engine must know a partition ran out
+
+[PrefetchSize]
+the clients' defaults prefetch 143 MiB per consumer
+
+[ClientRefusal(1.30.0, 1.30.0, "sample")]
+Data Studio sample reads Kafka with Dekaf 1.30.0 up to, but not including, 2.0.0, and this application uses Dekaf 1.30.0. Use a Dekaf 1.30.0 or later of major version 1 for this Data Studio.
+
+[ClientRefusal(1.30.0, 2.0.0, "sample")]
+Data Studio sample reads Kafka with Dekaf 2.0.0 up to, but not including, 2.0.0, and this application uses Dekaf 1.30.0. Use a Dekaf 2.0.0 or later of major version 1 for this Data Studio.
+
+[ClientRefusal(2.0.0, 1.30.0, "sample")]
+Data Studio sample reads Kafka with Dekaf 1.30.0 up to, but not including, 2.0.0, and this application uses Dekaf 2.0.0. Use a Dekaf 1.30.0 or later of major version 1 for this Data Studio.
+
+[ClientRefusal(2.0.0, 2.0.0, "sample")]
+Data Studio sample reads Kafka with Dekaf 2.0.0 up to, but not including, 2.0.0, and this application uses Dekaf 2.0.0. Use a Dekaf 2.0.0 or later of major version 1 for this Data Studio.
+
+[ConnectionForAnotherDriver("sample")]
+sample: the connection was made for another Kafka driver, and the Dekaf driver cannot use it.
+
+[EngineNotDeployed("sample", "sample")]
+DataStudio.Kafka.Dekaf sample needs sample sample exactly, and this application was deployed without sample. The packages are released together: pin sample to sample, or remove its PackageVersion row and let DataStudio.Kafka.Dekaf bring it.
+
+[EngineVersionMismatch("sample", "sample", "sample", "sample")]
+DataStudio.Kafka.Dekaf sample needs sample sample exactly, and found sample sample. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for sample must say sample, or be removed and let DataStudio.Kafka.Dekaf bring it.
+
+[FloorMissing("sample", "sample")]
+DataStudio.Kafka.Dekaf was built without its Dekaf floor (sample is sample); this is a defect of the package.

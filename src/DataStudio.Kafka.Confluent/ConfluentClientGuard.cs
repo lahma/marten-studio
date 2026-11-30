@@ -55,16 +55,8 @@ internal static class ConfluentClientGuard
             return;
         }
 
-        throw new InvalidOperationException(Refusal(confluent, ownVersion));
+        throw new InvalidOperationException(KafkaConfluentText.ClientRefusal(confluent, ownVersion));
     }
-
-    /// <summary>The sentence the refusal says.</summary>
-    /// <param name="confluent">The loaded Confluent.Kafka version.</param>
-    /// <param name="ownVersion">The engine's own release version.</param>
-    internal static string Refusal(Version confluent, string ownVersion) =>
-        $"Data Studio {ownVersion} reads Kafka with Confluent.Kafka 2, and this application uses Confluent.Kafka " +
-        $"{confluent.Major}.{confluent.Minor}.{Math.Max(confluent.Build, 0)}, a different client under the same package id. " +
-        "Keep Confluent.Kafka 2 for this Data Studio.";
 
     /// <summary>The part of an assembly's informational version before the <c>+</c> build metadata, or its assembly version without one.</summary>
     private static string ReleaseVersion(Assembly assembly)

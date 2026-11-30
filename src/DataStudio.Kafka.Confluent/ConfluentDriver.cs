@@ -45,7 +45,7 @@ internal sealed partial class ConfluentDriver : IKafkaDriver
 
         if (prefix is null || !GroupIdPrefixPattern().IsMatch(prefix))
         {
-            problems.Add("GroupIdPrefix must be at most 100 characters of letters, digits, '.', '_' and '-'.");
+            problems.Add(KafkaConfluentText.GroupIdPrefixInvalid);
         }
 
         groupIdPrefix ??= prefix;
@@ -60,7 +60,7 @@ internal sealed partial class ConfluentDriver : IKafkaDriver
 
         if (connection is not (ConfluentConnection or KafkaNeutralConnection))
         {
-            problems.Add(label + ": the connection was made for another Kafka driver, and the Confluent driver cannot use it.");
+            problems.Add(KafkaConfluentText.ConnectionForAnotherDriver(label));
         }
     }
 

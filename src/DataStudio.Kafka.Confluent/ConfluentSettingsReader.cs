@@ -20,21 +20,21 @@ internal sealed class ConfluentSettingsReader(KafkaEngineSnapshot settings, stri
 
     private static readonly Dictionary<string, string> Reasons = new(StringComparer.Ordinal)
     {
-        ["allow.auto.create.topics"] = "a metadata request must never create a topic",
-        ["enable.auto.commit"] = "nothing is committed or stored",
-        ["enable.auto.offset.store"] = "nothing is committed or stored",
-        ["group.id"] = "Confluent's consumer requires one; it is never subscribed and never committed",
-        ["group.protocol"] = "one tested path",
-        ["client.id"] = "broker metrics and client-id quotas tell the studio apart",
-        ["isolation.level"] = "explicit, never inherited",
-        ["enable.partition.eof"] = "the engine must know a partition ran out",
-        ["auto.offset.reset"] = "an offset deleted during a scan is reported, never skipped",
-        ["statistics.interval.ms"] = "no statistics",
-        ["enable.metrics.push"] = "the studio's clients never appear in the cluster's client metrics",
-        ["queued.max.messages.kbytes"] = "the clients' defaults prefetch 64 MiB per consumer",
-        ["fetch.max.bytes"] = "the clients' defaults prefetch 64 MiB per consumer",
-        ["max.partition.fetch.bytes"] = "the clients' defaults prefetch 64 MiB per consumer",
-        ["message.max.bytes"] = "librdkafka refuses a consumer whose fetch.max.bytes is below message.max.bytes",
+        ["allow.auto.create.topics"] = KafkaConfluentText.NoTopicCreation,
+        ["enable.auto.commit"] = KafkaConfluentText.NothingCommitted,
+        ["enable.auto.offset.store"] = KafkaConfluentText.NothingCommitted,
+        ["group.id"] = KafkaConfluentText.GroupIdNeverSubscribed,
+        ["group.protocol"] = KafkaConfluentText.OneTestedPath,
+        ["client.id"] = KafkaConfluentText.ClientIdTellsApart,
+        ["isolation.level"] = KafkaConfluentText.ExplicitNeverInherited,
+        ["enable.partition.eof"] = KafkaConfluentText.PartitionRanOut,
+        ["auto.offset.reset"] = KafkaConfluentText.OffsetDeletedReported,
+        ["statistics.interval.ms"] = KafkaConfluentText.NoStatistics,
+        ["enable.metrics.push"] = KafkaConfluentText.NoMetricsPush,
+        ["queued.max.messages.kbytes"] = KafkaConfluentText.PrefetchSize,
+        ["fetch.max.bytes"] = KafkaConfluentText.PrefetchSize,
+        ["max.partition.fetch.bytes"] = KafkaConfluentText.PrefetchSize,
+        ["message.max.bytes"] = KafkaConfluentText.MessageMaxBytes,
     };
 
     /// <inheritdoc />
@@ -82,8 +82,8 @@ internal sealed class ConfluentSettingsReader(KafkaEngineSnapshot settings, stri
             KafkaSettingExposure.Shown => MaskUserInfo(value),
             KafkaSettingExposure.Secret => string.IsNullOrEmpty(value) ? "not set" : "set",
             KafkaSettingExposure.Path => value,
-            KafkaSettingExposure.Removed => "removed: Data Studio's clients never use it",
-            _ => "value withheld: Data Studio does not know this setting",
+            KafkaSettingExposure.Removed => KafkaConfluentText.SettingRemoved,
+            _ => KafkaConfluentText.SettingWithheld,
         };
 
         return new KafkaSettingRow(key, exposure, shown, role);
@@ -124,7 +124,7 @@ internal sealed class ConfluentSettingsReader(KafkaEngineSnapshot settings, stri
             string shown = key switch
             {
                 "group.id" => prefix + "{scan id}",
-                "isolation.level" => "read_committed, or read_uncommitted when a scan includes uncommitted records",
+                "isolation.level" => KafkaConfluentText.IsolationValue,
                 _ => value,
             };
 
@@ -133,25 +133,22 @@ internal sealed class ConfluentSettingsReader(KafkaEngineSnapshot settings, stri
                 shown = string.Create(CultureInfo.InvariantCulture, $"{shown} (scans), {adminValue} (metadata)");
             }
 
-            overrides.Add(new KafkaSettingOverride(key, shown, Reasons.GetValueOrDefault(key, "set by the engine for its own clients")));
+            overrides.Add(new KafkaSettingOverride(key, shown, Reasons.GetValueOrDefault(key, KafkaConfluentText.SetByTheEngine)));
         }
 
         // What only the admin client sets (nothing today, but the table is read, not assumed).
         foreach ((string key, string value) in adminValues)
         {
-            overrides.Add(new KafkaSettingOverride(key, value, Reasons.GetValueOrDefault(key, "set by the engine for its own clients")));
+            overrides.Add(new KafkaSettingOverride(key, value, Reasons.GetValueOrDefault(key, KafkaConfluentText.SetByTheEngine)));
         }
 
-        overrides.Add(new KafkaSettingOverride("group.instance.id", "removed", "no static membership"));
-        overrides.Add(new KafkaSettingOverride("debug", "removed", "the host's debug contexts are not the studio's"));
-        overrides.Add(new KafkaSettingOverride("dotnet.consumer.consume.result.fields", "removed", "every consume-result field is needed"));
-        const string interceptor = "a host's interceptor would make the studio's clients produce to the host's monitoring topic";
-        const string twoNames = "one setting under two names never reaches the client twice";
-
-        overrides.Add(new KafkaSettingOverride("plugin.library.paths", "removed", interceptor));
-        overrides.Add(new KafkaSettingOverride("confluent.monitoring.interceptor.*", "removed", interceptor));
-        overrides.Add(new KafkaSettingOverride("fetch.message.max.bytes", "removed", twoNames));
-        overrides.Add(new KafkaSettingOverride("auto.commit.enable", "removed", twoNames));
+        overrides.Add(new KafkaSettingOverride("group.instance.id", "removed", KafkaConfluentText.NoStaticMembership));
+        overrides.Add(new KafkaSettingOverride("debug", "removed", KafkaConfluentText.DebugContextsNotTheStudios));
+        overrides.Add(new KafkaSettingOverride("dotnet.consumer.consume.result.fields", "removed", KafkaConfluentText.EveryConsumeResultField));
+        overrides.Add(new KafkaSettingOverride("plugin.library.paths", "removed", KafkaConfluentText.InterceptorWouldProduce));
+        overrides.Add(new KafkaSettingOverride("confluent.monitoring.interceptor.*", "removed", KafkaConfluentText.InterceptorWouldProduce));
+        overrides.Add(new KafkaSettingOverride("fetch.message.max.bytes", "removed", KafkaConfluentText.OneSettingTwoNames));
+        overrides.Add(new KafkaSettingOverride("auto.commit.enable", "removed", KafkaConfluentText.OneSettingTwoNames));
 
         return overrides;
     }

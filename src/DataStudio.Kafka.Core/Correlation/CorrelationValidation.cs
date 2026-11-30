@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 
 using DataStudio.Kafka.Core.Predicates;
@@ -40,7 +39,7 @@ internal static partial class CorrelationValidation
 
             if (seen.Any(x => CorrelationDefaults.Same(x, field)))
             {
-                problems.Add(where + " " + Describe(field) + " is declared twice (names are compared ignoring case).");
+                problems.Add(KafkaEngineText.CorrelationFieldTwice(where, Describe(field)));
             }
 
             seen.Add(field);
@@ -50,14 +49,14 @@ internal static partial class CorrelationValidation
 
         if (total > CorrelationDefaults.MaxFields)
         {
-            problems.Add(where + " has " + total.ToString(CultureInfo.InvariantCulture) + " fields, the defaults included; the most is " + CorrelationDefaults.MaxFields.ToString(CultureInfo.InvariantCulture) + ". Call WithoutDefaults() to drop the defaults.");
+            problems.Add(KafkaEngineText.CorrelationTooManyFields(where, total, CorrelationDefaults.MaxFields));
         }
 
         foreach (CorrelationField resolved in CorrelationDefaults.Resolve(declared))
         {
             if (resolved.Kind == CorrelationField.TraceKind && resolved.Source != CorrelationSource.Header)
             {
-                problems.Add(where + " " + Display(resolved.Grammar) + ": the kind 'trace' is for headers that carry a W3C trace context.");
+                problems.Add(KafkaEngineText.CorrelationTraceNeedsHeader(where, Display(resolved.Grammar)));
             }
         }
     }
@@ -72,12 +71,12 @@ internal static partial class CorrelationValidation
             case CorrelationSource.Header:
                 if (!HeaderName().IsMatch(field.Name))
                 {
-                    problems.Add(where + " " + name + ": a header name is 1 to 256 letters, digits, '.', '_' and '-'.");
+                    problems.Add(KafkaEngineText.CorrelationHeaderNameInvalid(where, name));
                 }
                 else if (HeaderDenyList.Contains(field.Name))
                 {
                     // Its value is masked in every match and never searched: it can be no key, and a field on it would only look as if it were.
-                    problems.Add(where + " " + name + " is on the header deny-list and is never a correlation field.");
+                    problems.Add(KafkaEngineText.CorrelationHeaderDenied(where, name));
                 }
 
                 break;
@@ -85,7 +84,7 @@ internal static partial class CorrelationValidation
             case CorrelationSource.CloudEvent:
                 if (!AttributeName().IsMatch(field.Name))
                 {
-                    problems.Add(where + " " + name + ": a CloudEvents attribute name is 1 to 20 lower-case letters and digits.");
+                    problems.Add(KafkaEngineText.CorrelationAttributeNameInvalid(where, name));
                 }
 
                 break;
@@ -93,7 +92,7 @@ internal static partial class CorrelationValidation
             case CorrelationSource.JsonPath:
                 if (!JsonPathExpression.TryParse(field.Name, 0, out _, out _))
                 {
-                    problems.Add(where + " " + name + ": not a JSON path the search can read ($.name, $.name[0], $.name[*], at most " + JsonPathExpression.MaxSteps.ToString(CultureInfo.InvariantCulture) + " steps).");
+                    problems.Add(KafkaEngineText.CorrelationPathInvalid(where, name, JsonPathExpression.MaxSteps));
                 }
 
                 break;
@@ -101,22 +100,22 @@ internal static partial class CorrelationValidation
 
         if (field.KindName is { } kind && !ValidKind(kind))
         {
-            problems.Add(where + " " + name + ": a kind is a lower-case letter then up to 39 lower-case letters, digits and '-', or 'document:' and a document type.");
+            problems.Add(KafkaEngineText.CorrelationKindInvalid(where, name));
         }
 
         if (field.DocumentType is { } document && !ValidDocumentType(document))
         {
-            problems.Add(where + " " + name + ": a document type is 1 to " + MaxDocumentTypeLength.ToString(CultureInfo.InvariantCulture) + " characters with no control character.");
+            problems.Add(KafkaEngineText.CorrelationDocumentTypeInvalid(where, name, MaxDocumentTypeLength));
         }
 
         if (field.StoreName is { } store && (store.Length is < 1 or > MaxStoreLength))
         {
-            problems.Add(where + " " + name + ": a store is 1 to " + MaxStoreLength.ToString(CultureInfo.InvariantCulture) + " characters.");
+            problems.Add(KafkaEngineText.CorrelationStoreInvalid(where, name, MaxStoreLength));
         }
 
         if (field.DocumentType is not null && field.IsStream)
         {
-            problems.Add(where + " " + name + ": Document and Stream cannot both be called on one field.");
+            problems.Add(KafkaEngineText.CorrelationDocumentAndStream(where, name));
         }
 
         return problems.Count == before;
