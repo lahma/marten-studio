@@ -13,7 +13,9 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// A member is written as <c>[Name]</c> and its value on the lines below, in alphabetical order. A sentence composed over a parameter - a refusal
 /// that names the switch that is on - is written once for each sample the caller gives, and a method that takes only plain values and returns a
 /// sentence is called with every value of an enum parameter, so that each arm of its <c>switch</c> is a line of the baseline. A member whose parameters
-/// are objects the scan cannot make is listed by its signature at the end, so that it cannot be missed.
+/// are objects the scan cannot make is listed by its signature at the end, so that it cannot be missed. A plain parameter is sampled by its own name and
+/// position, never by its type alone (a string is <c>&lt;label&gt;</c>, the second int of a method is not the first), so that a sentence that swaps, repeats
+/// or drops an argument shows it in the baseline.
 /// </para>
 /// <para>
 /// Linked into every fast test project that owns words, so each suite pins its own module and all of them read the same way.
@@ -225,10 +227,18 @@ internal static class WordsSnapshot
     private static List<object?[]>? CallsFor(MethodInfo method, Func<Type, object?[]?>? objects)
     {
         List<object?[]> calls = [[]];
+        ParameterInfo[] parameters = method.GetParameters();
 
-        foreach (ParameterInfo parameter in method.GetParameters())
+        for (int index = 0; index < parameters.Length; index++)
         {
-            object?[]? values = ValuesOf(parameter.ParameterType, objects);
+            ParameterInfo parameter = parameters[index];
+
+            // The position of this parameter among the method's parameters of its own type (a nullable counts as its underlying type), so that the
+            // second int of a method is not the first one's sample: a sentence that says one where it means the other shows in the baseline.
+            Type own = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
+            int position = parameters.Take(index).Count(x => (Nullable.GetUnderlyingType(x.ParameterType) ?? x.ParameterType) == own);
+
+            object?[]? values = ValuesOf(parameter, position, objects);
 
             if (values is null)
             {
@@ -241,15 +251,21 @@ internal static class WordsSnapshot
         return calls;
     }
 
-    private static object?[]? ValuesOf(Type type, Func<Type, object?[]?>? objects)
+    private static object?[]? ValuesOf(ParameterInfo parameter, int position, Func<Type, object?[]?>? objects)
     {
+        Type type = parameter.ParameterType;
         Type? underlying = Nullable.GetUnderlyingType(type);
 
         if (underlying is not null)
         {
-            return ValuesOf(underlying, objects) is { } inner ? [null, .. inner] : null;
+            return ValuesOf(parameter, underlying, position, objects) is { } inner ? [null, .. inner] : null;
         }
 
+        return ValuesOf(parameter, type, position, objects);
+    }
+
+    private static object?[]? ValuesOf(ParameterInfo parameter, Type type, int position, Func<Type, object?[]?>? objects)
+    {
         if (type.IsEnum)
         {
             return [.. Enum.GetValues(type).Cast<object?>()];
@@ -257,17 +273,17 @@ internal static class WordsSnapshot
 
         if (type == typeof(string))
         {
-            return ["sample"];
+            return ["<" + parameter.Name + ">"];
         }
 
         if (type == typeof(int))
         {
-            return [3];
+            return [Nth(position, 3, 5, 7, 11, 13, 17)];
         }
 
         if (type == typeof(long))
         {
-            return [1234L];
+            return [Nth(position, 1234L, 5678L, 9012L, 3456L)];
         }
 
         if (type == typeof(bool))
@@ -277,21 +293,29 @@ internal static class WordsSnapshot
 
         if (type == typeof(DateTimeOffset))
         {
-            return [new DateTimeOffset(2026, 11, 2, 6, 0, 0, TimeSpan.Zero)];
+            return [Nth(position, new DateTimeOffset(2026, 11, 2, 6, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 11, 2, 7, 30, 0, TimeSpan.Zero))];
         }
 
         if (type == typeof(TimeSpan))
         {
-            return [TimeSpan.FromMinutes(90)];
+            return [Nth(position, TimeSpan.FromMinutes(90), TimeSpan.FromSeconds(45), TimeSpan.FromHours(2))];
         }
 
         if (type == typeof(IReadOnlyList<string>) || type == typeof(IEnumerable<string>))
         {
-            return [new[] { "alpha", "beta" }];
+            return [new[] { "<" + parameter.Name + "> 1", "<" + parameter.Name + "> 2" }];
         }
 
         return objects?.Invoke(type);
     }
+
+    /// <summary>The sample for the parameter at <paramref name="position" /> among those of its type; a method with more of a type than there are samples must be given one.</summary>
+    private static T Nth<T>(int position, params T[] samples) =>
+        position < samples.Length
+            ? samples[position]
+            : throw new InvalidOperationException(
+                "A words method has more parameters of type " + typeof(T).Name + " than the snapshot has distinct samples (" + samples.Length + "): add one, so that the "
+                + "sentence's placeholders stay told apart.");
 
     private static string Write(List<(string Name, string Value)> entries, List<string> skipped)
     {

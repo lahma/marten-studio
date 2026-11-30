@@ -1,91 +1,91 @@
 [TenantClustersListedAfterStart]
 Tenant clusters are listed once the application has started.
 
-[BrokerKeyAlreadyUsed("sample", "sample")]
+[BrokerKeyAlreadyUsed("<broker>", "<key>")]
 What: a cluster
 Reason: its key is already used
-Text: The Kafka transport 'sample' was not listed: its name makes the cluster key 'sample', which another transport has.
+Text: The Kafka transport '<broker>' was not listed: its name makes the cluster key '<key>', which another transport has.
 
-[BrokerNameMakesNoKey("sample")]
+[BrokerNameMakesNoKey("<broker>")]
 What: a cluster
 Reason: its broker name makes no cluster key
-Text: The Kafka transport 'sample' was not listed: its name makes no cluster key.
+Text: The Kafka transport '<broker>' was not listed: its name makes no cluster key.
 
-[ClusterCallbackThrew("sample")]
+[ClusterCallbackThrew("<exceptionType>")]
 What: a cluster callback
-Reason: it threw (sample)
-Text: A Cluster callback threw (sample), so the rest of what it set for this cluster was not applied.
+Reason: it threw (<exceptionType>)
+Text: A Cluster callback threw (<exceptionType>), so the rest of what it set for this cluster was not applied.
 
-[EngineNotDeployed("sample", "sample")]
-DataStudio.Kafka.Wolverine sample needs sample sample exactly, and this application was deployed without sample. The packages are released together: pin sample to sample, or remove its PackageVersion row and let DataStudio.Kafka.Wolverine bring it.
+[EngineNotDeployed("<required>", "<engine>")]
+DataStudio.Kafka.Wolverine <required> needs <engine> <required> exactly, and this application was deployed without <engine>. The packages are released together: pin <engine> to <required>, or remove its PackageVersion row and let DataStudio.Kafka.Wolverine bring it.
 
-[EngineVersionMismatch("sample", "sample", "sample", "sample")]
-DataStudio.Kafka.Wolverine sample needs sample sample exactly, and found sample sample. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for sample must say sample, or be removed and let DataStudio.Kafka.Wolverine bring it.
+[EngineVersionMismatch("<shownRequired>", "<shownFound>", "<required>", "<engine>")]
+DataStudio.Kafka.Wolverine <shownRequired> needs <engine> <shownRequired> exactly, and found <engine> <shownFound>. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for <engine> must say <required>, or be removed and let DataStudio.Kafka.Wolverine bring it.
 
-[MechanismInCallbacks("sample", "sample")]
+[MechanismInCallbacks("<mechanism>", "<label>")]
 What: a cluster
-Reason: it authenticates with sample, which Wolverine configures in builder callbacks
-Text: Wolverine's sample authenticates with sample, which Wolverine configures in its builder callbacks that Data Studio cannot read, so it was not listed.
+Reason: it authenticates with <mechanism>, which Wolverine configures in builder callbacks
+Text: Wolverine's <label> authenticates with <mechanism>, which Wolverine configures in its builder callbacks that Data Studio cannot read, so it was not listed.
 
-[NoBootstrapServers("sample")]
+[NoBootstrapServers("<label>")]
 What: a cluster
 Reason: it has no bootstrap servers
-Text: Wolverine's sample has no bootstrap servers, so it was not listed.
+Text: Wolverine's <label> has no bootstrap servers, so it was not listed.
 
 [NoKafkaTransport]
 What: clusters
 Reason: Wolverine has no Kafka transport
 Text: Wolverine has no Kafka transport in this application, so no cluster was listed.
 
-[ReadingFailed("sample")]
+[ReadingFailed("<exceptionType>")]
 What: clusters
-Reason: reading Wolverine's configuration failed (sample)
-Text: Reading Wolverine's configuration failed (sample), so some clusters were not listed.
+Reason: reading Wolverine's configuration failed (<exceptionType>)
+Text: Reading Wolverine's configuration failed (<exceptionType>), so some clusters were not listed.
 
-[ShapeRefused("sample", "sample")]
+[ShapeRefused("<wolverineVersion>", "<ownVersion>")]
 What: clusters
 Reason: this Wolverine version keeps its Kafka configuration in a form Data Studio cannot read
-Text: Wolverine sample keeps its Kafka configuration in a form Data Studio sample cannot read, so no cluster was listed.
+Text: Wolverine <wolverineVersion> keeps its Kafka configuration in a form Data Studio <ownVersion> cannot read, so no cluster was listed.
 
 [TenantIdNotAddressable]
 What: a tenant cluster
 Reason: its id is one Data Studio cannot address
 Text: A tenant's cluster was not listed: its id is one Data Studio cannot address.
 
-[TenantNotConnected("sample")]
+[TenantNotConnected("<tenant>")]
 What: a tenant cluster
 Reason: Wolverine had not connected it
-Text: Tenant sample's cluster is not listed: Wolverine had not connected it when Data Studio read the configuration after the application started.
+Text: Tenant <tenant>'s cluster is not listed: Wolverine had not connected it when Data Studio read the configuration after the application started.
 
 [TenantShapeMismatch]
 What: tenant clusters
 Reason: this Wolverine version does not expose them as Data Studio expects
 Text: Wolverine's broker-per-tenant clusters are not listed: this Wolverine version does not expose them as Data Studio expects.
 
-[TooManyConsumerGroups(3, "sample")]
+[TooManyConsumerGroups(3, "<label>")]
 What: consumer groups
 Reason: there are more than 3 of them
-Text: Only the first 3 consumer groups of sample, by name, are shown with lag.
+Text: Only the first 3 consumer groups of <label>, by name, are shown with lag.
 
-[TooManyTenants(3, 3)]
+[TooManyTenants(3, 5)]
 What: tenant clusters
 Reason: there are more than 3 of them
-Text: Only the first 3 tenant clusters of a transport, by id, are listed; 3 more were not.
+Text: Only the first 3 tenant clusters of a transport, by id, are listed; 5 more were not.
 
 [TooManyTopics(3)]
 What: topics
 Reason: there are more than 3 of them
 Text: Only the first 3 topics of a Wolverine transport, by name, are listed.
 
-[TopicNameNotAddressable("sample")]
+[TopicNameNotAddressable("<name>")]
 What: a topic
 Reason: its name is one Data Studio cannot address
-Text: The topic 'sample' was not listed: its name is one Data Studio cannot address.
+Text: The topic '<name>' was not listed: its name is one Data Studio cannot address.
 
-[TopicOnAnotherCluster("sample")]
+[TopicOnAnotherCluster("<name>")]
 What: a topic
 Reason: it is on another cluster
-Text: The topic 'sample' is on another cluster, so it is not listed here.
+Text: The topic '<name>' is on another cluster, so it is not listed here.
 
 [WolverineNotRegistered]
 What: clusters

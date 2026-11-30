@@ -64,14 +64,14 @@ removed: Data Studio's clients never use it
 [SettingWithheld]
 value withheld: Data Studio does not know this setting
 
-[ClientRefusal(3.1.0, "sample")]
-Data Studio sample reads Kafka with Confluent.Kafka 2, and this application uses Confluent.Kafka 3.1.0, a different client under the same package id. Keep Confluent.Kafka 2 for this Data Studio.
+[ClientRefusal(3.1.0, "<ownVersion>")]
+Data Studio <ownVersion> reads Kafka with Confluent.Kafka 2, and this application uses Confluent.Kafka 3.1.0, a different client under the same package id. Keep Confluent.Kafka 2 for this Data Studio.
 
-[ConnectionForAnotherDriver("sample")]
-sample: the connection was made for another Kafka driver, and the Confluent driver cannot use it.
+[ConnectionForAnotherDriver("<label>")]
+<label>: the connection was made for another Kafka driver, and the Confluent driver cannot use it.
 
-[EngineNotDeployed("sample", "sample")]
-DataStudio.Kafka.Confluent sample needs sample sample exactly, and this application was deployed without sample. The packages are released together: pin sample to sample, or remove its PackageVersion row and let DataStudio.Kafka.Confluent bring it.
+[EngineNotDeployed("<required>", "<engine>")]
+DataStudio.Kafka.Confluent <required> needs <engine> <required> exactly, and this application was deployed without <engine>. The packages are released together: pin <engine> to <required>, or remove its PackageVersion row and let DataStudio.Kafka.Confluent bring it.
 
-[EngineVersionMismatch("sample", "sample", "sample", "sample")]
-DataStudio.Kafka.Confluent sample needs sample sample exactly, and found sample sample. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for sample must say sample, or be removed and let DataStudio.Kafka.Confluent bring it.
+[EngineVersionMismatch("<shownRequired>", "<shownFound>", "<required>", "<engine>")]
+DataStudio.Kafka.Confluent <shownRequired> needs <engine> <shownRequired> exactly, and found <engine> <shownFound>. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for <engine> must say <required>, or be removed and let DataStudio.Kafka.Confluent bring it.

@@ -12,163 +12,163 @@ No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Con
 [SomeClustersListedAfterStart]
 Some clusters are listed once the application has started.
 
-[ClusterKeyAlreadyRegistered("sample")]
+[ClusterKeyAlreadyRegistered("<entryKey>")]
 What: a cluster
 Reason: its key is already used
-Text: A cluster keyed 'sample' is already registered, so the one found was not listed.
+Text: A cluster keyed '<entryKey>' is already registered, so the one found was not listed.
 
-[ClusterKeyDuplicate("sample")]
-sample: the key is used by more than one cluster.
+[ClusterKeyDuplicate("<label>")]
+<label>: the key is used by more than one cluster.
 
-[ClusterKeyInvalid("sample")]
-sample: the key must be lower-case letters, digits and hyphens, starting with a letter or digit, at most 63 characters.
+[ClusterKeyInvalid("<label>")]
+<label>: the key must be lower-case letters, digits and hyphens, starting with a letter or digit, at most 63 characters.
 
-[ConsumerGroupIdLength("sample")]
-sample: a consumer group id must be 1 to 255 characters.
+[ConsumerGroupIdLength("<label>")]
+<label>: a consumer group id must be 1 to 255 characters.
 
-[ContributedClusterBreaksRule(["alpha", "beta"])]
+[ContributedClusterBreaksRule(["<problems> 1", "<problems> 2"])]
 What: a cluster
 Reason: it breaks a rule for clusters
-Text: alpha beta
+Text: <problems> 1 <problems> 2
 
-[CorrelationAttributeNameInvalid("sample", "sample")]
-sample sample: a CloudEvents attribute name is 1 to 20 lower-case letters and digits.
+[CorrelationAttributeNameInvalid("<where>", "<field>")]
+<where> <field>: a CloudEvents attribute name is 1 to 20 lower-case letters and digits.
 
-[CorrelationDocumentAndStream("sample", "sample")]
-sample sample: Document and Stream cannot both be called on one field.
+[CorrelationDocumentAndStream("<where>", "<field>")]
+<where> <field>: Document and Stream cannot both be called on one field.
 
-[CorrelationDocumentTypeInvalid("sample", "sample", 3)]
-sample sample: a document type is 1 to 3 characters with no control character.
+[CorrelationDocumentTypeInvalid("<where>", "<field>", 3)]
+<where> <field>: a document type is 1 to 3 characters with no control character.
 
-[CorrelationFieldTwice("sample", "sample")]
-sample sample is declared twice (names are compared ignoring case).
+[CorrelationFieldTwice("<where>", "<field>")]
+<where> <field> is declared twice (names are compared ignoring case).
 
-[CorrelationHeaderDenied("sample", "sample")]
-sample sample is on the header deny-list and is never a correlation field.
+[CorrelationHeaderDenied("<where>", "<field>")]
+<where> <field> is on the header deny-list and is never a correlation field.
 
-[CorrelationHeaderNameInvalid("sample", "sample")]
-sample sample: a header name is 1 to 256 letters, digits, '.', '_' and '-'.
+[CorrelationHeaderNameInvalid("<where>", "<field>")]
+<where> <field>: a header name is 1 to 256 letters, digits, '.', '_' and '-'.
 
-[CorrelationKindInvalid("sample", "sample")]
-sample sample: a kind is a lower-case letter then up to 39 lower-case letters, digits and '-', or 'document:' and a document type.
+[CorrelationKindInvalid("<where>", "<field>")]
+<where> <field>: a kind is a lower-case letter then up to 39 lower-case letters, digits and '-', or 'document:' and a document type.
 
-[CorrelationPathInvalid("sample", "sample", 3)]
-sample sample: not a JSON path the search can read ($.name, $.name[0], $.name[*], at most 3 steps).
+[CorrelationPathInvalid("<where>", "<field>", 3)]
+<where> <field>: not a JSON path the search can read ($.name, $.name[0], $.name[*], at most 3 steps).
 
-[CorrelationStoreInvalid("sample", "sample", 3)]
-sample sample: a store is 1 to 3 characters.
+[CorrelationStoreInvalid("<where>", "<field>", 3)]
+<where> <field>: a store is 1 to 3 characters.
 
-[CorrelationTooManyFields("sample", 3, 3)]
-sample has 3 fields, the defaults included; the most is 3. Call WithoutDefaults() to drop the defaults.
+[CorrelationTooManyFields("<where>", 3, 5)]
+<where> has 3 fields, the defaults included; the most is 5. Call WithoutDefaults() to drop the defaults.
 
-[CorrelationTraceNeedsHeader("sample", "sample")]
-sample sample: the kind 'trace' is for headers that carry a W3C trace context.
+[CorrelationTraceNeedsHeader("<where>", "<grammar>")]
+<where> <grammar>: the kind 'trace' is for headers that carry a W3C trace context.
 
-[DisplayNameLength("sample")]
-sample: DisplayName must be 1 to 100 characters.
+[DisplayNameLength("<label>")]
+<label>: DisplayName must be 1 to 100 characters.
 
-[EnvironmentLength("sample")]
-sample: Environment must be 1 to 40 characters.
+[EnvironmentLength("<label>")]
+<label>: Environment must be 1 to 40 characters.
 
-[LimitDurationOutOfRange("sample", "sample", 01:30:00, 01:30:00, 01:30:00)]
-samplesample must be between 01:30:00 and 01:30:00, but is 01:30:00.
+[LimitDurationOutOfRange("<prefix>", "<name>", 01:30:00, 00:00:45, 02:00:00)]
+<prefix><name> must be between 00:00:45 and 02:00:00, but is 01:30:00.
 
-[LimitOutOfRange("sample", "sample", 1234, 1234, 1234)]
-samplesample must be between 1,234 and 1,234, but is 1,234.
+[LimitOutOfRange("<prefix>", "<name>", 1234, 5678, 9012)]
+<prefix><name> must be between 5,678 and 9,012, but is 1,234.
 
-[NoBootstrapServers("sample")]
-sample: the configuration has no bootstrap.servers.
+[NoBootstrapServers("<label>")]
+<label>: the configuration has no bootstrap.servers.
 
-[NotListed("sample", "sample")]
-Not listed: sample, because sample.
+[NotListed("<what>", "<reason>")]
+Not listed: <what>, because <reason>.
 
-[OptionOutOfRange("sample", 01:30:00, 01:30:00, 01:30:00)]
-sample must be between 01:30:00 and 01:30:00, but is 01:30:00.
+[OptionOutOfRange("<name>", 01:30:00, 00:00:45, 02:00:00)]
+<name> must be between 00:00:45 and 02:00:00, but is 01:30:00.
 
-[OptionsNotValid(["alpha", "beta"])]
-Data Studio's Kafka options are not valid: alpha beta
+[OptionsNotValid(["<problems> 1", "<problems> 2"])]
+Data Studio's Kafka options are not valid: <problems> 1 <problems> 2
 
-[PatternMatchesEmpty("sample")]
-sample matches an empty text, so it would mask nothing and run on every value.
+[PatternMatchesEmpty("<shown>")]
+<shown> matches an empty text, so it would mask nothing and run on every value.
 
-[PatternNameInvalid("sample")]
-sample: a pattern name is 1 to 64 letters, digits, '-' or '_'.
+[PatternNameInvalid("<label>")]
+<label>: a pattern name is 1 to 64 letters, digits, '-' or '_'.
 
-[PatternNeedsBacktracking("sample")]
-sample uses a construct that cannot run without backtracking (backreferences, lookarounds, atomic groups and conditionals are refused).
+[PatternNeedsBacktracking("<shown>")]
+<shown> uses a construct that cannot run without backtracking (backreferences, lookarounds, atomic groups and conditionals are refused).
 
-[PatternNotARegularExpression("sample")]
-sample is not a regular expression .NET can read.
+[PatternNotARegularExpression("<shown>")]
+<shown> is not a regular expression .NET can read.
 
-[PatternTooLong("sample", 3, 3)]
-sample is 3 characters long; the most is 3.
+[PatternTooLong("<shown>", 3, 5)]
+<shown> is 3 characters long; the most is 5.
 
-[RedactionAttributeNameInvalid("sample")]
-sample: a redaction rule's CloudEvents attribute name must be 1 to 64 lower-case letters and digits.
+[RedactionAttributeNameInvalid("<label>")]
+<label>: a redaction rule's CloudEvents attribute name must be 1 to 64 lower-case letters and digits.
 
-[RedactionAttributeTwice("sample", "sample")]
-sample declares a redaction rule on CloudEvents attribute 'sample' twice.
+[RedactionAttributeTwice("<label>", "<attribute>")]
+<label> declares a redaction rule on CloudEvents attribute '<attribute>' twice.
 
-[RedactionHeaderDenied("sample", "sample")]
-sample: header 'sample' is on the built-in deny-list, which can never be searched. Remove Searchable().
+[RedactionHeaderDenied("<label>", "<header>")]
+<label>: header '<header>' is on the built-in deny-list, which can never be searched. Remove Searchable().
 
-[RedactionHeaderNameLength("sample")]
-sample: a redaction rule's header name must be 1 to 256 characters with no control character.
+[RedactionHeaderNameLength("<label>")]
+<label>: a redaction rule's header name must be 1 to 256 characters with no control character.
 
-[RedactionHeaderTwice("sample", "sample")]
-sample declares a redaction rule on header 'sample' twice (names are compared ignoring case).
+[RedactionHeaderTwice("<label>", "<header>")]
+<label> declares a redaction rule on header '<header>' twice (names are compared ignoring case).
 
-[RedactionKeyTwice("sample")]
-sample declares a redaction rule on the key twice.
+[RedactionKeyTwice("<label>")]
+<label> declares a redaction rule on the key twice.
 
-[RedactionPathInvalid("sample", "sample")]
-sample: the redaction path 'sample' is not a JSON path the search can read ($.name, $.name[0], $.name[*]).
+[RedactionPathInvalid("<label>", "<path>")]
+<label>: the redaction path '<path>' is not a JSON path the search can read ($.name, $.name[0], $.name[*]).
 
-[RedactionPathTwice("sample", "sample")]
-sample declares a redaction rule on 'sample' twice (member names are compared ignoring case).
+[RedactionPathTwice("<label>", "<path>")]
+<label> declares a redaction rule on '<path>' twice (member names are compared ignoring case).
 
-[SourceFailed("sample")]
+[SourceFailed("<exceptionType>")]
 What: clusters
-Reason: the source failed (sample)
-Text: The source failed and listed nothing (sample).
+Reason: the source failed (<exceptionType>)
+Text: The source failed and listed nothing (<exceptionType>).
 
-[SourceFailedAgain("sample")]
+[SourceFailedAgain("<exceptionType>")]
 What: tenant clusters
-Reason: the source failed (sample)
-Text: The source failed when it was asked again, so its tenant clusters were not listed (sample).
+Reason: the source failed (<exceptionType>)
+Text: The source failed when it was asked again, so its tenant clusters were not listed (<exceptionType>).
 
-[SourceIncomplete("sample", "sample")]
-Source: sample
+[SourceIncomplete("<source>", "<text>")]
+Source: <source>
 What: some clusters
 Reason: the application had not started
-Text: sample
+Text: <text>
 Generic: Not listed: some clusters, because the application had not started.
 
-[TenantIdInvalid("sample", 3)]
-sample: a tenant id must be 1 to 3 characters with no control character.
+[TenantIdInvalid("<label>", 3)]
+<label>: a tenant id must be 1 to 3 characters with no control character.
 
-[TenantParentNotListed("sample")]
+[TenantParentNotListed("<key>")]
 What: a tenant cluster
 Reason: its cluster was not listed
-Text: Tenant clusters of 'sample' were not listed because that cluster was not.
+Text: Tenant clusters of '<key>' were not listed because that cluster was not.
 
-[TooManyConsumerGroups("sample", 3)]
-sample: at most 3 consumer groups can be declared.
+[TooManyConsumerGroups("<label>", 3)]
+<label>: at most 3 consumer groups can be declared.
 
-[TooManyPathRules("sample", 3, 3)]
-sample declares 3 JSON-path redaction rules; the most is 3.
+[TooManyPathRules("<label>", 3, 5)]
+<label> declares 3 JSON-path redaction rules; the most is 5.
 
-[TooManyPatterns("sample", 3, 3)]
-sample declares 3 redaction patterns; the most is 3.
+[TooManyPatterns("<label>", 3, 5)]
+<label> declares 3 redaction patterns; the most is 5.
 
-[TopicDescriptionLength("sample", "sample")]
-sample 'sample': Description must be 1 to 500 characters.
+[TopicDescriptionLength("<label>", "<name>")]
+<label> '<name>': Description must be 1 to 500 characters.
 
-[TopicNameInvalid("sample", "sample")]
-sample 'sample': the name must be 1 to 249 characters of letters, digits, '.', '_' and '-', and not '.' or '..'.
+[TopicNameInvalid("<label>", "<name>")]
+<label> '<name>': the name must be 1 to 249 characters of letters, digits, '.', '_' and '-', and not '.' or '..'.
 
-[TwoDrivers("sample", "sample")]
-Data Studio's Kafka engine already uses the sample driver, and sample was asked for as well: an application uses one Kafka driver.
+[TwoDrivers("<existing>", "<requested>")]
+Data Studio's Kafka engine already uses the <existing> driver, and <requested> was asked for as well: an application uses one Kafka driver.
 
 # KafkaAccessText
 
