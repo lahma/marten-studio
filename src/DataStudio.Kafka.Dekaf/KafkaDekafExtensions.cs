@@ -21,13 +21,16 @@ public static class KafkaDekafExtensions
     /// <param name="options">The Kafka module's options: <c>services.AddKafka(k =&gt; k.UseDekaf())</c>.</param>
     /// <param name="configure">The driver's options.</param>
     /// <returns>These options.</returns>
-    /// <exception cref="InvalidOperationException">Another driver was chosen, or DataStudio.Kafka.Core is not the build this DataStudio.Kafka.Dekaf was built with.</exception>
+    /// <exception cref="InvalidOperationException">Another driver was chosen, DataStudio.Kafka.Core is not the build this DataStudio.Kafka.Dekaf was built with, or the Dekaf this application loads is below this build's floor or of another major version.</exception>
     public static KafkaEngineOptions UseDekaf(this KafkaEngineOptions options, Action<KafkaDekafOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
         // Names only KafkaEngineOptions, which is public: everything of DataStudio.Kafka.Core's internals is behind the guard (KafkaDekafVersionGuardTests).
         KafkaDekafVersionGuard.Ensure();
+
+        // The Dekaf the host loaded, which no package pin reaches: refused with a sentence, before any Dekaf member this driver uses is touched (#109 2).
+        DekafClientGuard.Ensure();
 
         return Choose(options, configure);
     }

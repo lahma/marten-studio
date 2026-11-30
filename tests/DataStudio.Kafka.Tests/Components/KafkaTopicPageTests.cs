@@ -204,6 +204,46 @@ public class KafkaTopicPageTests
     }
 
     [Fact]
+    public async Task A_group_shows_its_protocol_and_each_member_with_a_target_only_where_it_differs_from_what_it_holds()
+    {
+        // 310-E: a consumer-protocol group (KIP-848) is told from a classic one, and a member still taking a partition over or giving one up shows the broker's target beside what it holds.
+        await using KafkaCatalogRig rig = new(
+            engine: o => o.AddCluster("groups", new global::Confluent.Kafka.ClientConfig { BootstrapServers = "x:1" }, c => c.ConsumerGroup("billing").ConsumerGroup("legacy")),
+            cluster: "groups");
+        rig.Topic("orders", 2, 10);
+        WirePartition p0 = new("orders", 0);
+        WirePartition p1 = new("orders", 1);
+        rig.Cluster.SetGroupMembers(
+            "billing",
+            "Stable",
+            WireGroupType.Consumer,
+            new WireGroupMember("a-id", "billing-a", "/10.0.0.1", [p0, p1], [p0]),
+            new WireGroupMember("b-id", "billing-b", "/10.0.0.2", [], [p1]),
+            new WireGroupMember("c-id", "billing-c", "/10.0.0.3", [p0], [p0]),
+            new WireGroupMember("d-id", "billing-d", "/10.0.0.4", [p1], []));
+        rig.Cluster.SetGroupMembers("legacy", "Stable", new WireGroupMember("l-id", "legacy-a", "/10.0.0.5", [p0, p1]));
+        rig.Cluster.Commit("billing", "orders", 0, 4);
+        rig.Cluster.Commit("legacy", "orders", 0, 4);
+
+        IRenderedComponent<KafkaTopicPage> page = await OpenAsync(rig, "orders", "groups");
+
+        page.WaitForAssertion(() => page.FindAll("[role=region][aria-label='Consumer groups'] tbody tr").Should().HaveCount(2));
+        IElement[] groups = [.. page.FindAll("[role=region][aria-label='Consumer groups'] tbody tr")];
+        groups[0].QuerySelectorAll("td").Select(static x => x.TextContent.Trim()).Take(4).Should().Equal("billing", "Stable", "Consumer protocol", "4");
+        groups[1].QuerySelectorAll("td").Select(static x => x.TextContent.Trim()).Take(4).Should().Equal("legacy", "Stable", "Classic", "1");
+
+        static string[] Rows(IElement region) =>
+            [.. region.QuerySelectorAll("tbody tr").Select(static row => string.Join(" | ", row.QuerySelectorAll("td").Select(static x => x.TextContent.Trim())))];
+
+        Rows(page.Find("[role=region][aria-label='Members of billing']")).Should().Equal(
+            "billing-a | orders[0], orders[1] | orders[0]",
+            "billing-b | none | orders[1]",
+            "billing-c | orders[0] | ",
+            "billing-d | orders[1] | none");
+        Rows(page.Find("[role=region][aria-label='Members of legacy']")).Should().Equal("legacy-a | orders[0], orders[1] | ");
+    }
+
+    [Fact]
     public async Task No_declared_group_says_how_to_declare_one()
     {
         await using KafkaCatalogRig rig = new();

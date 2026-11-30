@@ -480,6 +480,148 @@ public abstract class WireContract
             member.MemberId.Should().NotBeNullOrEmpty();
             member.Host.Should().NotBeNullOrEmpty();
             member.Assignment.Should().BeEquivalentTo([new WirePartition(topic, 0), new WirePartition(topic, 1)]);
+
+            // 310-E: a classic group says so, and a classic member has no target assignment (null, not an empty list).
+            described.Value.GroupType.Should().Be(WireGroupType.Classic);
+            member.TargetAssignment.Should().BeNull();
+        }
+    }
+
+    /// <summary>Whether the cluster speaks Kafka 4's consumer protocol (KIP-848): false on a Kafka 3 broker, where the tests that need it skip.</summary>
+    protected virtual bool SupportsConsumerProtocol => true;
+
+    private const string NoConsumerProtocol = "The consumer group protocol (KIP-848) needs Kafka 4.";
+
+    /// <summary>
+    /// Reads the group through the wire until <paramref name="ready" /> holds, a wait on a condition bounded at 60 seconds: a rebalance finishes some time after the last member joined.
+    /// </summary>
+    private static async Task<WireGroupDescription> DescribedWhenAsync(IContractCluster cluster, string group, Func<WireGroupDescription, bool> ready)
+    {
+        DateTime deadline = DateTime.UtcNow.AddSeconds(60);
+        WireGroupDescription? last = null;
+
+        while (DateTime.UtcNow < deadline)
+        {
+            WireResult<WireGroupDescription> described = await cluster.Wire.DescribeGroupAsync(group, Token);
+            described.Error.Should().BeNull();
+            last = described.Value;
+
+            if (ready(last))
+            {
+                return last;
+            }
+
+            await Task.Yield();
+        }
+
+        throw new TimeoutException(
+            $"Group {group} never reached the state the test waits for; last seen {last?.GroupType} {last?.State}, members "
+            + string.Join("; ", (last?.Members ?? []).Select(x => $"{x.ClientId} [{string.Join(',', x.Assignment.Select(p => p.Partition))}] -> [{string.Join(',', (x.TargetAssignment ?? []).Select(p => p.Partition))}]")));
+    }
+
+    [Fact]
+    public async Task A_group_on_the_consumer_protocol_is_described_with_its_type_its_member_and_its_target_assignment()
+    {
+        // 310-E (#109 5): a KIP-848 group is described by another request than a classic one. Its type is Consumer and every member has a target assignment, which in steady state is its assignment.
+        Assert.SkipUnless(SupportsConsumerProtocol, NoConsumerProtocol);
+        await using IContractCluster cluster = await OpenAsync();
+        string topic = cluster.NewTopic("members848");
+        await cluster.CreateTopicAsync(topic, 2);
+        string group = "ks-members848-" + topic;
+
+        await using (await cluster.JoinGroupMemberAsync(group, "ks-member-848", topic, ContractGroupProtocol.Consumer, awaitAssignment: true))
+        {
+            WireGroupDescription described = await DescribedWhenAsync(cluster, group, static x => x.Members.Count == 1 && x.Members[0].Assignment.Count == 2);
+
+            described.GroupType.Should().Be(WireGroupType.Consumer);
+            described.State.Should().Be("Stable");
+            WireGroupMember member = described.Members.Should().ContainSingle().Subject;
+            member.ClientId.Should().Be("ks-member-848");
+            member.MemberId.Should().NotBeNullOrEmpty();
+            member.Host.Should().NotBeNullOrEmpty();
+            member.Assignment.Should().BeEquivalentTo([new WirePartition(topic, 0), new WirePartition(topic, 1)]);
+            member.TargetAssignment.Should().BeEquivalentTo([new WirePartition(topic, 0), new WirePartition(topic, 1)]);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_group_that_holds_classic_and_consumer_protocol_members_lists_every_member_with_its_client_id_and_its_assignment(bool consumerFirst)
+    {
+        // 310-E (#109 5): a rolling upgrade from Wolverine 6 to 7 leaves classic and consumer members in one group, in either order, until the broker's migration policy (its default, bidirectional, on Kafka 4.4.0)
+        // converts it. The group is then a consumer-protocol group, and it lists its classic member too, with its client id, its assignment and the target the broker has for it.
+        Assert.SkipUnless(SupportsConsumerProtocol, NoConsumerProtocol);
+        await using IContractCluster cluster = await OpenAsync();
+        string topic = cluster.NewTopic("mixed");
+        await cluster.CreateTopicAsync(topic, 2);
+        string group = "ks-mixed-" + topic;
+        ContractGroupProtocol first = consumerFirst ? ContractGroupProtocol.Consumer : ContractGroupProtocol.Classic;
+        ContractGroupProtocol second = consumerFirst ? ContractGroupProtocol.Classic : ContractGroupProtocol.Consumer;
+
+        await using IContractMember one = await cluster.JoinGroupMemberAsync(group, "ks-mixed-one", topic, first, awaitAssignment: true);
+        await using IContractMember two = await cluster.JoinGroupMemberAsync(group, "ks-mixed-two", topic, second, awaitAssignment: true);
+        WireGroupDescription described = await DescribedWhenAsync(
+            cluster, group, static x => x.GroupType == WireGroupType.Consumer && x.Members.Count == 2 && x.Members.All(static m => m.Assignment.Count == 1));
+
+        described.MemberCount.Should().Be(2);
+        described.Members.Select(static x => x.ClientId).Should().BeEquivalentTo("ks-mixed-one", "ks-mixed-two");
+        described.Members.SelectMany(static x => x.Assignment).Should().BeEquivalentTo([new WirePartition(topic, 0), new WirePartition(topic, 1)], "each partition has one owner");
+
+        foreach (WireGroupMember member in described.Members)
+        {
+            member.MemberId.Should().NotBeNullOrEmpty();
+            member.Host.Should().NotBeNullOrEmpty();
+            member.TargetAssignment.Should().BeEquivalentTo(member.Assignment, $"{member.ClientId}'s target is what it owns once the group has settled");
+        }
+    }
+
+    [Fact]
+    public async Task A_member_with_no_partition_is_told_standing_by_from_taking_a_partition_over_and_from_not_being_a_member()
+    {
+        // 310-E: Standby is a member the broker has no partition for; Assigning one it has a target partition for that the member has not taken over (its current owner has not let it go);
+        // NotAMember a client id the group does not list. The member that stops polling keeps its partitions, as a consumer stuck in its processing does.
+        Assert.SkipUnless(SupportsConsumerProtocol, NoConsumerProtocol);
+        await using IContractCluster cluster = await OpenAsync();
+        string topic = cluster.NewTopic("place");
+        await cluster.CreateTopicAsync(topic, 2);
+        string standing = "ks-standing-" + topic;
+        string taking = "ks-taking-" + topic;
+
+        await using (await cluster.JoinGroupMemberAsync(standing, "ks-place-1", topic, ContractGroupProtocol.Consumer, awaitAssignment: true))
+        await using (await cluster.JoinGroupMemberAsync(standing, "ks-place-2", topic, ContractGroupProtocol.Consumer, awaitAssignment: true))
+        await using (await cluster.JoinGroupMemberAsync(standing, "ks-place-3", topic, ContractGroupProtocol.Consumer, awaitAssignment: false))
+        {
+            await DescribedWhenAsync(cluster, standing, static x => x.Members.Count == 3 && x.Members.Count(static m => m.Assignment.Count == 1) == 2);
+
+            KafkaGroupStatus status = await cluster.Engine.Diagnostics.GetGroupAsync(EngineHarness.ClusterKey, standing, [topic], Token);
+
+            status.GroupType.Should().Be(KafkaGroupType.Consumer);
+            KafkaGroupMember third = status.Members.Single(static x => x.ClientId == "ks-place-3");
+            third.Assignment.Should().BeEmpty();
+            third.TargetAssignment.Should().BeEmpty("the broker has no partition in mind for the third member");
+            status.PlaceOf("ks-place-3").State.Should().Be(KafkaMemberState.Standby);
+            status.PlaceOf("ks-place-3").HasNothingToRead.Should().BeTrue();
+            status.PlaceOf("ks-place-nobody").State.Should().Be(KafkaMemberState.NotAMember);
+        }
+
+        await using (IContractMember holder = await cluster.JoinGroupMemberAsync(taking, "ks-holder", topic, ContractGroupProtocol.Consumer, awaitAssignment: true))
+        {
+            await DescribedWhenAsync(cluster, taking, static x => x.Members.Count == 1 && x.Members[0].Assignment.Count == 2);
+            holder.StopPolling();
+
+            await using IContractMember newcomer = await cluster.JoinGroupMemberAsync(taking, "ks-newcomer", topic, ContractGroupProtocol.Consumer, awaitAssignment: false);
+            await DescribedWhenAsync(
+                cluster,
+                taking,
+                static x => x.Members.FirstOrDefault(static m => m.ClientId == "ks-newcomer") is { Assignment.Count: 0, TargetAssignment.Count: > 0 });
+
+            KafkaGroupStatus status = await cluster.Engine.Diagnostics.GetGroupAsync(EngineHarness.ClusterKey, taking, [topic], Token);
+
+            KafkaMemberPlace place = status.PlaceOf("ks-newcomer");
+            place.State.Should().Be(KafkaMemberState.Assigning);
+            place.HasNothingToRead.Should().BeFalse("it is about to read, which standing by is not");
+            status.Members.Single(static x => x.ClientId == "ks-newcomer").TargetAssignment.Should().NotBeEmpty();
         }
     }
 

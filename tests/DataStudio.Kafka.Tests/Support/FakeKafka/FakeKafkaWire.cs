@@ -227,7 +227,7 @@ internal sealed class FakeKafkaWire(FakeKafkaCluster cluster, string clusterKey)
         // An unknown group is "Dead", as Kafka describes it, not an error.
         (string State, int Members)? group = Cluster.Group(groupId);
         return Task.FromResult(WireResult<WireGroupDescription>.Ok(
-            new WireGroupDescription(groupId, group?.State ?? "Dead", group?.Members ?? 0, null) { Members = Cluster.GroupMembers(groupId) }));
+            new WireGroupDescription(groupId, group?.State ?? "Dead", group?.Members ?? 0, null) { GroupType = Cluster.GroupType(groupId), Members = Cluster.GroupMembers(groupId) }));
     }
 
     public IWireScanReader OpenReader(WireReaderOptions options)

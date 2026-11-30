@@ -109,6 +109,133 @@ internal sealed class FakeContractCluster : IContractCluster
         return Task.FromResult<IAsyncDisposable>(new FakeMembership(Cluster, group));
     }
 
+    /// <summary>
+    /// The members the fake's groups hold, in join order, each with the partitions it has taken over: a polling member takes what the broker means it to have as soon as nobody holds it, and a member
+    /// that stopped polling keeps what it had and gives nothing up (the behaviour of Kafka 4's consumer protocol, measured on 4.4.0 by <see cref="WireContract" />).
+    /// </summary>
+    private readonly Dictionary<string, List<FakeMember>> groupMembers = new(StringComparer.Ordinal);
+
+    public Task<IContractMember> JoinGroupMemberAsync(string group, string clientId, string topic, ContractGroupProtocol protocol, bool awaitAssignment)
+    {
+        FakeMember member = new(this, group, topic, clientId, clientId + "-" + Guid.NewGuid().ToString("N"), protocol);
+
+        lock (groupMembers)
+        {
+            if (!groupMembers.TryGetValue(group, out List<FakeMember>? members))
+            {
+                groupMembers[group] = members = [];
+            }
+
+            members.Add(member);
+            Publish(group);
+        }
+
+        return Task.FromResult<IContractMember>(member);
+    }
+
+    /// <summary>Works out every member's target and assignment, and what the fake answers a describe with. Held under the members' lock.</summary>
+    private void Publish(string group)
+    {
+        List<FakeMember> members = groupMembers[group];
+
+        if (members.Count == 0)
+        {
+            Cluster.SetGroup(group, "Empty", 0);
+            return;
+        }
+
+        // The target is the broker's wish: the topic's partitions dealt round-robin, in join order.
+        string topic = members[0].Topic;
+        int partitions = Cluster.Topic(topic)!.Partitions.Count;
+
+        foreach (FakeMember member in members)
+        {
+            member.Target = [];
+        }
+
+        for (int p = 0; p < partitions; p++)
+        {
+            members[p % members.Count].Target.Add(p);
+        }
+
+        // A polling member takes over a target partition nobody holds; one that is asked to give a partition up does so only if it polls.
+        bool changed = true;
+
+        while (changed)
+        {
+            changed = false;
+
+            foreach (FakeMember member in members.Where(static x => !x.Stopped))
+            {
+                if (member.Assignment.RemoveAll(x => !member.Target.Contains(x)) > 0)
+                {
+                    changed = true;
+                }
+
+                foreach (int p in member.Target)
+                {
+                    if (!member.Assignment.Contains(p) && !members.Any(x => x.Assignment.Contains(p)))
+                    {
+                        member.Assignment.Add(p);
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        // The group is a consumer-protocol group as soon as one of its members joined with that protocol, and it keeps its classic members (a rolling upgrade).
+        bool consumer = members.Any(static x => x.Protocol == ContractGroupProtocol.Consumer);
+
+        Cluster.SetGroupMembers(
+            group,
+            "Stable",
+            consumer ? WireGroupType.Consumer : WireGroupType.Classic,
+            [
+                .. members.Select(x => new WireGroupMember(
+                    x.MemberId,
+                    x.ClientId,
+                    "/127.0.0.1",
+                    [.. x.Assignment.Order().Select(p => new WirePartition(x.Topic, p))],
+                    consumer ? [.. x.Target.Order().Select(p => new WirePartition(x.Topic, p))] : null)),
+            ]);
+    }
+
+    private sealed class FakeMember(FakeContractCluster owner, string group, string topic, string clientId, string memberId, ContractGroupProtocol protocol) : IContractMember
+    {
+        public string Topic { get; } = topic;
+
+        public string ClientId { get; } = clientId;
+
+        public string MemberId { get; } = memberId;
+
+        public ContractGroupProtocol Protocol { get; } = protocol;
+
+        public List<int> Assignment { get; } = [];
+
+        public List<int> Target { get; set; } = [];
+
+        public bool Stopped { get; private set; }
+
+        public void StopPolling()
+        {
+            lock (owner.groupMembers)
+            {
+                Stopped = true;
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            lock (owner.groupMembers)
+            {
+                owner.groupMembers[group].Remove(this);
+                owner.Publish(group);
+            }
+
+            return ValueTask.CompletedTask;
+        }
+    }
+
     public async ValueTask DisposeAsync() => await Engine.DisposeAsync();
 
     private sealed class FakeMembership(FakeKafkaCluster cluster, string group) : IAsyncDisposable

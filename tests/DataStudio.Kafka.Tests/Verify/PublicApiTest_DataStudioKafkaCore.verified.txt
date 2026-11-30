@@ -98,6 +98,7 @@ namespace DataStudio.Kafka
         public string ClientId { get; init; }
         public string Host { get; init; }
         public string MemberId { get; init; }
+        public System.Collections.Generic.IReadOnlyList<DataStudio.Kafka.KafkaTopicPartition>? TargetAssignment { get; init; }
     }
     public sealed record KafkaGroupPartition : System.IEquatable<DataStudio.Kafka.KafkaGroupPartition>
     {
@@ -116,6 +117,7 @@ namespace DataStudio.Kafka
         public KafkaGroupStatus() { }
         public string Cluster { get; init; }
         public string GroupId { get; init; }
+        public DataStudio.Kafka.KafkaGroupType GroupType { get; init; }
         public System.Collections.Generic.IReadOnlyList<DataStudio.Kafka.KafkaGroupMember> Members { get; init; }
         public DataStudio.Kafka.KafkaReadProblem? OffsetsProblem { get; init; }
         public System.Collections.Generic.IReadOnlyList<DataStudio.Kafka.KafkaGroupPartition> Partitions { get; init; }
@@ -124,6 +126,12 @@ namespace DataStudio.Kafka
         public string State { get; init; }
         public long TotalLag { get; }
         public DataStudio.Kafka.KafkaMemberPlace PlaceOf(string clientId) { }
+    }
+    public enum KafkaGroupType
+    {
+        Unknown = 0,
+        Classic = 1,
+        Consumer = 2,
     }
     public sealed record KafkaHeader : System.IEquatable<DataStudio.Kafka.KafkaHeader>
     {
@@ -194,6 +202,7 @@ namespace DataStudio.Kafka
         CaughtUp = 2,
         Behind = 3,
         NotAMember = 4,
+        Assigning = 5,
     }
     public sealed record KafkaPartitionOffsets : System.IEquatable<DataStudio.Kafka.KafkaPartitionOffsets>
     {

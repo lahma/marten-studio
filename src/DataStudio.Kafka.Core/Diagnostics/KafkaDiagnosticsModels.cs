@@ -178,6 +178,12 @@ public sealed record KafkaGroupStatus
     /// <summary>The group's state as Kafka names it (<c>Stable</c>, <c>Empty</c>, <c>PreparingRebalance</c>; <c>Dead</c> for a group Kafka does not know); empty when not described.</summary>
     public string State { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The protocol the group is on: <see cref="KafkaGroupType.Classic" />, <see cref="KafkaGroupType.Consumer" /> (Kafka 4's own, KIP-848), or <see cref="KafkaGroupType.Unknown" /> for a group Kafka does not know and when it
+    /// was not described. A classic group that a consumer-protocol member joins becomes a <see cref="KafkaGroupType.Consumer" /> group, with classic and consumer members at once, until the broker's migration policy converts it back.
+    /// </summary>
+    public KafkaGroupType GroupType { get; init; }
+
     /// <summary>The group's live members, with their assignments.</summary>
     public IReadOnlyList<KafkaGroupMember> Members { get; init; } = [];
 
@@ -213,8 +219,9 @@ public sealed record KafkaGroupStatus
     }
 
     /// <summary>
-    /// Where the member with <paramref name="clientId" /> stands in the group: it waits for a partition, has read everything it owns, has
-    /// records waiting, or is not a member at all. Only the partitions the member owns are judged: a committed or end offset of one that
+    /// Where the member with <paramref name="clientId" /> stands in the group: it waits for a partition, is about to take one over, has read everything it owns, has
+    /// records waiting, or is not a member at all. A member with no partition is <see cref="KafkaMemberState.Standby" /> only when the broker has no partition in mind for it either;
+    /// a member of a consumer-protocol group (KIP-848) whose target assignment is not empty is <see cref="KafkaMemberState.Assigning" />, and has something to read once the partition's owner lets it go. Only the partitions the member owns are judged: a committed or end offset of one that
     /// could not be read makes the answer <see cref="KafkaMemberState.Unknown" />, and a problem on any other partition or topic does not.
     /// A partition the member owns with no committed offset, or whose committed offset retention has passed, counts from the partition's
     /// first offset, where a consumer that starts at the earliest record begins: records that have expired are not waiting. Where the
@@ -252,7 +259,14 @@ public sealed record KafkaGroupStatus
 
         if (member.Assignment.Count == 0)
         {
-            return new KafkaMemberPlace { State = KafkaMemberState.Standby };
+            // A member of a consumer-protocol group the broker has chosen a partition for but that has not taken it over yet is on its way to work, which standing by is not.
+            return member.TargetAssignment is { Count: > 0 } target
+                ? new KafkaMemberPlace
+                {
+                    State = KafkaMemberState.Assigning,
+                    Detail = $"taking over {target.Count} partition(s) in consumer group {GroupId}",
+                }
+                : new KafkaMemberPlace { State = KafkaMemberState.Standby };
         }
 
         long waiting = 0;
@@ -319,6 +333,25 @@ public sealed record KafkaGroupMember
 
     /// <summary>The partitions assigned to it, in topic and partition order; none for a member that stands by.</summary>
     public IReadOnlyList<KafkaTopicPartition> Assignment { get; init; } = [];
+
+    /// <summary>
+    /// The partitions the broker means it to own, in topic and partition order, for a member of a consumer-protocol group (KIP-848): it differs from <see cref="Assignment" /> while the member takes partitions over or gives them up.
+    /// Empty for a member that has none, and <see langword="null" /> for a member of a classic group, which has no such thing.
+    /// </summary>
+    public IReadOnlyList<KafkaTopicPartition>? TargetAssignment { get; init; }
+}
+
+/// <summary>The protocol a consumer group is on (<see cref="KafkaGroupStatus.GroupType" />). Values are explicit and may gain members.</summary>
+public enum KafkaGroupType
+{
+    /// <summary>The group is not known to Kafka, was not described, or is of a type this version does not name.</summary>
+    Unknown = 0,
+
+    /// <summary>The classic protocol: the group leader assigns the partitions, and a member has no target assignment.</summary>
+    Classic = 1,
+
+    /// <summary>Kafka 4's consumer protocol (KIP-848): the broker assigns the partitions, and a member has a target assignment.</summary>
+    Consumer = 2,
 }
 
 /// <summary>A consumer group's position on one partition.</summary>
@@ -366,6 +399,12 @@ public enum KafkaMemberState
 
     /// <summary>The group has no member with this client id: the coordinator removed it, or it never joined.</summary>
     NotAMember = 4,
+
+    /// <summary>
+    /// A member of a consumer-protocol group (KIP-848) that has no partition yet but has one it is to take over (its target assignment is not empty): it has not started to read, which is not standing by. It has something to read
+    /// as soon as the partition's current owner has let it go.
+    /// </summary>
+    Assigning = 5,
 }
 
 /// <summary>Where a member stands in its consumer group.</summary>
@@ -380,7 +419,7 @@ public sealed record KafkaMemberPlace
     /// <summary>The same in words, for a health check's data; empty for <see cref="KafkaMemberState.Standby" /> and <see cref="KafkaMemberState.CaughtUp" />.</summary>
     public string Detail { get; init; } = string.Empty;
 
-    /// <summary>Whether the member is working: it stands by, or has read everything it owns.</summary>
+    /// <summary>Whether the member has nothing to read: it stands by, or has read everything it owns. A member that is <see cref="KafkaMemberState.Assigning" /> does not.</summary>
     public bool HasNothingToRead => State is KafkaMemberState.Standby or KafkaMemberState.CaughtUp;
 
     internal static KafkaMemberPlace Unknown(string detail) => new() { State = KafkaMemberState.Unknown, Detail = detail };

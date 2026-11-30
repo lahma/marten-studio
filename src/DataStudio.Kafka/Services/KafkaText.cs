@@ -98,6 +98,25 @@ internal static class KafkaText
     public static string GroupsWithoutOffsets(IEnumerable<string> groups) =>
         "Groups with no committed offset on this topic: " + string.Join(", ", groups);
 
+    /// <summary>The topic page's name for the protocol a consumer group is on (310-E); a group whose type is not known has none.</summary>
+    /// <param name="type">The group's protocol.</param>
+    public static string GroupType(DataStudio.Kafka.Core.Wire.WireGroupType type) => type switch
+    {
+        DataStudio.Kafka.Core.Wire.WireGroupType.Classic => "Classic",
+        DataStudio.Kafka.Core.Wire.WireGroupType.Consumer => "Consumer protocol",
+        _ => "—",
+    };
+
+    /// <summary>The topic page's cell for a member's target assignment that is empty while it holds partitions: the broker is taking them away.</summary>
+    public const string TargetNone = "none";
+
+    /// <summary>The topic page's cell for a member that holds or is to hold no partition.</summary>
+    public const string NoPartitions = "none";
+
+    /// <summary>The summary of a consumer group's member list on the topic page.</summary>
+    /// <param name="group">The group id.</param>
+    public static string GroupMembers(string group) => "Members of " + group;
+
     /// <summary>The lead paragraph of the cluster settings page.</summary>
     public const string SettingsLead =
         "The settings this application handed Data Studio for this cluster, one by one. A secret shows only whether it is set; a path is shown and the "

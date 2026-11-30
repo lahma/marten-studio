@@ -312,6 +312,92 @@ internal sealed class LiveContractCluster : IContractCluster
         }
     }
 
+    public Task<IContractMember> JoinGroupMemberAsync(string group, string clientId, string topic, ContractGroupProtocol protocol, bool awaitAssignment)
+    {
+        ConsumerConfig config = new(fixture.Client("admin"))
+        {
+            GroupId = group,
+            ClientId = clientId,
+            EnableAutoCommit = false,
+            AutoOffsetReset = AutoOffsetReset.Earliest,
+            AllowAutoCreateTopics = false,
+            GroupProtocol = protocol == ContractGroupProtocol.Consumer ? GroupProtocol.Consumer : GroupProtocol.Classic,
+        };
+
+        LiveMember member = new(new ConsumerBuilder<byte[], byte[]>(config).Build(), topic);
+
+        try
+        {
+            if (awaitAssignment && !SpinWait.SpinUntil(() => member.Assigned > 0, TimeSpan.FromSeconds(60)))
+            {
+                throw new TimeoutException($"Group {group} did not assign a partition of {topic} to {clientId}.");
+            }
+
+            return Task.FromResult<IContractMember>(member);
+        }
+        catch
+        {
+            member.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            throw;
+        }
+    }
+
+    /// <summary>A consumer that keeps polling on a thread of its own until it is told to stop or is disposed: a member the group can rebalance around.</summary>
+    private sealed class LiveMember : IContractMember
+    {
+        private readonly IConsumer<byte[], byte[]> consumer;
+        private readonly CancellationTokenSource stop = new();
+        private readonly Task loop;
+        private volatile bool stalled;
+
+        public LiveMember(IConsumer<byte[], byte[]> consumer, string topic)
+        {
+            this.consumer = consumer;
+            consumer.Subscribe(topic);
+            loop = Task.Run(() =>
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    if (stalled)
+                    {
+                        // Not polling is the point: the thread waits on the condition of its own disposal, a hundred milliseconds at a time.
+                        stop.Token.WaitHandle.WaitOne(100);
+                        continue;
+                    }
+
+                    try
+                    {
+                        consumer.Consume(TimeSpan.FromMilliseconds(100));
+                    }
+                    catch (ConsumeException)
+                    {
+                        // A refused group or a topic that is not there yet shows in the describe the test makes.
+                    }
+                }
+            });
+        }
+
+        public int Assigned => consumer.Assignment.Count;
+
+        public void StopPolling() => stalled = true;
+
+        public async ValueTask DisposeAsync()
+        {
+            await stop.CancelAsync();
+            await loop;
+
+            try
+            {
+                consumer.Close();
+            }
+            finally
+            {
+                consumer.Dispose();
+                stop.Dispose();
+            }
+        }
+    }
+
     private static bool IsCoordinatorNotReady(ErrorCode code) =>
         code is ErrorCode.NotCoordinatorForGroup or ErrorCode.GroupLoadInProgress or ErrorCode.GroupCoordinatorNotAvailable;
 

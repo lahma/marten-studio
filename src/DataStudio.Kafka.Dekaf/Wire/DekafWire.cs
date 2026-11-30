@@ -271,23 +271,38 @@ internal sealed class DekafWire(
                     return WireResult<WireGroupDescription>.Fail(new WireError.NotFound(KafkaResourceType.Group, groupId));
                 }
 
+                WireGroupType groupType = GroupTypeOf(description);
+
                 return WireResult<WireGroupDescription>.Ok(new WireGroupDescription(
                     description.GroupId,
                     description.State,
                     description.Members.Count,
                     string.IsNullOrEmpty(description.AssignorName) ? description.ProtocolData : description.AssignorName)
                 {
+                    GroupType = groupType,
                     Members =
                     [
-                        .. description.Members.Select(static member => new WireGroupMember(
+                        .. description.Members.Select(member => new WireGroupMember(
                             member.MemberId ?? string.Empty,
                             member.ClientId ?? string.Empty,
                             member.ClientHost ?? string.Empty,
-                            [.. (member.Assignment ?? []).Select(static x => new WirePartition(x.Topic, x.Partition))])),
+                            [.. (member.Assignment ?? []).Select(static x => new WirePartition(x.Topic, x.Partition))],
+
+                            // Dekaf leaves a consumer-protocol member's empty target as null; the wire says an empty list for such a member and null only for a classic one, as librdkafka does (310-E).
+                            groupType == WireGroupType.Consumer ? [.. (member.TargetAssignment ?? []).Select(static x => new WirePartition(x.Topic, x.Partition))] : null)),
                     ],
                 });
             },
             cancellationToken);
+
+    /// <summary>
+    /// The group's protocol. Dekaf 1.25.0 has no <c>GroupType</c> on a description, so it is read from what each of Dekaf's two describe calls fills (measured on Kafka 4.4.0): <c>ConsumerGroupDescribe</c> (a consumer-protocol
+    /// group, including a classic group a consumer-protocol member has joined) sets <c>GroupEpoch</c>, and the classic <c>DescribeGroups</c> never does. A <c>Dead</c> group is <see cref="WireGroupType.Unknown" />.
+    /// </summary>
+    internal static WireGroupType GroupTypeOf(GroupDescription description) =>
+        string.Equals(description.State, "Dead", StringComparison.OrdinalIgnoreCase)
+            ? WireGroupType.Unknown
+            : description.GroupEpoch is not null ? WireGroupType.Consumer : WireGroupType.Classic;
 
     /// <inheritdoc />
     public IWireScanReader OpenReader(WireReaderOptions readerOptions) =>

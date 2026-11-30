@@ -104,6 +104,7 @@ public class PublicApiTest
             "DataStudio.Kafka.KafkaGroupMember",
             "DataStudio.Kafka.KafkaGroupPartition",
             "DataStudio.Kafka.KafkaGroupStatus",
+            "DataStudio.Kafka.KafkaGroupType",
             "DataStudio.Kafka.KafkaHeader",
             "DataStudio.Kafka.KafkaIndexAnswer",
             "DataStudio.Kafka.KafkaIndexField",

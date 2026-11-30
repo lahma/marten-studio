@@ -403,6 +403,49 @@ public class KafkaDiagnosticsTests
     }
 
     [Fact]
+    public async Task A_member_of_a_consumer_protocol_group_with_a_target_and_no_partition_is_assigning_and_one_with_neither_stands_by()
+    {
+        // 310-E: the broker has chosen a partition for the member and its owner has not let go of it yet: not standing by, and not nothing to read. The classic member, with no target at all, stands by.
+        await using Rig rig = new();
+        rig.Fake.CreateTopic("orders", 2);
+        rig.Fake.SetGroupMembers(
+            "billing",
+            "Stable",
+            WireGroupType.Consumer,
+            new WireGroupMember("a-member", "billing-a", "/10.0.0.1", [new WirePartition("orders", 0), new WirePartition("orders", 1)], [new WirePartition("orders", 0)]),
+            new WireGroupMember("b-member", "billing-b", "/10.0.0.2", [], [new WirePartition("orders", 1)]),
+            new WireGroupMember("c-member", "billing-c", "/10.0.0.3", [], []));
+
+        KafkaGroupStatus status = await rig.Diagnostics.GetGroupAsync(Cluster, "billing", ["orders"], Token);
+
+        status.GroupType.Should().Be(KafkaGroupType.Consumer);
+        status.Members.Single(static x => x.ClientId == "billing-b").TargetAssignment.Should().Equal(new KafkaTopicPartition { Topic = "orders", Partition = 1 });
+        status.Members.Single(static x => x.ClientId == "billing-c").TargetAssignment.Should().BeEmpty();
+        KafkaMemberPlace assigning = status.PlaceOf("billing-b");
+        assigning.State.Should().Be(KafkaMemberState.Assigning);
+        assigning.HasNothingToRead.Should().BeFalse();
+        assigning.Detail.Should().Be("taking over 1 partition(s) in consumer group billing");
+        status.PlaceOf("billing-c").State.Should().Be(KafkaMemberState.Standby);
+    }
+
+    [Fact]
+    public async Task A_classic_group_has_no_target_assignment_and_a_group_kafka_does_not_know_has_no_type()
+    {
+        await using Rig rig = new();
+        rig.Fake.CreateTopic("orders", 1);
+        rig.Fake.SetGroupMembers("billing", "Stable", Member("billing-a", new WirePartition("orders", 0)), Member("billing-b"));
+
+        KafkaGroupStatus classic = await rig.Diagnostics.GetGroupAsync(Cluster, "billing", ["orders"], Token);
+        KafkaGroupStatus unknown = await rig.Diagnostics.GetGroupAsync(Cluster, "nobody", ["orders"], Token);
+
+        classic.GroupType.Should().Be(KafkaGroupType.Classic);
+        classic.Members.Should().OnlyContain(static x => x.TargetAssignment == null);
+        classic.PlaceOf("billing-b").State.Should().Be(KafkaMemberState.Standby, "a classic member with no partition stands by");
+        unknown.State.Should().Be("Dead");
+        unknown.GroupType.Should().Be(KafkaGroupType.Unknown);
+    }
+
+    [Fact]
     public async Task A_member_of_a_group_that_could_not_be_read_is_unknown()
     {
         await using Rig rig = new();

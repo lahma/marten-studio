@@ -100,6 +100,9 @@ No consumer groups are declared for this cluster.
 [NoGroupReadsTopic]
 No consumer group of this application reads this topic.
 
+[NoPartitions]
+none
+
 [NoProfileWarning]
 This cluster has no profile; its limits are the engine's defaults. Set KafkaClusterBuilder.Profile(...) for this cluster to cap them.
 
@@ -201,6 +204,9 @@ The live tail failed. The application's log has the reason.
 
 [TailGrantChanged]
 Your access changed since this tail started. Start a new tail.
+
+[TargetNone]
+none
 
 [TimestampNotAvailable]
 timestamp not available
@@ -375,6 +381,18 @@ export of sample
 
 [ExportTarget(Record, ["alpha", "beta"], 11/02/2026 06:00:00 +00:00, 11/02/2026 06:00:00 +00:00, "sample")]
 export of sample
+
+[GroupMembers("sample")]
+Members of sample
+
+[GroupType(Unknown)]
+—
+
+[GroupType(Classic)]
+Classic
+
+[GroupType(Consumer)]
+Consumer protocol
 
 [GroupsWithoutOffsets(["alpha", "beta"])]
 Groups with no committed offset on this topic: alpha, beta

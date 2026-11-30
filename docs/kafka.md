@@ -406,7 +406,9 @@ servers, the client id, TLS, and a SASL mechanism with its user name and passwor
 certificates, mutual TLS, GSSAPI, OAuth bearer, AWS MSK IAM) live in its builder callbacks, which the module never runs. A cluster that authenticates with GSSAPI, OAuth or MSK
 IAM is not listed, with a note; one that needs a certificate or mutual TLS is listed and the broker refuses it, so declare that cluster yourself with
 `AddCluster(...)`. Wolverine 7's listeners use Dekaf, whose group consumers speak only
-KIP-848, so they need Kafka 4.0 or later, and their groups are the `consumer` protocol; the module reads those groups, members and lag as it does any other. Wolverine 7's
+KIP-848, so they need Kafka 4.0 or later, and their groups are the `consumer` protocol; the module reads those groups, members and lag as it does any other, and the topic page names
+each group's protocol and lists its members, with the target the broker has for a member shown where it differs from what the member holds. During a rolling upgrade from Wolverine 6 one group holds classic
+and consumer members at once: Kafka 4.4's default migration policy turns it into a consumer-protocol group, which lists its classic members too, with their client ids and assignments. Wolverine 7's
 producers partition with Dekaf's murmur2, which is Kafka's own hash, so a search by key reads one partition after the module has sampled the window and verified that.
 
 Wolverine 7 (as 6.61 did) keeps its broker-per-tenant registrations internal. The Kafka module reads them through a guarded probe that lists
@@ -455,13 +457,15 @@ map the endpoint with a response writer that leaves descriptions out, or return 
   topic you name.
 - `GetTopicAsync(cluster, topic)`: each partition's first and end offset, and `retention.ms`, `retention.bytes` and
   `cleanup.policy`.
-- `GetGroupAsync(cluster, groupId, topics)`: the group's state, its members with their client ids, hosts and partitions, and the
-  committed offset, end offset, lag and owning member of each partition a member is assigned or the group has committed to on the
+- `GetGroupAsync(cluster, groupId, topics)`: the group's state and protocol (`GroupType`: `Classic`, `Consumer` for Kafka 4's own, or `Unknown` for a
+  group Kafka does not know), its members with their client ids, hosts and partitions (and, in a consumer-protocol group, the `TargetAssignment` the broker
+  has for each), and the committed offset, end offset, lag and owning member of each partition a member is assigned or the group has committed to on the
   topics you name. Data Studio never lists every committed offset of a cluster, so name the topics the group reads: a group with
   no member shows its position only on those.
-- `PlaceOf(clientId)` on a group says where one member stands: `Standby` (it has no partition, because the topics have fewer
-  partitions than the group has members), `CaughtUp`, `Behind`, `NotAMember` (the coordinator removed it, or it never joined) or
-  `Unknown` (the group, or the offsets of a partition the member owns, could not be read). It tells a quiet consumer from a stuck
+- `PlaceOf(clientId)` on a group says where one member stands: `Standby` (it has no partition, and the broker has none in mind for it, because the topics
+  have fewer partitions than the group has members), `Assigning` (a member of a consumer-protocol group that has no partition yet but has one it is to take
+  over: it waits for the partition's owner to let it go, which is not standing by, so `HasNothingToRead` is false), `CaughtUp`, `Behind`, `NotAMember` (the
+  coordinator removed it, or it never joined) or `Unknown` (the group, or the offsets of a partition the member owns, could not be read). It tells a quiet consumer from a stuck
   one. A partition with no committed offset, or one whose committed offset retention has passed, is counted from its first offset
   (`KafkaGroupPartition.FirstOffset`), so records that have expired are not waiting.
 
