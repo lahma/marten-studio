@@ -51,4 +51,25 @@ internal static class ShapeCheckLimits
 
     /// <summary>How old a result has to be before "Check again" runs the check again.</summary>
     public static readonly TimeSpan RecheckAfter = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Starts a check's wall budget on <paramref name="budget" />: at once when the budget is zero or less (a budget of zero is spent before the check starts),
+    /// else after it. <see cref="CancellationTokenSource.CancelAfter(TimeSpan)" /> with zero only schedules a timer, so a check fast enough to finish first
+    /// would not see its budget run out.
+    /// </summary>
+    /// <param name="budget">The check's budget source.</param>
+    /// <param name="length">The budget.</param>
+    internal static void Start(CancellationTokenSource budget, TimeSpan length)
+    {
+        ArgumentNullException.ThrowIfNull(budget);
+
+        if (length <= TimeSpan.Zero)
+        {
+            budget.Cancel();
+        }
+        else
+        {
+            budget.CancelAfter(length);
+        }
+    }
 }
