@@ -1,3 +1,5 @@
+using System.Security.Cryptography.X509Certificates;
+
 using Dekaf.Admin;
 using Dekaf.Metadata;
 
@@ -21,7 +23,8 @@ internal sealed class DekafWire(
     DekafAdminPool pool,
     KafkaEngineSnapshot options,
     DekafClientLoggers clientLoggers,
-    KafkaEngineLoggers loggers) : IKafkaWire
+    KafkaEngineLoggers loggers,
+    X509Certificate2Collection? trustedRoots = null) : IKafkaWire
 {
     /// <inheritdoc />
     public string ClusterKey => cluster.Key;
@@ -306,7 +309,7 @@ internal sealed class DekafWire(
 
     /// <inheritdoc />
     public IWireScanReader OpenReader(WireReaderOptions readerOptions) =>
-        new DekafScanReader(DekafClientSettings.Consumer(cluster, readerOptions, options.RequestTimeout), cluster.Key, clientLoggers);
+        new DekafScanReader(DekafClientSettings.Consumer(cluster, readerOptions, options.RequestTimeout, trustedRoots), cluster.Key, clientLoggers);
 
     /// <summary>Why a partition cannot be asked for its offsets, from the metadata read for this call: not listed, no such partition, or no leader. <see langword="null" /> when it can be asked.</summary>
     private static WireError? AbsentPartition(DekafMetadataView view, WirePartition partition)

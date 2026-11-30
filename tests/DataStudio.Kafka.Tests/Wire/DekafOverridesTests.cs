@@ -164,6 +164,61 @@ public class DekafOverridesTests
     }
 
     [Fact]
+    public void Every_client_closes_an_idle_connection_after_three_minutes_and_reconnects_from_500_ms_to_10_s()
+    {
+        // 310-E (#109 7): below the four minutes some managed services cut an idle connection at, and a backoff that is patient and never longer than a call's deadline. The admin client and the fresh-metadata pool
+        // are built from one set of options, so one assertion on them holds for both; the scan consumer's builder is given the same three, which the IL test below pins as the only calls it makes.
+        DekafAdminSettings admin = DekafClientSettings.Admin(Definition(Host()), TimeSpan.FromSeconds(10));
+        global::Dekaf.Admin.AdminClientOptions adminOptions = admin.ToOptions();
+        global::Dekaf.Networking.ConnectionOptions pool = DekafFreshMetadata.ConnectionOptionsOf(adminOptions);
+        DekafConsumerSettings consumer = Consumer(timeout: TimeSpan.FromSeconds(10));
+
+        adminOptions.ConnectionsMaxIdleMs.Should().Be(180_000);
+        adminOptions.ReconnectBackoffMs.Should().Be(500);
+        adminOptions.ReconnectBackoffMaxMs.Should().Be(10_000);
+        pool.ConnectionsMaxIdleMs.Should().Be(180_000, "the fresh-metadata pool is one of the driver's connections too");
+        pool.ReconnectBackoff.Should().Be(TimeSpan.FromMilliseconds(500));
+        pool.ReconnectBackoffMax.Should().Be(TimeSpan.FromSeconds(10));
+        DekafConsumerSettings.ConnectionsMaxIdle.Should().Be(TimeSpan.FromMinutes(3));
+        consumer.ReconnectBackoff.Should().Be(TimeSpan.FromMilliseconds(500));
+        consumer.ReconnectBackoffMax.Should().Be(TimeSpan.FromSeconds(10));
+        DekafConnectionSettings.IdleClose.Should().BeLessThan(TimeSpan.FromMinutes(4));
+    }
+
+    [Theory]
+    [InlineData(10_000, 500, 10_000)]
+    [InlineData(30_000, 500, 10_000)]
+    [InlineData(4_000, 500, 4_000)]
+    [InlineData(300, 300, 300)]
+    public void The_reconnect_backoff_is_never_longer_than_a_calls_deadline(int requestTimeoutMs, int expectedStartMs, int expectedMaxMs)
+    {
+        TimeSpan deadline = TimeSpan.FromMilliseconds(requestTimeoutMs);
+        DekafAdminSettings admin = DekafClientSettings.Admin(Definition(Host()), deadline);
+
+        admin.ReconnectBackoff.Should().Be(TimeSpan.FromMilliseconds(expectedStartMs));
+        admin.ReconnectBackoffMax.Should().Be(TimeSpan.FromMilliseconds(expectedMaxMs));
+        admin.ReconnectBackoffMax.Should().BeLessThanOrEqualTo(deadline);
+        admin.ReconnectBackoff.Should().BeLessThanOrEqualTo(admin.ReconnectBackoffMax, "Dekaf refuses a maximum below the first backoff");
+        admin.ToOptions().ReconnectBackoffMaxMs.Should().Be(expectedMaxMs);
+        Consumer(timeout: deadline).ReconnectBackoffMax.Should().Be(TimeSpan.FromMilliseconds(expectedMaxMs));
+    }
+
+    [Fact]
+    public void The_consumer_builder_made_from_the_settings_carries_the_connection_settings()
+    {
+        // The builder's own state, read back by reflection at the floor Dekaf (v1.25.0: _connectionsMaxIdleMs, _reconnectBackoffMs, _reconnectBackoffMaxMs): the three calls are made with the settings' values.
+        global::Dekaf.ConsumerBuilder<byte[], byte[]> builder = Consumer(timeout: TimeSpan.FromSeconds(10)).CreateBuilder(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+
+        static int Field(object target, string name) =>
+            (int) (target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(target)
+                ?? throw new InvalidOperationException($"Dekaf's ConsumerBuilder has no field {name}: the floor moved, so read its source again."));
+
+        Field(builder, "_connectionsMaxIdleMs").Should().Be(180_000);
+        Field(builder, "_reconnectBackoffMs").Should().Be(500);
+        Field(builder, "_reconnectBackoffMaxMs").Should().Be(10_000);
+    }
+
+    [Fact]
     public void The_builder_is_given_exactly_these_settings_and_no_others_so_no_group_no_interceptor_and_no_offset_commit_is_among_them()
     {
         // The builder cannot be read back, so the compiled method that applies the settings is read: the full set of ConsumerBuilder members it calls is compared with the expected set, not a
@@ -181,6 +236,7 @@ public class DekafOverridesTests
                 "WithBootstrapResolveTimeout",
                 "WithBootstrapServers",
                 "WithClientId",
+                "WithConnectionsMaxIdle",
                 "WithDefaultApiTimeout",
                 "WithFetchMaxBytes",
                 "WithIsolationLevel",
@@ -188,6 +244,8 @@ public class DekafOverridesTests
                 "WithMaxPartitionFetchBytes",
                 "WithPartitionEof",
                 "WithQueuedMaxMessagesKbytes",
+                "WithReconnectBackoff",
+                "WithReconnectBackoffMax",
                 "WithSaslPlain",
                 "WithSaslScramSha256",
                 "WithSaslScramSha512");
