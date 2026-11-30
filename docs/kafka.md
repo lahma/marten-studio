@@ -46,9 +46,9 @@ module, no diagnostics engine and no Npgsql, and its output folder holds none of
 `/studio/kafka` (the mount, `/studio` unless the host chose another, and the module's segment): the topics, a topic,
 Search, a record, Related records, the Live tail and Settings.
 
-The Kafka module reads Kafka through a driver package, and 3.0 has one: **`DataStudio.Kafka.Confluent`**, over Confluent.Kafka. Add it beside `DataStudio.Kafka` (`dotnet add package
-DataStudio.Kafka.Confluent --prerelease` <!-- preview: remove at 3.0.0 -->); `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()` are its calls, extension methods in namespace `DataStudio.Kafka` (a file that calls them needs `using DataStudio.Kafka;`), and a host chooses one driver. A host that reads its
-clusters another way (`UseWolverineKafka()`) calls `kafka.UseConfluent()` once; `kafka.UseConfluent(o => o.GroupIdPrefix = "my-studio-")` is also where the scan consumers' group id prefix is set. With a cluster and
+The Kafka module reads Kafka through a driver package, and 3.0 has two: **`DataStudio.Kafka.Confluent`**, over Confluent.Kafka, and **`DataStudio.Kafka.Dekaf`**, over Dekaf (below). A host chooses **one driver per application**, with `UseConfluent()` or `UseDekaf()`, and a second, different one is refused. Add the Confluent driver beside `DataStudio.Kafka` (`dotnet add package
+DataStudio.Kafka.Confluent --prerelease` <!-- preview: remove at 3.0.0 -->); `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()` are its calls, extension methods in namespace `DataStudio.Kafka` (a file that calls them needs `using DataStudio.Kafka;`). A host that reads its
+clusters another way (`UseWolverineKafka()`) calls `kafka.UseConfluent()` or `kafka.UseDekaf()` once (a Wolverine 7 host can take either: the Dekaf driver reads with the client Wolverine 7 already runs); `kafka.UseConfluent(o => o.GroupIdPrefix = "my-studio-")` is also where the scan consumers' group id prefix is set. With a cluster and
 no driver the host fails to start (the Kafka module's startup guard makes this check, and connects nothing), saying "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf)."
 
 `AddCluster` copies your `ClientConfig` (a `ConsumerConfig` or an `AdminClientConfig` will do) when the options are

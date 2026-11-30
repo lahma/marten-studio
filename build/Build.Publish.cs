@@ -158,7 +158,7 @@ partial class Build
             }
 
             // Before the exact sets below, so that the sentence a maintainer reads when the Kafka module grows a database dependency is the one that says what
-            // is wrong, and not "must depend on exactly [...]": the shell and the four Kafka packages depend on no database module, no Npgsql and no part of
+            // is wrong, and not "must depend on exactly [...]": the shell and the five Kafka packages depend on no database module, no Npgsql and no part of
             // the Marten family, so a Kafka-only host restores none of them (KafkaOnlyHostTests holds the same line on the built output). The exact sets
             // would refuse the same dependency a second time if this check were ever loosened.
             foreach (var package in new[]

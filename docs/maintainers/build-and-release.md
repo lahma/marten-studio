@@ -4,7 +4,7 @@ This is the full text of D3, D21, the *Package budget changes* and *Held deliber
 
 ## D3
 
-**D3 — Few dependencies a package, a floor on each, and an upper bound only at a next major known to break the build (Marten 11, WolverineFx.Kafka 8, Confluent.Kafka 3 and later):** one build of the Marten module or the Wolverine adapter cannot run on both majors, and Confluent.Kafka 4 is another client. Seven packages, one version:
+**D3 — Few dependencies a package, a floor on each, and an upper bound only at a next major known to break the build (Marten 11, WolverineFx.Kafka 8, Confluent.Kafka 3 and later):** one build of the Marten module or the Wolverine adapter cannot run on both majors, and Confluent.Kafka 4 is another client. Nine packages, one version:
 
 | Package | Takes |
 |---|---|
@@ -25,7 +25,7 @@ runtime assembly (D22); and the two engines, which a worker host takes alone, ne
 module has no direct `Npgsql`, which arrives through `Weasel.Postgresql` and must not drift from it; the engine, with no Marten to bring it,
 references `Npgsql` directly, and the Postgres module takes it through that reference (*Build*; *Package budget changes* 2026-11-01).
 The Kafka module references no Postgres module, no engine of Postgres and no Npgsql, so a host with only Kafka gets none of them: the
-nuspecs of the shell and of the three Kafka packages are asserted to name no database package (*Build*). The floors follow the latest releases (*Package budget changes*,
+nuspecs of the shell and of the five Kafka packages are asserted to name no database package (*Build*). The floors follow the latest releases (*Package budget changes*,
 2026-11-03: the user's policy of 2026-11-02 is that consumers keep up with Marten and Npgsql), tested and packed as *Build* says. The
 Marten module compiles without the JasperFx source generator Marten bundles, so its public API is the same whichever Marten built it.
 
