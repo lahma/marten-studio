@@ -304,19 +304,19 @@ day. Dekaf 1.30.0 (2026-11-29) fixes both:
       the budget and `docs/kafka.md`.
 - [x] The review's follow-ups (REVIEW-310-D2, N1 to N10; packet 310-D3): an outage after the first read is `Unavailable`, concurrent
       fresh reads share one request, the read-only allow-list covers constructors and setters, replaced clients go by age.
-- [ ] Ship it (#109 1, 2; packet 310-F): Dekaf 1.30.0 (decision 7), `WithMetricsPush(false)` on every client the driver builds, real
+- [x] Ship it (#109 1, 2; packet 310-F): Dekaf 1.30.0 (decision 7), `WithMetricsPush(false)` on every client the driver builds, real
       `LogAppendTime` timestamps, `IsPackable`, nine packages, and a guard that refuses a loaded Dekaf below the floor or of another major
       with a sentence (310-E). "No Kafka driver is configured" names both drivers. `KafkaDekafOptions` has no `GroupIdPrefix`: the driver names no
       group, so a host grants it none.
-- [ ] Groups under both protocols (#109 5): D50's read model gains a group's type (classic or consumer) and a member's target
+- [x] Groups under both protocols (#109 5): D50's read model gains a group's type (classic or consumer) and a member's target
       assignment (extend-only), both drivers fill them, and the group page shows them, so a member standing by without a partition is
       told from one that is not a member. Live tests on Kafka 4.4: a KIP-848 group, and one group with classic and consumer members.
-- [ ] Recovery and connections (#109 6, 7): `BrokerRestartGroupReadLiveTests` through the Dekaf driver. Per cluster, one admin pool and
+- [x] Recovery and connections (#109 6, 7): `BrokerRestartGroupReadLiveTests` through the Dekaf driver. Per cluster, one admin pool and
       one fresh-metadata pool, idle connections closed by the client before a managed service closes them, a patient reconnect
       backoff, everything disposed when idle and with the host.
-- [ ] TLS (#109 10): the live suite over SASL/PLAIN on a TLS listener, the test CA trusted through an internal test seam only, and over
+- [x] TLS (#109 10): the live suite over SASL/PLAIN on a TLS listener, the test CA trusted through an internal test seam only, and over
       plaintext as today.
-- [ ] Logging (#109 8): the studio's own Dekaf clients log as event 9682 at Debug under the engine's client category, never at Error;
+- [x] Logging (#109 8): the studio's own Dekaf clients log as event 9682 at Debug under the engine's client category, never at Error;
       the host's Wolverine clients log under `Dekaf.*` as the host configures.
 - [ ] Wolverine's builder callbacks run on the Dekaf driver's builders, its overrides last, behind the read-only check (#109 3,
       decision 8), on a Wolverine release with JasperFx/wolverine#5999, which makes them composable and readable on `KafkaTransport`.
