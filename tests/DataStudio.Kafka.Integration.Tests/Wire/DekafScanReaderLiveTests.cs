@@ -198,10 +198,11 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
                 case WireReadOutcome.Record record:
                     delivered[record.Value.Partition]++;
 
-                    // A consumer that is slower than the fetch: a short pause every few records.
+                    // A consumer that is slower than the fetch: a pause every few records. 16 ms, not 1: Windows rounds a 1 ms sleep up to its timer tick (about
+                    // 15.6 ms) and Linux does not, and on Linux a consumer that pauses 1 ms keeps up with the fetch, so Dekaf never raised an end early there.
                     if (++reads % 25 == 0)
                     {
-                        Thread.Sleep(1);
+                        Thread.Sleep(16);
                     }
 
                     break;
