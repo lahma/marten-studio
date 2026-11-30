@@ -6,10 +6,11 @@ The second preview of 3.0, still on Marten 10.0.0-rc.3 and WolverineFx.Kafka 7.0
   in `DataStudio.Kafka.Core`, takes a copy of the connection (bootstrap servers, client id, TLS, and PLAIN, SCRAM-SHA-256 or
   SCRAM-SHA-512 credentials through `KafkaSaslMechanism`) and chooses no driver: the one chosen with `UseConfluent()` reads it. A
   `KafkaConnection`'s `ToString()` never shows its password.
-- A record with no timestamp (a message format older than Kafka 0.10) shows "timestamp not available" where its time would be, on
-  the record page, in a record's detail and on the Related page, instead of a date in 1970. Search around starts from the nearest
-  record that has a timestamp, and the Related page builds no window around such a record: it searches the last 24 hours and says
-  why.
+- A record with no timestamp (a message format older than Kafka 0.10) shows "timestamp not available" wherever its time would be
+  (the record page, a record's detail, the Related page, the Search page's results and live tail, the duplicates panel and the record
+  comparison) instead of a date in 1970, and sorts after the records that have one. Search around starts from the nearest record that
+  has a timestamp, an external link whose template needs a time window is not offered for it, and the Related page builds no window
+  around it: it searches the last 24 hours and says why.
 
 # 3.0.0-preview.1
 
