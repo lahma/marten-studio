@@ -70,12 +70,12 @@ Apache Software Foundation.
 | Uses Npgsql with no Marten | `dotnet add package DataStudio.Postgres --prerelease` <!-- preview: remove at 3.0.0 --> |
 | Uses only Kafka | `dotnet add package DataStudio.Kafka --prerelease`, then `dotnet add package DataStudio.Kafka.Confluent --prerelease` <!-- preview: remove at 3.0.0 --> |
 | Uses Marten and Kafka | `dotnet add package DataStudio.Marten --prerelease`, then `DataStudio.Kafka` and `DataStudio.Kafka.Confluent`, each with `--prerelease` <!-- preview: remove at 3.0.0 --> |
-| Is a Wolverine application with Kafka | also `dotnet add package DataStudio.Kafka.Wolverine --prerelease` <!-- preview: remove at 3.0.0 -->, and call `kafka.UseConfluent()` |
+| Is a Wolverine application with Kafka | also `dotnet add package DataStudio.Kafka.Wolverine --prerelease` <!-- preview: remove at 3.0.0 -->; take `DataStudio.Kafka.Dekaf` instead of `DataStudio.Kafka.Confluent` to read with the Dekaf client Wolverine 7 already runs, and call `kafka.UseDekaf()` (or `kafka.UseConfluent()`) |
 | Wants only the health findings in its own code, with no UI | `dotnet add package DataStudio.Postgres.Diagnostics --prerelease` <!-- preview: remove at 3.0.0 --> |
 
-Eight packages, released together at one version and pinned exactly to each other, so upgrade them together.
+Nine packages, released together at one version and pinned exactly to each other, so upgrade them together.
 `DataStudio.Marten` brings `Marten` (floor `10.0.0-rc.3`, below 11) and the Postgres module; `Npgsql` has floor `9.0.4` and
-`Confluent.Kafka` (in `DataStudio.Kafka.Confluent`) floor `2.14.0`. PostgreSQL 15 to 19 are tested. What each package is and brings is in
+`Confluent.Kafka` (in `DataStudio.Kafka.Confluent`) floor `2.14.0`, and `Dekaf` (in `DataStudio.Kafka.Dekaf`) floor `1.30.0`. PostgreSQL 15 to 19 are tested. What each package is and brings is in
 [docs/setup.md](https://github.com/lahma/marten-studio/blob/main/docs/setup.md#packages-and-modules).
 
 ## Quick start
