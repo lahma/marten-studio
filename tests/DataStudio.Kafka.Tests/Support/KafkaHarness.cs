@@ -35,8 +35,31 @@ public sealed class RecordingAuthorizationService : IAuthorizationService
     private TaskCompletionSource<bool>? kafkaGate;
     private Func<KafkaTopicResource, bool> kafkaHeld = static _ => false;
 
-    /// <summary>Every question asked, in order: the policy's name and the resource.</summary>
-    public List<(string Policy, object? Resource)> Calls { get; } = [];
+    private readonly List<(string Policy, object? Resource)> calls = [];
+
+    /// <summary>
+    /// Every question asked so far, in order: the policy's name and the resource. A copy taken under the recorder's lock, because a page that polls asks
+    /// from its timer's thread while the test reads, and enumerating the list itself then fails with "Collection was modified".
+    /// </summary>
+    public IReadOnlyList<(string Policy, object? Resource)> Calls
+    {
+        get
+        {
+            lock (calls)
+            {
+                return [.. calls];
+            }
+        }
+    }
+
+    /// <summary>Forgets the questions asked so far, under the same lock.</summary>
+    public void ClearCalls()
+    {
+        lock (calls)
+        {
+            calls.Clear();
+        }
+    }
 
     /// <summary>The questions about the Kafka module's resource.</summary>
     public IEnumerable<(string Policy, KafkaTopicResource Resource)> KafkaCalls =>
@@ -83,9 +106,9 @@ public sealed class RecordingAuthorizationService : IAuthorizationService
     /// <inheritdoc />
     public async Task<AuthorizationResult> AuthorizeAsync(ClaimsPrincipal user, object? resource, string policyName)
     {
-        lock (Calls)
+        lock (calls)
         {
-            Calls.Add((policyName, resource));
+            calls.Add((policyName, resource));
         }
 
         bool allowed = resource switch

@@ -159,7 +159,7 @@ public class KafkaCorrelationServiceTests
         KafkaCorrelationService related = rig.Correlation();
 
         KafkaRelatedPlanned planned = ((KafkaRelatedPlanResult.Planned) await related.PlanAsync(rig.RelatedInput(["orders"], Keys("c-1")), Ct)).Value;
-        rig.Studio.Authorization.Calls.Clear();
+        rig.Studio.Authorization.ClearCalls();
 
         (_, List<KafkaMatch> matches) = await RunAsync(related, planned);
         matches.Should().ContainSingle().Which.Offset.Should().Be(0);

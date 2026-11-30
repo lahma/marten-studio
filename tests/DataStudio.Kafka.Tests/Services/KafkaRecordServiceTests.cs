@@ -154,7 +154,7 @@ public class KafkaRecordServiceTests
         rig.Produce("orders", 0, 1, "k1", "{\"a\":1}");
         KafkaRecordService records = rig.Records();
         KafkaMatch match = ((KafkaRecordPageResult.Read) await records.ReadAsync(rig.Entry, "orders", 0, 0, Ct)).Value.Record!;
-        rig.Studio.Authorization.Calls.Clear();
+        rig.Studio.Authorization.ClearCalls();
 
         // The capability policy passes ReadPayloads and refuses SearchRecords: the prerequisite is judged where the view is recorded.
         rig.Studio.Authorization.AllowKafka(static r => r.Capability != "SearchRecords");
