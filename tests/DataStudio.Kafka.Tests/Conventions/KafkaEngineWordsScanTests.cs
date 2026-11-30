@@ -14,16 +14,17 @@ namespace DataStudio.Kafka.Tests.Conventions;
 /// <para>
 /// A string literal, plain or interpolated, is refused as an argument of: <c>throw new InvalidOperationException(</c>; <c>problems.Add(</c> (the startup problems every options validation
 /// and every driver's <c>Validate</c> collects); the constructor of a source's note (<c>KafkaSourceNote</c>) and of the registry's (<c>KafkaRegistryNote</c>); and the third argument
-/// (why) of a <c>KafkaSettingOverride</c>, written with its type or target-typed in a file that names it; and the <c>IncompleteNote:</c> argument of a source's contribution. An
-/// <c>ArgumentException</c>-family throw is a caller's misuse of an internal API and is not a sink. A log template is pinned by the event catalogue (D49: one template per event)
-/// and is not read here.
+/// (why) of a <c>KafkaSettingOverride</c>, written with its type or target-typed in a file that names it; and the <c>IncompleteNote:</c> argument of a source's contribution. The notes that are
+/// not sentence-shaped have a sink of their own, which a literal in it fails: a correlation note's <c>notes.Add(</c>; a member place's <c>Detail =</c> and <c>KafkaMemberPlace.Unknown(</c>; a scan
+/// estimate's basis (<c>new KafkaScanEstimate(</c>); the reason <c>NotPruned(</c> gives; a record read's <c>Without(</c> and an export's <c>Refused(</c>; and the expression body of a window note's
+/// <c>Text</c> and of a window's <c>Problem</c>. An <c>ArgumentException</c>-family throw is a caller's misuse of an internal API and is not a sink. A log template is pinned by the event catalogue
+/// (D49: one template per event) and is not read here.
 /// </para>
 /// <para>
 /// One rule needs no sink: a <b>sentence-shaped</b> string literal (it starts with an uppercase letter, contains a space and ends with a full stop; an interpolated literal is judged by
 /// its text without the holes) outside the assembly's words type fails, whatever it is passed to or kept in, a constant, a field, a local or a dictionary entry. It is allowed in the
 /// arguments of an <c>ArgumentException</c>-family constructor, in the reasoned lists below (<see cref="Invariants" />, <see cref="Pinned" />), and, file by file, in the engine files
-/// that still hold visitor text for task 4p2r (<see cref="Debt" />). The rule sees a sentence's shape and not a visitor's text: the correlation notes, the record-evaluation reasons and
-/// the member details are not sentence-shaped, and are task 4p2r's too.
+/// that still hold visitor text for task 4p2r (<see cref="Debt" />).
 /// </para>
 /// <para>
 /// The scan reads the source with comments and literals blanked to find where a sink is called, then reads the call's arguments from the original text, so a sink named in a
@@ -32,7 +33,10 @@ namespace DataStudio.Kafka.Tests.Conventions;
 /// </remarks>
 public class KafkaEngineWordsScanTests
 {
-    /// <summary>The four assemblies and the file that holds each one's words, relative to its folder.</summary>
+    /// <summary>
+    /// The four assemblies and the file that holds each one's words, relative to its folder. The engine's type is partial, one file for each area (<c>KafkaEngineText.Records.cs</c>
+    /// and the others, in the same folder), and all of them are its words.
+    /// </summary>
     private static readonly (string Folder, string Words)[] Assemblies =
     [
         ("src/DataStudio.Kafka.Core", "KafkaEngineText.cs"),
@@ -70,13 +74,7 @@ public class KafkaEngineWordsScanTests
     /// </summary>
     private static readonly (string File, string Reason)[] Debt =
     [
-        ("src/DataStudio.Kafka.Core/Export/KafkaExportWriter.cs", "task 4p2r"),
-        ("src/DataStudio.Kafka.Core/Index/KafkaIndexNarrowing.cs", "task 4p2r"),
-        ("src/DataStudio.Kafka.Core/Predicates/PredicateParser.cs", "task 4p2r"),
-        ("src/DataStudio.Kafka.Core/Scanning/KafkaRecordRead.cs", "task 4p2r"),
-        ("src/DataStudio.Kafka.Core/Scanning/KafkaScanner.cs", "task 4p2r"),
-        ("src/DataStudio.Kafka.Core/Scanning/PartitionerVerifier.cs", "task 4p2r"),
-        ("src/DataStudio.Kafka.Core/Windows/WindowModels.cs", "task 4p2r"),
+        ("src/DataStudio.Kafka.Core/Predicates/PredicateParser.cs", "task 4p2r, part B"),
     ];
 
     [Fact]
@@ -98,7 +96,7 @@ public class KafkaEngineWordsScanTests
             {
                 string relative = SourceScanner.Relative(file);
 
-                if (relative.EndsWith("/" + words, StringComparison.Ordinal) && relative.StartsWith(folder + "/", StringComparison.Ordinal))
+                if (IsWordsFile(relative, folder, words))
                 {
                     continue;
                 }
@@ -115,9 +113,9 @@ public class KafkaEngineWordsScanTests
         sinks.Should().BeGreaterThan(40, "the four assemblies call a good many sinks, all of them with a words member");
 
         // The rule that reads every literal sees the sentences of the words types themselves: a rule that found none there would be reading nothing.
-        int sentencesInWords = Assemblies.Sum(x => Scan(x.Folder + "/" + x.Words, File.ReadAllText(RepositoryRoot.Combine([.. x.Folder.Split('/'), .. x.Words.Split('/')]))).Found.Count(static y => y.Sink == SentenceRule));
+        int sentencesInWords = Assemblies.Sum(x => WordsFiles(x.Folder, x.Words).Sum(file => Scan(SourceScanner.Relative(file), File.ReadAllText(file)).Found.Count(static y => y.Sink == SentenceRule)));
 
-        sentencesInWords.Should().BeGreaterThan(10, "the words types spell the sentences of the four assemblies");
+        sentencesInWords.Should().BeGreaterThan(40, "the words types spell the sentences of the four assemblies");
 
         List<Finding> unexcused = [];
         HashSet<int> used = [];
@@ -291,6 +289,68 @@ public class KafkaEngineWordsScanTests
         elsewhere.Should().BeEmpty("a target-typed new of three literals is a setting override only in a file that names the type");
     }
 
+    [Fact]
+    public void The_scan_finds_a_planted_note_in_each_note_sink_and_ignores_a_words_member()
+    {
+        const string Planted = """
+            namespace X;
+            internal sealed class Planted
+            {
+                KafkaMemberPlace A(List<string> notes, string grammar, long offsets)
+                {
+                    notes.Add("`" + grammar + "` is never searched.");
+                    var estimate = new KafkaScanEstimate(0, null, null, 1, false, "a basis");
+                    var pruned = NotPruned(request, null, null, "the topic declares no partitioner");
+                    var file = Refused("a refusal");
+                    var read = KafkaRecordRead.Without(KafkaRecordReadStatus.NotFound, $"Offset {offsets} is gone.");
+                    var place = new KafkaMemberPlace { State = KafkaMemberState.Behind, Detail = $"{offsets} record(s) waiting" };
+                    return KafkaMemberPlace.Unknown("the end offset is not known");
+                }
+
+                public string? Problem => From >= To ? "the window ends before it starts" : null;
+
+                public sealed record Gap : WindowNote
+                {
+                    public override string Text => "Records before here are gone";
+                }
+            }
+            """;
+
+        const string Quiet = """
+            namespace X;
+            internal sealed class Quiet
+            {
+                KafkaMemberPlace A(List<string> notes, string grammar, long offsets)
+                {
+                    // notes.Add("In a comment.");
+                    notes.Add(KafkaEngineText.CorrelationNeverSearched(grammar));
+                    var estimate = new KafkaScanEstimate(0, null, null, 1, false, KafkaEngineText.EstimateTail);
+                    var pruned = NotPruned(request, null, null, KafkaEngineText.NotPrunedNoPartitioner);
+                    var file = Refused(KafkaEngineText.NoValueText);
+                    var read = KafkaRecordRead.Without(KafkaRecordReadStatus.NotFound, KafkaEngineText.RecordNotAnOffset(offsets));
+                    var place = new KafkaMemberPlace { State = KafkaMemberState.Behind, Detail = KafkaEngineText.MemberBehind(offsets, 1, grammar) };
+                    return KafkaMemberPlace.Unknown(KafkaEngineText.MemberEndOffsetUnknown(grammar, 0));
+                }
+
+                public string? Problem => From >= To ? KafkaEngineText.WindowEndsBeforeStart : null;
+
+                public sealed record Gap : WindowNote
+                {
+                    public override string Text => KafkaEngineText.WindowCompactedTopic;
+                }
+            }
+            """;
+
+        (int plantedSinks, IReadOnlyList<Finding> planted) = Scan("src/Planted.cs", Planted);
+        (int quietSinks, IReadOnlyList<Finding> quiet) = Scan("src/Quiet.cs", Quiet);
+
+        plantedSinks.Should().Be(9, "notes.Add, a scan estimate, NotPruned, Refused, Without, Detail, Unknown, Problem and Text are each a sink");
+        planted.Where(static x => x.Sink != SentenceRule).Select(static x => x.Sink).Should().BeEquivalentTo(
+            "notes.Add", "new KafkaScanEstimate", "NotPruned", "Refused", "Without", "Detail =", "KafkaMemberPlace.Unknown", "Text =>", "Text =>");
+        quietSinks.Should().Be(9);
+        quiet.Should().BeEmpty("a note spelled in the words type is a sink with no literal");
+    }
+
     /// <summary>One string literal found in the arguments of a sink.</summary>
     /// <param name="File">The file, relative to the repository root.</param>
     /// <param name="Line">The line of the sink.</param>
@@ -309,6 +369,33 @@ public class KafkaEngineWordsScanTests
 
     private static readonly Regex SettingOverride = new(@"\bnew\s*(?:KafkaSettingOverride)?\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
+    /// <summary>
+    /// The calls whose arguments are a sentence a visitor or a host reads (D49): startup problems and refusals, and the note kinds that are not sentence-shaped: a correlation note
+    /// (<c>notes.Add</c>), a member place's detail, a scan estimate's basis, the reason a topic is not pruned, a record read's text and an export's refusal.
+    /// </summary>
+    private static readonly (Regex Regex, string Name)[] CallSinks =
+    [
+        (Throw, "throw new InvalidOperationException"),
+        (ProblemsAdd, "problems.Add"),
+        (NoteConstructor, "new note"),
+        (new Regex(@"\bnotes\.Add\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "notes.Add"),
+        (new Regex(@"\bKafkaMemberPlace\.Unknown\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "KafkaMemberPlace.Unknown"),
+        (new Regex(@"\bnew\s+KafkaScanEstimate\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "new KafkaScanEstimate"),
+        (new Regex(@"\bNotPruned\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "NotPruned"),
+        (new Regex(@"\bRefused\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Refused"),
+        (new Regex(@"\bWithout\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Without"),
+    ];
+
+    /// <summary>
+    /// The values that are assigned and not passed: a member place's <c>Detail =</c>, and the expression body of a window note's <c>Text</c> and of a window's <c>Problem</c>, read to the
+    /// end of their statement.
+    /// </summary>
+    private static readonly (Regex Regex, string Name, bool ToEndOfStatement)[] ValueSinks =
+    [
+        (new Regex(@"\bDetail\s*=(?![=>])", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Detail =", false),
+        (new Regex(@"\b(?:override\s+string\s+Text|string\?\s+Problem)\s*=>", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)), "Text =>", true),
+    ];
+
     /// <summary>The sinks one source file calls, and the literals among their arguments.</summary>
     /// <param name="file">The file's name for a report.</param>
     /// <param name="source">The file's text.</param>
@@ -318,7 +405,7 @@ public class KafkaEngineWordsScanTests
         List<Finding> found = [];
         int sinks = 0;
 
-        foreach ((Regex regex, string name) in new[] { (Throw, "throw new InvalidOperationException"), (ProblemsAdd, "problems.Add"), (NoteConstructor, "new note") })
+        foreach ((Regex regex, string name) in CallSinks)
         {
             foreach (Match match in regex.Matches(code))
             {
@@ -331,6 +418,23 @@ public class KafkaEngineWordsScanTests
                 if (arguments.Contains('"', StringComparison.Ordinal))
                 {
                     found.Add(new Finding(file, LineOf(source, match.Index), name, arguments.Trim()));
+                }
+            }
+        }
+
+        // The notes a visitor or a host reads that are not sentence-shaped: each is a value assigned or returned, whose text is read to the end of its member.
+        foreach ((Regex regex, string name, bool toEndOfStatement) in ValueSinks)
+        {
+            foreach (Match match in regex.Matches(code))
+            {
+                int start = match.Index + match.Length;
+                string value = source[start..(toEndOfStatement ? EndOfStatement(code, start) : EndOfArgument(code, start))];
+
+                sinks++;
+
+                if (value.Contains('"', StringComparison.Ordinal))
+                {
+                    found.Add(new Finding(file, LineOf(source, match.Index), name, value.Trim()));
                 }
             }
         }
@@ -546,6 +650,30 @@ public class KafkaEngineWordsScanTests
         throw new InvalidOperationException("An argument is not closed: the scan cannot follow this file.");
     }
 
+    /// <summary>Where the expression that starts at <paramref name="start" /> ends: at the semicolon that is not inside a bracket, in the blanked code.</summary>
+    private static int EndOfStatement(string code, int start)
+    {
+        int depth = 0;
+
+        for (int i = start; i < code.Length; i++)
+        {
+            if (code[i] is '(' or '[' or '{')
+            {
+                depth++;
+            }
+            else if (code[i] is ')' or ']' or '}')
+            {
+                depth--;
+            }
+            else if (code[i] == ';' && depth == 0)
+            {
+                return i;
+            }
+        }
+
+        throw new InvalidOperationException("An expression body is not closed: the scan cannot follow this file.");
+    }
+
     /// <summary>The text between the parenthesis at <paramref name="open" /> and its match, in the blanked code, where a parenthesis in a literal or a comment cannot be seen.</summary>
     private static (int Start, int End) Arguments(string code, int open)
     {
@@ -596,6 +724,26 @@ public class KafkaEngineWordsScanTests
         }
 
         return parts;
+    }
+
+    /// <summary>The files that are an assembly's words: the file named, and for a partial type the files beside it, <c>KafkaEngineText.*.cs</c>.</summary>
+    private static IEnumerable<string> WordsFiles(string folder, string words)
+    {
+        string path = RepositoryRoot.Combine([.. folder.Split('/'), .. words.Split('/')]);
+        string directory = Path.GetDirectoryName(path)!;
+        string stem = Path.GetFileNameWithoutExtension(path);
+
+        return [path, .. Directory.EnumerateFiles(directory, stem + ".*.cs", SearchOption.TopDirectoryOnly).Order(StringComparer.Ordinal)];
+    }
+
+    private static bool IsWordsFile(string relative, string folder, string words)
+    {
+        string path = folder + "/" + words;
+        string directory = path[..(path.LastIndexOf('/') + 1)];
+        string stem = path[directory.Length..^".cs".Length];
+
+        return relative == path
+            || (relative.StartsWith(directory + stem + ".", StringComparison.Ordinal) && relative.EndsWith(".cs", StringComparison.Ordinal) && !relative[directory.Length..].Contains('/', StringComparison.Ordinal));
     }
 
     private static int LineOf(string source, int index) => source.AsSpan(0, index).Count('\n') + 1;

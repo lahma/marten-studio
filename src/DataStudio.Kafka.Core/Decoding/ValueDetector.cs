@@ -150,7 +150,7 @@ internal static class ValueDetector
             return new RecordValue
             {
                 Kind = KafkaValueKind.ConfluentWireFormat,
-                FormatName = ConfluentWireFormat.Describe(schemaId),
+                FormatName = KafkaEngineText.WireFormatSchemaId(schemaId),
                 Length = value.Length,
                 SchemaId = schemaId,
                 Preview = payload ? HeaderDecoder.Hex(value.AsSpan(5)) : null,

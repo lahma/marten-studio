@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
+using DataStudio.Kafka.Core;
 using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Export;
 using DataStudio.Kafka.Core.Redaction;
@@ -453,7 +454,7 @@ public class KafkaExportWriterTests
         {
             KafkaExportFile file = KafkaExportWriter.Write([match], KafkaExportFormat.Value, 1 << 20);
 
-            file.Refusal.Should().Be(KafkaExportWriter.NoValueText);
+            file.Refusal.Should().Be(KafkaEngineText.NoValueText);
             file.Content.Should().BeEmpty();
             file.Written.Should().Be(0);
         }

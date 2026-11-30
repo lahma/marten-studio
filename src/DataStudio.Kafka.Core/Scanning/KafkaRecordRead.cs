@@ -95,59 +95,6 @@ internal sealed record KafkaRecordRead(
     internal static KafkaRecordRead Without(KafkaRecordReadStatus status, string text, long? logStart = null, long? end = null) =>
         new(status, null, [], [], logStart, end, null, null, text, 0, 0);
 
-    internal static string NoRecord(long offset) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"No record at offset {offset}: the topic is compacted, or the offset holds a transaction marker or an aborted record. The nearest records are shown.");
-
-    internal static string Gone(long offset, string topic, int partition, long logStart) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"Offset {offset} is gone: the earliest offset {topic}/{partition} still holds is {logStart} (retention or DeleteRecords removed the rest).");
-
-    internal static string NotWritten(long offset, string topic, int partition, long end) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"Offset {offset} has not been written yet: {topic}/{partition} ends at offset {end}.");
-
-    internal static string OpenTransaction(long offset, long lastStable) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"Offset {offset} is past the last stable offset {lastStable}: an open transaction holds it.");
-
-    internal static string NotAnOffset(long offset) => string.Create(CultureInfo.InvariantCulture, $"Offset {offset} is not an offset.");
-
-    internal static string NotFound(int partition, string topic) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"Partition {partition} of topic {topic} was not found, or this application's credentials cannot describe it.");
-
-    /// <summary>"your hourly allowance of 2 GiB" or "your hourly allowance on this cluster of 512 MiB": the allowance that ran out, never the plan's capped value of the other one.</summary>
-    internal static string AllowanceText(KafkaSpentBudget? spent) => spent switch
-    {
-        null => "your hourly allowance",
-        { Scope: KafkaBudgetScope.Cluster } => $"your hourly allowance on this cluster of {Bytes(spent.BytesPerHour)}",
-        _ => $"your hourly allowance of {Bytes(spent.BytesPerHour)}",
-    };
-
-    internal static string RefusalText(KafkaScanRefusal refusal, KafkaSpentBudget? spent) => refusal switch
-    {
-        KafkaScanRefusal.ProcessBusy => "The most searches this application runs at once are already running. Try again when one has finished.",
-        KafkaScanRefusal.OwnerBusy => "Another search of yours is running, in this tab or another. Stop it, or wait for it to finish.",
-        KafkaScanRefusal.OwnerBudgetSpent => $"You have read {AllowanceText(spent)}. It frees up as the hour rolls on.",
-        KafkaScanRefusal.NeedsConfirmation => "This search needs your confirmation first.",
-        KafkaScanRefusal.PredicateInvalid => "The search text has errors.",
-        KafkaScanRefusal.ProfileForbids => "This cluster's profile forbids this.",
-        _ => "The application is shutting down.",
-    };
-
-    internal static string StopText(KafkaScanStopReason reason, TimeSpan duration, KafkaSpentBudget? spent = null) => reason switch
-    {
-        KafkaScanStopReason.Deadline => $"Stopped after {WindowNote.Span(duration)}, the longest a record read runs.",
-        KafkaScanStopReason.ByteBudget => "Stopped: the read reached the byte budget of a search.",
-        KafkaScanStopReason.RecordBudget => "Stopped: the read reached the record budget of a search.",
-        KafkaScanStopReason.OwnerBudget => $"Stopped: you have read {AllowanceText(spent)}.",
-        KafkaScanStopReason.Cancelled or KafkaScanStopReason.CallerGone => "Stopped by you.",
-        KafkaScanStopReason.Shutdown => "Stopped: the application is shutting down.",
-        KafkaScanStopReason.Unavailable => "Stopped: the cluster stopped answering.",
-        _ => "The read failed. The application's log has the reason.",
-    };
-
     /// <summary>A byte count as the pages write it: <c>1.4 GiB</c>, <c>512 KiB</c>.</summary>
     /// <param name="bytes">The bytes.</param>
     internal static string Bytes(long bytes)
@@ -193,7 +140,7 @@ internal sealed partial class KafkaScanner
         if (request.Offset < 0)
         {
             // Not a question for the broker: no offset is negative.
-            return KafkaRecordRead.Without(KafkaRecordReadStatus.PartitionNotFound, KafkaRecordRead.NotAnOffset(request.Offset));
+            return KafkaRecordRead.Without(KafkaRecordReadStatus.PartitionNotFound, KafkaEngineText.RecordNotAnOffset(request.Offset));
         }
 
         KafkaScanLimits limits = KafkaProfileCeilings.Cap(definition.Profile, settings.Limits);
@@ -252,7 +199,7 @@ internal sealed partial class KafkaScanner
 
         if (request.Partition < 0 || info is null || info.Partitions.All(x => x.Partition != request.Partition))
         {
-            return KafkaRecordRead.Without(KafkaRecordReadStatus.PartitionNotFound, KafkaRecordRead.NotFound(request.Partition, topic));
+            return KafkaRecordRead.Without(KafkaRecordReadStatus.PartitionNotFound, KafkaEngineText.RecordPartitionNotFound(request.Partition, topic));
         }
 
         // The offsets are read now and never from the catalog's cache: a record just written must not read as "not written yet".
@@ -276,12 +223,12 @@ internal sealed partial class KafkaScanner
 
         if (request.Offset < logStart)
         {
-            return KafkaRecordRead.Without(KafkaRecordReadStatus.BelowLogStart, KafkaRecordRead.Gone(request.Offset, topic, request.Partition, logStart.Value), logStart, end);
+            return KafkaRecordRead.Without(KafkaRecordReadStatus.BelowLogStart, KafkaEngineText.RecordGone(request.Offset, topic, request.Partition, logStart.Value), logStart, end);
         }
 
         if (request.Offset >= end)
         {
-            string text = KafkaRecordRead.NotWritten(request.Offset, topic, request.Partition, end.Value);
+            string text = KafkaEngineText.RecordNotWritten(request.Offset, topic, request.Partition, end.Value);
 
             if (committed)
             {
@@ -292,8 +239,8 @@ internal sealed partial class KafkaScanner
                 if (highError is null && highWatermark > end)
                 {
                     text = request.Offset < highWatermark
-                        ? KafkaRecordRead.OpenTransaction(request.Offset, end.Value)
-                        : KafkaRecordRead.NotWritten(request.Offset, topic, request.Partition, highWatermark.Value);
+                        ? KafkaEngineText.RecordPastLastStable(request.Offset, end.Value)
+                        : KafkaEngineText.RecordNotWritten(request.Offset, topic, request.Partition, highWatermark.Value);
                 }
             }
 
@@ -361,7 +308,7 @@ internal sealed partial class KafkaScanner
                 contexts,
                 [],
                 [],
-                new KafkaScanEstimate(offsets, null, null, 1, false, "A record read: at most 21 offsets."),
+                new KafkaScanEstimate(offsets, null, null, 1, false, KafkaEngineText.EstimateRecordRead),
                 limits,
                 string.Empty);
 
@@ -489,7 +436,7 @@ internal sealed partial class KafkaScanner
                             range.HighWatermark,
                             null,
                             null,
-                            KafkaRecordRead.Gone(request.Offset, topic, request.Partition, logStart),
+                            KafkaEngineText.RecordGone(request.Offset, topic, request.Partition, logStart),
                             result.Records,
                             result.Bytes);
                     }
@@ -499,10 +446,10 @@ internal sealed partial class KafkaScanner
                     return ended switch
                     {
                         null or PartitionEndState.EndOfWindow or PartitionEndState.EndOfLog or PartitionEndState.StoppedAtLso or PartitionEndState.Empty =>
-                            Make(KafkaRecordReadStatus.NoRecordAtOffset, KafkaRecordRead.NoRecord(request.Offset), null),
+                            Make(KafkaRecordReadStatus.NoRecordAtOffset, KafkaEngineText.RecordNoneAtOffset(request.Offset), null),
                         PartitionEndState.Stalled or PartitionEndState.OffsetGap =>
-                            Make(KafkaRecordReadStatus.Stopped, KafkaRecordRead.StopText(KafkaScanStopReason.Unavailable, limits.MaxScanDuration), null, KafkaScanStopReason.Unavailable),
-                        _ => Make(KafkaRecordReadStatus.Stopped, KafkaRecordRead.StopText(KafkaScanStopReason.Failed, limits.MaxScanDuration), null, KafkaScanStopReason.Failed),
+                            Make(KafkaRecordReadStatus.Stopped, KafkaEngineText.RecordStop(KafkaScanStopReason.Unavailable, limits.MaxScanDuration, null), null, KafkaScanStopReason.Unavailable),
+                        _ => Make(KafkaRecordReadStatus.Stopped, KafkaEngineText.RecordStop(KafkaScanStopReason.Failed, limits.MaxScanDuration, null), null, KafkaScanStopReason.Failed),
                     };
                 }
 
@@ -513,7 +460,7 @@ internal sealed partial class KafkaScanner
                     null);
 
             default:
-                return Make(KafkaRecordReadStatus.Stopped, KafkaRecordRead.StopText(result.StopReason, limits.MaxScanDuration, result.SpentBudget), null, result.StopReason);
+                return Make(KafkaRecordReadStatus.Stopped, KafkaEngineText.RecordStop(result.StopReason, limits.MaxScanDuration, result.SpentBudget), null, result.StopReason);
         }
     }
 
@@ -524,19 +471,19 @@ internal sealed partial class KafkaScanner
         KafkaEngineLog.ScanRefused(loggers.Scans, clusterText, refusalText);
 
         return new KafkaRecordRead(
-            KafkaRecordReadStatus.Refused, null, [], [], null, null, refusal, null, KafkaRecordRead.RefusalText(refusal, spent), 0, 0);
+            KafkaRecordReadStatus.Refused, null, [], [], null, null, refusal, null, KafkaEngineText.ScanRefusal(refusal, spent), 0, 0);
     }
 
     private static KafkaRecordRead FromError(KafkaRecordRequest request, WireError error) => error switch
     {
-        WireError.NotFound => KafkaRecordRead.Without(KafkaRecordReadStatus.PartitionNotFound, KafkaRecordRead.NotFound(request.Partition, request.Topic.Value)),
+        WireError.NotFound => KafkaRecordRead.Without(KafkaRecordReadStatus.PartitionNotFound, KafkaEngineText.RecordPartitionNotFound(request.Partition, request.Topic.Value)),
         WireError.NotAuthorized or WireError.AuthenticationFailed => KafkaRecordRead.Without(KafkaRecordReadStatus.NotAuthorized, KafkaAccessText.Describe(error)),
         WireError.Unavailable => StoppedBy(KafkaScanStopReason.Unavailable),
         _ => StoppedBy(KafkaScanStopReason.Failed),
     };
 
     private static KafkaRecordRead StoppedBy(KafkaScanStopReason reason) =>
-        new(KafkaRecordReadStatus.Stopped, null, [], [], null, null, null, reason, KafkaRecordRead.StopText(reason, TimeSpan.Zero), 0, 0);
+        new(KafkaRecordReadStatus.Stopped, null, [], [], null, null, null, reason, KafkaEngineText.RecordStop(reason, TimeSpan.Zero, null), 0, 0);
 
     /// <summary>One offset of one partition, read now; the wire's error when it could not be.</summary>
     private async Task<(long? Offset, WireError? Error)> OffsetAsync(

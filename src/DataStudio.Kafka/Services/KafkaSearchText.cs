@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Kafka.Core;
 using DataStudio.Kafka.Core.Index;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Core.Windows;
@@ -45,7 +46,7 @@ internal static class KafkaSearchText
             // A scan the host's record index narrowed (AGENTS.md D48) read the ranges it named, not the window: neither sentence may say otherwise.
             KafkaScanStopReason.Completed when result.Index is { IsNarrowed: true } index && result.Matches > 0 => string.Create(
                 CultureInfo.InvariantCulture,
-                $"Read every offset in the ranges the host's record index named ({KafkaIndexNarrowing.Offsets(index.OffsetsRead)}): {KafkaDisplay.Count(result.Records, "record")}, {KafkaDisplay.Bytes(result.Bytes)}, {KafkaDisplay.Count(result.Matches, "match", "matches")}. The rest of the window was not read."),
+                $"Read every offset in the ranges the host's record index named ({KafkaEngineText.IndexOffsets(index.OffsetsRead)}): {KafkaDisplay.Count(result.Records, "record")}, {KafkaDisplay.Bytes(result.Bytes)}, {KafkaDisplay.Count(result.Matches, "match", "matches")}. The rest of the window was not read."),
             KafkaScanStopReason.Completed when result.Index is { IsNarrowed: true } index => index.NoMatch(result.Records),
             KafkaScanStopReason.Completed when result.Matches > 0 => string.Create(
                 CultureInfo.InvariantCulture,

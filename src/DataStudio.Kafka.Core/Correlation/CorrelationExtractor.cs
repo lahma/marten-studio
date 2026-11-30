@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 using DataStudio.Kafka.Core.Predicates;
@@ -288,12 +287,12 @@ internal static class CorrelationExtractor
 
         foreach ((string kind, int dropped) in droppedPerKind)
         {
-            notes.Add(string.Create(CultureInfo.InvariantCulture, $"{dropped} more `{kind}` {(dropped == 1 ? "value was" : "values were")} not used."));
+            notes.Add(KafkaEngineText.CorrelationKindValuesNotUsed(dropped, kind));
         }
 
         if (droppedTotal > 0)
         {
-            notes.Add(string.Create(CultureInfo.InvariantCulture, $"{droppedTotal} more {(droppedTotal == 1 ? "value was" : "values were")} not used."));
+            notes.Add(KafkaEngineText.CorrelationValuesNotUsed(droppedTotal));
         }
 
         return new CorrelationKeySet(kept, notes);

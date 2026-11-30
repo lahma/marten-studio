@@ -12,8 +12,8 @@ internal readonly record struct KafkaWindow(DateTimeOffset From, DateTimeOffset 
 {
     /// <summary>What is wrong with this window, or <see langword="null" />.</summary>
     public string? Problem =>
-        From.Offset != TimeSpan.Zero || To.Offset != TimeSpan.Zero ? "The window's times must be UTC."
-        : From >= To ? "The window must start before it ends."
+        From.Offset != TimeSpan.Zero || To.Offset != TimeSpan.Zero ? KafkaEngineText.WindowNotUtc
+        : From >= To ? KafkaEngineText.WindowEndsBeforeStart
         : null;
 }
 
@@ -61,9 +61,7 @@ internal abstract record WindowNote
     public sealed record RetentionGap(string Topic, int Partition, long EarliestRetained, DateTimeOffset? EarliestTimestamp) : WindowNote
     {
         /// <inheritdoc />
-        public override string Text => string.Create(
-            CultureInfo.InvariantCulture,
-            $"Records before {(EarliestTimestamp is { } at ? Time(at) : "offset " + EarliestRetained.ToString(CultureInfo.InvariantCulture))} are gone (retention): the earliest retained record is offset {EarliestRetained}");
+        public override string Text => KafkaEngineText.WindowRetentionGap(EarliestTimestamp, EarliestRetained);
     }
 
     /// <summary>A key search reads only the partitions its key maps to, after sampling the window proved the topic's partitioner (D-PAYLOAD decision 7.5).</summary>
@@ -74,9 +72,7 @@ internal abstract record WindowNote
     public sealed record PartitionsPruned(string Topic, IReadOnlyList<int> Partitions, string Partitioner, int Checked) : WindowNote
     {
         /// <inheritdoc />
-        public override string Text => string.Create(
-            CultureInfo.InvariantCulture,
-            $"{(Partitions.Count == 1 ? "Only partition" : "Only partitions")} {KafkaTopicPruning.List(Partitions)} of {Topic} {(Partitions.Count == 1 ? "is" : "are")} read: {Partitioner} maps the key to {(Partitions.Count == 1 ? "it" : "them")}, verified on {Checked:N0} records of this window.");
+        public override string Text => KafkaEngineText.WindowPartitionsPruned(Partitions.Count == 1, KafkaTopicPruning.List(Partitions), Topic, Partitioner, Checked);
     }
 
     /// <summary>A partition stops at its last stable offset because an open transaction holds later offsets.</summary>
@@ -87,16 +83,14 @@ internal abstract record WindowNote
     public sealed record StoppedAtLso(string Topic, int Partition, long Lso, long HighWatermark) : WindowNote
     {
         /// <inheritdoc />
-        public override string Text => string.Create(
-            CultureInfo.InvariantCulture,
-            $"Stopped at offset {Lso}: an open transaction holds offsets up to {HighWatermark}. Include uncommitted records to read past it.");
+        public override string Text => KafkaEngineText.WindowStoppedAtLso(Lso, HighWatermark);
     }
 
     /// <summary>The window includes uncommitted records.</summary>
     public sealed record IncludesUncommitted : WindowNote
     {
         /// <inheritdoc />
-        public override string Text => "Includes uncommitted records: a record may belong to a transaction that is later aborted";
+        public override string Text => KafkaEngineText.WindowIncludesUncommitted;
     }
 
     /// <summary>A <c>CreateTime</c> window ends a margin past its end, so a record stamped earlier than the margin allows may be missed.</summary>
@@ -108,8 +102,8 @@ internal abstract record WindowNote
     {
         /// <inheritdoc />
         public override string Text => Margin > TimeSpan.Zero
-            ? string.Create(CultureInfo.InvariantCulture, $"A record stamped more than {Span(Margin)} before a later one is not found after offset {EndOffset}")
-            : string.Create(CultureInfo.InvariantCulture, $"No margin is read past the window's end: a record stamped earlier than one before offset {EndOffset} but appended after it is not found");
+            ? KafkaEngineText.WindowMarginRead(Margin, EndOffset)
+            : KafkaEngineText.WindowNoMargin(EndOffset);
     }
 
     /// <summary>The partitions a window reads are the ones its topics had when it was resolved.</summary>
@@ -117,7 +111,7 @@ internal abstract record WindowNote
     public sealed record PartitionsFixed(DateTimeOffset ResolvedAt) : WindowNote
     {
         /// <inheritdoc />
-        public override string Text => "A partition added after " + Time(ResolvedAt) + " is not read: a window reads the partitions its topics had when it was resolved";
+        public override string Text => KafkaEngineText.WindowPartitionsFixed(ResolvedAt);
     }
 
     /// <summary>A partition the paused tail's cursor does not name: it was added after the tail started, so a resumed tail reads it from its end (D-M5 decision 3.1).</summary>
@@ -126,9 +120,7 @@ internal abstract record WindowNote
     public sealed record PartitionAddedToTail(string Topic, int Partition) : WindowNote
     {
         /// <inheritdoc />
-        public override string Text => string.Create(
-            CultureInfo.InvariantCulture,
-            $"Partition {Partition} of {Topic} was added after the tail started; it is read from its end.");
+        public override string Text => KafkaEngineText.WindowPartitionAddedToTail(Partition, Topic);
     }
 
     /// <summary>A paused tail's cursor lies past the end of the partition (recreated or truncated): the resumed tail reads it from its end, and says so (D-M5 decision 3.1).</summary>
@@ -138,9 +130,7 @@ internal abstract record WindowNote
     public sealed record TailPositionPastEnd(string Topic, int Partition, long HighWatermark) : WindowNote
     {
         /// <inheritdoc />
-        public override string Text => string.Create(
-            CultureInfo.InvariantCulture,
-            $"Partition {Partition} of {Topic} is shorter than where the tail paused (recreated or truncated); it is read from offset {HighWatermark}.");
+        public override string Text => KafkaEngineText.WindowTailPastEnd(Partition, Topic, HighWatermark);
     }
 
     /// <summary>The topic is compacted.</summary>
@@ -148,7 +138,7 @@ internal abstract record WindowNote
     public sealed record CompactedTopic(string Topic) : WindowNote
     {
         /// <inheritdoc />
-        public override string Text => "Compacted topic: a time-window search can miss superseded keys and sees tombstones";
+        public override string Text => KafkaEngineText.WindowCompactedTopic;
     }
 
     /// <summary>The window reaches into tiered storage.</summary>
@@ -156,7 +146,7 @@ internal abstract record WindowNote
     public sealed record TieredStorage(string Topic) : WindowNote
     {
         /// <inheritdoc />
-        public override string Text => "Older records are in tiered storage: reading them is slower and may cost more";
+        public override string Text => KafkaEngineText.WindowTieredStorage;
     }
 
     /// <summary>The topic's configuration could not be read, so its timestamp type is assumed.</summary>
@@ -165,8 +155,7 @@ internal abstract record WindowNote
     public sealed record ConfigNotReadable(string Topic, WireError Error) : WindowNote
     {
         /// <inheritdoc />
-        public override string Text =>
-            Catalog.KafkaAccessText.Describe(Error) + ". The topic's timestamp type is assumed to be CreateTime, so a margin is read past the window's end";
+        public override string Text => KafkaEngineText.WindowConfigNotReadable(Catalog.KafkaAccessText.Describe(Error));
     }
 
     /// <summary>The broker does not support something the window would like to ask.</summary>
@@ -174,7 +163,7 @@ internal abstract record WindowNote
     public sealed record ApiUnsupported(string Api) : WindowNote
     {
         /// <inheritdoc />
-        public override string Text => "This broker does not support " + Api + ", so the window does not use it";
+        public override string Text => KafkaEngineText.WindowApiUnsupported(Api);
     }
 
     /// <summary>A time as a note writes it.</summary>
