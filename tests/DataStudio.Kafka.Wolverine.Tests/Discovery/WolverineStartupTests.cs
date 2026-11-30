@@ -1,5 +1,5 @@
+using DataStudio.Kafka.Core;
 using DataStudio.Kafka.Core.Clusters;
-using DataStudio.Kafka.Core.Drivers;
 
 using DataStudio.Kafka.Wolverine.Tests.Support;
 
@@ -34,7 +34,7 @@ public class WolverineStartupTests
 
         options.Driver.Should().BeNull("the adapter chooses no driver (D43): a Wolverine host calls UseConfluent() as well");
         options.ClusterSources.Should().ContainSingle();
-        KafkaEngineOptionsValidation.Validate(options).Should().Contain(KafkaDriverMessages.NoDriver);
+        KafkaEngineOptionsValidation.Validate(options).Should().Contain(KafkaEngineText.NoDriver);
     }
 
     [Fact]

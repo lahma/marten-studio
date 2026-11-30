@@ -58,7 +58,7 @@ internal sealed class KafkaClusterRegistry
 
         if (services is null && options.ClusterSources.Count > 0)
         {
-            throw new InvalidOperationException("Data Studio's Kafka options name a cluster source, which needs the application's services to run.");
+            throw new InvalidOperationException(KafkaEngineText.ClusterSourceNeedsServices);
         }
 
         // The snapshot first, and the snapshot is what is validated: nothing written to the options after this line reaches the engine.
@@ -67,7 +67,7 @@ internal sealed class KafkaClusterRegistry
 
         if (problems.Count > 0)
         {
-            throw new InvalidOperationException("Data Studio's Kafka options are not valid: " + string.Join(" ", problems));
+            throw new InvalidOperationException(KafkaEngineText.OptionsNotValid(problems));
         }
 
         this.options = options;
@@ -132,7 +132,7 @@ internal sealed class KafkaClusterRegistry
             : throw new KeyNotFoundException("No Kafka cluster is registered under that key.");
 
     private RegistryState Publish() =>
-        new([.. clusters], new Dictionary<string, KafkaClusterDefinition>(byKey, StringComparer.Ordinal), [.. notes, .. pending.Select(static x => new KafkaRegistryNote(x.Name, x.Note, "some clusters", "the application had not started"))]);
+        new([.. clusters], new Dictionary<string, KafkaClusterDefinition>(byKey, StringComparer.Ordinal), [.. notes, .. pending.Select(static x => KafkaEngineText.SourceIncomplete(x.Name, x.Note))]);
 
     private void AddFromSource(Func<IServiceProvider, IKafkaClusterSource> factory, IServiceProvider services)
     {
@@ -150,7 +150,7 @@ internal sealed class KafkaClusterRegistry
         }
         catch (Exception e)
         {
-            AddNote(sourceName, new KafkaSourceNote("clusters", "the source failed (" + e.GetType().Name + ")", "The source failed and listed nothing (" + e.GetType().Name + ")."));
+            AddNote(sourceName, KafkaEngineText.SourceFailed(e.GetType().Name));
             return;
         }
 
@@ -163,7 +163,7 @@ internal sealed class KafkaClusterRegistry
 
         if (contribution.Incomplete)
         {
-            pending.Add(new PendingSource(source, sourceName, contribution.IncompleteNote ?? "Some clusters are listed once the application has started.", contribution.CompleteWhen));
+            pending.Add(new PendingSource(source, sourceName, contribution.IncompleteNote ?? KafkaEngineText.SomeClustersListedAfterStart, contribution.CompleteWhen));
         }
     }
 
@@ -205,7 +205,7 @@ internal sealed class KafkaClusterRegistry
         }
         catch (Exception e)
         {
-            AddNote(source.Name, new KafkaSourceNote("tenant clusters", "the source failed (" + e.GetType().Name + ")", "The source failed when it was asked again, so its tenant clusters were not listed (" + e.GetType().Name + ")."));
+            AddNote(source.Name, KafkaEngineText.SourceFailedAgain(e.GetType().Name));
             return;
         }
 
@@ -242,15 +242,13 @@ internal sealed class KafkaClusterRegistry
 
             if (problems.Count > 0)
             {
-                AddNote(sourceName, new KafkaSourceNote("a cluster", "it breaks a rule for clusters", string.Join(" ", problems)));
+                AddNote(sourceName, KafkaEngineText.ContributedClusterBreaksRule(problems));
                 continue;
             }
 
             if (contributed.TenantId is not null && !listedParents.Contains(contributed.Key))
             {
-                AddNote(
-                    sourceName,
-                    new KafkaSourceNote("a tenant cluster", "its cluster was not listed", "Tenant clusters of '" + contributed.Key + "' were not listed because that cluster was not."));
+                AddNote(sourceName, KafkaEngineText.TenantParentNotListed(contributed.Key));
                 continue;
             }
 
@@ -258,7 +256,7 @@ internal sealed class KafkaClusterRegistry
 
             if (byKey.ContainsKey(entryKey))
             {
-                AddNote(sourceName, new KafkaSourceNote("a cluster", "its key is already used", "A cluster keyed '" + entryKey + "' is already registered, so the one found was not listed."));
+                AddNote(sourceName, KafkaEngineText.ClusterKeyAlreadyRegistered(entryKey));
                 continue;
             }
 
@@ -331,7 +329,7 @@ internal sealed record KafkaRegistryNote(string Source, string Text, string What
     /// The sentence the Settings page shows, built from the general words only: <c>Not listed: a tenant cluster, because Wolverine had not connected it.</c>
     /// A visitor a tenant's or a topic's policy refuses must not learn that it exists (D35).
     /// </summary>
-    public string Generic => "Not listed: " + What + ", because " + Reason + ".";
+    public string Generic => KafkaEngineText.NotListed(What, Reason);
 }
 
 /// <summary>One wire per cluster, created on first use from the factory and kept for the life of the container.</summary>

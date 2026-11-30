@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using DataStudio.Kafka.Core.Clusters;
 
 using Wolverine.Configuration;
@@ -93,16 +91,13 @@ internal static class WolverineTopicReader
         {
             if (!KafkaTopicName.IsValid(name))
             {
-                notes.Add(new KafkaSourceNote("a topic", "its name is one Data Studio cannot address", "The topic '" + name + "' was not listed: its name is one Data Studio cannot address."));
+                notes.Add(KafkaWolverineText.TopicNameNotAddressable(name));
                 continue;
             }
 
             if (topics.Count >= MaxTopics)
             {
-                notes.Add(new KafkaSourceNote(
-                    "topics",
-                    "there are more than " + MaxTopics.ToString(CultureInfo.InvariantCulture) + " of them",
-                    "Only the first " + MaxTopics.ToString(CultureInfo.InvariantCulture) + " topics of a Wolverine transport, by name, are listed."));
+                notes.Add(KafkaWolverineText.TooManyTopics(MaxTopics));
                 break;
             }
 
@@ -132,7 +127,7 @@ internal static class WolverineTopicReader
     {
         if (IsOnAnotherCluster(transport, endpoint))
         {
-            notes.Add(new KafkaSourceNote("a topic", "it is on another cluster", "The topic '" + name + "' is on another cluster, so it is not listed here."));
+            notes.Add(KafkaWolverineText.TopicOnAnotherCluster(name));
             return;
         }
 

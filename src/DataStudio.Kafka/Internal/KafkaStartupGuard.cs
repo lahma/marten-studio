@@ -1,4 +1,4 @@
-using DataStudio.Kafka.Core.Drivers;
+using DataStudio.Kafka.Core;
 using DataStudio.Kafka.Services;
 using DataStudio.Services.Settings;
 
@@ -41,7 +41,7 @@ internal sealed class KafkaStartupGuard(IServiceProvider provider) : IHostedServ
 
         if (options.Driver is null && (options.Clusters.Count > 0 || options.ClusterSources.Count > 0))
         {
-            throw new InvalidOperationException(KafkaDriverMessages.NoDriver);
+            throw new InvalidOperationException(KafkaEngineText.NoDriver);
         }
 
         IShellSettings settings = provider.GetRequiredService<IShellSettings>();

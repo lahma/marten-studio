@@ -113,8 +113,12 @@ internal static class WordsSnapshot
     /// <summary>The words held by a static class: its string constants and properties, and the string methods that take plain values.</summary>
     /// <param name="type">The class.</param>
     /// <param name="objects">The values to call a method with for a parameter that is an object, by its type, or <see langword="null" /> for one the caller cannot make.</param>
+    /// <param name="render">
+    /// How to write what a method returns when it is not a string (a note a page shows is a record of three sentences), or <see langword="null" />
+    /// for a result the caller cannot write, which fails the snapshot as any other member it cannot write.
+    /// </param>
     /// <returns>The snapshot text, ending with a line feed.</returns>
-    public static string OfStatic(Type type, Func<Type, object?[]?>? objects = null)
+    public static string OfStatic(Type type, Func<Type, object?[]?>? objects = null, Func<object, string?>? render = null)
     {
         ArgumentNullException.ThrowIfNull(type);
 
@@ -152,7 +156,7 @@ internal static class WordsSnapshot
                      .Where(static x => !x.IsSpecialName)
                      .OrderBy(static x => x.Name, StringComparer.Ordinal).ThenBy(static x => x.GetParameters().Length))
         {
-            if (method.ReturnType != typeof(string))
+            if (method.ReturnType != typeof(string) && render is null)
             {
                 throw new InvalidOperationException(
                     "The words have a method, " + method.Name + ", that returns " + method.ReturnType.Name + ", which the snapshot cannot write: "
@@ -173,7 +177,13 @@ internal static class WordsSnapshot
 
                 try
                 {
-                    value = (string) method.Invoke(null, arguments)!;
+                    object result = method.Invoke(null, arguments)!;
+
+                    value = result as string
+                        ?? render?.Invoke(result)
+                        ?? throw new InvalidOperationException(
+                            "The words have a method, " + method.Name + ", that returns " + method.ReturnType.Name + ", which the snapshot cannot write: "
+                            + "a baseline that skips it would let a sentence move unseen. Make it return the sentence, or teach the snapshot to write it.");
                 }
                 catch (TargetInvocationException exception)
                 {

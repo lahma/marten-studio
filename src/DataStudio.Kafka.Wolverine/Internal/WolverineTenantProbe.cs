@@ -55,8 +55,6 @@ internal static class WolverineTenantProbe
     /// <summary>The most tenants one transport lists.</summary>
     internal const int MaxTenants = 200;
 
-    private const string ShapeReason = "this Wolverine version does not expose them as Data Studio expects";
-
     /// <summary>Reads the tenants of <paramref name="transport" />.</summary>
     /// <param name="transport">A Kafka transport of the application's Wolverine configuration.</param>
     public static WolverineTenantProbeResult Probe(KafkaTransport transport)
@@ -120,10 +118,7 @@ internal static class WolverineTenantProbe
 
                 if (!KafkaClusterKey.IsValidTenantId(id))
                 {
-                    notes.Add(new KafkaSourceNote(
-                        "a tenant cluster",
-                        "its id is one Data Studio cannot address",
-                        "A tenant's cluster was not listed: its id is one Data Studio cannot address."));
+                    notes.Add(KafkaWolverineText.TenantIdNotAddressable());
                     continue;
                 }
 
@@ -134,10 +129,7 @@ internal static class WolverineTenantProbe
 
                 if (!HasBootstrapServers(tenantTransport))
                 {
-                    notes.Add(new KafkaSourceNote(
-                        "a tenant cluster",
-                        "Wolverine had not connected it",
-                        "Tenant " + id + "'s cluster is not listed: Wolverine had not connected it when Data Studio read the configuration after the application started."));
+                    notes.Add(KafkaWolverineText.TenantNotConnected(id));
                     continue;
                 }
 
@@ -156,10 +148,7 @@ internal static class WolverineTenantProbe
         {
             int skipped = ready.Count - MaxTenants;
             ready.RemoveRange(MaxTenants, skipped);
-            notes.Add(new KafkaSourceNote(
-                "tenant clusters",
-                "there are more than " + MaxTenants + " of them",
-                "Only the first " + MaxTenants + " tenant clusters of a transport, by id, are listed; " + skipped + " more were not."));
+            notes.Add(KafkaWolverineText.TooManyTenants(MaxTenants, skipped));
         }
 
         return new WolverineTenantProbeResult(ready, notes);
@@ -171,10 +160,5 @@ internal static class WolverineTenantProbe
     private static WolverineTenantProbeResult ShapeMismatch() =>
         new(
             [],
-            [
-                new KafkaSourceNote(
-                    "tenant clusters",
-                    ShapeReason,
-                    "Wolverine's broker-per-tenant clusters are not listed: " + ShapeReason + "."),
-            ]);
+            [KafkaWolverineText.TenantShapeMismatch()]);
 }

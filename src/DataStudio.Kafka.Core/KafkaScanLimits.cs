@@ -1,4 +1,4 @@
-using System.Globalization;
+using DataStudio.Kafka.Core;
 
 namespace DataStudio.Kafka;
 
@@ -118,9 +118,7 @@ public sealed class KafkaScanLimits
     {
         if (value < min || value > max)
         {
-            problems.Add(string.Create(
-                CultureInfo.InvariantCulture,
-                $"{prefix}{name} must be between {min:N0} and {max:N0}, but is {value:N0}."));
+            problems.Add(KafkaEngineText.LimitOutOfRange(prefix, name, value, min, max));
         }
     }
 
@@ -128,9 +126,7 @@ public sealed class KafkaScanLimits
     {
         if (value < min || value > max)
         {
-            problems.Add(string.Create(
-                CultureInfo.InvariantCulture,
-                $"{prefix}{name} must be between {min} and {max}, but is {value}."));
+            problems.Add(KafkaEngineText.LimitDurationOutOfRange(prefix, name, value, min, max));
         }
     }
 }

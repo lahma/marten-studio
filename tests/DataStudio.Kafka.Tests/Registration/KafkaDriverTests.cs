@@ -1,6 +1,7 @@
 using Confluent.Kafka;
 
 using DataStudio.Kafka.Confluent;
+using DataStudio.Kafka.Core;
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Drivers;
 using DataStudio.Kafka.Core.Wire;
@@ -39,7 +40,7 @@ public class KafkaDriverTests
         KafkaEngineOptions options = new();
         options.ClusterSources.Add(static _ => new FakeClusterSource(new KafkaClusterContribution([], [])));
 
-        KafkaEngineOptionsValidation.Validate(options).Should().Contain(KafkaDriverMessages.NoDriver);
+        KafkaEngineOptionsValidation.Validate(options).Should().Contain(KafkaEngineText.NoDriver);
     }
 
     [Fact]
@@ -48,7 +49,7 @@ public class KafkaDriverTests
         KafkaEngineOptions options = new();
 
         KafkaEngineOptionsValidation.Validate(options).Should().ContainSingle().Which.Should().Contain("At least one Kafka cluster is required");
-        KafkaEngineOptionsValidation.Validate(options).Should().NotContain(KafkaDriverMessages.NoDriver);
+        KafkaEngineOptionsValidation.Validate(options).Should().NotContain(KafkaEngineText.NoDriver);
     }
 
     [Fact]
@@ -91,16 +92,16 @@ public class KafkaDriverTests
         options.UseDriver(new FakeKafkaDriver("Confluent.Kafka"));
 
         FluentActions.Invoking(() => options.UseConfluent()).Should().Throw<InvalidOperationException>()
-            .WithMessage(KafkaDriverMessages.TwoDrivers("Confluent.Kafka", "Confluent.Kafka"));
+            .WithMessage(KafkaEngineText.TwoDrivers("Confluent.Kafka", "Confluent.Kafka"));
         FluentActions.Invoking(() => options.AddCluster("main", new ClientConfig { BootstrapServers = "a:1" })).Should().Throw<InvalidOperationException>()
-            .WithMessage(KafkaDriverMessages.TwoDrivers("Confluent.Kafka", "Confluent.Kafka"));
+            .WithMessage(KafkaEngineText.TwoDrivers("Confluent.Kafka", "Confluent.Kafka"));
         options.Clusters.Should().BeEmpty("a refused call adds no cluster");
 
         KafkaEngineOptions reverse = new();
         reverse.UseConfluent();
 
         FluentActions.Invoking(() => reverse.UseDriver(new FakeKafkaDriver("Confluent.Kafka"))).Should().Throw<InvalidOperationException>()
-            .WithMessage(KafkaDriverMessages.TwoDrivers("Confluent.Kafka", "Confluent.Kafka"));
+            .WithMessage(KafkaEngineText.TwoDrivers("Confluent.Kafka", "Confluent.Kafka"));
         reverse.Driver.Should().BeOfType<ConfluentDriver>();
     }
 
@@ -237,7 +238,7 @@ public class KafkaDriverTests
         IKafkaWireFactory factory = provider.GetRequiredService<IKafkaWireFactory>();
         provider.GetRequiredService<IKafkaClusterSettingsReader>().Should().NotBeNull();
 
-        FluentActions.Invoking(() => factory.Create(null!)).Should().Throw<InvalidOperationException>().WithMessage(KafkaDriverMessages.NoDriver);
+        FluentActions.Invoking(() => factory.Create(null!)).Should().Throw<InvalidOperationException>().WithMessage(KafkaEngineText.NoDriver);
     }
 
     /// <summary>A native connection of a driver that is not Confluent's.</summary>

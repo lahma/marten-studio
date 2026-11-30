@@ -89,8 +89,8 @@ internal static class KafkaEngineRegistration
         {
         }
 
-        public IKafkaWire Create(KafkaClusterDefinition cluster) => throw new InvalidOperationException(KafkaDriverMessages.NoDriver);
+        public IKafkaWire Create(KafkaClusterDefinition cluster) => throw new InvalidOperationException(KafkaEngineText.NoDriver);
 
-        public KafkaClusterSettingsView Read(KafkaClusterDefinition definition) => throw new InvalidOperationException(KafkaDriverMessages.NoDriver);
+        public KafkaClusterSettingsView Read(KafkaClusterDefinition definition) => throw new InvalidOperationException(KafkaEngineText.NoDriver);
     }
 }

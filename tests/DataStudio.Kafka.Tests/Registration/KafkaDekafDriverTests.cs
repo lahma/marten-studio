@@ -4,6 +4,7 @@ using Dekaf.Compression;
 using Dekaf.Compression.Zstd;
 
 using DataStudio.Kafka.Confluent;
+using DataStudio.Kafka.Core;
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Drivers;
 using DataStudio.Kafka.Core.Wire;
@@ -44,7 +45,7 @@ public class KafkaDekafDriverTests
         options.AddCluster("main", new KafkaConnection { BootstrapServers = "broker:9092" });
 
         options.Driver.Should().BeNull("AddCluster(KafkaConnection) selects no driver");
-        KafkaEngineOptionsValidation.Validate(options).Should().ContainSingle().Which.Should().Be(KafkaDriverMessages.NoDriver);
+        KafkaEngineOptionsValidation.Validate(options).Should().ContainSingle().Which.Should().Be(KafkaEngineText.NoDriver);
 
         options.UseDekaf();
 
@@ -58,15 +59,15 @@ public class KafkaDekafDriverTests
         KafkaEngineOptions dekafFirst = new();
         dekafFirst.UseDekaf();
 
-        FluentActions.Invoking(() => dekafFirst.UseConfluent()).Should().Throw<InvalidOperationException>().WithMessage(KafkaDriverMessages.TwoDrivers("Dekaf", "Confluent.Kafka"));
+        FluentActions.Invoking(() => dekafFirst.UseConfluent()).Should().Throw<InvalidOperationException>().WithMessage(KafkaEngineText.TwoDrivers("Dekaf", "Confluent.Kafka"));
         FluentActions.Invoking(() => dekafFirst.AddCluster("main", new ClientConfig { BootstrapServers = "a:1" })).Should().Throw<InvalidOperationException>()
-            .WithMessage(KafkaDriverMessages.TwoDrivers("Dekaf", "Confluent.Kafka"));
+            .WithMessage(KafkaEngineText.TwoDrivers("Dekaf", "Confluent.Kafka"));
         dekafFirst.Clusters.Should().BeEmpty("a refused call adds no cluster");
 
         KafkaEngineOptions confluentFirst = new();
         confluentFirst.UseConfluent();
 
-        FluentActions.Invoking(() => confluentFirst.UseDekaf()).Should().Throw<InvalidOperationException>().WithMessage(KafkaDriverMessages.TwoDrivers("Confluent.Kafka", "Dekaf"));
+        FluentActions.Invoking(() => confluentFirst.UseDekaf()).Should().Throw<InvalidOperationException>().WithMessage(KafkaEngineText.TwoDrivers("Confluent.Kafka", "Dekaf"));
         confluentFirst.Driver.Should().BeOfType<ConfluentDriver>();
     }
 

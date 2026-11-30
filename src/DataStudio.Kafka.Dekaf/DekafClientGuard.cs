@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -66,16 +65,8 @@ internal static class DekafClientGuard
             return;
         }
 
-        throw new InvalidOperationException(Refusal(loaded, floor, ownVersion));
+        throw new InvalidOperationException(KafkaDekafText.ClientRefusal(loaded, floor, ownVersion));
     }
-
-    /// <summary>The sentence the refusal says: the version found and the range accepted.</summary>
-    /// <param name="loaded">The loaded Dekaf version.</param>
-    /// <param name="floor">The build's floor.</param>
-    /// <param name="ownVersion">The driver's own release version.</param>
-    internal static string Refusal(Version loaded, Version floor, string ownVersion) =>
-        $"Data Studio {ownVersion} reads Kafka with Dekaf {Show(floor)} up to, but not including, {SupportedMajor + 1}.0.0, and this application uses Dekaf {Show(loaded)}. " +
-        $"Use a Dekaf {Show(floor)} or later of major version {SupportedMajor} for this Data Studio.";
 
     /// <summary>The floor this assembly was built with.</summary>
     /// <param name="assembly">This assembly.</param>
@@ -88,7 +79,7 @@ internal static class DekafClientGuard
         string shown = value is null ? "missing" : '"' + value + '"';
 
         return ParseCore(value)
-            ?? throw new InvalidOperationException($"DataStudio.Kafka.Dekaf was built without its Dekaf floor ({FloorMetadataKey} is {shown}); this is a defect of the package.");
+            ?? throw new InvalidOperationException(KafkaDekafText.FloorMissing(FloorMetadataKey, shown));
     }
 
     /// <summary>The numeric part of a version string (<c>1.25.0</c> of <c>1.25.0-rc.1+abc</c>), or <see langword="null" /> when there is none.</summary>
@@ -107,9 +98,6 @@ internal static class DekafClientGuard
 
         return Version.TryParse(core, out Version? version) ? version : null;
     }
-
-    private static string Show(Version version) =>
-        string.Create(CultureInfo.InvariantCulture, $"{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}");
 
     /// <summary>The part of this assembly's informational version before the <c>+</c> build metadata, or its assembly version without one.</summary>
     private static string OwnVersion(Assembly assembly)

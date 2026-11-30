@@ -42,16 +42,3 @@ internal interface IKafkaClusterSettingsReader
     /// <param name="definition">The cluster.</param>
     KafkaClusterSettingsView Read(KafkaClusterDefinition definition);
 }
-
-/// <summary>The sentences the engine says about drivers.</summary>
-internal static class KafkaDriverMessages
-{
-    /// <summary>The startup problem of a cluster with no driver.</summary>
-    public const string NoDriver = "No Kafka driver is configured: call UseConfluent() (package DataStudio.Kafka.Confluent) or UseDekaf() (package DataStudio.Kafka.Dekaf).";
-
-    /// <summary>The refusal of a second, different driver.</summary>
-    /// <param name="existing">The driver already chosen.</param>
-    /// <param name="requested">The driver asked for.</param>
-    public static string TwoDrivers(string existing, string requested) =>
-        $"Data Studio's Kafka engine already uses the {existing} driver, and {requested} was asked for as well: an application uses one Kafka driver.";
-}
