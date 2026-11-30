@@ -255,87 +255,87 @@ Older records are in tiered storage: reading them is slower and may cost more
 [WireFormat]
 Confluent wire format
 
-[ClusterKeyAlreadyRegistered("sample")]
+[ClusterKeyAlreadyRegistered("<entryKey>")]
 What: a cluster
 Reason: its key is already used
-Text: A cluster keyed 'sample' is already registered, so the one found was not listed.
+Text: A cluster keyed '<entryKey>' is already registered, so the one found was not listed.
 
-[ClusterKeyDuplicate("sample")]
-sample: the key is used by more than one cluster.
+[ClusterKeyDuplicate("<label>")]
+<label>: the key is used by more than one cluster.
 
-[ClusterKeyInvalid("sample")]
-sample: the key must be lower-case letters, digits and hyphens, starting with a letter or digit, at most 63 characters.
+[ClusterKeyInvalid("<label>")]
+<label>: the key must be lower-case letters, digits and hyphens, starting with a letter or digit, at most 63 characters.
 
-[ConsumerGroupIdLength("sample")]
-sample: a consumer group id must be 1 to 255 characters.
+[ConsumerGroupIdLength("<label>")]
+<label>: a consumer group id must be 1 to 255 characters.
 
-[ContributedClusterBreaksRule(["alpha", "beta"])]
+[ContributedClusterBreaksRule(["<problems> 1", "<problems> 2"])]
 What: a cluster
 Reason: it breaks a rule for clusters
-Text: alpha beta
+Text: <problems> 1 <problems> 2
 
-[CorrelationAttributeNameInvalid("sample", "sample")]
-sample sample: a CloudEvents attribute name is 1 to 20 lower-case letters and digits.
+[CorrelationAttributeNameInvalid("<where>", "<field>")]
+<where> <field>: a CloudEvents attribute name is 1 to 20 lower-case letters and digits.
 
-[CorrelationDocumentAndStream("sample", "sample")]
-sample sample: Document and Stream cannot both be called on one field.
+[CorrelationDocumentAndStream("<where>", "<field>")]
+<where> <field>: Document and Stream cannot both be called on one field.
 
-[CorrelationDocumentTypeInvalid("sample", "sample", 3)]
-sample sample: a document type is 1 to 3 characters with no control character.
+[CorrelationDocumentTypeInvalid("<where>", "<field>", 3)]
+<where> <field>: a document type is 1 to 3 characters with no control character.
 
-[CorrelationFieldTwice("sample", "sample")]
-sample sample is declared twice (names are compared ignoring case).
+[CorrelationFieldTwice("<where>", "<field>")]
+<where> <field> is declared twice (names are compared ignoring case).
 
-[CorrelationHeaderDenied("sample", "sample")]
-sample sample is on the header deny-list and is never a correlation field.
+[CorrelationHeaderDenied("<where>", "<field>")]
+<where> <field> is on the header deny-list and is never a correlation field.
 
-[CorrelationHeaderNameInvalid("sample", "sample")]
-sample sample: a header name is 1 to 256 letters, digits, '.', '_' and '-'.
+[CorrelationHeaderNameInvalid("<where>", "<field>")]
+<where> <field>: a header name is 1 to 256 letters, digits, '.', '_' and '-'.
 
-[CorrelationKindInvalid("sample", "sample")]
-sample sample: a kind is a lower-case letter then up to 39 lower-case letters, digits and '-', or 'document:' and a document type.
+[CorrelationKindInvalid("<where>", "<field>")]
+<where> <field>: a kind is a lower-case letter then up to 39 lower-case letters, digits and '-', or 'document:' and a document type.
 
-[CorrelationKindNotSearched("sample")]
-`sample` was not searched on this topic: the search would be too long.
+[CorrelationKindNotSearched("<kind>")]
+`<kind>` was not searched on this topic: the search would be too long.
 
-[CorrelationKindValuesNotUsed(3, "sample")]
-3 more `sample` values were not used.
+[CorrelationKindValuesNotUsed(3, "<kind>")]
+3 more `<kind>` values were not used.
 
-[CorrelationNeedsReadPayloads("sample")]
-`sample` needs `ReadPayloads`.
+[CorrelationNeedsReadPayloads("<grammar>")]
+`<grammar>` needs `ReadPayloads`.
 
-[CorrelationNeverSearched("sample")]
-`sample` is never searched.
+[CorrelationNeverSearched("<grammar>")]
+`<grammar>` is never searched.
 
-[CorrelationPathInvalid("sample", "sample", 3)]
-sample sample: not a JSON path the search can read ($.name, $.name[0], $.name[*], at most 3 steps).
+[CorrelationPathInvalid("<where>", "<field>", 3)]
+<where> <field>: not a JSON path the search can read ($.name, $.name[0], $.name[*], at most 3 steps).
 
-[CorrelationRedactedNotSearched("sample")]
-`sample` is redacted on this topic and is not searched.
+[CorrelationRedactedNotSearched("<grammar>")]
+`<grammar>` is redacted on this topic and is not searched.
 
-[CorrelationStoreInvalid("sample", "sample", 3)]
-sample sample: a store is 1 to 3 characters.
+[CorrelationStoreInvalid("<where>", "<field>", 3)]
+<where> <field>: a store is 1 to 3 characters.
 
-[CorrelationTooManyFields("sample", 3, 3)]
-sample has 3 fields, the defaults included; the most is 3. Call WithoutDefaults() to drop the defaults.
+[CorrelationTooManyFields("<where>", 3, 5)]
+<where> has 3 fields, the defaults included; the most is 5. Call WithoutDefaults() to drop the defaults.
 
-[CorrelationTraceNeedsHeader("sample", "sample")]
-sample sample: the kind 'trace' is for headers that carry a W3C trace context.
+[CorrelationTraceNeedsHeader("<where>", "<grammar>")]
+<where> <grammar>: the kind 'trace' is for headers that carry a W3C trace context.
 
-[CorrelationValuesNotHeld("sample", 3)]
-sample: 3 values cannot be held in this topic's key format and were not searched.
+[CorrelationValuesNotHeld("<grammar>", 3)]
+<grammar>: 3 values cannot be held in this topic's key format and were not searched.
 
 [CorrelationValuesNotUsed(3)]
 3 more values were not used.
 
-[DisplayNameLength("sample")]
-sample: DisplayName must be 1 to 100 characters.
+[DisplayNameLength("<label>")]
+<label>: DisplayName must be 1 to 100 characters.
 
-[EnvironmentLength("sample")]
-sample: Environment must be 1 to 40 characters.
+[EnvironmentLength("<label>")]
+<label>: Environment must be 1 to 40 characters.
 
-[EstimateSampled(1234, 1234, 3)]
-About 1,234 offsets (an upper bound: offsets are not records) of about 1,234 bytes each, from a sample of at most 3 records.
+[EstimateSampled(1234, 5678, 3)]
+About 1,234 offsets (an upper bound: offsets are not records) of about 5,678 bytes each, from a sample of at most 3 records.
 
 [EstimateSizeUnknown(1234)]
 About 1,234 offsets (an upper bound: offsets are not records); the record size is unknown.
@@ -361,14 +361,14 @@ your hourly allowance on this cluster of 1.2 KiB
 [IndexAuditSuffix(3, ["alpha", "beta", "gamma"], 1234)]
 ; narrowed by the host's record index to 3 ranges of alpha, beta and gamma (1,234 offsets)
 
-[IndexCaveat(1234, 1234)]
-Read only where the host's record index pointed (1,234 of 1,234 offsets); other matches in the window were not looked for.
+[IndexCaveat(1234, 5678)]
+Read only where the host's record index pointed (1,234 of 5,678 offsets); other matches in the window were not looked for.
 
 [IndexHintsNotUsed(3)]
  3 further hints were not used.
 
-[IndexNarrowed(3, 1234, 1234)]
-The host's record index narrowed this search to 3 ranges (1,234 of 1,234 offsets of the window).
+[IndexNarrowed(3, 1234, 5678)]
+The host's record index narrowed this search to 3 ranges (1,234 of 5,678 offsets of the window).
 
 [IndexNoMatch(1234, 3)]
 No match in the 1,234 records read from the 3 ranges the host's record index named. The rest of the window was not read.
@@ -376,89 +376,89 @@ No match in the 1,234 records read from the 3 ranges the host's record index nam
 [IndexOffsets(1234)]
 1,234 offsets
 
-[KeyFormatAssumed("sample")]
-sample (assumed)
+[KeyFormatAssumed("<format>")]
+<format> (assumed)
 
 [KeyFormatExpectedWholeNumber(3)]
 expected a whole number that fits in 3 bytes
 
-[KeyFormatNoPrefix("sample")]
-a prefix needs a text key format, and this topic's keys are sample
+[KeyFormatNoPrefix("<format>")]
+a prefix needs a text key format, and this topic's keys are <format>
 
-[LimitDurationOutOfRange("sample", "sample", 01:30:00, 01:30:00, 01:30:00)]
-samplesample must be between 01:30:00 and 01:30:00, but is 01:30:00.
+[LimitDurationOutOfRange("<prefix>", "<name>", 01:30:00, 00:00:45, 02:00:00)]
+<prefix><name> must be between 00:00:45 and 02:00:00, but is 01:30:00.
 
-[LimitOutOfRange("sample", "sample", 1234, 1234, 1234)]
-samplesample must be between 1,234 and 1,234, but is 1,234.
+[LimitOutOfRange("<prefix>", "<name>", 1234, 5678, 9012)]
+<prefix><name> must be between 5,678 and 9,012, but is 1,234.
 
-[MemberBehind(1234, 3, "sample")]
-1234 record(s) waiting on its 3 partition(s) in consumer group sample
+[MemberBehind(1234, 3, "<groupId>")]
+1234 record(s) waiting on its 3 partition(s) in consumer group <groupId>
 
-[MemberEndOffsetUnknown("sample", 3)]
-the end offset of sample partition 3 is not known
+[MemberEndOffsetUnknown("<topic>", 3)]
+the end offset of <topic> partition 3 is not known
 
-[MemberFirstOffsetUnknown("sample", 3)]
-the first offset of sample partition 3 is not known, and the group has committed none
+[MemberFirstOffsetUnknown("<topic>", 3)]
+the first offset of <topic> partition 3 is not known, and the group has committed none
 
-[MemberGroupNotRead("sample", "sample")]
-consumer group sample could not be read: sample
+[MemberGroupNotRead("<groupId>", "<problem>")]
+consumer group <groupId> could not be read: <problem>
 
-[MemberNotAMember("sample", "sample", 3)]
-not a member of consumer group sample (sample, 3 member(s))
+[MemberNotAMember("<groupId>", "<state>", 3)]
+not a member of consumer group <groupId> (<state>, 3 member(s))
 
-[MemberOffsetsNotRead("sample", 3, "sample")]
-the offsets of sample partition 3 could not be read: sample
+[MemberOffsetsNotRead("<topic>", 3, "<problem>")]
+the offsets of <topic> partition 3 could not be read: <problem>
 
-[MemberTakingOver(3, "sample")]
-taking over 3 partition(s) in consumer group sample
+[MemberTakingOver(3, "<groupId>")]
+taking over 3 partition(s) in consumer group <groupId>
 
-[NoBootstrapServers("sample")]
-sample: the configuration has no bootstrap.servers.
+[NoBootstrapServers("<label>")]
+<label>: the configuration has no bootstrap.servers.
 
-[NotListed("sample", "sample")]
-Not listed: sample, because sample.
+[NotListed("<what>", "<reason>")]
+Not listed: <what>, because <reason>.
 
-[NotPrunedEmptyKey("sample")]
-sample does not decide the partition of an empty key
+[NotPrunedEmptyKey("<partitioner>")]
+<partitioner> does not decide the partition of an empty key
 
-[NotPrunedKeyUndecided("sample")]
-sample does not decide the partition of every key the search names
+[NotPrunedKeyUndecided("<partitioner>")]
+<partitioner> does not decide the partition of every key the search names
 
-[NotPrunedMismatch(3, 1234, "sample", false, 3)]
-record 3/1234 is in partition 3, and sample maps its key to partition 3
+[NotPrunedMismatch(3, 1234, "<partitioner>", false, 5)]
+record 3/1234 is in partition 3, and <partitioner> maps its key to partition 5
 
-[NotPrunedMismatch(3, 1234, "sample", true, 3)]
-record 3/1234 is in partition 3, and sample maps its key to another partition
+[NotPrunedMismatch(3, 1234, "<partitioner>", true, 5)]
+record 3/1234 is in partition 3, and <partitioner> maps its key to another partition
 
 [NotPrunedRangeWithoutKeys(3)]
 partition 3 gave no keyed record to check
 
-[NotPrunedTooFewKeys(3, 3)]
-only 3 keyed records could be checked; at least 3 are needed
+[NotPrunedTooFewKeys(3, 5)]
+only 3 keyed records could be checked; at least 5 are needed
 
-[OnTopic("sample", "sample")]
-on sample: sample
+[OnTopic("<topic>", "<message>")]
+on <topic>: <message>
 
-[OptionOutOfRange("sample", 01:30:00, 01:30:00, 01:30:00)]
-sample must be between 01:30:00 and 01:30:00, but is 01:30:00.
+[OptionOutOfRange("<name>", 01:30:00, 00:00:45, 02:00:00)]
+<name> must be between 00:00:45 and 02:00:00, but is 01:30:00.
 
-[OptionsNotValid(["alpha", "beta"])]
-Data Studio's Kafka options are not valid: alpha beta
+[OptionsNotValid(["<problems> 1", "<problems> 2"])]
+Data Studio's Kafka options are not valid: <problems> 1 <problems> 2
 
-[PatternMatchesEmpty("sample")]
-sample matches an empty text, so it would mask nothing and run on every value.
+[PatternMatchesEmpty("<shown>")]
+<shown> matches an empty text, so it would mask nothing and run on every value.
 
-[PatternNameInvalid("sample")]
-sample: a pattern name is 1 to 64 letters, digits, '-' or '_'.
+[PatternNameInvalid("<label>")]
+<label>: a pattern name is 1 to 64 letters, digits, '-' or '_'.
 
-[PatternNeedsBacktracking("sample")]
-sample uses a construct that cannot run without backtracking (backreferences, lookarounds, atomic groups and conditionals are refused).
+[PatternNeedsBacktracking("<shown>")]
+<shown> uses a construct that cannot run without backtracking (backreferences, lookarounds, atomic groups and conditionals are refused).
 
-[PatternNotARegularExpression("sample")]
-sample is not a regular expression .NET can read.
+[PatternNotARegularExpression("<shown>")]
+<shown> is not a regular expression .NET can read.
 
-[PatternTooLong("sample", 3, 3)]
-sample is 3 characters long; the most is 3.
+[PatternTooLong("<shown>", 3, 5)]
+<shown> is 3 characters long; the most is 5.
 
 [PredicateAuditPhrase(Invalid)]
 invalid search text
@@ -523,38 +523,38 @@ wrong kind of value
 [PredicateAuditPhrase(KeyNotValid)]
 value not valid for the key format
 
-[PredicateErrorShown(3, "sample")]
-Position 3: sample
+[PredicateErrorShown(3, "<message>")]
+Position 3: <message>
 
-[PredicateExpectedAfterFound("sample", "sample", "sample")]
-expected sample after sample, found sample.
+[PredicateExpectedAfterFound("<expected>", "<after>", "<found>")]
+expected <expected> after <after>, found <found>.
 
-[PredicateExpectedFound("sample", "sample")]
-expected sample, found sample.
+[PredicateExpectedFound("<expected>", "<found>")]
+expected <expected>, found <found>.
 
-[PredicateFoundToken("sample")]
-'sample'
+[PredicateFoundToken("<token>")]
+'<token>'
 
-[PredicateJsonPathProblem("sample", "sample")]
-the JSON path 'sample' sample
+[PredicateJsonPathProblem("<path>", "<problem>")]
+the JSON path '<path>' <problem>
 
-[PredicateKeyNotValid("sample", "sample")]
-this value is not a valid sample key: sample.
+[PredicateKeyNotValid("<format>", "<problem>")]
+this value is not a valid <format> key: <problem>.
 
-[PredicateOperatorNotAllowed("sample", "sample", "sample")]
-'sample' cannot be used on sample: sample.
+[PredicateOperatorNotAllowed("<operator>", "<field>", "<reason>")]
+'<operator>' cannot be used on <field>: <reason>.
 
-[PredicatePutInQuotes("sample")]
-put this value in quotes: sample compares as text.
+[PredicatePutInQuotes("<field>")]
+put this value in quotes: <field> compares as text.
 
-[PredicateReasonWriteNull("sample")]
-write sample = null for a JSON null
+[PredicateReasonWriteNull("<field>")]
+write <field> = null for a JSON null
 
-[PredicateRedactedEqualsAndIn("sample", "sample")]
-sample is redacted by sample: only = and in can search it.
+[PredicateRedactedEqualsAndIn("<field>", "<rule>")]
+<field> is redacted by <rule>: only = and in can search it.
 
-[PredicateRedactedNotSearchable("sample", "sample")]
-sample is redacted by sample and cannot be searched.
+[PredicateRedactedNotSearchable("<field>", "<rule>")]
+<field> is redacted by <rule> and cannot be searched.
 
 [PredicateTextTooLong(3)]
 the search text is 3 characters long; the most is 2,000.
@@ -565,11 +565,11 @@ the query has 3 conditions; the most is 32.
 [PredicateTooManyValues(3)]
 the list has 3 values; the most is 100.
 
-[PredicateUnknownField("sample")]
-unknown field 'sample'. Search fields are key, header.<name>, ce.<attribute>, any, value and $.json.paths.
+[PredicateUnknownField("<field>")]
+unknown field '<field>'. Search fields are key, header.<name>, ce.<attribute>, any, value and $.json.paths.
 
-[PredicateValueNotAvailable("sample")]
-sample reads the record's value, which is not available here.
+[PredicateValueNotAvailable("<field>")]
+<field> reads the record's value, which is not available here.
 
 [PredicateValueTooLong(3)]
 this value is 3 characters long; the most is 1,000.
@@ -592,23 +592,23 @@ slow: each event's data is parsed as JSON
 [PredicateVerdictJsonPath(true, true)]
 slow: each event's data is parsed as JSON; the topic's redaction rules run on each value
 
-[PredicateVerdictKeyAsText("sample", false)]
-slow: each key is formatted as text (sample)
+[PredicateVerdictKeyAsText("<format>", false)]
+slow: each key is formatted as text (<format>)
 
-[PredicateVerdictKeyAsText("sample", true)]
-slow: each key is formatted as text (sample, assumed)
+[PredicateVerdictKeyAsText("<format>", true)]
+slow: each key is formatted as text (<format>, assumed)
 
-[PredicateVerdictKeyBytes("sample", false)]
-compared as bytes (sample)
+[PredicateVerdictKeyBytes("<format>", false)]
+compared as bytes (<format>)
 
-[PredicateVerdictKeyBytes("sample", true)]
-compared as bytes (sample, assumed)
+[PredicateVerdictKeyBytes("<format>", true)]
+compared as bytes (<format>, assumed)
 
-[PredicateVerdictKeyDecoded("sample", false)]
-compared as bytes; a key with escapes is decoded (sample)
+[PredicateVerdictKeyDecoded("<format>", false)]
+compared as bytes; a key with escapes is decoded (<format>)
 
-[PredicateVerdictKeyDecoded("sample", true)]
-compared as bytes; a key with escapes is decoded (sample, assumed)
+[PredicateVerdictKeyDecoded("<format>", true)]
+compared as bytes; a key with escapes is decoded (<format>, assumed)
 
 [PredicateVerdictValueAsText(false, false)]
 slow: each value is decoded as text
@@ -622,29 +622,29 @@ slow: each event's data is decoded as text
 [PredicateVerdictValueAsText(true, true)]
 slow: each event's data is decoded as text; the topic's redaction rules run on each value
 
-[PruningAudit(false, "sample", "sample")]
-; pruned to partitions sample of sample
+[PruningAudit(false, "<partitions>", "<topic>")]
+; pruned to partitions <partitions> of <topic>
 
-[PruningAudit(true, "sample", "sample")]
-; pruned to partition sample of sample
+[PruningAudit(true, "<partitions>", "<topic>")]
+; pruned to partition <partitions> of <topic>
 
-[PruningAuditMasked(3, 3, "sample")]
-; pruned to 3 of 3 partitions of sample
+[PruningAuditMasked(3, 5, "<topic>")]
+; pruned to 3 of 5 partitions of <topic>
 
-[PruningCaveat(false, "sample", 3, "sample", "sample", 3)]
-This search read only partitions sample of 3 of sample (sample, verified on 3 records).
+[PruningCaveat(false, "<partitions>", 3, "<topic>", "<partitioner>", 5)]
+This search read only partitions <partitions> of 3 of <topic> (<partitioner>, verified on 5 records).
 
-[PruningCaveat(true, "sample", 3, "sample", "sample", 3)]
-This search read only partition sample of 3 of sample (sample, verified on 3 records).
+[PruningCaveat(true, "<partitions>", 3, "<topic>", "<partitioner>", 5)]
+This search read only partition <partitions> of 3 of <topic> (<partitioner>, verified on 5 records).
 
-[PruningOnePartition("sample", 3, 3, 3)]
-one partition: sample maps the key to partition 3 of 3 (verified on 3 records)
+[PruningOnePartition("<partitioner>", 3, 5, 7)]
+one partition: <partitioner> maps the key to partition 3 of 5 (verified on 7 records)
 
-[PruningSeveralPartitions("sample", 3, "sample", 3)]
-pruned to partitions sample of 3 (sample, verified on 3 records)
+[PruningSeveralPartitions("<partitions>", 3, "<partitioner>", 5)]
+pruned to partitions <partitions> of 3 (<partitioner>, verified on 5 records)
 
-[RecordGone(1234, "sample", 3, 1234)]
-Offset 1234 is gone: the earliest offset sample/3 still holds is 1234 (retention or DeleteRecords removed the rest).
+[RecordGone(1234, "<topic>", 3, 5678)]
+Offset 1234 is gone: the earliest offset <topic>/3 still holds is 5678 (retention or DeleteRecords removed the rest).
 
 [RecordNoneAtOffset(1234)]
 No record at offset 1234: the topic is compacted, or the offset holds a transaction marker or an aborted record. The nearest records are shown.
@@ -652,14 +652,14 @@ No record at offset 1234: the topic is compacted, or the offset holds a transact
 [RecordNotAnOffset(1234)]
 Offset 1234 is not an offset.
 
-[RecordNotWritten(1234, "sample", 3, 1234)]
-Offset 1234 has not been written yet: sample/3 ends at offset 1234.
+[RecordNotWritten(1234, "<topic>", 3, 5678)]
+Offset 1234 has not been written yet: <topic>/3 ends at offset 5678.
 
-[RecordPartitionNotFound(3, "sample")]
-Partition 3 of topic sample was not found, or this application's credentials cannot describe it.
+[RecordPartitionNotFound(3, "<topic>")]
+Partition 3 of topic <topic> was not found, or this application's credentials cannot describe it.
 
-[RecordPastLastStable(1234, 1234)]
-Offset 1234 is past the last stable offset 1234: an open transaction holds it.
+[RecordPastLastStable(1234, 5678)]
+Offset 1234 is past the last stable offset 5678: an open transaction holds it.
 
 [RecordStop(Completed, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
 The read failed. The application's log has the reason.
@@ -700,29 +700,29 @@ The read failed. The application's log has the reason.
 [RecordStop(Paused, 01:30:00, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
 The read failed. The application's log has the reason.
 
-[RedactionAttributeNameInvalid("sample")]
-sample: a redaction rule's CloudEvents attribute name must be 1 to 64 lower-case letters and digits.
+[RedactionAttributeNameInvalid("<label>")]
+<label>: a redaction rule's CloudEvents attribute name must be 1 to 64 lower-case letters and digits.
 
-[RedactionAttributeTwice("sample", "sample")]
-sample declares a redaction rule on CloudEvents attribute 'sample' twice.
+[RedactionAttributeTwice("<label>", "<attribute>")]
+<label> declares a redaction rule on CloudEvents attribute '<attribute>' twice.
 
-[RedactionHeaderDenied("sample", "sample")]
-sample: header 'sample' is on the built-in deny-list, which can never be searched. Remove Searchable().
+[RedactionHeaderDenied("<label>", "<header>")]
+<label>: header '<header>' is on the built-in deny-list, which can never be searched. Remove Searchable().
 
-[RedactionHeaderNameLength("sample")]
-sample: a redaction rule's header name must be 1 to 256 characters with no control character.
+[RedactionHeaderNameLength("<label>")]
+<label>: a redaction rule's header name must be 1 to 256 characters with no control character.
 
-[RedactionHeaderTwice("sample", "sample")]
-sample declares a redaction rule on header 'sample' twice (names are compared ignoring case).
+[RedactionHeaderTwice("<label>", "<header>")]
+<label> declares a redaction rule on header '<header>' twice (names are compared ignoring case).
 
-[RedactionKeyTwice("sample")]
-sample declares a redaction rule on the key twice.
+[RedactionKeyTwice("<label>")]
+<label> declares a redaction rule on the key twice.
 
-[RedactionPathInvalid("sample", "sample")]
-sample: the redaction path 'sample' is not a JSON path the search can read ($.name, $.name[0], $.name[*]).
+[RedactionPathInvalid("<label>", "<path>")]
+<label>: the redaction path '<path>' is not a JSON path the search can read ($.name, $.name[0], $.name[*]).
 
-[RedactionPathTwice("sample", "sample")]
-sample declares a redaction rule on 'sample' twice (member names are compared ignoring case).
+[RedactionPathTwice("<label>", "<path>")]
+<label> declares a redaction rule on '<path>' twice (member names are compared ignoring case).
 
 [ScanRefusal(ProcessBusy, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
 The most searches this application runs at once are already running. Try again when one has finished.
@@ -745,48 +745,48 @@ The application is shutting down.
 [ScanRefusal(ProfileForbids, KafkaSpentBudget { Scope = Process, BytesPerHour = 2147483648 })]
 This cluster's profile forbids this.
 
-[SourceFailed("sample")]
+[SourceFailed("<exceptionType>")]
 What: clusters
-Reason: the source failed (sample)
-Text: The source failed and listed nothing (sample).
+Reason: the source failed (<exceptionType>)
+Text: The source failed and listed nothing (<exceptionType>).
 
-[SourceFailedAgain("sample")]
+[SourceFailedAgain("<exceptionType>")]
 What: tenant clusters
-Reason: the source failed (sample)
-Text: The source failed when it was asked again, so its tenant clusters were not listed (sample).
+Reason: the source failed (<exceptionType>)
+Text: The source failed when it was asked again, so its tenant clusters were not listed (<exceptionType>).
 
-[SourceIncomplete("sample", "sample")]
-Source: sample
+[SourceIncomplete("<source>", "<text>")]
+Source: <source>
 What: some clusters
 Reason: the application had not started
-Text: sample
+Text: <text>
 Generic: Not listed: some clusters, because the application had not started.
 
-[TenantIdInvalid("sample", 3)]
-sample: a tenant id must be 1 to 3 characters with no control character.
+[TenantIdInvalid("<label>", 3)]
+<label>: a tenant id must be 1 to 3 characters with no control character.
 
-[TenantParentNotListed("sample")]
+[TenantParentNotListed("<key>")]
 What: a tenant cluster
 Reason: its cluster was not listed
-Text: Tenant clusters of 'sample' were not listed because that cluster was not.
+Text: Tenant clusters of '<key>' were not listed because that cluster was not.
 
-[TooManyConsumerGroups("sample", 3)]
-sample: at most 3 consumer groups can be declared.
+[TooManyConsumerGroups("<label>", 3)]
+<label>: at most 3 consumer groups can be declared.
 
-[TooManyPathRules("sample", 3, 3)]
-sample declares 3 JSON-path redaction rules; the most is 3.
+[TooManyPathRules("<label>", 3, 5)]
+<label> declares 3 JSON-path redaction rules; the most is 5.
 
-[TooManyPatterns("sample", 3, 3)]
-sample declares 3 redaction patterns; the most is 3.
+[TooManyPatterns("<label>", 3, 5)]
+<label> declares 3 redaction patterns; the most is 5.
 
-[TopicDescriptionLength("sample", "sample")]
-sample 'sample': Description must be 1 to 500 characters.
+[TopicDescriptionLength("<label>", "<name>")]
+<label> '<name>': Description must be 1 to 500 characters.
 
-[TopicNameInvalid("sample", "sample")]
-sample 'sample': the name must be 1 to 249 characters of letters, digits, '.', '_' and '-', and not '.' or '..'.
+[TopicNameInvalid("<label>", "<name>")]
+<label> '<name>': the name must be 1 to 249 characters of letters, digits, '.', '_' and '-', and not '.' or '..'.
 
-[TwoDrivers("sample", "sample")]
-Data Studio's Kafka engine already uses the sample driver, and sample was asked for as well: an application uses one Kafka driver.
+[TwoDrivers("<existing>", "<requested>")]
+Data Studio's Kafka engine already uses the <existing> driver, and <requested> was asked for as well: an application uses one Kafka driver.
 
 [UndecidableOneRecord(KeyNotText)]
 1 record had a key that could not be read as text
@@ -848,23 +848,23 @@ Data Studio's Kafka engine already uses the sample driver, and sample was asked 
 [UndecidableRecords(1234, RedactionNotApplied)]
 1,234 records could not be searched, because a redaction rule could not be applied to their value
 
-[ValueFormatCloudEventBinary("sample")]
-CloudEvents (binary), sample
+[ValueFormatCloudEventBinary("<dataFormat>")]
+CloudEvents (binary), <dataFormat>
 
-[ValueFormatCloudEventStructuredOf("sample")]
-CloudEvents (structured), sample
+[ValueFormatCloudEventStructuredOf("<what>")]
+CloudEvents (structured), <what>
 
-[ValueTooLarge(1234, 1234)]
-This value is 1.2 KiB, more than KafkaOptions.Limits.MaxExportBytes (1.2 KiB)
+[ValueTooLarge(1234, 5678)]
+This value is 1.2 KiB, more than KafkaOptions.Limits.MaxExportBytes (5.5 KiB)
 
-[VerdictNotPruned("sample", "sample")]
-sample; not pruned: sample
+[VerdictNotPruned("<description>", "<reason>")]
+<description>; not pruned: <reason>
 
-[WindowApiUnsupported("sample")]
-This broker does not support sample, so the window does not use it
+[WindowApiUnsupported("<api>")]
+This broker does not support <api>, so the window does not use it
 
-[WindowConfigNotReadable("sample")]
-sample. The topic's timestamp type is assumed to be CreateTime, so a margin is read past the window's end
+[WindowConfigNotReadable("<error>")]
+<error>. The topic's timestamp type is assumed to be CreateTime, so a margin is read past the window's end
 
 [WindowMarginRead(01:30:00, 1234)]
 A record stamped more than 90 min before a later one is not found after offset 1234
@@ -872,17 +872,17 @@ A record stamped more than 90 min before a later one is not found after offset 1
 [WindowNoMargin(1234)]
 No margin is read past the window's end: a record stamped earlier than one before offset 1234 but appended after it is not found
 
-[WindowPartitionAddedToTail(3, "sample")]
-Partition 3 of sample was added after the tail started; it is read from its end.
+[WindowPartitionAddedToTail(3, "<topic>")]
+Partition 3 of <topic> was added after the tail started; it is read from its end.
 
 [WindowPartitionsFixed(11/02/2026 06:00:00 +00:00)]
 A partition added after 2026-11-02 06:00:00Z is not read: a window reads the partitions its topics had when it was resolved
 
-[WindowPartitionsPruned(false, "sample", "sample", "sample", 3)]
-Only partitions sample of sample are read: sample maps the key to them, verified on 3 records of this window.
+[WindowPartitionsPruned(false, "<partitions>", "<topic>", "<partitioner>", 3)]
+Only partitions <partitions> of <topic> are read: <partitioner> maps the key to them, verified on 3 records of this window.
 
-[WindowPartitionsPruned(true, "sample", "sample", "sample", 3)]
-Only partition sample of sample is read: sample maps the key to it, verified on 3 records of this window.
+[WindowPartitionsPruned(true, "<partitions>", "<topic>", "<partitioner>", 3)]
+Only partition <partitions> of <topic> is read: <partitioner> maps the key to it, verified on 3 records of this window.
 
 [WindowRetentionGap(null, 1234)]
 Records before offset 1234 are gone (retention): the earliest retained record is offset 1234
@@ -890,11 +890,11 @@ Records before offset 1234 are gone (retention): the earliest retained record is
 [WindowRetentionGap(11/02/2026 06:00:00 +00:00, 1234)]
 Records before 2026-11-02 06:00:00Z are gone (retention): the earliest retained record is offset 1234
 
-[WindowStoppedAtLso(1234, 1234)]
-Stopped at offset 1234: an open transaction holds offsets up to 1234. Include uncommitted records to read past it.
+[WindowStoppedAtLso(1234, 5678)]
+Stopped at offset 1234: an open transaction holds offsets up to 5678. Include uncommitted records to read past it.
 
-[WindowTailPastEnd(3, "sample", 1234)]
-Partition 3 of sample is shorter than where the tail paused (recreated or truncated); it is read from offset 1234.
+[WindowTailPastEnd(3, "<topic>", 1234)]
+Partition 3 of <topic> is shorter than where the tail paused (recreated or truncated); it is read from offset 1234.
 
 [WireFormatSchemaId(3)]
 Confluent wire format, schema id 3
