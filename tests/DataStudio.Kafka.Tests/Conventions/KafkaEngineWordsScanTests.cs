@@ -14,8 +14,16 @@ namespace DataStudio.Kafka.Tests.Conventions;
 /// <para>
 /// A string literal, plain or interpolated, is refused as an argument of: <c>throw new InvalidOperationException(</c>; <c>problems.Add(</c> (the startup problems every options validation
 /// and every driver's <c>Validate</c> collects); the constructor of a source's note (<c>KafkaSourceNote</c>) and of the registry's (<c>KafkaRegistryNote</c>); and the third argument
-/// (why) of a <c>KafkaSettingOverride</c>, written with its type or target-typed in a file that names it. An <c>ArgumentException</c>-family throw is a caller's misuse of an
-/// internal API and is not a sink. A log template is pinned by the event catalogue (D49: one template per event) and is not read here.
+/// (why) of a <c>KafkaSettingOverride</c>, written with its type or target-typed in a file that names it; and the <c>IncompleteNote:</c> argument of a source's contribution. An
+/// <c>ArgumentException</c>-family throw is a caller's misuse of an internal API and is not a sink. A log template is pinned by the event catalogue (D49: one template per event)
+/// and is not read here.
+/// </para>
+/// <para>
+/// One rule needs no sink: a <b>sentence-shaped</b> string literal (it starts with an uppercase letter, contains a space and ends with a full stop; an interpolated literal is judged by
+/// its text without the holes) outside the assembly's words type fails, whatever it is passed to or kept in, a constant, a field, a local or a dictionary entry. It is allowed in the
+/// arguments of an <c>ArgumentException</c>-family constructor, in the reasoned lists below (<see cref="Invariants" />, <see cref="Pinned" />), and, file by file, in the engine files
+/// that still hold visitor text for task 4p2r (<see cref="Debt" />). The rule sees a sentence's shape and not a visitor's text: the correlation notes, the record-evaluation reasons and
+/// the member details are not sentence-shaped, and are task 4p2r's too.
 /// </para>
 /// <para>
 /// The scan reads the source with comments and literals blanked to find where a sink is called, then reads the call's arguments from the original text, so a sink named in a
@@ -44,6 +52,31 @@ public class KafkaEngineWordsScanTests
         ("src/DataStudio.Kafka.Core/Wire/WireErrors.cs", "The wire call failed: ", "reading the value of a failed wire result is a caller's bug: the engine checks the error first"),
         ("src/DataStudio.Kafka.Confluent/ConfluentCluster.cs", "The cluster's connection is another Kafka driver's: the Confluent driver cannot use it.", "unreachable: Validate refuses another driver's connection at startup"),
         ("src/DataStudio.Kafka.Dekaf/Wire/DekafClientSettings.cs", "The cluster's connection is another Kafka driver's: the Dekaf driver cannot use it.", "unreachable: Validate refuses another driver's connection at startup"),
+        ("src/DataStudio.Kafka.Core/Clusters/KafkaClusterRegistry.cs", "No Kafka cluster is registered under that key.", "a lookup by an internal key, which the engine took from its own registry: a caller's misuse of an internal API, as an ArgumentException would be"),
+    ];
+
+    /// <summary>A sentence that stays where it is because its baseline already pins it: <c>KafkaAccessText</c> is the engine's formatter of what a visitor is told of an error.</summary>
+    private static readonly (string File, string Literal, string Reason)[] Pinned =
+    [
+        ("src/DataStudio.Kafka.Core/Catalog/KafkaAccess.cs", "A host that cannot be reached and a listener that does not speak TLS look the same here", "KafkaAccessText.DeadlineNote, pinned in WordsTests_DataStudioKafkaCore with the rest of KafkaAccessText"),
+    ];
+
+    private static readonly (string File, string Literal, string Reason)[] Excused = [.. Invariants, .. Pinned];
+
+    /// <summary>
+    /// The engine files that still spell a sentence a visitor reads outside <c>KafkaEngineText</c>, each excused for the rule that sees a sentence-shaped literal anywhere (and
+    /// only for that rule: a sink is never excused here). The debt is written down so that it cannot grow unseen; a file whose text has moved fails the test until it is removed
+    /// from the list.
+    /// </summary>
+    private static readonly (string File, string Reason)[] Debt =
+    [
+        ("src/DataStudio.Kafka.Core/Export/KafkaExportWriter.cs", "task 4p2r"),
+        ("src/DataStudio.Kafka.Core/Index/KafkaIndexNarrowing.cs", "task 4p2r"),
+        ("src/DataStudio.Kafka.Core/Predicates/PredicateParser.cs", "task 4p2r"),
+        ("src/DataStudio.Kafka.Core/Scanning/KafkaRecordRead.cs", "task 4p2r"),
+        ("src/DataStudio.Kafka.Core/Scanning/KafkaScanner.cs", "task 4p2r"),
+        ("src/DataStudio.Kafka.Core/Scanning/PartitionerVerifier.cs", "task 4p2r"),
+        ("src/DataStudio.Kafka.Core/Windows/WindowModels.cs", "task 4p2r"),
     ];
 
     [Fact]
@@ -81,28 +114,41 @@ public class KafkaEngineWordsScanTests
 
         sinks.Should().BeGreaterThan(40, "the four assemblies call a good many sinks, all of them with a words member");
 
+        // The rule that reads every literal sees the sentences of the words types themselves: a rule that found none there would be reading nothing.
+        int sentencesInWords = Assemblies.Sum(x => Scan(x.Folder + "/" + x.Words, File.ReadAllText(RepositoryRoot.Combine([.. x.Folder.Split('/'), .. x.Words.Split('/')]))).Found.Count(static y => y.Sink == SentenceRule));
+
+        sentencesInWords.Should().BeGreaterThan(10, "the words types spell the sentences of the four assemblies");
+
         List<Finding> unexcused = [];
         HashSet<int> used = [];
 
+        HashSet<string> debtUsed = [];
+
         foreach (Finding finding in findings)
         {
-            int index = Array.FindIndex(Invariants, x => x.File == finding.File && finding.Literal.Contains(x.Literal, StringComparison.Ordinal));
+            int index = Array.FindIndex(Excused, x => x.File == finding.File && finding.Literal.Contains(x.Literal, StringComparison.Ordinal));
 
-            if (index < 0)
-            {
-                unexcused.Add(finding);
-            }
-            else
+            if (index >= 0)
             {
                 used.Add(index);
             }
+            else if (finding.Sink == SentenceRule && Array.Exists(Debt, x => x.File == finding.File))
+            {
+                debtUsed.Add(finding.File);
+            }
+            else
+            {
+                unexcused.Add(finding);
+            }
         }
 
-        unexcused.Select(static x => x.ToString()).Should().BeEmpty(
+        Debt.Select(static x => x.File).Where(x => !debtUsed.Contains(x)).Should().BeEmpty("a file whose visitor text has moved is removed from the debt list (task 4p2r)");
+
+        string.Join("\n", unexcused.Select(static x => x.ToString())).Should().BeEmpty(
             "a sentence a host or a visitor reads is a member of its assembly's words type (D49), where its baseline pins it; an internal invariant is added to the list with a reason");
 
-        Enumerable.Range(0, Invariants.Length).Where(x => !used.Contains(x)).Select(x => Invariants[x].File + ": " + Invariants[x].Literal).Should().BeEmpty(
-            "an allow-listed invariant that the code no longer holds is removed from the list");
+        string.Join("\n", Enumerable.Range(0, Excused.Length).Where(x => !used.Contains(x)).Select(x => Excused[x].File + ": " + Excused[x].Literal)).Should().BeEmpty(
+            "an allow-listed sentence that the code no longer holds is removed from the list");
     }
 
     [Fact]
@@ -146,9 +192,71 @@ public class KafkaEngineWordsScanTests
         (int quietSinks, IReadOnlyList<Finding> quiet) = Scan("src/Quiet.cs", Quiet);
 
         plantedSinks.Should().Be(6);
-        planted.Select(static x => x.Literal).Should().BeEquivalentTo("\"Some sentence.\"", "$\"Another {label} sentence.\"", "\"A problem.\"", "label + \": another problem.\"", "\"a cluster\", \"why\", \"text\"", "\"source\", \"text\", \"what\", \"reason\"");
+        planted.Where(static x => x.Sink != SentenceRule).Select(static x => x.Literal).Should().BeEquivalentTo("\"Some sentence.\"", "$\"Another {label} sentence.\"", "\"A problem.\"", "label + \": another problem.\"", "\"a cluster\", \"why\", \"text\"", "\"source\", \"text\", \"what\", \"reason\"");
         quietSinks.Should().Be(2, "the throw and the problems.Add that name a words member are sinks, and they carry no literal");
         quiet.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_scan_finds_a_sentence_in_a_constant_a_local_and_an_incomplete_note_and_not_in_a_caller_error_or_a_token()
+    {
+        const string Planted = """
+            namespace X;
+            internal sealed class Planted
+            {
+                private const string InAConst = "A sentence in a const.";
+                private static readonly Dictionary<string, string> InADictionary = new() { ["key"] = "A sentence in a dictionary." };
+
+                void A(string label)
+                {
+                    string inALocal = "A sentence in a local.";
+                    string interpolated = $"A sentence about {label} in an interpolated local.";
+                    var contribution = new KafkaClusterContribution([], [], Incomplete: true, IncompleteNote: "Listed once started.");
+                }
+            }
+            """;
+
+        const string Quiet = """
+            namespace X;
+            internal sealed class Quiet
+            {
+                private const string Token = "NotASentence";
+                private const string Format = "{0} and {1}";
+                private const string Name = "Some key";
+                private const string Lower = "a sentence that starts in lower case.";
+                private const string NoStop = "A sentence with no full stop";
+
+                void A(string label)
+                {
+                    throw new ArgumentException("A caller's misuse of an internal API.", nameof(label));
+                    throw new ArgumentNullException(nameof(label), "A null is a caller's misuse too.");
+                    // string inAComment = "A sentence in a comment.";
+                    var contribution = new KafkaClusterContribution([], [], Incomplete: true, IncompleteNote: KafkaWolverineText.TenantClustersListedAfterStart);
+                }
+            }
+            """;
+
+        (int plantedSinks, IReadOnlyList<Finding> planted) = Scan("src/Planted.cs", Planted);
+        (int quietSinks, IReadOnlyList<Finding> quiet) = Scan("src/Quiet.cs", Quiet);
+
+        planted.Where(static x => x.Sink == SentenceRule).Select(static x => x.Literal).Should().BeEquivalentTo(
+            "A sentence in a const.", "A sentence in a dictionary.", "A sentence in a local.", "A sentence about  in an interpolated local.", "Listed once started.");
+        planted.Where(static x => x.Sink == "IncompleteNote:").Select(static x => x.Literal).Should().Equal("\"Listed once started.\"");
+        plantedSinks.Should().Be(1);
+        quietSinks.Should().Be(1, "an IncompleteNote of a words member is a sink with no literal");
+        quiet.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_sentence_is_shaped_like_one_and_a_token_a_format_and_a_name_are_not()
+    {
+        SentenceShaped("The batches of a scan can be read once.").Should().BeTrue();
+        SentenceShaped("Tenant clusters are listed once the application has started.").Should().BeTrue();
+        SentenceShaped("NotASentence.").Should().BeFalse("no space");
+        SentenceShaped("{0} and {1}.").Should().BeFalse("no capital");
+        SentenceShaped("A sentence with no full stop").Should().BeFalse("no full stop");
+        SentenceShaped("a sentence in lower case.").Should().BeFalse("no capital");
+        SentenceShaped(string.Empty).Should().BeFalse();
     }
 
     [Fact]
@@ -176,7 +284,7 @@ public class KafkaEngineWordsScanTests
         (int sinks, IReadOnlyList<Finding> found) = Scan("src/Reader.cs", Planted);
 
         sinks.Should().Be(4);
-        found.Select(static x => x.Literal).Should().BeEquivalentTo("\"Because it is so.\"", "\"Target typed.\"");
+        found.Where(static x => x.Sink != SentenceRule).Select(static x => x.Literal).Should().BeEquivalentTo("\"Because it is so.\"", "\"Target typed.\"");
 
         (_, IReadOnlyList<Finding> elsewhere) = Scan("src/Other.cs", "namespace X; class C { void A() { var x = new(\"a\", \"b\", \"c\"); } }");
 
@@ -250,7 +358,192 @@ public class KafkaEngineWordsScanTests
             }
         }
 
+        foreach (Match match in IncompleteNote.Matches(code))
+        {
+            int start = match.Index + match.Length;
+            string value = source[start..EndOfArgument(code, start)];
+
+            sinks++;
+
+            if (value.Contains('"', StringComparison.Ordinal))
+            {
+                found.Add(new Finding(file, LineOf(source, match.Index), "IncompleteNote:", value.Trim()));
+            }
+        }
+
+        // The rule that needs no sink: a sentence-shaped literal, wherever it is passed or kept. A caller's misuse of an internal API (an ArgumentException-family message) is the one place it may stand.
+        List<(int Start, int End)> callerErrors = [.. ArgumentFamily.Matches(code).Select(x => Arguments(code, x.Index + x.Length - 1))];
+
+        foreach (StringLiteral literal in Literals(source))
+        {
+            if (SentenceShaped(literal.Text) && !callerErrors.Exists(x => literal.Start >= x.Start && literal.Start < x.End))
+            {
+                found.Add(new Finding(file, LineOf(source, literal.Start), SentenceRule, literal.Text));
+            }
+        }
+
         return (sinks, found);
+    }
+
+    /// <summary>The name a finding of the sentence rule carries as its sink.</summary>
+    private const string SentenceRule = "a sentence-shaped literal";
+
+    private static readonly Regex IncompleteNote = new(@"\bIncompleteNote\s*:", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+
+    private static readonly Regex ArgumentFamily = new(@"\bnew\s+Argument\w*Exception\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+
+    /// <summary>Starts with an uppercase letter, contains a space and ends with a full stop: what a sentence looks like, and not a token, a name or a format string.</summary>
+    private static bool SentenceShaped(string text) =>
+        text.Length > 0 && char.IsUpper(text[0]) && text.Contains(' ', StringComparison.Ordinal) && text[^1] == '.';
+
+    /// <summary>One string literal of a source file: where it opens and the text it holds (an interpolated one without its holes).</summary>
+    private sealed record StringLiteral(int Start, string Text);
+
+    /// <summary>
+    /// The string literals of a file, read from the original text: plain, interpolated and verbatim, with comments and character literals skipped. A raw string literal is not read by this
+    /// scan and fails it loudly, because skipping one would let a sentence through unseen; none is in these assemblies.
+    /// </summary>
+    private static List<StringLiteral> Literals(string source)
+    {
+        List<StringLiteral> literals = [];
+        int i = 0;
+
+        while (i < source.Length)
+        {
+            char c = source[i];
+
+            if (c == '/' && i + 1 < source.Length && source[i + 1] == '/')
+            {
+                i = source.IndexOf('\n', i) is var newline and >= 0 ? newline : source.Length;
+            }
+            else if (c == '/' && i + 1 < source.Length && source[i + 1] == '*')
+            {
+                int close = source.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                i = close < 0 ? source.Length : close + 2;
+            }
+            else if (c == '\'')
+            {
+                // A character literal closes within a few characters; an apostrophe that does not is only an apostrophe.
+                int close = source.IndexOf('\'', Math.Min(source.Length, i + 1 + (i + 1 < source.Length && source[i + 1] == '\\' ? 2 : 1)));
+                i = close > i && close - i <= 8 ? close + 1 : i + 1;
+            }
+            else if (c == '"')
+            {
+                bool interpolated = false;
+                bool verbatim = false;
+
+                for (int back = i - 1; back >= 0 && back >= i - 3 && source[back] is '$' or '@'; back--)
+                {
+                    interpolated |= source[back] == '$';
+                    verbatim |= source[back] == '@';
+                }
+
+                if (i + 2 < source.Length && source[i + 1] == '"' && source[i + 2] == '"')
+                {
+                    throw new InvalidOperationException("A raw string literal is in a scanned file: this scan cannot read it, and skipping it would let a sentence through unseen.");
+                }
+
+                (string text, int next) = ReadLiteral(source, i + 1, interpolated, verbatim);
+                literals.Add(new StringLiteral(i, text));
+                i = next;
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        return literals;
+    }
+
+    /// <summary>The text of the literal whose opening quote is just before <paramref name="from" />, and where the file goes on.</summary>
+    private static (string Text, int Next) ReadLiteral(string source, int from, bool interpolated, bool verbatim)
+    {
+        System.Text.StringBuilder text = new();
+        int i = from;
+
+        while (i < source.Length)
+        {
+            char c = source[i];
+
+            if (c == '"')
+            {
+                if (verbatim && i + 1 < source.Length && source[i + 1] == '"')
+                {
+                    text.Append('"');
+                    i += 2;
+                    continue;
+                }
+
+                return (text.ToString(), i + 1);
+            }
+
+            if (c == '\\' && !verbatim && i + 1 < source.Length)
+            {
+                text.Append(source[i + 1]);
+                i += 2;
+            }
+            else if (interpolated && c == '{' && i + 1 < source.Length && source[i + 1] == '{')
+            {
+                text.Append('{');
+                i += 2;
+            }
+            else if (interpolated && c == '{')
+            {
+                // A hole: its expression is code, whose own literals are read when they stand alone; here it only has to be skipped, to its closing brace.
+                int depth = 0;
+
+                while (i < source.Length)
+                {
+                    if (source[i] == '{')
+                    {
+                        depth++;
+                    }
+                    else if (source[i] == '}' && --depth == 0)
+                    {
+                        break;
+                    }
+
+                    i++;
+                }
+
+                i++;
+            }
+            else
+            {
+                text.Append(c);
+                i++;
+            }
+        }
+
+        throw new InvalidOperationException("A string literal is not closed: the scan cannot follow this file.");
+    }
+
+    /// <summary>Where the argument that starts at <paramref name="start" /> ends: at the comma or the closing parenthesis that is not inside a bracket, in the blanked code.</summary>
+    private static int EndOfArgument(string code, int start)
+    {
+        int depth = 0;
+
+        for (int i = start; i < code.Length; i++)
+        {
+            if (code[i] is '(' or '[' or '{')
+            {
+                depth++;
+            }
+            else if (code[i] is ')' or ']' or '}')
+            {
+                if (depth-- == 0)
+                {
+                    return i;
+                }
+            }
+            else if (code[i] == ',' && depth == 0)
+            {
+                return i;
+            }
+        }
+
+        throw new InvalidOperationException("An argument is not closed: the scan cannot follow this file.");
     }
 
     /// <summary>The text between the parenthesis at <paramref name="open" /> and its match, in the blanked code, where a parenthesis in a literal or a comment cannot be seen.</summary>

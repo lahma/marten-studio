@@ -80,7 +80,12 @@ internal static class WordsSnapshot
 
             foreach (object?[] arguments in calls)
             {
-                entries.Add((Signature(method.Name, arguments), (string) method.Invoke(words, arguments)!));
+                entries.Add((
+                    Signature(method.Name, arguments),
+                    (string?) method.Invoke(words, arguments)
+                    ?? throw new InvalidOperationException(
+                        "The words have a method, " + method.Name + ", that returned null for " + Signature(method.Name, arguments) + ": a sentence is never null. "
+                        + "Make it return the sentence, or the snapshot cannot pin it.")));
             }
         }
 
@@ -177,7 +182,10 @@ internal static class WordsSnapshot
 
                 try
                 {
-                    object result = method.Invoke(null, arguments)!;
+                    object result = method.Invoke(null, arguments)
+                        ?? throw new InvalidOperationException(
+                            "The words have a method, " + method.Name + ", that returned null for " + Signature(method.Name, arguments) + ": a sentence is never null. "
+                            + "Make it return the sentence, or the snapshot cannot pin it.");
 
                     value = result as string
                         ?? render?.Invoke(result)
