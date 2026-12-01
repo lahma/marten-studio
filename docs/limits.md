@@ -164,7 +164,7 @@ The long form is in [`security.md`](security.md). The short form:
   every tenant's rows.
 - **A mapping made after the host has started is never checked** by the startup guard — from a hosted
   service, or a lazily built `EndpointDataSource`. Map the studio while the application is being built.
-- **The studio needs Marten 10.0.0-rc.3 or later, and uses what Marten 10 has without asking.** Nothing here is conditional on the
+- **The studio needs Marten 10.0.0-rc.4 or later, and uses what Marten 10 has without asking.** Nothing here is conditional on the
   host's Marten: LINQ mode (JasperFx 2.84, Marten 9.48), the
   `FillFactor` and `StorageParameter` remedies and the Schema screen's storage-parameter drift (9.47), D03's reading of
   the high-water agent's own liveness stamp (9.43), the daemon's own word that a projection is being rebuilt by

@@ -14,7 +14,7 @@ Data Studio's packages ship together, at one version, each pinned exactly to the
 | 1.2 and earlier | No |
 | 0.x | No |
 
-The Marten module's floor on Marten follows the latest release: 9.57.0 in 2.x, 10.0.0-rc.3 in the 3.0 preview. It is well past the first Marten 9 release with
+The Marten module's floor on Marten follows the latest release: 9.57.0 in 2.x, 10.0.0-rc.4 in the 3.0 preview. It is well past the first Marten 9 release with
 the fixes for GHSA-q4xm-rhx9-xjm4 and GHSA-frqq-p5g3-8jq5 (9.39.0), which was the floor before.
 
 ## Reporting a vulnerability

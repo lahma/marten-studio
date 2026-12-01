@@ -24,7 +24,7 @@ message names the exact command that would install them. Full text: [testing.md]
 dotnet test tests\DataStudio.Marten.Tests                       # a fast suite alone
 $env:MARTENSTUDIO_PG_REUSE='false'                         # a container of this run's own; see PostgresFixture
 dotnet test tests\DataStudio.Marten.Integration.Tests           # needs Docker - run `docker info` first
-dotnet test tests\DataStudio.Marten.Tests -p:DataStudioMartenVersion=10.0.0-rc.3   # one suite at another Marten
+dotnet test tests\DataStudio.Marten.Tests -p:DataStudioMartenVersion=10.0.0-rc.4   # one suite at another Marten
 dotnet test tests\DataStudio.Marten.Tests --filter "FullyQualifiedName~ApiSurface"
 dotnet test tests\DataStudio.Tests                              # the shell's fast suite
 dotnet test tests\DataStudio.Postgres.Tests                     # the Postgres module's fast suite
@@ -34,7 +34,7 @@ dotnet test tests\DataStudio.Kafka.Tests                        # the Kafka modu
 dotnet test data-studio-postgres.slnf -p:DataStudioNpgsqlVersion=11.0.0 -p:DataStudioExtensionsVersion=11.0.0   # that pass alone (Npgsql 11 needs the extensions property too); never the .slnx
 ```
 
-**The suites run at two Marten versions** (both 10.0.0-rc.3 until the next latest-tested bump): the floor (`build.yml`) and
+**The suites run at two Marten versions** (both 10.0.0-rc.4 until the next latest-tested bump): the floor (`build.yml`) and
 the pinned latest-tested 10.x (`marten-latest.yml`, which runs `dotnet fallout Test` with `MARTEN_VERSION: latest`). A
 change is green only when both are. A fix for a behavioural difference between them must hold at both ends; one that
 needs a member only the newer side has is run-time light-up behind a probe, unless the floor itself moves to that

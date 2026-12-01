@@ -79,7 +79,7 @@ the version to pin.
 
 ## What each package brings
 
-One package reference per module. `DataStudio.Marten` brings `Marten` (floor `10.0.0-rc.3`: the floors follow the latest
+One package reference per module. `DataStudio.Marten` brings `Marten` (floor `10.0.0-rc.4`: the floors follow the latest
 releases, and Marten 10 is the line Wolverine 7 shares JasperFx 3 with; Marten 9 needs Data Studio 2) and `DataStudio.Postgres` at
 exactly its own version. That brings `DataStudio.Postgres.Diagnostics`, the engine, and with it `Npgsql` (floor `9.0.4`;
 Marten 10 brings Npgsql 11.0.0), and `DataStudio`, the shell, and with it `Microsoft.AspNetCore.App.Internal.Assets`
@@ -88,7 +88,7 @@ authorization, endpoint routing) comes from the shared framework, so no package 
 application. `DataStudio.Kafka` brings `DataStudio` and `DataStudio.Kafka.Core` (which has no Kafka client) and
 nothing that touches a database; `DataStudio.Kafka.Confluent` brings `DataStudio.Kafka.Core` at exactly its own version and `Confluent.Kafka` (floor `2.14.0`), and is what a
 Kafka host adds for a client. Your application's Npgsql stays the one Marten brings, which is never below the Postgres
-module's floor; the Marten module is tested at Marten 10.0.0-rc.3, the floor, on the Npgsql 11.0.0 it brings.
+module's floor; the Marten module is tested at Marten 10.0.0-rc.4, the floor, on the Npgsql 11.0.0 it brings.
 
 **PostgreSQL 15 to 19** are tested (19 on its release candidate until it is generally available, planned 2026-11-19). 14
 works but reaches its end of life on 2026-11-12 and is untested. Below 14 the studio still reads the server, with no

@@ -184,7 +184,6 @@ internal static class ConfigurationDescriber
             new("Archived stream partitioning", YesNo(events.UseArchivedStreamPartitioning), "StoreOptions.Events.UseArchivedStreamPartitioning"),
             new("Tenant partitioned events", YesNo(events.UseTenantPartitionedEvents), "StoreOptions.Events.UseTenantPartitionedEvents"),
             new("Event skipping", YesNo(events.EnableEventSkippingInProjectionsOrSubscriptions), "StoreOptions.Events.EnableEventSkippingInProjectionsOrSubscriptions"),
-            new("Optimized rebuilds", YesNo(events.UseOptimizedProjectionRebuilds), "StoreOptions.Events.UseOptimizedProjectionRebuilds"),
 
             // The two switches health checks K02 and K03 are about: shown here so that a configuration finding,
             // which every visitor of the scope may see, says nothing this page does not.
