@@ -124,8 +124,8 @@ internal static class ProjectionProgressQueries
     /// The extended-tracking columns, in the order Marten's own selector walks them.
     /// </summary>
     /// <remarks>
-    /// <c>mode</c>, <c>rebuild_threshold</c> and <c>assigned_node</c> - the three
-    /// <c>UseOptimizedProjectionRebuilds</c> columns - are deliberately absent: nothing the studio draws
+    /// <c>mode</c>, <c>rebuild_threshold</c> and <c>assigned_node</c> - the three rebuild-mode
+    /// columns, which Marten reads on every store since 10.0.0-rc.4 - are deliberately absent: nothing the studio draws
     /// reads them, and a select list that names a column nobody renders is a row width paid for on every
     /// poll.
     /// </remarks>

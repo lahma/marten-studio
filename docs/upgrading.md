@@ -12,7 +12,9 @@ WolverineFx.Kafka 7 (7.0.0-rc.3 or later, below 8). Marten 9 and Wolverine 6 sta
 them fails (NU1605), so move Marten and Wolverine first. A Wolverine 7 listener needs Kafka 4.0 or later. A
 Wolverine cluster that authenticates with GSSAPI, OAuth or MSK IAM is not listed, with a note: declare it with `AddCluster(...)`. The
 Configuration page no longer shows Marten's sticky connection lifetimes, which Marten 10 removed, nor its "Optimized rebuilds" row:
-Marten 10.0.0-rc.4 marks `UseOptimizedProjectionRebuilds` obsolete and ignores it.
+Marten 10.0.0-rc.4 marks `UseOptimizedProjectionRebuilds` obsolete, and it has changed nothing about rebuilds since Marten 8. A store created
+before 10.0.0-rc.4 shows a pending change on `mt_event_progression` (two columns widened to `bigint`) and two new tables; applying it
+rewrites that table under an exclusive lock, so apply it before the daemon starts rather than from the Schema page while it runs.
 
 Marten 10 parks a failing identity by default instead of writing a dead letter, so on a default host the Dead letters page stays
 empty and says why; `opts.RestoreV9Defaults()` (or setting `Projections.Errors` back to skip) brings dead letters back. A store whose

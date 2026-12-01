@@ -234,7 +234,7 @@ and no Kafka client; the Confluent driver `DataStudio.Kafka.Confluent` takes `Da
 `2.14.0`); the Dekaf driver `DataStudio.Kafka.Dekaf` `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three codec packages (floor
 `1.30.0`, the first Dekaf that can turn client telemetry off: D37) and the three `Microsoft.Extensions.*` abstractions at `10.0.15`, which that Dekaf asks for (its own rows, so the engine's, the Confluent driver's and the adapter's stay at `10.0.14`); and `DataStudio.Kafka.Wolverine` `DataStudio.Kafka.Core` at exactly its own
 version and `WolverineFx.Kafka` (floor `7.0.0-rc.3`). No `Marten.AspNetCore`. The floors follow the latest releases (*Package budget changes*,
-2026-11-03, 2026-11-28 and 2026-11-30), tested and packed as [build/AGENTS.md](build/AGENTS.md) says. Full text: [build-and-release.md](docs/maintainers/build-and-release.md#d3).
+2026-11-03, 2026-11-28, 2026-11-30 and 2026-12-01), tested and packed as [build/AGENTS.md](build/AGENTS.md) says. Full text: [build-and-release.md](docs/maintainers/build-and-release.md#d3).
 
 **D4 — Capabilities are a class of booleans, all defaulting to `false`.** A freshly mapped studio is a read-only
 browser; `marten.Capabilities = MartenCapabilities.All()` is the one-line, greppable opt-in, and a disabled control

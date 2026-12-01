@@ -12,7 +12,7 @@ namespace DataStudio.Marten.Tests.Marten;
 /// <para>
 /// <b>Why the table is empty.</b> The floors moved to the newest releases on 2026-11-03 (Marten 9.57.0), so every
 /// feature the table held, from Marten 9.31 to 9.53, became unconditional, and on 2026-11-28 to Marten 10.0.0-rc.3 and on 2026-12-01 to 10.0.0-rc.4, which bring
-/// JasperFx and JasperFx.Events 3.16.0 and Weasel 10.0.0 (<c>docs/maintainers/package-budget-changes.md</c>). <see cref="The_table_is_empty_because_the_floor_has_every_feature" />
+/// JasperFx and JasperFx.Events (3.16.0 at rc.3, 3.20.0 at rc.4) and Weasel 10.0.0 (<c>docs/maintainers/package-budget-changes.md</c>). <see cref="The_table_is_empty_because_the_floor_has_every_feature" />
 /// fails the day a feature is added, so that its author pins it here at the floor and at the latest, as the old
 /// <c>At_the_floor_and_the_latest_the_available_features_are_exactly_the_pinned_ones</c> did: a probe that silently
 /// finds nothing at the latest - a renamed member, a type that moved assembly - is precisely the failure light-up would

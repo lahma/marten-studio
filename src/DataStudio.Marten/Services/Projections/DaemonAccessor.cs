@@ -631,7 +631,8 @@ internal sealed class DaemonAccessor
     /// <summary>
     /// Whether <paramref name="coordinator" /> is one Marten itself ships: <c>ProjectionCoordinator</c>
     /// (which <c>AddAsyncDaemon</c> registers, and whose generic form an ancillary store gets) or
-    /// <c>ExplicitProjectionCoordinator</c> (which <c>MartenDaemonModeIsSolo()</c> registers).
+    /// <c>ExplicitProjectionCoordinator</c> (which <c>MartenDaemonModeIsSolo()</c> registers when <c>AddAsyncDaemon()</c> has not registered
+    /// a coordinator first; since Marten 10.0.0-rc.4 it keeps that one).
     /// </summary>
     /// <remarks>
     /// The type <em>and</em> its assembly, so a host's own subclass - which may override the lookups and
