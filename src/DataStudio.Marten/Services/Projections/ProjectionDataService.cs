@@ -1086,8 +1086,9 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
     /// them only under that flag. A row read here and a row read by Marten are then the same
     /// <see cref="ShardState" />: with the flag off both leave <c>AgentStatus</c>, <c>PauseReason</c>,
     /// <c>LastHeartbeat</c> and <c>Failure</c> unset rather than reconstructing them from columns nothing
-    /// is writing. <c>Timestamp</c> is set by the constructor to "now" in both cases and means "when this
-    /// was read", not when the shard moved.
+    /// is writing. Since Marten 10.0.0-rc.4 Marten's also carries <c>Mode</c>, <c>RebuildThreshold</c> and <c>AssignedNodeNumber</c>, which
+    /// this read leaves unset because nothing the studio draws reads them. <c>Timestamp</c> is set by the constructor to "now" in both cases
+    /// and means "when this was read", not when the shard moved.
     /// </remarks>
     private static ShardState ToShardState(ProgressionRow row) =>
         new(row.Name, row.Sequence)

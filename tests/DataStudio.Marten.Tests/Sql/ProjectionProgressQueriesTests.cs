@@ -131,7 +131,7 @@ public class ProjectionProgressQueriesTests
     }
 
     /// <summary>
-    /// The three <c>UseOptimizedProjectionRebuilds</c> columns are deliberately not read.
+    /// The three rebuild-mode columns (<c>mode</c>, <c>rebuild_threshold</c>, <c>assigned_node</c>) are deliberately not read.
     /// </summary>
     /// <remarks>
     /// Nothing the studio draws is derived from <c>mode</c>, <c>rebuild_threshold</c> or

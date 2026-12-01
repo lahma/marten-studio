@@ -75,8 +75,8 @@ internal sealed record RebuildFacts(
 /// deletes its documents and its shards' progression rows - and then replays from the start, writing progress as it
 /// goes. So a shard's position falls (to nothing) and climbs back to the high-water mark. The progression table's
 /// <c>mode</c> column would say <c>rebuilding</c>, but <b>no Marten release writes it</b>: it is created with
-/// <c>ShardMode.none</c> as its default and only ever read (<c>ShardStateSelector</c>, under
-/// <c>UseOptimizedProjectionRebuilds</c>); <c>ShardMode.rebuilding</c> is stamped only on the in-memory states a running
+/// <c>ShardMode.none</c> as its default and only ever read (<c>ShardStateSelector</c>, on every
+/// store since Marten 10.0.0-rc.4); <c>ShardMode.rebuilding</c> is stamped only on the in-memory states a running
 /// agent publishes (jasperfx#681). The check still reads the column, so a host whose tooling writes it is believed.
 /// </para>
 /// <para>

@@ -4,7 +4,8 @@ The third preview of 3.0, on Marten 10.0.0-rc.4 and WolverineFx.Kafka 7.0.0-rc.3
 
 - Needs Marten 10.0.0-rc.4 (`Marten [10.0.0-rc.4, 11.0.0)`, which brings JasperFx 3.20.0) and, for the Wolverine adapter, WolverineFx.Kafka 7.0.0-rc.3
   (`[7.0.0-rc.3, 8.0.0)`, JasperFx 3.20.1). The Dekaf driver's floor, 1.30.0, is unchanged.
-- The Configuration page no longer shows "Optimized rebuilds": Marten 10.0.0-rc.4 marks `UseOptimizedProjectionRebuilds` obsolete and ignores it.
+- The Configuration page no longer shows "Optimized rebuilds": Marten 10.0.0-rc.4 marks `UseOptimizedProjectionRebuilds` obsolete, and it has
+  changed nothing about rebuilds since Marten 8.
 
 # 3.0.0-preview.2
 

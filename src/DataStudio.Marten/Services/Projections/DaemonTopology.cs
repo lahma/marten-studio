@@ -34,7 +34,8 @@ internal enum DaemonCoordination
     LeadershipLoop = 1,
 
     /// <summary>
-    /// <c>ExplicitProjectionCoordinator</c>, which <c>MartenDaemonModeIsSolo()</c> registers: no leadership loop. An agent
+    /// <c>ExplicitProjectionCoordinator</c>, which <c>MartenDaemonModeIsSolo()</c> registers when no coordinator is registered yet
+    /// (since Marten 10.0.0-rc.4 it keeps one <c>AddAsyncDaemon()</c> registered first): no leadership loop. An agent
     /// runs once something starts it, nothing restarts one that stops, and its pause is its <c>StopAsync</c>.
     /// </summary>
     Explicit = 2,
