@@ -64,6 +64,32 @@ internal static class WolverineCallbackHost
     }
 }
 
+/// <summary>A scan through the registered scanner of a started application, over the whole of one topic.</summary>
+internal static class CallbackScan
+{
+    /// <summary>Plans, starts and waits for a scan of <paramref name="topic" /> and returns its stop reason and the number of matches.</summary>
+    /// <param name="services">The application's services.</param>
+    /// <param name="topic">The topic.</param>
+    /// <param name="cancellationToken">The test's token.</param>
+    public static async Task<(KafkaScanStopReason StopReason, int Matches)> RunAsync(IServiceProvider services, string topic, CancellationToken cancellationToken)
+    {
+        IKafkaScanner scanner = services.GetRequiredService<IKafkaScanner>();
+        KafkaScanOwner owner = new("wolverine-callback-live");
+        KafkaScanRequest request = new("wolverine", [new KafkaTopicName(topic)], new KafkaWindow(LiveScanEngine.T0.AddHours(-1), LiveScanEngine.Beyond), null, KafkaReadGrant.Envelope);
+        KafkaScanPlan plan = await scanner.PlanAsync(request, owner, cancellationToken);
+
+        plan.Errors.Should().BeEmpty();
+
+        KafkaScanStart started = scanner.Start(plan, owner, confirmed: true);
+        started.Refusal.Should().BeNull();
+
+        await using KafkaScanHandle handle = started.Handle!;
+        KafkaScanResult result = await handle.Result.WaitAsync(TimeSpan.FromMinutes(3), cancellationToken);
+
+        return (result.StopReason, handle.Matches.Count);
+    }
+}
+
 /// <summary>The topics and groups a broker lists, asked as <c>admin</c> by an admin client that creates nothing.</summary>
 internal static class BrokerInventory
 {
@@ -115,6 +141,9 @@ public sealed class WolverineCallbackScramLiveTests(ScramKafka4Fixture broker)
         }
 
         string[] before = BrokerInventory.Of(broker);
+        string ghost = seed.NewTopic("wolvcb-ghost");
+
+        before.Should().NotContain("topic " + ghost);
 
         await using WebApplication app = await WolverineCallbackHost.StartAsync(
             broker.Bootstrap,
@@ -139,11 +168,17 @@ public sealed class WolverineCallbackScramLiveTests(ScramKafka4Fixture broker)
 
             // The metadata reads: the admin client and the fresh-metadata pool both authenticate with what the callback set.
             IKafkaDiagnostics diagnostics = app.Services.GetRequiredService<IKafkaDiagnostics>();
-            KafkaClusterStatus status = await diagnostics.GetClusterAsync("wolverine", [topic], Token);
+            KafkaClusterStatus status = await diagnostics.GetClusterAsync("wolverine", [topic, ghost], Token);
 
             status.Problem.Should().BeNull();
             status.BrokerCount.Should().BeGreaterThan(0);
-            status.Topics.Should().ContainSingle().Which.Listed.Should().BeTrue();
+            status.Topics.Should().HaveCount(2);
+            status.Topics.Single(x => x.Topic == topic).Listed.Should().BeTrue();
+
+            // A topic that does not exist, asked about through the callback-built admin client (made by hand from a copy of the probe's options, with auto-creation off on the metadata layer, which the builder cannot say):
+            // the answer is "not listed", and the broker inventory below, taken as a super user, proves nothing was created. Dekaf's default metadata options would have created it.
+            status.Topics.Single(x => x.Topic == ghost).Listed.Should().BeFalse();
+            (await diagnostics.GetTopicAsync("wolverine", ghost, Token)).Problem.Should().NotBeNull("a missing topic is a value, never a topic");
 
             KafkaTopicStatus offsets = await diagnostics.GetTopicAsync("wolverine", topic, Token);
 
@@ -152,21 +187,10 @@ public sealed class WolverineCallbackScramLiveTests(ScramKafka4Fixture broker)
             offsets.Partitions.Should().HaveCount(3);
 
             // The scan: the callback's credentials reach the scan consumer, which reads every record.
-            IKafkaScanner scanner = app.Services.GetRequiredService<IKafkaScanner>();
-            KafkaScanOwner owner = new("wolverine-callback-live");
-            KafkaScanRequest request = new("wolverine", [new KafkaTopicName(topic)], new KafkaWindow(LiveScanEngine.T0.AddHours(-1), LiveScanEngine.Beyond), null, KafkaReadGrant.Envelope);
-            KafkaScanPlan plan = await scanner.PlanAsync(request, owner, Token);
+            (KafkaScanStopReason stopReason, int matches) = await CallbackScan.RunAsync(app.Services, topic, Token);
 
-            plan.Errors.Should().BeEmpty();
-
-            KafkaScanStart started = scanner.Start(plan, owner, confirmed: true);
-            started.Refusal.Should().BeNull();
-
-            await using KafkaScanHandle handle = started.Handle!;
-            KafkaScanResult result = await handle.Result.WaitAsync(TimeSpan.FromMinutes(3), Token);
-
-            result.StopReason.Should().Be(KafkaScanStopReason.Completed);
-            handle.Matches.Should().HaveCount(Records);
+            stopReason.Should().Be(KafkaScanStopReason.Completed);
+            matches.Should().Be(Records);
         }
         finally
         {
@@ -429,6 +453,12 @@ public sealed class WolverineCallbackTlsLiveTests(TlsKafka4Fixture broker)
 
             offsets.Problem.Should().BeNull();
             offsets.Partitions.Should().HaveCount(2);
+
+            // The scan consumer reaches the TLS listener through its own callback's CA, which no metadata read proves.
+            (KafkaScanStopReason stopReason, int matches) = await CallbackScan.RunAsync(app.Services, topic, Token);
+
+            stopReason.Should().Be(KafkaScanStopReason.Completed);
+            matches.Should().Be(1);
         }
         finally
         {

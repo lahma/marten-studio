@@ -60,7 +60,7 @@ public class DekafCallbackClassificationTests
     {
         // What makes a read write, read other than what was asked, or cost more than D41 bounds, and cannot be undone by a later builder call.
         DekafCallbackCheck.ConsumerClasses.Where(static x => x.Value == DekafPropertyClass.Refuse).Select(static x => x.Key).Order(StringComparer.Ordinal)
-            .Should().Equal("BootstrapServers", "EnableAdaptiveFetchSizing", "GroupId", "GroupInstanceId", "RecordFilter");
+            .Should().Equal("AutoOffsetResetNewPartitions", "AutoOffsetResetNewPartitionsDuration", "BootstrapServers", "GroupId", "GroupInstanceId", "RecordFilter");
         DekafCallbackCheck.ConsumerInternalClasses.Where(static x => x.Value == DekafPropertyClass.Refuse).Select(static x => x.Key).Should().Equal("Interceptors");
         DekafCallbackCheck.AdminClasses.Where(static x => x.Value == DekafPropertyClass.Refuse).Select(static x => x.Key).Order(StringComparer.Ordinal)
             .Should().Equal("BootstrapControllers", "BootstrapServers");

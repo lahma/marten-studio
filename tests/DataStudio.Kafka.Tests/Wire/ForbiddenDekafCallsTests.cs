@@ -50,6 +50,13 @@ public class ForbiddenDekafCallsTests
     /// </summary>
     private static readonly string[] AllowedDekafMembers =
     [
+        "AdaptiveFetchSizingOptions..ctor()",
+        "AdaptiveFetchSizingOptions.set_InitialFetchMaxBytes",
+        "AdaptiveFetchSizingOptions.set_InitialPartitionFetchBytes",
+        "AdaptiveFetchSizingOptions.set_MaxFetchMaxBytes",
+        "AdaptiveFetchSizingOptions.set_MaxPartitionFetchBytes",
+        "AdaptiveFetchSizingOptions.set_MinFetchMaxBytes",
+        "AdaptiveFetchSizingOptions.set_MinPartitionFetchBytes",
         "AdminClient..ctor(AdminClientOptions, ILoggerFactory, MetadataOptions)",
         "AdminClient.DescribeConfigsAsync",
         "AdminClient.DescribeConsumerGroupsAsync",
@@ -204,6 +211,7 @@ public class ForbiddenDekafCallsTests
         "ConsumerBuilder`2.Build",
         "ConsumerBuilder`2.UseTls",
         "ConsumerBuilder`2.WithAdaptiveConnections",
+        "ConsumerBuilder`2.WithAdaptiveFetchSizing",
         "ConsumerBuilder`2.WithAllowAutoCreateTopics",
         "ConsumerBuilder`2.WithAutoOffsetReset",
         "ConsumerBuilder`2.WithBootstrapResolveTimeout",
@@ -218,10 +226,12 @@ public class ForbiddenDekafCallsTests
         "ConsumerBuilder`2.WithIsolationLevel",
         "ConsumerBuilder`2.WithLoggerFactory",
         "ConsumerBuilder`2.WithMaxPartitionFetchBytes",
+        "ConsumerBuilder`2.WithMetadataMaxAge",
         "ConsumerBuilder`2.WithMetricsPush",
         "ConsumerBuilder`2.WithPartitionEof",
         "ConsumerBuilder`2.WithPrefetchPipelineDepth",
         "ConsumerBuilder`2.WithQueuedMaxMessagesKbytes",
+        "ConsumerBuilder`2.WithRebalanceListener",
         "ConsumerBuilder`2.WithReconnectBackoff",
         "ConsumerBuilder`2.WithReconnectBackoffMax",
         "ConsumerBuilder`2.WithSaslPlain",
@@ -476,6 +486,21 @@ public class ForbiddenDekafCallsTests
     }
 
     [Fact]
+    public void Property_reflection_is_allowed_in_one_method_and_the_scan_finds_it_anywhere_else()
+    {
+        // Anti-vacuity for the guard: the fixture reads and writes a setting by name, and the scan names all three entry points; the check's own comparison is the one method that may, and it is found there as an exception.
+        List<string> found = [.. ReflectionOffenders(WithNested(typeof(PropertyReflectionFixture)))];
+
+        found.Should().Contain(static x => x.StartsWith("Type.GetProperties", StringComparison.Ordinal))
+            .And.Contain(static x => x.StartsWith("PropertyInfo.GetValue", StringComparison.Ordinal))
+            .And.Contain(static x => x.StartsWith("PropertyInfo.SetValue", StringComparison.Ordinal));
+
+        typeof(DataStudio.Kafka.Dekaf.Wire.DekafCallbackCheck).GetMethod("FirstDifference", BindingFlags.NonPublic | BindingFlags.Static).Should().NotBeNull("the one method the guard names exists");
+        CalledMethods(typeof(DataStudio.Kafka.Dekaf.Wire.DekafCallbackCheck).GetMethod("FirstDifference", BindingFlags.NonPublic | BindingFlags.Static)!, []).Select(static x => x.Name).Should().Contain("GetProperties").And.Contain("GetValue")
+            .And.NotContain("SetValue", "the check only reads");
+    }
+
+    [Fact]
     public void The_scan_reads_the_methods_it_is_meant_to_read()
     {
         // Anti-vacuity: the scan sees at least the Dekaf calls the driver really makes.
@@ -577,12 +602,43 @@ public class ForbiddenDekafCallsTests
         }
     }
 
+    /// <summary>The one method of the driver that reads and writes settings by property reflection: the read-only check's comparison of a callback's options with a reference (<c>DekafCallbackCheck.FirstDifference</c>).</summary>
+    private const string PropertyReflectionCaller = "DekafCallbackCheck.FirstDifference";
+
     private static IEnumerable<string> ReflectionOffenders(IEnumerable<Type> types)
     {
-        foreach (MethodBase call in CalledMethodsOf(types, []))
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+        foreach (Type type in types)
+        {
+            foreach (MethodBase method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
+            {
+                foreach (string offender in ReflectionOffendersOf(method, allowedPropertyReflection: type.Name + "." + method.Name.Split('<')[0] == PropertyReflectionCaller))
+                {
+                    yield return offender;
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<string> ReflectionOffendersOf(MethodBase method, bool allowedPropertyReflection)
+    {
+        foreach (MethodBase call in CalledMethods(method, []))
         {
             Type declaring = call.DeclaringType!;
             string name = call.Name;
+
+            // Reading and writing a setting by name (GetProperties, then PropertyInfo.GetValue and SetValue) could reach a Dekaf member this scan never sees: one method may, the check's comparison, which reads.
+            bool isPropertyReflection =
+                (name == "GetProperties" && typeof(Type).IsAssignableFrom(declaring))
+                || (name is "GetValue" or "SetValue" && typeof(PropertyInfo).IsAssignableFrom(declaring));
+
+            if (isPropertyReflection && !allowedPropertyReflection)
+            {
+                yield return declaring.Name + "." + name + " (" + Format(call) + ") in " + method.DeclaringType!.Name + "." + method.Name;
+                continue;
+            }
+
             bool isReflection =
                 (name == "Invoke" && typeof(MethodBase).IsAssignableFrom(declaring))
                 || (name == "DynamicInvoke" && typeof(Delegate).IsAssignableFrom(declaring))
@@ -705,6 +761,18 @@ public class ForbiddenDekafCallsTests
             // Allowed: the one assign the reader makes, and a read.
             consumer.Partitions.IncrementalAssign([new DekafTopicPartitionOffset("t", 0, 0)]);
             await admin.ListOffsetsAsync([]);
+        }
+    }
+
+    /// <summary>A setting read and written by name. Never called.</summary>
+    private static class PropertyReflectionFixture
+    {
+        public static void Calls(object options)
+        {
+            foreach (PropertyInfo property in options.GetType().GetProperties())
+            {
+                property.SetValue(options, property.GetValue(options));
+            }
         }
     }
 

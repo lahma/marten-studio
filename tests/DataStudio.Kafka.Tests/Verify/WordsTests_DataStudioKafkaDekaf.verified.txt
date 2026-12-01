@@ -70,6 +70,9 @@ the clients' defaults prefetch 143 MiB per consumer
 [CallbackRefused("<label>", "<client>", Subscription, "<detail>", "<dekafVersion>")]
 <label>: a builder callback of its <client> subscribes to topics, which Data Studio's read-only clients never carry, so it was not listed.
 
+[CallbackRefused("<label>", "<client>", NewPartitionsReset, "<detail>", "<dekafVersion>")]
+<label>: a builder callback of its <client> sets an offset reset for newly added partitions, which Data Studio's read-only clients never carry, so it was not listed.
+
 [CallbackRefused("<label>", "<client>", Setting, "<detail>", "<dekafVersion>")]
 <label>: a builder callback of its <client> changes the setting <detail>, which Data Studio's read-only clients never carry, so it was not listed.
 

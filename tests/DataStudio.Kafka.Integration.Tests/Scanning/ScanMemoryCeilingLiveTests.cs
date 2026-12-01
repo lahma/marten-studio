@@ -25,7 +25,7 @@ namespace DataStudio.Kafka.Integration.Tests.Scanning;
 /// 239 MiB; Linux (Ubuntu 24.04 container, 4 cores) 239 to 267 MiB, 267 MiB being the run beside all the other live classes. The ceiling
 /// (253 MiB) and the allowance (316 MiB) are D41's and did not move.
 /// </remarks>
-public abstract class ScanMemoryCeilingLiveTests(Kafka4Fixture fixture, KafkaDriverKind driver)
+public abstract class ScanMemoryCeilingLiveTests(Kafka4Fixture fixture, KafkaDriverKind driver, Action<global::Dekaf.ConsumerBuilder<string, byte[]>>? consumerCallback = null)
 {
     private const long MiB = 1024 * 1024;
     private const int Partitions = 6;
@@ -58,7 +58,7 @@ public abstract class ScanMemoryCeilingLiveTests(Kafka4Fixture fixture, KafkaDri
             }
         }
 
-        await using LiveScanEngine engine = LiveScanEngine.Create(fixture, "reader", static o => o.Limits.BytesPerSecond = 64 * MiB, driver: driver);
+        await using LiveScanEngine engine = LiveScanEngine.Create(fixture, "reader", static o => o.Limits.BytesPerSecond = 64 * MiB, driver: driver, consumerCallback: consumerCallback);
         KafkaScanOwner first = new("one");
         KafkaScanOwner second = new("two");
 
@@ -115,7 +115,7 @@ public abstract class ScanMemoryCeilingLiveTests(Kafka4Fixture fixture, KafkaDri
         double allowed = ceiling * 1.25;
 
         // Printed either way, so the number is on record next to the formula.
-        TestContext.Current.SendDiagnosticMessage($"Kafka scan memory ceiling ({driver} driver, {fixture.Image}, {RuntimeInformation.OSDescription}): peak growth {grown / (double) MiB:F1} MiB of {ProcessMemory.PrivateName}, ceiling {ceiling / MiB:F1} MiB, allowed {allowed / MiB:F1} MiB (S=2, C=64 MiB, 2*m*c={2.0 * limits.MaxMatches * limits.MaxMatchBytes / MiB:F1} MiB, +25 %). Highest of each over the scans, baseline to peak: {highest.Describe(start)}.");
+        TestContext.Current.SendDiagnosticMessage($"Kafka scan memory ceiling ({driver} driver{(consumerCallback is null ? string.Empty : ", with a ForHighThroughput() builder callback")}, {fixture.Image}, {RuntimeInformation.OSDescription}): peak growth {grown / (double) MiB:F1} MiB of {ProcessMemory.PrivateName}, ceiling {ceiling / MiB:F1} MiB, allowed {allowed / MiB:F1} MiB (S=2, C=64 MiB, 2*m*c={2.0 * limits.MaxMatches * limits.MaxMatchBytes / MiB:F1} MiB, +25 %). Highest of each over the scans, baseline to peak: {highest.Describe(start)}.");
 
         grown.Should().BeLessThan((long) allowed);
     }
@@ -131,3 +131,10 @@ public sealed class ScanMemoryCeilingLiveTests4(Kafka4Fixture fixture) : ScanMem
 /// </summary>
 [Collection(KafkaCollections.V4Alone)]
 public sealed class ScanMemoryCeilingLiveTestsDekaf4(Kafka4Fixture fixture) : ScanMemoryCeilingLiveTests(fixture, KafkaDriverKind.Dekaf);
+
+/// <summary>
+/// The same ceiling with the Dekaf driver when the cluster's scan consumer carries a host's <c>ForHighThroughput()</c> builder callback (360-C, REVIEW-360-C question 3): the preset turns on adaptive fetch sizing (up to 100 MiB a fetch),
+/// drops the CRC check and deepens the prefetch pipeline, and the driver replaces the sizing with bounds that are the engine's own sizes and puts the rest back last, so D41's ceiling holds with a callback as without one.
+/// </summary>
+[Collection(KafkaCollections.V4Alone)]
+public sealed class ScanMemoryCeilingLiveTestsDekaf4HighThroughput(Kafka4Fixture fixture) : ScanMemoryCeilingLiveTests(fixture, KafkaDriverKind.Dekaf, static builder => builder.ForHighThroughput());
