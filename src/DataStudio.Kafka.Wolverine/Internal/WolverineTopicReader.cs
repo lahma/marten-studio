@@ -1,5 +1,7 @@
 using DataStudio.Kafka.Core.Clusters;
 
+using Dekaf.Producer;
+
 using Wolverine.Configuration;
 using Wolverine.Kafka;
 using Wolverine.Kafka.Internals;
@@ -37,8 +39,9 @@ internal static class WolverineTopicReader
     /// <summary>Reads <paramref name="transport" />'s topics.</summary>
     /// <param name="transport">A Kafka transport of the application's Wolverine configuration.</param>
     /// <param name="serviceName">The application's Wolverine service name, the last resort for a listener's consumer group.</param>
+    /// <param name="v6DefaultsRestored"><c>WolverineOptions.V6DefaultsRestored</c>: whether the host called <c>RestoreV6Defaults()</c>, which the transport turns into a partitioner when it starts.</param>
     /// <param name="cloudEventsSerializers">The serializer types the host declared to write structured CloudEvents (#71).</param>
-    public static WolverineTopicRead Read(KafkaTransport transport, string? serviceName, IReadOnlyList<Type>? cloudEventsSerializers = null)
+    public static WolverineTopicRead Read(KafkaTransport transport, string? serviceName, bool v6DefaultsRestored, IReadOnlyList<Type>? cloudEventsSerializers = null)
     {
         ArgumentNullException.ThrowIfNull(transport);
 
@@ -68,12 +71,12 @@ internal static class WolverineTopicReader
             {
                 foreach (string name in group.TopicNames)
                 {
-                    Add(byName, notes, transport, serviceName, cloudEventsSerializers, group, name);
+                    Add(byName, notes, transport, serviceName, v6DefaultsRestored, cloudEventsSerializers, group, name);
                 }
             }
             else if (!string.Equals(endpoint.TopicName, KafkaTopic.WolverineTopicsName, StringComparison.Ordinal))
             {
-                Add(byName, notes, transport, serviceName, cloudEventsSerializers, endpoint, endpoint.TopicName);
+                Add(byName, notes, transport, serviceName, v6DefaultsRestored, cloudEventsSerializers, endpoint, endpoint.TopicName);
             }
         }
 
@@ -121,6 +124,7 @@ internal static class WolverineTopicReader
         List<KafkaSourceNote> notes,
         KafkaTransport transport,
         string? serviceName,
+        bool v6DefaultsRestored,
         IReadOnlyList<Type> cloudEventsSerializers,
         KafkaTopic endpoint,
         string name)
@@ -168,7 +172,12 @@ internal static class WolverineTopicReader
         accumulator.CustomMapper |= endpoint.EnvelopeMapper is { } mapper
             && !string.Equals(mapper.GetType().FullName, EnvelopeMapperTypeName, StringComparison.Ordinal);
 
-        accumulator.Partitioner ??= PartitionerOf();
+        if (!accumulator.PartitionerRead)
+        {
+            // The first endpoint of a name decides, claim or none: a later endpoint of the same name must not claim what the first would not.
+            accumulator.Partitioner = PartitionerOf(transport, endpoint, v6DefaultsRestored);
+            accumulator.PartitionerRead = true;
+        }
     }
 
     /// <summary>
@@ -237,12 +246,59 @@ internal static class WolverineTopicReader
     private static string? FirstSet(params string?[] values) => values.FirstOrDefault(static x => !string.IsNullOrWhiteSpace(x));
 
     /// <summary>
-    /// The partitioner a Wolverine 7 producer uses, as a claim: Dekaf's default, which is Kafka's own murmur2 over the key (read at Dekaf <c>v1.25.0</c>,
-    /// <c>DefaultPartitioner</c> and <c>Murmur2</c>: seed <c>0x9747b28c</c>, the same mixing and sign mask as the Java client, so <see cref="KafkaPartitioner.Murmur2" />).
-    /// At <c>V7.0.0-rc.1</c> <c>KafkaProducerOptions</c> has no partitioner member and <c>WolverineOptions.V6DefaultsRestored</c> is internal, so there is nothing to read: a producer
-    /// whose host chose another partitioner in a builder callback makes the claim false, which sampling the window finds (D39), and pruning is then off for that topic.
+    /// The claim for a tenant's topics. A tenant's producer is built from its child transport's own options and from nothing a topic holds (<c>KafkaTransport.ProducerFor</c>
+    /// at <c>V7.0.0-rc.3</c>: a transport other than the topic's parent uses its own <c>ProducerConfig</c>), and those options are the parent's, cloned when Wolverine connected
+    /// the tenant (<c>KafkaTenant.Compile</c>) and then changed by the tenant's own <c>Configure</c>: so they are read, never assumed to be the parent's.
     /// </summary>
-    internal static KafkaPartitioner PartitionerOf() => KafkaPartitioner.Murmur2;
+    /// <param name="read">What the parent's topology gave.</param>
+    /// <param name="tenantTransport">The tenant's child transport.</param>
+    /// <param name="v6DefaultsRestored"><c>WolverineOptions.V6DefaultsRestored</c>.</param>
+    public static WolverineTopicRead ForTenant(WolverineTopicRead read, KafkaTransport tenantTransport, bool v6DefaultsRestored)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        ArgumentNullException.ThrowIfNull(tenantTransport);
+
+        KafkaPartitioner? claim = Claim(ChosenBy(tenantTransport.ProducerConfig, v6DefaultsRestored));
+
+        return read with { Topics = [.. read.Topics.Select(x => x with { Partitioner = claim })] };
+    }
+
+    /// <summary>
+    /// The partitioner a Wolverine 7 producer of <paramref name="endpoint" /> uses, as a claim (D43, D39). Wolverine builds a topic's producer from the topic's own
+    /// <c>ProducerConfig</c> when it has one and from the transport's when it has not, and never copies a partitioner from one to the other
+    /// (<c>KafkaTopic.GetEffectiveProducerConfig</c> inherits connection settings only), so exactly one of the two is read. What that object leaves unset, the transport
+    /// chooses when it starts (<c>KafkaTransport.ConnectAsync</c>): <c>ConsistentRandom</c> where the host called <c>RestoreV6Defaults()</c>, else Dekaf's default. The adapter
+    /// reads before the transport starts, so it applies that rule itself. <c>WolverineOptions.V6DefaultsRestored</c> is public at <c>V7.0.0-rc.3</c>.
+    /// </summary>
+    internal static KafkaPartitioner? PartitionerOf(KafkaTransport transport, KafkaTopic endpoint, bool v6DefaultsRestored) =>
+        Claim(ChosenBy(endpoint.ProducerConfig ?? transport.ProducerConfig, v6DefaultsRestored));
+
+    /// <summary>The partitioner an options object chooses once the transport has started: its own, else what <c>RestoreV6Defaults()</c> puts there, else Dekaf's default.</summary>
+    internal static PartitionerType ChosenBy(KafkaProducerOptions options, bool v6DefaultsRestored) =>
+        options.Partitioner ?? (v6DefaultsRestored ? PartitionerType.ConsistentRandom : PartitionerType.Default);
+
+    /// <summary>
+    /// The engine's partitioner that places a keyed record as <paramref name="type" /> does, or <see langword="null" /> where none does, which is no claim and leaves the topic unpruned.
+    /// Each mapping was read at Dekaf <c>v1.25.0</c> (Wolverine 7's pin) and <c>v1.30.0</c> (the Dekaf driver's floor), <c>Producer/Partitioner.cs</c>, and the fast suite compares each
+    /// with Dekaf's own partitioner. A value Dekaf adds is not claimed until a test classifies it.
+    /// </summary>
+    /// <param name="type">What the producer's options choose.</param>
+    internal static KafkaPartitioner? Claim(PartitionerType type) =>
+        type switch
+        {
+            // Murmur2.Hash, seed 0x9747b28c, sign mask 0x7fffffff, modulo the partition count: the Java client's. Default hashes a non-empty key so and parks an empty or null
+            // one on a sticky partition; the _random variants randomise a null key only.
+            PartitionerType.Default or PartitionerType.Murmur2 or PartitionerType.Murmur2Random => KafkaPartitioner.Murmur2,
+
+            // System.IO.Hashing.Crc32 (CRC-32/ISO-HDLC, librdkafka's), no mask, modulo the partition count; an empty key is randomised or parked, which the engine does not prune on.
+            PartitionerType.Consistent or PartitionerType.ConsistentRandom => KafkaPartitioner.Crc32,
+
+            // 32-bit FNV-1a, made positive by negation as librdkafka's is, modulo the partition count.
+            PartitionerType.Fnv1A or PartitionerType.Fnv1ARandom => KafkaPartitioner.Fnv1a,
+
+            // Sticky, RoundRobin and Random place a record by nothing about its key, and a value this build does not know is not guessed.
+            _ => null,
+        };
 
     private sealed class Accumulator(string name)
     {
@@ -263,6 +319,8 @@ internal static class WolverineTopicReader
         public bool CustomMapper { get; set; }
 
         public KafkaPartitioner? Partitioner { get; set; }
+
+        public bool PartitionerRead { get; set; }
 
         public void AddMessageType(string text)
         {
