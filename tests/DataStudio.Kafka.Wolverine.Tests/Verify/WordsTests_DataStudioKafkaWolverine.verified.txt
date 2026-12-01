@@ -22,11 +22,6 @@ DataStudio.Kafka.Wolverine <required> needs <engine> <required> exactly, and thi
 [EngineVersionMismatch("<shownRequired>", "<shownFound>", "<required>", "<engine>")]
 DataStudio.Kafka.Wolverine <shownRequired> needs <engine> <shownRequired> exactly, and found <engine> <shownFound>. The packages are released together and must be upgraded together: a central PackageVersion or a PackageReference for <engine> must say <required>, or be removed and let DataStudio.Kafka.Wolverine bring it.
 
-[MechanismInCallbacks("<mechanism>", "<label>")]
-What: a cluster
-Reason: it authenticates with <mechanism>, which Wolverine configures in builder callbacks
-Text: Wolverine's <label> authenticates with <mechanism>, which Wolverine configures in its builder callbacks that Data Studio cannot read, so it was not listed.
-
 [NoBootstrapServers("<label>")]
 What: a cluster
 Reason: it has no bootstrap servers

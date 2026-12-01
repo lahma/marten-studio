@@ -263,7 +263,7 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
       one and one two assemblies claim (`StudioModuleCompositionTests`); the route table refuses a route two pages
       claim (`StudioRouteTableTests`, `StudioRouteTableModuleTests`).
 17. **In the Kafka module, a read never writes.** No client the engine builds may create a topic, commit or store an offset,
-    join or subscribe a group, or run a host's builder delegate; every assign carries explicit offsets, and the wire
-    seam has no produce, commit, delete or alter method. D37 has the overrides; `ConfluentOverridesTests`,
+    join or subscribe a group, or run a host's builder delegate (the one exception is the Dekaf driver running Wolverine's consumer and admin callbacks on its own builders, its overrides last and behind its read-only check: D37); every assign carries explicit offsets, and the wire
+    seam has no produce, commit, delete or alter method. `DekafCallbackCheckTests`, `DekafCallbackDriverTests` and `WolverineCallbackLiveTests` hold the exception, and `ForbiddenDekafCallsTests` names the three private accessors of Dekaf the driver reaches as the only ones. D37 has the overrides; `ConfluentOverridesTests`,
     `ReadNeverWritesMetadataLiveTests` and `ReadNeverWritesScanLiveTests` hold them, and `ForbiddenConfluentCallsTests` scans the IL of
     `DataStudio.Kafka.Confluent` (the only assembly that references the client) for every call that would write. It is the Kafka analogue of hard rule 14.

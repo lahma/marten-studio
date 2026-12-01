@@ -29,8 +29,9 @@ public class ForbiddenWolverineCallsTests
         "ConnectAsync", "InitializeAsync", "SetupAsync", "SetupOnAsync", "CheckAsync", "TeardownAsync", "BuildListenerAsync", "Compile", "ConfigureClient",
         "EnsureEnvelopeMapper", "BuildMapper", "StartSending", "BuildHealthCheck",
 
-        // The builder callbacks and the internal collections: read nowhere, run nowhere.
-        "get_ConfigureConsumerBuilders", "get_ConfigureProducerBuilders", "get_ConfigureAdminClientBuilders",
+        // The builder callbacks: the consumer's and the admin client's are read (never run, never replaced: 360-C hands them, unrun, to the driver that runs them); the producer's is read nowhere, because the studio has
+        // no producer, and no callback is ever assigned. The internal collections are read nowhere either.
+        "get_ConfigureProducerBuilders",
         "set_ConfigureConsumerBuilders", "set_ConfigureProducerBuilders", "set_ConfigureAdminClientBuilders",
         "get_TopicGroups", "get_Tenants", "get_CreateTopicFunc",
     };
@@ -147,6 +148,8 @@ public class ForbiddenWolverineCallsTests
         calls.Should().Contain("Endpoint::get_IsListener");
         calls.Should().Contain("KafkaTopicGroup::get_TopicNames");
         calls.Should().Contain("KafkaTransport::get_DeadLetterQueueTopicName");
+        calls.Should().Contain("KafkaTransport::get_ConfigureConsumerBuilders", "the consumer's builder callback is read, unrun, and handed to the driver that runs it (360-C)");
+        calls.Should().Contain("KafkaTransport::get_ConfigureAdminClientBuilders");
         calls.Should().Contain("WolverineOptions::get_Transports");
         calls.Should().Contain("Type::GetProperty");
         calls.Should().Contain("PropertyInfo::GetValue");
@@ -159,7 +162,7 @@ public class ForbiddenWolverineCallsTests
 
         found.Should().Contain(static x => x.Contains("CheckAsync", StringComparison.Ordinal));
         found.Should().Contain(static x => x.Contains("ConnectAsync", StringComparison.Ordinal));
-        found.Should().Contain(static x => x.Contains("get_ConfigureConsumerBuilders", StringComparison.Ordinal));
+        found.Should().Contain(static x => x.Contains("get_ConfigureProducerBuilders", StringComparison.Ordinal), "the producer's callback is read nowhere: the studio has no producer");
         found.Should().Contain(static x => x.Contains("get_Item", StringComparison.Ordinal), "the topic cache's indexer creates an endpoint");
         found.Should().Contain(static x => x.Contains("IWolverineRuntime", StringComparison.Ordinal), "a runtime member is a read of the runtime");
         found.Should().Contain(static x => x.Contains("KafkaClientOptions::set_SaslPassword", StringComparison.Ordinal), "a setter on Wolverine's options is a write to the host's configuration");
@@ -399,7 +402,7 @@ public class ForbiddenWolverineCallsTests
         {
             options.SaslPassword = "x";
             options.BootstrapServers = "y";
-            _ = transport.ConfigureConsumerBuilders;
+            _ = transport.ConfigureProducerBuilders;
             _ = transport.Topics["created"];
             _ = topic.CheckAsync().AsTask();
             _ = transport.ConnectAsync(runtime).AsTask();

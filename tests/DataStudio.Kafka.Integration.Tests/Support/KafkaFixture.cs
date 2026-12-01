@@ -171,6 +171,10 @@ public abstract class KafkaFixture : IAsyncLifetime
     /// </summary>
     public virtual System.Security.Cryptography.X509Certificates.X509Certificate2Collection? DekafTrust => null;
 
+    /// <summary>What a fixture does once its broker answers SASL/PLAIN and the ACLs exist (a user of another mechanism, created with the broker's own tools).</summary>
+    /// <param name="running">The running container.</param>
+    protected virtual Task OnStartedAsync(KafkaContainer running) => Task.CompletedTask;
+
     /// <summary>Changes the broker's container last: a fixture with a listener or a file of its own overrides it.</summary>
     /// <param name="builder">The builder, with the plain broker's configuration.</param>
     protected virtual KafkaBuilder Customize(KafkaBuilder builder) => builder;
@@ -217,6 +221,7 @@ public abstract class KafkaFixture : IAsyncLifetime
 
         await WaitUntilReadyAsync();
         await CreateAclsAsync();
+        await OnStartedAsync(container);
 
         if (WarmUpCoordinator)
         {
@@ -410,6 +415,49 @@ public sealed class TlsKafka4Fixture : KafkaFixture
 }
 
 /// <summary>
+/// Kafka 4.4 whose one SASL listener speaks PLAIN and SCRAM-SHA-256 (360-C, decision 11): <c>scramuser</c>, created with <c>kafka-configs.sh</c> once the broker is up, is a <b>super user</b>, a principal that could
+/// create a topic or a group, so "nothing was created" is proved against one that could have. The environment spelling is the image's: a <c>-</c> in a listener's mechanism name is written <c>___</c> (<c>__</c> crashes the broker with
+/// "Could not find a 'KafkaServer'"). Never reused: its listener is not the plain 4.4 broker's, which shares its reuse label.
+/// </summary>
+public sealed class ScramKafka4Fixture : KafkaFixture
+{
+    /// <summary>The SCRAM user, a super user.</summary>
+    public const string ScramUser = "scramuser";
+
+    /// <summary>The SCRAM user's password.</summary>
+    public const string ScramPassword = "scramuser-secret";
+
+    /// <summary>Names the 4.4 image.</summary>
+    public ScramKafka4Fixture()
+        : base(Image4)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override bool Reuse => false;
+
+    /// <inheritdoc />
+    protected override KafkaBuilder Customize(KafkaBuilder builder) =>
+        builder
+            .WithEnvironment("KAFKA_SASL_ENABLED_MECHANISMS", "PLAIN,SCRAM-SHA-256")
+            .WithEnvironment("KAFKA_LISTENER_NAME_PLAINTEXT_SASL_ENABLED_MECHANISMS", "PLAIN,SCRAM-SHA-256")
+            .WithEnvironment("KAFKA_LISTENER_NAME_PLAINTEXT_SCRAM___SHA___256_SASL_JAAS_CONFIG", "org.apache.kafka.common.security.scram.ScramLoginModule required;")
+            .WithEnvironment("KAFKA_SUPER_USERS", "User:admin;User:ANONYMOUS;User:" + ScramUser);
+
+    /// <inheritdoc />
+    protected override async Task OnStartedAsync(KafkaContainer running)
+    {
+        string command = $"/opt/kafka/bin/kafka-configs.sh --bootstrap-server localhost:9093 --alter --add-config 'SCRAM-SHA-256=[password={ScramPassword}]' --entity-type users --entity-name {ScramUser}";
+        ExecResult result = await running.ExecAsync(["sh", "-c", command]);
+
+        if (result.ExitCode != 0)
+        {
+            throw new InvalidOperationException("kafka-configs.sh could not create the SCRAM user: " + (result.Stdout + result.Stderr).Trim());
+        }
+    }
+}
+
+/// <summary>
 /// A broker of its own, never reused and never warmed up: the first group request it sees is the test's, which is how a pristine cluster
 /// behaves (<c>FreshBrokerLagReadLiveTests</c>).
 /// </summary>
@@ -473,6 +521,9 @@ public static class KafkaCollections
     /// <summary>Kafka 4.x with a TLS listener, a broker of its own (<c>TlsKafka4Fixture</c>).</summary>
     public const string V4Tls = "kafka-4-tls";
 
+    /// <summary>Kafka 4.x whose listener also speaks SCRAM-SHA-256, a broker of its own (<c>ScramKafka4Fixture</c>).</summary>
+    public const string V4Scram = "kafka-4-scram";
+
     /// <summary>
     /// A collection that runs alone and has no fixture: a class in it starts, stops and restarts a broker of its own, and measures how long a
     /// read takes to recover, which another class's load would blur (<c>BrokerRestartGroupReadLiveTests</c>).
@@ -495,6 +546,10 @@ public sealed class Kafka4Group : ICollectionFixture<Kafka4Fixture>;
 /// <summary>Kafka 4.x behind TLS and SASL/PLAIN: one broker for every class in the collection.</summary>
 [CollectionDefinition(KafkaCollections.V4Tls)]
 public sealed class Kafka4TlsGroup : ICollectionFixture<TlsKafka4Fixture>;
+
+/// <summary>Kafka 4.x with SASL/PLAIN and SCRAM-SHA-256 on one listener: one broker for every class in the collection.</summary>
+[CollectionDefinition(KafkaCollections.V4Scram)]
+public sealed class Kafka4ScramGroup : ICollectionFixture<ScramKafka4Fixture>;
 
 /// <summary>Kafka 4.x, with nothing else of the run executing beside it: for the tests that measure the process's own memory.</summary>
 [CollectionDefinition(KafkaCollections.V4Alone, DisableParallelization = true)]

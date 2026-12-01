@@ -1,6 +1,7 @@
 using Dekaf.Admin;
 
 using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Drivers;
 using DataStudio.Kafka.Core.Logging;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Dekaf;
@@ -124,6 +125,22 @@ public class DekafCallbackDriverTests
         DekafCallbackRefusedException exception = build.Should().Throw<DekafCallbackRefusedException>().Which;
 
         DekafErrors.Map(exception, WireCall.Metadata).Should().Be(new WireError.Unavailable("CallbackRefusedOtherServers", Retriable: false));
+    }
+
+    [Fact]
+    public void The_Confluent_driver_refuses_a_mechanism_only_a_callback_completes_and_ignores_a_callback_beside_plain_or_scram()
+    {
+        KafkaEngineOptions engine = new();
+        engine.UseConfluent();
+        IKafkaDriver driver = engine.Driver!;
+        List<string> refused = [];
+        List<string> ignored = [];
+
+        driver.Validate("Cluster 'main'", new KafkaNeutralConnection(Side(new Action<DekafBuilder>(static _ => { }), "OAuthBearer"), Side(new Action<AdminClientBuilder>(static _ => { }), "OAuthBearer")), refused);
+        driver.Validate("Cluster 'main'", new KafkaNeutralConnection(Side(new Action<DekafBuilder>(static _ => throw new InvalidOperationException("never run")))), ignored);
+
+        refused.Should().ContainSingle().Which.Should().Be("Cluster 'main': it authenticates with OAuthBearer, which only a builder callback completes, and the Confluent driver runs none, so it was not listed.");
+        ignored.Should().BeEmpty("a callback beside PLAIN or SCRAM is ignored, as it always was, and never run: the cluster is listed");
     }
 
     [Fact]

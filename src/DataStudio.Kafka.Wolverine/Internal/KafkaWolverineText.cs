@@ -88,15 +88,6 @@ internal static class KafkaWolverineText
     public static KafkaSourceNote NoBootstrapServers(string label) =>
         new("a cluster", "it has no bootstrap servers", "Wolverine's " + label + " has no bootstrap servers, so it was not listed.");
 
-    /// <summary>The note of a transport that authenticates with a mechanism Wolverine configures in builder callbacks.</summary>
-    /// <param name="mechanism">The mechanism's name.</param>
-    /// <param name="label">The transport as the sentence labels it.</param>
-    public static KafkaSourceNote MechanismInCallbacks(string mechanism, string label) =>
-        new(
-            "a cluster",
-            "it authenticates with " + mechanism + ", which Wolverine configures in builder callbacks",
-            "Wolverine's " + label + " authenticates with " + mechanism + ", which Wolverine configures in its builder callbacks that Data Studio cannot read, so it was not listed.");
-
     /// <summary>The note of a tenant whose id Data Studio cannot address.</summary>
     public static KafkaSourceNote TenantIdNotAddressable() =>
         new("a tenant cluster", "its id is one Data Studio cannot address", "A tenant's cluster was not listed: its id is one Data Studio cannot address.");
