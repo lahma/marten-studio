@@ -63,10 +63,11 @@ public abstract class ScanMemoryCeilingLiveTests(Kafka4Fixture fixture, KafkaDri
 
         await using LiveScanEngine engine = LiveScanEngine.Create(fixture, "reader", static o => o.Limits.BytesPerSecond = 64 * MiB, driver: driver, consumerCallback: consumerCallback);
 
-        // The callback reached the driver: without this the high-throughput class would pass with the carrier lost, as the plain one.
-        KafkaNeutralConnection connection = engine.Provider.GetRequiredService<KafkaClusterRegistry>().Get(EngineHarness.ClusterKey).Connection.Should().BeOfType<KafkaNeutralConnection>().Subject;
+        // The callback reached the driver: without this the high-throughput class would pass with the carrier lost, as the plain one. The
+        // Confluent class registers a Confluent connection, which carries no callback.
+        KafkaClusterConnection connection = engine.Provider.GetRequiredService<KafkaClusterRegistry>().Get(EngineHarness.ClusterKey).Connection;
 
-        (connection.Consumer.ClientCallback is not null).Should().Be(consumerCallback is not null, "the scan consumer's endpoint carries the callback the class was given, and only then");
+        (connection is KafkaNeutralConnection { Consumer.ClientCallback: not null }).Should().Be(consumerCallback is not null, "the scan consumer's endpoint carries the callback the class was given, and only then");
 
         KafkaScanOwner first = new("one");
         KafkaScanOwner second = new("two");
