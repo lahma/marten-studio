@@ -301,7 +301,7 @@ partial class Build
                 });
 
             // DataStudio.Kafka.Wolverine depends on exactly its own DataStudio.Kafka.Core (DataStudioKafkaWolverinePinsCoreExactly) and on
-            // WolverineFx.Kafka at its central range, [7.0.0-rc.1, 8.0.0) (#103): Wolverine 7 uses Dekaf and brings no Confluent.Kafka, and neither does this package.
+            // WolverineFx.Kafka at its central range, [7.0.0-rc.3, 8.0.0) (#103): Wolverine 7 uses Dekaf and brings no Confluent.Kafka, and neither does this package.
             // The rest is CPM's transitive pinning (measured by K8), because the project sets DataStudioKafkaCorePinsExtensions: the
             // three abstractions, as DataStudio.Kafka.Core's own, and Microsoft.Extensions.Hosting, which
             // WolverineFx brings and the same conditional group (Directory.Packages.props) has a row for. All are floors a host

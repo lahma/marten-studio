@@ -38,7 +38,7 @@ public class MartenVersionTests
         Floor.Should().MatchRegex(ExactVersion.ToString());
         Latest.Should().MatchRegex(ExactVersion.ToString());
 
-        // Both may be a prerelease (10.0.0-rc.3): compare the release part, as the build's ExactVersion allows the label.
+        // Both may be a prerelease (10.0.0-rc.4): compare the release part, as the build's ExactVersion allows the label.
         Version.Parse(Latest.Split('-')[0]).Should().BeGreaterThanOrEqualTo(Version.Parse(Floor.Split('-')[0]),
             "the latest-tested leg exists to test something newer than the floor, never older");
     }

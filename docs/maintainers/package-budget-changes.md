@@ -904,3 +904,17 @@ Dekaf 1.30.0 is the first release with the two things the 2026-11-28 entry waite
 - **No other version moves**, and no other project references a Dekaf package of its own (`KafkaDekafFenceTests`).
 
 Exit: none planned. The next Dekaf release is read for a `GroupType` on `GroupDescription` (it has none at 1.30.0, so the driver still infers a group's type from the group epoch) and for a reason to move the floor.
+
+**2026-12-01 - floors to Marten 10.0.0-rc.4 and WolverineFx.Kafka 7.0.0-rc.3 (3.0, issue 103, packet 360-F); no package added.**
+The floors follow the latest releases (the user's policy of 2026-11-02), and 3.0's previews ship on release candidates until Marten 10 and Wolverine 7 are stable. What moved in `Directory.Packages.props`:
+
+- **`Marten`: `[10.0.0-rc.4, 11.0.0)`** (`DataStudioMartenFloor` and `DataStudioMartenLatest` both `10.0.0-rc.4`; it was `10.0.0-rc.3`). Compared nuspec to nuspec (net10.0 groups): `JasperFx` and `JasperFx.Events` `3.16.0` to `3.20.0`; `Weasel.Postgresql` and
+  `Weasel.Storage` 10.0.0, `Microsoft.Extensions.Hosting.Abstractions` 10.0.0 and `Microsoft.IO.RecyclableMemoryStream` 3.0.1 unchanged, so Npgsql 11.0.0 still arrives through Weasel. The packed Marten module's nuspec lists `Marten [10.0.0-rc.4, 11.0.0)`,
+  `DataStudio.Postgres [3.0.0-preview.2]` and the ASP.NET Core assets only (JasperFx is Marten's, not listed). The studio pins no JasperFx or Weasel row of its own (the module's compilation drops the JasperFx source generator Marten bundles), so no row moved for them.
+- **`WolverineFx.Kafka`: `[7.0.0-rc.3, 8.0.0)`** and **`WolverineFx.RuntimeCompilation` `7.0.0-rc.3`** (the Kafka sample only), from `7.0.0-rc.1`. `WolverineFx` 7.0.0-rc.3 needs `JasperFx`, `JasperFx.Events` and `JasperFx.SourceGenerator` `3.20.1` (rc.1: 3.16.0),
+  a patch above the 3.20.0 Marten rc.4 brings, so a host that holds both resolves one JasperFx, 3.20.1; its other dependencies are unchanged. `WolverineFx.Kafka` still brings Dekaf 1.25.0 and its two schema-registry packages (`Dekaf.SchemaRegistry.Avro` and `.Json`), so the Dekaf
+  driver's raise to 1.30.0 (2026-11-30) is unchanged. The adapter's nuspec lists `DataStudio.Kafka.Core [3.0.0-preview.2]`, `WolverineFx.Kafka [7.0.0-rc.3, 8.0.0)` and the three `Microsoft.Extensions.*` abstractions at 10.0.14 and `Hosting` 10.0.0, as before.
+- **No other version moves**, and `Npgsql`'s floors do not (a restore forced none): Marten rc.4 still resolves Npgsql 11.0.0.
+
+What each does to a host: a Marten 10.0.0-rc.3 host is raised to rc.4 and JasperFx 3.20, a Wolverine 7.0.0-rc.1 host to rc.3 and JasperFx 3.20.1 (Wolverine 7.0.0-rc.3 adds `KafkaProducerOptions.Partitioner`, an internal logger factory handed to Dekaf's clients and composing `Configure*Builders` callbacks, none of which the adapter reads yet).
+`Pack` packs at the floors and asserts the ranges in the nuspecs. Exit: the 3.0.0 pull request moves the two release-candidate floors to their stable versions; the partitioner claim of the Wolverine adapter (D43) is the next packet's decision: `KafkaProducerOptions.Partitioner`, which the 2026-11-28 entry waited for, is new in rc.3 (`WolverineOptions.V6DefaultsRestored` is public, at rc.1 too, though `WolverineTopicReader.PartitionerOf`'s comment calls it internal), so the claim could follow the host's choice; until then a host that chose another partitioner makes the claim false, which D39's sampling finds (pruning is then off for that topic).

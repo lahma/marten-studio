@@ -42,7 +42,7 @@ partial class Build
 
     [Parameter("The Marten version to restore, compile and test against: 'floor' (the default - the version " +
                "the package depends on, and the only one Pack packs at), 'latest' (the newest Marten CI tests, " +
-               "pinned in Directory.Packages.props), or an exact version such as 10.0.0-rc.3. (env: MARTEN_VERSION)")]
+               "pinned in Directory.Packages.props), or an exact version such as 10.0.0-rc.4. (env: MARTEN_VERSION)")]
     readonly string MartenVersion;
 
     AbsolutePath PackagesPropsFile => RootDirectory / "Directory.Packages.props";

@@ -11,12 +11,12 @@ This is the full text of D3, D21, the *Package budget changes* and *Held deliber
 | `DataStudio` (the shell) | `Microsoft.AspNetCore.App.Internal.Assets` (floor `10.0.12`) and `FrameworkReference Microsoft.AspNetCore.App` |
 | `DataStudio.Postgres.Diagnostics` (the engine) | `Npgsql` (floor `9.0.4`) and four `Microsoft.Extensions.*` abstractions (floor `10.0.0`); no framework reference at all |
 | `DataStudio.Postgres` | `DataStudio` and `DataStudio.Postgres.Diagnostics`, each at exactly its own version, and the framework reference |
-| `DataStudio.Marten` | `Marten` (floor `10.0.0-rc.3`, below `11.0.0`) and `DataStudio.Postgres` at exactly its own version, and the framework reference |
+| `DataStudio.Marten` | `Marten` (floor `10.0.0-rc.4`, below `11.0.0`) and `DataStudio.Postgres` at exactly its own version, and the framework reference |
 | `DataStudio.Kafka.Core` (the Kafka engine, which references no Kafka client) | three `Microsoft.Extensions.*` abstractions (floor `10.0.14`, the minimum Dekaf 1.25 asks for through WolverineFx.Kafka 7); no framework reference |
 | `DataStudio.Kafka.Confluent` (the Confluent.Kafka driver) | `DataStudio.Kafka.Core` at exactly its own version and `Confluent.Kafka` (floor `2.14.0`, below `3.0.0`); no framework reference |
 | `DataStudio.Kafka.Dekaf` (the Dekaf driver) | `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three `Dekaf.Compression.*` packages (floor `1.30.0`, the first Dekaf that can turn client telemetry off, D37: a NuGet version is a minimum, so `KafkaDekafPackOnlyAtTheDekafFloor` refuses a pack off that floor) and the three `Microsoft.Extensions.*` abstractions at `10.0.15`, which Dekaf 1.30.0's net10.0 asset asks for (the driver's own rows, so the engine's, the Confluent driver's and the adapter's `10.0.14` do not move); no framework reference |
 | `DataStudio.Kafka` | `DataStudio` and `DataStudio.Kafka.Core`, each at exactly its own version, and the framework reference |
-| `DataStudio.Kafka.Wolverine` | `DataStudio.Kafka.Core` at exactly its own version and `WolverineFx.Kafka` (floor `7.0.0-rc.1`, below `8.0.0`) |
+| `DataStudio.Kafka.Wolverine` | `DataStudio.Kafka.Core` at exactly its own version and `WolverineFx.Kafka` (floor `7.0.0-rc.3`, below `8.0.0`) |
 
 Everything else any of these needs (Blazor, SignalR, authorization, endpoint routing) is in the shared framework, so none pins an
 ASP.NET Core patch onto its host; nor does the assets pack, three `.js` files and an MSBuild target with no `lib/`, no `ref/` and no
@@ -29,7 +29,7 @@ nuspecs of the shell and of the five Kafka packages are asserted to name no data
 2026-11-03: the user's policy of 2026-11-02 is that consumers keep up with Marten and Npgsql), tested and packed as *Build* says. The
 Marten module compiles without the JasperFx source generator Marten bundles, so its public API is the same whichever Marten built it.
 
-The three upper bounds are exclusive ranges in the nuspecs (`Marten [10.0.0-rc.3, 11.0.0)`, `Confluent.Kafka [2.14.0, 3.0.0)`, `WolverineFx.Kafka [7.0.0-rc.1, 8.0.0)`), `Pack` asserts them, and each is backed at startup, because a range only makes a restore warn (NU1608) and a host can still take a newer major: `MartenVersionGuard` (called by `AddMarten()` and `AddMartenDiagnostics()` right after `PostgresVersionGuard`; it refuses a Marten later than 10 with "Marten 11 and later need a later Data Studio."; a Marten 9 is refused earlier, at restore, by NU1605, and the binder refuses a Marten 9 assembly before any method naming a Marten type runs, so the guard has no sentence for it), `ConfluentClientGuard` (the first call of `AddKafka()`'s body) and, for Wolverine, a shape check in `WolverineClusterSource` that turns a Wolverine whose Kafka configuration is not Wolverine 7's (the three options types) into one note and no cluster (D43 holds: a note, never an exception; a Wolverine 6 is refused at restore, by NU1605, so the note is for a later Wolverine whose shape changed). Data Studio 3.0 is the line for Marten 10 and Wolverine 7 (issue 103), and 2.x for Marten 9 and Wolverine 6. No range on Npgsql, the ASP.NET Core assets or `Microsoft.Extensions.*`.
+The three upper bounds are exclusive ranges in the nuspecs (`Marten [10.0.0-rc.4, 11.0.0)`, `Confluent.Kafka [2.14.0, 3.0.0)`, `WolverineFx.Kafka [7.0.0-rc.3, 8.0.0)`), `Pack` asserts them, and each is backed at startup, because a range only makes a restore warn (NU1608) and a host can still take a newer major: `MartenVersionGuard` (called by `AddMarten()` and `AddMartenDiagnostics()` right after `PostgresVersionGuard`; it refuses a Marten later than 10 with "Marten 11 and later need a later Data Studio."; a Marten 9 is refused earlier, at restore, by NU1605, and the binder refuses a Marten 9 assembly before any method naming a Marten type runs, so the guard has no sentence for it), `ConfluentClientGuard` (the first call of `AddKafka()`'s body) and, for Wolverine, a shape check in `WolverineClusterSource` that turns a Wolverine whose Kafka configuration is not Wolverine 7's (the three options types) into one note and no cluster (D43 holds: a note, never an exception; a Wolverine 6 is refused at restore, by NU1605, so the note is for a later Wolverine whose shape changed). Data Studio 3.0 is the line for Marten 10 and Wolverine 7 (issue 103), and 2.x for Marten 9 and Wolverine 6. No range on Npgsql, the ASP.NET Core assets or `Microsoft.Extensions.*`.
 
 ## D21
 
@@ -48,7 +48,7 @@ floor move was, what it replaced, what was measured and its exit condition. A re
 <date>" names an entry there. Hard rule 1's decision is a new entry in that file, and so is every floor or
 latest-tested move; read a package's entries before changing its row. What they settled:
 
-- **Marten's floor is 10.0.0-rc.3 since 2026-11-28 (Data Studio 3.0; it was 9.57.0 from 2026-11-03), and the floors follow the latest releases** (2026-11-03; the user's policy of 2026-11-02:
+- **Marten's floor is 10.0.0-rc.4 since 2026-12-01 (10.0.0-rc.3 from 2026-11-28, Data Studio 3.0; it was 9.57.0 from 2026-11-03), and the floors follow the latest releases** (2026-11-03; the user's policy of 2026-11-02:
   "we can also target and require newer npgsql and marten if that helps, we can expect consumers to keep up with latest
   development"). 9.57.0 fixes JasperFx/marten#5797 (compacting a stream that folds to null replaced its whole history with an empty
   snapshot), which the studio's `CompactStreams` exposed on every host below it; every run-time light-up from 9.31 to 9.53

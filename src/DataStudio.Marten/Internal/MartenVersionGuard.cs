@@ -9,7 +9,7 @@ namespace DataStudio.Marten.Internal;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why.</b> Data Studio 3 is built against Marten 10 and its package accepts Marten from 10.0.0-rc.3 up to, and not including, 11.0.0 (the nuspec says so,
+/// <b>Why.</b> Data Studio 3 is built against Marten 10 and its package accepts Marten from 10.0.0-rc.4 up to, and not including, 11.0.0 (the nuspec says so,
 /// <c>Directory.Packages.props</c>), but NU1608 is only a warning and a host can take another Marten major through its own reference, and the studio would
 /// then start and fail at an arbitrary call with a <see cref="MissingMethodException" />. One build of the Marten module cannot serve two
 /// majors. A Marten below 10 is not a case the guard can meet: NU1605 refuses the restore, and the binder refuses a Marten 9 assembly (its version is below the one this build references) before any method naming a Marten type runs.

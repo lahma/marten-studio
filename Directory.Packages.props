@@ -13,8 +13,8 @@
     DataStudioMartenFloor is the version the shipped package depends on (`Marten [floor, 11.0.0)` in its
     nuspec) and the one every build, test and pack uses unless told otherwise. Since 2026-11-03 the
     floors follow the latest releases (the user's policy of 2026-11-02: consumers keep up). Since
-    2026-11-28 (Data Studio 3.0, issue 103) it is 10.0.0-rc.3: Marten 10 brings JasperFx 3.16, Weasel 10 and
-    Npgsql 11.0.0, and Wolverine 7 needs the same JasperFx. Marten 9 stays with Data Studio 2.x. Full record
+    2026-11-28 (Data Studio 3.0, issue 103) it is a Marten 10 release candidate, 10.0.0-rc.4 since 2026-12-01: Marten 10 brings JasperFx 3.20, Weasel 10 and
+    Npgsql 11.0.0, and Wolverine 7 needs a JasperFx 3.20 as well. Marten 9 stays with Data Studio 2.x. Full record
     in docs/maintainers/package-budget-changes.md, 2026-11-28.
 
     DataStudioMartenLatest is the newest Marten CI tests: the marten-latest workflow runs
@@ -34,8 +34,8 @@
     malformed Directory.Packages.props with NU1015 on every project rather than with a parse error.)
   -->
   <PropertyGroup Label="Marten version">
-    <DataStudioMartenFloor>10.0.0-rc.3</DataStudioMartenFloor>
-    <DataStudioMartenLatest>10.0.0-rc.3</DataStudioMartenLatest>
+    <DataStudioMartenFloor>10.0.0-rc.4</DataStudioMartenFloor>
+    <DataStudioMartenLatest>10.0.0-rc.4</DataStudioMartenLatest>
     <DataStudioMartenVersion Condition="'$(DataStudioMartenVersion)' == ''">$(DataStudioMartenFloor)</DataStudioMartenVersion>
   </PropertyGroup>
 
@@ -47,7 +47,7 @@
          module cannot run on two majors (Data Studio 3.0 is the line for Marten 10, issue 103; Package budget
          changes, 2026-11-28). Npgsql arrives transitively via Weasel.Postgresql.
 
-         The floor is 10.0.0-rc.3 (2026-11-28), the newest Marten 10 release: a prerelease may depend on a
+         The floor is 10.0.0-rc.4 (2026-12-01), the newest Marten 10 release: a prerelease may depend on a
          prerelease, and the floor moves to 10.0.0 once it is stable. The 9.57.0 floor of Data Studio 2.x
          (#5797) is history in Package budget changes. -->
     <PackageVersion Include="Marten" Version="[$(DataStudioMartenVersion), 11.0.0)" />
@@ -210,7 +210,7 @@
   <!--
     The Dekaf version of the Dekaf driver (src/DataStudio.Kafka.Dekaf; AGENTS.md D36; Package budget changes, 2026-11-28 and 2026-11-30). DataStudioDekafFloor is 1.30.0, the first Dekaf that can turn
     client telemetry off (WithMetricsPush(false), thomhurst/Dekaf#4221, which D37 needs: the engine's clients push no metrics) and that reports a LogAppendTime record's broker timestamp
-    (#4220, D38). It is higher than the 1.25.0 WolverineFx.Kafka 7.0.0-rc.1 pins, so a Wolverine 7 host that adds the driver is raised from Dekaf 1.25.0 to 1.30.0: a minor of the same major,
+    (#4220, D38). It is higher than the 1.25.0 WolverineFx.Kafka 7.0.0-rc.3 pins, so a Wolverine 7 host that adds the driver is raised from Dekaf 1.25.0 to 1.30.0: a minor of the same major,
     which the live Wolverine 7 test runs beside the driver. The four rows are one floor, as NuGet reads a bare version: the codec packages are versioned with Dekaf, so they move together, and only to a
     release read here. The driver is packed, at this floor only (KafkaDekafPackOnlyAtTheDekafFloor in its project).
 
@@ -237,23 +237,23 @@
   </ItemGroup>
 
   <!--
-    Wolverine's Kafka transport (the Kafka module M4, WOLV; AGENTS.md D43; Package budget changes, 2026-11-1x entry "WolverineFx.Kafka 6.61.0", 2026-11-28 entry for 7.0.0-rc.1).
-    Referenced by src/DataStudio.Kafka.Wolverine, tests/DataStudio.Kafka.Integration.Tests and samples/DataStudio.Sample.Kafka (tests/DataStudio.Kafka.Wolverine.Tests takes it through its reference to the adapter). 7.0.0-rc.1
-    moves Wolverine's Kafka transport from Confluent.Kafka to Dekaf 1.25.0 (it brings no Confluent package) and needs JasperFx 3.16.0, Marten 10's own, so a project that holds both
+    Wolverine's Kafka transport (the Kafka module M4, WOLV; AGENTS.md D43; Package budget changes, 2026-11-1x entry "WolverineFx.Kafka 6.61.0", 2026-11-28 entry for 7.0.0-rc.1, 2026-12-01 entry for 7.0.0-rc.3).
+    Referenced by src/DataStudio.Kafka.Wolverine, tests/DataStudio.Kafka.Integration.Tests and samples/DataStudio.Sample.Kafka (tests/DataStudio.Kafka.Wolverine.Tests takes it through its reference to the adapter). 7.0.0-rc.3
+    moves Wolverine's Kafka transport from Confluent.Kafka to Dekaf 1.25.0 (it brings no Confluent package) and needs JasperFx 3.20.1 (7.0.0-rc.3), a patch above Marten rc.4's own 3.20.0, so a project that holds both
     resolves one JasperFx. A range that excludes Wolverine 8 (Package budget changes, 2026-11-28). Unconditional: none of the shipped
     studio packages or the Kafka module / DataStudio.Kafka.Core reference it (KafkaWolverineFenceTests).
   -->
   <ItemGroup Label="DataStudio.Kafka.Wolverine (src/DataStudio.Kafka.Wolverine)">
-    <PackageVersion Include="WolverineFx.Kafka" Version="[7.0.0-rc.1, 8.0.0)" />
+    <PackageVersion Include="WolverineFx.Kafka" Version="[7.0.0-rc.3, 8.0.0)" />
   </ItemGroup>
 
   <!--
     Wolverine's runtime code generation, for samples/DataStudio.Sample.Kafka only (the Kafka module M4, SAMPLE-M4; Package budget changes, 2026-11-12 entry
     "WolverineFx.RuntimeCompilation 6.61.0"). Wolverine no longer ships its Roslyn compiler (since 6.61), and a host with a handler needs this package
-    (or pre-generated code) to start. Version matches WolverineFx.Kafka 7.0.0-rc.1. No shipped project and no test project references it.
+    (or pre-generated code) to start. Version matches WolverineFx.Kafka 7.0.0-rc.3. No shipped project and no test project references it.
   -->
   <ItemGroup Label="Kafka sample (samples/DataStudio.Sample.Kafka)">
-    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0-rc.1" />
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0-rc.3" />
   </ItemGroup>
 
   <!--

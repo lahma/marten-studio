@@ -226,14 +226,14 @@ in `analyzers/` is `netstandard2.0`, which the compiler that loads it needs, and
 **D3 — Few dependencies a package, a floor on each, and an upper bound only at a next major known to break the build (Marten 11, WolverineFx.Kafka 8, Confluent.Kafka 3 and later): one build of the Marten module or the Wolverine adapter cannot run on two majors, and Confluent.Kafka 4 is another client.** The shell (`DataStudio`) takes `Microsoft.AspNetCore.App.Internal.Assets`
 (floor `10.0.12`) and `FrameworkReference Microsoft.AspNetCore.App`, nothing else. The Postgres module takes the shell and
 `DataStudio.Postgres.Diagnostics`, each at exactly its own version, plus the framework reference. The Marten module takes two dependencies
-(`Marten`, floor `10.0.0-rc.3` and below 11.0.0, and the Postgres module at exactly its own version), plus the framework reference; it has no direct `Npgsql`, which
+(`Marten`, floor `10.0.0-rc.4` and below 11.0.0, and the Postgres module at exactly its own version), plus the framework reference; it has no direct `Npgsql`, which
 arrives through `Weasel.Postgresql`. The engine (`DataStudio.Postgres.Diagnostics`) takes `Npgsql` (floor `9.0.4`) and four
 `Microsoft.Extensions.*` abstractions (floor `10.0.0`), with no framework reference at all. The Kafka module takes the shell and
 `DataStudio.Kafka.Core`, each at exactly its own version, plus the framework reference; the Kafka engine takes three `Microsoft.Extensions.*` abstractions
 and no Kafka client; the Confluent driver `DataStudio.Kafka.Confluent` takes `DataStudio.Kafka.Core` at exactly its own version and `Confluent.Kafka` (floor
 `2.14.0`); the Dekaf driver `DataStudio.Kafka.Dekaf` `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three codec packages (floor
 `1.30.0`, the first Dekaf that can turn client telemetry off: D37) and the three `Microsoft.Extensions.*` abstractions at `10.0.15`, which that Dekaf asks for (its own rows, so the engine's, the Confluent driver's and the adapter's stay at `10.0.14`); and `DataStudio.Kafka.Wolverine` `DataStudio.Kafka.Core` at exactly its own
-version and `WolverineFx.Kafka` (floor `7.0.0-rc.1`). No `Marten.AspNetCore`. The floors follow the latest releases (*Package budget changes*,
+version and `WolverineFx.Kafka` (floor `7.0.0-rc.3`). No `Marten.AspNetCore`. The floors follow the latest releases (*Package budget changes*,
 2026-11-03, 2026-11-28 and 2026-11-30), tested and packed as [build/AGENTS.md](build/AGENTS.md) says. Full text: [build-and-release.md](docs/maintainers/build-and-release.md#d3).
 
 **D4 — Capabilities are a class of booleans, all defaulting to `false`.** A freshly mapped studio is a read-only

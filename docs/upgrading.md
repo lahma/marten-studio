@@ -7,8 +7,8 @@ version exactly.
 
 ## 2.x → 3.0: Marten 10 and Wolverine 7
 
-Data Studio 3 needs Marten 10 (10.0.0-rc.3 or later, below 11), which brings Npgsql 11, and, for the Wolverine adapter,
-WolverineFx.Kafka 7 (7.0.0-rc.1 or later, below 8). Marten 9 and Wolverine 6 stay with Data Studio 2.x: restoring Data Studio 3 beside
+Data Studio 3 needs Marten 10 (10.0.0-rc.4 or later, below 11), which brings Npgsql 11, and, for the Wolverine adapter,
+WolverineFx.Kafka 7 (7.0.0-rc.3 or later, below 8). Marten 9 and Wolverine 6 stay with Data Studio 2.x: restoring Data Studio 3 beside
 them fails (NU1605), so move Marten and Wolverine first. A Wolverine 7 listener needs Kafka 4.0 or later. A
 Wolverine cluster that authenticates with GSSAPI, OAuth or MSK IAM is not listed, with a note: declare it with `AddCluster(...)`. The
 Configuration page no longer shows Marten's sticky connection lifetimes, which Marten 10 removed.
@@ -33,7 +33,7 @@ instead of the Confluent package, and call `kafka.UseDekaf()` where you would ca
 reads the client-neutral connection only (servers, client id, TLS, PLAIN or SCRAM), so a cluster declared with a `ClientConfig`, a
 certificate, GSSAPI, OAuth or MSK IAM needs the Confluent driver. Choose it for a Wolverine 7 host or an image where native code is a
 cost. It needs Dekaf 1.30.0 or later of major version 1, the first that can turn client telemetry off, which every client the driver
-builds does: a Wolverine 7 host that adds it moves from the Dekaf 1.25.0 that `WolverineFx.Kafka` 7.0.0-rc.1 pins to 1.30.0, and
+builds does: a Wolverine 7 host that adds it moves from the Dekaf 1.25.0 that `WolverineFx.Kafka` 7.0.0-rc.3 pins to 1.30.0, and
 `UseDekaf()` refuses an older Dekaf with a sentence. It reads Kafka 3.8 and later.
 
 # Upgrading to 2.0.2
