@@ -320,9 +320,17 @@ day. Dekaf 1.30.0 (2026-11-29) fixes both:
       plaintext as today.
 - [x] Logging (#109 8): the studio's own Dekaf clients log as event 9682 at Debug under the engine's client category, never at Error;
       the host's Wolverine clients log under `Dekaf.*` as the host configures.
+- [ ] The floors move to Marten 10.0.0-rc.4 and WolverineFx.Kafka 7.0.0-rc.3 (2026-12-01, packet 360-F). Wolverine rc.3 carries
+      JasperFx/wolverine#5999 and #6000, and needs JasperFx 3.20, which Marten rc.4 is built on.
 - [ ] Wolverine's builder callbacks run on the Dekaf driver's builders, its overrides last, behind the read-only check (#109 3,
-      decision 8), on a Wolverine release with JasperFx/wolverine#5999, which makes them composable and readable on `KafkaTransport`.
-- [ ] The partitioner from Wolverine's options (#109 9), on a Wolverine release with JasperFx/wolverine#6000 (step 2's 3.0.0 item).
+      decisions 8 and 9). The spike (`SPIKE-360.md`) proved it on Kafka 4.4:
+      - the scan consumer is built on `ConsumerBuilder<string, byte[]>`, the callback's type;
+      - the admin client is built from the options a probe builder built;
+      - the fresh-metadata pool takes the callback's authentication;
+      - a fail-closed classification test covers every Dekaf option.
+- [ ] The partitioner claim from Wolverine's options (#109 9): `KafkaProducerOptions.Partitioner` per topic or transport, and
+      `WolverineOptions.V6DefaultsRestored` (`ConsistentRandom` where none is chosen), mapped to the engine's Murmur2, Crc32 or Fnv1a. A
+      partitioner with no key hash makes no claim.
 
 ## Decisions for the owner
 
@@ -345,6 +353,12 @@ day. Dekaf 1.30.0 (2026-11-29) fixes both:
    callbacks on the driver's builders, so a cluster reached with OAuth, custom TLS or MSK IAM is listed. The driver runs them, then its
    own overrides last, and lists the cluster only if the built options pass the read-only check (no group id, no commit, no
    auto-creation, no metrics push, no interceptor), with a note otherwise. D37's and D43's "never run" change with it.
+9. **Dekaf's built options are read through its private field for now** (owner, 2026-12-01). Dekaf has no public way to read a built
+   client's options, and its admin builder can set neither the request timeout nor topic auto-creation. Decision 8 needs both.
+   - **Where:** the read is one helper with a comment naming thomhurst/Dekaf#4268 (filed 2026-12-01).
+   - **Guards:** Dekaf's version guard bounds it, and it fails closed. A cluster whose callbacks cannot be checked is not listed, with a
+     note.
+   - **Exit:** the helper goes when a Dekaf release has the public view.
 
 ## Risks
 
