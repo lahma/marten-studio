@@ -725,11 +725,17 @@ of the consumer and admin options is read with the other's whole connection. A c
 certificates and mutual TLS live in those callbacks too, so a cluster whose broker needs them is listed and then refused by the broker. **The partitioner claim is the partitioner Wolverine 7's options choose, read at `V7.0.0-rc.3` and never guessed.**
 A topic's producer is built from its own `KafkaProducerOptions` when it has them and from the transport's when it has not (a partitioner is never inherited from the
 transport to a topic's own options), and a tenant's from its child transport's alone; the adapter reads that one object's `Partitioner`. Where it is unset, the transport
-chooses when it starts, and the adapter, which reads before that, applies the same rule: `PartitionerType.ConsistentRandom` where `WolverineOptions.V6DefaultsRestored` (public since `rc.3`) is true, which is what
-`RestoreV6Defaults()` is for, else Dekaf's default. The choice maps to the engine's partitioner for a keyed record: `Default`, `Murmur2` and `Murmur2Random` to `Murmur2`;
-`Consistent` and `ConsistentRandom` to `Crc32`; `Fnv1A` and `Fnv1ARandom` to `Fnv1a`; `Sticky`, `RoundRobin`, `Random` and a value this build does not know make no claim, so the topic is
+chooses when it starts, and the adapter, which may read before that (a registry built while the host is still starting, before Wolverine has compiled its endpoints, sees no `ConfigureProducer`
+options, so a topic configured that way is read with the transport's, and only tenants are read again after start; D39's sampling is the backstop), applies the same rule: `PartitionerType.ConsistentRandom` where `WolverineOptions.V6DefaultsRestored` (public since `rc.3`) is true, which is what
+`RestoreV6Defaults()` is for, else Dekaf's default. The choice maps to the engine's partitioner for a keyed record: `Murmur2` and `Murmur2Random` to `Murmur2`; `Default` and `Sticky`, which are one piece of
+code in Dekaf (a non-empty key by the same murmur2, a null or empty key to a sticky partition), to an adapter-internal murmur2 for which an empty key decides no partition, so a search for an empty key is never pruned (D38), as the engine already says of
+`Crc32` for `consistent_random`;
+`Consistent` and `ConsistentRandom` to `Crc32`; `Fnv1A` and `Fnv1ARandom` to `Fnv1a`; `RoundRobin`, `Random` and a value this build does not know make no claim, so the topic is
 not pruned. Each mapping was read in Dekaf's `Producer/Partitioner.cs` at `v1.25.0` and `v1.30.0` (the same at both) and a fast test compares the engine's partitioner with Dekaf's own over
-many keys; a `PartitionerType` Dekaf adds fails a test until it is classified. The claim is still only a claim: D39's sampling verifies it against the window's records, and one mismatch turns
+many keys; a `PartitionerType` Dekaf adds fails a test until it is classified. **Wolverine's producer pool shares producers across partitioners.** At `rc.3` (and on its main branch of 2026-11-30)
+`KafkaProducerPool` keys a producer by the bootstrap servers, client id, TLS, SASL, idempotence, acks, linger and batch size and not by the partitioner, so a topic whose options differ from the transport's
+by the `Partitioner` alone borrows one producer with it, and whichever was asked for first decides the partitioner of both, in an order the adapter cannot know. The adapter therefore groups the effective options of the transport and its sending topics by those fields and
+claims nothing for a group whose members choose different hashes or one it cannot claim; members that agree keep their claim. A Wolverine release whose pool key includes the partitioner removes the need, and the grouping can then go. The claim is still only a claim: D39's sampling verifies it against the window's records, and one mismatch turns
 pruning off for that topic (a producer the host changed in a builder callback, which the adapter never runs, makes the claim false and costs nothing else). Dekaf's group consumers speak only KIP-848, so a Wolverine 7 application that listens runs on Kafka 4.0 or later and its groups use the `consumer` protocol,
 which the engine already reads. A discovered topic never replaces a host's descriptor, and discovery adds no redaction.
 

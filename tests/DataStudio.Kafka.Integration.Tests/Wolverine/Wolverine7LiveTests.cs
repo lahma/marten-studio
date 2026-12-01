@@ -29,8 +29,8 @@ namespace DataStudio.Kafka.Integration.Tests.Wolverine;
 /// A Wolverine 7 application beside the studio's engine, on Kafka 4.4 (3.0, decision 11). Wolverine 7's transport is Dekaf, whose group consumers speak only
 /// KIP-848, so its listener's group is a <c>consumer</c> protocol group: this test shows that the engine lists the application's cluster, reads that group (its member, its
 /// assignment and its lag) through <see cref="IKafkaDiagnostics" />, and that a key search over a topic Wolverine's own Dekaf producer wrote prunes to the one partition the
-/// key maps to on the claim the adapter reads from Wolverine's options (murmur2 by default, CRC32 after <c>RestoreV6Defaults()</c>, the topic's own choice over both), which the sampled
-/// window verifies against what Dekaf really wrote; a round-robin topic makes no claim and is read whole (360-P).
+/// key maps to on the claim the adapter reads from Wolverine's options (murmur2 by default, CRC32 after <c>RestoreV6Defaults()</c>), which the sampled window verifies against what Dekaf really wrote; a topic that sets only a partitioner
+/// shares Wolverine's pooled producer, and a round-robin topic places nothing by its key: both make no claim and are read whole (360-P).
 /// </summary>
 public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind driver)
 {
@@ -43,7 +43,7 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
 
     [KafkaFact]
     public Task A_wolverine_7_applications_cluster_group_and_murmur2_keys_are_read_by_the_engine() =>
-        RunAsync("default", restoreV6Defaults: false, topicPartitioner: null, claim: KafkaPartitioner.Murmur2);
+        RunAsync("default", restoreV6Defaults: false, topicPartitioner: null, claim: DataStudio.Kafka.Internal.WolverineTopicReader.StickyMurmur2);
 
     /// <summary>
     /// 360-P: a host that called <c>RestoreV6Defaults()</c> has Wolverine start its producers on librdkafka's <c>consistent_random</c>, which is CRC32 of the key; the adapter reads
@@ -53,10 +53,13 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
     public Task A_restored_v6_producers_keys_are_claimed_as_crc32_verified_and_pruned() =>
         RunAsync("v6", restoreV6Defaults: true, topicPartitioner: null, claim: KafkaPartitioner.Crc32);
 
-    /// <summary>360-P: a partitioner set on the topic's own producer options wins over <c>RestoreV6Defaults()</c>, and the claim follows it.</summary>
+    /// <summary>
+    /// 360-P, REVIEW-360-P F1: a topic whose producer options differ from the transport's by the partitioner alone shares Wolverine's pooled producer with it, so the adapter claims nothing for it,
+    /// nothing is pruned, and the record is found by a full read.
+    /// </summary>
     [KafkaFact]
-    public Task A_partitioner_set_on_a_topic_wins_over_the_restored_defaults_and_is_pruned_as_murmur2() =>
-        RunAsync("topic-murmur2", restoreV6Defaults: true, topicPartitioner: PartitionerType.Murmur2, claim: KafkaPartitioner.Murmur2);
+    public Task A_topic_that_sets_only_a_partitioner_shares_Wolverines_producer_so_no_claim_is_made_and_it_is_read_whole() =>
+        RunAsync("topic-murmur2", restoreV6Defaults: true, topicPartitioner: PartitionerType.Murmur2, claim: null);
 
     /// <summary>360-P: a round-robin producer places a record by nothing about its key, so the adapter makes no claim, nothing is pruned, and the record is still found.</summary>
     [KafkaFact]
@@ -105,14 +108,10 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
 
             if (topicPartitioner is { } chosen)
             {
-                // Wolverine 7.0.0-rc.3's KafkaProducerPool keys a producer by every option that reaches the builder except the Partitioner, so a topic whose options differ from the
-                // transport's by the partitioner alone borrows the transport's producer and is partitioned by the transport's choice (a Wolverine defect, also on its main branch; the adapter's claim is then
-                // false and D39's sampling turns pruning off, which this class's first failing run showed). A distinct Linger gives this topic a producer of its own, so the test reads what the options choose.
-                sender.ConfigureProducer(producer =>
-                {
-                    producer.Partitioner = chosen;
-                    producer.Linger = TimeSpan.FromMilliseconds(7);
-                });
+                // The realistic setup: the partitioner alone. Wolverine 7.0.0-rc.3's KafkaProducerPool keys a producer by every option that reaches the builder except the Partitioner (a Wolverine
+                // defect, also on its main branch), so this topic shares the transport's producer and which partitioner writes its keys depends on who asked the pool first. The adapter knows that
+                // and claims nothing for it (360-P, REVIEW-360-P F1); without the check this setup was claimed as the topic's own and D39's sampling had to find the mismatch.
+                sender.ConfigureProducer(producer => producer.Partitioner = chosen);
             }
 
             options.Durability.Mode = DurabilityMode.Solo;

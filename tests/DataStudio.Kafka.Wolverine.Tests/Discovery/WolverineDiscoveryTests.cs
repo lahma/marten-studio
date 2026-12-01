@@ -395,7 +395,7 @@ public class WolverineDiscoveryTests
 
     /// <summary>
     /// A Wolverine 7 producer whose options choose no partitioner and whose host did not call <c>RestoreV6Defaults()</c> partitions with Dekaf's default, which is Kafka's murmur2
-    /// (the Java client's hash; read at Dekaf <c>v1.25.0</c> and <c>v1.30.0</c>), so every topic that is sent to claims murmur2. The choices that change the claim are in
+    /// (the Java client's hash; read at Dekaf <c>v1.25.0</c> and <c>v1.30.0</c>), so every topic that is sent to claims murmur2 (the variant for which an empty key decides no partition: Dekaf's default parks one on a sticky partition). The choices that change the claim are in
     /// <c>WolverinePartitionerTests</c>.
     /// </summary>
     [Fact]
@@ -407,7 +407,7 @@ public class WolverineDiscoveryTests
         KafkaTopic own = WolverineRig.Send<OrderPlaced>(transport, "own.v1");
         WolverineRig.OwnProducerConfig(own, new KafkaProducerOptions { BootstrapServers = "broker:9092" });
 
-        WolverineRig.Contribute(options).Clusters.Single().Topics.Select(static x => x.Partitioner).Should().AllBeEquivalentTo(KafkaPartitioner.Murmur2);
+        WolverineRig.Contribute(options).Clusters.Single().Topics.Select(static x => x.Partitioner).Should().AllSatisfy(static x => x.Should().BeSameAs(WolverineTopicReader.StickyMurmur2));
         WolverineRig.Contribute(options).Clusters.Single().Topics.Should().HaveCount(2);
     }
 
