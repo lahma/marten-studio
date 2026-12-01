@@ -10,8 +10,6 @@
     <Title>Data Studio Kafka driver for Dekaf</Title>
     <IsPackable>true</IsPackable>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <!-- A new id has no release to compare with (3.0.0-preview.2 is its first): no baseline until the release that follows, as DataStudio.Kafka.Confluent had in 3.0. PackReadinessTests allows this for it alone. -->
-    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
     <PackageTags>kafka;blazor;studio;admin;dekaf</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Product>Data Studio</Product>

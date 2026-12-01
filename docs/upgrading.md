@@ -1,7 +1,7 @@
 # Upgrading to 3.0
 
 <!-- preview: remove at 3.0.0 -->
-**3.0 is in preview** (`3.0.0-preview.2`), on Marten 10 and Wolverine 7's release candidates: names and options may still move
+**3.0 is in preview** (`3.0.0-preview.3`), on Marten 10 and Wolverine 7's release candidates: names and options may still move
 before `3.0.0` ([stability.md](stability.md)). Every package is a prerelease, so install with `--prerelease`, and pin the preview
 version exactly.
 
@@ -11,7 +11,8 @@ Data Studio 3 needs Marten 10 (10.0.0-rc.4 or later, below 11), which brings Npg
 WolverineFx.Kafka 7 (7.0.0-rc.3 or later, below 8). Marten 9 and Wolverine 6 stay with Data Studio 2.x: restoring Data Studio 3 beside
 them fails (NU1605), so move Marten and Wolverine first. A Wolverine 7 listener needs Kafka 4.0 or later. A
 Wolverine cluster that authenticates with GSSAPI, OAuth or MSK IAM is not listed, with a note: declare it with `AddCluster(...)`. The
-Configuration page no longer shows Marten's sticky connection lifetimes, which Marten 10 removed.
+Configuration page no longer shows Marten's sticky connection lifetimes, which Marten 10 removed, nor its "Optimized rebuilds" row:
+Marten 10.0.0-rc.4 marks `UseOptimizedProjectionRebuilds` obsolete and ignores it.
 
 Marten 10 parks a failing identity by default instead of writing a dead letter, so on a default host the Dead letters page stays
 empty and says why; `opts.RestoreV9Defaults()` (or setting `Projections.Errors` back to skip) brings dead letters back. A store whose
