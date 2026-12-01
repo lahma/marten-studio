@@ -79,6 +79,9 @@ the clients' defaults prefetch 143 MiB per consumer
 [CallbackRefused("<label>", "<client>", Threw, "<detail>", "<dekafVersion>")]
 <label>: a builder callback of its <client> threw (<detail>), so it was not listed.
 
+[CallbackRefused("<label>", "<client>", BuildRefused, "<detail>", "<dekafVersion>")]
+<label>: Dekaf refused the options a builder callback of its <client> built (<detail>), so it was not listed.
+
 [CallbackRefused("<label>", "<client>", Unreadable, "<detail>", "<dekafVersion>")]
 <label>: this Dekaf (<dekafVersion>) does not let Data Studio read the options its builders built, so the builder callback of its <client> could not be checked and it was not listed.
 

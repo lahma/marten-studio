@@ -175,8 +175,8 @@ public sealed class WolverineCallbackScramLiveTests(ScramKafka4Fixture broker)
             status.Topics.Should().HaveCount(2);
             status.Topics.Single(x => x.Topic == topic).Listed.Should().BeTrue();
 
-            // A topic that does not exist, asked about through the callback-built admin client (made by hand from a copy of the probe's options, with auto-creation off on the metadata layer, which the builder cannot say):
-            // the answer is "not listed", and the broker inventory below, taken as a super user, proves nothing was created. Dekaf's default metadata options would have created it.
+            // A topic that does not exist, asked about through the diagnostics: the driver reads metadata only with all-topics requests, so this read never reaches the callback-built admin client's metadata layer.
+            // The answer is "not listed", and the broker inventory below, taken as a super user, shows the engine created nothing. The flag itself (AllowAutoTopicCreation = false) is pinned by DekafCallbackCheckTests.
             status.Topics.Single(x => x.Topic == ghost).Listed.Should().BeFalse();
             (await diagnostics.GetTopicAsync("wolverine", ghost, Token)).Problem.Should().NotBeNull("a missing topic is a value, never a topic");
 

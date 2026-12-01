@@ -82,6 +82,7 @@ internal static class KafkaDekafText
     public static string CallbackRefused(string label, string client, Wire.DekafRefusalKind kind, string? detail, string dekafVersion) => kind switch
     {
         Wire.DekafRefusalKind.Threw => $"{label}: a builder callback of its {client} threw ({detail}), so it was not listed.",
+        Wire.DekafRefusalKind.BuildRefused => $"{label}: Dekaf refused the options a builder callback of its {client} built ({detail}), so it was not listed.",
         Wire.DekafRefusalKind.Unreadable =>
             $"{label}: this Dekaf ({dekafVersion}) does not let Data Studio read the options its builders built, so the builder callback of its {client} could not be checked and it was not listed.",
         Wire.DekafRefusalKind.WrongType => $"{label}: a builder callback of its {client} is not one of the builders the Dekaf driver runs, so it was not listed.",

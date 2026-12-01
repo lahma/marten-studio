@@ -1,9 +1,12 @@
 using System.Runtime.InteropServices;
 
+using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Core.Decoding;
 using DataStudio.Kafka.Core.Scanning;
 using DataStudio.Kafka.Integration.Tests.Support;
 using DataStudio.Kafka.Tests.Contract;
+
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Kafka.Integration.Tests.Scanning;
 
@@ -59,6 +62,12 @@ public abstract class ScanMemoryCeilingLiveTests(Kafka4Fixture fixture, KafkaDri
         }
 
         await using LiveScanEngine engine = LiveScanEngine.Create(fixture, "reader", static o => o.Limits.BytesPerSecond = 64 * MiB, driver: driver, consumerCallback: consumerCallback);
+
+        // The callback reached the driver: without this the high-throughput class would pass with the carrier lost, as the plain one.
+        KafkaNeutralConnection connection = engine.Provider.GetRequiredService<KafkaClusterRegistry>().Get(EngineHarness.ClusterKey).Connection.Should().BeOfType<KafkaNeutralConnection>().Subject;
+
+        (connection.Consumer.ClientCallback is not null).Should().Be(consumerCallback is not null, "the scan consumer's endpoint carries the callback the class was given, and only then");
+
         KafkaScanOwner first = new("one");
         KafkaScanOwner second = new("two");
 
