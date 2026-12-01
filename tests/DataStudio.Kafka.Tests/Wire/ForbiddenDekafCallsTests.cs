@@ -493,7 +493,13 @@ public class ForbiddenDekafCallsTests
 
         found.Should().Contain(static x => x.StartsWith("Type.GetProperties", StringComparison.Ordinal))
             .And.Contain(static x => x.StartsWith("PropertyInfo.GetValue", StringComparison.Ordinal))
-            .And.Contain(static x => x.StartsWith("PropertyInfo.SetValue", StringComparison.Ordinal));
+            .And.Contain(static x => x.StartsWith("PropertyInfo.SetValue", StringComparison.Ordinal))
+            .And.Contain(static x => x.StartsWith("FieldInfo.GetValue", StringComparison.Ordinal))
+            .And.Contain(static x => x.StartsWith("FieldInfo.SetValue", StringComparison.Ordinal))
+            .And.Contain(static x => x.StartsWith("TypeInfo.get_DeclaredFields", StringComparison.Ordinal))
+            .And.Contain(static x => x.StartsWith("TypeInfo.GetDeclaredField", StringComparison.Ordinal))
+            .And.Contain(static x => x.StartsWith("RuntimeReflectionExtensions.GetRuntimeFields", StringComparison.Ordinal))
+            .And.Contain(static x => x.StartsWith("RuntimeReflectionExtensions.GetRuntimeField (", StringComparison.Ordinal));
 
         typeof(DataStudio.Kafka.Dekaf.Wire.DekafCallbackCheck).GetMethod("FirstDifference", BindingFlags.NonPublic | BindingFlags.Static).Should().NotBeNull("the one method the guard names exists");
         CalledMethods(typeof(DataStudio.Kafka.Dekaf.Wire.DekafCallbackCheck).GetMethod("FirstDifference", BindingFlags.NonPublic | BindingFlags.Static)!, []).Select(static x => x.Name).Should().Contain("GetProperties").And.Contain("GetValue")
@@ -639,6 +645,18 @@ public class ForbiddenDekafCallsTests
                 continue;
             }
 
+            // A field read or written by name, or a FieldInfo obtained without Type.GetField: no method may, because the one private read the driver makes is an [UnsafeAccessor] (the test above names it).
+            bool isFieldReflection =
+                (name is "GetValue" or "SetValue" && typeof(FieldInfo).IsAssignableFrom(declaring))
+                || (name is "get_DeclaredFields" or "GetDeclaredField" && typeof(TypeInfo).IsAssignableFrom(declaring))
+                || (name is "GetRuntimeFields" or "GetRuntimeField" && declaring == typeof(RuntimeReflectionExtensions));
+
+            if (isFieldReflection)
+            {
+                yield return declaring.Name + "." + name + " (" + Format(call) + ") in " + method.DeclaringType!.Name + "." + method.Name;
+                continue;
+            }
+
             bool isReflection =
                 (name == "Invoke" && typeof(MethodBase).IsAssignableFrom(declaring))
                 || (name == "DynamicInvoke" && typeof(Delegate).IsAssignableFrom(declaring))
@@ -773,6 +791,18 @@ public class ForbiddenDekafCallsTests
             {
                 property.SetValue(options, property.GetValue(options));
             }
+
+            // A field, reached without Type.GetField.
+            TypeInfo info = options.GetType().GetTypeInfo();
+
+            foreach (FieldInfo field in info.DeclaredFields)
+            {
+                field.SetValue(options, field.GetValue(options));
+            }
+
+            _ = info.GetDeclaredField("x");
+            _ = options.GetType().GetRuntimeFields().ToList();
+            _ = options.GetType().GetRuntimeField("x");
         }
     }
 

@@ -312,17 +312,10 @@ internal sealed class DekafScanReader : IWireScanReader
     /// <exception cref="DekafCallbackRefusedException">The callback was refused.</exception>
     internal static IKafkaConsumer<string, byte[]> BuildChecked(DekafConsumerSettings settings, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory)
     {
-        IKafkaConsumer<string, byte[]> consumer;
-
-        try
-        {
-            consumer = settings.CreateBuilder(loggerFactory).Build();
-        }
-        catch (Exception exception) when (settings.Endpoint.Callback is not null && exception is not DekafCallbackRefusedException)
-        {
-            // The callback threw, or Dekaf refused what it set: the kind is all that is said.
-            throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.Threw, exception.GetType().Name));
-        }
+        // A cluster with a callback runs it and builds in two steps, so that the kind says which failed (the callback threw, or Dekaf refused what it built); one without is built as it always was.
+        IKafkaConsumer<string, byte[]> consumer = settings.Endpoint.Callback is not null
+            ? DekafCallbackCheck.BuildConsumer(settings, loggerFactory)
+            : settings.CreateBuilder(loggerFactory).Build();
 
         try
         {

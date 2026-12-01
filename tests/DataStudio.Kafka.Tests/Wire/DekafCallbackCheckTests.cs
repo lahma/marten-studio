@@ -128,7 +128,7 @@ public class DekafCallbackCheckTests
         { "a record filter", static b => b.WithRecordFilter(new DropAll()), "RecordFilter" },
         { "other servers", static b => b.WithBootstrapServers("elsewhere:9092"), "OtherServers" },
         { "a subscription", static b => b.SubscribeTo("orders"), "Subscription" },
-        { "an offset reset for new partitions, which Dekaf 1.30.0 refuses at Build() for a consumer with no group", static b => b.WithAutoOffsetResetNewPartitions(AutoOffsetReset.Earliest), "Threw" },
+        { "an offset reset for new partitions, which Dekaf 1.30.0 refuses at Build() for a consumer with no group", static b => b.WithAutoOffsetResetNewPartitions(AutoOffsetReset.Earliest), "BuildRefused" },
         { "a callback that throws", static _ => throw new InvalidOperationException("secret-in-the-message"), "Threw" },
     };
 
@@ -137,7 +137,7 @@ public class DekafCallbackCheckTests
     [InlineData("AutoOffsetResetNewPartitionsDuration")]
     public void An_offset_reset_for_new_partitions_is_refused_by_its_own_kind_when_a_dekaf_builds_it(string setting)
     {
-        // Dekaf 1.30.0's Build() throws for it on a consumer with no group (above, as Threw), so a built consumer never carries it today; were a later Dekaf to build it, every manual assign would throw
+        // Dekaf 1.30.0's Build() throws for it on a consumer with no group (above, as BuildRefused), so a built consumer never carries it today; were a later Dekaf to build it, every manual assign would throw
         // (KafkaConsumer.ThrowIfNewPartitionResetUsesManualAssignment), and the check names it rather than listing a cluster whose every scan fails.
         DekafCallbackCheck.Refusal(setting).Kind.Should().Be(DekafRefusalKind.NewPartitionsReset);
         DekafCallbackCheck.ConsumerClasses[setting].Should().Be(DekafPropertyClass.Refuse);
@@ -243,6 +243,10 @@ public class DekafCallbackCheckTests
             view.Options.FetchMaxBytes.Should().Be(settings.FetchMaxBytes);
             view.Options.MaxPartitionFetchBytes.Should().Be(settings.MaxPartitionFetchBytes);
             view.Options.CheckCrcs.Should().BeTrue("the preset turns CRC checks off, and the driver puts them back");
+
+            // ForHighThroughput() alone recomputes the fetch buffer (and deepens the pipeline) from its own sizes; the driver's explicit settings replace both.
+            view.Options.FetchBufferMemoryBytes.Should().Be(settings.FetchBufferMemoryBytes);
+            view.Options.PrefetchPipelineDepth.Should().Be(DekafConsumerSettings.PrefetchPipelineDepth);
         }
         finally
         {

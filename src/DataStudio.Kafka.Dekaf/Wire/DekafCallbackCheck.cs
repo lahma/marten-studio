@@ -7,6 +7,8 @@ using Dekaf.Metadata;
 
 using Microsoft.Extensions.Logging;
 
+using DekafConsumerBuilder = global::Dekaf.ConsumerBuilder<string, byte[]>;
+
 namespace DataStudio.Kafka.Dekaf.Wire;
 
 /// <summary>What the read-only check does with one setting of a client's options (D37).</summary>
@@ -52,6 +54,9 @@ internal enum DekafRefusalKind
     /// <summary>The callback threw: <see cref="DekafRefusal.Detail" /> is the exception's type.</summary>
     Threw,
 
+    /// <summary>Dekaf's own <c>Build()</c> refused the options the callback built, which the callback did not throw: <see cref="DekafRefusal.Detail" /> is the exception's type.</summary>
+    BuildRefused,
+
     /// <summary>The built client's options cannot be read by this Dekaf.</summary>
     Unreadable,
 
@@ -61,7 +66,7 @@ internal enum DekafRefusalKind
 
 /// <summary>A refusal: the kind and, for two kinds, the one name that says which.</summary>
 /// <param name="Kind">What was refused.</param>
-/// <param name="Detail">The setting's name or the exception's type name, for <see cref="DekafRefusalKind.Setting" /> and <see cref="DekafRefusalKind.Threw" />.</param>
+/// <param name="Detail">The setting's name or the exception's type name, for <see cref="DekafRefusalKind.Setting" />, <see cref="DekafRefusalKind.Threw" /> and <see cref="DekafRefusalKind.BuildRefused" />.</param>
 internal sealed record DekafRefusal(DekafRefusalKind Kind, string? Detail = null)
 {
     /// <summary>The code an error value carries: <c>CallbackRefused</c> and the kind.</summary>
@@ -173,15 +178,11 @@ internal static class DekafCallbackCheck
 
         try
         {
-            probe = settings.CreateBuilder(loggerFactory).Build();
+            probe = BuildConsumer(settings, loggerFactory);
         }
         catch (DekafCallbackRefusedException exception)
         {
             return exception.Refusal;
-        }
-        catch (Exception exception)
-        {
-            return new DekafRefusal(DekafRefusalKind.Threw, exception.GetType().Name);
         }
 
         try
@@ -191,6 +192,74 @@ internal static class DekafCallbackCheck
         finally
         {
             DisposeQuietly(probe);
+        }
+    }
+
+    /// <summary>
+    /// Runs a cluster's callback on a consumer builder and builds the consumer (it connects to nothing), telling apart what went wrong: an exception from the callback (or from the driver's own settings) is
+    /// <see cref="DekafRefusalKind.Threw" />, and an exception from Dekaf's <c>Build()</c> of what the callback built (Dekaf validates its options there) is <see cref="DekafRefusalKind.BuildRefused" />. Each names the exception's
+    /// type and never its message, which can hold a secret.
+    /// </summary>
+    /// <param name="settings">The consumer's settings; <see cref="DekafEndpoint.Callback" /> is set.</param>
+    /// <param name="loggerFactory">The logger factory the client is built with.</param>
+    /// <returns>The consumer, built and not connected.</returns>
+    /// <exception cref="DekafCallbackRefusedException">The callback was refused, or Dekaf refused what it built.</exception>
+    internal static IKafkaConsumer<string, byte[]> BuildConsumer(DekafConsumerSettings settings, ILoggerFactory loggerFactory)
+    {
+        DekafConsumerBuilder builder;
+
+        try
+        {
+            builder = settings.CreateBuilder(loggerFactory);
+        }
+        catch (DekafCallbackRefusedException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.Threw, exception.GetType().Name));
+        }
+
+        try
+        {
+            return builder.Build();
+        }
+        catch (Exception exception)
+        {
+            throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.BuildRefused, exception.GetType().Name));
+        }
+    }
+
+    /// <summary>The admin twin of <see cref="BuildConsumer" />: the callback runs in one <c>try</c> and Dekaf's <c>Build()</c> in another.</summary>
+    private static AdminClient BuildAdminProbe(DekafAdminSettings settings, ILoggerFactory loggerFactory)
+    {
+        AdminClientBuilder builder;
+
+        try
+        {
+            builder = settings.CreateBuilder(loggerFactory);
+        }
+        catch (DekafCallbackRefusedException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.Threw, exception.GetType().Name));
+        }
+
+        try
+        {
+            return builder.Build() as AdminClient ?? throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.Unreadable));
+        }
+        catch (DekafCallbackRefusedException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.BuildRefused, exception.GetType().Name));
         }
     }
 
@@ -261,20 +330,7 @@ internal static class DekafCallbackCheck
     /// <exception cref="DekafCallbackRefusedException">The callback was refused.</exception>
     public static DekafAdminBuild BuildAdmin(DekafAdminSettings settings, ILoggerFactory loggerFactory)
     {
-        AdminClient probe;
-
-        try
-        {
-            probe = settings.CreateBuilder(loggerFactory).Build() as AdminClient ?? throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.Unreadable));
-        }
-        catch (DekafCallbackRefusedException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.Threw, exception.GetType().Name));
-        }
+        AdminClient probe = BuildAdminProbe(settings, loggerFactory);
 
         try
         {
@@ -294,10 +350,10 @@ internal static class DekafCallbackCheck
             {
                 throw;
             }
-            catch (Exception exception)
+            catch (Exception)
             {
-                // Fail closed: a reference that cannot be built where the probe could be is a refusal, never an exception out of Validate.
-                throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.Threw, exception.GetType().Name));
+                // Fail closed: a reference (no callback runs on it) that cannot be built where the probe could be cannot be compared with it, so the probe's options cannot be checked: a refusal, never an exception out of Validate.
+                throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.Unreadable));
             }
 
             AdminClientOptions baseline;

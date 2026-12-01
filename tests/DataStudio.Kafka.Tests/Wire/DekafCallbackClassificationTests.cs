@@ -139,9 +139,14 @@ public class DekafCallbackClassificationTests
             return Enum.GetValues(type).Cast<object>().First(x => !Equals(x, current));
         }
 
+        if (type == typeof(IReadOnlyList<global::Dekaf.Telemetry.ApplicationTelemetryMetric>))
+        {
+            // The application metrics: one metric, so a copy that drops them differs from the source (Differs compares elements).
+            return (IReadOnlyList<global::Dekaf.Telemetry.ApplicationTelemetryMetric>) [new("other-metric", global::Dekaf.Telemetry.ApplicationTelemetryMetricKind.Counter, static () => 1d)];
+        }
+
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
         {
-            // The application metrics: the element type cannot be built here, so the empty list stands and is compared as equal.
             return current;
         }
 

@@ -164,6 +164,26 @@ public class DekafOverridesTests
     }
 
     [Fact]
+    public void A_callbacks_metadata_max_age_is_put_back_at_dekafs_default_and_the_control_shows_the_callback_would_have_won()
+    {
+        // The metadata refresh interval never reaches ConsumerOptions (the builder hands it to the metadata options), so the check cannot see a callback's: the driver sets Dekaf's own default last, and the builder's
+        // private field, read here by name as the other tests read Dekaf's builders, shows it. The control is a bare Dekaf builder given the same callback.
+        static TimeSpan MetadataMaxAge(object builder) =>
+            (TimeSpan) (builder.GetType().GetField("_metadataMaxAge", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(builder)
+                ?? throw new InvalidOperationException("Dekaf's ConsumerBuilder has no set _metadataMaxAge: the floor moved, so read its source again."));
+
+        Action<global::Dekaf.ConsumerBuilder<string, byte[]>> callback = static b => b.WithMetadataMaxAge(TimeSpan.FromSeconds(1));
+        DekafConsumerSettings settings = DekafClientSettings.ConsumerProbe(new KafkaNeutralEndpoint("127.0.0.1:1") { ClientCallback = callback }, null);
+
+        MetadataMaxAge(settings.CreateBuilder(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance)).Should().Be(TimeSpan.FromMinutes(15));
+
+        global::Dekaf.ConsumerBuilder<string, byte[]> control = global::Dekaf.Kafka.CreateConsumer<string, byte[]>().WithBootstrapServers("127.0.0.1:1");
+        callback(control);
+
+        MetadataMaxAge(control).Should().Be(TimeSpan.FromSeconds(1), "anti-vacuity: the callback alone leaves its 1 s, so the 15 minutes above is the driver's doing");
+    }
+
+    [Fact]
     public void Both_timeouts_of_a_consumer_are_the_engines_request_timeout()
     {
         DekafConsumerSettings settings = Consumer(timeout: TimeSpan.FromSeconds(7));
