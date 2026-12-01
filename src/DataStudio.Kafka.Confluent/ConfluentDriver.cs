@@ -62,6 +62,16 @@ internal sealed partial class ConfluentDriver : IKafkaDriver
         {
             problems.Add(KafkaConfluentText.ConnectionForAnotherDriver(label));
         }
+
+        // A mechanism only a builder callback completes (a Wolverine 7 host's OAuth bearer, MSK IAM or GSSAPI) needs a callback run on Dekaf's builders, which this driver cannot do: the cluster is refused here, and
+        // the Dekaf driver lists it. A builder callback beside PLAIN or SCRAM is ignored, as it always was: the neutral connection reaches the cluster without it.
+        if (connection is KafkaNeutralConnection neutral)
+        {
+            foreach (string mechanism in new[] { neutral.Consumer.MechanismInCallbacks, neutral.Admin.MechanismInCallbacks }.OfType<string>().Distinct(StringComparer.Ordinal))
+            {
+                problems.Add(KafkaConfluentText.MechanismInCallbacks(label, mechanism));
+            }
+        }
     }
 
     /// <inheritdoc />

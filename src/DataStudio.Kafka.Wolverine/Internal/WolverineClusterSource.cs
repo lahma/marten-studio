@@ -72,8 +72,9 @@ internal sealed class WolverineSourceSettings
 /// <summary>
 /// The Kafka module's view of a Wolverine application's Kafka configuration (D43, decision 5): one cluster per Kafka transport, one per broker-per-tenant
 /// registration, and each transport's topics. It reads the built <c>WolverineOptions</c> once, when the cluster registry is first built, and starts,
-/// connects and writes nothing: it reads no message store, envelope table, handler graph or runtime agent, runs none of Wolverine's builder callbacks
-/// and calls no method that completes or inherits configuration. Every failure is a note, never an exception.
+/// connects and writes nothing: it reads no message store, envelope table, handler graph or runtime agent, runs none of Wolverine's builder callbacks (it hands
+/// the consumer and admin ones, unrun, to the driver that can run them, which checks them before anything connects) and calls no method that completes or
+/// inherits configuration. Every failure is a note, never an exception.
 /// </summary>
 /// <param name="services">The application's services.</param>
 /// <param name="settings">How the clusters are listed.</param>
@@ -281,7 +282,8 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
     /// The neutral connection the engine takes (D36), built from the transport's own options as copies - nothing handed over can write to Wolverine's objects - from the
     /// plain getters of Wolverine 7's <c>KafkaConsumerOptions</c> and <c>KafkaAdminClientOptions</c> (never <c>GetEffectiveConsumerConfig</c>, which writes). A transport that set bootstrap
     /// servers on only one of the two is read with the other's whole connection (its servers, TLS and SASL), because the other was never configured.
-    /// A SASL mechanism the options cannot carry (GSSAPI, OAuth bearer, AWS MSK IAM: Wolverine configures those in builder callbacks, which are never run) leaves the cluster unlisted, with a note.
+    /// A SASL mechanism the options cannot carry (GSSAPI, OAuth bearer, AWS MSK IAM: Wolverine completes those in builder callbacks, which this source never runs) is carried by name on the endpoint, beside the callbacks
+    /// themselves: the cluster is contributed, the Dekaf driver runs the callbacks behind its read-only check and lists it, and any other driver refuses it in <c>Validate</c> with its own sentence.
     /// What a driver makes of the connection is the driver's (the Confluent driver: <c>security.protocol</c> from TLS and SASL, <c>sasl.mechanism</c>, <c>sasl.username</c> and <c>sasl.password</c>).
     /// </summary>
     private static bool TryConnection(KafkaTransport transport, string label, List<KafkaSourceNote> notes, [NotNullWhen(true)] out KafkaNeutralConnection? connection)
@@ -309,22 +311,28 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
             adminOptions = consumerOptions;
         }
 
-        if (!TryEndpoint(consumerOptions, label, notes, out KafkaNeutralEndpoint? consumer) || !TryEndpoint(adminOptions, label, notes, out KafkaNeutralEndpoint? admin))
-        {
-            return false;
-        }
+        // Wolverine's own getters, composed with += by its public methods: a transport with none holds one invocation, its default no-op, so a list of more than one is the host's. The producer's is never read: the studio has no producer.
+        KafkaNeutralEndpoint consumer = Endpoint(consumerOptions, HostCallback(transport.ConfigureConsumerBuilders));
+        KafkaNeutralEndpoint admin = Endpoint(adminOptions, HostCallback(transport.ConfigureAdminClientBuilders));
 
         connection = new KafkaNeutralConnection(consumer, admin);
         return true;
     }
 
     /// <summary>
-    /// One client's connection: its servers and client id, TLS, and the SASL mechanism with its user name and password for PLAIN, SCRAM-SHA-256 and SCRAM-SHA-512.
+    /// The host's builder callback out of one of Wolverine's composed callbacks, unrun: the delegate itself when it holds more than Wolverine's default no-op, <see langword="null" /> when it holds nothing but that.
     /// </summary>
-    private static bool TryEndpoint(KafkaClientOptions options, string label, List<KafkaSourceNote> notes, [NotNullWhen(true)] out KafkaNeutralEndpoint? endpoint)
+    /// <param name="composed">The transport's <c>ConfigureConsumerBuilders</c> or <c>ConfigureAdminClientBuilders</c>.</param>
+    private static Delegate? HostCallback(Delegate? composed) => composed is not null && composed.GetInvocationList().Length > 1 ? composed : null;
+
+    /// <summary>
+    /// One client's connection: its servers and client id, TLS, and the SASL mechanism with its user name and password for PLAIN, SCRAM-SHA-256 and SCRAM-SHA-512; a mechanism only a callback completes (GSSAPI,
+    /// OAuth bearer, AWS MSK IAM) is carried by name, with no credentials, and the host's builder callback for this client when it has one.
+    /// </summary>
+    private static KafkaNeutralEndpoint Endpoint(KafkaClientOptions options, Delegate? callback)
     {
-        endpoint = null;
         KafkaSaslMechanism mechanism = KafkaSaslMechanism.None;
+        string? inCallbacks = null;
 
         // None is no SASL, exactly as Wolverine's own applySecurity reads it (is null or None).
         if (options.SaslMechanism is { } sasl && sasl != Dekaf.Security.Sasl.SaslMechanism.None)
@@ -339,22 +347,25 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
             if (mapped is null)
             {
-                string name = sasl.ToString();
-                notes.Add(KafkaWolverineText.MechanismInCallbacks(name, label));
-                return false;
+                inCallbacks = sasl.ToString();
             }
-
-            mechanism = mapped.Value;
+            else
+            {
+                mechanism = mapped.Value;
+            }
         }
 
-        endpoint = new KafkaNeutralEndpoint(
+        return new KafkaNeutralEndpoint(
             options.BootstrapServers,
             string.IsNullOrWhiteSpace(options.ClientId) ? null : options.ClientId,
             options.UseTls == true,
             mechanism,
             mechanism == KafkaSaslMechanism.None ? null : options.SaslUsername,
-            mechanism == KafkaSaslMechanism.None ? null : options.SaslPassword);
-        return true;
+            mechanism == KafkaSaslMechanism.None ? null : options.SaslPassword)
+        {
+            ClientCallback = callback,
+            MechanismInCallbacks = inCallbacks,
+        };
     }
 
     /// <summary>The cluster key of a transport: the configured key, or <c>{key}-{slug}</c> for a named broker; <see langword="null" /> when the name leaves no slug.</summary>

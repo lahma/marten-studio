@@ -59,7 +59,7 @@ with its key format assumed to be UTF-8 text.
 
 The Kafka module reads and never writes. Its clients are copies of your configuration with these changes: no topic is ever
 auto-created, no offset is committed or stored, no consumer group is joined (each search assigns its partitions with
-explicit offsets), no statistics or client metrics are sent, and your builder delegates are never run. The Cluster
+explicit offsets), no statistics or client metrics are sent, and your handlers are never run (the Dekaf driver runs a Wolverine host's consumer and admin builder callbacks, behind a check: see Wolverine below). The Cluster
 settings page lists every change. A search reads at most a budget you set, at a byte rate you set, and stops with its
 reason.
 
@@ -408,8 +408,8 @@ builder.Services.AddDataStudio().AddKafka(k => k.UseWolverineKafka(w => w.Exclud
 
 The default transport has no broker name and is always listed.
 
-The Kafka module never reads Wolverine's message store, never runs Wolverine's builder callbacks (pass a token refresh through
-`w.Cluster((broker, c) => c.OAuthBearerTokenRefresh(…))`), and never consumes with Wolverine's group ids. **Discovery
+The Kafka module never reads Wolverine's message store, never consumes with Wolverine's group ids, and never runs Wolverine's builder callbacks itself: with the Confluent driver they are not run at all (pass a token refresh through
+`w.Cluster((broker, c) => c.OAuthBearerTokenRefresh(…))`), and the Dekaf driver runs the consumer's and the admin client's, as described below. **Discovery
 adds no redaction rule:** declare rules for every topic that carries personal data.
 
 **Key searches and the partitioner.** A search for one key reads only the partitions the topic's producer maps the key to, so the module needs to know how your Wolverine producer
@@ -427,9 +427,9 @@ the records of the window before it trusts it, and a mismatch turns pruning off 
 
 **What Wolverine 7's options carry, and what they do not.** The cluster's connection is read from the options Wolverine keeps in plain properties - the bootstrap
 servers, the client id, TLS, and a SASL mechanism with its user name and password (PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512) - and Wolverine's other settings (custom
-certificates, mutual TLS, GSSAPI, OAuth bearer, AWS MSK IAM) live in its builder callbacks, which the module never runs. A cluster that authenticates with GSSAPI, OAuth or MSK
-IAM is not listed, with a note; one that needs a certificate or mutual TLS is listed and the broker refuses it, so declare that cluster yourself with
-`AddCluster(...)`. Wolverine 7's listeners use Dekaf, whose group consumers speak only
+certificates, mutual TLS, credentials you keep out of the options, GSSAPI, OAuth bearer, AWS MSK IAM) live in its builder callbacks.
+
+**Wolverine's builder callbacks, with the Dekaf driver.** If your application calls `UseDekaf()`, the module runs your `ConfigureConsumerBuilders` and `ConfigureAdminClientBuilders` callbacks on its own Dekaf clients (never the producer's), after the options' connection and **before** its own settings, so your credentials, TLS configuration (a custom CA through `UseTls(TlsConfig)`), OAuth bearer or MSK IAM reach the cluster, and the module's own settings (its client id, no topic creation, no group, its fetch and queue sizes, no client metrics) are the last word whatever the callback said. Before anything connects, the module reads what the callback built and **refuses the cluster** if the callback sets a consumer group id, registers an interceptor or a record filter, subscribes to topics, names other servers than the options do, turns on adaptive fetch sizing (`ForHighThroughput()` does), throws, or builds options this Dekaf version does not let it read: the cluster is not listed, the Settings page says which kind of thing and never its value, and nothing of it is created on the broker. Callbacks must therefore be safe to run more than once: the module runs them when the cluster list is first built and again for each scan. With the Confluent driver the callbacks are ignored, as before: a cluster whose credentials are only in callbacks is listed and the broker refuses it, so use `UseDekaf()` for such a cluster or declare it yourself with `AddCluster(...)`; a cluster whose options name GSSAPI, OAuth bearer or MSK IAM is not listed by the Confluent driver, with a note. Wolverine 7's listeners use Dekaf, whose group consumers speak only
 KIP-848, so they need Kafka 4.0 or later, and their groups are the `consumer` protocol; the module reads those groups, members and lag as it does any other, and the topic page names
 each group's protocol and lists its members, with the target the broker has for a member shown where it differs from what the member holds. During a rolling upgrade from Wolverine 6 one group holds classic
 and consumer members at once: Kafka 4.4's default migration policy turns it into a consumer-protocol group, which lists its classic members too, with their client ids and assignments. Wolverine 7's

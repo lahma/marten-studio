@@ -187,18 +187,93 @@ public class WolverineDiscoveryTests
     [InlineData("Gssapi")]
     [InlineData("OAuthBearer")]
     [InlineData("AwsMskIam")]
-    public void A_mechanism_wolverine_keeps_in_its_builder_callbacks_leaves_the_cluster_unlisted_with_one_note(string mechanism)
+    public void A_mechanism_wolverine_keeps_in_its_builder_callbacks_is_listed_with_its_name_and_the_callbacks_carried_unrun(string mechanism)
     {
         WolverineOptions options = WolverineRig.Options();
         KafkaTransport transport = WolverineRig.Default(options);
+        int runs = 0;
         transport.ConsumerConfig.SaslMechanism = Enum.Parse<global::Dekaf.Security.Sasl.SaslMechanism>(mechanism);
+        transport.AdminClientConfig.SaslMechanism = Enum.Parse<global::Dekaf.Security.Sasl.SaslMechanism>(mechanism);
+        options.UseKafka("broker:9092").ConfigureConsumerBuilders(_ => runs++).ConfigureAdminClientBuilders(_ => runs++);
 
         KafkaClusterContribution contribution = WolverineRig.Contribute(options);
+        KafkaNeutralConnection connection = contribution.Clusters.Should().ContainSingle().Which.Connection;
 
-        contribution.Clusters.Should().BeEmpty();
-        contribution.Notes.Should().ContainSingle().Which.Text.Should().Be(
-            "Wolverine's the default Kafka transport authenticates with " + mechanism
-            + ", which Wolverine configures in its builder callbacks that Data Studio cannot read, so it was not listed.");
+        contribution.Notes.Should().BeEmpty("the cluster is contributed: a driver that runs the callbacks lists it, any other refuses it in Validate");
+        connection.Consumer.MechanismInCallbacks.Should().Be(mechanism);
+        connection.Admin.MechanismInCallbacks.Should().Be(mechanism);
+        connection.Consumer.SaslMechanism.Should().Be(KafkaSaslMechanism.None);
+        connection.Consumer.ClientCallback.Should().NotBeNull();
+        connection.Admin.ClientCallback.Should().NotBeNull();
+        runs.Should().Be(0, "discovery runs no builder callback");
+    }
+
+    [Fact]
+    public void A_mechanism_kept_in_callbacks_with_no_callback_is_still_carried_by_name_and_the_driver_refuses_it()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport transport = WolverineRig.Default(options);
+        transport.ConsumerConfig.SaslMechanism = global::Dekaf.Security.Sasl.SaslMechanism.OAuthBearer;
+
+        KafkaNeutralConnection connection = WolverineRig.Contribute(options).Clusters.Should().ContainSingle().Which.Connection;
+
+        connection.Consumer.MechanismInCallbacks.Should().Be("OAuthBearer");
+        connection.Consumer.ClientCallback.Should().BeNull("a transport with no callback holds only Wolverine's default no-op, which is not carried");
+    }
+
+    [Fact]
+    public void The_consumer_and_admin_callbacks_are_carried_each_on_its_own_endpoint_and_the_producers_never()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        Action<global::Dekaf.ConsumerBuilder<string, byte[]>> consumer = _ => { };
+        Action<global::Dekaf.Admin.AdminClientBuilder> admin = _ => { };
+        Action<global::Dekaf.ProducerBuilder<string, byte[]>> producer = _ => { };
+        options.UseKafka("broker:9092").ConfigureConsumerBuilders(consumer).ConfigureAdminClientBuilders(admin).ConfigureProducerBuilders(producer);
+
+        KafkaNeutralConnection connection = WolverineRig.Contribute(options).Clusters.Should().ContainSingle().Which.Connection;
+
+        connection.Consumer.ClientCallback.Should().BeAssignableTo<Action<global::Dekaf.ConsumerBuilder<string, byte[]>>>().Which.GetInvocationList().Should().Contain(consumer);
+        connection.Admin.ClientCallback.Should().BeAssignableTo<Action<global::Dekaf.Admin.AdminClientBuilder>>().Which.GetInvocationList().Should().Contain(admin);
+        connection.Consumer.ToString().Should().Contain("ClientCallback = set").And.NotContain("Action");
+    }
+
+    [Fact]
+    public void A_transport_whose_callbacks_are_Wolverines_own_default_carries_none()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        _ = WolverineRig.Default(options);
+
+        KafkaNeutralConnection connection = WolverineRig.Contribute(options).Clusters.Should().ContainSingle().Which.Connection;
+
+        connection.Consumer.ClientCallback.Should().BeNull();
+        connection.Admin.ClientCallback.Should().BeNull();
+    }
+
+    [Fact]
+    public void A_named_brokers_callbacks_are_its_own()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        _ = WolverineRig.Default(options);
+        options.AddNamedKafkaBroker(new BrokerName("second"), "named:9092").ConfigureConsumerBuilders(static _ => { });
+
+        KafkaContributedCluster[] clusters = [.. WolverineRig.Contribute(options).Clusters];
+
+        clusters.Single(static x => x.TenantId is null && x.Key.EndsWith("second", StringComparison.Ordinal)).Connection.Consumer.ClientCallback.Should().NotBeNull();
+        clusters.Single(static x => !x.Key.EndsWith("second", StringComparison.Ordinal)).Connection.Consumer.ClientCallback.Should().BeNull();
+    }
+
+    [Fact]
+    public void A_tenants_child_transport_carries_the_parents_callbacks_and_its_own_additions_once_Wolverine_has_composed_them()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport parent = WolverineRig.Default(options, "parent:9092");
+        WolverineRig.Listen(parent, "a.v1");
+        options.UseKafka("parent:9092").ConfigureConsumerBuilders(static _ => { }).AddTenant("acme", "tenant:9092");
+        WolverineRig.ConnectTenants(options, parent);
+
+        KafkaContributedCluster tenant = WolverineRig.Contribute(options).Clusters.Single(static x => x.TenantId == "acme");
+
+        tenant.Connection.Consumer.ClientCallback.Should().NotBeNull("the child has the parent's callbacks after KafkaTenant.Compile, which the adapter reads only after the application started");
     }
 
     [Fact]

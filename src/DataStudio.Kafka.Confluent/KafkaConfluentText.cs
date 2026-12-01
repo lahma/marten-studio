@@ -78,6 +78,12 @@ internal static class KafkaConfluentText
     public static string ConnectionForAnotherDriver(string label) =>
         label + ": the connection was made for another Kafka driver, and the Confluent driver cannot use it.";
 
+    /// <summary>The startup problem of a cluster that authenticates with a mechanism only a builder callback completes (GSSAPI, OAuth bearer, AWS MSK IAM), which this driver cannot run.</summary>
+    /// <param name="label">The cluster as a message labels it.</param>
+    /// <param name="mechanism">The mechanism's name.</param>
+    public static string MechanismInCallbacks(string label, string mechanism) =>
+        $"{label}: it authenticates with {mechanism}, which only a builder callback completes, and the Confluent driver runs none, so it was not listed.";
+
     /// <summary>The refusal of a Confluent.Kafka of another major than the driver reads.</summary>
     /// <param name="confluent">The loaded Confluent.Kafka version.</param>
     /// <param name="ownVersion">The driver's own release version.</param>
