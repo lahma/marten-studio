@@ -60,7 +60,7 @@ The long form is in [`security.md`](security.md). The short form:
   which `RunSql` lifts**. What `RunSql` lifts is reaching another relation: subquery, union, join,
   `lateral`, `returning`. The scanner errs towards refusing, and every refusal names what would lift it.
 - **The Kafka module's read never writes.** No client it builds creates a topic, commits or stores an offset, joins a
-  consumer group or runs your builder delegates; every read assigns explicit offsets, and the module has no produce,
+  consumer group or runs your handlers or interceptors (with the Dekaf driver, a Wolverine host's consumer and admin builder callbacks run behind a read-only check: see the Kafka page); every read assigns explicit offsets, and the module has no produce,
   commit, delete or alter call at all. Its capabilities (`SearchRecords`, `ReadPayloads`, `ExportRecords`, `LiveTail`)
   are off by default, and every cluster and topic it reads is asked of your own policies first
   ([kafka.md](kafka.md)).

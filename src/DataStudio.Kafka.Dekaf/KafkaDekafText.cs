@@ -95,6 +95,7 @@ internal static class KafkaDekafText
         Wire.DekafRefusalKind.RecordFilter => "sets a record filter",
         Wire.DekafRefusalKind.OtherServers => "connects to other servers than the cluster's options name",
         Wire.DekafRefusalKind.Subscription => "subscribes to topics",
+        Wire.DekafRefusalKind.NewPartitionsReset => "sets an offset reset for newly added partitions",
         _ => $"changes the setting {detail}",
     };
 

@@ -43,6 +43,9 @@ internal enum DekafRefusalKind
     /// <summary>The client subscribes to topics.</summary>
     Subscription,
 
+    /// <summary>The client sets an offset reset for newly expanded partitions (KIP-1327), which Dekaf refuses to combine with the manual assignment every scan makes.</summary>
+    NewPartitionsReset,
+
     /// <summary>The client has a setting the driver cannot override and the read-only clients never take: <see cref="DekafRefusal.Detail" /> is the setting's name.</summary>
     Setting,
 
@@ -112,21 +115,22 @@ internal static class DekafCallbackCheck
     /// <summary>
     /// <see cref="ConsumerOptions" />' public settings, each classified (Dekaf 1.30.0's 78). The reasons: connection settings are the callback's (TLS, SASL, timeouts); an override is set last by
     /// <see cref="DekafConsumerSettings.CreateBuilder" />; a setting is harmless when the consumer has no group (commit, rebalance and poll settings are read only by a group member, and the scan reads raw
-    /// batches, so deserializers and the retry policy never run) or is a fetch tuning bounded by the overridden sizes; the refused ones are a group, a record filter, other servers and adaptive fetch sizing, which
-    /// grows the fetch sizes past D41's bound and which Dekaf's builder has no call to turn off.
+    /// batches, so deserializers and the retry policy never run) or is a fetch tuning bounded by the overridden sizes; the refused ones are a group, a record filter, other servers and an offset reset for new partitions (KIP-1327), which makes every manual assign throw. A rebalance
+    /// listener is an override because Dekaf calls one that implements <c>IPartitionStopListener</c> from the close of any consumer, groupless too, which would run the host's code at the end of every scan; adaptive fetch
+    /// sizing is an override because the driver replaces its options with bounds that are the engine's own sizes, which no builder call can turn off but this makes inert (D41).
     /// </summary>
     internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> ConsumerClasses = Table(
         (DekafPropertyClass.Connection, "UseTls TlsConfig RemoteCertificateValidationCallback SaslMechanism SaslUsername SaslPassword SaslCredentialProvider SaslScramTokenAuth SaslScramMaxIterations GssapiConfig OAuthBearerConfig OAuthBearerTokenProvider AwsMskIamConfig"),
         (DekafPropertyClass.Connection, "ConnectionTimeout ConnectionTimeoutMax EnableTcpKeepAlive TcpKeepAliveTime TcpKeepAliveInterval TcpKeepAliveRetryCount SocketSendBufferBytes SocketReceiveBufferBytes"),
         (DekafPropertyClass.Connection, "ClientDnsLookup RequestTimeoutMs MetadataRecoveryStrategy MetadataClusterCheckEnabled MetadataRecoveryRebootstrapTriggerMs"),
-        (DekafPropertyClass.Override, "ClientId AutoOffsetReset IsolationLevel EnablePartitionEof AllowAutoCreateTopics EnableMetricsPush"),
+        (DekafPropertyClass.Override, "ClientId AutoOffsetReset IsolationLevel EnablePartitionEof AllowAutoCreateTopics EnableMetricsPush RebalanceListener ConsumerAwareRebalanceListener EnableAdaptiveFetchSizing AdaptiveFetchSizingOptions"),
         (DekafPropertyClass.Override, "FetchMaxBytes MaxPartitionFetchBytes QueuedMaxMessagesKbytes FetchBufferMemoryBytes PrefetchPipelineDepth ConnectionsPerBroker EnableAdaptiveConnections MaxConnectionsPerBroker CheckCrcs"),
         (DekafPropertyClass.Override, "DefaultApiTimeoutMs BootstrapResolveTimeoutMs ConnectionsMaxIdleMs ReconnectBackoffMs ReconnectBackoffMaxMs"),
         (DekafPropertyClass.Harmless, "GroupRemoteAssignor ClientRack OffsetCommitMode AutoCommitIntervalMs EnableAutoOffsetStore OffsetStoreTiming SessionTimeoutMs HeartbeatIntervalMs RebalanceTimeoutMs"),
-        (DekafPropertyClass.Harmless, "AutoOffsetResetDuration AutoOffsetResetNewPartitions AutoOffsetResetNewPartitionsDuration MaxPollRecords MaxPollIntervalMs"),
-        (DekafPropertyClass.Harmless, "RebalanceListener ConsumerAwareRebalanceListener PartitionStopTimeout CommitObserver RetryPolicy RetryBackoffMs RetryBackoffMaxMs ApplicationMetrics"),
-        (DekafPropertyClass.Harmless, "FetchMinBytes FetchMaxWaitMs EnableFetchSessions QueuedMinMessages AdaptiveFetchSizingOptions"),
-        (DekafPropertyClass.Refuse, "BootstrapServers GroupId GroupInstanceId RecordFilter EnableAdaptiveFetchSizing"));
+        (DekafPropertyClass.Harmless, "AutoOffsetResetDuration MaxPollRecords MaxPollIntervalMs"),
+        (DekafPropertyClass.Harmless, "PartitionStopTimeout CommitObserver RetryPolicy RetryBackoffMs RetryBackoffMaxMs ApplicationMetrics"),
+        (DekafPropertyClass.Harmless, "FetchMinBytes FetchMaxWaitMs EnableFetchSessions QueuedMinMessages"),
+        (DekafPropertyClass.Refuse, "BootstrapServers GroupId GroupInstanceId RecordFilter AutoOffsetResetNewPartitions AutoOffsetResetNewPartitionsDuration"));
 
     /// <summary><see cref="ConsumerOptions" />' internal settings, classified the same way (what a callback can reach through a builder): <c>Interceptors</c> is the one that makes a client run a host's code.</summary>
     internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> ConsumerInternalClasses = Table(
@@ -147,11 +151,12 @@ internal static class DekafCallbackCheck
         (DekafPropertyClass.Harmless, "IsReconnectBackoffMsConfigured IsReconnectBackoffMaxMsConfigured IsConnectionTimeoutMaxConfigured"));
 
     /// <summary>The kind a refused setting is reported as.</summary>
-    private static DekafRefusal Refusal(string property) => property switch
+    internal static DekafRefusal Refusal(string property) => property switch
     {
         "GroupId" or "GroupInstanceId" => new DekafRefusal(DekafRefusalKind.Group),
         "RecordFilter" => new DekafRefusal(DekafRefusalKind.RecordFilter),
         "Interceptors" => new DekafRefusal(DekafRefusalKind.Interceptor),
+        "AutoOffsetResetNewPartitions" or "AutoOffsetResetNewPartitionsDuration" => new DekafRefusal(DekafRefusalKind.NewPartitionsReset),
         "BootstrapServers" or "BootstrapControllers" => new DekafRefusal(DekafRefusalKind.OtherServers),
         _ => new DekafRefusal(DekafRefusalKind.Setting, property),
     };
@@ -279,7 +284,22 @@ internal static class DekafCallbackCheck
             }
 
             DekafAdminSettings plain = settings with { Endpoint = settings.Endpoint with { Callback = null } };
-            AdminClient reference = plain.CreateBuilder(loggerFactory).Build() as AdminClient ?? throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.Unreadable));
+            AdminClient reference;
+
+            try
+            {
+                reference = plain.CreateBuilder(loggerFactory).Build() as AdminClient ?? throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.Unreadable));
+            }
+            catch (DekafCallbackRefusedException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                // Fail closed: a reference that cannot be built where the probe could be is a refusal, never an exception out of Validate.
+                throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.Threw, exception.GetType().Name));
+            }
+
             AdminClientOptions baseline;
 
             try
@@ -315,7 +335,7 @@ internal static class DekafCallbackCheck
     }
 
     /// <summary>
-    /// A copy of <paramref name="source" /> with the engine's request timeout: every public setting named, so that a setting a later Dekaf adds is not silently dropped (<c>DekafAdminOptionsCopyTests</c> fails on one this
+    /// A copy of <paramref name="source" /> with the engine's request timeout: every public setting named, so that a setting a later Dekaf adds is not silently dropped (<c>DekafCallbackClassificationTests.The_copy_of_the_admin_options_names_every_setting</c> fails on one this
     /// initializer does not name). <c>AdminClientOptions</c> is init-only, and the builder has no call for the request timeout.
     /// </summary>
     /// <param name="source">The options the probe was built with.</param>

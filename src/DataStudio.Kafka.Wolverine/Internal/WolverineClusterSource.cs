@@ -282,7 +282,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
     /// The neutral connection the engine takes (D36), built from the transport's own options as copies - nothing handed over can write to Wolverine's objects - from the
     /// plain getters of Wolverine 7's <c>KafkaConsumerOptions</c> and <c>KafkaAdminClientOptions</c> (never <c>GetEffectiveConsumerConfig</c>, which writes). A transport that set bootstrap
     /// servers on only one of the two is read with the other's whole connection (its servers, TLS and SASL), because the other was never configured.
-    /// A SASL mechanism the options cannot carry (GSSAPI, OAuth bearer, AWS MSK IAM: Wolverine completes those in builder callbacks, which this source never runs) is carried by name on the endpoint, beside the callbacks
+    /// A SASL mechanism the options cannot carry (GSSAPI, OAuth bearer, AWS MSK IAM: Wolverine completes those in builder callbacks, which this source hands to the Dekaf driver unrun) is carried by name on the endpoint, beside the callbacks
     /// themselves: the cluster is contributed, the Dekaf driver runs the callbacks behind its read-only check and lists it, and any other driver refuses it in <c>Validate</c> with its own sentence.
     /// What a driver makes of the connection is the driver's (the Confluent driver: <c>security.protocol</c> from TLS and SASL, <c>sasl.mechanism</c>, <c>sasl.username</c> and <c>sasl.password</c>).
     /// </summary>

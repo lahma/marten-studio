@@ -97,8 +97,8 @@ public sealed class KafkaWolverineOptions
 
     /// <summary>
     /// Applies <paramref name="configure" /> to each discovered cluster's builder, after the Kafka module gave it its default name:
-    /// a display name or environment, <c>OAuthBearerTokenRefresh</c> (Wolverine's builder delegates are never run, so a host that refreshes tokens there
-    /// must say so here), <c>ConsumerGroup</c> and <c>Topic</c>. A listener's consumer group is not added to the builder: it is shown on the topics that
+    /// a display name or environment, <c>OAuthBearerTokenRefresh</c> (the Confluent driver runs none of Wolverine's builder callbacks, so a host that refreshes tokens there
+    /// and reads Kafka through it must say so here), <c>ConsumerGroup</c> and <c>Topic</c>. A listener's consumer group is not added to the builder: it is shown on the topics that
     /// listener reads, and a <c>ConsumerGroup</c> declared here is the host's, for the whole cluster, shown on every topic (or named on one muted line
     /// where it has no committed offset). A topic declared here is the host's descriptor and so wins over what was discovered
     /// about it, field by field (D43).

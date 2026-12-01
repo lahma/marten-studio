@@ -76,7 +76,7 @@ public static class KafkaConfluentExtensions
 
     /// <summary>
     /// The hook that gives the engine's own clients an OAuth bearer token when librdkafka asks for one. It is applied to the
-    /// engine's admin client and scan consumers and to nothing else; the host's own builder delegates are never run (D37). A
+    /// engine's admin client and scan consumers and to nothing else; the Confluent driver runs none of the host's own builder delegates (D37). A
     /// handler that throws is caught and reported to librdkafka as a failed refresh.
     /// </summary>
     /// <param name="builder">The cluster's builder.</param>

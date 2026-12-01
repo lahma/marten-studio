@@ -149,6 +149,21 @@ public class DekafOverridesTests
     }
 
     [Fact]
+    public void A_cluster_with_a_callback_gets_adaptive_fetch_sizing_bounded_by_the_engines_own_sizes_and_dekafs_metadata_age()
+    {
+        // REVIEW-360-C: adaptive sizing cannot be turned off by a builder call, so a callback's is replaced last with bounds that are the engine's sizes (D41), and the metadata age, which never reaches the options the
+        // check reads, is put back at Dekaf 1.30.0's default (15 minutes, read from its builder's `_metadataMaxAge ?? TimeSpan.FromMinutes(15)`).
+        DekafConsumerSettings settings = Consumer(new KafkaScanLimits { FetchBytes = 4 * 1024 * 1024 });
+        global::Dekaf.Consumer.AdaptiveFetchSizingOptions sizing = settings.AdaptiveFetchSizing;
+
+        (sizing.MinPartitionFetchBytes, sizing.InitialPartitionFetchBytes, sizing.MaxPartitionFetchBytes).Should().Be((1024 * 1024, 1024 * 1024, 1024 * 1024));
+        (sizing.MinFetchMaxBytes, sizing.InitialFetchMaxBytes, sizing.MaxFetchMaxBytes).Should().Be((4 * 1024 * 1024, 4 * 1024 * 1024, 4 * 1024 * 1024));
+        DekafConsumerSettings.MetadataMaxAge.Should().Be(TimeSpan.FromMinutes(15));
+        settings.FetchBufferMemoryBytes.Should().Be(100L * 1024 * 1024, "Dekaf's default, or one fetch when the engine's is larger");
+        Consumer(new KafkaScanLimits { FetchBytes = 200 * 1024 * 1024 }).FetchBufferMemoryBytes.Should().Be(200L * 1024 * 1024);
+    }
+
+    [Fact]
     public void Both_timeouts_of_a_consumer_are_the_engines_request_timeout()
     {
         DekafConsumerSettings settings = Consumer(timeout: TimeSpan.FromSeconds(7));
@@ -295,6 +310,7 @@ public class DekafOverridesTests
             .Should().Equal(
                 "UseTls",
                 "WithAdaptiveConnections",
+                "WithAdaptiveFetchSizing",
                 "WithAllowAutoCreateTopics",
                 "WithAutoOffsetReset",
                 "WithBootstrapResolveTimeout",
@@ -309,10 +325,12 @@ public class DekafOverridesTests
                 "WithIsolationLevel",
                 "WithLoggerFactory",
                 "WithMaxPartitionFetchBytes",
+                "WithMetadataMaxAge",
                 "WithMetricsPush",
                 "WithPartitionEof",
                 "WithPrefetchPipelineDepth",
                 "WithQueuedMaxMessagesKbytes",
+                "WithRebalanceListener",
                 "WithReconnectBackoff",
                 "WithReconnectBackoffMax",
                 "WithSaslPlain",

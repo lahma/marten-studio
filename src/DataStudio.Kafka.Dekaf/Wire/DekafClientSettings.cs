@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
 using Dekaf.Admin;
+using Dekaf.Consumer;
 using Dekaf.Metadata;
 using Dekaf.Security;
 
@@ -227,6 +228,27 @@ internal sealed record DekafConsumerSettings(
     /// <summary>Dekaf 1.30.0's <c>ConsumerOptions.CheckCrcs</c> default: the CRC of every batch is checked, which a callback's <c>ForHighThroughput()</c> turns off.</summary>
     public static bool CheckCrcs => true;
 
+    /// <summary>
+    /// Dekaf 1.30.0's default of the metadata refresh interval (<c>_metadataMaxAge ?? TimeSpan.FromMinutes(15)</c> in its builder), set last when a callback is present: the builder keeps it outside
+    /// <c>ConsumerOptions</c>, so the check cannot see a callback's shorter one, which would only cost more metadata reads.
+    /// </summary>
+    public static TimeSpan MetadataMaxAge => TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// The adaptive fetch sizing a cluster with a callback is built with: every bound is the engine's own size, so the sizer has nothing to grow or shrink into and D41's bound holds exactly as for a cluster with
+    /// no callback, whatever the callback asked (<c>ForHighThroughput()</c> turns adaptive sizing on, and no builder call turns it off: Dekaf's sizer clamps every step to its bounds, and its validation accepts
+    /// minimum = initial = maximum). A cluster with no callback is built with Dekaf's default, which is off.
+    /// </summary>
+    public AdaptiveFetchSizingOptions AdaptiveFetchSizing => new()
+    {
+        MinPartitionFetchBytes = MaxPartitionFetchBytes,
+        InitialPartitionFetchBytes = MaxPartitionFetchBytes,
+        MaxPartitionFetchBytes = MaxPartitionFetchBytes,
+        MinFetchMaxBytes = FetchMaxBytes,
+        InitialFetchMaxBytes = FetchMaxBytes,
+        MaxFetchMaxBytes = FetchMaxBytes,
+    };
+
     /// <summary>The aggregate raw fetch memory: Dekaf's default, or one fetch when the engine's is larger.</summary>
     public long FetchBufferMemoryBytes => Math.Max(DefaultFetchBufferMemoryBytes, FetchMaxBytes);
 
@@ -264,7 +286,7 @@ internal sealed record DekafConsumerSettings(
             (callback as Action<DekafConsumerBuilder> ?? throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.WrongType)))(builder);
         }
 
-        return builder
+        DekafConsumerBuilder overridden = builder
             .WithClientId(Endpoint.ClientId)
             .WithAutoOffsetReset(AutoOffsetReset)
             .WithAllowAutoCreateTopics(AllowAutoCreateTopics)
@@ -285,6 +307,14 @@ internal sealed record DekafConsumerSettings(
             .WithReconnectBackoff(ReconnectBackoff)
             .WithReconnectBackoffMax(ReconnectBackoffMax)
             .WithLoggerFactory(loggerFactory);
+
+        // A cluster with no callback has nothing to replace, so it is built exactly as before. A callback's three last-word replacements follow.
+        return Endpoint.Callback is null
+            ? overridden
+            : overridden
+                .WithRebalanceListener(DekafNoRebalance.Instance)
+                .WithAdaptiveFetchSizing(AdaptiveFetchSizing)
+                .WithMetadataMaxAge(MetadataMaxAge);
     }
 }
 
