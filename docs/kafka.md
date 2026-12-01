@@ -412,6 +412,14 @@ The Kafka module never reads Wolverine's message store, never runs Wolverine's b
 `w.Cluster((broker, c) => c.OAuthBearerTokenRefresh(…))`), and never consumes with Wolverine's group ids. **Discovery
 adds no redaction rule:** declare rules for every topic that carries personal data.
 
+**Key searches and the partitioner.** A search for one key reads only the partitions the topic's producer maps the key to, so the module needs to know how your Wolverine producer
+partitions. It reads that from the producer's options, `KafkaProducerOptions.Partitioner` on the topic (or, with no options of its own, on the transport), and where that is unset from
+what Wolverine 7 itself will choose when it starts: Dekaf's default (Kafka's murmur2, the Java client's hash) normally, and librdkafka's `ConsistentRandom` (CRC32 of the key) after
+`opts.RestoreV6Defaults()`, which is what puts every key back on the partition Wolverine 6 used. So after `RestoreV6Defaults()` a key search reads the one CRC32 partition, and with
+`Partitioner = PartitionerType.Murmur2` set on a topic it reads the murmur2 one. `Fnv1A` is read as FNV-1a. `Sticky`, `RoundRobin` and `Random` place a record by nothing about its key, so those
+topics are never pruned and a key search reads every partition. The module never runs your builder callbacks, so a partitioner chosen there is not seen; the module checks its claim against
+the records of the window before it trusts it, and a mismatch turns pruning off for that topic and says so. A host that wants pruning for such a topic declares it itself, with `o.Topic("…", t => t.Partitioner(…))`.
+
 **What Wolverine 7's options carry, and what they do not.** The cluster's connection is read from the options Wolverine keeps in plain properties - the bootstrap
 servers, the client id, TLS, and a SASL mechanism with its user name and password (PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512) - and Wolverine's other settings (custom
 certificates, mutual TLS, GSSAPI, OAuth bearer, AWS MSK IAM) live in its builder callbacks, which the module never runs. A cluster that authenticates with GSSAPI, OAuth or MSK

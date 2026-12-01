@@ -18,6 +18,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
+using global::Dekaf.Producer;
+
 using Wolverine;
 using Wolverine.Kafka;
 
@@ -27,7 +29,8 @@ namespace DataStudio.Kafka.Integration.Tests.Wolverine;
 /// A Wolverine 7 application beside the studio's engine, on Kafka 4.4 (3.0, decision 11). Wolverine 7's transport is Dekaf, whose group consumers speak only
 /// KIP-848, so its listener's group is a <c>consumer</c> protocol group: this test shows that the engine lists the application's cluster, reads that group (its member, its
 /// assignment and its lag) through <see cref="IKafkaDiagnostics" />, and that a key search over a topic Wolverine's own Dekaf producer wrote prunes to the one partition the
-/// key maps to on the murmur2 claim - the claim the adapter makes for every Wolverine 7 topic, which the sampled window verifies against what Dekaf really wrote.
+/// key maps to on the claim the adapter reads from Wolverine's options (murmur2 by default, CRC32 after <c>RestoreV6Defaults()</c>, the topic's own choice over both), which the sampled
+/// window verifies against what Dekaf really wrote; a round-robin topic makes no claim and is read whole (360-P).
 /// </summary>
 public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind driver)
 {
@@ -39,7 +42,28 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
     private static string Key(int number) => "k-" + number.ToString("D4", System.Globalization.CultureInfo.InvariantCulture);
 
     [KafkaFact]
-    public async Task A_wolverine_7_applications_cluster_group_and_murmur2_keys_are_read_by_the_engine()
+    public Task A_wolverine_7_applications_cluster_group_and_murmur2_keys_are_read_by_the_engine() =>
+        RunAsync("default", restoreV6Defaults: false, topicPartitioner: null, claim: KafkaPartitioner.Murmur2);
+
+    /// <summary>
+    /// 360-P: a host that called <c>RestoreV6Defaults()</c> has Wolverine start its producers on librdkafka's <c>consistent_random</c>, which is CRC32 of the key; the adapter reads
+    /// <c>WolverineOptions.V6DefaultsRestored</c>, claims <c>Crc32</c>, the sampled window verifies it against what Wolverine's own Dekaf producer wrote, and the key search prunes to the CRC32 partition.
+    /// </summary>
+    [KafkaFact]
+    public Task A_restored_v6_producers_keys_are_claimed_as_crc32_verified_and_pruned() =>
+        RunAsync("v6", restoreV6Defaults: true, topicPartitioner: null, claim: KafkaPartitioner.Crc32);
+
+    /// <summary>360-P: a partitioner set on the topic's own producer options wins over <c>RestoreV6Defaults()</c>, and the claim follows it.</summary>
+    [KafkaFact]
+    public Task A_partitioner_set_on_a_topic_wins_over_the_restored_defaults_and_is_pruned_as_murmur2() =>
+        RunAsync("topic-murmur2", restoreV6Defaults: true, topicPartitioner: PartitionerType.Murmur2, claim: KafkaPartitioner.Murmur2);
+
+    /// <summary>360-P: a round-robin producer places a record by nothing about its key, so the adapter makes no claim, nothing is pruned, and the record is still found.</summary>
+    [KafkaFact]
+    public Task A_round_robin_topic_makes_no_claim_and_is_read_whole() =>
+        RunAsync("round-robin", restoreV6Defaults: false, topicPartitioner: PartitionerType.RoundRobin, claim: null);
+
+    private async Task RunAsync(string label, bool restoreV6Defaults, PartitionerType? topicPartitioner, KafkaPartitioner? claim)
     {
         Assert.SkipUnless(DockerAvailability.IsAvailable, DockerAvailability.SkipReason);
         DockerAvailability.ThrowIfMissingOnContinuousIntegration();
@@ -49,7 +73,7 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
         string? dekafVersion = typeof(global::Dekaf.Kafka).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         DekafClientGuard.ReleaseVersion(dekafVersion).Should().BeGreaterThanOrEqualTo(new Version(1, 30, 0), "the Dekaf this test runs on is the driver's floor or later, not the 1.25.0 Wolverine 7 rc.3 pins (loaded: " + dekafVersion + ")");
 
-        string service = "wolv7-" + broker.RunId;
+        string service = "wolv7-" + label + "-" + broker.RunId;
 
         await using LiveContractCluster admin = LiveContractCluster.Open(broker);
         string listen = admin.NewTopic("wolv7in");
@@ -63,6 +87,12 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
         builder.Services.AddWolverine(options =>
         {
             options.ServiceName = service;
+
+            if (restoreV6Defaults)
+            {
+                options.RestoreV6Defaults();
+            }
+
             options.UseKafka(broker.Bootstrap).ConfigureClient(client =>
             {
                 client.BootstrapServers = broker.Bootstrap;
@@ -71,7 +101,20 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
                 client.SaslPassword = KafkaFixture.Password("admin");
             });
             options.ListenToKafkaTopic(listen);
-            options.PublishMessage<WolverineLiveFact>().ToKafkaTopic(send);
+            KafkaSubscriberConfiguration sender = options.PublishMessage<WolverineLiveFact>().ToKafkaTopic(send);
+
+            if (topicPartitioner is { } chosen)
+            {
+                // Wolverine 7.0.0-rc.3's KafkaProducerPool keys a producer by every option that reaches the builder except the Partitioner, so a topic whose options differ from the
+                // transport's by the partitioner alone borrows the transport's producer and is partitioned by the transport's choice (a Wolverine defect, also on its main branch; the adapter's claim is then
+                // false and D39's sampling turns pruning off, which this class's first failing run showed). A distinct Linger gives this topic a producer of its own, so the test reads what the options choose.
+                sender.ConfigureProducer(producer =>
+                {
+                    producer.Partitioner = chosen;
+                    producer.Linger = TimeSpan.FromMilliseconds(7);
+                });
+            }
+
             options.Durability.Mode = DurabilityMode.Solo;
             options.Discovery.DisableConventionalDiscovery();
             options.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
@@ -122,7 +165,7 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
 
             cluster.Descriptor(listen).Discovered!.ConsumerGroup.Should().Be(service);
             cluster.Descriptor(send).Discovered!.Role.Should().Be(KafkaTopicRole.Sender);
-            cluster.Descriptor(send).Discovered!.Partitioner.Should().BeSameAs(KafkaPartitioner.Murmur2);
+            cluster.Descriptor(send).Discovered!.Partitioner.Should().BeSameAs(claim, "the adapter claims what Wolverine's options chose, read after the host started");
 
             // The group reads: Dekaf's KIP-848 member, assigned the listener's partition. Waited on, because Wolverine's listener joins a moment after the host starts.
             IKafkaDiagnostics diagnostics = app.Services.GetRequiredService<IKafkaDiagnostics>();
@@ -133,9 +176,10 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
             group.Partitions.Select(static x => x.Topic).Should().Contain(listen);
             group.Partitions.Where(x => x.Topic == listen).Should().OnlyContain(static x => x.Lag == null || x.Lag >= 0);
 
-            // A key search over the sender's topic reads the one partition murmur2 maps the key to, after sampling the window verified the claim, and finds the record.
+            // A key search over the sender's topic reads the one partition the claimed partitioner maps the key to, after sampling the window verified the claim, and finds the record.
+            // With no claim it reads every partition and still finds it.
             int key = 42;
-            int partition = KafkaPartitioner.Murmur2.Partition(System.Text.Encoding.UTF8.GetBytes(Key(key)), Partitions);
+            int? partition = claim?.Partition(System.Text.Encoding.UTF8.GetBytes(Key(key)), Partitions);
 
             IKafkaScanner scanner = app.Services.GetRequiredService<IKafkaScanner>();
             KafkaScanOwner owner = new("wolverine7-live");
@@ -148,8 +192,17 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
 
             KafkaScanPlan plan = await scanner.PlanAsync(request, owner, Token);
             plan.Errors.Should().BeEmpty();
-            plan.Verdicts.Single().Kind.Should().Be(ClauseVerdictKind.PointLookup, "Dekaf's producer wrote the keys by murmur2, which the sample verified");
-            plan.Ranges.Should().ContainSingle().Which.Partition.Should().Be(partition);
+
+            if (partition is { } expected)
+            {
+                plan.Verdicts.Single().Kind.Should().Be(ClauseVerdictKind.PointLookup, "Wolverine's Dekaf producer wrote the keys by " + claim!.Name + ", which the sample verified (the plan said: " + plan.Verdicts.Single().Description + "; checks: " + string.Join(" | ", plan.Pruning.Select(static x => x.Check?.ToString() ?? "none")) + ")");
+                plan.Ranges.Should().ContainSingle().Which.Partition.Should().Be(expected);
+            }
+            else
+            {
+                plan.Verdicts.Single().Kind.Should().NotBe(ClauseVerdictKind.PointLookup).And.NotBe(ClauseVerdictKind.PartitionPruned, "no partitioner was claimed");
+                plan.Ranges.Should().HaveCount(Partitions, "nothing is pruned");
+            }
 
             KafkaScanStart started = scanner.Start(plan, owner, confirmed: true);
             started.Refusal.Should().BeNull();
@@ -158,9 +211,17 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
             KafkaScanResult result = await handle.Result.WaitAsync(TimeSpan.FromMinutes(3), Token);
 
             result.StopReason.Should().Be(KafkaScanStopReason.Completed);
-            result.PruningSentences.Should().ContainSingle().Which.Should().Contain("partition " + partition + " of " + Partitions);
             handle.Matches.Should().ContainSingle().Which.Key.Text.Should().Be(Key(key));
-            handle.Matches.Single().Partition.Should().Be(partition);
+
+            if (partition is { } found)
+            {
+                result.PruningSentences.Should().ContainSingle().Which.Should().Contain("partition " + found + " of " + Partitions).And.Contain(claim!.Name);
+                handle.Matches.Single().Partition.Should().Be(found);
+            }
+            else
+            {
+                result.PruningSentences.Should().BeEmpty();
+            }
         }
         finally
         {

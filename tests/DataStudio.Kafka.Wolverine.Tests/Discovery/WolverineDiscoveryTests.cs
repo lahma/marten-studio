@@ -394,12 +394,12 @@ public class WolverineDiscoveryTests
     }
 
     /// <summary>
-    /// Wolverine 7's producers partition with Dekaf's default, which is Kafka's murmur2 (the Java client's hash; read at Dekaf <c>v1.25.0</c>), and
-    /// <c>KafkaProducerOptions</c> at <c>V7.0.0-rc.1</c> has no partitioner member to read, so every topic that is sent to claims murmur2. D39's sampling verifies the claim
-    /// against the records, so a host that chose another partitioner in a builder callback loses pruning for that topic and nothing else.
+    /// A Wolverine 7 producer whose options choose no partitioner and whose host did not call <c>RestoreV6Defaults()</c> partitions with Dekaf's default, which is Kafka's murmur2
+    /// (the Java client's hash; read at Dekaf <c>v1.25.0</c> and <c>v1.30.0</c>), so every topic that is sent to claims murmur2. The choices that change the claim are in
+    /// <c>WolverinePartitionerTests</c>.
     /// </summary>
     [Fact]
-    public void The_partitioner_claim_is_Dekafs_default_murmur2_for_every_topic()
+    public void The_partitioner_claim_is_Dekafs_default_murmur2_for_every_topic_when_nothing_chooses_one()
     {
         WolverineOptions options = WolverineRig.Options();
         KafkaTransport transport = WolverineRig.Default(options);

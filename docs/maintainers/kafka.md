@@ -722,10 +722,15 @@ the options hold `BootstrapServers`, `ClientId`, `UseTls`, `SaslMechanism` (Deka
 connection; the adapter builds the engine's neutral connection from them as copies (the driver maps it: for Confluent, `security.protocol` from TLS and SASL and `sasl.mechanism` for PLAIN, SCRAM-SHA-256 and SCRAM-SHA-512), and a transport that set bootstrap servers on one
 of the consumer and admin options is read with the other's whole connection. A cluster that authenticates with GSSAPI, OAuth bearer or AWS MSK IAM
 (which Wolverine configures in builder callbacks that are never run, and refuses in the options at connect time) is not listed, with a note. Custom
-certificates and mutual TLS live in those callbacks too, so a cluster whose broker needs them is listed and then refused by the broker. Wolverine 7's
-default partitioner is Dekaf's murmur2, which is Kafka's (the Java client's) hash, so every topic's claim is `KafkaPartitioner.Murmur2` and D39's sampling
-verifies it; at `rc.1` `KafkaProducerOptions` has no partitioner member and `WolverineOptions.V6DefaultsRestored` is internal, so nothing can be read to
-change the claim. Dekaf's group consumers speak only KIP-848, so a Wolverine 7 application that listens runs on Kafka 4.0 or later and its groups use the `consumer` protocol,
+certificates and mutual TLS live in those callbacks too, so a cluster whose broker needs them is listed and then refused by the broker. **The partitioner claim is the partitioner Wolverine 7's options choose, read at `V7.0.0-rc.3` and never guessed.**
+A topic's producer is built from its own `KafkaProducerOptions` when it has them and from the transport's when it has not (a partitioner is never inherited from the
+transport to a topic's own options), and a tenant's from its child transport's alone; the adapter reads that one object's `Partitioner`. Where it is unset, the transport
+chooses when it starts, and the adapter, which reads before that, applies the same rule: `PartitionerType.ConsistentRandom` where `WolverineOptions.V6DefaultsRestored` (public since `rc.3`) is true, which is what
+`RestoreV6Defaults()` is for, else Dekaf's default. The choice maps to the engine's partitioner for a keyed record: `Default`, `Murmur2` and `Murmur2Random` to `Murmur2`;
+`Consistent` and `ConsistentRandom` to `Crc32`; `Fnv1A` and `Fnv1ARandom` to `Fnv1a`; `Sticky`, `RoundRobin`, `Random` and a value this build does not know make no claim, so the topic is
+not pruned. Each mapping was read in Dekaf's `Producer/Partitioner.cs` at `v1.25.0` and `v1.30.0` (the same at both) and a fast test compares the engine's partitioner with Dekaf's own over
+many keys; a `PartitionerType` Dekaf adds fails a test until it is classified. The claim is still only a claim: D39's sampling verifies it against the window's records, and one mismatch turns
+pruning off for that topic (a producer the host changed in a builder callback, which the adapter never runs, makes the claim false and costs nothing else). Dekaf's group consumers speak only KIP-848, so a Wolverine 7 application that listens runs on Kafka 4.0 or later and its groups use the `consumer` protocol,
 which the engine already reads. A discovered topic never replaces a host's descriptor, and discovery adds no redaction.
 
 **Three declarations (#71 to #73), none of them a guess.** *CloudEvents:* `KafkaWolverineOptions.CloudEventsSerializer<T>()` (and the
