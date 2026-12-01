@@ -43,18 +43,9 @@ public class PackReadinessTests
         Property(root, "IsPackable").Should().Be("true", "the Kafka module ships with the family");
         Property(root, "EnablePackageValidation").Should().Be("true");
 
-        // A new id has no release to compare with, so its project empties the baseline (Directory.Build.props' is the last release's); every package that has had a release inherits it.
-        // DataStudio.Kafka.Dekaf is new in 3.0.0-preview.2 and is the one exception, until the release that follows it.
-        string[] baseline = [.. root.Descendants().Where(static x => x.Name.LocalName == "PackageValidationBaselineVersion").Select(static x => x.Value)];
-
-        if (project == "DataStudio.Kafka.Dekaf")
-        {
-            baseline.Should().Equal([string.Empty], "DataStudio.Kafka.Dekaf is new in 3.0.0-preview.2 and has no release to compare with: its project empties the baseline until the release after it");
-        }
-        else
-        {
-            baseline.Should().BeEmpty("the baseline is Directory.Build.props' alone, the same for every package that has had a release");
-        }
+        // Every package has had a release, so every project inherits Directory.Build.props' baseline, the last release's. A new id, which has none, empties it in its project until the release after it.
+        root.Descendants().Where(static x => x.Name.LocalName == "PackageValidationBaselineVersion")
+            .Should().BeEmpty("the baseline is Directory.Build.props' alone, the same for every package that has had a release");
 
         root.Descendants().Where(static x => x.Name.LocalName == "None"
                 && ((string?) x.Attribute("Include"))?.Replace('\\', '/') == "../DataStudio.Kafka/README.md")
