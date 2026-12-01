@@ -12,6 +12,19 @@ The third preview of 3.0, on Marten 10.0.0-rc.4 and WolverineFx.Kafka 7.0.0-rc.3
   pruned. Round-robin and random producers make no claim and are read whole. D39's sampling still verifies every claim.
 - A topic whose producer options differ from the transport's only by `Partitioner` is not pruned: Wolverine 7.0.0-rc.3 shares one producer between
   them, so either partitioner may be the one in use.
+- With the Dekaf driver, a Wolverine 7 host's `ConfigureConsumerBuilders` and `ConfigureAdminClientBuilders` callbacks (never the producer's) run
+  on Data Studio's own clients, after the options' connection and before Data Studio's own settings, which stay the last word: a callback's
+  rebalance listener is replaced by one that does nothing, and adaptive fetch sizing (`ForHighThroughput()`) is bounded by the scan's own fetch
+  sizes. Credentials and TLS kept in callbacks reach the cluster (tested with SCRAM and a custom CA; OAuth bearer, AWS MSK IAM and GSSAPI set
+  there take the same path, untested against a broker). The callbacks run when the cluster list is built and again for each scan, so they must
+  be safe to repeat.
+- Before anything connects, the Dekaf driver checks what a callback built, and leaves the cluster unlisted, with a note that names a kind and
+  never a value, if it sets a group, an interceptor, a record filter, other servers or a subscription, changes a setting Data Studio has not
+  classified, throws, builds options Dekaf itself refuses, or if this Dekaf does not let Data Studio read what it built (Data Studio reads
+  Dekaf's built options privately until thomhurst/Dekaf#4268).
+- A Wolverine 7 cluster whose authentication lives only in builder callbacks (Wolverine 7 keeps GSSAPI, OAuth bearer and AWS MSK IAM there)
+  now authenticates through the Dekaf driver. The Confluent driver still ignores the callbacks: it lists such a cluster and shows the broker's
+  refusal.
 
 # 3.0.0-preview.2
 

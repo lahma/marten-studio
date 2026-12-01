@@ -320,15 +320,15 @@ day. Dekaf 1.30.0 (2026-11-29) fixes both:
       plaintext as today.
 - [x] Logging (#109 8): the studio's own Dekaf clients log as event 9682 at Debug under the engine's client category, never at Error;
       the host's Wolverine clients log under `Dekaf.*` as the host configures.
-- [ ] The floors move to Marten 10.0.0-rc.4 and WolverineFx.Kafka 7.0.0-rc.3 (2026-12-01, packet 360-F). Wolverine rc.3 carries
+- [x] The floors move to Marten 10.0.0-rc.4 and WolverineFx.Kafka 7.0.0-rc.3 (2026-12-01, packet 360-F; PR #117). Wolverine rc.3 carries
       JasperFx/wolverine#5999 and #6000, and needs JasperFx 3.20, which Marten rc.4 is built on.
-- [ ] Wolverine's builder callbacks run on the Dekaf driver's builders, its overrides last, behind the read-only check (#109 3,
-      decisions 8 and 9). The spike (`SPIKE-360.md`) proved it on Kafka 4.4:
+- [x] Wolverine's builder callbacks run on the Dekaf driver's builders, its overrides last, behind the read-only check (#109 3,
+      decisions 8 and 9; packets 360-C and 360-C2, with the Kafka sample's `DataStudioKafkaSample:Driver` for the browser check). The spike (`SPIKE-360.md`) proved it on Kafka 4.4:
       - the scan consumer is built on `ConsumerBuilder<string, byte[]>`, the callback's type;
       - the admin client is built from the options a probe builder built;
       - the fresh-metadata pool takes the callback's authentication;
       - a fail-closed classification test covers every Dekaf option.
-- [ ] The partitioner claim from Wolverine's options (#109 9): `KafkaProducerOptions.Partitioner` per topic or transport, and
+- [x] The partitioner claim from Wolverine's options (#109 9; packet 360-P, PR #118): `KafkaProducerOptions.Partitioner` per topic or transport, and
       `WolverineOptions.V6DefaultsRestored` (`ConsistentRandom` where none is chosen), mapped to the engine's Murmur2, Crc32 or Fnv1a. A
       partitioner with no key hash makes no claim.
 
