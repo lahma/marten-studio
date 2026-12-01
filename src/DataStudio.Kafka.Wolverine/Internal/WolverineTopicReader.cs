@@ -66,7 +66,7 @@ internal static class WolverineTopicReader
             }
         }
 
-        PooledClaims claims = PooledClaims.Of(transport, endpoints, v6DefaultsRestored);
+        PooledClaims claims = PooledClaims.Of(transport, endpoints, v6DefaultsRestored, serviceName);
 
         foreach (KafkaTopic endpoint in endpoints)
         {
@@ -281,7 +281,9 @@ internal static class WolverineTopicReader
     /// cannot know: every topic whose effective options share a pool key with options that choose another partitioner (or none we can claim) is left unclaimed, and pruning is off for it.
     /// Members that agree keep their claim. The transport's own options are a member, because dead letters and retry-tier moves produce with them.
     /// </para>
-    /// <para>This goes away with a Wolverine release whose pool key includes the partitioner: the rule then only ever agrees with Wolverine, and the check can be removed.</para>
+    /// <para>
+    /// This goes away with a Wolverine release whose pool key includes the partitioner (JasperFx/wolverine#6091): the grouping can then be removed, and the claim is each options object's own again.
+    /// </para>
     /// </remarks>
     internal sealed class PooledClaims
     {
@@ -289,22 +291,26 @@ internal static class WolverineTopicReader
         private readonly bool v6DefaultsRestored;
         private readonly Dictionary<PoolKey, KafkaPartitioner?> byKey = [];
 
-        private PooledClaims(KafkaTransport transport, bool v6DefaultsRestored)
+        private readonly string? serviceName;
+
+        private PooledClaims(KafkaTransport transport, bool v6DefaultsRestored, string? serviceName)
         {
             this.transport = transport;
             this.v6DefaultsRestored = v6DefaultsRestored;
+            this.serviceName = serviceName;
         }
 
         /// <summary>Groups the producers of <paramref name="transport" /> and its senders by Wolverine's pool key, and resolves each group's claim.</summary>
         /// <param name="transport">The transport.</param>
         /// <param name="endpoints">Its topics and topic groups.</param>
         /// <param name="v6DefaultsRestored"><c>WolverineOptions.V6DefaultsRestored</c>.</param>
-        public static PooledClaims Of(KafkaTransport transport, IEnumerable<KafkaTopic> endpoints, bool v6DefaultsRestored)
+        /// <param name="serviceName">The application's Wolverine service name, which the transport takes as its producers' client id where none is set.</param>
+        public static PooledClaims Of(KafkaTransport transport, IEnumerable<KafkaTopic> endpoints, bool v6DefaultsRestored, string? serviceName)
         {
-            PooledClaims claims = new(transport, v6DefaultsRestored);
+            PooledClaims claims = new(transport, v6DefaultsRestored, serviceName);
             Dictionary<PoolKey, List<KafkaPartitioner?>> members = [];
 
-            Add(members, KeyOf(null, transport.ProducerConfig, v6DefaultsRestored), Claim(ChosenBy(transport.ProducerConfig, v6DefaultsRestored)));
+            Add(members, claims.KeyOf(null), Claim(ChosenBy(transport.ProducerConfig, v6DefaultsRestored)));
 
             foreach (KafkaTopic endpoint in endpoints)
             {
@@ -326,12 +332,12 @@ internal static class WolverineTopicReader
         /// <summary>The claim for <paramref name="endpoint" />: its pool group's when it has one, else its own options'.</summary>
         /// <param name="endpoint">A topic or topic group of the transport.</param>
         public KafkaPartitioner? For(KafkaTopic endpoint) =>
-            byKey.TryGetValue(KeyOf(endpoint.ProducerConfig, transport.ProducerConfig, v6DefaultsRestored), out KafkaPartitioner? resolved)
+            byKey.TryGetValue(KeyOf(endpoint.ProducerConfig), out KafkaPartitioner? resolved)
                 ? resolved
                 : Claim(ChosenBy(endpoint.ProducerConfig ?? transport.ProducerConfig, v6DefaultsRestored));
 
         private void Join(Dictionary<PoolKey, List<KafkaPartitioner?>> members, KafkaTopic endpoint) =>
-            Add(members, KeyOf(endpoint.ProducerConfig, transport.ProducerConfig, v6DefaultsRestored), Claim(ChosenBy(endpoint.ProducerConfig ?? transport.ProducerConfig, v6DefaultsRestored)));
+            Add(members, KeyOf(endpoint.ProducerConfig), Claim(ChosenBy(endpoint.ProducerConfig ?? transport.ProducerConfig, v6DefaultsRestored)));
 
         private static void Add(Dictionary<PoolKey, List<KafkaPartitioner?>> members, PoolKey key, KafkaPartitioner? claim)
         {
@@ -355,14 +361,18 @@ internal static class WolverineTopicReader
             return group.Find(static x => ReferenceEquals(x, StickyMurmur2)) ?? group[0];
         }
 
-        /// <summary>The effective options of a producer as the pool keys them: the connection fields a topic's own options inherit, and idempotence as the transport fills it in when it starts.</summary>
-        private static PoolKey KeyOf(KafkaProducerOptions? own, KafkaProducerOptions parent, bool v6DefaultsRestored)
+        /// <summary>
+        /// The effective options of a producer as the pool keys them: the connection fields a topic's own options inherit, and what the transport fills in when it starts, which a registry
+        /// built before then has not seen (<c>KafkaTransport.ConnectAsync</c>: <c>EnableIdempotence ??= !V6DefaultsRestored</c>; <c>tryBuildSystemEndpoints</c>: <c>ProducerConfig.ClientId ??= ServiceName</c>).
+        /// </summary>
+        private PoolKey KeyOf(KafkaProducerOptions? own)
         {
+            KafkaProducerOptions parent = transport.ProducerConfig;
             KafkaProducerOptions options = own ?? parent;
 
             return new PoolKey(
                 options.BootstrapServers ?? parent.BootstrapServers,
-                options.ClientId ?? parent.ClientId,
+                options.ClientId ?? parent.ClientId ?? serviceName,
                 options.UseTls ?? parent.UseTls,
                 options.SaslMechanism ?? parent.SaslMechanism,
                 options.SaslUsername ?? parent.SaslUsername,

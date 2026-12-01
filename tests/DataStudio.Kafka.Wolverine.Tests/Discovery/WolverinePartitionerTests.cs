@@ -105,6 +105,38 @@ public class WolverinePartitionerTests
         ClaimOf(options, "plain.v1").Should().BeSameAs(KafkaPartitioner.Crc32);
     }
 
+    /// <summary>
+    /// Wolverine fills <c>EnableIdempotence ??= !V6DefaultsRestored</c> into the transport's options and into each topic's own options when it starts, so a topic that leaves it unset
+    /// shares the producer of a transport that set it to that value. A key that read the raw value would see them apart.
+    /// </summary>
+    [Fact]
+    public void The_idempotence_Wolverine_fills_in_when_it_starts_is_part_of_the_pool_key()
+    {
+        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
+        transport.ProducerConfig.EnableIdempotence = true;
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Fnv1A });
+
+        ClaimOf(options).Should().BeNull("the topic's idempotence is filled in as true, the transport's own value, so they share one producer");
+
+        options.RestoreV6Defaults();
+
+        ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Fnv1a, "restored, the topic's is filled in as false and the transport's explicit true keeps it apart");
+    }
+
+    /// <summary>Wolverine sets the transport's producer client id to the service name when none is set (<c>tryBuildSystemEndpoints</c>), and a topic's own options inherit it.</summary>
+    [Fact]
+    public void The_client_id_the_transport_takes_from_the_service_name_is_part_of_the_pool_key_before_it_starts()
+    {
+        (WolverineOptions options, _, KafkaTopic topic) = Sender();
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Fnv1A, ClientId = options.ServiceName });
+
+        ClaimOf(options).Should().BeNull("the transport's client id will be the service name, which is this topic's own, so they share one producer");
+
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Fnv1A, ClientId = "another" });
+
+        ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Fnv1a);
+    }
+
     [Fact]
     public void A_group_whose_members_choose_the_same_hash_keeps_that_claim_with_the_empty_key_caution_of_any_member()
     {

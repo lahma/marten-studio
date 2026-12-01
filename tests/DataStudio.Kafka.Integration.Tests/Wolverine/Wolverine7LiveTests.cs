@@ -66,7 +66,15 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
     public Task A_round_robin_topic_makes_no_claim_and_is_read_whole() =>
         RunAsync("round-robin", restoreV6Defaults: false, topicPartitioner: PartitionerType.RoundRobin, claim: null);
 
-    private async Task RunAsync(string label, bool restoreV6Defaults, PartitionerType? topicPartitioner, KafkaPartitioner? claim)
+    /// <summary>
+    /// 360-P re-check: the same topic with a distinct <c>Linger</c> has a producer of its own in Wolverine's pool (the pool keys by it), so nothing is shared, the topic's own
+    /// <c>Murmur2</c> is what writes its keys, and the adapter claims it: murmur2, verified by the sample, pruned to its partition, and the record found.
+    /// </summary>
+    [KafkaFact]
+    public Task A_topic_with_a_partitioner_and_a_linger_of_its_own_has_its_own_producer_and_claims_its_partitioner() =>
+        RunAsync("topic-linger", restoreV6Defaults: true, topicPartitioner: PartitionerType.Murmur2, claim: KafkaPartitioner.Murmur2, topicLinger: TimeSpan.FromMilliseconds(7));
+
+    private async Task RunAsync(string label, bool restoreV6Defaults, PartitionerType? topicPartitioner, KafkaPartitioner? claim, TimeSpan? topicLinger = null)
     {
         Assert.SkipUnless(DockerAvailability.IsAvailable, DockerAvailability.SkipReason);
         DockerAvailability.ThrowIfMissingOnContinuousIntegration();
@@ -111,7 +119,11 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
                 // The realistic setup: the partitioner alone. Wolverine 7.0.0-rc.3's KafkaProducerPool keys a producer by every option that reaches the builder except the Partitioner (a Wolverine
                 // defect, also on its main branch), so this topic shares the transport's producer and which partitioner writes its keys depends on who asked the pool first. The adapter knows that
                 // and claims nothing for it (360-P, REVIEW-360-P F1); without the check this setup was claimed as the topic's own and D39's sampling had to find the mismatch.
-                sender.ConfigureProducer(producer => producer.Partitioner = chosen);
+                sender.ConfigureProducer(producer =>
+                {
+                    producer.Partitioner = chosen;
+                    producer.Linger = topicLinger;
+                });
             }
 
             options.Durability.Mode = DurabilityMode.Solo;
