@@ -26,6 +26,13 @@ string[] hostArguments = [.. args.Where(static x => !string.Equals(x, AllowDataG
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(hostArguments);
 
+// Checked before Kafka or Postgres start: a value that is neither driver stops the host with one sentence.
+if (SampleKafkaRegistration.RefuseDriver(builder.Configuration[SampleKafkaRegistration.DriverSetting]) is { } driverRefusal)
+{
+    await Console.Error.WriteLineAsync(driverRefusal);
+    return 1;
+}
+
 // Started before anything that needs them, and with no silent fallback (D18): either something configured a cluster and a database, or a
 // throwaway container is started for each, or the host stops and says how to fix it. Kafka first, so that the sentence a missing Docker
 // produces is the Kafka one.

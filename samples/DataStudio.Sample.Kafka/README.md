@@ -26,10 +26,11 @@ Open `http://localhost:5212`, sign in at `/login` as `admin` or `support` (the p
 |---|---|
 | `--allow-data-generation` | Lets the sample create and seed its topics on a cluster you configured, and start its Wolverine application there (which creates three topics of its own and produces to them). Without it a configured cluster is only browsed, and no Wolverine application runs. A configured cluster that has an `orders.v1` the sample did not seed is refused either way. |
 | `DATASTUDIO_KAFKA_SAMPLE_REUSE=true` | Reuses the two containers between runs instead of starting fresh ones, and the banner says they are kept; `docker rm -f` removes them. The seed is not repeated: the marker topic says it was done. |
+| `--DataStudioKafkaSample:Driver dekaf` | Reads Kafka with the Dekaf driver (`DataStudio.Kafka.Dekaf`) instead of Confluent.Kafka, which is the default and what `confluent` says outright. Any other value stops the host before anything starts. The sample's own seeder, ticker and checkout sender stay on Confluent.Kafka. |
 | `ConnectionStrings:Kafka` | The bootstrap servers of a cluster of your own. |
 | `ConnectionStrings:Postgres` | A Postgres of your own for the Marten half. |
 
-The sample's own settings are the section `DataStudioKafkaSample` (`DataStudioKafkaSample:Capabilities`, `DataStudioKafkaSample:TailPauseAfter`); the 1.3.x section, `KStudioSample`, is no longer read, so move an override of it. Its user-secrets id is still `kstudio-sample`, so the secrets you stored for 1.3.x (`ConnectionStrings:Kafka` among them) still apply.
+The sample's own settings are the section `DataStudioKafkaSample` (`DataStudioKafkaSample:Capabilities`, `DataStudioKafkaSample:Driver`, `DataStudioKafkaSample:TailPauseAfter`); the 1.3.x section, `KStudioSample`, is no longer read, so move an override of it. Its user-secrets id is still `kstudio-sample`, so the secrets you stored for 1.3.x (`ConnectionStrings:Kafka` among them) still apply.
 
 ## The two users
 
@@ -120,6 +121,8 @@ The Kafka module is told about all of this with one line, `UseWolverineKafka()`,
 k.UseWolverineKafka(w => w.Cluster((broker, c) => c.DisplayName("Sample Kafka (Wolverine)").Profile(KafkaProfile.Production)));
 k.Topic("checkout.v1", t => t.Correlation(c => c.Key().Document("CheckoutOrder")));
 ```
+
+With `--DataStudioKafkaSample:Driver dekaf`, the Kafka module reads through the same client a Wolverine 7 application runs on, whichever of the two clusters you select.
 
 The Settings page lists **both** clusters: `Sample Kafka`, which the host declared with `AddCluster` and which keeps the seed's topics, and
 `Sample Kafka (Wolverine)`, which Wolverine's configuration declared. Both point at the same broker; that is a demo's shortcut, and a real host

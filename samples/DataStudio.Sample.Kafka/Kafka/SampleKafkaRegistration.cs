@@ -20,20 +20,59 @@ internal static class SampleKafkaRegistration
     /// <summary>The setting that picks the capabilities: <c>all</c> (the default) or <c>search</c>, which leaves export, payloads and the live tail off so their notices can be seen.</summary>
     public const string CapabilitiesSetting = "DataStudioKafkaSample:Capabilities";
 
+    /// <summary>The setting that picks the driver the Kafka module reads with: <c>confluent</c> (the default, also when unset) or <c>dekaf</c>. Case-insensitive.</summary>
+    public const string DriverSetting = "DataStudioKafkaSample:Driver";
+
+    /// <summary>The value of <see cref="DriverSetting" /> that reads with Confluent.Kafka.</summary>
+    public const string ConfluentDriver = "confluent";
+
+    /// <summary>The value of <see cref="DriverSetting" /> that reads with Dekaf.</summary>
+    public const string DekafDriver = "dekaf";
+
+    /// <summary>Whether <paramref name="value" /> of <see cref="DriverSetting" /> picks Dekaf; unset, blank and <c>confluent</c> pick Confluent.Kafka.</summary>
+    /// <param name="value">The setting's value, or <see langword="null" /> when it is unset.</param>
+    /// <returns><see langword="true" /> for <c>dekaf</c>.</returns>
+    public static bool UsesDekaf(string? value) => string.Equals(value?.Trim(), DekafDriver, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The sentence that stops the host for a value of <see cref="DriverSetting" /> that is neither driver, or <see langword="null" /> when the value is fine.</summary>
+    /// <param name="value">The setting's value, or <see langword="null" /> when it is unset.</param>
+    /// <returns>One sentence naming the setting and both values, or <see langword="null" />.</returns>
+    public static string? RefuseDriver(string? value)
+    {
+        string? trimmed = value?.Trim();
+
+        return string.IsNullOrEmpty(trimmed)
+            || string.Equals(trimmed, ConfluentDriver, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmed, DekafDriver, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : $"Data Studio Kafka sample: {DriverSetting} is '{value}', and it must be '{ConfluentDriver}' (the default) or '{DekafDriver}'.";
+    }
+
     /// <summary>Configures the Kafka module for the sample's cluster.</summary>
     /// <param name="o">The Kafka module's options.</param>
     /// <param name="bootstrapServers">The cluster's bootstrap servers.</param>
-    /// <param name="configuration">The host's configuration, for <see cref="TailPauseAfterSetting" /> and <see cref="CapabilitiesSetting" />; <see langword="null" /> for neither.</param>
+    /// <param name="configuration">The host's configuration, for <see cref="TailPauseAfterSetting" />, <see cref="CapabilitiesSetting" /> and <see cref="DriverSetting" />; <see langword="null" /> for none of them (the Confluent driver).</param>
     public static void Configure(KafkaOptions o, string bootstrapServers, IConfiguration? configuration = null)
     {
         ArgumentNullException.ThrowIfNull(o);
 
-        o.AddCluster(ClusterKey, new ClientConfig { BootstrapServers = bootstrapServers }, c => c
+        Action<KafkaClusterBuilder> cluster = c => c
             .DisplayName("Sample Kafka")
             .Environment("Development")
             // A shared test cluster: the Production cluster below is the same broker, so the two profiles' rules can be seen side by side.
             .Profile(KafkaProfile.Test)
-            .ConsumerGroup(KafkaSeedPlan.ConsumerGroup));
+            .ConsumerGroup(KafkaSeedPlan.ConsumerGroup);
+
+        if (UsesDekaf(configuration?[DriverSetting]))
+        {
+            // The client-neutral AddCluster of DataStudio.Kafka.Core: the bootstrap servers are all this broker needs, and the driver is the call beside it.
+            o.UseDekaf();
+            o.AddCluster(ClusterKey, new KafkaConnection { BootstrapServers = bootstrapServers }, cluster);
+        }
+        else
+        {
+            o.AddCluster(ClusterKey, new ClientConfig { BootstrapServers = bootstrapServers }, cluster);
+        }
 
         // A rule offers only Searchable(), which returns the builder, so the next rule chains from it.
         o.Topic("orders.v1", t => t
