@@ -34,6 +34,7 @@
     <ProjectReference Include="../../src/DataStudio.Marten/DataStudio.Marten.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka/DataStudio.Kafka.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka.Confluent/DataStudio.Kafka.Confluent.csproj" />
+    <ProjectReference Include="../../src/DataStudio.Kafka.Dekaf/DataStudio.Kafka.Dekaf.csproj" />
     <ProjectReference Include="../../src/DataStudio.Kafka.Wolverine/DataStudio.Kafka.Wolverine.csproj" />
     <ProjectReference Include="../DataStudio.Sample.Marten.Domain/DataStudio.Sample.Marten.Domain.csproj" />
   </ItemGroup>
