@@ -6,6 +6,12 @@ The third preview of 3.0, on Marten 10.0.0-rc.4 and WolverineFx.Kafka 7.0.0-rc.3
   (`[7.0.0-rc.3, 8.0.0)`, JasperFx 3.20.1). The Dekaf driver's floor, 1.30.0, is unchanged.
 - The Configuration page no longer shows "Optimized rebuilds": Marten 10.0.0-rc.4 marks `UseOptimizedProjectionRebuilds` obsolete, and it has
   changed nothing about rebuilds since Marten 8.
+- The Wolverine adapter's partitioner claim for a discovered topic follows Wolverine 7's own options instead of always claiming murmur2: the topic's
+  `KafkaProducerOptions.Partitioner`, then `ConsistentRandom` where `RestoreV6Defaults()` applies, else Dekaf's default. After `RestoreV6Defaults()` a key
+  search prunes to the CRC32 partition. Dekaf's default and `Sticky` are read as murmur2 for a non-empty key, and a search for an empty key is never
+  pruned. Round-robin and random producers make no claim and are read whole. D39's sampling still verifies every claim.
+- A topic whose producer options differ from the transport's only by `Partitioner` is not pruned: Wolverine 7.0.0-rc.3 shares one producer between
+  them, so either partitioner may be the one in use.
 
 # 3.0.0-preview.2
 
