@@ -1,3 +1,12 @@
+[AdminClient]
+admin client
+
+[CallbackRunsChecked]
+a builder callback, run first and checked
+
+[CallbackSet]
+set (what it does is never shown)
+
 [ClientIdTellsApart]
 broker metrics and client-id quotas tell the studio apart
 
@@ -7,17 +16,26 @@ a client whose broker is away comes back patiently, never waiting past a call's 
 [ConnectionNeverOpens]
 a connection that never opens would otherwise wait 60 s
 
+[ConsumerClient]
+consumer
+
+[DefaultsPinned]
+Dekaf's defaults, set last so that a builder callback cannot raise what a scan holds in memory
+
 [ExplicitNeverInherited]
 explicit, never inherited
 
 [HostCodeNeverRuns]
-the host's code never runs in the studio's clients
+a cluster's builder callback runs first and the studio's settings last, behind a read-only check; no interceptor or handler of the host's runs
 
 [IdleClosedFirst]
 an idle connection is closed here before the four minutes some managed services cut it at
 
 [IsolationValue]
 read_committed, or read_uncommitted when a scan includes uncommitted records
+
+[NoCallback]
+none
 
 [NoGroup]
 the scan consumers join no group, so nothing is committed or stored and no group coordinator is asked
@@ -36,6 +54,33 @@ the engine must know a partition ran out
 
 [PrefetchSize]
 the clients' defaults prefetch 143 MiB per consumer
+
+[CallbackRefused("<label>", "<client>", Group, "<detail>", "<dekafVersion>")]
+<label>: a builder callback of its <client> sets a consumer group id, which Data Studio's read-only clients never carry, so it was not listed.
+
+[CallbackRefused("<label>", "<client>", Interceptor, "<detail>", "<dekafVersion>")]
+<label>: a builder callback of its <client> registers an interceptor, which Data Studio's read-only clients never carry, so it was not listed.
+
+[CallbackRefused("<label>", "<client>", RecordFilter, "<detail>", "<dekafVersion>")]
+<label>: a builder callback of its <client> sets a record filter, which Data Studio's read-only clients never carry, so it was not listed.
+
+[CallbackRefused("<label>", "<client>", OtherServers, "<detail>", "<dekafVersion>")]
+<label>: a builder callback of its <client> connects to other servers than the cluster's options name, which Data Studio's read-only clients never carry, so it was not listed.
+
+[CallbackRefused("<label>", "<client>", Subscription, "<detail>", "<dekafVersion>")]
+<label>: a builder callback of its <client> subscribes to topics, which Data Studio's read-only clients never carry, so it was not listed.
+
+[CallbackRefused("<label>", "<client>", Setting, "<detail>", "<dekafVersion>")]
+<label>: a builder callback of its <client> changes the setting <detail>, which Data Studio's read-only clients never carry, so it was not listed.
+
+[CallbackRefused("<label>", "<client>", Threw, "<detail>", "<dekafVersion>")]
+<label>: a builder callback of its <client> threw (<detail>), so it was not listed.
+
+[CallbackRefused("<label>", "<client>", Unreadable, "<detail>", "<dekafVersion>")]
+<label>: this Dekaf (<dekafVersion>) does not let Data Studio read the options its builders built, so the builder callback of its <client> could not be checked and it was not listed.
+
+[CallbackRefused("<label>", "<client>", WrongType, "<detail>", "<dekafVersion>")]
+<label>: a builder callback of its <client> is not one of the builders the Dekaf driver runs, so it was not listed.
 
 [ClientRefusal(1.30.0, 1.30.0, "<ownVersion>")]
 Data Studio <ownVersion> reads Kafka with Dekaf 1.30.0 up to, but not including, 2.0.0, and this application uses Dekaf 1.30.0. Use a Dekaf 1.30.0 or later of major version 1 for this Data Studio.
@@ -60,3 +105,6 @@ DataStudio.Kafka.Dekaf <shownRequired> needs <engine> <shownRequired> exactly, a
 
 [FloorMissing("<metadataKey>", "<shown>")]
 DataStudio.Kafka.Dekaf was built without its Dekaf floor (<metadataKey> is <shown>); this is a defect of the package.
+
+[MechanismNeedsCallback("<label>", "<mechanism>")]
+<label>: it authenticates with <mechanism>, which only a builder callback completes, and none of this cluster's reached the Dekaf driver, so it was not listed.

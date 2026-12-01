@@ -3,11 +3,13 @@ using System.Reflection;
 using Dekaf.Admin;
 using Dekaf.Networking;
 using Dekaf.Security;
+using Dekaf.Security.Sasl;
 
 using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Dekaf.Wire;
 
 using DekafSaslMechanism = Dekaf.Security.Sasl.SaslMechanism;
+using DekafClientDnsLookup = Dekaf.Networking.ClientDnsLookup;
 
 namespace DataStudio.Kafka.Tests.Wire;
 
@@ -182,25 +184,16 @@ public class DekafFreshMetadataTests
     // ---- the connection is the admin client's
 
     /// <summary>
-    /// What <see cref="ConnectionOptions" /> holds that Dekaf's <c>AdminClient</c> sets from its own options and the driver leaves at the default, because the driver never sets the option
-    /// it comes from (<c>AdminClient.cs</c> at v1.25.0, lines 67 to 97), each with the reason.
+    /// What <see cref="ConnectionOptions" /> holds that Dekaf's <c>AdminClient</c> does not set from its own options either, so that both paths leave it at the default (<c>AdminClient.cs</c> at v1.30.0, lines 72 to 97),
+    /// each with the reason. Every authentication setting is mapped since a builder callback can set it (360-C): a connection that lacked a credential provider would hang until its deadline.
     /// </summary>
     private static readonly Dictionary<string, string> LeftAtDefault = new(StringComparer.Ordinal)
     {
-        ["SaslCredentialProvider"] = "the driver sets no AdminClientOptions.SaslCredentialProvider (an authentication hook is plan step 3)",
-        ["SaslScramTokenAuth"] = "the driver sets no AdminClientOptions.SaslScramTokenAuth (delegation tokens)",
-        ["SaslScramMaxIterations"] = "the driver sets no AdminClientOptions.SaslScramMaxIterations; both default to Dekaf's own bound",
-        ["GssapiConfig"] = "the driver sets no AdminClientOptions.GssapiConfig (an authentication hook is plan step 3)",
-        ["OAuthBearerConfig"] = "the driver sets no AdminClientOptions.OAuthBearerConfig (an authentication hook is plan step 3)",
-        ["OAuthBearerTokenProvider"] = "the driver sets no AdminClientOptions.OAuthBearerTokenProvider (an authentication hook is plan step 3)",
-        ["OAuthBearerToken"] = "the driver sets no AdminClientOptions.OAuthBearerToken (an authentication hook is plan step 3)",
-        ["AwsMskIamConfig"] = "the driver sets no AdminClientOptions.AwsMskIamConfig (an authentication hook is plan step 3)",
         ["SaslReauthenticationConfig"] = "AdminClient sets none either: re-authentication is the pool's own default on both paths",
         ["SendBufferSize"] = "AdminClient sets none either: the socket default on both paths",
         ["ReceiveBufferSize"] = "AdminClient sets none either: the socket default on both paths",
         ["MinimumSegmentSize"] = "AdminClient sets none either: the pipe default on both paths",
         ["MinimumReadSize"] = "AdminClient sets none either: the pipe default on both paths",
-        ["ClientDnsLookup"] = "the driver sets no AdminClientOptions.ClientDnsLookup; both default to UseAllDnsIps",
     };
 
     /// <summary>The settable properties of <see cref="ConnectionOptions" /> the driver maps from <see cref="AdminClientOptions" />, with a non-default value to prove each is carried.</summary>
@@ -223,7 +216,20 @@ public class DekafFreshMetadataTests
         SaslMechanism = DekafSaslMechanism.ScramSha512,
         SaslUsername = "user",
         SaslPassword = "password",
+        SaslCredentialProvider = static _ => default,
+        SaslScramTokenAuth = true,
+        SaslScramMaxIterations = 5_000,
+        GssapiConfig = Instance<GssapiConfig>(),
+        OAuthBearerConfig = Instance<OAuthBearerConfig>(),
+        OAuthBearerTokenProvider = static _ => default,
+        OAuthBearerToken = Instance<OAuthBearerToken>(),
+        AwsMskIamConfig = Instance<AwsMskIamConfig>(),
+        ClientDnsLookup = DekafClientDnsLookup.ResolveCanonicalBootstrapServersOnly,
     };
+
+    /// <summary>A non-null instance of a configuration class whose constructor a test need not satisfy: only that it is carried is read.</summary>
+    private static T Instance<T>()
+        where T : class => (T) System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(T));
 
     [Fact]
     public void Every_property_of_the_connection_options_is_mapped_from_the_admin_clients_or_left_at_a_default_for_a_reason()
@@ -276,6 +282,45 @@ public class DekafFreshMetadataTests
         built.SaslMechanism.Should().Be(DekafSaslMechanism.ScramSha512);
         built.SaslUsername.Should().Be("user");
         built.SaslPassword.Should().Be("password");
+        built.SaslCredentialProvider.Should().BeSameAs(source.SaslCredentialProvider);
+        built.SaslScramTokenAuth.Should().BeTrue();
+        built.SaslScramMaxIterations.Should().Be(5_000);
+        built.GssapiConfig.Should().BeSameAs(source.GssapiConfig);
+        built.OAuthBearerConfig.Should().BeSameAs(source.OAuthBearerConfig);
+        built.OAuthBearerTokenProvider.Should().BeSameAs(source.OAuthBearerTokenProvider);
+        built.OAuthBearerToken.Should().BeSameAs(source.OAuthBearerToken);
+        built.AwsMskIamConfig.Should().BeSameAs(source.AwsMskIamConfig);
+        built.ClientDnsLookup.Should().Be(DekafClientDnsLookup.ResolveCanonicalBootstrapServersOnly);
+    }
+
+    [Fact]
+    public async Task The_mapping_is_what_the_admin_clients_own_constructor_maps()
+    {
+        // 310-D3's test, extended by 360-C: the connection options Dekaf's own AdminClient builds its pool with (read from the private `_connectionPool`, test code only) are compared with the driver's mapping property by
+        // property, for every setting an admin client maps. A ConnectionOptions property a later Dekaf adds to AdminClient's mapping and this one lacks fails here, naming it.
+        AdminClientOptions source = NonDefault();
+
+        await using AdminClient client = new(source, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+        object pool = typeof(AdminClient).GetField("_connectionPool", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(client)
+            ?? throw new InvalidOperationException("Dekaf's AdminClient has no _connectionPool: the floor moved, so read its source again.");
+        ConnectionOptions own = (ConnectionOptions) (pool.GetType().GetProperty("EffectiveConnectionOptions", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(pool)
+            ?? throw new InvalidOperationException("Dekaf's ConnectionPool has no EffectiveConnectionOptions: the floor moved, so read its source again."));
+        ConnectionOptions ours = DekafFreshMetadata.ConnectionOptionsOf(source);
+        ConnectionOptions plain = new();
+        List<string> missing = [];
+
+        foreach (PropertyInfo property in typeof(ConnectionOptions).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(static x => x.SetMethod is { IsPublic: true }))
+        {
+            bool adminMaps = !Equals(property.GetValue(own), property.GetValue(plain));
+            bool weMap = !Equals(property.GetValue(ours), property.GetValue(plain));
+
+            if (adminMaps && !weMap)
+            {
+                missing.Add(property.Name);
+            }
+        }
+
+        missing.Should().BeEmpty("every ConnectionOptions setting AdminClient's own constructor maps is mapped by DekafFreshMetadata.ConnectionOptionsOf: a fresh connection that lacks one reaches the cluster without what the admin client has");
     }
 
     [Fact]

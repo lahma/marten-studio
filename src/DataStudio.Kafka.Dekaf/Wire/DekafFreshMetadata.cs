@@ -55,16 +55,17 @@ internal sealed class DekafFreshMetadata : IDisposable
     private int disposed;
 
     /// <summary>Builds the pool and the manager; nothing connects until the first read.</summary>
-    /// <param name="settings">The admin settings the cluster's admin client is built from.</param>
+    /// <param name="build">What the cluster's admin client is built from: today's options, or a callback's (the callback's credentials and TLS reach this connection as they reach the client's).</param>
+    /// <param name="requestTimeout">The engine's request timeout.</param>
     /// <param name="loggerFactory">The engine's logger adapter.</param>
-    public DekafFreshMetadata(DekafAdminSettings settings, ILoggerFactory loggerFactory)
+    public DekafFreshMetadata(DekafAdminBuild build, TimeSpan requestTimeout, ILoggerFactory loggerFactory)
     {
-        ArgumentNullException.ThrowIfNull(settings);
-        AdminClientOptions options = settings.ToOptions();
+        ArgumentNullException.ThrowIfNull(build);
+        AdminClientOptions options = build.Options;
 
         pool = new ConnectionPool(options.ClientId, ConnectionOptionsOf(options), loggerFactory);
-        manager = new MetadataManager(pool, options.BootstrapServers, settings.ToFreshMetadataOptions(), loggerFactory.CreateLogger<MetadataManager>());
-        requestTimeout = TimeSpan.FromMilliseconds(settings.RequestTimeoutMs);
+        manager = new MetadataManager(pool, options.BootstrapServers, build.FreshMetadata, loggerFactory.CreateLogger<MetadataManager>());
+        this.requestTimeout = requestTimeout;
         request = SendAsync;
     }
 
@@ -78,8 +79,9 @@ internal sealed class DekafFreshMetadata : IDisposable
     }
 
     /// <summary>
-    /// The connection options the fresh connection is built with, from the admin client's own options: every setting Dekaf's <c>AdminClient</c> maps to its connection that the driver sets
-    /// (<c>DekafFreshMetadataTests</c> reads <c>ConnectionOptions</c> and fails on a property that is in neither this mapping nor its list of defaults).
+    /// The connection options the fresh connection is built with, from the admin client's own options: every setting Dekaf's <c>AdminClient</c> maps to its connection, authentication included
+    /// (a callback sets a credential provider, an OAuth bearer provider, an MSK IAM configuration or a GSSAPI one, and a fresh connection that lacked it would hang until its deadline).
+    /// <c>DekafFreshMetadataTests</c> compares this with what <c>AdminClient</c>'s own constructor maps and fails on a <c>ConnectionOptions</c> property that is in neither.
     /// </summary>
     /// <param name="options">The admin client's options.</param>
     internal static ConnectionOptions ConnectionOptionsOf(AdminClientOptions options) => new()
@@ -100,6 +102,15 @@ internal sealed class DekafFreshMetadata : IDisposable
         SaslMechanism = options.SaslMechanism,
         SaslUsername = options.SaslUsername,
         SaslPassword = options.SaslPassword,
+        SaslCredentialProvider = options.SaslCredentialProvider,
+        SaslScramTokenAuth = options.SaslScramTokenAuth,
+        SaslScramMaxIterations = options.SaslScramMaxIterations,
+        GssapiConfig = options.GssapiConfig,
+        OAuthBearerConfig = options.OAuthBearerConfig,
+        OAuthBearerTokenProvider = options.OAuthBearerTokenProvider,
+        OAuthBearerToken = options.OAuthBearerToken,
+        AwsMskIamConfig = options.AwsMskIamConfig,
+        ClientDnsLookup = options.ClientDnsLookup,
     };
 
     /// <summary>Returns what an all-topics Metadata request, sent after this call began, answered.</summary>

@@ -49,6 +49,9 @@ internal static class DekafErrors
         {
             // A caller's own cancellation never gets here (the wire rethrows it); this is a deadline, or Dekaf's own cancellation of a call.
             OperationCanceledException => new WireError.Unavailable(DeadlineCode, Retriable: true),
+
+            // A cluster's builder callback the read-only check refused (360-C): the admin read is unavailable, with the refusal's kind as its code, and trying again changes nothing.
+            DekafCallbackRefusedException refused => new WireError.Unavailable(refused.Refusal.Code, Retriable: false),
             BrokerVersionException => new WireError.Unsupported(call == WireCall.DescribeTopics ? NeedsKafka38 : call.ToString()),
             _ when exception.GetType().FullName == MetadataRefreshFailedTypeName => new WireError.Unavailable(MetadataRefreshFailedCode, Retriable: true),
             KafkaTimeoutException or BootstrapResolutionException => new WireError.Unavailable(exception.GetType().Name, Retriable: true),
