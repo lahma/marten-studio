@@ -29,11 +29,16 @@ public class WolverinePartitionerTests
     }
 
     [Fact]
-    public void Nothing_chosen_is_Dekafs_default_which_is_murmur2()
+    public void Nothing_chosen_is_Dekafs_default_which_is_murmur2_with_an_empty_key_that_decides_nothing()
     {
         (WolverineOptions options, _, _) = Sender();
 
-        ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Murmur2);
+        KafkaPartitioner claim = ClaimOf(options)!;
+        claim.Should().BeSameAs(WolverineTopicReader.StickyMurmur2);
+        claim.Name.Should().Be("murmur2");
+        claim.IsDeterministic([]).Should().BeFalse("Dekaf's default puts an empty key on a sticky partition (D38)");
+        claim.IsDeterministic([1]).Should().BeTrue();
+        claim.Partition([1, 2, 3], 6).Should().Be(KafkaPartitioner.Murmur2.Partition([1, 2, 3], 6));
     }
 
     [Fact]
@@ -65,7 +70,8 @@ public class WolverinePartitionerTests
         (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
         options.RestoreV6Defaults();
         transport.ProducerConfig.Partitioner = PartitionerType.ConsistentRandom;
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
+        // A Linger of its own gives the topic a producer of its own in Wolverine's pool (the pool does not key by the partitioner), so each keeps its choice.
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2, Linger = TimeSpan.FromMilliseconds(7) });
         WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
 
         ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Murmur2);
@@ -73,14 +79,67 @@ public class WolverinePartitionerTests
     }
 
     [Fact]
+    public void Options_that_differ_by_the_partitioner_alone_share_Wolverines_producer_so_no_topic_of_the_group_is_claimed()
+    {
+        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
+        options.RestoreV6Defaults();
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
+        WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
+        WolverineRig.Listen(transport, "in.v1");
+
+        // KafkaProducerPool.Key has no Partitioner: out.v1 (murmur2) and the transport (consistent_random, from RestoreV6Defaults) are one producer, and the first one asked for decides.
+        ClaimOf(options).Should().BeNull();
+        ClaimOf(options, "plain.v1").Should().BeNull();
+        ClaimOf(options, "in.v1").Should().BeNull("a topic that is only listened to produces, on another node, with the same options");
+    }
+
+    [Fact]
+    public void Options_that_differ_in_anything_the_pool_keys_on_keep_their_claims()
+    {
+        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
+        options.RestoreV6Defaults();
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2, BatchSize = 4096 });
+        WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
+
+        ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Murmur2);
+        ClaimOf(options, "plain.v1").Should().BeSameAs(KafkaPartitioner.Crc32);
+    }
+
+    [Fact]
+    public void A_group_whose_members_choose_the_same_hash_keeps_that_claim_with_the_empty_key_caution_of_any_member()
+    {
+        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
+        transport.ProducerConfig.Partitioner = PartitionerType.Murmur2Random;
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
+
+        ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Murmur2);
+
+        // Dekaf's default is in the group, and it parks an empty key: the whole group is claimed as it is.
+        transport.ProducerConfig.Partitioner = null;
+
+        ClaimOf(options).Should().BeSameAs(WolverineTopicReader.StickyMurmur2);
+    }
+
+    [Fact]
+    public void A_group_with_a_member_that_makes_no_claim_or_another_hash_is_not_claimed()
+    {
+        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.RoundRobin });
+        WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
+
+        ClaimOf(options).Should().BeNull();
+        ClaimOf(options, "plain.v1").Should().BeNull("it shares the producer, and the producer may be the round-robin one");
+    }
+
+    [Fact]
     public void A_topics_own_options_do_not_inherit_the_transports_partitioner_as_Wolverine_builds_the_producer()
     {
         (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
         transport.ProducerConfig.Partitioner = PartitionerType.Fnv1A;
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { BootstrapServers = "broker:9092" });
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { BootstrapServers = "broker:9092", Linger = TimeSpan.FromMilliseconds(7) });
 
         // KafkaTopic.GetEffectiveProducerConfig inherits the connection settings only, so this producer partitions with Dekaf's default.
-        ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Murmur2);
+        ClaimOf(options).Should().BeSameAs(WolverineTopicReader.StickyMurmur2);
 
         options.RestoreV6Defaults();
 
@@ -88,17 +147,16 @@ public class WolverinePartitionerTests
     }
 
     [Theory]
-    [InlineData(PartitionerType.Sticky)]
     [InlineData(PartitionerType.RoundRobin)]
     [InlineData(PartitionerType.Random)]
     public void A_partitioner_that_does_not_place_by_key_makes_no_claim(PartitionerType type)
     {
         (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
         WolverineRig.Send<OrderPlaced>(transport, "other.v1");
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = type });
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = type, Linger = TimeSpan.FromMilliseconds(7) });
 
         ClaimOf(options).Should().BeNull();
-        ClaimOf(options, "other.v1").Should().BeSameAs(KafkaPartitioner.Murmur2, "the claim is per topic");
+        ClaimOf(options, "other.v1").Should().BeSameAs(WolverineTopicReader.StickyMurmur2, "the claim is per producer, and this topic has the transport's");
     }
 
     [Fact]
@@ -117,7 +175,7 @@ public class WolverinePartitionerTests
         WolverineOptions options = WolverineRig.Options();
         KafkaTransport named = WolverineRig.Named(options, "besteffort", "broker:9092");
         KafkaTopic topic = WolverineRig.Send<OrderPlaced>(named, "out.v1");
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Fnv1A });
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Fnv1A, Linger = TimeSpan.FromMilliseconds(7) });
         options.AddNamedKafkaBroker(new BrokerName("besteffort"), "broker:9092")
             .AddTenant("acme", "tenant:9092")
             .AddTenant("globex", x => x.ConfigureClient(static c => c.BootstrapServers = "globex:9092").ConfigureProducers(static p => p.Partitioner = PartitionerType.RoundRobin))
@@ -125,7 +183,7 @@ public class WolverinePartitionerTests
         WolverineRig.ConnectTenants(options, named);
 
         ClaimOf(options, cluster: "wolverine-besteffort").Should().BeSameAs(KafkaPartitioner.Fnv1a, "the parent's topic has its own options");
-        ClaimOf(options, cluster: "wolverine-besteffort", tenant: "acme").Should().BeSameAs(KafkaPartitioner.Murmur2, "the tenant's producer is built from the tenant transport's options alone");
+        ClaimOf(options, cluster: "wolverine-besteffort", tenant: "acme").Should().BeSameAs(WolverineTopicReader.StickyMurmur2, "the tenant's producer is built from the tenant transport's options alone");
         ClaimOf(options, cluster: "wolverine-besteffort", tenant: "globex").Should().BeNull();
         ClaimOf(options, cluster: "wolverine-besteffort", tenant: "initech").Should().BeSameAs(KafkaPartitioner.Crc32);
 
@@ -141,14 +199,14 @@ public class WolverinePartitionerTests
     {
         Dictionary<PartitionerType, KafkaPartitioner?> expected = new()
         {
-            [PartitionerType.Default] = KafkaPartitioner.Murmur2,
+            [PartitionerType.Default] = WolverineTopicReader.StickyMurmur2,
+            [PartitionerType.Sticky] = WolverineTopicReader.StickyMurmur2,
             [PartitionerType.Murmur2] = KafkaPartitioner.Murmur2,
             [PartitionerType.Murmur2Random] = KafkaPartitioner.Murmur2,
             [PartitionerType.Consistent] = KafkaPartitioner.Crc32,
             [PartitionerType.ConsistentRandom] = KafkaPartitioner.Crc32,
             [PartitionerType.Fnv1A] = KafkaPartitioner.Fnv1a,
             [PartitionerType.Fnv1ARandom] = KafkaPartitioner.Fnv1a,
-            [PartitionerType.Sticky] = null,
             [PartitionerType.RoundRobin] = null,
             [PartitionerType.Random] = null,
         };
@@ -174,7 +232,7 @@ public class WolverinePartitionerParityTests
 
     public static TheoryData<PartitionerType> Claimed() =>
     [
-        PartitionerType.Default, PartitionerType.Murmur2, PartitionerType.Murmur2Random,
+        PartitionerType.Default, PartitionerType.Sticky, PartitionerType.Murmur2, PartitionerType.Murmur2Random,
         PartitionerType.Consistent, PartitionerType.ConsistentRandom,
         PartitionerType.Fnv1A, PartitionerType.Fnv1ARandom,
     ];
@@ -183,6 +241,7 @@ public class WolverinePartitionerParityTests
         type switch
         {
             PartitionerType.Default => new DefaultPartitioner(),
+            PartitionerType.Sticky => new StickyPartitioner(),
             PartitionerType.Murmur2 => new Murmur2Partitioner(),
             PartitionerType.Murmur2Random => new Murmur2RandomPartitioner(),
             PartitionerType.Consistent => new ConsistentPartitioner(),
@@ -248,17 +307,15 @@ public class WolverinePartitionerParityTests
         KafkaPartitioner claimed = WolverineTopicReader.Claim(type)!;
         IPartitioner dekaf = DekafOf(type);
 
-        if (!claimed.IsDeterministic([]))
+        // Dekaf's Default and Sticky park an empty key on a sticky partition, and ConsistentRandom randomises it: the claim says an empty key decides no partition, so a search for
+        // the empty key is never pruned and cannot miss records (D38). The engine's Crc32 says the same for Consistent, which does place it (CRC32 of nothing), a caution that only costs pruning.
+        if (type is PartitionerType.Default or PartitionerType.Sticky or PartitionerType.ConsistentRandom or PartitionerType.Consistent)
         {
+            claimed.IsDeterministic([]).Should().BeFalse(type + " places an empty key by nothing the key says");
             return;
         }
 
-        // Default parks an empty key on a sticky partition, so it is the one claim that does not hold for an empty key (the engine hashes it as the Java client does);
-        // D39's sampling checks the claim on the window's records before a search prunes, and one record elsewhere turns pruning off.
-        if (type == PartitionerType.Default)
-        {
-            return;
-        }
+        claimed.IsDeterministic([]).Should().BeTrue(type + " hashes an empty key, and the engine's claim does the same");
 
         foreach (int count in PartitionCounts)
         {

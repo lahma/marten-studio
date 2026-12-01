@@ -415,9 +415,14 @@ adds no redaction rule:** declare rules for every topic that carries personal da
 **Key searches and the partitioner.** A search for one key reads only the partitions the topic's producer maps the key to, so the module needs to know how your Wolverine producer
 partitions. It reads that from the producer's options, `KafkaProducerOptions.Partitioner` on the topic (or, with no options of its own, on the transport), and where that is unset from
 what Wolverine 7 itself will choose when it starts: Dekaf's default (Kafka's murmur2, the Java client's hash) normally, and librdkafka's `ConsistentRandom` (CRC32 of the key) after
-`opts.RestoreV6Defaults()`, which is what puts every key back on the partition Wolverine 6 used. So after `RestoreV6Defaults()` a key search reads the one CRC32 partition, and with
-`Partitioner = PartitionerType.Murmur2` set on a topic it reads the murmur2 one. `Fnv1A` is read as FNV-1a. `Sticky`, `RoundRobin` and `Random` place a record by nothing about its key, so those
-topics are never pruned and a key search reads every partition. The module never runs your builder callbacks, so a partitioner chosen there is not seen; the module checks its claim against
+`opts.RestoreV6Defaults()`, which is what puts every key back on the partition Wolverine 6 used. So after `RestoreV6Defaults()` a key search reads the one CRC32 partition. `Fnv1A` is read as FNV-1a. `Sticky` is Dekaf's default and is read as murmur2 for a key that is not empty (a record with
+no key or an empty key goes to a sticky partition, so a search for an empty key is always read whole). `RoundRobin` and `Random` place a record by nothing about its key, so those
+topics are never pruned and a key search reads every partition.
+
+**One producer, one partitioner.** Wolverine 7.0.0-rc.3 shares one producer between every topic whose producer options match in everything but the partitioner (it keys its producer pool by the servers,
+client id, TLS, SASL, idempotence, acks, linger and batch size, and not by the partitioner), and the first topic to send decides the partitioner for all of them. A topic that sets only
+`ConfigureProducer(p => p.Partitioner = …)` therefore shares the transport's producer, and you cannot say from your configuration which partitioner it really gets. So the module claims nothing for
+those topics, and a key search reads them whole; a topic whose options differ in anything else the pool keys on (a `Linger`, say) has a producer of its own and keeps its claim. This ends when Wolverine's pool keys by the partitioner. The module never runs your builder callbacks, so a partitioner chosen there is not seen; the module checks its claim against
 the records of the window before it trusts it, and a mismatch turns pruning off for that topic and says so. A host that wants pruning for such a topic declares it itself, with `o.Topic("…", t => t.Partitioner(…))`.
 
 **What Wolverine 7's options carry, and what they do not.** The cluster's connection is read from the options Wolverine keeps in plain properties - the bootstrap
