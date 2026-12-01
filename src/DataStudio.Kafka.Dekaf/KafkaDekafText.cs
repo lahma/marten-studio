@@ -42,8 +42,26 @@ internal static class KafkaDekafText
     /// <summary>Why the engine sets the reconnect backoffs.</summary>
     public const string ComesBackPatiently = "a client whose broker is away comes back patiently, never waiting past a call's deadline";
 
-    /// <summary>Why the host's interceptors, builder delegates and handlers do not run.</summary>
-    public const string HostCodeNeverRuns = "the host's code never runs in the studio's clients";
+    /// <summary>What a cluster's scan consumer is called in a sentence about its builder callback.</summary>
+    public const string ConsumerClient = "consumer";
+
+    /// <summary>What a cluster's admin client is called in a sentence about its builder callback.</summary>
+    public const string AdminClient = "admin client";
+
+    /// <summary>The Settings page's value of a cluster that has no builder callback.</summary>
+    public const string NoCallback = "none";
+
+    /// <summary>The Settings page's value of a side that has a builder callback.</summary>
+    public const string CallbackSet = "set (what it does is never shown)";
+
+    /// <summary>The Settings page's value of a cluster whose builder callback the driver runs.</summary>
+    public const string CallbackRunsChecked = "a builder callback, run first and checked";
+
+    /// <summary>Why the engine pins four of the scan consumer's tuning settings.</summary>
+    public const string DefaultsPinned = "Dekaf's defaults, set last so that a builder callback cannot raise what a scan holds in memory";
+
+    /// <summary>Why a cluster's builder callback runs on the studio's clients and its interceptors and handlers do not.</summary>
+    public const string HostCodeNeverRuns = "a cluster's builder callback runs first and the studio's settings last, behind a read-only check; no interceptor or handler of the host's runs";
 
     /// <summary>Why the engine sets <c>enable.metrics.push</c>.</summary>
     public const string NoMetricsPush = "the studio's clients never appear in the cluster's client metrics (KIP-714 client telemetry is off in every client, admin and scan)";
@@ -52,6 +70,39 @@ internal static class KafkaDekafText
     /// <param name="label">The cluster as a message labels it.</param>
     public static string ConnectionForAnotherDriver(string label) =>
         label + ": the connection was made for another Kafka driver, and the Dekaf driver cannot use it.";
+
+    /// <summary>
+    /// The startup problem of a cluster whose builder callback was refused: what the callback did, in kinds only. It never names a value or an exception's message, because a message can hold a secret.
+    /// </summary>
+    /// <param name="label">The cluster as a message labels it.</param>
+    /// <param name="client">The client the callback is for: <c>consumer</c> or <c>admin client</c>.</param>
+    /// <param name="kind">What was refused.</param>
+    /// <param name="detail">The setting's name or the exception's type name, for the two kinds that carry one.</param>
+    /// <param name="dekafVersion">The loaded Dekaf's version.</param>
+    public static string CallbackRefused(string label, string client, Wire.DekafRefusalKind kind, string? detail, string dekafVersion) => kind switch
+    {
+        Wire.DekafRefusalKind.Threw => $"{label}: a builder callback of its {client} threw ({detail}), so it was not listed.",
+        Wire.DekafRefusalKind.Unreadable =>
+            $"{label}: this Dekaf ({dekafVersion}) does not let Data Studio read the options its builders built, so the builder callback of its {client} could not be checked and it was not listed.",
+        Wire.DekafRefusalKind.WrongType => $"{label}: a builder callback of its {client} is not one of the builders the Dekaf driver runs, so it was not listed.",
+        _ => $"{label}: a builder callback of its {client} {Does(kind, detail)}, which Data Studio's read-only clients never carry, so it was not listed.",
+    };
+
+    private static string Does(Wire.DekafRefusalKind kind, string? detail) => kind switch
+    {
+        Wire.DekafRefusalKind.Group => "sets a consumer group id",
+        Wire.DekafRefusalKind.Interceptor => "registers an interceptor",
+        Wire.DekafRefusalKind.RecordFilter => "sets a record filter",
+        Wire.DekafRefusalKind.OtherServers => "connects to other servers than the cluster's options name",
+        Wire.DekafRefusalKind.Subscription => "subscribes to topics",
+        _ => $"changes the setting {detail}",
+    };
+
+    /// <summary>The startup problem of a cluster that authenticates with a mechanism only a builder callback completes (GSSAPI, OAuth bearer, AWS MSK IAM), when no callback was carried for the Dekaf driver to run.</summary>
+    /// <param name="label">The cluster as a message labels it.</param>
+    /// <param name="mechanism">The mechanism's name.</param>
+    public static string MechanismNeedsCallback(string label, string mechanism) =>
+        $"{label}: it authenticates with {mechanism}, which only a builder callback completes, and none of this cluster's reached the Dekaf driver, so it was not listed.";
 
     /// <summary>The refusal of a Dekaf outside the range the driver reads: the version found and the range accepted.</summary>
     /// <param name="loaded">The loaded Dekaf version.</param>

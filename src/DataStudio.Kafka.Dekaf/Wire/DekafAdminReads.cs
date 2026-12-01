@@ -18,7 +18,7 @@ namespace DataStudio.Kafka.Dekaf.Wire;
 /// </summary>
 internal sealed class DekafAdminReads : IDisposable
 {
-    private readonly DekafAdminSettings settings;
+    private readonly DekafAdminBuild build;
     private readonly ILoggerFactory loggerFactory;
     private readonly TimeProvider time;
     private readonly Func<AdminClient, Task> disposeClient;
@@ -46,13 +46,15 @@ internal sealed class DekafAdminReads : IDisposable
     internal DekafAdminReads(DekafAdminSettings settings, ILoggerFactory loggerFactory, TimeProvider? time, Func<AdminClient, Task> disposeClient)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        this.settings = settings;
+
+        // A cluster with a callback runs it here, once, and every replacement client and the fresh-metadata pool are made from what it produced; a cluster without one is built as it always was.
+        build = settings.Build(loggerFactory);
         this.loggerFactory = loggerFactory;
         this.time = time ?? TimeProvider.System;
         this.disposeClient = disposeClient;
         timeoutMs = settings.RequestTimeoutMs;
-        client = new AdminClient(settings.ToOptions(), loggerFactory, settings.ToMetadataOptions());
-        fresh = new DekafFreshMetadata(settings, loggerFactory);
+        client = new AdminClient(build.Options, loggerFactory, build.Metadata);
+        fresh = new DekafFreshMetadata(build, TimeSpan.FromMilliseconds(settings.RequestTimeoutMs), loggerFactory);
     }
 
     /// <summary>
@@ -119,7 +121,7 @@ internal sealed class DekafAdminReads : IDisposable
                 return false;
             }
 
-            Volatile.Write(ref client, new AdminClient(settings.ToOptions(), loggerFactory, settings.ToMetadataOptions()));
+            Volatile.Write(ref client, new AdminClient(build.Options, loggerFactory, build.Metadata));
             retired.Add((current, time.GetUtcNow()));
         }
 

@@ -65,7 +65,7 @@ public class DekafOverridesTests
         // The consumer half of the proof, as the admin half below: no broker can show it (testing.md), so the built client is read. ConsumerBuilder.Build() constructs the consumer, and its constructor builds the
         // ClientTelemetryManager from options.EnableMetricsPush; nothing connects until InitializeAsync (which BuildAsync adds and this test never calls). IsDisabled is what the loop reads before it requests a
         // subscription. The control is a consumer built from Dekaf's defaults, so the reading can tell the two apart.
-        global::Dekaf.Consumer.IKafkaConsumer<byte[], byte[]> studio = Consumer().CreateBuilder(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance).Build();
+        global::Dekaf.Consumer.IKafkaConsumer<string, byte[]> studio = Consumer().CreateBuilder(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance).Build();
         global::Dekaf.Consumer.IKafkaConsumer<byte[], byte[]> control = global::Dekaf.Kafka.CreateConsumer<byte[], byte[]>().WithBootstrapServers("127.0.0.1:1").Build();
 
         try
@@ -270,7 +270,7 @@ public class DekafOverridesTests
     public void The_consumer_builder_made_from_the_settings_carries_the_connection_settings()
     {
         // The builder's own state, read back by reflection at the floor Dekaf (v1.30.0: _connectionsMaxIdleMs, _reconnectBackoffMs, _reconnectBackoffMaxMs): the three calls are made with the settings' values.
-        global::Dekaf.ConsumerBuilder<byte[], byte[]> builder = Consumer(timeout: TimeSpan.FromSeconds(10)).CreateBuilder(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+        global::Dekaf.ConsumerBuilder<string, byte[]> builder = Consumer(timeout: TimeSpan.FromSeconds(10)).CreateBuilder(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
 
         static int Field(object target, string name) =>
             (int) (target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(target)
@@ -294,19 +294,24 @@ public class DekafOverridesTests
         calls.Where(static x => x.DeclaringType!.Name.StartsWith("ConsumerBuilder", StringComparison.Ordinal) && !x.IsConstructor).Select(static x => x.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
             .Should().Equal(
                 "UseTls",
+                "WithAdaptiveConnections",
                 "WithAllowAutoCreateTopics",
                 "WithAutoOffsetReset",
                 "WithBootstrapResolveTimeout",
                 "WithBootstrapServers",
+                "WithCheckCrcs",
                 "WithClientId",
                 "WithConnectionsMaxIdle",
+                "WithConnectionsPerBroker",
                 "WithDefaultApiTimeout",
+                "WithFetchBufferMemory",
                 "WithFetchMaxBytes",
                 "WithIsolationLevel",
                 "WithLoggerFactory",
                 "WithMaxPartitionFetchBytes",
                 "WithMetricsPush",
                 "WithPartitionEof",
+                "WithPrefetchPipelineDepth",
                 "WithQueuedMaxMessagesKbytes",
                 "WithReconnectBackoff",
                 "WithReconnectBackoffMax",

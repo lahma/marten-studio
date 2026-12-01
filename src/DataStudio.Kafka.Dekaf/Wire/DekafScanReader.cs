@@ -43,14 +43,14 @@ internal sealed class DekafScanReader : IWireScanReader
     private readonly DekafConsumerSettings settings;
     private readonly string cluster;
     private readonly DekafClientLoggers loggers;
-    private readonly Func<IKafkaConsumer<byte[], byte[]>> build;
+    private readonly Func<IKafkaConsumer<string, byte[]>> build;
     private readonly DekafOutcomeQueue queue = new();
     private readonly DekafEndHolds ends = new();
     private readonly Dictionary<WirePartition, long> next = [];
     private readonly HashSet<WirePartition> assigned = [];
     private readonly HashSet<WirePartition> unassignedPaused = [];
     private readonly HashSet<WirePartition> dropped = [];
-    private IKafkaConsumer<byte[], byte[]> consumer;
+    private IKafkaConsumer<string, byte[]> consumer;
     private CancellationTokenSource cancellation = new();
     private IAsyncEnumerator<ConsumeRawBatch>? enumerator;
     private Task<bool>? pending;
@@ -64,7 +64,7 @@ internal sealed class DekafScanReader : IWireScanReader
     /// <param name="cluster">The cluster's key.</param>
     /// <param name="loggers">The engine's logger adapter.</param>
     public DekafScanReader(DekafConsumerSettings settings, string cluster, DekafClientLoggers loggers)
-        : this(settings, cluster, loggers, () => settings.CreateBuilder(loggers.For(cluster, "scan")).BuildAsync().AsTask().GetAwaiter().GetResult())
+        : this(settings, cluster, loggers, () => BuildChecked(settings, loggers.For(cluster, "scan")))
     {
     }
 
@@ -73,7 +73,7 @@ internal sealed class DekafScanReader : IWireScanReader
     /// <param name="cluster">The cluster's key.</param>
     /// <param name="loggers">The engine's logger adapter.</param>
     /// <param name="build">Builds one consumer.</param>
-    internal DekafScanReader(DekafConsumerSettings settings, string cluster, DekafClientLoggers loggers, Func<IKafkaConsumer<byte[], byte[]>> build)
+    internal DekafScanReader(DekafConsumerSettings settings, string cluster, DekafClientLoggers loggers, Func<IKafkaConsumer<string, byte[]>> build)
     {
         this.settings = settings;
         this.cluster = cluster;
@@ -286,15 +286,58 @@ internal sealed class DekafScanReader : IWireScanReader
         }
     }
 
-    private IKafkaConsumer<byte[], byte[]> Build()
+    private IKafkaConsumer<string, byte[]> Build()
     {
         try
         {
             return build();
         }
+        catch (DekafCallbackRefusedException exception)
+        {
+            // A refused callback ends the scan with the engine's failure reason: it is never retried, and nothing was connected.
+            throw new WireException(new WireError.Failed(exception.Refusal.Code, IsFatal: true));
+        }
         catch (Exception exception)
         {
             throw new WireException(DekafErrors.Map(exception, WireCall.Fetch));
+        }
+    }
+
+    /// <summary>
+    /// Builds the scan consumer and connects it. A cluster that carries a builder callback has the read-only check run between <c>Build()</c>, which connects to nothing, and <c>InitializeAsync</c>, which connects:
+    /// a refused consumer is disposed before it ever reaches the cluster. A cluster without a callback is built and initialized as it always was (no private read).
+    /// </summary>
+    /// <param name="settings">The consumer's settings.</param>
+    /// <param name="loggerFactory">The engine's logger adapter for this scan.</param>
+    /// <exception cref="DekafCallbackRefusedException">The callback was refused.</exception>
+    internal static IKafkaConsumer<string, byte[]> BuildChecked(DekafConsumerSettings settings, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory)
+    {
+        IKafkaConsumer<string, byte[]> consumer;
+
+        try
+        {
+            consumer = settings.CreateBuilder(loggerFactory).Build();
+        }
+        catch (Exception exception) when (settings.Endpoint.Callback is not null && exception is not DekafCallbackRefusedException)
+        {
+            // The callback threw, or Dekaf refused what it set: the kind is all that is said.
+            throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.Threw, exception.GetType().Name));
+        }
+
+        try
+        {
+            if (settings.Endpoint.Callback is not null && DekafCallbackCheck.CheckBuilt(consumer, settings, loggerFactory) is { } refusal)
+            {
+                throw new DekafCallbackRefusedException(refusal);
+            }
+
+            consumer.InitializeAsync().AsTask().GetAwaiter().GetResult();
+            return consumer;
+        }
+        catch
+        {
+            consumer.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            throw;
         }
     }
 

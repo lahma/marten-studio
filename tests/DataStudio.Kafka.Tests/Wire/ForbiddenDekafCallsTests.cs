@@ -7,7 +7,7 @@ using Dekaf.Consumer;
 
 using DataStudio.Kafka.Dekaf;
 
-using DekafConsumerBuilder = Dekaf.ConsumerBuilder<byte[], byte[]>;
+using DekafConsumerBuilder = Dekaf.ConsumerBuilder<string, byte[]>;
 using DekafKafka = Dekaf.Kafka;
 using DekafTopicPartition = Dekaf.TopicPartition;
 using DekafTopicPartitionOffset = Dekaf.TopicPartitionOffset;
@@ -58,35 +58,89 @@ public class ForbiddenDekafCallsTests
         "AdminClient.ListConsumerGroupOffsetsAsync",
         "AdminClient.ListOffsetsAsync",
         "AdminClient.get_Metadata",
-        "AdminClientOptions.set_EnableMetricsPush",
+        "AdminClientBuilder.Build",
+        "AdminClientBuilder.UseTls",
+        "AdminClientBuilder.WithBootstrapServers",
+        "AdminClientBuilder.WithClientId",
+        "AdminClientBuilder.WithConnectionsMaxIdle",
+        "AdminClientBuilder.WithLoggerFactory",
+        "AdminClientBuilder.WithMetricsPush",
+        "AdminClientBuilder.WithReconnectBackoff",
+        "AdminClientBuilder.WithReconnectBackoffMax",
+        "AdminClientBuilder.WithSaslPlain",
+        "AdminClientBuilder.WithSaslScramSha256",
+        "AdminClientBuilder.WithSaslScramSha512",
         "AdminClientOptions..ctor()",
+        "AdminClientOptions.get_ApplicationMetrics",
+        "AdminClientOptions.get_AwsMskIamConfig",
+        "AdminClientOptions.get_BootstrapControllers",
+        "AdminClientOptions.get_BootstrapResolveTimeoutMs",
         "AdminClientOptions.get_BootstrapServers",
+        "AdminClientOptions.get_ClientDnsLookup",
         "AdminClientOptions.get_ClientId",
         "AdminClientOptions.get_ConnectionTimeout",
         "AdminClientOptions.get_ConnectionTimeoutMax",
         "AdminClientOptions.get_ConnectionsMaxIdleMs",
+        "AdminClientOptions.get_EnableMetricsPush",
         "AdminClientOptions.get_EnableTcpKeepAlive",
+        "AdminClientOptions.get_GssapiConfig",
+        "AdminClientOptions.get_MetadataClusterCheckEnabled",
+        "AdminClientOptions.get_MetadataRecoveryRebootstrapTriggerMs",
+        "AdminClientOptions.get_MetadataRecoveryStrategy",
+        "AdminClientOptions.get_OAuthBearerConfig",
+        "AdminClientOptions.get_OAuthBearerToken",
+        "AdminClientOptions.get_OAuthBearerTokenProvider",
         "AdminClientOptions.get_ReconnectBackoffMaxMs",
         "AdminClientOptions.get_ReconnectBackoffMs",
         "AdminClientOptions.get_RemoteCertificateValidationCallback",
         "AdminClientOptions.get_RequestTimeoutMs",
+        "AdminClientOptions.get_RetryBackoffMaxMs",
+        "AdminClientOptions.get_RetryBackoffMs",
+        "AdminClientOptions.get_SaslCredentialProvider",
         "AdminClientOptions.get_SaslMechanism",
         "AdminClientOptions.get_SaslPassword",
+        "AdminClientOptions.get_SaslScramMaxIterations",
+        "AdminClientOptions.get_SaslScramTokenAuth",
         "AdminClientOptions.get_SaslUsername",
         "AdminClientOptions.get_TcpKeepAliveInterval",
         "AdminClientOptions.get_TcpKeepAliveRetryCount",
         "AdminClientOptions.get_TcpKeepAliveTime",
         "AdminClientOptions.get_TlsConfig",
         "AdminClientOptions.get_UseTls",
+        "AdminClientOptions.set_ApplicationMetrics",
+        "AdminClientOptions.set_AwsMskIamConfig",
+        "AdminClientOptions.set_BootstrapControllers",
+        "AdminClientOptions.set_BootstrapResolveTimeoutMs",
         "AdminClientOptions.set_BootstrapServers",
+        "AdminClientOptions.set_ClientDnsLookup",
         "AdminClientOptions.set_ClientId",
+        "AdminClientOptions.set_ConnectionTimeout",
+        "AdminClientOptions.set_ConnectionTimeoutMax",
         "AdminClientOptions.set_ConnectionsMaxIdleMs",
+        "AdminClientOptions.set_EnableMetricsPush",
+        "AdminClientOptions.set_EnableTcpKeepAlive",
+        "AdminClientOptions.set_GssapiConfig",
+        "AdminClientOptions.set_MetadataClusterCheckEnabled",
+        "AdminClientOptions.set_MetadataRecoveryRebootstrapTriggerMs",
+        "AdminClientOptions.set_MetadataRecoveryStrategy",
+        "AdminClientOptions.set_OAuthBearerConfig",
+        "AdminClientOptions.set_OAuthBearerToken",
+        "AdminClientOptions.set_OAuthBearerTokenProvider",
         "AdminClientOptions.set_ReconnectBackoffMaxMs",
         "AdminClientOptions.set_ReconnectBackoffMs",
+        "AdminClientOptions.set_RemoteCertificateValidationCallback",
         "AdminClientOptions.set_RequestTimeoutMs",
+        "AdminClientOptions.set_RetryBackoffMaxMs",
+        "AdminClientOptions.set_RetryBackoffMs",
+        "AdminClientOptions.set_SaslCredentialProvider",
         "AdminClientOptions.set_SaslMechanism",
         "AdminClientOptions.set_SaslPassword",
+        "AdminClientOptions.set_SaslScramMaxIterations",
+        "AdminClientOptions.set_SaslScramTokenAuth",
         "AdminClientOptions.set_SaslUsername",
+        "AdminClientOptions.set_TcpKeepAliveInterval",
+        "AdminClientOptions.set_TcpKeepAliveRetryCount",
+        "AdminClientOptions.set_TcpKeepAliveTime",
         "AdminClientOptions.set_TlsConfig",
         "AdminClientOptions.set_UseTls",
         "BrokerNode.get_Host",
@@ -105,16 +159,25 @@ public class ForbiddenDekafCallsTests
         "ConfigEntry.get_Value",
         "ConfigResource.Topic",
         "ConnectionOptions..ctor()",
+        "ConnectionOptions.set_AwsMskIamConfig",
+        "ConnectionOptions.set_ClientDnsLookup",
         "ConnectionOptions.set_ConnectionTimeout",
         "ConnectionOptions.set_ConnectionTimeoutMax",
         "ConnectionOptions.set_ConnectionsMaxIdleMs",
         "ConnectionOptions.set_EnableTcpKeepAlive",
+        "ConnectionOptions.set_GssapiConfig",
+        "ConnectionOptions.set_OAuthBearerConfig",
+        "ConnectionOptions.set_OAuthBearerToken",
+        "ConnectionOptions.set_OAuthBearerTokenProvider",
         "ConnectionOptions.set_ReconnectBackoff",
         "ConnectionOptions.set_ReconnectBackoffMax",
         "ConnectionOptions.set_RemoteCertificateValidationCallback",
         "ConnectionOptions.set_RequestTimeout",
+        "ConnectionOptions.set_SaslCredentialProvider",
         "ConnectionOptions.set_SaslMechanism",
         "ConnectionOptions.set_SaslPassword",
+        "ConnectionOptions.set_SaslScramMaxIterations",
+        "ConnectionOptions.set_SaslScramTokenAuth",
         "ConnectionOptions.set_SaslUsername",
         "ConnectionOptions.set_TcpKeepAliveInterval",
         "ConnectionOptions.set_TcpKeepAliveRetryCount",
@@ -138,21 +201,26 @@ public class ForbiddenDekafCallsTests
         "ConsumeRawRecord.get_TimestampMs",
         "ConsumeRawRecord.get_TimestampType",
         "ConsumeRawRecord.get_Value",
-        "ConsumerBuilder`2.BuildAsync",
+        "ConsumerBuilder`2.Build",
         "ConsumerBuilder`2.UseTls",
+        "ConsumerBuilder`2.WithAdaptiveConnections",
         "ConsumerBuilder`2.WithAllowAutoCreateTopics",
         "ConsumerBuilder`2.WithAutoOffsetReset",
         "ConsumerBuilder`2.WithBootstrapResolveTimeout",
         "ConsumerBuilder`2.WithBootstrapServers",
+        "ConsumerBuilder`2.WithCheckCrcs",
         "ConsumerBuilder`2.WithClientId",
         "ConsumerBuilder`2.WithConnectionsMaxIdle",
+        "ConsumerBuilder`2.WithConnectionsPerBroker",
         "ConsumerBuilder`2.WithDefaultApiTimeout",
+        "ConsumerBuilder`2.WithFetchBufferMemory",
         "ConsumerBuilder`2.WithFetchMaxBytes",
         "ConsumerBuilder`2.WithIsolationLevel",
         "ConsumerBuilder`2.WithLoggerFactory",
         "ConsumerBuilder`2.WithMaxPartitionFetchBytes",
         "ConsumerBuilder`2.WithMetricsPush",
         "ConsumerBuilder`2.WithPartitionEof",
+        "ConsumerBuilder`2.WithPrefetchPipelineDepth",
         "ConsumerBuilder`2.WithQueuedMaxMessagesKbytes",
         "ConsumerBuilder`2.WithReconnectBackoff",
         "ConsumerBuilder`2.WithReconnectBackoffMax",
@@ -163,6 +231,8 @@ public class ForbiddenDekafCallsTests
         "ConsumerGroupOffsetResult.get_Offset",
         "ConsumerGroupOffsetsResult.get_ErrorCode",
         "ConsumerGroupOffsetsResult.get_Offsets",
+        "ConsumerOptions.get_GroupId",
+        "ConsumerOptions.get_GroupInstanceId",
         "Enumerator.MoveNext",
         "Enumerator.get_Current",
         "GroupDescription.get_AssignorName",
@@ -174,15 +244,20 @@ public class ForbiddenDekafCallsTests
         "Header.get_IsValueNull",
         "Header.get_Key",
         "Header.get_Value",
+        "IConsumerCommitConfiguration.get_HasConsumerGroup",
         "IConsumerPartitions.IncrementalAssign",
         "IConsumerPartitions.IncrementalUnassign",
         "IConsumerPartitions.Pause",
         "IConsumerPartitions.Resume",
         "IConsumerPositions.GetPosition",
+        "IInitializableKafkaClient.InitializeAsync",
         "IKafkaConsumer`2.CloseAsync",
         "IKafkaConsumer`2.ConsumeRawBatchAsync",
         "IKafkaConsumer`2.get_Partitions",
         "IKafkaConsumer`2.get_Positions",
+        "IKafkaConsumer`2.get_Subscription",
+        "IKafkaConsumer`2.get_SubscriptionPattern",
+        "Kafka.CreateAdminClient",
         "Kafka.CreateConsumer",
         "KafkaException.get_ErrorCode",
         "ListConsumerGroupOffsetsOptions..ctor()",
@@ -209,7 +284,14 @@ public class ForbiddenDekafCallsTests
         "MetadataManager.get_Metadata",
         "MetadataOptions..ctor()",
         "MetadataOptions.set_AllowAutoTopicCreation",
+        "MetadataOptions.set_BootstrapResolveTimeoutMs",
+        "MetadataOptions.set_ClientDnsLookup",
         "MetadataOptions.set_EnableBackgroundRefresh",
+        "MetadataOptions.set_MetadataClusterCheckEnabled",
+        "MetadataOptions.set_MetadataRecoveryRebootstrapTriggerMs",
+        "MetadataOptions.set_MetadataRecoveryStrategy",
+        "MetadataOptions.set_RetryBackoffMaxMs",
+        "MetadataOptions.set_RetryBackoffMs",
         "PartitionInfo.get_IsrNodes",
         "PartitionInfo.get_LeaderId",
         "PartitionInfo.get_PartitionIndex",
@@ -246,7 +328,8 @@ public class ForbiddenDekafCallsTests
         string[] used = [.. CalledDekafMethods(typeof(DekafDriver).Assembly.GetTypes()).Select(Member).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
         used.Except(AllowedDekafMembers, StringComparer.Ordinal).Should().BeEmpty(
-            "hard rule 17: the driver names only the Dekaf members this list names, constructors (`Type..ctor`) and accessors (`get_X`, `set_X`) included. Add a member here only after reading what it sends.");
+            "hard rule 17: the driver names only the Dekaf members this list names, constructors (`Type..ctor`) and accessors (`get_X`, `set_X`) included. Add a member here only after reading what it sends. Not on the list: "
+            + string.Join(", ", used.Except(AllowedDekafMembers, StringComparer.Ordinal)));
         AllowedDekafMembers.Except(used, StringComparer.Ordinal).Should().BeEmpty("a member nobody calls is taken off the list");
     }
 
@@ -267,11 +350,21 @@ public class ForbiddenDekafCallsTests
     public void Every_admin_client_the_driver_builds_is_built_with_the_metadata_options_that_turn_auto_creation_off()
     {
         // `new AdminClient(options)` is the same constructor as `new AdminClient(options, loggers, metadataOptions)` with two arguments left out, so the member list cannot tell them apart: the method
-        // that builds one must also call DekafAdminSettings.ToMetadataOptions, whose AllowAutoTopicCreation = false is what the driver's tests prove.
+        // that builds one must also read DekafAdminBuild.Metadata, which has exactly two producers, DekafAdminSettings.ToMetadataOptions (a cluster with no callback) and DekafCallbackCheck's own (a cluster
+        // with one), and both set AllowAutoTopicCreation = false (asserted below, and by the driver's tests).
         List<string> offenders = [.. AdminClientsBuiltWithoutTheOverride(typeof(DekafDriver).Assembly.GetTypes())];
 
         offenders.Should().BeEmpty("hard rule 17: an admin client with Dekaf's default metadata options creates a topic it is asked about. Found: " + string.Join("; ", offenders));
         AdminClientsBuiltWithoutTheOverride(WithNested(typeof(Fixture))).Should().NotBeEmpty("the scan sees the fixture's `new AdminClient(options)`, which has no metadata options");
+
+        foreach (MethodInfo producer in new[]
+        {
+            typeof(DataStudio.Kafka.Dekaf.Wire.DekafAdminSettings).GetMethod(nameof(DataStudio.Kafka.Dekaf.Wire.DekafAdminSettings.ToMetadataOptions))!,
+            typeof(DataStudio.Kafka.Dekaf.Wire.DekafCallbackCheck).GetMethod("MetadataOf", BindingFlags.NonPublic | BindingFlags.Static)!,
+        })
+        {
+            CalledMethods(producer, []).Select(static x => x.DeclaringType!.Name + "." + x.Name).Should().Contain("MetadataOptions.set_AllowAutoTopicCreation", producer.Name + " turns auto-creation off");
+        }
     }
 
     private static IEnumerable<string> AdminClientsBuiltWithoutTheOverride(IEnumerable<Type> types)
@@ -284,7 +377,7 @@ public class ForbiddenDekafCallsTests
             {
                 MethodBase[] calls = [.. CalledMethods(method, [])];
 
-                if (calls.Any(static x => x.IsConstructor && x.DeclaringType == typeof(AdminClient)) && !calls.Any(static x => x.Name == "ToMetadataOptions"))
+                if (calls.Any(static x => x.IsConstructor && x.DeclaringType == typeof(AdminClient)) && !calls.Any(static x => x.Name == "get_Metadata" && x.DeclaringType == typeof(DataStudio.Kafka.Dekaf.Wire.DekafAdminBuild)))
                 {
                     yield return type.Name + "." + method.Name;
                 }
@@ -296,8 +389,9 @@ public class ForbiddenDekafCallsTests
     public void Every_client_the_driver_builds_turns_client_telemetry_off()
     {
         // D37, "no metrics push" (310-F; Dekaf 1.30.0, thomhurst/Dekaf#4221): Dekaf starts a KIP-714 telemetry manager in every client unless told not to, and the member list cannot tell `new AdminClient(options, ...)`
-        // with options that say so from options that do not. So a method that builds an admin client must call DekafAdminSettings.ToOptions, whose body sets AdminClientOptions.EnableMetricsPush (to
-        // DekafAdminSettings.MetricsPush, which DekafOverridesTests pins to false), and a method that creates a consumer builder must call WithMetricsPush on it. The fresh-metadata pool is a
+        // with options that say so from options that do not. So a method that builds an admin client must read DekafAdminBuild.Options, which has two producers: DekafAdminSettings.ToOptions, whose body sets
+        // AdminClientOptions.EnableMetricsPush (to DekafAdminSettings.MetricsPush, which DekafOverridesTests pins to false), and DekafAdminSettings.CreateBuilder, which calls WithMetricsPush on the builder whose options
+        // DekafCallbackCheck copies; a method that creates an admin or consumer builder must call WithMetricsPush on it. The fresh-metadata pool is a
         // ConnectionPool and a MetadataManager, which start no telemetry (a Dekaf client does), and so are no client to turn it off on.
         List<string> offenders = [.. ClientsBuiltWithTelemetry(typeof(DekafDriver).Assembly.GetTypes())];
 
@@ -307,6 +401,7 @@ public class ForbiddenDekafCallsTests
         MethodInfo toOptions = typeof(DataStudio.Kafka.Dekaf.Wire.DekafAdminSettings).GetMethod(nameof(DataStudio.Kafka.Dekaf.Wire.DekafAdminSettings.ToOptions))!;
 
         CalledMethods(toOptions, []).Select(static x => x.DeclaringType!.Name + "." + x.Name).Should().Contain("AdminClientOptions.set_EnableMetricsPush");
+        CalledMethods(typeof(DataStudio.Kafka.Dekaf.Wire.DekafAdminSettings).GetMethod(nameof(DataStudio.Kafka.Dekaf.Wire.DekafAdminSettings.CreateBuilder))!, []).Select(static x => x.Name).Should().Contain("WithMetricsPush");
     }
 
     private static IEnumerable<string> ClientsBuiltWithTelemetry(IEnumerable<Type> types)
@@ -319,9 +414,14 @@ public class ForbiddenDekafCallsTests
             {
                 MethodBase[] calls = [.. CalledMethods(method, [])];
 
-                if (calls.Any(static x => x.IsConstructor && x.DeclaringType == typeof(AdminClient)) && !calls.Any(static x => x.Name == "ToOptions"))
+                if (calls.Any(static x => x.IsConstructor && x.DeclaringType == typeof(AdminClient)) && !calls.Any(static x => x.Name == "get_Options" && x.DeclaringType == typeof(DataStudio.Kafka.Dekaf.Wire.DekafAdminBuild)))
                 {
-                    yield return type.Name + "." + method.Name + " builds an admin client with options that are not DekafAdminSettings.ToOptions()";
+                    yield return type.Name + "." + method.Name + " builds an admin client with options that are not DekafAdminBuild.Options";
+                }
+
+                if (calls.Any(static x => x.Name == "CreateAdminClient" && x.DeclaringType == typeof(DekafKafka)) && !calls.Any(static x => x.Name == "WithMetricsPush"))
+                {
+                    yield return type.Name + "." + method.Name + " creates an admin builder and never calls WithMetricsPush";
                 }
 
                 if (calls.Any(static x => x.Name == "CreateConsumer" && x.DeclaringType == typeof(DekafKafka)) && !calls.Any(static x => x.Name == "WithMetricsPush"))
@@ -330,6 +430,31 @@ public class ForbiddenDekafCallsTests
                 }
             }
         }
+    }
+
+    [Fact]
+    public void The_only_private_members_of_dekaf_the_driver_reaches_are_the_three_accessors_of_one_class()
+    {
+        // 360-C decision 1: the driver reads Dekaf's built options in one place, DekafBuiltOptions, until a public view exists (thomhurst/Dekaf#4268). Each private read is an [UnsafeAccessor] (no reflection call, which
+        // the test above forbids by name), so the set of accessors in the assembly is the set of private members it reaches.
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        List<string> accessors = [];
+
+        foreach (Type type in typeof(DekafDriver).Assembly.GetTypes())
+        {
+            foreach (MethodInfo method in type.GetMethods(all))
+            {
+                foreach (System.Runtime.CompilerServices.UnsafeAccessorAttribute attribute in method.GetCustomAttributes<System.Runtime.CompilerServices.UnsafeAccessorAttribute>())
+                {
+                    accessors.Add(type.Name + "." + method.Name + " -> " + attribute.Kind + " " + attribute.Name);
+                }
+            }
+        }
+
+        accessors.Order(StringComparer.Ordinal).Should().Equal(
+            "DekafBuiltOptions.AdminOptionsOf -> Field _options",
+            "DekafBuiltOptions.ConsumerOptionsOf -> Field _options",
+            "DekafBuiltOptions.InterceptorsOf -> Method get_Interceptors");
     }
 
     [Fact]
@@ -463,7 +588,7 @@ public class ForbiddenDekafCallsTests
                 || (name == "DynamicInvoke" && typeof(Delegate).IsAssignableFrom(declaring))
                 || (name == "CreateDelegate" && (typeof(Delegate).IsAssignableFrom(declaring) || typeof(MethodInfo).IsAssignableFrom(declaring)))
                 || (name == "InvokeMember" && typeof(Type).IsAssignableFrom(declaring))
-                || (name is "GetMethod" or "GetMethods" && typeof(Type).IsAssignableFrom(declaring))
+                || (name is "GetMethod" or "GetMethods" or "GetField" or "GetFields" or "GetProperty" or "GetMember" or "GetMembers" && typeof(Type).IsAssignableFrom(declaring))
                 || (name == "Compile" && typeof(System.Linq.Expressions.LambdaExpression).IsAssignableFrom(declaring))
                 || (name == "CreateInstance" && declaring == typeof(Activator));
 

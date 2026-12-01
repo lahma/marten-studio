@@ -29,6 +29,9 @@ internal sealed class DekafSettingsReader(KafkaEngineSnapshot settings) : IKafka
         Add(rows, "sasl.username", KafkaSettingExposure.Shown, static x => x.SaslUsername ?? string.Empty, connection);
         Add(rows, "sasl.password", KafkaSettingExposure.Secret, static x => string.IsNullOrEmpty(x.SaslPassword) ? string.Empty : "set", connection);
 
+        // A callback is a setting of its own: whether the cluster has one is shown, never what it does (its values can hold a secret).
+        Add(rows, "builder callback", KafkaSettingExposure.Shown, static x => x.ClientCallback is null ? KafkaDekafText.NoCallback : KafkaDekafText.CallbackSet, connection);
+
         return new KafkaClusterSettingsView(rows, Overrides(definition), TokenRefreshDeclared: false);
     }
 
@@ -50,6 +53,12 @@ internal sealed class DekafSettingsReader(KafkaEngineSnapshot settings) : IKafka
 
     private static KafkaSettingRow Row(string key, KafkaSettingExposure exposure, string value, KafkaSettingRole role) =>
         new(key, exposure, exposure == KafkaSettingExposure.Secret ? (value.Length == 0 ? "not set" : "set") : value, role);
+
+    private static bool HasCallback(KafkaClusterDefinition definition) =>
+        DekafClientSettings.NeutralOf(definition) is { } connection && (connection.Consumer.ClientCallback is not null || connection.Admin.ClientCallback is not null);
+
+    private static string PinnedText() =>
+        string.Create(CultureInfo.InvariantCulture, $"{DekafConsumerSettings.PrefetchPipelineDepth}, {DekafConsumerSettings.ConnectionsPerBroker}, {DekafConsumerSettings.DefaultFetchBufferMemoryBytes / (1024 * 1024)} MiB, {DekafConsumerSettings.CheckCrcs}");
 
     private static string ReconnectText(DekafConsumerSettings consumer) =>
         ((int)consumer.ReconnectBackoff.TotalMilliseconds).ToString(CultureInfo.InvariantCulture) + " to " + ((int)consumer.ReconnectBackoffMax.TotalMilliseconds).ToString(CultureInfo.InvariantCulture) + " ms";
@@ -78,7 +87,8 @@ internal sealed class DekafSettingsReader(KafkaEngineSnapshot settings) : IKafka
             new("default.api.timeout", consumer.ApiTimeout.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture) + " s", KafkaDekafText.ConnectionNeverOpens),
             new("connections.max.idle.ms", ((int)DekafConnectionSettings.IdleClose.TotalMilliseconds).ToString(CultureInfo.InvariantCulture), KafkaDekafText.IdleClosedFirst),
             new("reconnect.backoff.ms, reconnect.backoff.max.ms", ReconnectText(consumer), KafkaDekafText.ComesBackPatiently),
-            new("interceptors, host builder delegates and handlers", "none", KafkaDekafText.HostCodeNeverRuns),
+            new("prefetch.pipeline.depth, connections.per.broker, fetch.buffer.memory, check.crcs", PinnedText(), KafkaDekafText.DefaultsPinned),
+            new("interceptors, host handlers and a builder callback", HasCallback(definition) ? KafkaDekafText.CallbackRunsChecked : KafkaDekafText.NoCallback, KafkaDekafText.HostCodeNeverRuns),
             new("enable.metrics.push", "false", KafkaDekafText.NoMetricsPush),
         ];
     }

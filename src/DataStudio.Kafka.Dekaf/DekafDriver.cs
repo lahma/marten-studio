@@ -1,3 +1,5 @@
+using System.Reflection;
+
 using Dekaf.Compression;
 using Dekaf.Protocol.Records;
 using Dekaf.Compression.Lz4;
@@ -11,6 +13,7 @@ using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Dekaf.Wire;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace DataStudio.Kafka.Dekaf;
 
@@ -44,9 +47,55 @@ internal sealed class DekafDriver : IKafkaDriver
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(problems);
 
-        if (connection is not KafkaNeutralConnection)
+        if (connection is not KafkaNeutralConnection neutral)
         {
             problems.Add(KafkaDekafText.ConnectionForAnotherDriver(label));
+            return;
+        }
+
+        ValidateSide(label, neutral.Consumer, problems, scan: true);
+        ValidateSide(label, neutral.Admin, problems, scan: false);
+    }
+
+    /// <summary>
+    /// One side of a cluster's connection. A mechanism only a callback completes (GSSAPI, OAuth bearer, MSK IAM) is accepted when the side carries a callback, and refused when it does not; a callback is run on a builder, and
+    /// what it built is checked before anything connects (<see cref="DekafCallbackCheck" />): a cluster whose callback would make a client write, or whose options cannot be read, is not listed, and the problem says why in kinds.
+    /// A side with no callback is not probed at all, and nothing private is read.
+    /// </summary>
+    private void ValidateSide(string label, KafkaNeutralEndpoint side, List<string> problems, bool scan)
+    {
+        if (side.ClientCallback is null)
+        {
+            if (side.MechanismInCallbacks is { } mechanism)
+            {
+                problems.Add(KafkaDekafText.MechanismNeedsCallback(label, mechanism));
+            }
+
+            return;
+        }
+
+        DekafRefusal? refusal;
+
+        try
+        {
+            if (scan)
+            {
+                refusal = DekafCallbackCheck.CheckConsumer(DekafClientSettings.ConsumerProbe(side, options.TrustedRoots), NullLoggerFactory.Instance);
+            }
+            else
+            {
+                refusal = null;
+                _ = DekafCallbackCheck.BuildAdmin(DekafClientSettings.AdminProbe(side, options.TrustedRoots), NullLoggerFactory.Instance);
+            }
+        }
+        catch (DekafCallbackRefusedException exception)
+        {
+            refusal = exception.Refusal;
+        }
+
+        if (refusal is not null)
+        {
+            problems.Add(KafkaDekafText.CallbackRefused(label, scan ? KafkaDekafText.ConsumerClient : KafkaDekafText.AdminClient, refusal.Kind, refusal.Detail, LoadedDekafVersion()));
         }
     }
 
@@ -72,6 +121,9 @@ internal sealed class DekafDriver : IKafkaDriver
 
         return new DekafWireFactory(admin, snapshot, clientLoggers, loggers, options.TrustedRoots);
     }
+
+    private static string LoadedDekafVersion() =>
+        DekafClientGuard.ReleaseVersion(typeof(global::Dekaf.Kafka).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion)?.ToString(3) ?? "unknown";
 
     /// <summary>
     /// Dekaf's three codec packages register themselves through a module initializer when their assembly loads, which the docs tell a host not to rely on and the spike showed an

@@ -33,8 +33,21 @@ internal sealed record KafkaNeutralEndpoint(
     string? SaslPassword = null)
 {
     /// <summary>
+    /// What a cluster source keeps beyond the neutral connection for the driver that can run it (D36): the host's own builder callback for this side's client, which the engine carries untouched and only a driver
+    /// reads (the Dekaf driver casts it to the <c>Action</c> of its builder's type; any other driver ignores it). The consumer endpoint carries the consumer callback and the admin endpoint the admin callback.
+    /// <see langword="null" /> when the host set none.
+    /// </summary>
+    internal Delegate? ClientCallback { get; init; }
+
+    /// <summary>
+    /// The name of a SASL mechanism the neutral connection cannot carry (GSSAPI, OAuth bearer, AWS MSK IAM) and a source has seen the host configure, or <see langword="null" />. Only a callback
+    /// completes such a mechanism, so a driver that runs this side's <see cref="ClientCallback" /> accepts the cluster, and every other driver refuses it in <c>Validate</c>.
+    /// </summary>
+    internal string? MechanismInCallbacks { get; init; }
+
+    /// <summary>
     /// Prints the members the compiler would, except the password, which shows as <c>set</c> or not at all: the raw configuration never leaves the reader
-    /// (spec B.6.2), and a log line or an exception that stringifies the record must not carry a secret.
+    /// (spec B.6.2), and a log line or an exception that stringifies the record must not carry a secret. The callback shows as <c>set</c>, never as a value.
     /// </summary>
     /// <param name="builder">The text being built.</param>
     private bool PrintMembers(System.Text.StringBuilder builder)
@@ -48,6 +61,16 @@ internal sealed record KafkaNeutralEndpoint(
         if (SaslPassword is not null)
         {
             builder.Append(", SaslPassword = set");
+        }
+
+        if (ClientCallback is not null)
+        {
+            builder.Append(", ClientCallback = set");
+        }
+
+        if (MechanismInCallbacks is not null)
+        {
+            builder.Append(", MechanismInCallbacks = ").Append(MechanismInCallbacks);
         }
 
         return true;

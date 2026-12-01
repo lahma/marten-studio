@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 using DekafAutoOffsetReset = Dekaf.Consumer.AutoOffsetReset;
 using DekafIsolationLevel = Dekaf.Protocol.Messages.IsolationLevel;
-using DekafConsumerBuilder = Dekaf.ConsumerBuilder<byte[], byte[]>;
+using DekafConsumerBuilder = Dekaf.ConsumerBuilder<string, byte[]>;
 using DekafKafka = Dekaf.Kafka;
 using DekafSaslMechanism = Dekaf.Security.Sasl.SaslMechanism;
 
@@ -25,7 +25,8 @@ namespace DataStudio.Kafka.Dekaf.Wire;
 /// <param name="Sasl">The SASL mechanism.</param>
 /// <param name="Username">The SASL user name.</param>
 /// <param name="Password">The SASL password; never printed.</param>
-internal sealed record DekafEndpoint(IReadOnlyList<string> BootstrapServers, string ClientId, bool UseTls, KafkaSaslMechanism Sasl, string? Username, string? Password)
+/// <param name="Callback">The host's builder callback for this client, carried by the cluster's source (<c>KafkaNeutralEndpoint.ClientCallback</c>) and run by the builders below between the connection and the driver's overrides; <see langword="null" /> for a cluster that has none.</param>
+internal sealed record DekafEndpoint(IReadOnlyList<string> BootstrapServers, string ClientId, bool UseTls, KafkaSaslMechanism Sasl, string? Username, string? Password, Delegate? Callback = null)
 {
     /// <summary>Prints the members the compiler would, except the password.</summary>
     /// <param name="builder">The text being built.</param>
@@ -40,6 +41,11 @@ internal sealed record DekafEndpoint(IReadOnlyList<string> BootstrapServers, str
         if (Password is not null)
         {
             builder.Append(", Password = set");
+        }
+
+        if (Callback is not null)
+        {
+            builder.Append(", Callback = set");
         }
 
         return true;
@@ -100,6 +106,59 @@ internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTim
 
     /// <summary>The options of the driver's own metadata manager (D38): auto-creation off as above, and no background refresh, because every read forces its own.</summary>
     public MetadataOptions ToFreshMetadataOptions() => new() { AllowAutoTopicCreation = AllowAutoTopicCreation, EnableBackgroundRefresh = false };
+
+    /// <summary>
+    /// What the admin client and the fresh-metadata pool are made from. A cluster with <b>no callback</b> is built as it always was, from <see cref="ToOptions" />: no probe and no private read. A cluster
+    /// <b>with</b> one runs the callback on a builder, checks what it built (<see cref="DekafCallbackCheck" />) and is made from a copy of those options.
+    /// </summary>
+    /// <param name="loggerFactory">The logger factory the probe is built with.</param>
+    /// <exception cref="DekafCallbackRefusedException">The callback was refused.</exception>
+    public DekafAdminBuild Build(ILoggerFactory loggerFactory) =>
+        Endpoint.Callback is null
+            ? new DekafAdminBuild(ToOptions(), ToMetadataOptions(), ToFreshMetadataOptions())
+            : DekafCallbackCheck.BuildAdmin(this, loggerFactory);
+
+    /// <summary>
+    /// The admin builder of a cluster that carries a callback, in the order that makes the driver's settings the last word: the neutral connection (servers, TLS, PLAIN or SCRAM), then the cluster's callback,
+    /// then the overrides (client id, no metrics push, the idle close, the reconnect backoffs and the engine's logger). The driver never applies its SASL after the callback, which would clobber a callback's OAuth
+    /// or MSK IAM; the two things the builder cannot say are applied when the client is constructed (<see cref="DekafCallbackCheck.BuildAdmin" />).
+    /// </summary>
+    /// <param name="loggerFactory">The engine's logger adapter.</param>
+    /// <exception cref="DekafCallbackRefusedException">The callback is not an <c>Action</c> of <see cref="AdminClientBuilder" />.</exception>
+    public AdminClientBuilder CreateBuilder(ILoggerFactory loggerFactory)
+    {
+        AdminClientBuilder builder = DekafKafka.CreateAdminClient().WithBootstrapServers([.. Endpoint.BootstrapServers]);
+
+        if (DekafTrust.ConfigFor(Endpoint, TrustedRoots) is { } tls)
+        {
+            builder = builder.UseTls(tls);
+        }
+        else if (Endpoint.UseTls)
+        {
+            builder = builder.UseTls();
+        }
+
+        builder = Endpoint.Sasl switch
+        {
+            KafkaSaslMechanism.Plain => builder.WithSaslPlain(Endpoint.Username ?? string.Empty, Endpoint.Password ?? string.Empty),
+            KafkaSaslMechanism.ScramSha256 => builder.WithSaslScramSha256(Endpoint.Username ?? string.Empty, Endpoint.Password ?? string.Empty),
+            KafkaSaslMechanism.ScramSha512 => builder.WithSaslScramSha512(Endpoint.Username ?? string.Empty, Endpoint.Password ?? string.Empty),
+            _ => builder,
+        };
+
+        if (Endpoint.Callback is { } callback)
+        {
+            (callback as Action<AdminClientBuilder> ?? throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.WrongType)))(builder);
+        }
+
+        return builder
+            .WithClientId(Endpoint.ClientId)
+            .WithMetricsPush(MetricsPush)
+            .WithLoggerFactory(loggerFactory)
+            .WithConnectionsMaxIdle(ConnectionsMaxIdle)
+            .WithReconnectBackoff(ReconnectBackoff)
+            .WithReconnectBackoffMax(ReconnectBackoffMax);
+    }
 }
 
 /// <summary>
@@ -153,27 +212,35 @@ internal sealed record DekafConsumerSettings(
     /// <summary>The isolation level as Dekaf names it.</summary>
     public DekafIsolationLevel DekafIsolation => Isolation == WireIsolation.ReadCommitted ? DekafIsolationLevel.ReadCommitted : DekafIsolationLevel.ReadUncommitted;
 
-    /// <summary>Applies the settings to a builder: nothing else is ever set on it.</summary>
+    /// <summary>Dekaf 1.30.0's <c>ConsumerOptions.PrefetchPipelineDepth</c> default, set last so that a callback's deeper pipeline is replaced.</summary>
+    public static int PrefetchPipelineDepth => 3;
+
+    /// <summary>Dekaf 1.30.0's <c>ConsumerOptions.ConnectionsPerBroker</c> default.</summary>
+    public static int ConnectionsPerBroker => 2;
+
+    /// <summary>Dekaf 1.30.0's <c>ConsumerOptions.MaxConnectionsPerBroker</c> default, which adaptive connection scaling stays under.</summary>
+    public static int MaxConnectionsPerBroker => 4;
+
+    /// <summary>Dekaf 1.30.0's <c>ConsumerOptions.FetchBufferMemoryBytes</c> default (100 MiB), which must cover one fetch.</summary>
+    public static long DefaultFetchBufferMemoryBytes => 100L * 1024 * 1024;
+
+    /// <summary>Dekaf 1.30.0's <c>ConsumerOptions.CheckCrcs</c> default: the CRC of every batch is checked, which a callback's <c>ForHighThroughput()</c> turns off.</summary>
+    public static bool CheckCrcs => true;
+
+    /// <summary>The aggregate raw fetch memory: Dekaf's default, or one fetch when the engine's is larger.</summary>
+    public long FetchBufferMemoryBytes => Math.Max(DefaultFetchBufferMemoryBytes, FetchMaxBytes);
+
+    /// <summary>
+    /// The scan consumer's builder, in the order that makes the driver's settings the last word (Wolverine's own order is options, logger, callbacks): the <b>neutral connection</b> (servers, TLS, PLAIN or SCRAM), then
+    /// the cluster's <b>callback</b> when it has one, then the <b>overrides</b>. The driver never applies its SASL after the callback, which would clobber a callback's OAuth or MSK IAM. The consumer is a
+    /// <c>ConsumerBuilder&lt;string, byte[]&gt;</c>, the type a Wolverine callback is written for; the scan reads raw batches and never deserializes, so a callback's deserializers are never called.
+    /// A cluster with no callback gets the neutral connection and the overrides and nothing else, as before.
+    /// </summary>
     /// <param name="loggerFactory">The engine's logger adapter.</param>
+    /// <exception cref="DekafCallbackRefusedException">The callback is not an <c>Action</c> of <c>ConsumerBuilder&lt;string, byte[]&gt;</c>.</exception>
     public DekafConsumerBuilder CreateBuilder(ILoggerFactory loggerFactory)
     {
-        DekafConsumerBuilder builder = DekafKafka.CreateConsumer<byte[], byte[]>()
-            .WithBootstrapServers([.. Endpoint.BootstrapServers])
-            .WithClientId(Endpoint.ClientId)
-            .WithAutoOffsetReset(AutoOffsetReset)
-            .WithAllowAutoCreateTopics(AllowAutoCreateTopics)
-            .WithMetricsPush(MetricsPush)
-            .WithIsolationLevel(DekafIsolation)
-            .WithPartitionEof(PartitionEof)
-            .WithFetchMaxBytes(FetchMaxBytes)
-            .WithMaxPartitionFetchBytes(MaxPartitionFetchBytes)
-            .WithQueuedMaxMessagesKbytes(QueuedMaxMessagesKbytes)
-            .WithDefaultApiTimeout(ApiTimeout)
-            .WithBootstrapResolveTimeout(BootstrapResolveTimeout)
-            .WithConnectionsMaxIdle(ConnectionsMaxIdle)
-            .WithReconnectBackoff(ReconnectBackoff)
-            .WithReconnectBackoffMax(ReconnectBackoffMax)
-            .WithLoggerFactory(loggerFactory);
+        DekafConsumerBuilder builder = DekafKafka.CreateConsumer<string, byte[]>().WithBootstrapServers([.. Endpoint.BootstrapServers]);
 
         if (DekafTrust.ConfigFor(Endpoint, TrustedRoots) is { } tls)
         {
@@ -184,13 +251,40 @@ internal sealed record DekafConsumerSettings(
             builder = builder.UseTls();
         }
 
-        return Endpoint.Sasl switch
+        builder = Endpoint.Sasl switch
         {
             KafkaSaslMechanism.Plain => builder.WithSaslPlain(Endpoint.Username ?? string.Empty, Endpoint.Password ?? string.Empty),
             KafkaSaslMechanism.ScramSha256 => builder.WithSaslScramSha256(Endpoint.Username ?? string.Empty, Endpoint.Password ?? string.Empty),
             KafkaSaslMechanism.ScramSha512 => builder.WithSaslScramSha512(Endpoint.Username ?? string.Empty, Endpoint.Password ?? string.Empty),
             _ => builder,
         };
+
+        if (Endpoint.Callback is { } callback)
+        {
+            (callback as Action<DekafConsumerBuilder> ?? throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.WrongType)))(builder);
+        }
+
+        return builder
+            .WithClientId(Endpoint.ClientId)
+            .WithAutoOffsetReset(AutoOffsetReset)
+            .WithAllowAutoCreateTopics(AllowAutoCreateTopics)
+            .WithMetricsPush(MetricsPush)
+            .WithIsolationLevel(DekafIsolation)
+            .WithPartitionEof(PartitionEof)
+            .WithFetchMaxBytes(FetchMaxBytes)
+            .WithMaxPartitionFetchBytes(MaxPartitionFetchBytes)
+            .WithQueuedMaxMessagesKbytes(QueuedMaxMessagesKbytes)
+            .WithPrefetchPipelineDepth(PrefetchPipelineDepth)
+            .WithConnectionsPerBroker(ConnectionsPerBroker)
+            .WithAdaptiveConnections(MaxConnectionsPerBroker)
+            .WithFetchBufferMemory(FetchBufferMemoryBytes)
+            .WithCheckCrcs(CheckCrcs)
+            .WithDefaultApiTimeout(ApiTimeout)
+            .WithBootstrapResolveTimeout(BootstrapResolveTimeout)
+            .WithConnectionsMaxIdle(ConnectionsMaxIdle)
+            .WithReconnectBackoff(ReconnectBackoff)
+            .WithReconnectBackoffMax(ReconnectBackoffMax)
+            .WithLoggerFactory(loggerFactory);
     }
 }
 
@@ -308,5 +402,23 @@ internal static class DekafClientSettings
         side.UseTls,
         side.SaslMechanism,
         side.SaslMechanism == KafkaSaslMechanism.None ? null : side.SaslUsername,
-        side.SaslMechanism == KafkaSaslMechanism.None ? null : side.SaslPassword);
+        side.SaslMechanism == KafkaSaslMechanism.None ? null : side.SaslPassword,
+        side.ClientCallback);
+
+    /// <summary>The scan consumer's settings of one side of a connection, with the limits and timeout the driver validates a callback under (a probe never connects).</summary>
+    /// <param name="side">The scan side of the neutral connection.</param>
+    /// <param name="trustedRoots">The roots a TLS connection trusts in addition to the system's; <see langword="null" /> outside the live suite.</param>
+    public static DekafConsumerSettings ConsumerProbe(KafkaNeutralEndpoint side, X509Certificate2Collection? trustedRoots)
+    {
+        KafkaScanLimits limits = new();
+        TimeSpan timeout = TimeSpan.FromSeconds(10);
+
+        return new DekafConsumerSettings(Endpoint(side), WireIsolation.ReadCommitted, limits.FetchBytes, Math.Min(PartitionFetchBytes, limits.FetchBytes), limits.QueueKilobytes, timeout, timeout, trustedRoots);
+    }
+
+    /// <summary>The admin client's settings of one side of a connection, for validating a callback.</summary>
+    /// <param name="side">The metadata side of the neutral connection.</param>
+    /// <param name="trustedRoots">The roots a TLS connection trusts in addition to the system's; <see langword="null" /> outside the live suite.</param>
+    public static DekafAdminSettings AdminProbe(KafkaNeutralEndpoint side, X509Certificate2Collection? trustedRoots) =>
+        new(Endpoint(side), (int) TimeSpan.FromSeconds(10).TotalMilliseconds, AllowAutoTopicCreation: false, trustedRoots);
 }
