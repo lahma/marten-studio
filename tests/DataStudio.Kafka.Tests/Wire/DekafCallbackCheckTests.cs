@@ -143,7 +143,7 @@ public class DekafCallbackCheckTests
     }
 
     private static string KafkaDekafTextOf(DekafRefusal refusal) =>
-        DataStudio.Kafka.Dekaf.KafkaDekafText.CallbackRefused("Cluster 'main'", "consumer", refusal.Kind, refusal.Detail);
+        DataStudio.Kafka.Dekaf.KafkaDekafText.CallbackRefused("Cluster 'main'", "consumer", refusal.Kind, refusal.Detail, "1.31.0");
 
     [Fact]
     public void A_callback_of_another_builders_type_is_refused_as_the_wrong_type()
@@ -438,8 +438,47 @@ public class DekafCallbackCheckTests
 
         refusal.Kind.Should().Be(DekafRefusalKind.Unreadable);
         refusal.Code.Should().Be("CallbackRefusedUnreadable");
-        DataStudio.Kafka.Dekaf.KafkaDekafText.CallbackRefused("Cluster 'main'", "admin client", DekafRefusalKind.Unreadable, null)
-            .Should().Be("Cluster 'main': Data Studio could not see what a builder callback of its admin client built, so it was not listed.");
+        DataStudio.Kafka.Dekaf.KafkaDekafText.CallbackRefused("Cluster 'main'", "admin client", DekafRefusalKind.Unreadable, null, "1.31.0")
+            .Should().Be("Cluster 'main': this Dekaf (1.31.0) does not show Data Studio what a builder callback of its admin client built, so it could not be checked and it was not listed.");
+    }
+
+    [Fact]
+    public async Task A_built_admin_client_that_still_allows_auto_creation_is_refused_for_that_and_not_as_unreadable()
+    {
+        // The driver's last-word override makes this unreachable through its own builder; a client that says otherwise (a Dekaf that ignored the override) is refused for what it did.
+        await using IAdminClient bare = global::Dekaf.Kafka.CreateAdminClient().WithBootstrapServers("127.0.0.1:1").WithAllowAutoTopicCreation(true).Build();
+
+        DekafRefusal refusal = DekafCallbackCheck.CheckBuilt(bare, AdminSettings(callback: null))!;
+
+        refusal.Kind.Should().Be(DekafRefusalKind.AutoCreation);
+        refusal.Code.Should().Be("CallbackRefusedAutoCreation");
+        DataStudio.Kafka.Dekaf.KafkaDekafText.CallbackRefused("Cluster 'main'", "admin client", refusal.Kind, null, "1.31.0")
+            .Should().Be("Cluster 'main': a builder callback of its admin client left topic auto-creation on, which Data Studio's read-only clients never carry, so it was not listed.");
+    }
+
+    [Fact]
+    public void A_probe_whose_disposal_throws_still_yields_the_checks_answer()
+    {
+        // Validate never throws (360-C): the admin probe is disposed quietly, as the consumer's is, and a client whose disposal fails changes nothing about the answer.
+        IAdminClient throwing = DispatchProxy.Create<IAdminClient, ThrowsOnDispose>();
+
+        DekafCallbackCheck.CheckAdmin(() => throwing).Should().BeNull("a callback that is allowed stays allowed");
+        DekafCallbackCheck.CheckAdmin(() => throw new DekafCallbackRefusedException(new DekafRefusal(DekafRefusalKind.OtherServers))).Should().Be(new DekafRefusal(DekafRefusalKind.OtherServers));
+    }
+
+    [Fact]
+    public void The_admin_probe_of_a_real_callback_is_checked_through_the_view_and_disposed()
+    {
+        DekafCallbackCheck.CheckAdmin(AdminSettings(static b => b.WithBootstrapServers("elsewhere:9092")), NullLoggerFactory.Instance)!.Kind.Should().Be(DekafRefusalKind.OtherServers);
+        DekafCallbackCheck.CheckAdmin(AdminSettings(callback: null), NullLoggerFactory.Instance).Should().BeNull();
+    }
+
+    private class ThrowsOnDispose : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            targetMethod?.Name == nameof(IAsyncDisposable.DisposeAsync)
+                ? throw new InvalidOperationException("disposal failed")
+                : targetMethod?.ReturnType.IsValueType == true ? Activator.CreateInstance(targetMethod.ReturnType) : null;
     }
 
     // ---- proxies: allowed, and carried by the built client (decision 5)

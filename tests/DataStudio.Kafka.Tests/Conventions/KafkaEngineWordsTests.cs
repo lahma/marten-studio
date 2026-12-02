@@ -121,7 +121,7 @@ public class KafkaEngineWordsTests
 
     private static object?[]? DekafObjects(Type type) => type switch
     {
-        _ when type == typeof(Version) => [new Version(1, 30, 0), new Version(2, 0, 0)],
+        _ when type == typeof(Version) => [new Version(1, 31, 0), new Version(2, 0, 0)],
         _ when type == typeof(DataStudio.Kafka.Dekaf.Wire.DekafRefusalKind) => [.. Enum.GetValues<DataStudio.Kafka.Dekaf.Wire.DekafRefusalKind>().Cast<object>()],
         _ => null,
     };

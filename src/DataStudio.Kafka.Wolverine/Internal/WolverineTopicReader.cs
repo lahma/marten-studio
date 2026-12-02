@@ -416,7 +416,7 @@ internal static class WolverineTopicReader
 
     /// <summary>
     /// The engine's partitioner that places a keyed record as <paramref name="type" /> does, or <see langword="null" /> where none does, which is no claim and leaves the topic unpruned.
-    /// Each mapping was read at Dekaf <c>v1.25.0</c> (Wolverine 7's pin) and <c>v1.30.0</c> (the Dekaf driver's floor), <c>Producer/Partitioner.cs</c>, and the fast suite compares each
+    /// Each mapping was read at Dekaf <c>v1.25.0</c> (Wolverine 7's pin) and <c>v1.31.0</c> (the Dekaf driver's floor; the file is the same as at 1.30.0), <c>Producer/Partitioner.cs</c>, and the fast suite compares each
     /// with Dekaf's own partitioner. A value Dekaf adds is not claimed until a test classifies it.
     /// </summary>
     /// <param name="type">What the producer's options choose.</param>
@@ -426,7 +426,7 @@ internal static class WolverineTopicReader
             // Murmur2.Hash, seed 0x9747b28c, sign mask 0x7fffffff, modulo the partition count: the Java client's. Murmur2 hashes an empty key too, and Murmur2Random randomises a null key only.
             PartitionerType.Murmur2 or PartitionerType.Murmur2Random => KafkaPartitioner.Murmur2,
 
-            // Default and Sticky are one piece of code at Dekaf v1.25.0 and v1.30.0: a non-empty key goes by that murmur2, a null or empty key to a sticky partition, so an empty key predicts nothing.
+            // Default and Sticky are one piece of code at Dekaf v1.25.0, v1.30.0 and v1.31.0: a non-empty key goes by that murmur2, a null or empty key to a sticky partition, so an empty key predicts nothing.
             PartitionerType.Default or PartitionerType.Sticky => StickyMurmur2,
 
             // System.IO.Hashing.Crc32 (CRC-32/ISO-HDLC, librdkafka's), no mask, modulo the partition count; an empty key is randomised or parked, which the engine does not prune on.

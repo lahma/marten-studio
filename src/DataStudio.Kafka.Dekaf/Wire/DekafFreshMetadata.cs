@@ -40,8 +40,8 @@ internal sealed record DekafMetadataView(IReadOnlyList<TopicInfo> Topics, IReadO
 /// <b>One request for the calls that wait together.</b> A call takes the answer of a request that <i>began after the call did</i>, so every answer is of a request sent for it (D38) and none
 /// is older than the call. A call that arrives while a request is running therefore waits for the next one, and every call that arrives meanwhile shares that next request: a window
 /// resolution's concurrent calls cost one or two requests, not one each. A failure is shared by the calls that joined that request, and the next call starts afresh. A call's own cancellation
-/// ends its wait and never the request another call is waiting on; the request has its own deadline. The flights also make the first call exact: the first request is the one that initializes the client, and a call that
-/// arrives during it waits for the next, which is a forced refresh.
+/// ends its wait and never the request another call is waiting on; the request has its own deadline. The flights also make the first call exact among metadata reads: the first request is the one that initializes the client, and a metadata read that
+/// arrives during it waits for the next, which is a forced refresh. Another call of the facade (a description of topics, configs or a group) can start the client's initialization first, and the first metadata read then joins an initialization that began before it did: a window of one request.
 /// </para>
 /// <para>
 /// <b>Not one atomic snapshot.</b> <c>admin.Metadata</c>'s reads (the topics, the brokers, the cluster id, the controller) are separate volatile reads of the client's metadata, so a background refresh between them mixes two

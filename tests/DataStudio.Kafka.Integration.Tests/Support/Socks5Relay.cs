@@ -10,7 +10,9 @@ namespace DataStudio.Kafka.Integration.Tests.Support;
 /// </summary>
 internal sealed class Socks5Relay : IAsyncDisposable
 {
-    private readonly TcpListener listener = new(IPAddress.Loopback, 0);
+    private readonly object gate = new();
+    private TcpListener listener = new(IPAddress.Loopback, 0);
+    private readonly int port;
     private readonly string? user;
     private readonly string? password;
     private readonly CancellationTokenSource stop = new();
@@ -26,11 +28,35 @@ internal sealed class Socks5Relay : IAsyncDisposable
         this.user = user;
         this.password = password;
         listener.Start();
-        _ = Task.Run(AcceptAsync);
+        port = ((IPEndPoint) listener.LocalEndpoint).Port;
+        _ = Task.Run(() => AcceptAsync(listener));
     }
 
-    /// <summary>The port the relay listens on.</summary>
-    public int Port => ((IPEndPoint) listener.LocalEndpoint).Port;
+    /// <summary>The port the relay listens on, which it keeps across <see cref="Pause" /> and <see cref="Resume" />.</summary>
+    public int Port => port;
+
+    /// <summary>
+    /// Stops accepting: a client that dials the port is refused at once, as if the proxy were down. A connection already relayed keeps its sockets, so a test that wants "no route but the relay" uses a client built after the pause.
+    /// </summary>
+    public void Pause()
+    {
+        lock (gate)
+        {
+            listener.Stop();
+        }
+    }
+
+    /// <summary>Listens again on the same port, after <see cref="Pause" />.</summary>
+    public void Resume()
+    {
+        lock (gate)
+        {
+            listener = new TcpListener(IPAddress.Loopback, port);
+            listener.Start();
+            TcpListener fresh = listener;
+            _ = Task.Run(() => AcceptAsync(fresh));
+        }
+    }
 
     /// <summary>How many CONNECT requests were made through the relay.</summary>
     public int Connects => Volatile.Read(ref connects);
@@ -54,7 +80,12 @@ internal sealed class Socks5Relay : IAsyncDisposable
     public ValueTask DisposeAsync()
     {
         stop.Cancel();
-        listener.Stop();
+
+        lock (gate)
+        {
+            listener.Stop();
+        }
+
         stop.Dispose();
         return ValueTask.CompletedTask;
     }
@@ -79,13 +110,13 @@ internal sealed class Socks5Relay : IAsyncDisposable
         return buffer;
     }
 
-    private async Task AcceptAsync()
+    private async Task AcceptAsync(TcpListener accepting)
     {
         try
         {
             while (!stop.IsCancellationRequested)
             {
-                TcpClient client = await listener.AcceptTcpClientAsync(stop.Token).ConfigureAwait(false);
+                TcpClient client = await accepting.AcceptTcpClientAsync(stop.Token).ConfigureAwait(false);
                 _ = Task.Run(() => HandleAsync(client));
             }
         }
