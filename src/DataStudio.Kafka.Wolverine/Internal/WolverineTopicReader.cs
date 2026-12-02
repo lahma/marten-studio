@@ -1,7 +1,6 @@
 using DataStudio.Kafka.Core.Clusters;
 
 using Dekaf.Producer;
-using Dekaf.Security.Sasl;
 
 using Wolverine.Configuration;
 using Wolverine.Kafka;
@@ -66,20 +65,18 @@ internal static class WolverineTopicReader
             }
         }
 
-        PooledClaims claims = PooledClaims.Of(transport, endpoints, v6DefaultsRestored, serviceName);
-
         foreach (KafkaTopic endpoint in endpoints)
         {
             if (endpoint is KafkaTopicGroup group)
             {
                 foreach (string name in group.TopicNames)
                 {
-                    Add(byName, notes, transport, serviceName, claims, cloudEventsSerializers, group, name);
+                    Add(byName, notes, transport, serviceName, v6DefaultsRestored, cloudEventsSerializers, group, name);
                 }
             }
             else if (!string.Equals(endpoint.TopicName, KafkaTopic.WolverineTopicsName, StringComparison.Ordinal))
             {
-                Add(byName, notes, transport, serviceName, claims, cloudEventsSerializers, endpoint, endpoint.TopicName);
+                Add(byName, notes, transport, serviceName, v6DefaultsRestored, cloudEventsSerializers, endpoint, endpoint.TopicName);
             }
         }
 
@@ -127,7 +124,7 @@ internal static class WolverineTopicReader
         List<KafkaSourceNote> notes,
         KafkaTransport transport,
         string? serviceName,
-        PooledClaims claims,
+        bool v6DefaultsRestored,
         IReadOnlyList<Type> cloudEventsSerializers,
         KafkaTopic endpoint,
         string name)
@@ -178,7 +175,7 @@ internal static class WolverineTopicReader
         if (!accumulator.PartitionerRead)
         {
             // The first endpoint of a name decides, claim or none: a later endpoint of the same name must not claim what the first would not.
-            accumulator.Partitioner = claims.For(endpoint);
+            accumulator.Partitioner = ClaimOf(transport, endpoint, v6DefaultsRestored);
             accumulator.PartitionerRead = true;
         }
     }
@@ -250,7 +247,7 @@ internal static class WolverineTopicReader
 
     /// <summary>
     /// The claim for a tenant's topics. A tenant's producer is built from its child transport's own options and from nothing a topic holds (<c>KafkaTransport.ProducerFor</c>
-    /// at <c>V7.0.0-rc.3</c>: a transport other than the topic's parent uses its own <c>ProducerConfig</c>), and those options are the parent's, cloned when Wolverine connected
+    /// at <c>V7.0.0-rc.4</c>: a transport other than the topic's parent uses its own <c>ProducerConfig</c>), and those options are the parent's, cloned when Wolverine connected
     /// the tenant (<c>KafkaTenant.Compile</c>) and then changed by the tenant's own <c>Configure</c>: so they are read, never assumed to be the parent's.
     /// </summary>
     /// <param name="read">What the parent's topology gave.</param>
@@ -267,134 +264,21 @@ internal static class WolverineTopicReader
     }
 
     /// <summary>
-    /// The claims of one transport's topics (D43, D39). Wolverine builds a topic's producer from the topic's own <c>ProducerConfig</c> when it has one and from the transport's when it
+    /// The claim for a topic or topic group (D43, D39). Wolverine builds a topic's producer from the topic's own <c>ProducerConfig</c> when it has one and from the transport's when it
     /// has not, and never copies a partitioner from one to the other (<c>KafkaTopic.GetEffectiveProducerConfig</c> inherits connection settings only), so exactly one of the two is
     /// read. What that object leaves unset, the transport chooses when it starts (<c>KafkaTransport.ConnectAsync</c>): <c>ConsistentRandom</c> where the host called
     /// <c>RestoreV6Defaults()</c>, else Dekaf's default. A registry built before Wolverine starts has not seen that yet, so the adapter applies the rule itself.
-    /// <c>WolverineOptions.V6DefaultsRestored</c> is public at <c>V7.0.0-rc.3</c>.
+    /// <c>WolverineOptions.V6DefaultsRestored</c> is public at <c>V7.0.0-rc.4</c>.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// <b>Wolverine's producer pool shares producers across partitioners.</b> At <c>V7.0.0-rc.3</c> (and on its main branch of 2026-11-30) <c>KafkaProducerPool.Key</c> holds the
-    /// bootstrap servers, client id, TLS, the three SASL fields, <c>EnableIdempotence</c>, <c>Acks</c>, <c>Linger</c> and <c>BatchSize</c> and not the <c>Partitioner</c>, so options that differ
-    /// by the partitioner alone borrow one Dekaf producer, and the first requested decides its partitioner for all of them. Which that is depends on the order senders are built, so the adapter
-    /// cannot know: every topic whose effective options share a pool key with options that choose another partitioner (or none we can claim) is left unclaimed, and pruning is off for it.
-    /// Members that agree keep their claim. The transport's own options are a member, because dead letters and retry-tier moves produce with them.
-    /// </para>
-    /// <para>
-    /// This goes away with a Wolverine release whose pool key includes the partitioner (JasperFx/wolverine#6091): the grouping can then be removed, and the claim is each options object's own again.
-    /// </para>
+    /// Wolverine's producer pool keys a producer by the partitioner too (<c>KafkaProducerPool.Key</c> at <c>V7.0.0-rc.4</c>, JasperFx/wolverine#6091), so options that differ by the partitioner
+    /// alone have producers of their own, and each topic's claim follows its own effective options and nothing else.
     /// </remarks>
-    internal sealed class PooledClaims
-    {
-        private readonly KafkaTransport transport;
-        private readonly bool v6DefaultsRestored;
-        private readonly Dictionary<PoolKey, KafkaPartitioner?> byKey = [];
-
-        private readonly string? serviceName;
-
-        private PooledClaims(KafkaTransport transport, bool v6DefaultsRestored, string? serviceName)
-        {
-            this.transport = transport;
-            this.v6DefaultsRestored = v6DefaultsRestored;
-            this.serviceName = serviceName;
-        }
-
-        /// <summary>Groups the producers of <paramref name="transport" /> and its senders by Wolverine's pool key, and resolves each group's claim.</summary>
-        /// <param name="transport">The transport.</param>
-        /// <param name="endpoints">Its topics and topic groups.</param>
-        /// <param name="v6DefaultsRestored"><c>WolverineOptions.V6DefaultsRestored</c>.</param>
-        /// <param name="serviceName">The application's Wolverine service name, which the transport takes as its producers' client id where none is set.</param>
-        public static PooledClaims Of(KafkaTransport transport, IEnumerable<KafkaTopic> endpoints, bool v6DefaultsRestored, string? serviceName)
-        {
-            PooledClaims claims = new(transport, v6DefaultsRestored, serviceName);
-            Dictionary<PoolKey, List<KafkaPartitioner?>> members = [];
-
-            Add(members, claims.KeyOf(null), Claim(ChosenBy(transport.ProducerConfig, v6DefaultsRestored)));
-
-            foreach (KafkaTopic endpoint in endpoints)
-            {
-                // Only a topic something is sent to asks the pool for a producer.
-                if (endpoint.Subscriptions.Count > 0)
-                {
-                    claims.Join(members, endpoint);
-                }
-            }
-
-            foreach ((PoolKey key, List<KafkaPartitioner?> group) in members)
-            {
-                claims.byKey[key] = Resolve(group);
-            }
-
-            return claims;
-        }
-
-        /// <summary>The claim for <paramref name="endpoint" />: its pool group's when it has one, else its own options'.</summary>
-        /// <param name="endpoint">A topic or topic group of the transport.</param>
-        public KafkaPartitioner? For(KafkaTopic endpoint) =>
-            byKey.TryGetValue(KeyOf(endpoint.ProducerConfig), out KafkaPartitioner? resolved)
-                ? resolved
-                : Claim(ChosenBy(endpoint.ProducerConfig ?? transport.ProducerConfig, v6DefaultsRestored));
-
-        private void Join(Dictionary<PoolKey, List<KafkaPartitioner?>> members, KafkaTopic endpoint) =>
-            Add(members, KeyOf(endpoint.ProducerConfig), Claim(ChosenBy(endpoint.ProducerConfig ?? transport.ProducerConfig, v6DefaultsRestored)));
-
-        private static void Add(Dictionary<PoolKey, List<KafkaPartitioner?>> members, PoolKey key, KafkaPartitioner? claim)
-        {
-            if (!members.TryGetValue(key, out List<KafkaPartitioner?>? group))
-            {
-                group = [];
-                members[key] = group;
-            }
-
-            group.Add(claim);
-        }
-
-        /// <summary>One claim for a group that shares a producer: none when any member has none or the members place keys by different hashes; else the hash, as its empty-key-safe variant if any member needs it.</summary>
-        private static KafkaPartitioner? Resolve(List<KafkaPartitioner?> group)
-        {
-            if (group.Exists(static x => x is null) || group.Select(static x => x!.Name).Distinct(StringComparer.Ordinal).Count() > 1)
-            {
-                return null;
-            }
-
-            return group.Find(static x => ReferenceEquals(x, StickyMurmur2)) ?? group[0];
-        }
-
-        /// <summary>
-        /// The effective options of a producer as the pool keys them: the connection fields a topic's own options inherit, and what the transport fills in when it starts, which a registry
-        /// built before then has not seen (<c>KafkaTransport.ConnectAsync</c>: <c>EnableIdempotence ??= !V6DefaultsRestored</c>; <c>tryBuildSystemEndpoints</c>: <c>ProducerConfig.ClientId ??= ServiceName</c>).
-        /// </summary>
-        private PoolKey KeyOf(KafkaProducerOptions? own)
-        {
-            KafkaProducerOptions parent = transport.ProducerConfig;
-            KafkaProducerOptions options = own ?? parent;
-
-            return new PoolKey(
-                options.BootstrapServers ?? parent.BootstrapServers,
-                options.ClientId ?? parent.ClientId ?? serviceName,
-                options.UseTls ?? parent.UseTls,
-                options.SaslMechanism ?? parent.SaslMechanism,
-                options.SaslUsername ?? parent.SaslUsername,
-                options.SaslPassword ?? parent.SaslPassword,
-                options.EnableIdempotence ?? !v6DefaultsRestored,
-                options.Acks,
-                options.Linger,
-                options.BatchSize);
-        }
-
-        private readonly record struct PoolKey(
-            string? BootstrapServers,
-            string? ClientId,
-            bool? UseTls,
-            SaslMechanism? SaslMechanism,
-            string? SaslUsername,
-            string? SaslPassword,
-            bool EnableIdempotence,
-            Acks? Acks,
-            TimeSpan? Linger,
-            int? BatchSize);
-    }
+    /// <param name="transport">The topic's transport.</param>
+    /// <param name="endpoint">A topic or topic group of the transport.</param>
+    /// <param name="v6DefaultsRestored"><c>WolverineOptions.V6DefaultsRestored</c>.</param>
+    private static KafkaPartitioner? ClaimOf(KafkaTransport transport, KafkaTopic endpoint, bool v6DefaultsRestored) =>
+        Claim(ChosenBy(endpoint.ProducerConfig ?? transport.ProducerConfig, v6DefaultsRestored));
 
     /// <summary>
     /// Dekaf's <c>Default</c> and <c>Sticky</c> partitioners (the same code): a non-empty key goes by murmur2, and a null or empty key to a sticky partition. The engine's

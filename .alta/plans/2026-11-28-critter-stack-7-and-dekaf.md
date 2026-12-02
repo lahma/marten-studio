@@ -330,7 +330,9 @@ day. Dekaf 1.30.0 (2026-11-29) fixes both:
       - a fail-closed classification test covers every Dekaf option.
 - [x] The partitioner claim from Wolverine's options (#109 9; packet 360-P, PR #118): `KafkaProducerOptions.Partitioner` per topic or transport, and
       `WolverineOptions.V6DefaultsRestored` (`ConsistentRandom` where none is chosen), mapped to the engine's Murmur2, Crc32 or Fnv1a. A
-      partitioner with no key hash makes no claim.
+      partitioner with no key hash makes no claim. At 7.0.0-rc.3 Wolverine's producer pool did not key by the partitioner, so the adapter grouped the
+      transport and its topics by the pool's key and claimed nothing where a group disagreed (360-P); rc.4 keys it by the partitioner
+      (JasperFx/wolverine#6091, #6092), and packet 380-W removed the grouping: each topic's claim follows its own effective options again.
 
 ## Decisions for the owner
 

@@ -233,7 +233,7 @@ arrives through `Weasel.Postgresql`. The engine (`DataStudio.Postgres.Diagnostic
 and no Kafka client; the Confluent driver `DataStudio.Kafka.Confluent` takes `DataStudio.Kafka.Core` at exactly its own version and `Confluent.Kafka` (floor
 `2.14.0`); the Dekaf driver `DataStudio.Kafka.Dekaf` `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three codec packages (floor
 `1.31.0`, the first Dekaf with public views of a built client, which D37's read-only check reads: owner decision of 2026-12-02) and the three `Microsoft.Extensions.*` abstractions at `10.0.15`, which that Dekaf asks for (its own rows, so the engine's, the Confluent driver's and the adapter's stay at `10.0.14`); and `DataStudio.Kafka.Wolverine` `DataStudio.Kafka.Core` at exactly its own
-version and `WolverineFx.Kafka` (floor `7.0.0-rc.3`). No `Marten.AspNetCore`. The floors follow the latest releases (*Package budget changes*,
+version and `WolverineFx.Kafka` (floor `7.0.0-rc.4`). No `Marten.AspNetCore`. The floors follow the latest releases (*Package budget changes*,
 2026-11-03, 2026-11-28, 2026-11-30, 2026-12-01 and 2026-12-02), tested and packed as [build/AGENTS.md](build/AGENTS.md) says. Full text: [build-and-release.md](docs/maintainers/build-and-release.md#d3).
 
 **D4 — Capabilities are a class of booleans, all defaulting to `false`.** A freshly mapped studio is a read-only

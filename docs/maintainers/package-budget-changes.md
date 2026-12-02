@@ -941,3 +941,12 @@ that surfaced only because the orchestrator ran `-p:DataStudioDekafVersion=1.31.
 - **`Pack` is unchanged in what it packs:** it refuses a `--dekaf-version` that is not the floor (`AssertPackingAtTheDekafFloor`), beside the driver project's own `KafkaDekafPackOnlyAtTheDekafFloor`. No nuspec moves.
 
 Exit: none planned; the latest-tested Dekaf is bumped with each Dekaf release read, and the floor only for a reason of its own.
+
+**2026-12-02 - floor to WolverineFx.Kafka 7.0.0-rc.4 (3.0.0-preview.4, packet 380-W); no package added.**
+WolverineFx.Kafka 7.0.0-rc.4 (nuget.org, 2026-12-02) has one Kafka change since rc.3, commit `3f93b5ab1`, "GH-6091 KafkaProducerPool keys producers by their partitioner too" (JasperFx/wolverine#6091, fixed by #6092): `KafkaProducerPool.Key` now holds the `Partitioner`, so options that differ by it alone have producers of their own. What moved in `Directory.Packages.props`:
+
+- **`WolverineFx.Kafka`: `[7.0.0-rc.4, 8.0.0)`** (from `[7.0.0-rc.3, 8.0.0)`) and **`WolverineFx.RuntimeCompilation` `7.0.0-rc.4`** (the Kafka sample only, which matches WolverineFx's version; it was `7.0.0-rc.3`). Compared nuspec to nuspec (net10.0 groups; from the NuGet cache): `WolverineFx.Kafka` differs only in its own version and in `WolverineFx` `7.0.0-rc.3` to `7.0.0-rc.4`;
+  `Dekaf` and its two schema-registry packages stay `1.25.0`. `WolverineFx` differs only in its own version and `WolverineFx.Analyzers` `7.0.0-rc.4`; its `JasperFx` dependencies stay `3.20.1`. **No dependency moves** beyond Wolverine's own packages, so a host that holds Marten rc.4 and Wolverine rc.4 still resolves one JasperFx, 3.20.1, and no other row of `Directory.Packages.props` moves.
+- **What it removes:** the Wolverine adapter's grouping of the transport and its sending topics by the pool's key (`WolverineTopicReader.PooledClaims`, packet 360-P), which existed only because rc.3's pool shared one producer across partitioners. Each topic's partitioner claim follows its own effective options again.
+
+What it does to a host: a Wolverine 7.0.0-rc.3 host is raised to rc.4. The adapter's nuspec lists `WolverineFx.Kafka [7.0.0-rc.4, 8.0.0)`; `Pack` asserts the range. Exit: the 3.0.0 pull request moves the release-candidate floors to their stable versions.
