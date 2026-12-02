@@ -73,6 +73,11 @@ public class SampleHostLiveTests(SampleHostFixture fixture) : IClassFixture<Samp
 
         SampleKafkaJudge.Judge(metadata.Topics.Select(static x => x.Topic)).Verdict.Should().Be(SampleKafkaVerdict.AlreadySeeded);
 
+        // One partition for each internal topic (SampleKafka.CreateContainer), so that the coordinators the seed needs answer at once on a fresh
+        // broker: the seed's offset commit created __consumer_offsets, and __transaction_state exists only once something transactional ran.
+        metadata.Topics.Single(static x => x.Topic == "__consumer_offsets").Partitions.Should().ContainSingle("the sample's broker is started with offsets.topic.num.partitions=1");
+        metadata.Topics.Where(static x => x.Topic == "__transaction_state").Should().OnlyContain(static x => x.Partitions.Count == 1, "transaction.state.log.num.partitions=1, where the topic exists");
+
         // About 1,000 records in each partition of orders.v1 (where murmur2 puts the keys), 6,000 in all, written up to the marker's own offset.
         using IConsumer<Ignore, Ignore> consumer = new ConsumerBuilder<Ignore, Ignore>(
             new ConsumerConfig { BootstrapServers = fixture.Host.KafkaBootstrap, GroupId = "sample-live-test-probe", EnableAutoCommit = false }).Build();

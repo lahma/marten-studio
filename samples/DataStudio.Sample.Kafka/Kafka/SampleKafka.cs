@@ -117,6 +117,13 @@ internal sealed class SampleKafka : IAsyncDisposable
             // listener fixes it. It is bound to the container's own loopback, so nothing outside the container can reach it. (The same
             // workaround the Kafka module's live suite carries, KafkaFixture.)
             .WithListener("localhost:9095")
+
+            // One partition for each internal topic, instead of Kafka's 50. A fresh broker loads __consumer_offsets and __transaction_state
+            // before its group and transaction coordinators answer, and the seed needs both: the producer's idempotence id and the offset
+            // commit. On a busy machine 50 partitions each outlasted the seed's 60 s of retries ("Coordinator load in progress"). This
+            // broker has one node and is the sample's alone, so nothing needs the 50.
+            .WithEnvironment("KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS", "1")
+            .WithEnvironment("KAFKA_TRANSACTION_STATE_LOG_NUM_PARTITIONS", "1")
             .WithLabel(SampleLabel, "true");
 
         if (reuse)
