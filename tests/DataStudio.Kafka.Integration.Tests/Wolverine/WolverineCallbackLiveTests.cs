@@ -110,7 +110,7 @@ internal static class BrokerInventory
 
 /// <summary>
 /// The positive proof (decision 11): the cluster's SCRAM credentials are only in <c>ConfigureConsumerBuilders</c>, <c>ConfigureAdminClientBuilders</c> and <c>ConfigureProducerBuilders</c>; the curated connection names the servers
-/// and nothing else. The Dekaf driver lists the cluster, reads its metadata (the admin client and the fresh-metadata pool, both with the callback's credentials), scans its topic, and the broker, asked as a principal that could have
+/// and nothing else. The Dekaf driver lists the cluster, reads its metadata (the admin client, with the callback's credentials), scans its topic, and the broker, asked as a principal that could have
 /// created anything, shows that no topic and no group appeared.
 /// </summary>
 [Collection(KafkaCollections.V4Scram)]
@@ -166,7 +166,7 @@ public sealed class WolverineCallbackScramLiveTests(ScramKafka4Fixture broker)
             neutral.Consumer.ClientCallback.Should().NotBeNull();
             neutral.Admin.ClientCallback.Should().NotBeNull();
 
-            // The metadata reads: the admin client and the fresh-metadata pool both authenticate with what the callback set.
+            // The metadata reads: the admin client authenticates with what the callback set.
             IKafkaDiagnostics diagnostics = app.Services.GetRequiredService<IKafkaDiagnostics>();
             KafkaClusterStatus status = await diagnostics.GetClusterAsync("wolverine", [topic, ghost], Token);
 
@@ -176,7 +176,7 @@ public sealed class WolverineCallbackScramLiveTests(ScramKafka4Fixture broker)
             status.Topics.Single(x => x.Topic == topic).Listed.Should().BeTrue();
 
             // A topic that does not exist, asked about through the diagnostics: the driver reads metadata only with all-topics requests, so this read never reaches the callback-built admin client's metadata layer.
-            // The answer is "not listed", and the broker inventory below, taken as a super user, shows the engine created nothing. The flag itself (AllowAutoTopicCreation = false) is pinned by DekafCallbackCheckTests.
+            // The answer is "not listed", and the broker inventory below, taken as a super user, shows the engine created nothing. The flag itself (WithAllowAutoTopicCreation(false), the builder's last word) is pinned by DekafCallbackCheckTests.
             status.Topics.Single(x => x.Topic == ghost).Listed.Should().BeFalse();
             (await diagnostics.GetTopicAsync("wolverine", ghost, Token)).Problem.Should().NotBeNull("a missing topic is a value, never a topic");
 
@@ -400,7 +400,7 @@ public sealed class WolverineCallbackHostileLiveTests(Kafka4Fixture broker)
 
 /// <summary>
 /// TLS (decision 11), with the fixture's own CA: the curated connection is plain SASL with no TLS and the callbacks turn it on with <c>UseTls(TlsConfig)</c> and a custom CA. The Dekaf driver runs them on its clients: the cluster reaches
-/// the TLS listener, and the fresh-metadata pool takes the callback's TLS configuration as the admin client does.
+/// the TLS listener, and the admin client, which reads fresh metadata on its own connection, takes the callback's TLS configuration.
 /// </summary>
 [Collection(KafkaCollections.V4Tls)]
 public sealed class WolverineCallbackTlsLiveTests(TlsKafka4Fixture broker)
@@ -446,7 +446,7 @@ public sealed class WolverineCallbackTlsLiveTests(TlsKafka4Fixture broker)
             IKafkaDiagnostics diagnostics = app.Services.GetRequiredService<IKafkaDiagnostics>();
             KafkaClusterStatus status = await diagnostics.GetClusterAsync("wolverine", [topic], Token);
 
-            status.Problem.Should().BeNull("the admin client and the fresh-metadata pool reached the TLS listener with the callback's CA");
+            status.Problem.Should().BeNull("the admin client reached the TLS listener with the callback's CA");
             status.Topics.Should().ContainSingle().Which.Listed.Should().BeTrue();
 
             KafkaTopicStatus offsets = await diagnostics.GetTopicAsync("wolverine", topic, Token);

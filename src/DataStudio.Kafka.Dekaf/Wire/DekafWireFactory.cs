@@ -34,9 +34,8 @@ internal sealed class DekafWireFactory(
     /// <param name="cluster">The cluster.</param>
     /// <param name="requestTimeout">The engine's request timeout.</param>
     /// <param name="clientLoggers">The engine's logger adapter.</param>
-    /// <param name="time">The clock a replaced client's age is read from: the engine's.</param>
     /// <param name="trustedRoots">The roots a TLS connection trusts in addition to the system's; <see langword="null" /> outside the live suite.</param>
     public static DekafAdminReads BuildAdmin(
-        KafkaClusterDefinition cluster, TimeSpan requestTimeout, DekafClientLoggers clientLoggers, TimeProvider? time = null, X509Certificate2Collection? trustedRoots = null) =>
-        new(DekafClientSettings.Admin(cluster, requestTimeout, trustedRoots), clientLoggers.For(cluster.Key, "admin"), time);
+        KafkaClusterDefinition cluster, TimeSpan requestTimeout, DekafClientLoggers clientLoggers, X509Certificate2Collection? trustedRoots = null) =>
+        new(DekafClientSettings.Admin(cluster, requestTimeout, trustedRoots), clientLoggers.For(cluster.Key, "admin"));
 }

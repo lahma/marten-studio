@@ -1,0 +1,51 @@
+using System.Reflection;
+
+using Dekaf.Admin;
+using Dekaf.Consumer;
+using Dekaf.Metadata;
+
+namespace DataStudio.Kafka.Tests.Wire;
+
+/// <summary>
+/// What a test may read of a client the driver built, by reflection and in test code only. The driver itself reaches no private member of Dekaf (<c>ForbiddenDekafCallsTests</c> holds the allow-list empty): it
+/// checks a built client through Dekaf's public views. A test that has to see a setting no view shows (a proxy, a timeout, the metadata refresh interval) reads Dekaf's own fields here, and fails with a sentence
+/// naming the member when a Dekaf moves it.
+/// </summary>
+internal static class DekafBuilt
+{
+    private const BindingFlags NonPublic = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    /// <summary>The options an admin client was built with.</summary>
+    /// <param name="client">The client a builder built.</param>
+    public static AdminClientOptions AdminOptions(IAdminClient client) =>
+        (AdminClientOptions) Field(typeof(AdminClient), "_options", client);
+
+    /// <summary>The options of the metadata layer of an admin client (auto-creation and the refresh interval).</summary>
+    /// <param name="client">The client a builder built.</param>
+    public static MetadataOptions AdminMetadataOptions(IAdminClient client)
+    {
+        object manager = Field(typeof(AdminClient), "_metadataManager", client);
+
+        return (MetadataOptions) (manager.GetType().GetProperty("Options", NonPublic)?.GetValue(manager)
+            ?? throw new InvalidOperationException("Dekaf's MetadataManager has no Options: the floor moved, so read its source again."));
+    }
+
+    /// <summary>Whether the metadata layer of an admin client resolves broker names through its proxy (an internal setting of Dekaf's metadata options, set by the client from its proxy).</summary>
+    /// <param name="client">The client a builder built.</param>
+    public static bool ResolvesDnsThroughProxy(IAdminClient client)
+    {
+        MetadataOptions options = AdminMetadataOptions(client);
+
+        return (bool) (typeof(MetadataOptions).GetProperty("ResolveDnsThroughProxy", NonPublic | BindingFlags.Public)?.GetValue(options)
+            ?? throw new InvalidOperationException("Dekaf's MetadataOptions has no ResolveDnsThroughProxy: the floor moved, so read its source again."));
+    }
+
+    /// <summary>The options a consumer was built with.</summary>
+    /// <param name="consumer">The consumer a builder built.</param>
+    public static ConsumerOptions ConsumerOptions(IKafkaConsumer<string, byte[]> consumer) =>
+        (ConsumerOptions) Field(typeof(KafkaConsumer<string, byte[]>), "_options", consumer);
+
+    private static object Field(Type type, string name, object target) =>
+        type.GetField(name, NonPublic)?.GetValue(target)
+        ?? throw new InvalidOperationException($"Dekaf's {type.Name} has no field {name}: the floor moved, so read its source again.");
+}

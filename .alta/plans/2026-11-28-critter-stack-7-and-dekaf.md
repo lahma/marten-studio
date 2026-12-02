@@ -359,6 +359,10 @@ day. Dekaf 1.30.0 (2026-11-29) fixes both:
    - **Guards:** Dekaf's version guard bounds it, and it fails closed. A cluster whose callbacks cannot be checked is not listed, with a
      note.
    - **Exit:** the helper goes when a Dekaf release has the public view.
+   - **Exit taken (owner, 2026-12-02; packet 370-D):** Dekaf 1.31.0 (thomhurst/Dekaf#4268 through #4273) has the public views
+     (`IAdminClientConfigurationInfo`, `IConsumerConfigurationInfo`), `WithRequestTimeout`, `WithAllowAutoTopicCreation` and a
+     `ListTopicsAsync` that asks the cluster. The private read, the copy, the reference build and the fresh-metadata pool are gone,
+     the floor is 1.31.0, and a proxy a callback sets is carried by Dekaf's own client.
 
 ## Risks
 

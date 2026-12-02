@@ -50,7 +50,7 @@ public class PublicApiTest
 
     /// <summary>
     /// The Dekaf driver's public surface (AGENTS.md D36, hard rule 7): <c>UseDekaf</c>, an extension method in the engine's namespace, and the driver's options. Everything else is internal.
-    /// The package is packed since 3.0.0-preview.2 (310-F, on Dekaf 1.30.0, which can turn client telemetry off: D37).
+    /// The package is packed since 3.0.0-preview.2 (310-F, on Dekaf 1.30.0, which can turn client telemetry off: D37; the floor is 1.31.0 since 370-D).
     /// </summary>
     [Fact]
     public async Task The_dekaf_driver_public_api_has_not_changed_unintentionally()

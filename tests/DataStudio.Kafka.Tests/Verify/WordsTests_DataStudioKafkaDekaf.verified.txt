@@ -55,37 +55,31 @@ the engine must know a partition ran out
 [PrefetchSize]
 the clients' defaults prefetch 143 MiB per consumer
 
-[CallbackRefused("<label>", "<client>", Group, "<detail>", "<dekafVersion>")]
+[CallbackRefused("<label>", "<client>", Group, "<detail>")]
 <label>: a builder callback of its <client> sets a consumer group id, which Data Studio's read-only clients never carry, so it was not listed.
 
-[CallbackRefused("<label>", "<client>", Interceptor, "<detail>", "<dekafVersion>")]
+[CallbackRefused("<label>", "<client>", Interceptor, "<detail>")]
 <label>: a builder callback of its <client> registers an interceptor, which Data Studio's read-only clients never carry, so it was not listed.
 
-[CallbackRefused("<label>", "<client>", RecordFilter, "<detail>", "<dekafVersion>")]
+[CallbackRefused("<label>", "<client>", RecordFilter, "<detail>")]
 <label>: a builder callback of its <client> sets a record filter, which Data Studio's read-only clients never carry, so it was not listed.
 
-[CallbackRefused("<label>", "<client>", OtherServers, "<detail>", "<dekafVersion>")]
+[CallbackRefused("<label>", "<client>", OtherServers, "<detail>")]
 <label>: a builder callback of its <client> connects to other servers than the cluster's options name, which Data Studio's read-only clients never carry, so it was not listed.
 
-[CallbackRefused("<label>", "<client>", Subscription, "<detail>", "<dekafVersion>")]
+[CallbackRefused("<label>", "<client>", Subscription, "<detail>")]
 <label>: a builder callback of its <client> subscribes to topics, which Data Studio's read-only clients never carry, so it was not listed.
 
-[CallbackRefused("<label>", "<client>", NewPartitionsReset, "<detail>", "<dekafVersion>")]
-<label>: a builder callback of its <client> sets an offset reset for newly added partitions, which Data Studio's read-only clients never carry, so it was not listed.
-
-[CallbackRefused("<label>", "<client>", Setting, "<detail>", "<dekafVersion>")]
-<label>: a builder callback of its <client> changes the setting <detail>, which Data Studio's read-only clients never carry, so it was not listed.
-
-[CallbackRefused("<label>", "<client>", Threw, "<detail>", "<dekafVersion>")]
+[CallbackRefused("<label>", "<client>", Threw, "<detail>")]
 <label>: a builder callback of its <client> threw (<detail>), so it was not listed.
 
-[CallbackRefused("<label>", "<client>", BuildRefused, "<detail>", "<dekafVersion>")]
+[CallbackRefused("<label>", "<client>", BuildRefused, "<detail>")]
 <label>: Dekaf refused the options a builder callback of its <client> built (<detail>), so it was not listed.
 
-[CallbackRefused("<label>", "<client>", Unreadable, "<detail>", "<dekafVersion>")]
-<label>: this Dekaf (<dekafVersion>) does not let Data Studio read the options its builders built, so the builder callback of its <client> could not be checked and it was not listed.
+[CallbackRefused("<label>", "<client>", Unreadable, "<detail>")]
+<label>: Data Studio could not see what a builder callback of its <client> built, so it was not listed.
 
-[CallbackRefused("<label>", "<client>", WrongType, "<detail>", "<dekafVersion>")]
+[CallbackRefused("<label>", "<client>", WrongType, "<detail>")]
 <label>: a builder callback of its <client> is not one of the builders the Dekaf driver runs, so it was not listed.
 
 [ClientRefusal(1.30.0, 1.30.0, "<ownVersion>")]

@@ -208,9 +208,12 @@
   </ItemGroup>
 
   <!--
-    The Dekaf version of the Dekaf driver (src/DataStudio.Kafka.Dekaf; AGENTS.md D36; Package budget changes, 2026-11-28 and 2026-11-30). DataStudioDekafFloor is 1.30.0, the first Dekaf that can turn
-    client telemetry off (WithMetricsPush(false), thomhurst/Dekaf#4221, which D37 needs: the engine's clients push no metrics) and that reports a LogAppendTime record's broker timestamp
-    (#4220, D38). It is higher than the 1.25.0 WolverineFx.Kafka 7.0.0-rc.3 pins, so a Wolverine 7 host that adds the driver is raised from Dekaf 1.25.0 to 1.30.0: a minor of the same major,
+    The Dekaf version of the Dekaf driver (src/DataStudio.Kafka.Dekaf; AGENTS.md D36; Package budget changes, 2026-11-28, 2026-11-30 and 2026-12-02). DataStudioDekafFloor is 1.31.0 (the owner's decision of
+    2026-12-02, the exit of plan decision 9), the first Dekaf with
+    the public views of a built client (IAdminClientConfigurationInfo and IConsumerConfigurationInfo, thomhurst/Dekaf#4268), which D37's read-only check reads instead of Dekaf's private options, and with
+    AdminClientBuilder.WithRequestTimeout and WithAllowAutoTopicCreation and a ListTopicsAsync that asks the cluster on every call, which the driver's metadata reads use. 1.31.0 also carries what 1.30.0 first had:
+    client telemetry that can be turned off (WithMetricsPush(false), #4221, which D37 needs: the engine's clients push no metrics) and a LogAppendTime record's broker timestamp (#4220, D38).
+    It is higher than the 1.25.0 WolverineFx.Kafka 7.0.0-rc.3 pins, so a Wolverine 7 host that adds the driver is raised from Dekaf 1.25.0 to 1.31.0: a minor of the same major,
     which the live Wolverine 7 test runs beside the driver. The four rows are one floor, as NuGet reads a bare version: the codec packages are versioned with Dekaf, so they move together, and only to a
     release read here. The driver is packed, at this floor only (KafkaDekafPackOnlyAtTheDekafFloor in its project).
 
@@ -219,9 +222,9 @@
     projects get Dekaf transitively from it, at the version its rows give.
   -->
   <PropertyGroup Label="Kafka Dekaf version">
-    <DataStudioDekafFloor>1.30.0</DataStudioDekafFloor>
+    <DataStudioDekafFloor>1.31.0</DataStudioDekafFloor>
     <DataStudioDekafVersion Condition="'$(DataStudioDekafVersion)' == ''">$(DataStudioDekafFloor)</DataStudioDekafVersion>
-    <!-- Dekaf 1.30.0's net10.0 asset asks for Microsoft.Extensions.Logging.Abstractions and Options 10.0.15 (and Options 10.0.15 for DependencyInjection.Abstractions 10.0.15): the driver's own rows, below, so that
+    <!-- Dekaf 1.31.0's net10.0 asset (the same dependencies as 1.30.0's) asks for Microsoft.Extensions.Logging.Abstractions and Options 10.0.15 (and Options 10.0.15 for DependencyInjection.Abstractions 10.0.15): the driver's own rows, below, so that
          DataStudio.Kafka.Core, the Confluent driver and the Wolverine adapter keep packing with DataStudioKafkaExtensionsVersion. -->
     <DataStudioDekafExtensionsVersion>10.0.15</DataStudioDekafExtensionsVersion>
   </PropertyGroup>

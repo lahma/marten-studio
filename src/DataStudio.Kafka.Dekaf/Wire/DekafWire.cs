@@ -157,9 +157,7 @@ internal sealed class DekafWire(
                         _ => OffsetSpec.Timestamp,
                     };
 
-                    // Dekaf routes the request by its own cached leaders, so the client is first replaced by a fresh one when its cache differs from the answer above.
-                    admin.AlignRouting(view, askable.Select(static x => new DekafTopicPartition(x.Topic, x.Partition)));
-
+                    // Dekaf routes the request by its own cached leaders, which the metadata read above refreshed (the same all-topics request), so they are as new as the answer.
                     IReadOnlyDictionary<DekafTopicPartition, ListOffsetsResultInfo> result = await admin
                         .ListOffsetsAsync(
                             askable.Select(x => new TopicPartitionOffsetSpec

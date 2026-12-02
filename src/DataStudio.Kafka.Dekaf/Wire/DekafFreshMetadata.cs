@@ -1,8 +1,7 @@
 using Dekaf.Admin;
 using Dekaf.Metadata;
-using Dekaf.Networking;
 
-using Microsoft.Extensions.Logging;
+using DekafErrorCode = Dekaf.Protocol.ErrorCode;
 
 namespace DataStudio.Kafka.Dekaf.Wire;
 
@@ -30,22 +29,27 @@ internal sealed record DekafMetadataView(IReadOnlyList<TopicInfo> Topics, IReadO
 }
 
 /// <summary>
-/// The driver's own metadata, read afresh for every call (D38). Dekaf's admin client keeps its metadata in a cache that is filled once and refreshed every 15 minutes, and no public member of
-/// it forces a refresh of every topic, so a topic or a partition added since the client started would be missing from a window built on it, and the scan would report a negative that is not
-/// true. Dekaf's <see cref="MetadataManager" /> is public, and <see cref="MetadataManager.RefreshMetadataAsync(CancellationToken)" /> sends an all-topics Metadata request, which names
-/// no topic and therefore never creates one; this class owns one over a connection pool of its own (the client's settings, no background refresh, auto-creation off) and sends that request
-/// for each read. It starts no telemetry (D37): a connection pool and a metadata manager send no <c>GetTelemetrySubscriptions</c> request, only a Dekaf client does, and the clients the driver builds turn that off (<c>DekafAdminSettings.MetricsPush</c>).
+/// The driver's own metadata, read afresh for every call (D38). Dekaf's admin client keeps its metadata in a cache that is refreshed in the background every 15 minutes, so a topic or a partition added since
+/// would be missing from a window built on the cache alone, and the scan would report a negative that is not true. Since Dekaf 1.31.0 <c>ListTopicsAsync</c> asks the cluster on every call (an all-topics Metadata request,
+/// which names no topic and therefore never creates one), and the client's own <see cref="IAdminClient.Metadata" /> is then fresh: the request is that call, and the answer is read from the metadata it refreshed (topics, partitions,
+/// leaders, brokers, cluster id and controller), on the admin client's own connection and with its own credentials, so the driver holds one connection pool per cluster. It starts no telemetry (D37): the client the driver builds
+/// turns that off (<c>DekafAdminSettings.MetricsPush</c>).
 /// </summary>
 /// <remarks>
+/// <para>
 /// <b>One request for the calls that wait together.</b> A call takes the answer of a request that <i>began after the call did</i>, so every answer is of a request sent for it (D38) and none
 /// is older than the call. A call that arrives while a request is running therefore waits for the next one, and every call that arrives meanwhile shares that next request: a window
 /// resolution's concurrent calls cost one or two requests, not one each. A failure is shared by the calls that joined that request, and the next call starts afresh. A call's own cancellation
-/// ends its wait and never the request another call is waiting on; the request has its own deadline.
+/// ends its wait and never the request another call is waiting on; the request has its own deadline. The flights also make the first call exact: the first request is the one that initializes the client, and a call that
+/// arrives during it waits for the next, which is a forced refresh.
+/// </para>
+/// <para>
+/// <b>Not one atomic snapshot.</b> <c>admin.Metadata</c>'s reads (the topics, the brokers, the cluster id, the controller) are separate volatile reads of the client's metadata, so a background refresh between them mixes two
+/// fresh answers of the cluster, never a stale one: the answer is at least as new as the request that was sent for the call.
+/// </para>
 /// </remarks>
 internal sealed class DekafFreshMetadata : IDisposable
 {
-    private readonly ConnectionPool? pool;
-    private readonly MetadataManager? manager;
     private readonly Func<CancellationToken, Task<DekafMetadataView>> request;
     private readonly TimeSpan requestTimeout;
     private readonly CancellationTokenSource shutdown = new();
@@ -54,19 +58,13 @@ internal sealed class DekafFreshMetadata : IDisposable
     private Flight? next;
     private int disposed;
 
-    /// <summary>Builds the pool and the manager; nothing connects until the first read.</summary>
-    /// <param name="build">What the cluster's admin client is built from: today's options, or a callback's (the callback's credentials and TLS reach this connection as they reach the client's).</param>
+    /// <summary>Reads the metadata through the cluster's admin client; nothing connects until the first read.</summary>
+    /// <param name="admin">The cluster's admin client, which the caller owns and disposes.</param>
     /// <param name="requestTimeout">The engine's request timeout.</param>
-    /// <param name="loggerFactory">The engine's logger adapter.</param>
-    public DekafFreshMetadata(DekafAdminBuild build, TimeSpan requestTimeout, ILoggerFactory loggerFactory)
+    public DekafFreshMetadata(IAdminClient admin, TimeSpan requestTimeout)
+        : this(token => SendAsync(admin, token), requestTimeout)
     {
-        ArgumentNullException.ThrowIfNull(build);
-        AdminClientOptions options = build.Options;
-
-        pool = new ConnectionPool(options.ClientId, ConnectionOptionsOf(options), loggerFactory);
-        manager = new MetadataManager(pool, options.BootstrapServers, build.FreshMetadata, loggerFactory.CreateLogger<MetadataManager>());
-        this.requestTimeout = requestTimeout;
-        request = SendAsync;
+        ArgumentNullException.ThrowIfNull(admin);
     }
 
     /// <summary>A source of a test's own: what sends one request, for counting them.</summary>
@@ -77,41 +75,6 @@ internal sealed class DekafFreshMetadata : IDisposable
         this.request = request;
         this.requestTimeout = requestTimeout;
     }
-
-    /// <summary>
-    /// The connection options the fresh connection is built with, from the admin client's own options: every setting Dekaf's <c>AdminClient</c> maps to its connection, authentication included
-    /// (a callback sets a credential provider, an OAuth bearer provider, an MSK IAM configuration or a GSSAPI one, and a fresh connection that lacked it would hang until its deadline).
-    /// <c>DekafFreshMetadataTests</c> compares this with what <c>AdminClient</c>'s own constructor maps and fails on a <c>ConnectionOptions</c> property that is in neither.
-    /// </summary>
-    /// <param name="options">The admin client's options.</param>
-    internal static ConnectionOptions ConnectionOptionsOf(AdminClientOptions options) => new()
-    {
-        UseTls = options.UseTls,
-        TlsConfig = options.TlsConfig,
-        RemoteCertificateValidationCallback = options.RemoteCertificateValidationCallback,
-        ConnectionTimeout = options.ConnectionTimeout,
-        ConnectionTimeoutMax = options.ConnectionTimeoutMax,
-        EnableTcpKeepAlive = options.EnableTcpKeepAlive,
-        TcpKeepAliveTime = options.TcpKeepAliveTime,
-        TcpKeepAliveInterval = options.TcpKeepAliveInterval,
-        TcpKeepAliveRetryCount = options.TcpKeepAliveRetryCount,
-        RequestTimeout = TimeSpan.FromMilliseconds(options.RequestTimeoutMs),
-        ReconnectBackoff = TimeSpan.FromMilliseconds(options.ReconnectBackoffMs),
-        ReconnectBackoffMax = TimeSpan.FromMilliseconds(options.ReconnectBackoffMaxMs),
-        ConnectionsMaxIdleMs = options.ConnectionsMaxIdleMs,
-        SaslMechanism = options.SaslMechanism,
-        SaslUsername = options.SaslUsername,
-        SaslPassword = options.SaslPassword,
-        SaslCredentialProvider = options.SaslCredentialProvider,
-        SaslScramTokenAuth = options.SaslScramTokenAuth,
-        SaslScramMaxIterations = options.SaslScramMaxIterations,
-        GssapiConfig = options.GssapiConfig,
-        OAuthBearerConfig = options.OAuthBearerConfig,
-        OAuthBearerTokenProvider = options.OAuthBearerTokenProvider,
-        OAuthBearerToken = options.OAuthBearerToken,
-        AwsMskIamConfig = options.AwsMskIamConfig,
-        ClientDnsLookup = options.ClientDnsLookup,
-    };
 
     /// <summary>Returns what an all-topics Metadata request, sent after this call began, answered.</summary>
     /// <param name="cancellationToken">The call's deadline: it ends this call's wait only.</param>
@@ -138,37 +101,26 @@ internal sealed class DekafFreshMetadata : IDisposable
         return flight.Source.Task.WaitAsync(cancellationToken);
     }
 
-    /// <summary>Disposes the manager and the pool; a failing dispose is the caller's to log.</summary>
+    /// <summary>Ends the request that is running and refuses new reads; the admin client is its owner's to dispose.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref disposed, 1) == 0)
         {
             shutdown.Cancel();
-
-            if (manager is not null && pool is not null)
-            {
-                manager.DisposeAsync().AsTask().GetAwaiter().GetResult();
-                pool.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            }
-
             shutdown.Dispose();
         }
     }
 
-    private async Task<DekafMetadataView> SendAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// One request: <c>ListTopicsAsync</c>, which asks the cluster every call (Dekaf 1.31.0; the first call initializes the client with the same all-topics request), then the client's own metadata, which it refreshed.
+    /// A topic the cache keeps only because a call asked for a name that does not exist (<c>UnknownTopicOrPartition</c>) is not a topic; the driver names none, and the filter is Dekaf's own in <c>ListTopicsAsync</c>.
+    /// </summary>
+    private static async Task<DekafMetadataView> SendAsync(IAdminClient admin, CancellationToken cancellationToken)
     {
-        // The first read initializes the manager, which is itself an all-topics request; every later one forces one.
-        if (manager!.Metadata.LastRefreshed == default)
-        {
-            await manager.InitializeAsync(cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            await manager.RefreshMetadataAsync(topics: null, forceRefresh: true, cancellationToken).ConfigureAwait(false);
-        }
+        await admin.ListTopicsAsync(new ListTopicsOptions { ListInternal = true }, cancellationToken).ConfigureAwait(false);
 
-        ClusterMetadata metadata = manager.Metadata;
-        return new DekafMetadataView(metadata.GetTopics(), metadata.GetBrokers(), metadata.ClusterId, metadata.ControllerId);
+        ClusterMetadata metadata = admin.Metadata;
+        return new DekafMetadataView([.. metadata.GetTopics().Where(static x => x.ErrorCode != DekafErrorCode.UnknownTopicOrPartition)], metadata.GetBrokers(), metadata.ClusterId, metadata.ControllerId);
     }
 
     /// <summary>Starts a request off the caller's thread; when it ends, the next one starts if calls are waiting for it.</summary>

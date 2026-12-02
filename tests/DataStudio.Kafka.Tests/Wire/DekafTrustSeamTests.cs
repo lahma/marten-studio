@@ -33,6 +33,14 @@ public class DekafTrustSeamTests
         return [request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1))];
     }
 
+    /// <summary>The TLS configuration the admin client the driver builds from these settings holds, read from the built client (nothing connects).</summary>
+    private static global::Dekaf.Security.TlsConfig? BuiltTlsConfig(DekafAdminSettings settings)
+    {
+        using DekafAdminReads reads = new(settings, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+
+        return DekafBuilt.AdminOptions(reads.Current).TlsConfig;
+    }
+
     [Fact]
     public void The_seam_is_internal_so_no_host_and_no_configuration_can_reach_it()
     {
@@ -51,23 +59,22 @@ public class DekafTrustSeamTests
         DekafAdminSettings admin = DekafClientSettings.Admin(tls, TimeSpan.FromSeconds(10));
         DekafConsumerSettings consumer = DekafClientSettings.Consumer(tls, new WireReaderOptions(ScanId, WireIsolation.ReadCommitted, new KafkaScanLimits()), TimeSpan.FromSeconds(10));
 
-        admin.ToOptions().TlsConfig.Should().BeNull();
-        DekafFreshMetadata.ConnectionOptionsOf(admin.ToOptions()).TlsConfig.Should().BeNull();
+        DekafTrust.ConfigFor(admin.Endpoint, admin.TrustedRoots).Should().BeNull();
+        BuiltTlsConfig(admin).Should().BeNull();
         DekafTrust.ConfigFor(consumer.Endpoint, consumer.TrustedRoots).Should().BeNull();
     }
 
     [Fact]
-    public void With_roots_the_admin_client_the_fresh_metadata_pool_and_the_scan_consumer_all_trust_them()
+    public void With_roots_the_admin_client_and_the_scan_consumer_both_trust_them()
     {
         X509Certificate2Collection roots = Roots();
         KafkaClusterDefinition tls = Definition(useTls: true);
         DekafAdminSettings admin = DekafClientSettings.Admin(tls, TimeSpan.FromSeconds(10), roots);
         DekafConsumerSettings consumer = DekafClientSettings.Consumer(tls, new WireReaderOptions(ScanId, WireIsolation.ReadCommitted, new KafkaScanLimits()), TimeSpan.FromSeconds(10), roots);
 
-        admin.ToOptions().TlsConfig!.CaCertificateCollection.Should().BeSameAs(roots);
-        admin.ToOptions().TlsConfig!.ValidateServerCertificate.Should().BeTrue("the roots are added to the system's, they do not switch validation off");
-        admin.ToOptions().TlsConfig!.ValidateServerCertificateHostName.Should().BeTrue();
-        DekafFreshMetadata.ConnectionOptionsOf(admin.ToOptions()).TlsConfig!.CaCertificateCollection.Should().BeSameAs(roots);
+        BuiltTlsConfig(admin)!.CaCertificateCollection.Should().BeSameAs(roots);
+        BuiltTlsConfig(admin)!.ValidateServerCertificate.Should().BeTrue("the roots are added to the system's, they do not switch validation off");
+        BuiltTlsConfig(admin)!.ValidateServerCertificateHostName.Should().BeTrue();
         DekafTrust.ConfigFor(consumer.Endpoint, consumer.TrustedRoots)!.CaCertificateCollection.Should().BeSameAs(roots);
     }
 
@@ -76,7 +83,7 @@ public class DekafTrustSeamTests
     {
         KafkaClusterDefinition plain = Definition(useTls: false);
 
-        DekafClientSettings.Admin(plain, TimeSpan.FromSeconds(10), Roots()).ToOptions().TlsConfig.Should().BeNull();
+        BuiltTlsConfig(DekafClientSettings.Admin(plain, TimeSpan.FromSeconds(10), Roots())).Should().BeNull();
         DekafTrust.ConfigFor(DekafClientSettings.AdminEndpoint(plain), Roots()).Should().BeNull();
     }
 }

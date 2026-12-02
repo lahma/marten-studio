@@ -1,36 +1,127 @@
+using System.Collections;
 using System.Reflection;
 
 using Dekaf.Admin;
 using Dekaf.Consumer;
 
-using DataStudio.Kafka.Dekaf.Wire;
-
 namespace DataStudio.Kafka.Tests.Wire;
 
+/// <summary>What the read-only check of a cluster's builder callback does about one setting of a client's options (D37).</summary>
+internal enum DekafPropertyClass
+{
+    /// <summary>The driver sets it last, after the callback, so what the callback said is replaced (D37, D41).</summary>
+    Neutralized,
+
+    /// <summary>A public view of the built client shows it, and the check refuses the cluster when it is not what the driver builds (<c>IConsumerConfigurationInfo</c>, <c>IConsumerCommitConfiguration</c>, <c>IAdminClientConfigurationInfo</c>).</summary>
+    Shown,
+
+    /// <summary>It cannot make the read write or cost more while the client has no group, no interceptor and no filter, whatever the callback sets.</summary>
+    Harmless,
+
+    /// <summary>Dekaf's own <c>Build()</c> refuses it on a client of this kind, so a built client never carries it.</summary>
+    BuildRefuses,
+
+    /// <summary>How the client reaches the cluster: authentication, timing, sockets, names and a proxy. The callback's own, which the driver leaves as the callback made it.</summary>
+    Connection,
+}
+
 /// <summary>
-/// The read-only check fails closed (360-C decision 6): every setting of Dekaf's <c>ConsumerOptions</c> and <c>AdminClientOptions</c> is classified as connection, override, harmless or refuse, and this class fails on
-/// a setting that is not, so a later Dekaf that adds a write path cannot slip past a check that only knows today's. It reads the options types by reflection, in test code only.
+/// The classification of every setting of Dekaf's <c>ConsumerOptions</c> and <c>AdminClientOptions</c>, as a tripwire (decision 8 of 370-D; it was the driver's fail-closed table until Dekaf 1.31.0 gave the check
+/// public views to read, SPIKE-370 section 2). The driver reads no private option any more, so a setting of a later Dekaf the check has never judged cannot be refused at run time; it fails <b>this</b> class
+/// instead, in CI at the floor and at the latest Dekaf, until someone has read what the setting does and put it in one class. It reads the options types by reflection, in test code only.
 /// </summary>
 public class DekafCallbackClassificationTests
 {
     private const BindingFlags Public = BindingFlags.Public | BindingFlags.Instance;
     private const BindingFlags Internal = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
 
+    private static Dictionary<string, DekafPropertyClass> Table(params (DekafPropertyClass Class, string Names)[] rows)
+    {
+        Dictionary<string, DekafPropertyClass> table = new(StringComparer.Ordinal);
+
+        foreach ((DekafPropertyClass @class, string names) in rows)
+        {
+            foreach (string name in names.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                table.Add(name, @class);
+            }
+        }
+
+        return table;
+    }
+
+    /// <summary>
+    /// <c>ConsumerOptions</c>' public settings at Dekaf 1.31.0 (79). Neutralized: set last by <c>DekafConsumerSettings.CreateBuilder</c>, a rebalance listener because Dekaf calls one that implements
+    /// <c>IPartitionStopListener</c> from the close of any consumer, adaptive fetch sizing because no builder call turns it off, so it is bounded by the engine's own sizes (D41), and <c>GroupInstanceId</c> because
+    /// no public view shows it. Shown: <c>BootstrapServers</c>, <c>GroupId</c> and <c>RecordFilter</c>. Harmless: commit, rebalance and poll settings are read only by a group member, and the scan reads raw batches,
+    /// so deserializers and the retry policy never run; fetch tuning is bounded by the overridden sizes. BuildRefuses: an offset reset for new partitions (KIP-1327) with no group.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> ConsumerClasses = Table(
+        (DekafPropertyClass.Connection, "UseTls TlsConfig RemoteCertificateValidationCallback SaslMechanism SaslUsername SaslPassword SaslCredentialProvider SaslScramTokenAuth SaslScramMaxIterations GssapiConfig OAuthBearerConfig OAuthBearerTokenProvider AwsMskIamConfig"),
+        (DekafPropertyClass.Connection, "ConnectionTimeout ConnectionTimeoutMax EnableTcpKeepAlive TcpKeepAliveTime TcpKeepAliveInterval TcpKeepAliveRetryCount SocketSendBufferBytes SocketReceiveBufferBytes"),
+        (DekafPropertyClass.Connection, "ClientDnsLookup RequestTimeoutMs MetadataRecoveryStrategy MetadataClusterCheckEnabled MetadataRecoveryRebootstrapTriggerMs Proxy"),
+        (DekafPropertyClass.Neutralized, "ClientId AutoOffsetReset IsolationLevel EnablePartitionEof AllowAutoCreateTopics EnableMetricsPush RebalanceListener ConsumerAwareRebalanceListener EnableAdaptiveFetchSizing AdaptiveFetchSizingOptions"),
+        (DekafPropertyClass.Neutralized, "FetchMaxBytes MaxPartitionFetchBytes QueuedMaxMessagesKbytes FetchBufferMemoryBytes PrefetchPipelineDepth ConnectionsPerBroker EnableAdaptiveConnections MaxConnectionsPerBroker CheckCrcs"),
+        (DekafPropertyClass.Neutralized, "DefaultApiTimeoutMs BootstrapResolveTimeoutMs ConnectionsMaxIdleMs ReconnectBackoffMs ReconnectBackoffMaxMs GroupInstanceId"),
+        (DekafPropertyClass.Harmless, "GroupRemoteAssignor ClientRack OffsetCommitMode AutoCommitIntervalMs EnableAutoOffsetStore OffsetStoreTiming SessionTimeoutMs HeartbeatIntervalMs RebalanceTimeoutMs"),
+        (DekafPropertyClass.Harmless, "AutoOffsetResetDuration MaxPollRecords MaxPollIntervalMs"),
+        (DekafPropertyClass.Harmless, "PartitionStopTimeout CommitObserver RetryPolicy RetryBackoffMs RetryBackoffMaxMs ApplicationMetrics"),
+        (DekafPropertyClass.Harmless, "FetchMinBytes FetchMaxWaitMs EnableFetchSessions QueuedMinMessages"),
+        (DekafPropertyClass.Shown, "BootstrapServers GroupId RecordFilter"),
+        (DekafPropertyClass.BuildRefuses, "AutoOffsetResetNewPartitions AutoOffsetResetNewPartitionsDuration"));
+
+    /// <summary><c>ConsumerOptions</c>' internal settings (what a builder can reach beyond its public surface): <c>Interceptors</c> is shown by <c>IConsumerConfigurationInfo.HasInterceptors</c>.</summary>
+    internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> ConsumerInternalClasses = Table(
+        (DekafPropertyClass.Shown, "Interceptors"),
+        (DekafPropertyClass.Harmless, "AdditionalRebalanceListeners DnsResolver IsAutoTuned IsReconnectBackoffMsConfigured IsReconnectBackoffMaxMsConfigured IsConnectionTimeoutMaxConfigured"));
+
+    /// <summary><c>AdminClientOptions</c>' public settings at Dekaf 1.31.0 (37). The admin client has no group at all, and its auto-creation is a setting of the metadata layer, neutralized by the builder's last word.</summary>
+    internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> AdminClasses = Table(
+        (DekafPropertyClass.Connection, "UseTls TlsConfig RemoteCertificateValidationCallback SaslMechanism SaslUsername SaslPassword SaslCredentialProvider SaslScramTokenAuth SaslScramMaxIterations GssapiConfig OAuthBearerConfig OAuthBearerTokenProvider OAuthBearerToken AwsMskIamConfig"),
+        (DekafPropertyClass.Connection, "ConnectionTimeout ConnectionTimeoutMax EnableTcpKeepAlive TcpKeepAliveTime TcpKeepAliveInterval TcpKeepAliveRetryCount"),
+        (DekafPropertyClass.Connection, "ClientDnsLookup BootstrapResolveTimeoutMs MetadataRecoveryStrategy MetadataClusterCheckEnabled MetadataRecoveryRebootstrapTriggerMs Proxy"),
+        (DekafPropertyClass.Neutralized, "ClientId RequestTimeoutMs EnableMetricsPush ConnectionsMaxIdleMs ReconnectBackoffMs ReconnectBackoffMaxMs"),
+        (DekafPropertyClass.Harmless, "RetryBackoffMs RetryBackoffMaxMs ApplicationMetrics"),
+        (DekafPropertyClass.Shown, "BootstrapServers BootstrapControllers"));
+
+    /// <summary><c>AdminClientOptions</c>' internal settings: flags that say whether a value was set.</summary>
+    internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> AdminInternalClasses = Table(
+        (DekafPropertyClass.Harmless, "IsReconnectBackoffMsConfigured IsReconnectBackoffMaxMsConfigured IsConnectionTimeoutMaxConfigured"));
+
     private static string[] Names(Type type, BindingFlags flags) =>
         [.. type.GetProperties(flags).Where(static x => x.GetIndexParameters().Length == 0).Select(static x => x.Name).Order(StringComparer.Ordinal)];
+
+    /// <summary>Whether two settings differ: values by equality, sequences by their elements, <see langword="null" /> and an empty sequence as one.</summary>
+    internal static bool Differs(object? left, object? right)
+    {
+        if (ReferenceEquals(left, right))
+        {
+            return false;
+        }
+
+        if (left is string || right is string || (left is not IEnumerable && right is not IEnumerable))
+        {
+            return !Equals(left, right);
+        }
+
+        object?[] leftItems = left is IEnumerable a ? [.. a.Cast<object?>()] : [];
+        object?[] rightItems = right is IEnumerable b ? [.. b.Cast<object?>()] : [];
+
+        return leftItems.Length != rightItems.Length || !leftItems.Zip(rightItems).All(static pair => Equals(pair.First, pair.Second));
+    }
 
     [Fact]
     public void Every_public_setting_of_the_consumer_options_is_classified()
     {
-        string[] unclassified = [.. Names(typeof(ConsumerOptions), Public).Except(DekafCallbackCheck.ConsumerClasses.Keys, StringComparer.Ordinal)];
+        string[] unclassified = [.. Names(typeof(ConsumerOptions), Public).Except(ConsumerClasses.Keys, StringComparer.Ordinal)];
 
-        unclassified.Should().BeEmpty("a ConsumerOptions setting that is in no class of DekafCallbackCheck.ConsumerClasses is a setting a callback could set that the check has never judged: classify it as connection, override, harmless or refuse. Unclassified: " + string.Join(", ", unclassified));
+        unclassified.Should().BeEmpty("a ConsumerOptions setting that is in no class of ConsumerClasses is a setting a callback could set that nobody has judged: read what it does, then classify it as connection, neutralized, shown, harmless or refused by Build(). Unclassified: " + string.Join(", ", unclassified));
     }
 
     [Fact]
     public void Every_internal_setting_of_the_consumer_options_is_classified()
     {
-        string[] unclassified = [.. Names(typeof(ConsumerOptions), Internal).Except(DekafCallbackCheck.ConsumerInternalClasses.Keys, StringComparer.Ordinal)];
+        string[] unclassified = [.. Names(typeof(ConsumerOptions), Internal).Except(ConsumerInternalClasses.Keys, StringComparer.Ordinal)];
 
         unclassified.Should().BeEmpty("the internal members of ConsumerOptions are what a builder can reach beyond its public surface (Interceptors is one): classify each. Unclassified: " + string.Join(", ", unclassified));
     }
@@ -38,8 +129,8 @@ public class DekafCallbackClassificationTests
     [Fact]
     public void Every_public_and_internal_setting_of_the_admin_options_is_classified()
     {
-        string[] publicOnes = [.. Names(typeof(AdminClientOptions), Public).Except(DekafCallbackCheck.AdminClasses.Keys, StringComparer.Ordinal)];
-        string[] internalOnes = [.. Names(typeof(AdminClientOptions), Internal).Except(DekafCallbackCheck.AdminInternalClasses.Keys, StringComparer.Ordinal)];
+        string[] publicOnes = [.. Names(typeof(AdminClientOptions), Public).Except(AdminClasses.Keys, StringComparer.Ordinal)];
+        string[] internalOnes = [.. Names(typeof(AdminClientOptions), Internal).Except(AdminInternalClasses.Keys, StringComparer.Ordinal)];
 
         publicOnes.Should().BeEmpty("an AdminClientOptions setting no class names: " + string.Join(", ", publicOnes));
         internalOnes.Should().BeEmpty("an internal AdminClientOptions member no class names: " + string.Join(", ", internalOnes));
@@ -49,120 +140,29 @@ public class DekafCallbackClassificationTests
     public void A_name_in_a_class_is_a_setting_dekaf_still_has()
     {
         // The other direction: a setting Dekaf removed or renamed is taken off the list, so the list does not keep a name that no longer guards anything.
-        DekafCallbackCheck.ConsumerClasses.Keys.Except(Names(typeof(ConsumerOptions), Public), StringComparer.Ordinal).Should().BeEmpty();
-        DekafCallbackCheck.ConsumerInternalClasses.Keys.Except(Names(typeof(ConsumerOptions), Internal), StringComparer.Ordinal).Should().BeEmpty();
-        DekafCallbackCheck.AdminClasses.Keys.Except(Names(typeof(AdminClientOptions), Public), StringComparer.Ordinal).Should().BeEmpty();
-        DekafCallbackCheck.AdminInternalClasses.Keys.Except(Names(typeof(AdminClientOptions), Internal), StringComparer.Ordinal).Should().BeEmpty();
+        ConsumerClasses.Keys.Except(Names(typeof(ConsumerOptions), Public), StringComparer.Ordinal).Should().BeEmpty();
+        ConsumerInternalClasses.Keys.Except(Names(typeof(ConsumerOptions), Internal), StringComparer.Ordinal).Should().BeEmpty();
+        AdminClasses.Keys.Except(Names(typeof(AdminClientOptions), Public), StringComparer.Ordinal).Should().BeEmpty();
+        AdminInternalClasses.Keys.Except(Names(typeof(AdminClientOptions), Internal), StringComparer.Ordinal).Should().BeEmpty();
     }
 
     [Fact]
-    public void The_classification_table_as_it_ends_has_the_settings_that_refuse_a_cluster()
+    public void The_settings_a_public_view_shows_and_the_ones_dekaf_refuses_are_these()
     {
-        // What makes a read write, read other than what was asked, or cost more than D41 bounds, and cannot be undone by a later builder call.
-        DekafCallbackCheck.ConsumerClasses.Where(static x => x.Value == DekafPropertyClass.Refuse).Select(static x => x.Key).Order(StringComparer.Ordinal)
-            .Should().Equal("AutoOffsetResetNewPartitions", "AutoOffsetResetNewPartitionsDuration", "BootstrapServers", "GroupId", "GroupInstanceId", "RecordFilter");
-        DekafCallbackCheck.ConsumerInternalClasses.Where(static x => x.Value == DekafPropertyClass.Refuse).Select(static x => x.Key).Should().Equal("Interceptors");
-        DekafCallbackCheck.AdminClasses.Where(static x => x.Value == DekafPropertyClass.Refuse).Select(static x => x.Key).Order(StringComparer.Ordinal)
+        ConsumerClasses.Where(static x => x.Value == DekafPropertyClass.Shown).Select(static x => x.Key).Order(StringComparer.Ordinal)
+            .Should().Equal("BootstrapServers", "GroupId", "RecordFilter");
+        ConsumerClasses.Where(static x => x.Value == DekafPropertyClass.BuildRefuses).Select(static x => x.Key).Order(StringComparer.Ordinal)
+            .Should().Equal("AutoOffsetResetNewPartitions", "AutoOffsetResetNewPartitionsDuration");
+        ConsumerInternalClasses.Where(static x => x.Value == DekafPropertyClass.Shown).Select(static x => x.Key).Should().Equal("Interceptors");
+        AdminClasses.Where(static x => x.Value == DekafPropertyClass.Shown).Select(static x => x.Key).Order(StringComparer.Ordinal)
             .Should().Equal("BootstrapControllers", "BootstrapServers");
     }
 
     [Fact]
-    public void The_copy_of_the_admin_options_names_every_setting()
+    public void A_proxy_is_a_connection_setting_of_both_clients()
     {
-        // The copy is an explicit initializer, so a setting a later Dekaf adds is dropped silently unless it is named there. Every public setting is given a value that is not the default, and the copy must carry it (the
-        // request timeout is the engine's, set by the copy).
-        AdminClientOptions source = NonDefault();
-        AdminClientOptions copy = DekafCallbackCheck.Copy(source, requestTimeoutMs: 1234);
-        List<string> notCarried = [];
-
-        foreach (PropertyInfo property in typeof(AdminClientOptions).GetProperties(Public))
-        {
-            if (property.Name == nameof(AdminClientOptions.RequestTimeoutMs))
-            {
-                continue;
-            }
-
-            if (DekafCallbackCheck.Differs(property.GetValue(source), property.GetValue(copy)))
-            {
-                notCarried.Add(property.Name);
-            }
-        }
-
-        copy.RequestTimeoutMs.Should().Be(1234);
-        notCarried.Should().BeEmpty("DekafCallbackCheck.Copy must name every AdminClientOptions setting; not carried: " + string.Join(", ", notCarried));
-    }
-
-    /// <summary>Options with every public setting set to something other than its default, found by reflection so that a setting a later Dekaf adds is covered without an edit.</summary>
-    private static AdminClientOptions NonDefault()
-    {
-        AdminClientOptions defaults = new();
-        AdminClientOptions result = new();
-
-        // An init accessor is a plain method at run time, so each is invoked on the fresh instance.
-        foreach (PropertyInfo property in typeof(AdminClientOptions).GetProperties(Public))
-        {
-            property.SetValue(result, Other(property.PropertyType, property.GetValue(defaults), property.Name));
-        }
-
-        return result;
-    }
-
-    private static object? Other(Type type, object? current, string name)
-    {
-        if (type == typeof(bool))
-        {
-            return !(bool) current!;
-        }
-
-        if (type == typeof(int))
-        {
-            return (int) current! + 7;
-        }
-
-        if (type == typeof(TimeSpan))
-        {
-            return (TimeSpan) current! + TimeSpan.FromSeconds(3);
-        }
-
-        if (type == typeof(string))
-        {
-            return "other-" + name;
-        }
-
-        if (type == typeof(IReadOnlyList<string>))
-        {
-            return (IReadOnlyList<string>) ["other-" + name + ":9092"];
-        }
-
-        if (type.IsEnum)
-        {
-            return Enum.GetValues(type).Cast<object>().First(x => !Equals(x, current));
-        }
-
-        if (type == typeof(IReadOnlyList<global::Dekaf.Telemetry.ApplicationTelemetryMetric>))
-        {
-            // The application metrics: one metric, so a copy that drops them differs from the source (Differs compares elements).
-            return (IReadOnlyList<global::Dekaf.Telemetry.ApplicationTelemetryMetric>) [new("other-metric", global::Dekaf.Telemetry.ApplicationTelemetryMetricKind.Counter, static () => 1d)];
-        }
-
-        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
-        {
-            return current;
-        }
-
-        if (typeof(Delegate).IsAssignableFrom(type))
-        {
-            return DelegateOf(type);
-        }
-
-        return type.IsClass ? System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type) : current;
-    }
-
-    private static Delegate DelegateOf(Type delegateType)
-    {
-        MethodInfo invoke = delegateType.GetMethod("Invoke")!;
-        System.Linq.Expressions.ParameterExpression[] parameters = [.. invoke.GetParameters().Select(static x => System.Linq.Expressions.Expression.Parameter(x.ParameterType))];
-
-        return System.Linq.Expressions.Expression.Lambda(delegateType, System.Linq.Expressions.Expression.Default(invoke.ReturnType), parameters).Compile();
+        // Dekaf 1.31.0 added Proxy (SOCKS5, #4264): a proxy changes who relays the bytes, never which servers (the servers are shown and checked), and the built client carries it itself (decision 5).
+        ConsumerClasses["Proxy"].Should().Be(DekafPropertyClass.Connection);
+        AdminClasses["Proxy"].Should().Be(DekafPropertyClass.Connection);
     }
 }

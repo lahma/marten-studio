@@ -52,11 +52,11 @@ public class DekafOverridesTests
     [Fact]
     public void Every_client_kind_turns_client_telemetry_off()
     {
-        // D37 "no metrics push" (310-F, Dekaf 1.30.0's WithMetricsPush(false), thomhurst/Dekaf#4221): the settings say it for each client kind (the admin client's options, which the fresh-metadata pool is built
-        // from too: a ConnectionPool and a MetadataManager start no telemetry of their own, and the scan consumer's builder). The two tests below read the built clients themselves.
+        // D37 "no metrics push" (310-F, Dekaf 1.30.0's WithMetricsPush(false), thomhurst/Dekaf#4221): the settings say it for each client kind (the admin client's options and the scan consumer's builder). The two tests
+        // below read the built clients themselves.
         DekafConsumerSettings.MetricsPush.Should().BeFalse();
         DekafAdminSettings.MetricsPush.Should().BeFalse();
-        DekafClientSettings.Admin(Definition(Host()), TimeSpan.FromSeconds(10)).ToOptions().EnableMetricsPush.Should().BeFalse("the admin client's options, which `new AdminClient(options, ...)` reads");
+        BuiltAdminOptions(DekafClientSettings.Admin(Definition(Host()), TimeSpan.FromSeconds(10))).EnableMetricsPush.Should().BeFalse("the admin client's options, as the builder built them");
     }
 
     [Fact]
@@ -98,10 +98,9 @@ public class DekafOverridesTests
         // disables its own telemetry, so a client left on defaults sends nothing there either and a live count of zero would prove nothing (testing.md). So the client is read: the constructor builds its
         // ClientTelemetryManager from options.EnableMetricsPush, nothing connects until the first call, and the manager's IsDisabled is what the loop reads before it requests a subscription. The second client,
         // built from Dekaf's defaults, is the positive control: the reading can tell the two apart (the consumer's twin is above).
-        global::Dekaf.Admin.AdminClientOptions studio = DekafClientSettings.Admin(Definition(Host()), TimeSpan.FromSeconds(10)).ToOptions();
         global::Dekaf.Admin.AdminClientOptions defaults = new() { BootstrapServers = ["127.0.0.1:1"] };
 
-        await using (global::Dekaf.Admin.AdminClient built = new(studio, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance, DekafClientSettings.Admin(Definition(Host()), TimeSpan.FromSeconds(10)).ToMetadataOptions()))
+        await using (global::Dekaf.Admin.IAdminClient built = DekafClientSettings.Admin(Definition(Host()), TimeSpan.FromSeconds(10)).CreateBuilder(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance).Build())
         {
             TelemetryDisabled(built).Should().BeTrue("the admin client the driver builds never requests a telemetry subscription");
         }
@@ -110,6 +109,14 @@ public class DekafOverridesTests
         {
             TelemetryDisabled(control).Should().BeFalse("anti-vacuity: a client built from Dekaf's defaults has telemetry on");
         }
+    }
+
+    /// <summary>The options of the admin client the driver builds from these settings, read from the built client (nothing connects).</summary>
+    private static global::Dekaf.Admin.AdminClientOptions BuiltAdminOptions(DekafAdminSettings settings)
+    {
+        using DekafAdminReads reads = new(settings, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+
+        return DekafBuilt.AdminOptions(reads.Current);
     }
 
     [Fact]
@@ -152,7 +159,7 @@ public class DekafOverridesTests
     public void A_cluster_with_a_callback_gets_adaptive_fetch_sizing_bounded_by_the_engines_own_sizes_and_dekafs_metadata_age()
     {
         // REVIEW-360-C: adaptive sizing cannot be turned off by a builder call, so a callback's is replaced last with bounds that are the engine's sizes (D41), and the metadata age, which never reaches the options the
-        // check reads, is put back at Dekaf 1.30.0's default (15 minutes, read from its builder's `_metadataMaxAge ?? TimeSpan.FromMinutes(15)`).
+        // check reads, is put back at Dekaf's default (15 minutes, read from its builder's `_metadataMaxAge ?? TimeSpan.FromMinutes(15)`).
         DekafConsumerSettings settings = Consumer(new KafkaScanLimits { FetchBytes = 4 * 1024 * 1024 });
         global::Dekaf.Consumer.AdaptiveFetchSizingOptions sizing = settings.AdaptiveFetchSizing;
 
@@ -197,10 +204,10 @@ public class DekafOverridesTests
     {
         DekafAdminSettings admin = DekafClientSettings.Admin(Definition(Host()), TimeSpan.FromSeconds(10));
 
-        admin.AllowAutoTopicCreation.Should().BeFalse("Dekaf's metadata layer creates a topic on a single-topic metadata request by default (SPIKE-310 Q1)");
-        admin.ToMetadataOptions().AllowAutoTopicCreation.Should().BeFalse();
+        DekafAdminSettings.AllowAutoTopicCreation.Should().BeFalse("Dekaf's metadata layer creates a topic on a single-topic metadata request by default (SPIKE-310 Q1)");
         admin.RequestTimeoutMs.Should().Be(10_000);
-        admin.ToOptions().RequestTimeoutMs.Should().Be(10_000);
+        admin.RequestTimeout.Should().Be(TimeSpan.FromSeconds(10));
+        BuiltAdminOptions(admin).RequestTimeoutMs.Should().Be(10_000);
     }
 
     [Fact]
@@ -217,7 +224,7 @@ public class DekafOverridesTests
             endpoint.Password.Should().Be("s3cr3t-pa55");
         }
 
-        DekafClientSettings.Admin(definition, TimeSpan.FromSeconds(1)).ToOptions().SaslMechanism.Should().Be(DekafSaslMechanism.ScramSha512);
+        BuiltAdminOptions(DekafClientSettings.Admin(definition, TimeSpan.FromSeconds(1))).SaslMechanism.Should().Be(DekafSaslMechanism.ScramSha512);
     }
 
     [Fact]
@@ -247,7 +254,7 @@ public class DekafOverridesTests
         endpoint.Username.Should().BeNull();
         endpoint.Password.Should().BeNull();
         endpoint.UseTls.Should().BeFalse();
-        DekafClientSettings.Admin(definition, TimeSpan.FromSeconds(1)).ToOptions().SaslPassword.Should().BeNull();
+        BuiltAdminOptions(DekafClientSettings.Admin(definition, TimeSpan.FromSeconds(1))).SaslPassword.Should().BeNull();
     }
 
     [Fact]
@@ -264,19 +271,15 @@ public class DekafOverridesTests
     [Fact]
     public void Every_client_closes_an_idle_connection_after_three_minutes_and_reconnects_from_500_ms_to_10_s()
     {
-        // 310-E (#109 7): below the four minutes some managed services cut an idle connection at, and a backoff that is patient and never longer than a call's deadline. The admin client and the fresh-metadata pool
-        // are built from one set of options, so one assertion on them holds for both; the scan consumer's builder is given the same three, which the IL test below pins as the only calls it makes.
+        // 310-E (#109 7): below the four minutes some managed services cut an idle connection at, and a backoff that is patient and never longer than a call's deadline. The admin client is the driver's only
+        // connection pool of that kind since 370-D (the fresh-metadata pool is gone); the scan consumer's builder is given the same three, which the IL test below pins as the only calls it makes.
         DekafAdminSettings admin = DekafClientSettings.Admin(Definition(Host()), TimeSpan.FromSeconds(10));
-        global::Dekaf.Admin.AdminClientOptions adminOptions = admin.ToOptions();
-        global::Dekaf.Networking.ConnectionOptions pool = DekafFreshMetadata.ConnectionOptionsOf(adminOptions);
+        global::Dekaf.Admin.AdminClientOptions adminOptions = BuiltAdminOptions(admin);
         DekafConsumerSettings consumer = Consumer(timeout: TimeSpan.FromSeconds(10));
 
         adminOptions.ConnectionsMaxIdleMs.Should().Be(180_000);
         adminOptions.ReconnectBackoffMs.Should().Be(500);
         adminOptions.ReconnectBackoffMaxMs.Should().Be(10_000);
-        pool.ConnectionsMaxIdleMs.Should().Be(180_000, "the fresh-metadata pool is one of the driver's connections too");
-        pool.ReconnectBackoff.Should().Be(TimeSpan.FromMilliseconds(500));
-        pool.ReconnectBackoffMax.Should().Be(TimeSpan.FromSeconds(10));
         DekafConsumerSettings.ConnectionsMaxIdle.Should().Be(TimeSpan.FromMinutes(3));
         consumer.ReconnectBackoff.Should().Be(TimeSpan.FromMilliseconds(500));
         consumer.ReconnectBackoffMax.Should().Be(TimeSpan.FromSeconds(10));
@@ -297,14 +300,14 @@ public class DekafOverridesTests
         admin.ReconnectBackoffMax.Should().Be(TimeSpan.FromMilliseconds(expectedMaxMs));
         admin.ReconnectBackoffMax.Should().BeLessThanOrEqualTo(deadline);
         admin.ReconnectBackoff.Should().BeLessThanOrEqualTo(admin.ReconnectBackoffMax, "Dekaf refuses a maximum below the first backoff");
-        admin.ToOptions().ReconnectBackoffMaxMs.Should().Be(expectedMaxMs);
+        BuiltAdminOptions(admin).ReconnectBackoffMaxMs.Should().Be(expectedMaxMs);
         Consumer(timeout: deadline).ReconnectBackoffMax.Should().Be(TimeSpan.FromMilliseconds(expectedMaxMs));
     }
 
     [Fact]
     public void The_consumer_builder_made_from_the_settings_carries_the_connection_settings()
     {
-        // The builder's own state, read back by reflection at the floor Dekaf (v1.30.0: _connectionsMaxIdleMs, _reconnectBackoffMs, _reconnectBackoffMaxMs): the three calls are made with the settings' values.
+        // The builder's own state, read back by reflection at the floor Dekaf (v1.31.0: _connectionsMaxIdleMs, _reconnectBackoffMs, _reconnectBackoffMaxMs): the three calls are made with the settings' values.
         global::Dekaf.ConsumerBuilder<string, byte[]> builder = Consumer(timeout: TimeSpan.FromSeconds(10)).CreateBuilder(Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
 
         static int Field(object target, string name) =>
@@ -342,6 +345,7 @@ public class DekafOverridesTests
                 "WithDefaultApiTimeout",
                 "WithFetchBufferMemory",
                 "WithFetchMaxBytes",
+                "WithGroupInstanceId",
                 "WithIsolationLevel",
                 "WithLoggerFactory",
                 "WithMaxPartitionFetchBytes",
@@ -357,5 +361,32 @@ public class DekafOverridesTests
                 "WithSaslScramSha256",
                 "WithSaslScramSha512");
         calls.Select(static x => x.DeclaringType!.Name + "." + x.Name).Where(static x => x.StartsWith("Kafka.", StringComparison.Ordinal)).Should().Equal("Kafka.CreateConsumer");
+    }
+
+    [Fact]
+    public void The_admin_builder_is_given_exactly_these_settings_and_no_others_so_nothing_can_write_through_it()
+    {
+        // The admin client has no group at all, and its builder is given the connection, the callback, then the overrides and nothing else: the compiled method is read, as the consumer's above.
+        MethodInfo create = typeof(DekafAdminSettings).GetMethod(nameof(DekafAdminSettings.CreateBuilder))!;
+        List<string> unresolved = [];
+        MethodBase[] calls = [.. ForbiddenDekafCallsTests.CalledMethods(create, unresolved).Where(static x => x.DeclaringType?.Assembly.GetName().Name == "Dekaf")];
+
+        unresolved.Should().BeEmpty();
+        calls.Where(static x => x.DeclaringType!.Name.StartsWith("AdminClientBuilder", StringComparison.Ordinal) && !x.IsConstructor).Select(static x => x.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            .Should().Equal(
+                "UseTls",
+                "WithAllowAutoTopicCreation",
+                "WithBootstrapServers",
+                "WithClientId",
+                "WithConnectionsMaxIdle",
+                "WithLoggerFactory",
+                "WithMetadataMaxAge",
+                "WithMetricsPush",
+                "WithReconnectBackoff",
+                "WithReconnectBackoffMax",
+                "WithRequestTimeout",
+                "WithSaslPlain",
+                "WithSaslScramSha256",
+                "WithSaslScramSha512");
     }
 }

@@ -35,15 +35,15 @@ refused them in 2.0.2. A cluster can also be declared without naming a client, w
 instead of the Confluent package, and call `kafka.UseDekaf()` where you would call `kafka.UseConfluent()`: a host chooses one driver. It
 reads the client-neutral connection only (servers, client id, TLS, PLAIN or SCRAM), so a cluster declared with a `ClientConfig`, a
 certificate, GSSAPI, OAuth or MSK IAM needs the Confluent driver, unless it is a Wolverine 7 host's and its builder callbacks carry them (below). Choose it for a Wolverine 7 host or an image where native code is a
-cost. It needs Dekaf 1.30.0 or later of major version 1, the first that can turn client telemetry off, which every client the driver
-builds does: a Wolverine 7 host that adds it moves from the Dekaf 1.25.0 that `WolverineFx.Kafka` 7.0.0-rc.3 pins to 1.30.0, and
-`UseDekaf()` refuses an older Dekaf with a sentence. It reads Kafka 3.8 and later.
+cost. It needs Dekaf 1.31.0 or later of major version 1 (from `3.0.0-preview.3`; `3.0.0-preview.2` needed 1.30.0), the first with public views of a built client,
+which it reads to check a builder callback, and one that can turn client telemetry off, which every client the driver builds does: a Wolverine 7 host
+that adds it moves from the Dekaf 1.25.0 that `WolverineFx.Kafka` 7.0.0-rc.3 pins to 1.31.0, and `UseDekaf()` refuses an older Dekaf with a sentence. It reads Kafka 3.8 and later.
 
 **A Wolverine 7 host's builder callbacks** (from `3.0.0-preview.3`). With the Dekaf driver, `ConfigureConsumerBuilders` and
 `ConfigureAdminClientBuilders` (never the producer's) run on Data Studio's own read-only clients, so the credentials and TLS a host keeps there
 reach the cluster. They run when the cluster list is built and again for each scan, so they must be safe to repeat. Before anything connects,
 Data Studio checks what each built and leaves the cluster unlisted, with a note on the Settings page, if it is something its read-only clients
-never carry or cannot be checked. The Confluent driver still ignores these callbacks.
+never carry or cannot be checked. A SOCKS5 proxy a callback sets (`WithProxy`) is carried by the built client and works. The Confluent driver still ignores these callbacks.
 
 # Upgrading to 2.0.2
 
