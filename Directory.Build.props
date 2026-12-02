@@ -50,7 +50,7 @@
     <PackageReleaseNotes>What changed in each release: https://github.com/lahma/marten-studio/blob/main/CHANGELOG.md</PackageReleaseNotes>
     <!-- Package validation compares each shipped package with the last release on nuget.org (EnablePackageValidation is on in each shipped
          project). The pull request that lands a release's CHANGELOG section moves it to the release before that one. -->
-    <PackageValidationBaselineVersion>3.0.0-preview.2</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>3.0.0-preview.3</PackageValidationBaselineVersion>
   </PropertyGroup>
 
 </Project>

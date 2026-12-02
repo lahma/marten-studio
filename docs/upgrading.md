@@ -1,7 +1,7 @@
 # Upgrading to 3.0
 
 <!-- preview: remove at 3.0.0 -->
-**3.0 is in preview** (`3.0.0-preview.3`), on Marten 10 and Wolverine 7's release candidates: names and options may still move
+**3.0 is in preview** (`3.0.0-preview.4`), on Marten 10 and Wolverine 7's release candidates: names and options may still move
 before `3.0.0` ([stability.md](stability.md)). Every package is a prerelease, so install with `--prerelease`, and pin the preview
 version exactly.
 
