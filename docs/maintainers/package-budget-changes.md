@@ -931,3 +931,13 @@ and the fresh-metadata pool, which existed only for credentials the private read
 - **No other version moves**, and no other project references a Dekaf package of its own (`KafkaDekafFenceTests`). `Pack` packs the driver at the floor only and asserts its nuspec names Dekaf 1.31.0.
 
 Exit: none planned. The next Dekaf release is read for a `GroupType` on `GroupDescription` (it has none at 1.31.0, so the driver still infers a group's type from the group epoch) and for a reason to move the floor. No upper bound is added: the guard's major bound (D3) stays.
+
+**2026-12-02 - Dekaf latest tested `1.31.0` (task 97kh); no package added, no floor moves.**
+CI built the Dekaf driver only at its floor (then `1.30.0`), while Marten, Npgsql and Confluent.Kafka each had a pinned latest-tested pass. Dekaf 1.31.0 added `Proxy` to its options types, and five tests of the Kafka module's suite failed (the classification tests, the fresh-metadata mapping and `Every_override_wins`);
+that surfaced only because the orchestrator ran `-p:DataStudioDekafVersion=1.31.0` by hand. What changed:
+
+- **`DataStudioDekafLatest` `1.31.0`** in `Directory.Packages.props`, beside `DataStudioDekafFloor`, which the entry above moves to the same `1.31.0` (the two are equal until the next Dekaf release is read), and `--dekaf-version` / `DEKAF_VERSION` (`build/Build.Dekaf.cs`, ported from `Build.Confluent.cs`): `floor` (the default), `latest` or an exact version, passed to Restore, Compile and Test; `marten-latest.yml` sets `DEKAF_VERSION: latest`.
+- **What the pass is for:** the classification tripwire. The driver classifies every Dekaf option (set, refused or left alone), and a release that adds one fails those tests on the latest leg, in a pull request or on `main`, before a host meets it; a bump of `DataStudioDekafLatest` is then a pull request that classifies the new setting, as for the other three.
+- **`Pack` is unchanged in what it packs:** it refuses a `--dekaf-version` that is not the floor (`AssertPackingAtTheDekafFloor`), beside the driver project's own `KafkaDekafPackOnlyAtTheDekafFloor`. No nuspec moves.
+
+Exit: none planned; the latest-tested Dekaf is bumped with each Dekaf release read, and the floor only for a reason of its own.

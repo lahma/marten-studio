@@ -216,6 +216,9 @@
     It is higher than the 1.25.0 WolverineFx.Kafka 7.0.0-rc.3 pins, so a Wolverine 7 host that adds the driver is raised from Dekaf 1.25.0 to 1.31.0: a minor of the same major,
     which the live Wolverine 7 test runs beside the driver. The four rows are one floor, as NuGet reads a bare version: the codec packages are versioned with Dekaf, so they move together, and only to a
     release read here. The driver is packed, at this floor only (KafkaDekafPackOnlyAtTheDekafFloor in its project).
+    DataStudioDekafFloor is what the driver depends on and is packed at. DataStudioDekafLatest is the newest release the suites are also run at, so that a setting a later Dekaf adds fails the
+    classification tripwire tests in CI (equal to the floor until the next Dekaf release is read). DataStudioDekafVersion is what is restored; empty means the floor. Unlike the Confluent.Kafka row, the rows below are conditional, so the property may be passed to the
+    whole solution and only the driver project reads it.
 
     Conditional, like the Microsoft.Extensions rows below: a central PackageVersion that names Dekaf would, through CentralPackageTransitivePinningEnabled, write Dekaf into the nuspec of every packed project that
     reaches it transitively, and DataStudio.Kafka.Wolverine reaches it through WolverineFx.Kafka 7 (Pack asserts that nuspec names no Dekaf: the adapter references none of its own). Only the driver project sees the rows; the test
@@ -223,6 +226,7 @@
   -->
   <PropertyGroup Label="Kafka Dekaf version">
     <DataStudioDekafFloor>1.31.0</DataStudioDekafFloor>
+    <DataStudioDekafLatest>1.31.0</DataStudioDekafLatest>
     <DataStudioDekafVersion Condition="'$(DataStudioDekafVersion)' == ''">$(DataStudioDekafFloor)</DataStudioDekafVersion>
     <!-- Dekaf 1.31.0's net10.0 asset (the same dependencies as 1.30.0's) asks for Microsoft.Extensions.Logging.Abstractions and Options 10.0.15 (and Options 10.0.15 for DependencyInjection.Abstractions 10.0.15): the driver's own rows, below, so that
          DataStudio.Kafka.Core, the Confluent driver and the Wolverine adapter keep packing with DataStudioKafkaExtensionsVersion. -->

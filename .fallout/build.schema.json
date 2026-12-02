@@ -125,6 +125,10 @@
           "type": "string",
           "description": "The Confluent.Kafka version the Confluent driver and its tests are restored, compiled and tested against: 'floor' (the default - the version DataStudio.Kafka.Confluent depends on, and the only one Pack packs at), 'latest' (the newest release CI tests, pinned in Directory.Packages.props), or an exact version such as 2.16.0. (env: CONFLUENT_VERSION)"
         },
+        "DekafVersion": {
+          "type": "string",
+          "description": "The Dekaf version the Dekaf driver, DataStudio.Kafka.Dekaf, and the projects that reach it are restored, compiled and tested against: 'floor' (the default - the version DataStudio.Kafka.Dekaf depends on, and the only one Pack packs at), 'latest' (the newest release CI tests, pinned in Directory.Packages.props), or an exact version such as 1.31.0. (env: DEKAF_VERSION)"
+        },
         "GitHubReleaseGitHubToken": {
           "type": "string",
           "default": "Secrets must be entered via 'fallout :secrets [profile]'"

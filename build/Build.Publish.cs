@@ -74,12 +74,6 @@ partial class Build
     const string KafkaPackageId = "DataStudio.Kafka";
     const string KafkaWolverinePackageId = "DataStudio.Kafka.Wolverine";
 
-    /// <summary>The MSBuild property <c>Directory.Packages.props</c> takes the Dekaf version from; Pack says it explicitly, at the floor, for the same reason it says the others.</summary>
-    const string DekafVersionProperty = "DataStudioDekafVersion";
-
-    /// <summary><c>DataStudioDekafFloor</c> from <c>Directory.Packages.props</c>: the Dekaf version the Dekaf driver is packed at, and the only one.</summary>
-    string DekafFloor => ReadPackagesProperty(XDocument.Load(PackagesPropsFile), "DataStudioDekafFloor");
-
     AbsolutePath ShellProject => SourceDirectory / "DataStudio" / "DataStudio.csproj";
     AbsolutePath KafkaCoreProject => SourceDirectory / "DataStudio.Kafka.Core" / "DataStudio.Kafka.Core.csproj";
     AbsolutePath KafkaConfluentProject => SourceDirectory / "DataStudio.Kafka.Confluent" / "DataStudio.Kafka.Confluent.csproj";
@@ -121,6 +115,7 @@ partial class Build
             AssertPackingAtTheMartenFloor();
             AssertPackingAtTheNpgsqlFloor();
             AssertPackingAtTheConfluentFloor();
+            AssertPackingAtTheDekafFloor();
 
             // Independent of Compile for the same reason PublishAot is: this is a Release build of
             // nine projects, and `dotnet pack` runs its own build anyway.
