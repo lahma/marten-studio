@@ -1,3 +1,15 @@
+# 3.0.0-preview.4
+
+The fourth preview of 3.0, on WolverineFx.Kafka 7.0.0-rc.4.
+
+- The Wolverine adapter needs WolverineFx.Kafka 7.0.0-rc.4 (`[7.0.0-rc.4, 8.0.0)`, JasperFx 3.20.1 as with rc.3).
+- The Wolverine adapter claims each topic's key partitioner from the options its producer is built with, the topic's own or else the transport's.
+  Wolverine 7.0.0-rc.4 gives a topic whose options differ from the transport's only by `Partitioner` a producer of its own (JasperFx/wolverine#6091),
+  so such a topic is no longer read whole: a key search on it is pruned once D39's sampling confirms the claim. On the application's own clusters two
+  kinds of topic get no claim: a dead-letter topic (each failing listener moves records with its own options), and, while `ToKafkaTopics()` routes
+  messages, a topic whose partitioner hashes keys differently from the routing endpoint's (routing writes with that endpoint's options into the topic
+  the envelope names). A tenant's topics take the tenant transport's claim.
+
 # 3.0.0-preview.3
 
 The third preview of 3.0, on Marten 10.0.0-rc.4, WolverineFx.Kafka 7.0.0-rc.3 and Dekaf 1.31.0.
