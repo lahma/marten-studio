@@ -209,9 +209,9 @@ starts. Heavy runs follow the quiet-window handshake.
   - `AddKafka()` refuses Confluent.Kafka 3 or later, which includes the Rust-based 4.x.
 - [x] CHANGELOG 2.0.2 and the tag (patch releases are within the release authority): PR #104, tagged and published
       2026-11-28.
-- [ ] If decision 2 keeps a 2.x line: cut `release/2.x` at `v2.0.2`, and add it to `OnPushBranches` and
-      `OnPullRequestBranches` in `build/Build.CI.GitHubActions.cs`, then regenerate (hard rule 2). Today CI runs on
-      `main` only.
+- [x] No `release/2.x`: decision 2 keeps a 2.x line only when a 2.x fix needs one, and none has (2026-12-02). If one does,
+      cut `release/2.x` at the last 2.x tag, and add it to `OnPushBranches` and `OnPullRequestBranches` in
+      `build/Build.CI.GitHubActions.cs`, then regenerate (hard rule 2). Today CI runs on `main` only.
 
 ### Step 2: 3.0 (previews on the rc versions, stable after GA)
 

@@ -1,6 +1,6 @@
 ---
 title: DataStudio 2.0: one shell, three modules, clean names
-status: in-progress
+status: done
 created: 2026-11-16
 summary: Ship the family as DataStudio 2.0 with no legacy. Seven packages under one name, one registration call, every module under its own address. It replaces phases B and C of the shell plan; phase A is done and is its starting point.
 ---
@@ -169,25 +169,29 @@ Each step ends with every suite it can reach green. Steps 1 to 3 change no behav
 - [x] 8. **Build and packaging.** `Pack` and `Publish` handle the seven packages in dependency order and assert every
       pin; `PackageValidationBaselineVersion` is removed (no baseline exists for the new ids) and set again after 2.0;
       the workflows are regenerated from the attributes (hard rule 2).
-- [ ] 9. **Documentation.** README (one product, three modules), each package's README, `docs/upgrading.md` (a 1.x → 2.0
+- [x] 9. **Documentation.** README (one product, three modules), each package's README, `docs/upgrading.md` (a 1.x → 2.0
       table: package, registration call, option, address, log category), `docs/stability.md`, `docs/kstudio.md` →
       `docs/kafka.md`, AGENTS.md and `docs/maintainers/*` rewritten for the new names (the D-numbers stay; D11, D12, D30,
       D34 and hard rules 7 and 16 are restated), `CHANGELOG.md` `# 2.0.0`, `Directory.Build.props` `VersionPrefix`.
-- [ ] 10. **Release.** (Owner, 2026-11-17: ship `2.0.0-beta.1` first, tag and nuget.org included, to dogfood in real
+- [x] 10. **Release.** (Owner, 2026-11-17: ship `2.0.0-beta.1` first, tag and nuget.org included, to dogfood in real
       projects; `2.0.0` follows after feedback. The Kafka three drop their preview label: all seven packages have one
       version, always.) Full `build.ps1 Test` at the floors and at the latest-tested versions, `Pack`, `Publish --skip`,
       the `studio-ui-verifier` over the three samples, then the tag. The existing nuget.org trusted-publishing policy
       is not limited to one package id (`docs/maintainers/build-and-release.md`), so the seven new ids need no new
       policy; the owner confirms that before the tag. After it: deprecate the six old ids with their successors.
+      Done: `2.0.0-beta.1` to `beta.3`, then `2.0.0` on 2026-11-19 (and `2.0.1`, `2.0.2`). The deprecation of the six 1.x ids on
+      nuget.org was not done; it needs the owner's nuget.org account and is task `4m38`.
 
 ## How it is verified
 
-- [ ] After steps 2 and 3: every suite green with no expected value changed; `git diff -M` shows renames and `using`
+- [x] After steps 2 and 3: every suite green with no expected value changed; `git diff -M` shows renames and `using`
       lines only.
-- [ ] After step 4: a host can be written from the README alone; no `…Studio` registration name remains in `src/`.
-- [ ] After step 5: every sample's rail link opens its page, and a pasted 1.x address is a 404, not a wrong page.
-- [ ] A host with `AddDataStudio().AddKafka()` starts and serves `/studio/kafka/topics` with no Npgsql in its output.
-- [ ] `dotnet fallout Pack` then `dotnet fallout Publish --skip`: seven packages, every pin asserted.
+- [x] After step 4: a host can be written from the README alone; no `…Studio` registration name remains in `src/`.
+- [x] After step 5: every sample's rail link opens its page, and a pasted 1.x address is a 404, not a wrong page.
+- [x] A host with `AddDataStudio().AddKafka()` starts and serves `/studio/kafka/topics` with no Npgsql in its output.
+- [x] `dotnet fallout Pack` then `dotnet fallout Publish --skip`: seven packages, every pin asserted.
+
+All five held at the 2.0.0 release (2026-11-19), whose gates ran them.
 
 ## Decisions
 
