@@ -1,9 +1,11 @@
 # 3.0.0-preview.3
 
-The third preview of 3.0, on Marten 10.0.0-rc.4 and WolverineFx.Kafka 7.0.0-rc.3.
+The third preview of 3.0, on Marten 10.0.0-rc.4, WolverineFx.Kafka 7.0.0-rc.3 and Dekaf 1.31.0.
 
 - Needs Marten 10.0.0-rc.4 (`Marten [10.0.0-rc.4, 11.0.0)`, which brings JasperFx 3.20.0) and, for the Wolverine adapter, WolverineFx.Kafka 7.0.0-rc.3
-  (`[7.0.0-rc.3, 8.0.0)`, JasperFx 3.20.1). The Dekaf driver's floor, 1.30.0, is unchanged.
+  (`[7.0.0-rc.3, 8.0.0)`, JasperFx 3.20.1).
+- The Dekaf driver needs Dekaf 1.31.0 (it needed 1.30.0), the first Dekaf that shows what a builder built (thomhurst/Dekaf#4268): a Wolverine 7 host
+  that adds the driver moves from the Dekaf 1.25.0 that WolverineFx.Kafka 7.0.0-rc.3 pins to 1.31.0.
 - The Configuration page no longer shows "Optimized rebuilds": Marten 10.0.0-rc.4 marks `UseOptimizedProjectionRebuilds` obsolete, and it has
   changed nothing about rebuilds since Marten 8.
 - The Wolverine adapter's partitioner claim for a discovered topic follows Wolverine 7's own options instead of always claiming murmur2: the topic's
@@ -16,12 +18,14 @@ The third preview of 3.0, on Marten 10.0.0-rc.4 and WolverineFx.Kafka 7.0.0-rc.3
   on Data Studio's own clients, after the options' connection and before Data Studio's own settings, which stay the last word: a callback's
   rebalance listener is replaced by one that does nothing, and adaptive fetch sizing (`ForHighThroughput()`) is bounded by the scan's own fetch
   sizes. Credentials and TLS kept in callbacks reach the cluster (tested with SCRAM and a custom CA; OAuth bearer, AWS MSK IAM and GSSAPI set
-  there take the same path, untested against a broker). The callbacks run when the cluster list is built and again for each scan, so they must
-  be safe to repeat.
-- Before anything connects, the Dekaf driver checks what a callback built, and leaves the cluster unlisted, with a note that names a kind and
-  never a value, if it sets a group, an interceptor, a record filter, other servers or a subscription, changes a setting Data Studio has not
-  classified, throws, builds options Dekaf itself refuses, or if this Dekaf does not let Data Studio read what it built (Data Studio reads
-  Dekaf's built options privately until thomhurst/Dekaf#4268).
+  there take the same path, untested against a broker), and so does a SOCKS5 proxy a callback sets (`WithProxy`). The callbacks run when the
+  cluster list is built and again for each scan, so they must be safe to repeat.
+- Before anything connects, the Dekaf driver checks what a callback built through Dekaf's public views of a built client, and leaves the cluster
+  unlisted, with a note that names a kind and the loaded Dekaf version and never a value, if it sets a group, an interceptor, a record filter,
+  other servers or a subscription, leaves topic auto-creation on, throws, or builds options Dekaf itself refuses.
+- The Dekaf driver holds one connection pool per cluster instead of two: it reads fresh metadata through its admin client's `ListTopicsAsync`,
+  which Dekaf 1.31.0 sends to the cluster on every call. While the broker is away, a metadata read waits up to the request timeout (10 s by
+  default), as Dekaf retries it, and is then reported as unavailable (`TimedOut`); the same retry carries a read across a moving leader.
 - A Wolverine 7 cluster whose authentication lives only in builder callbacks (Wolverine 7 keeps GSSAPI, OAuth bearer and AWS MSK IAM there)
   now authenticates through the Dekaf driver. The Confluent driver still ignores the callbacks: it lists such a cluster and shows the broker's
   refusal.
