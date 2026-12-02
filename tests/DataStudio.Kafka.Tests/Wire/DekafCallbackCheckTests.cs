@@ -3,6 +3,7 @@ using System.Reflection;
 using Dekaf;
 using Dekaf.Admin;
 using Dekaf.Consumer;
+using Dekaf.Networking;
 using Dekaf.Security.Sasl;
 
 using DataStudio.Kafka.Core.Clusters;
@@ -15,10 +16,10 @@ using DekafBuilder = Dekaf.ConsumerBuilder<string, byte[]>;
 namespace DataStudio.Kafka.Tests.Wire;
 
 /// <summary>
-/// 360-C decisions 2, 3, 4 and 6 on the Dekaf driver's builders, with no broker: a cluster's builder callback runs after the neutral connection and before the driver's overrides, so every override wins, and the
-/// read-only check refuses what would make a read write (a group id, an interceptor, a record filter, other servers, a subscription, an offset reset for new partitions), a callback that throws and a Dekaf
-/// whose options cannot be read. A callback that only sets credentials, TLS and timeouts, deserializers the raw scan never calls, a rebalance listener or adaptive fetch sizing is allowed, because the driver
-/// replaces the listener and bounds the sizing last (REVIEW-360-C).
+/// 360-C decisions 2, 3, 4 and 6 on the Dekaf driver's builders, with no broker, as 370-D leaves them (Dekaf 1.31.0's public views): a cluster's builder callback runs after the neutral connection and before the driver's
+/// overrides, so every override wins, and the read-only check, which reads the built client through Dekaf's public views alone, refuses what would make a read write (a group id, an interceptor, a record filter,
+/// other servers, a subscription), a callback that throws, Dekaf's own refusal of what it built (an offset reset for new partitions) and a built client that shows no view. A callback that only sets credentials, TLS,
+/// timeouts and a proxy, deserializers the raw scan never calls, a rebalance listener, adaptive fetch sizing or a group instance id is allowed, because the driver replaces or bounds them last (REVIEW-360-C).
 /// </summary>
 public class DekafCallbackCheckTests
 {
@@ -123,25 +124,13 @@ public class DekafCallbackCheckTests
     {
         { "a group id with auto-commit", static b => b.WithGroupId("hostile"), "Group" },
         { "a group id with manual commit and no auto store", static b => b.WithGroupId("hostile").WithOffsetCommitMode(OffsetCommitMode.Manual).WithAutoOffsetStore(false), "Group" },
-        { "a group instance id", static b => b.WithGroupInstanceId("static-member"), "Group" },
         { "an interceptor", static b => b.AddInterceptor(new Noop()), "Interceptor" },
         { "a record filter", static b => b.WithRecordFilter(new DropAll()), "RecordFilter" },
         { "other servers", static b => b.WithBootstrapServers("elsewhere:9092"), "OtherServers" },
         { "a subscription", static b => b.SubscribeTo("orders"), "Subscription" },
-        { "an offset reset for new partitions, which Dekaf 1.30.0 refuses at Build() for a consumer with no group", static b => b.WithAutoOffsetResetNewPartitions(AutoOffsetReset.Earliest), "BuildRefused" },
+        { "an offset reset for new partitions, which Dekaf 1.31.0 refuses at Build() for a consumer with no group", static b => b.WithAutoOffsetResetNewPartitions(AutoOffsetReset.Earliest), "BuildRefused" },
         { "a callback that throws", static _ => throw new InvalidOperationException("secret-in-the-message"), "Threw" },
     };
-
-    [Theory]
-    [InlineData("AutoOffsetResetNewPartitions")]
-    [InlineData("AutoOffsetResetNewPartitionsDuration")]
-    public void An_offset_reset_for_new_partitions_is_refused_by_its_own_kind_when_a_dekaf_builds_it(string setting)
-    {
-        // Dekaf 1.30.0's Build() throws for it on a consumer with no group (above, as BuildRefused), so a built consumer never carries it today; were a later Dekaf to build it, every manual assign would throw
-        // (KafkaConsumer.ThrowIfNewPartitionResetUsesManualAssignment), and the check names it rather than listing a cluster whose every scan fails.
-        DekafCallbackCheck.Refusal(setting).Kind.Should().Be(DekafRefusalKind.NewPartitionsReset);
-        DekafCallbackCheck.ConsumerClasses[setting].Should().Be(DekafPropertyClass.Refuse);
-    }
 
     [Fact]
     public void A_throwing_callback_is_named_by_its_type_and_never_by_its_message()
@@ -154,7 +143,7 @@ public class DekafCallbackCheckTests
     }
 
     private static string KafkaDekafTextOf(DekafRefusal refusal) =>
-        DataStudio.Kafka.Dekaf.KafkaDekafText.CallbackRefused("Cluster 'main'", "consumer", refusal.Kind, refusal.Detail, "1.30.0");
+        DataStudio.Kafka.Dekaf.KafkaDekafText.CallbackRefused("Cluster 'main'", "consumer", refusal.Kind, refusal.Detail);
 
     [Fact]
     public void A_callback_of_another_builders_type_is_refused_as_the_wrong_type()
@@ -162,6 +151,18 @@ public class DekafCallbackCheckTests
         DekafConsumerSettings settings = DekafClientSettings.ConsumerProbe(Side(new Action<AdminClientBuilder>(static _ => { })), null);
 
         DekafCallbackCheck.CheckConsumer(settings, NullLoggerFactory.Instance)!.Kind.Should().Be(DekafRefusalKind.WrongType);
+    }
+
+    [Fact]
+    public async Task A_callback_that_sets_only_a_group_instance_id_is_allowed_and_the_driver_clears_it()
+    {
+        // No view shows a group instance id (SPIKE-370 section 2): it is read only inside a group join, and a group id is refused, so it can do nothing; the driver clears it last anyway (decision 4).
+        Check(static b => b.WithGroupInstanceId("static-member")).Should().BeNull();
+
+        await using IKafkaConsumer<string, byte[]> consumer = Settings(static b => b.WithGroupInstanceId("static-member")).CreateBuilder(NullLoggerFactory.Instance).Build();
+
+        DekafBuilt.ConsumerOptions(consumer).GroupInstanceId.Should().BeNull("the builder's own call, WithGroupInstanceId(null), takes null at Dekaf 1.31.0; if a later Dekaf refuses it, this fails here and the cluster would be unlisted as Threw");
+        DekafBuilt.ConsumerOptions(consumer).GroupId.Should().BeNull();
     }
 
     // ---- build order: the driver's settings are the last word (decision 3)
@@ -175,7 +176,7 @@ public class DekafCallbackCheckTests
             .WithIsolationLevel(global::Dekaf.Protocol.Messages.IsolationLevel.ReadUncommitted).WithPartitionEof(false).WithFetchMaxBytes(50 * 1024 * 1024).WithMaxPartitionFetchBytes(10 * 1024 * 1024)
             .WithQueuedMaxMessagesKbytes(1_000_000).WithPrefetchPipelineDepth(8).WithConnectionsPerBroker(6).WithFetchBufferMemory(1L << 30).WithCheckCrcs(false)
             .WithAdaptiveConnections(50).WithDefaultApiTimeout(TimeSpan.FromMinutes(5)).WithBootstrapResolveTimeout(TimeSpan.FromMinutes(5)).WithConnectionsMaxIdle(TimeSpan.FromHours(5))
-            .WithReconnectBackoff(TimeSpan.FromSeconds(30)).WithReconnectBackoffMax(TimeSpan.FromMinutes(5))
+            .WithReconnectBackoff(TimeSpan.FromSeconds(30)).WithReconnectBackoffMax(TimeSpan.FromMinutes(5)).WithGroupInstanceId("static-member")
             .WithRebalanceListener(new StopListener()).ForHighThroughput().WithMetadataMaxAge(TimeSpan.FromSeconds(1)));
 
         IKafkaConsumer<string, byte[]> expected = plain.CreateBuilder(NullLoggerFactory.Instance).Build();
@@ -183,30 +184,38 @@ public class DekafCallbackCheckTests
 
         try
         {
-            DekafBuiltOptions.TryReadConsumer(expected, out DekafConsumerView? reference).Should().BeTrue();
-            DekafBuiltOptions.TryReadConsumer(actual, out DekafConsumerView? view).Should().BeTrue();
+            ConsumerOptions reference = DekafBuilt.ConsumerOptions(expected);
+            ConsumerOptions options = DekafBuilt.ConsumerOptions(actual);
 
             List<string> notOverridden = [];
+            List<string> unclassified = [];
 
             // Four settings are overridden on a cluster with a callback only, to values a cluster without one never has (checked by name below): the listeners, the adaptive sizing switch and its options.
             string[] byName = [nameof(ConsumerOptions.RebalanceListener), nameof(ConsumerOptions.ConsumerAwareRebalanceListener), nameof(ConsumerOptions.EnableAdaptiveFetchSizing), nameof(ConsumerOptions.AdaptiveFetchSizingOptions)];
 
             foreach (PropertyInfo property in typeof(ConsumerOptions).GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
-                if (DekafCallbackCheck.ConsumerClasses[property.Name] == DekafPropertyClass.Override
+                if (!DekafCallbackClassificationTests.ConsumerClasses.TryGetValue(property.Name, out DekafPropertyClass @class))
+                {
+                    unclassified.Add(property.Name);
+                    continue;
+                }
+
+                if (@class == DekafPropertyClass.Neutralized
                     && !byName.Contains(property.Name)
-                    && DekafCallbackCheck.Differs(property.GetValue(reference!.Options), property.GetValue(view!.Options)))
+                    && DekafCallbackClassificationTests.Differs(property.GetValue(reference), property.GetValue(options)))
                 {
                     notOverridden.Add(property.Name);
                 }
             }
 
-            notOverridden.Should().BeEmpty("every setting classified as an override is the driver's last word, whatever the callback said. Not overridden: " + string.Join(", ", notOverridden));
+            unclassified.Should().BeEmpty("a ConsumerOptions setting no class names (DekafCallbackClassificationTests says what to do): " + string.Join(", ", unclassified));
+            notOverridden.Should().BeEmpty("every setting classified as neutralized is the driver's last word, whatever the callback said. Not overridden: " + string.Join(", ", notOverridden));
 
-            view!.Options.RebalanceListener.Should().BeSameAs(DekafNoRebalance.Instance, "the host's listener is replaced, whatever it implements");
-            view.Options.ConsumerAwareRebalanceListener.Should().BeNull();
-            view.Options.EnableAdaptiveFetchSizing.Should().BeTrue("ForHighThroughput turns it on and no builder call turns it off: the driver bounds it instead");
-            AssertSizingIsTheEngines(view.Options.AdaptiveFetchSizingOptions, hostile);
+            options.RebalanceListener.Should().BeSameAs(DekafNoRebalance.Instance, "the host's listener is replaced, whatever it implements");
+            options.ConsumerAwareRebalanceListener.Should().BeNull();
+            options.EnableAdaptiveFetchSizing.Should().BeTrue("ForHighThroughput turns it on and no builder call turns it off: the driver bounds it instead");
+            AssertSizingIsTheEngines(options.AdaptiveFetchSizingOptions, hostile);
         }
         finally
         {
@@ -236,17 +245,17 @@ public class DekafCallbackCheckTests
 
         try
         {
-            DekafBuiltOptions.TryReadConsumer(consumer, out DekafConsumerView? view).Should().BeTrue();
+            ConsumerOptions options = DekafBuilt.ConsumerOptions(consumer);
 
-            view!.Options.EnableAdaptiveFetchSizing.Should().BeTrue();
-            AssertSizingIsTheEngines(view.Options.AdaptiveFetchSizingOptions, settings);
-            view.Options.FetchMaxBytes.Should().Be(settings.FetchMaxBytes);
-            view.Options.MaxPartitionFetchBytes.Should().Be(settings.MaxPartitionFetchBytes);
-            view.Options.CheckCrcs.Should().BeTrue("the preset turns CRC checks off, and the driver puts them back");
+            options.EnableAdaptiveFetchSizing.Should().BeTrue();
+            AssertSizingIsTheEngines(options.AdaptiveFetchSizingOptions, settings);
+            options.FetchMaxBytes.Should().Be(settings.FetchMaxBytes);
+            options.MaxPartitionFetchBytes.Should().Be(settings.MaxPartitionFetchBytes);
+            options.CheckCrcs.Should().BeTrue("the preset turns CRC checks off, and the driver puts them back");
 
             // ForHighThroughput() alone recomputes the fetch buffer (and deepens the pipeline) from its own sizes; the driver's explicit settings replace both.
-            view.Options.FetchBufferMemoryBytes.Should().Be(settings.FetchBufferMemoryBytes);
-            view.Options.PrefetchPipelineDepth.Should().Be(DekafConsumerSettings.PrefetchPipelineDepth);
+            options.FetchBufferMemoryBytes.Should().Be(settings.FetchBufferMemoryBytes);
+            options.PrefetchPipelineDepth.Should().Be(DekafConsumerSettings.PrefetchPipelineDepth);
         }
         finally
         {
@@ -262,11 +271,11 @@ public class DekafCallbackCheckTests
 
         try
         {
-            DekafBuiltOptions.TryReadConsumer(consumer, out DekafConsumerView? view).Should().BeTrue();
+            ConsumerOptions options = DekafBuilt.ConsumerOptions(consumer);
 
-            view!.Options.RebalanceListener.Should().BeNull();
-            view.Options.EnableAdaptiveFetchSizing.Should().BeFalse();
-            view.Options.AdaptiveFetchSizingOptions.Should().BeNull();
+            options.RebalanceListener.Should().BeNull();
+            options.EnableAdaptiveFetchSizing.Should().BeFalse();
+            options.AdaptiveFetchSizingOptions.Should().BeNull();
         }
         finally
         {
@@ -277,7 +286,7 @@ public class DekafCallbackCheckTests
     [Fact]
     public async Task A_listener_that_wants_to_be_told_when_partitions_stop_is_never_called_by_a_scan_consumers_close()
     {
-        // REVIEW-360-C B1. Dekaf 1.30.0 calls a listener that also implements IPartitionStopListener from the close of ANY consumer, groupless too, with the partitions it was manually assigned. A host's listener is
+        // REVIEW-360-C B1. Dekaf calls a listener that also implements IPartitionStopListener from the close of ANY consumer, groupless too, with the partitions it was manually assigned. A host's listener is
         // shared with its own consumers, so a visitor's scan would tell it that partitions it may still own had stopped. Before the fix this test saw one call.
         StopListener listener = new();
         IKafkaConsumer<string, byte[]> consumer = Settings(b => b.WithRebalanceListener(listener)).CreateBuilder(NullLoggerFactory.Instance).Build();
@@ -301,7 +310,7 @@ public class DekafCallbackCheckTests
         await consumer.CloseAsync(TestContext.Current.CancellationToken);
         await consumer.DisposeAsync();
 
-        listener.Stopped.Should().Be(1, "Dekaf 1.30.0 calls the stop listener from the close of a groupless consumer: the hazard is real");
+        listener.Stopped.Should().Be(1, "Dekaf calls the stop listener from the close of a groupless consumer: the hazard is real");
     }
 
     [Fact]
@@ -314,11 +323,11 @@ public class DekafCallbackCheckTests
 
         try
         {
-            DekafBuiltOptions.TryReadConsumer(consumer, out DekafConsumerView? view).Should().BeTrue();
+            ConsumerOptions options = DekafBuilt.ConsumerOptions(consumer);
 
-            view!.Options.SaslMechanism.Should().Be(SaslMechanism.ScramSha512);
-            view.Options.SaslUsername.Should().Be("cb");
-            view.Options.SaslPassword.Should().Be("cbpw");
+            options.SaslMechanism.Should().Be(SaslMechanism.ScramSha512);
+            options.SaslUsername.Should().Be("cb");
+            options.SaslPassword.Should().Be("cbpw");
         }
         finally
         {
@@ -326,49 +335,60 @@ public class DekafCallbackCheckTests
         }
     }
 
-    [Fact]
-    public void A_cluster_without_a_callback_has_the_admin_options_its_settings_alone_make()
-    {
-        // Decision 1: a cluster without a callback is built as it always was: today's options, the same as the settings' own. That no probe is built and nothing private is read is not shown here: each private read sits
-        // behind a callback test at its call site (DekafAdminSettings.Build, DekafScanReader.BuildChecked, DekafCallbackCheck.CheckConsumer's callers), and ForbiddenDekafCallsTests names the accessors.
-        DekafAdminSettings admin = DekafClientSettings.AdminProbe(Side(callback: null), null);
-
-        DekafAdminBuild build = admin.Build(NullLoggerFactory.Instance);
-
-        build.Options.Should().BeEquivalentTo(admin.ToOptions());
-        build.Metadata.AllowAutoTopicCreation.Should().BeFalse();
-    }
-
-    // ---- the admin client (decision 4)
+    // ---- the admin client (decision 4 of 360-C; one build path for every cluster since 370-D)
 
     private static DekafAdminSettings AdminSettings(Action<AdminClientBuilder>? callback, int timeoutMs = 8_000) =>
         DekafClientSettings.AdminProbe(Side(callback), null) with { RequestTimeoutMs = timeoutMs };
 
-    [Fact]
-    public void The_admin_client_with_a_callback_is_made_from_a_copy_with_the_engines_settings_last()
-    {
-        DekafAdminBuild build = AdminSettings(static b => b.WithSaslScramSha256("cb", "cbpw").WithClientId("callback-id").WithMetricsPush(true).WithReconnectBackoff(TimeSpan.FromSeconds(9)).WithConnectionsMaxIdle(TimeSpan.FromHours(1)))
-            .Build(NullLoggerFactory.Instance);
+    private static IAdminClient BuildAdmin(DekafAdminSettings settings) => DekafCallbackCheck.BuildAdmin(settings, NullLoggerFactory.Instance);
 
-        build.Options.SaslMechanism.Should().Be(SaslMechanism.ScramSha256);
-        build.Options.SaslUsername.Should().Be("cb");
-        build.Options.RequestTimeoutMs.Should().Be(8_000, "the builder cannot say it, so the copy does: the engine's request timeout");
-        build.Options.ClientId.Should().Be("host.data-studio");
-        build.Options.EnableMetricsPush.Should().BeFalse();
-        build.Options.ReconnectBackoffMs.Should().Be(500);
-        build.Options.ConnectionsMaxIdleMs.Should().Be(180_000);
-        build.Metadata.AllowAutoTopicCreation.Should().BeFalse("the other thing the builder cannot say: Dekaf's metadata layer creates a topic on a single-topic metadata request by default");
-        build.FreshMetadata.AllowAutoTopicCreation.Should().BeFalse();
-        build.FreshMetadata.EnableBackgroundRefresh.Should().BeFalse();
+    [Fact]
+    public async Task A_cluster_without_a_callback_takes_the_same_builder_path_and_its_client_shows_what_the_settings_say()
+    {
+        await using IAdminClient client = BuildAdmin(AdminSettings(callback: null));
+
+        IAdminClientConfigurationInfo info = client.Should().BeAssignableTo<IAdminClientConfigurationInfo>().Subject;
+        info.BootstrapServers.Should().Equal("127.0.0.1:1");
+        info.BootstrapControllers.Should().BeEmpty();
+        info.ClientId.Should().Be("host.data-studio");
+        info.AllowAutoTopicCreation.Should().BeFalse();
+
+        AdminClientOptions options = DekafBuilt.AdminOptions(client);
+
+        options.RequestTimeoutMs.Should().Be(8_000);
+        options.EnableMetricsPush.Should().BeFalse();
+        options.ConnectionsMaxIdleMs.Should().Be(180_000);
+        DekafBuilt.AdminMetadataOptions(client).MetadataRefreshInterval.Should().Be(TimeSpan.FromMinutes(15));
     }
 
     [Fact]
-    public void The_fresh_metadata_pool_carries_what_the_callback_set()
+    public async Task The_admin_client_with_a_callback_keeps_the_callbacks_credentials_and_has_the_engines_settings_last()
     {
-        DekafAdminBuild build = AdminSettings(static b => b.WithSaslScramSha256(static _ => ValueTask.FromResult(new SaslCredentials("cb", "cbpw")))).Build(NullLoggerFactory.Instance);
+        await using IAdminClient client = BuildAdmin(AdminSettings(static b => b
+            .WithSaslScramSha256("cb", "cbpw").WithClientId("callback-id").WithMetricsPush(true).WithReconnectBackoff(TimeSpan.FromSeconds(9)).WithConnectionsMaxIdle(TimeSpan.FromHours(1))
+            .WithRequestTimeout(TimeSpan.FromMinutes(5)).WithAllowAutoTopicCreation(true).WithMetadataMaxAge(TimeSpan.FromSeconds(1))));
 
-        build.Options.SaslCredentialProvider.Should().NotBeNull();
-        DekafFreshMetadata.ConnectionOptionsOf(build.Options).SaslCredentialProvider.Should().BeSameAs(build.Options.SaslCredentialProvider);
+        AdminClientOptions options = DekafBuilt.AdminOptions(client);
+
+        options.SaslMechanism.Should().Be(SaslMechanism.ScramSha256);
+        options.SaslUsername.Should().Be("cb");
+        options.RequestTimeoutMs.Should().Be(8_000, "the engine's request timeout, which WithRequestTimeout says last since Dekaf 1.31.0");
+        options.ClientId.Should().Be("host.data-studio");
+        options.EnableMetricsPush.Should().BeFalse();
+        options.ReconnectBackoffMs.Should().Be(500);
+        options.ConnectionsMaxIdleMs.Should().Be(180_000);
+        ((IAdminClientConfigurationInfo) client).AllowAutoTopicCreation.Should().BeFalse("Dekaf's metadata layer creates a topic on a single-topic metadata request by default; WithAllowAutoTopicCreation(false) is the last word");
+        DekafBuilt.AdminMetadataOptions(client).MetadataRefreshInterval.Should().Be(TimeSpan.FromMinutes(15), "a callback's shorter refresh interval would make the background refresh poll the broker");
+    }
+
+    [Fact]
+    public async Task Anti_vacuity_a_bare_builder_given_the_same_calls_keeps_the_callbacks_metadata_age_and_auto_creation()
+    {
+        // Without the driver's last-word calls the callback's values stand, so the test above is the driver's doing.
+        await using IAdminClient bare = global::Dekaf.Kafka.CreateAdminClient().WithBootstrapServers("127.0.0.1:1").WithAllowAutoTopicCreation(true).WithMetadataMaxAge(TimeSpan.FromSeconds(1)).Build();
+
+        ((IAdminClientConfigurationInfo) bare).AllowAutoTopicCreation.Should().BeTrue();
+        DekafBuilt.AdminMetadataOptions(bare).MetadataRefreshInterval.Should().Be(TimeSpan.FromSeconds(1));
     }
 
     [Theory]
@@ -380,7 +400,7 @@ public class DekafCallbackCheckTests
             ? static b => b.WithBootstrapServers("elsewhere:9092")
             : static _ => throw new InvalidOperationException("boom");
 
-        Action build = () => AdminSettings(callback).Build(NullLoggerFactory.Instance);
+        Action build = () => BuildAdmin(AdminSettings(callback));
 
         build.Should().Throw<DekafCallbackRefusedException>().Which.Refusal.Kind.ToString().Should().Be(expected);
     }
@@ -388,25 +408,74 @@ public class DekafCallbackCheckTests
     [Fact]
     public void An_admin_callback_that_names_bootstrap_controllers_is_refused()
     {
-        Action build = () => AdminSettings(static b => b.WithBootstrapControllers("controller:9093")).Build(NullLoggerFactory.Instance);
+        // Dekaf's own builder throws when controllers are named beside servers, which the driver reports as a callback that threw; the view's BootstrapControllers is the check behind it.
+        Action build = () => BuildAdmin(AdminSettings(static b => b.WithBootstrapControllers("controller:9093")));
 
         build.Should().Throw<DekafCallbackRefusedException>();
     }
 
-    [Fact]
-    public void The_readers_that_cannot_read_return_a_value_and_never_throw()
+    // ---- a client that shows no view is refused closed
+
+    private class Unseen : DispatchProxy
     {
-        DekafBuiltOptions.TryReadAdmin(new object(), out _).Should().BeFalse();
-        DekafBuiltOptions.TryReadAdmin(null, out _).Should().BeFalse();
-        DekafBuiltOptions.TryReadConsumer(null, out _).Should().BeFalse();
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod?.ReturnType.IsValueType == true ? Activator.CreateInstance(targetMethod.ReturnType) : null;
     }
 
     [Fact]
-    public void The_accessors_name_the_fields_of_the_floor_dekaf()
+    public void A_built_consumer_that_does_not_show_its_configuration_is_refused_as_unreadable()
     {
-        // The three private members the driver reaches, by name: the day Dekaf renames one, this fails with the name and the read says "cannot read" in production (the cluster is not listed).
-        typeof(AdminClient).GetField(DekafBuiltOptions.OptionsField, BindingFlags.Instance | BindingFlags.NonPublic).Should().NotBeNull();
-        typeof(KafkaConsumer<string, byte[]>).GetField(DekafBuiltOptions.OptionsField, BindingFlags.Instance | BindingFlags.NonPublic).Should().NotBeNull();
-        typeof(ConsumerOptions).GetMethod(DekafBuiltOptions.InterceptorsGetter, BindingFlags.Instance | BindingFlags.NonPublic).Should().NotBeNull();
+        IKafkaConsumer<string, byte[]> unseen = DispatchProxy.Create<IKafkaConsumer<string, byte[]>, Unseen>();
+
+        DekafCallbackCheck.CheckBuilt(unseen, Settings(callback: null))!.Kind.Should().Be(DekafRefusalKind.Unreadable);
+    }
+
+    [Fact]
+    public void A_built_admin_client_that_does_not_show_its_configuration_is_refused_as_unreadable()
+    {
+        IAdminClient unseen = DispatchProxy.Create<IAdminClient, Unseen>();
+
+        DekafRefusal refusal = DekafCallbackCheck.CheckBuilt(unseen, AdminSettings(callback: null))!;
+
+        refusal.Kind.Should().Be(DekafRefusalKind.Unreadable);
+        refusal.Code.Should().Be("CallbackRefusedUnreadable");
+        DataStudio.Kafka.Dekaf.KafkaDekafText.CallbackRefused("Cluster 'main'", "admin client", DekafRefusalKind.Unreadable, null)
+            .Should().Be("Cluster 'main': Data Studio could not see what a builder callback of its admin client built, so it was not listed.");
+    }
+
+    // ---- proxies: allowed, and carried by the built client (decision 5)
+
+    private static ProxyConfig Proxy() => new(new Uri("socks5h://proxy-user:proxy-secret@127.0.0.1:1080"));
+
+    [Fact]
+    public async Task A_callbacks_proxy_is_in_the_built_admin_clients_options_and_its_metadata_layer_resolves_names_through_it()
+    {
+        ProxyConfig proxy = Proxy();
+
+        await using IAdminClient client = BuildAdmin(AdminSettings(b => b.WithProxy(proxy)));
+
+        DekafBuilt.AdminOptions(client).Proxy.Should().BeSameAs(proxy);
+        DekafBuilt.ResolvesDnsThroughProxy(client).Should().BeTrue("the built client carries the proxy into its metadata manager's DNS routing, which the driver never did by hand");
+    }
+
+    [Fact]
+    public async Task A_callbacks_proxy_is_in_the_built_consumers_options_and_the_cluster_is_listed()
+    {
+        ProxyConfig proxy = Proxy();
+
+        Check(b => b.WithProxy(proxy)).Should().BeNull("a proxy changes who relays the bytes, never which servers: the servers are shown and checked");
+
+        await using IKafkaConsumer<string, byte[]> consumer = Settings(b => b.WithProxy(proxy)).CreateBuilder(NullLoggerFactory.Instance).Build();
+
+        DekafBuilt.ConsumerOptions(consumer).Proxy.Should().BeSameAs(proxy);
+    }
+
+    [Fact]
+    public void A_proxys_address_and_credentials_are_never_printed_or_worded()
+    {
+        // The proxy is the callback's secret: the endpoint prints "Callback = set", the check names kinds, and no Settings row says anything of a proxy.
+        KafkaNeutralEndpoint side = Side(new Action<DekafBuilder>(static b => b.WithProxy(new ProxyConfig(new Uri("socks5h://proxy-user:proxy-secret@127.0.0.1:1080")))));
+
+        DekafClientSettings.ConsumerProbe(side, null).ToString().Should().NotContain("proxy-secret").And.NotContain("proxy-user").And.NotContain("1080").And.Contain("Callback = set");
+        side.ToString().Should().NotContain("proxy-secret");
     }
 }

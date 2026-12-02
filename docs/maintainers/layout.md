@@ -392,7 +392,7 @@ src/DataStudio.Kafka.Confluent/Wire/              The one implementation over Co
                                          configuration, the error table, the admin pool, the wire and the scan reader
 src/DataStudio.Kafka.Dekaf/                       The engine's Dekaf driver (D36), the second one: UseDekaf, the wire, the admin facade and pool, the scan
                                          reader and the settings reader. References DataStudio.Kafka.Core and Dekaf with its codecs only
-                                         (KafkaDekafFenceTests). Packed since 3.0.0-preview.2, on Dekaf 1.30.0, which turns client telemetry off (D37)
+                                         (KafkaDekafFenceTests). Packed since 3.0.0-preview.2, on Dekaf 1.31.0 since 3.0.0-preview.3, whose public views of a built client its check reads (D37)
 src/DataStudio.Kafka.Dekaf/Wire/                  The one implementation over Dekaf: the settings the builders are given (D37), the error table, the read-only
                                          admin facade, the admin pool, the wire and the scan reader
 src/DataStudio.Kafka.Core/Drivers/                The internal driver seam: IKafkaDriver, the settings reader's interface and the sentences about drivers

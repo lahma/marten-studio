@@ -7,7 +7,7 @@ namespace DataStudio.Kafka.Integration.Tests.Wire;
 /// <summary>
 /// The wire contract over SASL/PLAIN on a TLS listener (310-E, #109 10), Kafka 4.4.0: the broker's certificate is signed by a CA this process generated (<c>TlsTestCertificates</c>, <c>CertificateRequest</c> and no
 /// package) and the broker reads it as a PEM keystore. The Confluent driver trusts that CA by its native <c>ssl.ca.location</c>; the Dekaf driver by its internal seam (<c>KafkaDekafOptions.TrustedRoots</c>), applied to its admin
-/// client, its fresh-metadata pool and its scan consumers, which the whole contract exercises. Plaintext stays as <c>WireContractLiveTests</c> runs it.
+/// client and its scan consumers, which the whole contract exercises. Plaintext stays as <c>WireContractLiveTests</c> runs it.
 /// </summary>
 [Collection(KafkaCollections.V4Tls)]
 public sealed class WireContractLiveTestsTls4(TlsKafka4Fixture fixture) : WireContractLiveTests(fixture);

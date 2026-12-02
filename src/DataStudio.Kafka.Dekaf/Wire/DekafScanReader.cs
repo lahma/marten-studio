@@ -35,7 +35,7 @@ namespace DataStudio.Kafka.Dekaf.Wire;
 /// <para>
 /// <b>B1, <c>LogAppendTime</c>.</b> Since Dekaf 1.30.0 (thomhurst/Dekaf#4220) a <c>LogAppendTime</c> record carries the broker's time (the batch's maximum timestamp, which is every
 /// record's under KIP-32), so it is reported as <see cref="WireTimestampType.LogAppendTime" /> with those milliseconds and is judged against the window like any other (D38). Under 1.25 to 1.29 it carried
-/// the producer's <c>CreateTime</c> under the broker's label (thomhurst/Dekaf#4209) and was reported with none; the floor is 1.30.0, so that case no longer exists here.
+/// the producer's <c>CreateTime</c> under the broker's label (thomhurst/Dekaf#4209) and was reported with none; the floor is 1.31.0, so that case no longer exists here.
 /// </para>
 /// </remarks>
 internal sealed class DekafScanReader : IWireScanReader
@@ -305,7 +305,7 @@ internal sealed class DekafScanReader : IWireScanReader
 
     /// <summary>
     /// Builds the scan consumer and connects it. A cluster that carries a builder callback has the read-only check run between <c>Build()</c>, which connects to nothing, and <c>InitializeAsync</c>, which connects:
-    /// a refused consumer is disposed before it ever reaches the cluster. A cluster without a callback is built and initialized as it always was (no private read).
+    /// the check reads the built consumer through Dekaf's public views (no private member), and a refused consumer is disposed before it ever reaches the cluster. A cluster without a callback is built and initialized as it always was.
     /// </summary>
     /// <param name="settings">The consumer's settings.</param>
     /// <param name="loggerFactory">The engine's logger adapter for this scan.</param>
@@ -319,7 +319,7 @@ internal sealed class DekafScanReader : IWireScanReader
 
         try
         {
-            if (settings.Endpoint.Callback is not null && DekafCallbackCheck.CheckBuilt(consumer, settings, loggerFactory) is { } refusal)
+            if (settings.Endpoint.Callback is not null && DekafCallbackCheck.CheckBuilt(consumer, settings) is { } refusal)
             {
                 throw new DekafCallbackRefusedException(refusal);
             }

@@ -77,27 +77,24 @@ internal static class KafkaDekafText
     /// <param name="label">The cluster as a message labels it.</param>
     /// <param name="client">The client the callback is for: <c>consumer</c> or <c>admin client</c>.</param>
     /// <param name="kind">What was refused.</param>
-    /// <param name="detail">The setting's name or the exception's type name, for the two kinds that carry one.</param>
-    /// <param name="dekafVersion">The loaded Dekaf's version.</param>
-    public static string CallbackRefused(string label, string client, Wire.DekafRefusalKind kind, string? detail, string dekafVersion) => kind switch
+    /// <param name="detail">The exception's type name, for the two kinds that carry one.</param>
+    public static string CallbackRefused(string label, string client, Wire.DekafRefusalKind kind, string? detail) => kind switch
     {
         Wire.DekafRefusalKind.Threw => $"{label}: a builder callback of its {client} threw ({detail}), so it was not listed.",
         Wire.DekafRefusalKind.BuildRefused => $"{label}: Dekaf refused the options a builder callback of its {client} built ({detail}), so it was not listed.",
-        Wire.DekafRefusalKind.Unreadable =>
-            $"{label}: this Dekaf ({dekafVersion}) does not let Data Studio read the options its builders built, so the builder callback of its {client} could not be checked and it was not listed.",
+        Wire.DekafRefusalKind.Unreadable => $"{label}: Data Studio could not see what a builder callback of its {client} built, so it was not listed.",
         Wire.DekafRefusalKind.WrongType => $"{label}: a builder callback of its {client} is not one of the builders the Dekaf driver runs, so it was not listed.",
-        _ => $"{label}: a builder callback of its {client} {Does(kind, detail)}, which Data Studio's read-only clients never carry, so it was not listed.",
+        _ => $"{label}: a builder callback of its {client} {Does(kind)}, which Data Studio's read-only clients never carry, so it was not listed.",
     };
 
-    private static string Does(Wire.DekafRefusalKind kind, string? detail) => kind switch
+    private static string Does(Wire.DekafRefusalKind kind) => kind switch
     {
         Wire.DekafRefusalKind.Group => "sets a consumer group id",
         Wire.DekafRefusalKind.Interceptor => "registers an interceptor",
         Wire.DekafRefusalKind.RecordFilter => "sets a record filter",
         Wire.DekafRefusalKind.OtherServers => "connects to other servers than the cluster's options name",
         Wire.DekafRefusalKind.Subscription => "subscribes to topics",
-        Wire.DekafRefusalKind.NewPartitionsReset => "sets an offset reset for newly added partitions",
-        _ => $"changes the setting {detail}",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
     /// <summary>The startup problem of a cluster that authenticates with a mechanism only a builder callback completes (GSSAPI, OAuth bearer, AWS MSK IAM), when no callback was carried for the Dekaf driver to run.</summary>

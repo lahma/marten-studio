@@ -49,7 +49,7 @@ public class DekafCallbackDriverTests
             })));
 
         problems.Should().BeEmpty();
-        consumerRuns.Should().Be(1, "the probe runs the callback once; the reference is built with none");
+        consumerRuns.Should().Be(1, "the probe runs the callback once");
         adminRuns.Should().Be(1);
     }
 
@@ -148,7 +148,7 @@ public class DekafCallbackDriverTests
     {
         foreach (DekafRefusalKind kind in Enum.GetValues<DekafRefusalKind>())
         {
-            string sentence = KafkaDekafText.CallbackRefused("Cluster 'main'", "consumer", kind, kind == DekafRefusalKind.Threw ? "InvalidOperationException" : "SomeSetting", "1.30.0");
+            string sentence = KafkaDekafText.CallbackRefused("Cluster 'main'", "consumer", kind, kind is DekafRefusalKind.Threw or DekafRefusalKind.BuildRefused ? "InvalidOperationException" : null);
 
             sentence.Should().StartWith("Cluster 'main': ").And.EndWith("was not listed.");
         }

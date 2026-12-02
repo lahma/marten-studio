@@ -21,8 +21,8 @@ namespace DataStudio.Kafka.Integration.Tests.Catalog;
 /// <summary>
 /// AGENTS.md hard rule 17 on the broker, for the Dekaf driver's metadata and admin reads (the twin of <c>ReadNeverWritesMetadataLiveTests</c>), on Kafka 4.4 as <c>admin</c>, who may create
 /// topics on a broker that auto-creates them. SPIKE-310 Q1: Dekaf's <c>DescribeTopicsAsync</c> sends a single-topic metadata request that creates the topic under the default
-/// <c>MetadataOptions</c>; the driver builds its admin client with <c>AllowAutoTopicCreation = false</c>, asks about topics with <c>DescribeTopicPartitionsAsync</c>, never calls
-/// <c>DescribeTopicsAsync</c>, and replaces the admin client when its cached leaders disagree with the fresh answer (<c>AlignRouting</c>, D38).
+/// <c>MetadataOptions</c>; the driver builds its admin client with Dekaf's <c>WithAllowAutoTopicCreation(false)</c>, asks about topics with <c>DescribeTopicPartitionsAsync</c>, never calls
+/// <c>DescribeTopicsAsync</c>, and reads fresh metadata with <c>ListTopicsAsync</c>, which asks the cluster on every call (Dekaf 1.31.0, D38).
 /// </summary>
 [Collection(KafkaCollections.V4)]
 public sealed class DekafReadNeverWritesLiveTests(Kafka4Fixture fixture)
@@ -66,15 +66,15 @@ public sealed class DekafReadNeverWritesLiveTests(Kafka4Fixture fixture)
     [Fact]
     public async Task The_drivers_admin_settings_make_the_same_call_the_control_makes_create_nothing()
     {
-        // The true twin of the control: the same client and the same DescribeTopicsAsync call, built from the driver's own settings. Remove AllowAutoTopicCreation = false from them and this fails.
+        // The true twin of the control: the same client and the same DescribeTopicsAsync call, built by the driver's own builder. Remove WithAllowAutoTopicCreation(false) from it and this fails.
         await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
         string topic = cluster.NewTopic("dekaf-override");
         KafkaClusterDefinition definition = Definition();
         DekafAdminSettings settings = DekafClientSettings.Admin(definition, TimeSpan.FromSeconds(10));
 
-        settings.AllowAutoTopicCreation.Should().BeFalse();
+        DekafAdminSettings.AllowAutoTopicCreation.Should().BeFalse();
 
-        await using (DekafAdminClient twin = new(settings.ToOptions(), loggerFactory: null, settings.ToMetadataOptions()))
+        await using (global::Dekaf.Admin.IAdminClient twin = DekafCallbackCheck.BuildAdmin(settings, NullLoggerFactory.Instance))
         {
             await twin.DescribeTopicsAsync([topic], Token);
         }
@@ -100,26 +100,36 @@ public sealed class DekafReadNeverWritesLiveTests(Kafka4Fixture fixture)
     }
 
     [Fact]
-    public async Task A_partition_added_after_the_admin_client_started_replaces_the_client_and_is_then_asked_for_its_offsets()
+    public async Task A_topic_and_a_partition_added_after_the_admin_client_started_are_seen_by_the_next_read_and_asked_for_their_offsets()
     {
-        // D38: Dekaf's ListOffsets routes by the client's own cache. The facade replaces the client when the fresh answer and that cache disagree, and sends no single-topic request to do so.
+        // D38 at Dekaf 1.31.0: ListTopicsAsync asks the cluster on every call, so the client's own cache, which routes ListOffsets, is as new as the answer (SPIKE-370 section 3: 8 of 8 topics and 8 of 8 added partitions
+        // seen at once). Nothing replaces the client, and no single-topic request is sent.
         await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
-        string topic = cluster.NewTopic("dekaf-align");
+        string topic = cluster.NewTopic("dekaf-fresh");
+        string late = cluster.NewTopic("dekaf-fresh-late");
         await cluster.CreateTopicAsync(topic, 1);
         await cluster.ProduceAsync(topic, 0, [LiveRecords.At(0, "k", "v")]);
 
         using DekafAdminReads admin = DekafWireFactory.BuildAdmin(Definition(), TimeSpan.FromSeconds(10), new DekafClientLoggers(new KafkaEngineLoggers(NullLoggerFactory.Instance)));
 
-        // The first call starts the client and fills its cache.
-        (await admin.DescribeTopicPartitionsAsync([topic], Token)).Should().ContainKey(topic);
-        admin.AlignRouting(await admin.ReadMetadataAsync(Token), [new DekafTopicPartition(topic, 0)]).Should().BeFalse("the client's cache and the fresh answer agree");
+        // The first read starts the client and fills its cache.
+        (await admin.ReadMetadataAsync(Token)).Topic(topic)!.Partitions.Should().HaveCount(1);
+        global::Dekaf.Admin.IAdminClient client = admin.Current;
+        client.Metadata.GetTopic(topic)!.Partitions.Count.Should().Be(1);
 
+        // Another client adds a partition and a topic after that read: the cache has neither, and the next read sees both.
         await cluster.AddPartitionsAsync(topic, 2);
+        await cluster.CreateTopicAsync(late, 1);
         await cluster.ProduceAsync(topic, 1, [LiveRecords.At(0, "k", "v"), LiveRecords.At(1, "k", "v")]);
+
+        client.Metadata.GetTopic(late).Should().BeNull("the client's own cache is not refreshed by anything but a read of ours: this is why the driver asks the cluster");
 
         DekafMetadataView view = await admin.ReadMetadataAsync(Token);
 
-        admin.AlignRouting(view, [new DekafTopicPartition(topic, 1)]).Should().BeTrue("the client's cache has no leader for the new partition");
+        view.Topic(topic)!.Partitions.Should().HaveCount(2);
+        view.Topic(late).Should().NotBeNull("a topic created after the first read is listed by the next one");
+        view.Leader(topic, 1).Should().NotBeNull();
+        client.Metadata.GetPartitionLeader(topic, 1).Should().NotBeNull("the read refreshed the client's own cache too, which routes ListOffsets");
 
         IReadOnlyDictionary<DekafTopicPartition, global::Dekaf.Admin.ListOffsetsResultInfo> offsets = await admin.ListOffsetsAsync(
             [new global::Dekaf.Admin.TopicPartitionOffsetSpec { TopicPartition = new DekafTopicPartition(topic, 1), Spec = global::Dekaf.Admin.OffsetSpec.Latest }],
@@ -127,7 +137,6 @@ public sealed class DekafReadNeverWritesLiveTests(Kafka4Fixture fixture)
             Token);
 
         offsets[new DekafTopicPartition(topic, 1)].Offset.Should().Be(2);
-        admin.AlignRouting(view, [new DekafTopicPartition(topic, 1)]).Should().BeFalse("the new client knows the partition");
     }
 
     [Fact]

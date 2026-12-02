@@ -47,7 +47,8 @@ internal sealed class LiveScanEngine : IAsyncDisposable
         Action<KafkaEngineOptions>? configure = null,
         IScanObserver? observer = null,
         KafkaDriverKind driver = KafkaDriverKind.Confluent,
-        Action<global::Dekaf.ConsumerBuilder<string, byte[]>>? consumerCallback = null)
+        Action<global::Dekaf.ConsumerBuilder<string, byte[]>>? consumerCallback = null,
+        Action<global::Dekaf.Admin.AdminClientBuilder>? adminCallback = null)
     {
         Assert.SkipUnless(DockerAvailability.IsAvailable, DockerAvailability.SkipReason);
         DockerAvailability.ThrowIfMissingOnContinuousIntegration();
@@ -55,12 +56,12 @@ internal sealed class LiveScanEngine : IAsyncDisposable
         CapturingLoggerProvider logs = new();
         KafkaEngineOptions options = new();
 
-        if (consumerCallback is not null)
+        if (consumerCallback is not null || adminCallback is not null)
         {
             // A cluster whose scan consumer carries a host's builder callback, as a cluster source contributes it (D36: the carrier is internal): the Dekaf driver runs it, behind the read-only check.
             Assert.True(driver == KafkaDriverKind.Dekaf, "a builder callback is read by the Dekaf driver only");
             options.UseDekaf(o => o.TrustedRoots = fixture.DekafTrust);
-            options.ClusterSources.Add(_ => new CallbackClusterSource(fixture.Connection(user), consumerCallback));
+            options.ClusterSources.Add(_ => new CallbackClusterSource(fixture.Connection(user), consumerCallback, adminCallback));
         }
         else
         {
@@ -122,7 +123,10 @@ internal sealed class LiveScanEngine : IAsyncDisposable
 }
 
 /// <summary>One cluster, <see cref="EngineHarness.ClusterKey" />, whose scan consumer carries a builder callback: what the Wolverine adapter contributes for a host that has one.</summary>
-internal sealed class CallbackClusterSource(KafkaConnection connection, Action<global::Dekaf.ConsumerBuilder<string, byte[]>> consumerCallback) : IKafkaClusterSource
+internal sealed class CallbackClusterSource(
+    KafkaConnection connection,
+    Action<global::Dekaf.ConsumerBuilder<string, byte[]>>? consumerCallback,
+    Action<global::Dekaf.Admin.AdminClientBuilder>? adminCallback = null) : IKafkaClusterSource
 {
     /// <inheritdoc />
     public string Name => "Callback";
@@ -130,8 +134,9 @@ internal sealed class CallbackClusterSource(KafkaConnection connection, Action<g
     /// <inheritdoc />
     public KafkaClusterContribution Contribute()
     {
-        KafkaNeutralEndpoint admin = new(connection.BootstrapServers, null, connection.UseTls, connection.SaslMechanism, connection.SaslUsername, connection.SaslPassword);
-        KafkaNeutralEndpoint consumer = admin with { ClientCallback = consumerCallback };
+        KafkaNeutralEndpoint plain = new(connection.BootstrapServers, null, connection.UseTls, connection.SaslMechanism, connection.SaslUsername, connection.SaslPassword);
+        KafkaNeutralEndpoint admin = plain with { ClientCallback = adminCallback };
+        KafkaNeutralEndpoint consumer = plain with { ClientCallback = consumerCallback };
 
         return new KafkaClusterContribution([new KafkaContributedCluster(EngineHarness.ClusterKey, null, new KafkaNeutralConnection(consumer, admin), new KafkaClusterBuilder(), [])], []);
     }

@@ -3,7 +3,6 @@ using System.Text;
 
 using Dekaf.Admin;
 using Dekaf.Consumer;
-using Dekaf.Metadata;
 using Dekaf.Security;
 
 using DataStudio.Kafka.Core.Clusters;
@@ -63,66 +62,42 @@ internal sealed record DekafEndpoint(IReadOnlyList<string> BootstrapServers, str
 }
 
 /// <summary>
-/// What the Dekaf admin client is built from (D37, SPIKE-310 Q1): the endpoint, the engine's own request timeout, <b>no topic auto-creation</b>, which <c>AdminClientBuilder</c>
-/// cannot say and the constructor's <see cref="MetadataOptions" /> can (Dekaf's metadata layer creates a topic on a single-topic metadata request by default), and <b>no client telemetry</b>
-/// (<see cref="MetricsPush" />). The fresh-metadata pool (<see cref="DekafFreshMetadata" />) is a connection pool and a metadata manager, which start no telemetry: only a Dekaf client does.
+/// What the Dekaf admin client is built from (D37, SPIKE-310 Q1, 370-D): the endpoint, the engine's own request timeout, <b>no topic auto-creation</b> (Dekaf's metadata layer creates a topic on a single-topic
+/// metadata request by default), <b>no client telemetry</b> (<see cref="MetricsPush" />) and Dekaf's own metadata refresh interval, all said on Dekaf's builder, which since Dekaf 1.31.0 can say each of them.
+/// Every cluster is built the same way, with a callback or without one (<see cref="DekafCallbackCheck.BuildAdmin" />).
 /// </summary>
 /// <param name="Endpoint">The connection.</param>
 /// <param name="RequestTimeoutMs">The engine's request timeout, which Dekaf's own does not honour on a connection that never opens: every call runs under a deadline of its own as well.</param>
-/// <param name="AllowAutoTopicCreation">Always <see langword="false" />; a field so that a test reads what the builder was given.</param>
 /// <param name="TrustedRoots">The roots a TLS connection trusts in addition to the system's: <see langword="null" /> except in the live suite (<see cref="DekafTrust" />).</param>
-internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTimeoutMs, bool AllowAutoTopicCreation, X509Certificate2Collection? TrustedRoots = null)
+internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTimeoutMs, X509Certificate2Collection? TrustedRoots = null)
 {
     /// <summary>Never push client metrics (KIP-714, D37): <c>AdminClientOptions.EnableMetricsPush</c> is false, so the client sends no <c>GetTelemetrySubscriptions</c> and no <c>PushTelemetry</c> request.</summary>
     public static bool MetricsPush => false;
 
+    /// <summary>Never create a topic: Dekaf's <c>WithAllowAutoTopicCreation(false)</c>, set last so that a callback's <c>true</c> is replaced.</summary>
+    public static bool AllowAutoTopicCreation => false;
+
+    /// <summary>
+    /// Dekaf 1.31.0's default of the metadata refresh interval (<c>_metadataMaxAge ?? TimeSpan.FromMinutes(15)</c> in its builder), set last: a callback's shorter one would make the background refresh poll the broker.
+    /// </summary>
+    public static TimeSpan MetadataMaxAge => TimeSpan.FromMinutes(15);
+
     /// <summary>How long a connection of this client may sit unused before it is closed here, below what a managed service closes at (<see cref="DekafConnectionSettings.IdleClose" />).</summary>
     public static TimeSpan ConnectionsMaxIdle => DekafConnectionSettings.IdleClose;
 
+    /// <summary>The engine's request timeout as Dekaf's builder takes it.</summary>
+    public TimeSpan RequestTimeout => TimeSpan.FromMilliseconds(RequestTimeoutMs);
+
     /// <summary>The first wait before this client reconnects to a broker, never longer than a call's deadline (<see cref="DekafConnectionSettings.ReconnectBackoffFor" />).</summary>
-    public TimeSpan ReconnectBackoff => DekafConnectionSettings.ReconnectBackoffFor(TimeSpan.FromMilliseconds(RequestTimeoutMs));
+    public TimeSpan ReconnectBackoff => DekafConnectionSettings.ReconnectBackoffFor(RequestTimeout);
 
     /// <summary>The longest wait between two reconnects, never longer than a call's deadline (<see cref="DekafConnectionSettings.ReconnectBackoffMaxFor" />).</summary>
-    public TimeSpan ReconnectBackoffMax => DekafConnectionSettings.ReconnectBackoffMaxFor(TimeSpan.FromMilliseconds(RequestTimeoutMs));
-
-    /// <summary>The options the client is constructed with; the fresh-metadata pool is built from the same ones (<c>DekafFreshMetadata.ConnectionOptionsOf</c>).</summary>
-    public AdminClientOptions ToOptions() => new()
-    {
-        TlsConfig = DekafTrust.ConfigFor(Endpoint, TrustedRoots),
-        ConnectionsMaxIdleMs = (int) ConnectionsMaxIdle.TotalMilliseconds,
-        ReconnectBackoffMs = (int) ReconnectBackoff.TotalMilliseconds,
-        ReconnectBackoffMaxMs = (int) ReconnectBackoffMax.TotalMilliseconds,
-        BootstrapServers = Endpoint.BootstrapServers,
-        ClientId = Endpoint.ClientId,
-        UseTls = Endpoint.UseTls,
-        SaslMechanism = Endpoint.DekafSasl,
-        SaslUsername = Endpoint.Sasl == KafkaSaslMechanism.None ? null : Endpoint.Username,
-        SaslPassword = Endpoint.Sasl == KafkaSaslMechanism.None ? null : Endpoint.Password,
-        RequestTimeoutMs = RequestTimeoutMs,
-        EnableMetricsPush = MetricsPush,
-    };
-
-    /// <summary>The metadata layer's options: the one place auto-creation is turned off for an admin client.</summary>
-    public MetadataOptions ToMetadataOptions() => new() { AllowAutoTopicCreation = AllowAutoTopicCreation };
-
-    /// <summary>The options of the driver's own metadata manager (D38): auto-creation off as above, and no background refresh, because every read forces its own.</summary>
-    public MetadataOptions ToFreshMetadataOptions() => new() { AllowAutoTopicCreation = AllowAutoTopicCreation, EnableBackgroundRefresh = false };
+    public TimeSpan ReconnectBackoffMax => DekafConnectionSettings.ReconnectBackoffMaxFor(RequestTimeout);
 
     /// <summary>
-    /// What the admin client and the fresh-metadata pool are made from. A cluster with <b>no callback</b> is built as it always was, from <see cref="ToOptions" />: no probe and no private read. A cluster
-    /// <b>with</b> one runs the callback on a builder, checks what it built (<see cref="DekafCallbackCheck" />) and is made from a copy of those options.
-    /// </summary>
-    /// <param name="loggerFactory">The logger factory the probe is built with.</param>
-    /// <exception cref="DekafCallbackRefusedException">The callback was refused.</exception>
-    public DekafAdminBuild Build(ILoggerFactory loggerFactory) =>
-        Endpoint.Callback is null
-            ? new DekafAdminBuild(ToOptions(), ToMetadataOptions(), ToFreshMetadataOptions())
-            : DekafCallbackCheck.BuildAdmin(this, loggerFactory);
-
-    /// <summary>
-    /// The admin builder of a cluster that carries a callback, in the order that makes the driver's settings the last word: the neutral connection (servers, TLS, PLAIN or SCRAM), then the cluster's callback,
-    /// then the overrides (client id, no metrics push, the idle close, the reconnect backoffs and the engine's logger). The driver never applies its SASL after the callback, which would clobber a callback's OAuth
-    /// or MSK IAM; the two things the builder cannot say are applied when the client is constructed (<see cref="DekafCallbackCheck.BuildAdmin" />).
+    /// The admin builder, in the order that makes the driver's settings the last word: the neutral connection (servers, TLS, PLAIN or SCRAM), then the cluster's callback when it has one, then the overrides
+    /// (client id, no metrics push, the engine's request timeout, no auto-creation, Dekaf's metadata refresh interval, the idle close, the reconnect backoffs and the engine's logger). The driver never applies its
+    /// SASL after the callback, which would clobber a callback's OAuth or MSK IAM. A cluster with no callback takes the same path with no callback.
     /// </summary>
     /// <param name="loggerFactory">The engine's logger adapter.</param>
     /// <exception cref="DekafCallbackRefusedException">The callback is not an <c>Action</c> of <see cref="AdminClientBuilder" />.</exception>
@@ -155,6 +130,9 @@ internal sealed record DekafAdminSettings(DekafEndpoint Endpoint, int RequestTim
         return builder
             .WithClientId(Endpoint.ClientId)
             .WithMetricsPush(MetricsPush)
+            .WithRequestTimeout(RequestTimeout)
+            .WithAllowAutoTopicCreation(AllowAutoTopicCreation)
+            .WithMetadataMaxAge(MetadataMaxAge)
             .WithLoggerFactory(loggerFactory)
             .WithConnectionsMaxIdle(ConnectionsMaxIdle)
             .WithReconnectBackoff(ReconnectBackoff)
@@ -195,7 +173,10 @@ internal sealed record DekafConsumerSettings(
     /// <summary>Never create a topic.</summary>
     public static bool AllowAutoCreateTopics => false;
 
-    /// <summary>Never push client metrics (KIP-714, D37): Dekaf 1.30.0's <c>WithMetricsPush(false)</c>, which sends no <c>GetTelemetrySubscriptions</c> and no <c>PushTelemetry</c> request.</summary>
+    /// <summary>No group instance id either: set last on a cluster with a callback, so that one a callback set is cleared.</summary>
+    public static string? GroupInstanceId => null;
+
+    /// <summary>Never push client metrics (KIP-714, D37): Dekaf's <c>WithMetricsPush(false)</c> (1.30.0), which sends no <c>GetTelemetrySubscriptions</c> and no <c>PushTelemetry</c> request.</summary>
     public static bool MetricsPush => false;
 
     /// <summary>The engine must know a partition ran out.</summary>
@@ -213,24 +194,24 @@ internal sealed record DekafConsumerSettings(
     /// <summary>The isolation level as Dekaf names it.</summary>
     public DekafIsolationLevel DekafIsolation => Isolation == WireIsolation.ReadCommitted ? DekafIsolationLevel.ReadCommitted : DekafIsolationLevel.ReadUncommitted;
 
-    /// <summary>Dekaf 1.30.0's <c>ConsumerOptions.PrefetchPipelineDepth</c> default, set last so that a callback's deeper pipeline is replaced.</summary>
+    /// <summary>Dekaf's <c>ConsumerOptions.PrefetchPipelineDepth</c> default, set last so that a callback's deeper pipeline is replaced.</summary>
     public static int PrefetchPipelineDepth => 3;
 
-    /// <summary>Dekaf 1.30.0's <c>ConsumerOptions.ConnectionsPerBroker</c> default.</summary>
+    /// <summary>Dekaf's <c>ConsumerOptions.ConnectionsPerBroker</c> default.</summary>
     public static int ConnectionsPerBroker => 2;
 
-    /// <summary>Dekaf 1.30.0's <c>ConsumerOptions.MaxConnectionsPerBroker</c> default, which adaptive connection scaling stays under.</summary>
+    /// <summary>Dekaf's <c>ConsumerOptions.MaxConnectionsPerBroker</c> default, which adaptive connection scaling stays under.</summary>
     public static int MaxConnectionsPerBroker => 4;
 
-    /// <summary>Dekaf 1.30.0's <c>ConsumerOptions.FetchBufferMemoryBytes</c> default (100 MiB), which must cover one fetch.</summary>
+    /// <summary>Dekaf's <c>ConsumerOptions.FetchBufferMemoryBytes</c> default (100 MiB), which must cover one fetch.</summary>
     public static long DefaultFetchBufferMemoryBytes => 100L * 1024 * 1024;
 
-    /// <summary>Dekaf 1.30.0's <c>ConsumerOptions.CheckCrcs</c> default: the CRC of every batch is checked, which a callback's <c>ForHighThroughput()</c> turns off.</summary>
+    /// <summary>Dekaf's <c>ConsumerOptions.CheckCrcs</c> default: the CRC of every batch is checked, which a callback's <c>ForHighThroughput()</c> turns off.</summary>
     public static bool CheckCrcs => true;
 
     /// <summary>
-    /// Dekaf 1.30.0's default of the metadata refresh interval (<c>_metadataMaxAge ?? TimeSpan.FromMinutes(15)</c> in its builder), set last when a callback is present: the builder keeps it outside
-    /// <c>ConsumerOptions</c>, so the check cannot see a callback's shorter one, which would only cost more metadata reads.
+    /// Dekaf's default of the metadata refresh interval (<c>_metadataMaxAge ?? TimeSpan.FromMinutes(15)</c> in its builder), set last when a callback is present: the builder keeps it outside
+    /// <c>ConsumerOptions</c>, so no view shows a callback's shorter one, which would only cost more metadata reads.
     /// </summary>
     public static TimeSpan MetadataMaxAge => TimeSpan.FromMinutes(15);
 
@@ -308,19 +289,23 @@ internal sealed record DekafConsumerSettings(
             .WithReconnectBackoffMax(ReconnectBackoffMax)
             .WithLoggerFactory(loggerFactory);
 
-        // A cluster with no callback has nothing to replace, so it is built exactly as before. A callback's three last-word replacements follow.
+        // A cluster with no callback has nothing to replace, so it is built exactly as before. A callback's last-word replacements follow.
         return Endpoint.Callback is null
             ? overridden
             : overridden
                 .WithRebalanceListener(DekafNoRebalance.Instance)
                 .WithAdaptiveFetchSizing(AdaptiveFetchSizing)
-                .WithMetadataMaxAge(MetadataMaxAge);
+                .WithMetadataMaxAge(MetadataMaxAge)
+
+                // The one setting no public view shows: a group instance id is read only inside a group join, and the check refuses a group id, so it could do nothing; it is cleared anyway, since
+                // WithGroupInstanceId of Dekaf 1.31.0 takes null (its body stores the value without a check), so that nothing a callback set about a group survives (370-D decision 4).
+                .WithGroupInstanceId(GroupInstanceId!);
     }
 }
 
 /// <summary>
 /// How long the driver's connections live and how patiently they come back (310-E, #109 7). Managed Kafka services count connections and some close an idle one after four minutes, so every client the driver builds
-/// (the admin client, the fresh-metadata pool and each scan consumer) closes its own idle connection after three, and reconnects after a failure with a backoff that starts at 500 ms and doubles to 10 s, never
+/// (the admin client and each scan consumer) closes its own idle connection after three, and reconnects after a failure with a backoff that starts at 500 ms and doubles to 10 s, never
 /// longer than a call's deadline, so that a client whose broker is away neither hammers it nor waits past the call that is waiting on it.
 /// </summary>
 internal static class DekafConnectionSettings
@@ -390,7 +375,7 @@ internal static class DekafClientSettings
     public static DekafAdminSettings Admin(KafkaClusterDefinition cluster, TimeSpan requestTimeout, X509Certificate2Collection? trustedRoots = null)
     {
         ArgumentNullException.ThrowIfNull(cluster);
-        return new DekafAdminSettings(AdminEndpoint(cluster), (int) requestTimeout.TotalMilliseconds, AllowAutoTopicCreation: false, trustedRoots);
+        return new DekafAdminSettings(AdminEndpoint(cluster), (int) requestTimeout.TotalMilliseconds, trustedRoots);
     }
 
     /// <summary>The scan side of the cluster's connection.</summary>
@@ -450,5 +435,5 @@ internal static class DekafClientSettings
     /// <param name="side">The metadata side of the neutral connection.</param>
     /// <param name="trustedRoots">The roots a TLS connection trusts in addition to the system's; <see langword="null" /> outside the live suite.</param>
     public static DekafAdminSettings AdminProbe(KafkaNeutralEndpoint side, X509Certificate2Collection? trustedRoots) =>
-        new(Endpoint(side), (int) TimeSpan.FromSeconds(10).TotalMilliseconds, AllowAutoTopicCreation: false, trustedRoots);
+        new(Endpoint(side), (int) TimeSpan.FromSeconds(10).TotalMilliseconds, trustedRoots);
 }
