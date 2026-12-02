@@ -309,8 +309,24 @@ internal static class WolverineTopicReader
             return default;
         }
 
-        /// <summary>The topic's claim, or none where the routing endpoint would place a record in it by another one (the claims are the engine's singletons, so reference equality is equality).</summary>
-        public KafkaPartitioner? Apply(KafkaPartitioner? claim) => Active && !ReferenceEquals(claim, Claim) ? null : claim;
+        /// <summary>
+        /// The topic's claim, or none where the routing endpoint would place a record in it by another hash (the claims are the engine's singletons, so reference equality is equality). Two claims of
+        /// one hash (<c>Murmur2</c> and <see cref="StickyMurmur2" />, which place every non-empty key by the same murmur2) are kept, as the empty-key-safe one if either is, which is exact for a topic both may write.
+        /// </summary>
+        public KafkaPartitioner? Apply(KafkaPartitioner? claim)
+        {
+            if (!Active || ReferenceEquals(claim, Claim))
+            {
+                return claim;
+            }
+
+            if (claim is null || Claim is null || !string.Equals(claim.Name, Claim.Name, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            return ReferenceEquals(claim, StickyMurmur2) || ReferenceEquals(Claim, StickyMurmur2) ? StickyMurmur2 : claim;
+        }
     }
 
     /// <summary>

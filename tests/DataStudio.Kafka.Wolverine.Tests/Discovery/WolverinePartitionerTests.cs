@@ -152,6 +152,25 @@ public class WolverinePartitionerTests
         ClaimOf(options, "plain.v1").Should().BeSameAs(KafkaPartitioner.Crc32);
     }
 
+    /// <summary>Dekaf's default and <c>Murmur2</c> place every non-empty key by the same murmur2, so a topic both may write keeps a claim, as the one that is safe for an empty key.</summary>
+    [Fact]
+    public void A_topic_whose_claim_is_the_same_hash_as_the_topic_routing_endpoints_keeps_it_as_the_empty_key_safe_one()
+    {
+        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
+        WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
+        WolverineRig.Send<string>(transport, KafkaTopic.WolverineTopicsName);
+
+        ClaimOf(options).Should().BeSameAs(WolverineTopicReader.StickyMurmur2, "the routing endpoint writes with the transport's default, which parks an empty key");
+        ClaimOf(options, "plain.v1").Should().BeSameAs(WolverineTopicReader.StickyMurmur2);
+
+        KafkaTopic routing = transport.Topics[KafkaTopic.WolverineTopicsName];
+        WolverineRig.OwnProducerConfig(routing, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
+
+        ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Murmur2, "both are Murmur2");
+        ClaimOf(options, "plain.v1").Should().BeSameAs(WolverineTopicReader.StickyMurmur2, "the transport's default is the one that parks an empty key");
+    }
+
     [Fact]
     public void With_no_subscription_on_the_topic_routing_endpoint_no_claim_changes()
     {
@@ -240,6 +259,22 @@ public class WolverinePartitionerTests
 
         ClaimOf(options, cluster: "wolverine-besteffort", tenant: "acme").Should().BeSameAs(KafkaPartitioner.Crc32, "what the transport would fill in when it starts");
         ClaimOf(options, cluster: "wolverine-besteffort", tenant: "globex").Should().BeNull("a partitioner set by the tenant wins");
+    }
+
+    /// <summary>Every producer into a tenant's cluster uses the tenant transport's options (<c>KafkaTenant.cs:19-20</c>, <c>KafkaTopic.cs:280-288</c>, <c>KafkaListener.cs:713-724</c> at <c>V7.0.0-rc.4</c>), so its dead-letter topic is claimed, with the tenant's claim.</summary>
+    [Fact]
+    public void A_tenants_dead_letter_topic_is_claimed_with_the_tenants_claim_while_the_parents_is_not()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport named = WolverineRig.Named(options, "besteffort", "broker:9092");
+        named.DeadLetterQueueTopicName = "orders.dlq";
+        WolverineRig.Listen(named, "in.v1").NativeDeadLetterQueueEnabled = true;
+        options.AddNamedKafkaBroker(new BrokerName("besteffort"), "broker:9092")
+            .AddTenant("initech", x => x.ConfigureClient(static c => c.BootstrapServers = "initech:9092").ConfigureProducers(static p => p.Partitioner = PartitionerType.Consistent));
+        WolverineRig.ConnectTenants(options, named);
+
+        ClaimOf(options, "orders.dlq", cluster: "wolverine-besteffort").Should().BeNull("the parent's dead letter is written with the options of whichever listener failed");
+        ClaimOf(options, "orders.dlq", cluster: "wolverine-besteffort", tenant: "initech").Should().BeSameAs(KafkaPartitioner.Crc32, "every producer into a tenant's cluster uses the tenant's options");
     }
 
     /// <summary>The mapping, spelled out, and every value Dekaf has: a value Dekaf adds fails here until someone classifies it (D43).</summary>
