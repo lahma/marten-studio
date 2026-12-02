@@ -126,6 +126,9 @@ partial class Build : FalloutBuild,
 
         // Build.Confluent.cs: the floor, or the latest-tested Confluent.Kafka for the Kafka projects.
         ResolveConfluentVersion();
+
+        // Build.Dekaf.cs: the floor, or the latest-tested Dekaf for the Dekaf driver and what reaches it.
+        ResolveDekafVersion();
     }
 
     Target Clean => _ => _
@@ -147,23 +150,27 @@ partial class Build : FalloutBuild,
     // The Marten version goes to all three, the floor included (Build.Marten.cs says why). The Npgsql version of
     // this whole-solution pass is always the floor - never the requested one, which would reach the Marten module through
     // its Postgres module reference - and is said explicitly for the same reason (Build.Npgsql.cs). The Confluent.Kafka
-    // version goes to all three too: only the Confluent driver and what references it reach the package (Build.Confluent.cs).
+    // version goes to all three too: only the Confluent driver and what references it reach the package (Build.Confluent.cs), and so does the Dekaf
+    // version, whose central rows only the Dekaf driver sees (Build.Dekaf.cs).
     Configure<DotNetRestoreSettings> IRestore.RestoreSettings => _ => _
         .SetProperty(MartenVersionProperty, ResolvedMartenVersion)
         .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)
-        .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion);
+        .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion)
+        .SetProperty(DekafVersionProperty, ResolvedDekafVersion);
 
     Configure<DotNetBuildSettings> ICompile.CompileSettings => _ => _
         .SetProperty("Version", Version)
         .SetProperty(MartenVersionProperty, ResolvedMartenVersion)
         .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)
-        .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion);
+        .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion)
+        .SetProperty(DekafVersionProperty, ResolvedDekafVersion);
 
     Configure<DotNetTestSettings> ITest.TestSettings => _ => _
         .SetProperty("Version", Version)
         .SetProperty(MartenVersionProperty, ResolvedMartenVersion)
         .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)
-        .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion);
+        .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion)
+        .SetProperty(DekafVersionProperty, ResolvedDekafVersion);
 
     // 1.2-HANG-2: the fast suites run with a ten-minute blame-hang timeout, so a test that waits for ever fails the run within ten
     // minutes with a dump and a sequence file naming it (in artifacts/test-results, which the workflows upload), instead of running to the

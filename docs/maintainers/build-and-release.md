@@ -144,7 +144,7 @@ pass's; the pass also sets `DataStudioExtensionsVersion` to `DataStudioExtension
 latest legs. Without Fallout: `dotnet test data-studio-postgres.slnf -p:DataStudioNpgsqlVersion=11.0.0 -p:DataStudioExtensionsVersion=11.0.0` - never the
 `.slnx`. A project that sets `DataStudioPostgresPinsNpgsql` goes into `data-studio-postgres.slnf` in the same pull request.
 
-**The Kafka module's Confluent.Kafka is `Directory.Packages.props`'s too, and needs no pass of its own.**
+**The Kafka module's Confluent.Kafka and Dekaf are `Directory.Packages.props`'s too, and need no pass of their own.**
 `DataStudioConfluentFloor` (2.14.0, what `DataStudio.Kafka.Confluent` depends on: the version WolverineFx.Kafka 6.61 pins, so a Wolverine
 host is never raised) and `DataStudioConfluentLatest` (2.16.0) are defined there once, and the unconditional
 `Confluent.Kafka` row reads `$(DataStudioConfluentVersion)`. `build/Build.Confluent.cs` resolves `--confluent-version` (env
@@ -156,9 +156,11 @@ refuses anything but the floor (this is the guard that keeps a latest-leg pack f
 one workflow runs all three latest legs; `build.yml` and `publish.yml` set none of them. Without Fallout: `dotnet test
 tests/DataStudio.Kafka.Tests -p:DataStudioConfluentVersion=2.16.0`.
 
+The Dekaf driver's Dekaf is resolved the same way: `DataStudioDekafFloor` (what `DataStudio.Kafka.Dekaf` depends on and is packed at) and `DataStudioDekafLatest` are defined once, `build/Build.Dekaf.cs` resolves `--dekaf-version` (env `DEKAF_VERSION`; `floor`, `latest` or an exact version, never a range) and passes `-p:DataStudioDekafVersion=<resolved>` to Restore, Compile and Test, the floor included. The difference from Confluent's: the Dekaf rows are conditional (only the driver project, `DataStudioKafkaDekafDriver`, sees them: an unconditional row would write Dekaf into the Wolverine adapter's nuspec), and the packed nuspec carries a minimum, not a range; the property goes to the whole solution all the same, so an environment variable of that name cannot quietly change a run. `Pack` refuses anything but the floor (`AssertPackingAtTheDekafFloor`, with the driver project's `KafkaDekafPackOnlyAtTheDekafFloor` as the second guard). `marten-latest.yml` sets `DEKAF_VERSION: latest` beside the other three, so the Kafka suites run at the newest Dekaf too, which is the tripwire for a setting the driver has not classified (Dekaf 1.31.0's `Proxy`). Without Fallout: `dotnet test tests/DataStudio.Kafka.Tests -p:DataStudioDekafVersion=1.31.0`.
+
 **Nine packages, one version.** `Pack` packs `src/DataStudio.Postgres.Diagnostics`, then
 `src/DataStudio` (the shell), then `src/DataStudio.Postgres`, then `src/DataStudio.Marten`, then `src/DataStudio.Kafka.Core`, then
-`src/DataStudio.Kafka.Confluent`, then `src/DataStudio.Kafka.Dekaf`, then `src/DataStudio.Kafka`, then `src/DataStudio.Kafka.Wolverine`, one after the other, all at the CHANGELOG version and all at the floors - it refuses a `--marten-version`, `--npgsql-version` or `--confluent-version` that is not the floor (and says `DataStudioDekafVersion` at the Dekaf floor itself: no parameter, because the driver has no latest leg), and each
+`src/DataStudio.Kafka.Confluent`, then `src/DataStudio.Kafka.Dekaf`, then `src/DataStudio.Kafka`, then `src/DataStudio.Kafka.Wolverine`, one after the other, all at the CHANGELOG version and all at the floors - it refuses a `--marten-version`, `--npgsql-version`, `--confluent-version` or `--dekaf-version` that is not the floor, and each
 csproj refuses a bare `dotnet pack` off its floor, by property and by `project.assets.json` (the engine and the Postgres module for
 Npgsql, the Marten module for Marten, `DataStudio.Kafka.Confluent` for Confluent.Kafka and `DataStudio.Kafka.Dekaf` for Dekaf) - and then asserts all nine nuspecs, each
 dependency at exactly the range NuGet wrote:

@@ -306,20 +306,35 @@ public class WorkflowGenerationTests
     }
 
     /// <summary>
+    /// The latest leg also runs the Kafka module at the latest-tested Dekaf. Without the env line the Dekaf driver would be tested only at its floor,
+    /// and a new Dekaf setting (1.31.0's <c>Proxy</c>, which five classification tests caught only because a run asked for it by hand) would surface in a host first.
+    /// </summary>
+    [Fact]
+    public void The_marten_latest_workflow_also_runs_Kafka_at_the_latest_tested_dekaf()
+    {
+        var latest = ReadWorkflow("marten-latest.yml");
+
+        latest.Should().Contain("DEKAF_VERSION: latest",
+            "Fallout binds DEKAF_VERSION to the DekafVersion parameter, and 'latest' resolves to " +
+            "DataStudioDekafLatest in Directory.Packages.props (build/Build.Dekaf.cs)");
+    }
+
+    /// <summary>
     /// The floor workflows ask for no other version. <c>build.yml</c> is the floor leg - a <c>MARTEN_VERSION</c>,
-    /// <c>NPGSQL_VERSION</c> or <c>CONFLUENT_VERSION</c> there would leave the floors the packages ship with
+    /// <c>NPGSQL_VERSION</c>, <c>CONFLUENT_VERSION</c> or <c>DEKAF_VERSION</c> there would leave the floors the packages ship with
     /// untested - and <c>publish.yml</c> packs, which refuses anything but the floors.
     /// </summary>
     [Theory]
     [InlineData("build.yml")]
     [InlineData("publish.yml")]
-    public void The_floor_workflows_ask_for_neither_the_latest_marten_nor_the_latest_npgsql_nor_the_latest_confluent(string fileName)
+    public void The_floor_workflows_ask_for_neither_the_latest_marten_nor_the_latest_npgsql_nor_the_latest_confluent_nor_the_latest_dekaf(string fileName)
     {
         var workflow = ReadWorkflow(fileName);
 
         workflow.Should().NotContain("MARTEN_VERSION", "this workflow runs at the Marten floor");
         workflow.Should().NotContain("NPGSQL_VERSION", "this workflow runs at the Npgsql floor");
         workflow.Should().NotContain("CONFLUENT_VERSION", "this workflow runs at the Confluent.Kafka floor");
+        workflow.Should().NotContain("DEKAF_VERSION", "this workflow runs at the Dekaf floor");
     }
 
     /// <summary>

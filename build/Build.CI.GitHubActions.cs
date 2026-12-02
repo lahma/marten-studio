@@ -34,7 +34,7 @@ using Fallout.Components;
     // asserts it, and asserts that this file cannot mint a nuget.org key either.
     ReadPermissions = [GitHubActionsPermissions.Contents])]
 // .github/workflows/marten-latest.yml - both suites again, at the newest Marten 9.x CI tests, and then
-// the Postgres projects at the newest Npgsql CI tests, and the Kafka module at the newest Confluent.Kafka.
+// the Postgres projects at the newest Npgsql CI tests, and the Kafka module at the newest Confluent.Kafka and the newest Dekaf.
 //
 // build.yml tests the floors the packages ship with; almost no host runs them. This runs the same
 // `dotnet fallout Test` with MARTEN_VERSION=latest, which Fallout binds to the MartenVersion parameter
@@ -50,6 +50,9 @@ using Fallout.Components;
 // for the "latest"s rather than a third file: a third would be a third cache key and a third check for a
 // pass that takes a fraction of this one, and renaming this file would change what the docs and the
 // convention test name for nothing.
+//
+// CONFLUENT_VERSION=latest and DEKAF_VERSION=latest are the same for the two Kafka drivers (Build.Confluent.cs, Build.Dekaf.cs; DataStudioConfluentLatest, DataStudioDekafLatest): each client is
+// tested at the newest release CI knows as well as at the floor the driver ships with, so a new setting or API in either shows up here as a red leg, not in a host.
 //
 // A workflow of its own rather than a second job in build.yml: a [GitHubActions] attribute makes one
 // job per image and every job runs the same command line, and a separate check makes "red at the
@@ -75,7 +78,7 @@ using Fallout.Components;
     InvokedTargets = [nameof(ITest.Test)],
     PublishArtifacts = true,
     PublishCondition = "always()",
-    Env = ["MARTEN_VERSION: latest", "NPGSQL_VERSION: latest", "CONFLUENT_VERSION: latest"],
+    Env = ["MARTEN_VERSION: latest", "NPGSQL_VERSION: latest", "CONFLUENT_VERSION: latest", "DEKAF_VERSION: latest"],
     ReadPermissions = [GitHubActionsPermissions.Contents])]
 // .github/workflows/publish.yml - the nuget.org leg (D15).
 //

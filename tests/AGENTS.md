@@ -31,6 +31,7 @@ dotnet test tests\DataStudio.Postgres.Tests                     # the Postgres m
 dotnet test tests\DataStudio.Postgres.Integration.Tests         # its live suite - needs Docker
 dotnet test tests\DataStudio.Kafka.Tests                        # the Kafka module's fast suite: a Kafka-only host
 .\build.ps1 Test --npgsql-version latest                  # ... and then the Postgres module's projects at the latest-tested Npgsql
+.\build.ps1 Test --dekaf-version latest                    # ... the Kafka suites at the latest-tested Dekaf (the classification tripwire for its new settings)
 dotnet test data-studio-postgres.slnf -p:DataStudioNpgsqlVersion=11.0.0 -p:DataStudioExtensionsVersion=11.0.0   # that pass alone (Npgsql 11 needs the extensions property too); never the .slnx
 ```
 
