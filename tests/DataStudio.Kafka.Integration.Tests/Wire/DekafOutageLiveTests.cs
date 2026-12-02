@@ -56,6 +56,7 @@ public sealed class DekafOutageLiveTests
 
         outage.IsOk.Should().BeFalse(seen);
         outage.Error.Should().BeOfType<WireError.Unavailable>(seen);
+        outage.Error!.Code.Should().Be("TimedOut", "Dekaf retries the refresh until the request timeout, and the deadline is what ends it: " + seen);
         took.Should().BeLessThan(RequestTimeout + Margin, seen);
         unreachable.Should().NotBeEmpty("the engine says a cluster could not be reached: " + seen);
         unreachable[0].Message.Should().Contain(outage.Error!.Code, seen);
