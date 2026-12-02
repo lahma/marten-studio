@@ -84,7 +84,7 @@ public class WolverineNeverWritesTests
         KafkaTransport transport = options.Transports.OfType<KafkaTransport>().Single();
         WolverineRig.Listen(transport, "a.v1");
 
-        // Wolverine 7.0.0-rc.3 composes the callbacks (each call adds to the earlier ones, GH-5999): the delegate the host's calls left is a
+        // Wolverine 7.0.0-rc.4 composes the callbacks (each call adds to the earlier ones, GH-5999): the delegate the host's calls left is a
         // multicast one, not the host's own, so what is held is compared before and after discovery instead of with the delegate passed in.
         Action<global::Dekaf.ProducerBuilder<string, byte[]>> producersBefore = transport.ConfigureProducerBuilders;
         Action<global::Dekaf.ConsumerBuilder<string, byte[]>> consumersBefore = transport.ConfigureConsumerBuilders;

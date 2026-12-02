@@ -12,7 +12,7 @@ namespace DataStudio.Kafka.Wolverine.Tests.Discovery;
 
 /// <summary>
 /// D43, the partitioner claim: the partitioner Wolverine 7's own options choose (<c>KafkaProducerOptions.Partitioner</c>, <c>WolverineOptions.V6DefaultsRestored</c>, read at
-/// <c>V7.0.0-rc.3</c>), mapped to the engine's, and no claim where none places a keyed record as the engine would. The claim is only ever a claim: D39's sampling still proves it.
+/// <c>V7.0.0-rc.4</c>), mapped to the engine's, and no claim where none places a keyed record as the engine would. The claim is only ever a claim: D39's sampling still proves it.
 /// </summary>
 public class WolverinePartitionerTests
 {
@@ -70,8 +70,7 @@ public class WolverinePartitionerTests
         (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
         options.RestoreV6Defaults();
         transport.ProducerConfig.Partitioner = PartitionerType.ConsistentRandom;
-        // A Linger of its own gives the topic a producer of its own in Wolverine's pool (the pool does not key by the partitioner), so each keeps its choice.
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2, Linger = TimeSpan.FromMilliseconds(7) });
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
         WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
 
         ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Murmur2);
@@ -79,7 +78,7 @@ public class WolverinePartitionerTests
     }
 
     [Fact]
-    public void Options_that_differ_by_the_partitioner_alone_share_Wolverines_producer_so_no_topic_of_the_group_is_claimed()
+    public void Options_that_differ_by_the_partitioner_alone_have_producers_of_their_own_so_each_topic_is_claimed_by_its_own()
     {
         (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
         options.RestoreV6Defaults();
@@ -87,80 +86,21 @@ public class WolverinePartitionerTests
         WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
         WolverineRig.Listen(transport, "in.v1");
 
-        // KafkaProducerPool.Key has no Partitioner: out.v1 (murmur2) and the transport (consistent_random, from RestoreV6Defaults) are one producer, and the first one asked for decides.
-        ClaimOf(options).Should().BeNull();
-        ClaimOf(options, "plain.v1").Should().BeNull();
-        ClaimOf(options, "in.v1").Should().BeNull("a topic that is only listened to produces, on another node, with the same options");
-    }
-
-    [Fact]
-    public void Options_that_differ_in_anything_the_pool_keys_on_keep_their_claims()
-    {
-        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
-        options.RestoreV6Defaults();
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2, BatchSize = 4096 });
-        WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
-
+        // KafkaProducerPool.Key has the Partitioner (V7.0.0-rc.4, JasperFx/wolverine#6091): out.v1 (murmur2) and the transport (consistent_random, from RestoreV6Defaults) are two producers.
         ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Murmur2);
         ClaimOf(options, "plain.v1").Should().BeSameAs(KafkaPartitioner.Crc32);
-    }
-
-    /// <summary>
-    /// Wolverine fills <c>EnableIdempotence ??= !V6DefaultsRestored</c> into the transport's options and into each topic's own options when it starts, so a topic that leaves it unset
-    /// shares the producer of a transport that set it to that value. A key that read the raw value would see them apart.
-    /// </summary>
-    [Fact]
-    public void The_idempotence_Wolverine_fills_in_when_it_starts_is_part_of_the_pool_key()
-    {
-        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
-        transport.ProducerConfig.EnableIdempotence = true;
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Fnv1A });
-
-        ClaimOf(options).Should().BeNull("the topic's idempotence is filled in as true, the transport's own value, so they share one producer");
-
-        options.RestoreV6Defaults();
-
-        ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Fnv1a, "restored, the topic's is filled in as false and the transport's explicit true keeps it apart");
-    }
-
-    /// <summary>Wolverine sets the transport's producer client id to the service name when none is set (<c>tryBuildSystemEndpoints</c>), and a topic's own options inherit it.</summary>
-    [Fact]
-    public void The_client_id_the_transport_takes_from_the_service_name_is_part_of_the_pool_key_before_it_starts()
-    {
-        (WolverineOptions options, _, KafkaTopic topic) = Sender();
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Fnv1A, ClientId = options.ServiceName });
-
-        ClaimOf(options).Should().BeNull("the transport's client id will be the service name, which is this topic's own, so they share one producer");
-
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Fnv1A, ClientId = "another" });
-
-        ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Fnv1a);
+        ClaimOf(options, "in.v1").Should().BeSameAs(KafkaPartitioner.Crc32, "a topic that is only listened to produces, on another node, with the transport's options");
     }
 
     [Fact]
-    public void A_group_whose_members_choose_the_same_hash_keeps_that_claim_with_the_empty_key_caution_of_any_member()
-    {
-        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
-        transport.ProducerConfig.Partitioner = PartitionerType.Murmur2Random;
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
-
-        ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Murmur2);
-
-        // Dekaf's default is in the group, and it parks an empty key: the whole group is claimed as it is.
-        transport.ProducerConfig.Partitioner = null;
-
-        ClaimOf(options).Should().BeSameAs(WolverineTopicReader.StickyMurmur2);
-    }
-
-    [Fact]
-    public void A_group_with_a_member_that_makes_no_claim_or_another_hash_is_not_claimed()
+    public void A_topic_whose_own_partitioner_makes_no_claim_leaves_the_topics_of_the_transport_claimed()
     {
         (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
         WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.RoundRobin });
         WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
 
         ClaimOf(options).Should().BeNull();
-        ClaimOf(options, "plain.v1").Should().BeNull("it shares the producer, and the producer may be the round-robin one");
+        ClaimOf(options, "plain.v1").Should().BeSameAs(WolverineTopicReader.StickyMurmur2, "it has its own producer, and it is the transport's");
     }
 
     [Fact]
@@ -168,7 +108,7 @@ public class WolverinePartitionerTests
     {
         (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
         transport.ProducerConfig.Partitioner = PartitionerType.Fnv1A;
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { BootstrapServers = "broker:9092", Linger = TimeSpan.FromMilliseconds(7) });
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { BootstrapServers = "broker:9092" });
 
         // KafkaTopic.GetEffectiveProducerConfig inherits the connection settings only, so this producer partitions with Dekaf's default.
         ClaimOf(options).Should().BeSameAs(WolverineTopicReader.StickyMurmur2);
@@ -185,7 +125,7 @@ public class WolverinePartitionerTests
     {
         (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
         WolverineRig.Send<OrderPlaced>(transport, "other.v1");
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = type, Linger = TimeSpan.FromMilliseconds(7) });
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = type });
 
         ClaimOf(options).Should().BeNull();
         ClaimOf(options, "other.v1").Should().BeSameAs(WolverineTopicReader.StickyMurmur2, "the claim is per producer, and this topic has the transport's");
@@ -207,7 +147,7 @@ public class WolverinePartitionerTests
         WolverineOptions options = WolverineRig.Options();
         KafkaTransport named = WolverineRig.Named(options, "besteffort", "broker:9092");
         KafkaTopic topic = WolverineRig.Send<OrderPlaced>(named, "out.v1");
-        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Fnv1A, Linger = TimeSpan.FromMilliseconds(7) });
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Fnv1A });
         options.AddNamedKafkaBroker(new BrokerName("besteffort"), "broker:9092")
             .AddTenant("acme", "tenant:9092")
             .AddTenant("globex", x => x.ConfigureClient(static c => c.BootstrapServers = "globex:9092").ConfigureProducers(static p => p.Partitioner = PartitionerType.RoundRobin))
