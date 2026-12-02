@@ -57,7 +57,7 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
     /// <summary>
     /// 380-W (was 360-P, REVIEW-360-P F1): a topic whose producer options differ from the transport's by the partitioner alone has a producer of its own in Wolverine's pool, which keys
     /// producers by the partitioner from 7.0.0-rc.4 (JasperFx/wolverine#6091). Its records are placed by its own <c>Murmur2</c> while the transport's are placed by CRC32 (<c>RestoreV6Defaults()</c>), the
-    /// adapter claims murmur2 for it, D39's sample verifies the claim against what the producer really wrote (it would not, were the producer shared), and the key search is pruned to that partition.
+    /// adapter claims murmur2 for it, D39's sample verifies the claim against what the producer really wrote (it would not, were the producer shared: the listener's sender, started first, would have taken the shared producer, as it did at rc.3), and the key search is pruned to that partition.
     /// </summary>
     [KafkaFact]
     public Task A_topic_that_sets_only_a_partitioner_has_its_own_producer_and_is_claimed_and_pruned_by_it() =>

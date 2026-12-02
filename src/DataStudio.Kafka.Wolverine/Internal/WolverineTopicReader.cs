@@ -65,18 +65,20 @@ internal static class WolverineTopicReader
             }
         }
 
+        Routing routing = Routing.Of(transport, endpoints, v6DefaultsRestored);
+
         foreach (KafkaTopic endpoint in endpoints)
         {
             if (endpoint is KafkaTopicGroup group)
             {
                 foreach (string name in group.TopicNames)
                 {
-                    Add(byName, notes, transport, serviceName, v6DefaultsRestored, cloudEventsSerializers, group, name);
+                    Add(byName, notes, transport, serviceName, v6DefaultsRestored, routing, cloudEventsSerializers, group, name);
                 }
             }
             else if (!string.Equals(endpoint.TopicName, KafkaTopic.WolverineTopicsName, StringComparison.Ordinal))
             {
-                Add(byName, notes, transport, serviceName, v6DefaultsRestored, cloudEventsSerializers, endpoint, endpoint.TopicName);
+                Add(byName, notes, transport, serviceName, v6DefaultsRestored, routing, cloudEventsSerializers, endpoint, endpoint.TopicName);
             }
         }
 
@@ -125,6 +127,7 @@ internal static class WolverineTopicReader
         KafkaTransport transport,
         string? serviceName,
         bool v6DefaultsRestored,
+        Routing routing,
         IReadOnlyList<Type> cloudEventsSerializers,
         KafkaTopic endpoint,
         string name)
@@ -175,7 +178,7 @@ internal static class WolverineTopicReader
         if (!accumulator.PartitionerRead)
         {
             // The first endpoint of a name decides, claim or none: a later endpoint of the same name must not claim what the first would not.
-            accumulator.Partitioner = ClaimOf(transport, endpoint, v6DefaultsRestored);
+            accumulator.Partitioner = routing.Apply(ClaimOf(transport, endpoint, v6DefaultsRestored));
             accumulator.PartitionerRead = true;
         }
     }
@@ -281,6 +284,36 @@ internal static class WolverineTopicReader
         Claim(ChosenBy(endpoint.ProducerConfig ?? transport.ProducerConfig, v6DefaultsRestored));
 
     /// <summary>
+    /// The transport's topic-routing endpoint, <c>wolverine.topics</c>, which the adapter lists as no topic. <c>ToKafkaTopics()</c> and <c>BroadcastToTopicAsync</c> publish through it, and it writes each
+    /// record, into whatever topic the envelope names, with the producer of its own options (<c>KafkaSenderProtocol.cs:58</c> and <c>InlineKafkaSender.cs:50</c> at <c>V7.0.0-rc.4</c>: the topic is
+    /// <c>envelope.TopicName</c>, the producer the endpoint's; the endpoint exists on every Kafka transport, <c>KafkaTransport.cs:144-147</c>). So a listed topic that the routing endpoint can write to holds
+    /// records placed by two partitioners wherever their claims differ, and a claim that holds for one would be false for the other: a topic whose claim is not the routing endpoint's gets none. With no
+    /// subscription on the routing endpoint nothing is routed through it, and no claim changes. D39's sampling still checks every claim that is made.
+    /// </summary>
+    /// <param name="Active">Whether the routing endpoint has a subscription.</param>
+    /// <param name="Claim">The routing endpoint's own claim, by the precedence of any endpoint.</param>
+    private readonly record struct Routing(bool Active, KafkaPartitioner? Claim)
+    {
+        public static Routing Of(KafkaTransport transport, IEnumerable<KafkaTopic> endpoints, bool v6DefaultsRestored)
+        {
+            foreach (KafkaTopic endpoint in endpoints)
+            {
+                if (endpoint is not KafkaTopicGroup
+                    && string.Equals(endpoint.TopicName, KafkaTopic.WolverineTopicsName, StringComparison.Ordinal)
+                    && endpoint.Subscriptions.Count > 0)
+                {
+                    return new Routing(true, ClaimOf(transport, endpoint, v6DefaultsRestored));
+                }
+            }
+
+            return default;
+        }
+
+        /// <summary>The topic's claim, or none where the routing endpoint would place a record in it by another one (the claims are the engine's singletons, so reference equality is equality).</summary>
+        public KafkaPartitioner? Apply(KafkaPartitioner? claim) => Active && !ReferenceEquals(claim, Claim) ? null : claim;
+    }
+
+    /// <summary>
     /// Dekaf's <c>Default</c> and <c>Sticky</c> partitioners (the same code): a non-empty key goes by murmur2, and a null or empty key to a sticky partition. The engine's
     /// <see cref="KafkaPartitioner.Murmur2" /> hashes an empty key as the Java client does, which would let a search for the empty key be pruned and miss the sticky ones (D38), so this
     /// claim says an empty key does not decide its partition, as the engine already says of <c>Crc32</c> for <c>consistent_random</c>.
@@ -375,6 +408,8 @@ internal static class WolverineTopicReader
                 description += " · custom envelope mapper: header names may differ";
             }
 
+            // A dead letter is produced with the options of the listener that failed, whichever it is (KafkaListener.cs:724 at V7.0.0-rc.4), so no one partitioner places the records of this topic,
+            // even where the host also listens to or sends to it and that endpoint has options of its own.
             return new KafkaDiscoveredTopic(
                 name,
                 role,
@@ -382,7 +417,7 @@ internal static class WolverineTopicReader
                 Serializer,
                 Listener && !DeadLetter ? ConsumerGroup : null,
                 CloudEvents,
-                Partitioner,
+                DeadLetter ? null : Partitioner,
                 WolverineClusterSource.SourceName,
                 description);
         }

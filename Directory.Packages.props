@@ -245,8 +245,8 @@
 
   <!--
     Wolverine's Kafka transport (the Kafka module M4, WOLV; AGENTS.md D43; Package budget changes, 2026-11-1x entry "WolverineFx.Kafka 6.61.0", 2026-11-28 entry for 7.0.0-rc.1, 2026-12-01 entry for 7.0.0-rc.3, 2026-12-02 entry for 7.0.0-rc.4).
-    Referenced by src/DataStudio.Kafka.Wolverine, tests/DataStudio.Kafka.Integration.Tests and samples/DataStudio.Sample.Kafka (tests/DataStudio.Kafka.Wolverine.Tests takes it through its reference to the adapter). 7.0.0-rc.4
-    (a Wolverine 7 release) moves Wolverine's Kafka transport from Confluent.Kafka to Dekaf 1.25.0 (it brings no Confluent package) and needs JasperFx 3.20.1, a patch above Marten rc.4's own 3.20.0, so a project that holds both
+    Referenced by src/DataStudio.Kafka.Wolverine, tests/DataStudio.Kafka.Integration.Tests and samples/DataStudio.Sample.Kafka (tests/DataStudio.Kafka.Wolverine.Tests takes it through its reference to the adapter). Wolverine 7
+    (from rc.1) moves Wolverine's Kafka transport from Confluent.Kafka to Dekaf 1.25.0 (it brings no Confluent package), and 7.0.0-rc.4 needs JasperFx 3.20.1, a patch above Marten rc.4's own 3.20.0, so a project that holds both
     resolves one JasperFx. A range that excludes Wolverine 8 (Package budget changes, 2026-11-28). Unconditional: none of the shipped
     studio packages or the Kafka module / DataStudio.Kafka.Core reference it (KafkaWolverineFenceTests).
   -->

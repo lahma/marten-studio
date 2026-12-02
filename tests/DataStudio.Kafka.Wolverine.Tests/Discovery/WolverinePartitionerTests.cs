@@ -1,5 +1,6 @@
 using Dekaf.Producer;
 
+using DataStudio.Kafka.Core.Clusters;
 using DataStudio.Kafka.Internal;
 
 using DataStudio.Kafka.Wolverine.Tests.Support;
@@ -101,6 +102,82 @@ public class WolverinePartitionerTests
 
         ClaimOf(options).Should().BeNull();
         ClaimOf(options, "plain.v1").Should().BeSameAs(WolverineTopicReader.StickyMurmur2, "it has its own producer, and it is the transport's");
+    }
+
+    /// <summary>
+    /// <c>ToKafkaTopics()</c> and <c>BroadcastToTopicAsync</c> write into any topic through the transport's <c>wolverine.topics</c> endpoint, with the producer of that endpoint's own options
+    /// (<c>KafkaSenderProtocol.cs:58</c>, <c>V7.0.0-rc.4</c>), so a topic claimed by another partitioner than the endpoint's holds records of both.
+    /// </summary>
+    [Fact]
+    public void A_topic_whose_claim_differs_from_the_topic_routing_endpoints_is_not_claimed()
+    {
+        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
+        options.RestoreV6Defaults();
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
+        WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
+        KafkaTopic routing = WolverineRig.Send<string>(transport, KafkaTopic.WolverineTopicsName);
+        WolverineRig.OwnProducerConfig(routing, new KafkaProducerOptions { Partitioner = PartitionerType.Fnv1A });
+
+        ClaimOf(options).Should().BeNull("out.v1 is claimed as murmur2 and the routing endpoint writes it by fnv1a");
+        ClaimOf(options, "plain.v1").Should().BeNull("plain.v1 is claimed as crc32 and the routing endpoint writes it by fnv1a");
+    }
+
+    [Fact]
+    public void A_topic_whose_claim_is_the_topic_routing_endpoints_keeps_it_and_the_others_lose_it()
+    {
+        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
+        options.RestoreV6Defaults();
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
+        WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
+        WolverineRig.Send<OrderPlaced>(transport, "mur.v1");
+        WolverineRig.OwnProducerConfig(transport.Topics["mur.v1"], new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2Random });
+        KafkaTopic routing = WolverineRig.Send<string>(transport, KafkaTopic.WolverineTopicsName);
+        WolverineRig.OwnProducerConfig(routing, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
+
+        ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Murmur2);
+        ClaimOf(options, "mur.v1").Should().BeSameAs(KafkaPartitioner.Murmur2, "murmur2_random places a keyed record as murmur2 does");
+        ClaimOf(options, "plain.v1").Should().BeNull("the transport's crc32 is not the routing endpoint's murmur2");
+    }
+
+    [Fact]
+    public void A_topic_routing_endpoint_with_no_options_of_its_own_writes_by_the_transports()
+    {
+        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
+        options.RestoreV6Defaults();
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
+        WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
+        WolverineRig.Send<string>(transport, KafkaTopic.WolverineTopicsName);
+
+        ClaimOf(options).Should().BeNull("BroadcastToTopicAsync writes with the transport's consistent_random, which is not murmur2");
+        ClaimOf(options, "plain.v1").Should().BeSameAs(KafkaPartitioner.Crc32);
+    }
+
+    [Fact]
+    public void With_no_subscription_on_the_topic_routing_endpoint_no_claim_changes()
+    {
+        (WolverineOptions options, KafkaTransport transport, KafkaTopic topic) = Sender();
+        options.RestoreV6Defaults();
+        WolverineRig.OwnProducerConfig(topic, new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
+        WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
+        KafkaTopic routing = transport.Topics[KafkaTopic.WolverineTopicsName];
+        WolverineRig.OwnProducerConfig(routing, new KafkaProducerOptions { Partitioner = PartitionerType.Fnv1A });
+
+        ClaimOf(options).Should().BeSameAs(KafkaPartitioner.Murmur2);
+        ClaimOf(options, "plain.v1").Should().BeSameAs(KafkaPartitioner.Crc32);
+    }
+
+    /// <summary>A dead letter is produced with the options of whichever listener failed (<c>KafkaListener.cs:724</c>, <c>V7.0.0-rc.4</c>), so the topic is never claimed, whatever endpoint the host gives it.</summary>
+    [Fact]
+    public void A_dead_letter_topic_is_never_claimed_even_when_the_host_also_listens_to_it()
+    {
+        (WolverineOptions options, KafkaTransport transport, _) = Sender();
+        transport.DeadLetterQueueTopicName = "orders.dlq";
+        WolverineRig.Listen(transport, "in.v1").NativeDeadLetterQueueEnabled = true;
+        WolverineRig.OwnProducerConfig(WolverineRig.Listen(transport, "orders.dlq"), new KafkaProducerOptions { Partitioner = PartitionerType.Murmur2 });
+
+        WolverineRig.Contribute(options).Clusters.Single(x => x.Key == "wolverine").Topics.Single(x => x.Name == "orders.dlq").Role.Should().Be(KafkaTopicRole.DeadLetter);
+        ClaimOf(options, "orders.dlq").Should().BeNull();
+        ClaimOf(options).Should().BeSameAs(WolverineTopicReader.StickyMurmur2, "a topic that is not a dead letter keeps its claim");
     }
 
     [Fact]
