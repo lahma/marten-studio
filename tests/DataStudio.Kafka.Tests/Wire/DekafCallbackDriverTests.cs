@@ -148,7 +148,7 @@ public class DekafCallbackDriverTests
     {
         foreach (DekafRefusalKind kind in Enum.GetValues<DekafRefusalKind>())
         {
-            string sentence = KafkaDekafText.CallbackRefused("Cluster 'main'", "consumer", kind, kind is DekafRefusalKind.Threw or DekafRefusalKind.BuildRefused ? "InvalidOperationException" : null);
+            string sentence = KafkaDekafText.CallbackRefused("Cluster 'main'", "consumer", kind, kind is DekafRefusalKind.Threw or DekafRefusalKind.BuildRefused ? "InvalidOperationException" : null, "1.31.0");
 
             sentence.Should().StartWith("Cluster 'main': ").And.EndWith("was not listed.");
         }

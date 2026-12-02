@@ -1,3 +1,5 @@
+using System.Reflection;
+
 using Dekaf.Compression;
 using Dekaf.Protocol.Records;
 using Dekaf.Compression.Lz4;
@@ -82,10 +84,8 @@ internal sealed class DekafDriver : IKafkaDriver
             }
             else
             {
-                refusal = null;
-
-                // The probe is built and checked through the public view and never connected; it is disposed at once.
-                using DekafAdminReads probe = new(DekafClientSettings.AdminProbe(side, options.TrustedRoots), NullLoggerFactory.Instance);
+                // The probe is built and checked through the public view and never connected; it is disposed at once, quietly: nothing escapes Validate but a refusal.
+                refusal = DekafCallbackCheck.CheckAdmin(DekafClientSettings.AdminProbe(side, options.TrustedRoots), NullLoggerFactory.Instance);
             }
         }
         catch (DekafCallbackRefusedException exception)
@@ -95,9 +95,12 @@ internal sealed class DekafDriver : IKafkaDriver
 
         if (refusal is not null)
         {
-            problems.Add(KafkaDekafText.CallbackRefused(label, scan ? KafkaDekafText.ConsumerClient : KafkaDekafText.AdminClient, refusal.Kind, refusal.Detail));
+            problems.Add(KafkaDekafText.CallbackRefused(label, scan ? KafkaDekafText.ConsumerClient : KafkaDekafText.AdminClient, refusal.Kind, refusal.Detail, LoadedDekafVersion()));
         }
     }
+
+    private static string LoadedDekafVersion() =>
+        DekafClientGuard.ReleaseVersion(typeof(global::Dekaf.Kafka).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion)?.ToString(3) ?? "unknown";
 
     /// <inheritdoc />
     public IKafkaWireFactory CreateWireFactory(IServiceProvider services)

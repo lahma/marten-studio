@@ -78,11 +78,13 @@ internal static class KafkaDekafText
     /// <param name="client">The client the callback is for: <c>consumer</c> or <c>admin client</c>.</param>
     /// <param name="kind">What was refused.</param>
     /// <param name="detail">The exception's type name, for the two kinds that carry one.</param>
-    public static string CallbackRefused(string label, string client, Wire.DekafRefusalKind kind, string? detail) => kind switch
+    /// <param name="dekafVersion">The loaded Dekaf's version: the operator's clue when the built client cannot be seen.</param>
+    public static string CallbackRefused(string label, string client, Wire.DekafRefusalKind kind, string? detail, string dekafVersion) => kind switch
     {
         Wire.DekafRefusalKind.Threw => $"{label}: a builder callback of its {client} threw ({detail}), so it was not listed.",
         Wire.DekafRefusalKind.BuildRefused => $"{label}: Dekaf refused the options a builder callback of its {client} built ({detail}), so it was not listed.",
-        Wire.DekafRefusalKind.Unreadable => $"{label}: Data Studio could not see what a builder callback of its {client} built, so it was not listed.",
+        Wire.DekafRefusalKind.Unreadable =>
+            $"{label}: this Dekaf ({dekafVersion}) does not show Data Studio what a builder callback of its {client} built, so it could not be checked and it was not listed.",
         Wire.DekafRefusalKind.WrongType => $"{label}: a builder callback of its {client} is not one of the builders the Dekaf driver runs, so it was not listed.",
         _ => $"{label}: a builder callback of its {client} {Does(kind)}, which Data Studio's read-only clients never carry, so it was not listed.",
     };
@@ -94,6 +96,7 @@ internal static class KafkaDekafText
         Wire.DekafRefusalKind.RecordFilter => "sets a record filter",
         Wire.DekafRefusalKind.OtherServers => "connects to other servers than the cluster's options name",
         Wire.DekafRefusalKind.Subscription => "subscribes to topics",
+        Wire.DekafRefusalKind.AutoCreation => "left topic auto-creation on",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 

@@ -313,8 +313,8 @@ day. Dekaf 1.30.0 (2026-11-29) fixes both:
 - [x] Groups under both protocols (#109 5): D50's read model gains a group's type (classic or consumer) and a member's target
       assignment (extend-only), both drivers fill them, and the group page shows them, so a member standing by without a partition is
       told from one that is not a member. Live tests on Kafka 4.4: a KIP-848 group, and one group with classic and consumer members.
-- [x] Recovery and connections (#109 6, 7): `BrokerRestartGroupReadLiveTests` through the Dekaf driver. Per cluster, one admin pool and
-      one fresh-metadata pool, idle connections closed by the client before a managed service closes them, a patient reconnect
+- [x] Recovery and connections (#109 6, 7): `BrokerRestartGroupReadLiveTests` through the Dekaf driver. Per cluster, one connection pool (one admin pool and
+      one fresh-metadata pool until 370-D), idle connections closed by the client before a managed service closes them, a patient reconnect
       backoff, everything disposed when idle and with the host.
 - [x] TLS (#109 10): the live suite over SASL/PLAIN on a TLS listener, the test CA trusted through an internal test seam only, and over
       plaintext as today.
@@ -326,7 +326,7 @@ day. Dekaf 1.30.0 (2026-11-29) fixes both:
       decisions 8 and 9; packets 360-C and 360-C2, with the Kafka sample's `DataStudioKafkaSample:Driver` for the browser check). The spike (`SPIKE-360.md`) proved it on Kafka 4.4:
       - the scan consumer is built on `ConsumerBuilder<string, byte[]>`, the callback's type;
       - the admin client is built from the options a probe builder built;
-      - the fresh-metadata pool takes the callback's authentication;
+      - the fresh-metadata pool takes the callback's authentication (until 370-D; since then there is no second pool);
       - a fail-closed classification test covers every Dekaf option.
 - [x] The partitioner claim from Wolverine's options (#109 9; packet 360-P, PR #118): `KafkaProducerOptions.Partitioner` per topic or transport, and
       `WolverineOptions.V6DefaultsRestored` (`ConsistentRandom` where none is chosen), mapped to the engine's Murmur2, Crc32 or Fnv1a. A

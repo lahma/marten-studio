@@ -34,6 +34,9 @@ internal enum DekafRefusalKind
     /// <summary>The built client does not show its configuration through Dekaf's public view, so what the callback built cannot be seen.</summary>
     Unreadable,
 
+    /// <summary>The built admin client still allows topic auto-creation after the driver's last-word override: a builder callback of it left that on, and the client would be one a metadata request could make write.</summary>
+    AutoCreation,
+
     /// <summary>The callback is not an <c>Action</c> of the builder the driver builds.</summary>
     WrongType,
 }
@@ -175,6 +178,36 @@ internal static class DekafCallbackCheck
     }
 
     /// <summary>
+    /// Checks the admin client a callback shaped, as <see cref="CheckConsumer" /> does the consumer: builds it on the one path (it connects to nothing), checks what it built through the view, and disposes it
+    /// quietly, so that nothing escapes but the answer (the driver's <c>Validate</c> never throws).
+    /// </summary>
+    /// <param name="settings">The admin settings.</param>
+    /// <param name="loggerFactory">The logger factory the client is built with.</param>
+    /// <returns>The refusal, or <see langword="null" /> when the callback is allowed.</returns>
+    public static DekafRefusal? CheckAdmin(DekafAdminSettings settings, ILoggerFactory loggerFactory) =>
+        CheckAdmin(() => BuildAdmin(settings, loggerFactory));
+
+    /// <summary>The check of an admin probe with its build given, so that a test can give one whose disposal throws.</summary>
+    /// <param name="build">Builds and checks the admin client, as <see cref="BuildAdmin" /> does.</param>
+    /// <returns>The refusal, or <see langword="null" /> when the callback is allowed.</returns>
+    internal static DekafRefusal? CheckAdmin(Func<IAdminClient> build)
+    {
+        IAdminClient probe;
+
+        try
+        {
+            probe = build();
+        }
+        catch (DekafCallbackRefusedException exception)
+        {
+            return exception.Refusal;
+        }
+
+        DisposeQuietly(probe);
+        return null;
+    }
+
+    /// <summary>
     /// Builds the admin client a cluster is read through, on the one path every cluster takes: the neutral connection, the cluster's callback when it has one, the driver's overrides last
     /// (<see cref="DekafAdminSettings.CreateBuilder" />), Dekaf's <c>Build()</c> (it connects to nothing), and the check of what was built through the public view.
     /// </summary>
@@ -239,7 +272,7 @@ internal static class DekafCallbackCheck
         }
 
         // The driver's override says false after the callback; a client that says otherwise is not the one the driver built, and a metadata request of it could create a topic.
-        return info.AllowAutoTopicCreation ? new DekafRefusal(DekafRefusalKind.Unreadable) : null;
+        return info.AllowAutoTopicCreation ? new DekafRefusal(DekafRefusalKind.AutoCreation) : null;
     }
 
     /// <summary>Whether a client's servers are the cluster's: the same set, compared ordinally.</summary>
