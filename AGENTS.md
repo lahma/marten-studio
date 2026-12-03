@@ -229,11 +229,11 @@ in `analyzers/` is `netstandard2.0`, which the compiler that loads it needs, and
 (`Marten`, floor `10.0.0-rc.4` and below 11.0.0, and the Postgres module at exactly its own version), plus the framework reference; it has no direct `Npgsql`, which
 arrives through `Weasel.Postgresql`. The engine (`DataStudio.Postgres.Diagnostics`) takes `Npgsql` (floor `9.0.4`) and four
 `Microsoft.Extensions.*` abstractions (floor `10.0.0`), with no framework reference at all. The Kafka module takes the shell and
-`DataStudio.Kafka.Core`, each at exactly its own version, plus the framework reference; the Kafka engine takes three `Microsoft.Extensions.*` abstractions
-and no Kafka client; the Confluent driver `DataStudio.Kafka.Confluent` takes `DataStudio.Kafka.Core` at exactly its own version and `Confluent.Kafka` (floor
-`2.14.0`); the Dekaf driver `DataStudio.Kafka.Dekaf` `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three codec packages (floor
-`1.31.0`, the first Dekaf with public views of a built client, which D37's read-only check reads: owner decision of 2026-12-02) and the three `Microsoft.Extensions.*` abstractions at `10.0.15`, which that Dekaf asks for (its own rows; the Kafka projects' group is at `10.0.15` too since 2026-12-03, because WolverineFx.Kafka 7.0.0-rc.5 brings that Dekaf); and `DataStudio.Kafka.Wolverine` `DataStudio.Kafka.Core` at exactly its own
-version and `WolverineFx.Kafka` (floor `7.0.0-rc.5`). No `Marten.AspNetCore`. **A floor is the lowest version that works correctly and has no known security issue, and a dependency raises it
+`DataStudio.Kafka.Core`, each at exactly its own version, plus the framework reference; the Kafka engine takes three `Microsoft.Extensions.*` abstractions (floor `10.0.0`, nothing it takes raises it)
+and no Kafka client; the Confluent driver `DataStudio.Kafka.Confluent` takes `DataStudio.Kafka.Core` at exactly its own version, `Confluent.Kafka` (floor
+`2.14.0`) and the same three abstractions at `10.0.0`; the Dekaf driver `DataStudio.Kafka.Dekaf` `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three codec packages (floor
+`1.31.0`, the first Dekaf with public views of a built client, which D37's read-only check reads: owner decision of 2026-12-02) and the three `Microsoft.Extensions.*` abstractions at `10.0.15`, which that Dekaf asks for (its own rows); and `DataStudio.Kafka.Wolverine` `DataStudio.Kafka.Core` at exactly its own
+version and `WolverineFx.Kafka` (floor `7.0.0-rc.5`) with the same three abstractions at `10.0.15` (its own rows, since the Dekaf that WolverineFx.Kafka 7.0.0-rc.5 brings asks for it). No `Marten.AspNetCore`. **A floor is the lowest version that works correctly and has no known security issue, and a dependency raises it
 naturally:** where a package the studio takes asks for a higher version of one it also references, that minimum is the floor of the package that
 takes it, respected and never pinned under. A newer release alone moves no floor, except that a release candidate gives way to the next one the owner
 takes until the stable release (the owner, 2026-12-03). Each move is a dated entry of *Package budget changes*, tested and

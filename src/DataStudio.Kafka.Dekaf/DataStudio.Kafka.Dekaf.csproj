@@ -15,7 +15,8 @@
     <Product>Data Studio</Product>
     <Description>The Dekaf driver of the Data Studio Kafka engine: the wire over Dekaf behind the engine's internal seam, and the UseDekaf call a host that reads Kafka with Dekaf makes. Apache Kafka is a trademark of the Apache Software Foundation. Data Studio is not affiliated with or endorsed by the Apache Software Foundation.</Description>
     <!-- Selects the Dekaf rows in Directory.Packages.props, which no other project sees (it would write Dekaf into the Wolverine adapter's nuspec), and this driver's own Microsoft.Extensions.* rows (10.0.15, which
-         Dekaf 1.31.0's net10.0 asset (the same dependencies as 1.30.0's) asks for), so that DataStudio.Kafka.Core's, the Confluent driver's and the adapter's stay at DataStudioKafkaExtensionsVersion. This project does not set DataStudioKafkaCorePinsExtensions. -->
+         Dekaf 1.31.0's net10.0 asset (the same dependencies as 1.30.0's) asks for, and the rule for floors, AGENTS.md D3, makes its floor), so that DataStudio.Kafka.Core's and the Confluent driver's stay at 10.0.0 (DataStudioKafkaCorePinsExtensions) and
+         the adapter's at DataStudioKafkaWolverineExtensionsVersion. This project sets neither of those switches. -->
     <DataStudioKafkaDekafDriver>true</DataStudioKafkaDekafDriver>
   </PropertyGroup>
 
