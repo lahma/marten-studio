@@ -213,8 +213,7 @@
     the public views of a built client (IAdminClientConfigurationInfo and IConsumerConfigurationInfo, thomhurst/Dekaf#4268), which D37's read-only check reads instead of Dekaf's private options, and with
     AdminClientBuilder.WithRequestTimeout and WithAllowAutoTopicCreation and a ListTopicsAsync that asks the cluster on every call, which the driver's metadata reads use. 1.31.0 also carries what 1.30.0 first had:
     client telemetry that can be turned off (WithMetricsPush(false), #4221, which D37 needs: the engine's clients push no metrics) and a LogAppendTime record's broker timestamp (#4220, D38).
-    It is higher than the 1.25.0 WolverineFx.Kafka 7.0.0-rc.4 pins, so a Wolverine 7 host that adds the driver is raised from Dekaf 1.25.0 to 1.31.0: a minor of the same major,
-    which the live Wolverine 7 test runs beside the driver. The four rows are one floor, as NuGet reads a bare version: the codec packages are versioned with Dekaf, so they move together, and only to a
+    It is the Dekaf WolverineFx.Kafka 7.0.0-rc.5 pins (and its Dekaf.Compression.* packages), so a Wolverine 7 host that adds the driver is not raised: both resolve 1.31.0, which the live Wolverine 7 test runs beside the driver. The four rows are one floor, as NuGet reads a bare version: the codec packages are versioned with Dekaf, so they move together, and only to a
     release read here. The driver is packed, at this floor only (KafkaDekafPackOnlyAtTheDekafFloor in its project).
     DataStudioDekafFloor is what the driver depends on and is packed at. DataStudioDekafLatest is the newest release the suites are also run at, so that a setting a later Dekaf adds fails the
     classification tripwire tests in CI (equal to the floor until the next Dekaf release is read). DataStudioDekafVersion is what is restored; empty means the floor. Unlike the Confluent.Kafka row, the rows below are conditional, so the property may be passed to the
@@ -229,7 +228,7 @@
     <DataStudioDekafLatest>1.31.0</DataStudioDekafLatest>
     <DataStudioDekafVersion Condition="'$(DataStudioDekafVersion)' == ''">$(DataStudioDekafFloor)</DataStudioDekafVersion>
     <!-- Dekaf 1.31.0's net10.0 asset (the same dependencies as 1.30.0's) asks for Microsoft.Extensions.Logging.Abstractions and Options 10.0.15 (and Options 10.0.15 for DependencyInjection.Abstractions 10.0.15): the driver's own rows, below, so that
-         DataStudio.Kafka.Core, the Confluent driver and the Wolverine adapter keep packing with DataStudioKafkaExtensionsVersion. -->
+         the Dekaf driver packs with its own version: the Kafka projects' group (DataStudioKafkaExtensionsVersion) is at 10.0.15 too since 2026-12-03, the Dekaf WolverineFx.Kafka 7.0.0-rc.5 brings. -->
     <DataStudioDekafExtensionsVersion>10.0.15</DataStudioDekafExtensionsVersion>
   </PropertyGroup>
 
@@ -244,23 +243,23 @@
   </ItemGroup>
 
   <!--
-    Wolverine's Kafka transport (the Kafka module M4, WOLV; AGENTS.md D43; Package budget changes, 2026-11-1x entry "WolverineFx.Kafka 6.61.0", 2026-11-28 entry for 7.0.0-rc.1, 2026-12-01 entry for 7.0.0-rc.3, 2026-12-02 entry for 7.0.0-rc.4).
+    Wolverine's Kafka transport (the Kafka module M4, WOLV; AGENTS.md D43; Package budget changes, 2026-11-1x entry "WolverineFx.Kafka 6.61.0", 2026-11-28 entry for 7.0.0-rc.1, 2026-12-01 entry for 7.0.0-rc.3, 2026-12-02 entry for 7.0.0-rc.4, 2026-12-03 entry for 7.0.0-rc.5).
     Referenced by src/DataStudio.Kafka.Wolverine, tests/DataStudio.Kafka.Integration.Tests and samples/DataStudio.Sample.Kafka (tests/DataStudio.Kafka.Wolverine.Tests takes it through its reference to the adapter). Wolverine 7
-    (from rc.1) moves Wolverine's Kafka transport from Confluent.Kafka to Dekaf 1.25.0 (it brings no Confluent package), and 7.0.0-rc.4 needs JasperFx 3.20.1, a patch above Marten rc.4's own 3.20.0, so a project that holds both
+    (from rc.1) moves Wolverine's Kafka transport from Confluent.Kafka to Dekaf (1.31.0 and its three Dekaf.Compression.* packages at rc.5; it brings no Confluent package), and 7.0.0-rc.5 needs JasperFx 3.20.1, a patch above Marten rc.4's own 3.20.0, so a project that holds both
     resolves one JasperFx. A range that excludes Wolverine 8 (Package budget changes, 2026-11-28). Unconditional: none of the shipped
     studio packages or the Kafka module / DataStudio.Kafka.Core reference it (KafkaWolverineFenceTests).
   -->
   <ItemGroup Label="DataStudio.Kafka.Wolverine (src/DataStudio.Kafka.Wolverine)">
-    <PackageVersion Include="WolverineFx.Kafka" Version="[7.0.0-rc.4, 8.0.0)" />
+    <PackageVersion Include="WolverineFx.Kafka" Version="[7.0.0-rc.5, 8.0.0)" />
   </ItemGroup>
 
   <!--
     Wolverine's runtime code generation, for samples/DataStudio.Sample.Kafka only (the Kafka module M4, SAMPLE-M4; Package budget changes, 2026-11-12 entry
     "WolverineFx.RuntimeCompilation 6.61.0"). Wolverine no longer ships its Roslyn compiler (since 6.61), and a host with a handler needs this package
-    (or pre-generated code) to start. Version matches WolverineFx.Kafka 7.0.0-rc.4. No shipped project and no test project references it.
+    (or pre-generated code) to start. Version matches WolverineFx.Kafka 7.0.0-rc.5. No shipped project and no test project references it.
   -->
   <ItemGroup Label="Kafka sample (samples/DataStudio.Sample.Kafka)">
-    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0-rc.4" />
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0-rc.5" />
   </ItemGroup>
 
   <!--
@@ -294,12 +293,12 @@
 
   <!--
     The Kafka projects' own Microsoft.Extensions.* rows (they set DataStudioKafkaCorePinsExtensions), split from the engine's above on 2026-11-28 so the
-    Postgres engine's floors do not move. WolverineFx.Kafka 7 brings Dekaf 1.25, whose net10.0 asset asks for Microsoft.Extensions.Logging.Abstractions and
-    Microsoft.Extensions.Options 10.0.14, and a central pin at 10.0.0 is NU1109 (measured 2026-11-28), so the Kafka projects take
-    DataStudioKafkaExtensionsVersion, the highest minimum a Wolverine 7 host already carries. The latest-Npgsql pass never builds them.
+    Postgres engine's floors do not move. WolverineFx.Kafka 7 brings a Dekaf whose net10.0 asset asks for Microsoft.Extensions.Logging.Abstractions and
+    Microsoft.Extensions.Options at its own patch (10.0.14 for the Dekaf 1.25 of rc.4, 10.0.15 for the Dekaf 1.31 of rc.5), and a central pin below it is NU1109 (measured 2026-11-28 and 2026-12-03), so the Kafka projects take
+    DataStudioKafkaExtensionsVersion, the highest minimum a Wolverine 7 host already carries (10.0.15 since 2026-12-03). The latest-Npgsql pass never builds them.
   -->
   <PropertyGroup Label="Kafka Microsoft.Extensions version">
-    <DataStudioKafkaExtensionsVersion>10.0.14</DataStudioKafkaExtensionsVersion>
+    <DataStudioKafkaExtensionsVersion>10.0.15</DataStudioKafkaExtensionsVersion>
   </PropertyGroup>
 
   <ItemGroup Label="DataStudio.Kafka.Core, DataStudio.Kafka.Wolverine and its tests (they set DataStudioKafkaCorePinsExtensions)" Condition="'$(DataStudioKafkaCorePinsExtensions)' == 'true'">

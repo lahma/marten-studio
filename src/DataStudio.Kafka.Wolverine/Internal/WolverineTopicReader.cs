@@ -349,7 +349,7 @@ internal static class WolverineTopicReader
 
     /// <summary>
     /// The engine's partitioner that places a keyed record as <paramref name="type" /> does, or <see langword="null" /> where none does, which is no claim and leaves the topic unpruned.
-    /// Each mapping was read at Dekaf <c>v1.25.0</c> (Wolverine 7's pin) and <c>v1.31.0</c> (the Dekaf driver's floor; the file is the same as at 1.30.0), <c>Producer/Partitioner.cs</c>, and the fast suite compares each
+    /// Each mapping was read at Dekaf <c>v1.25.0</c> (the Dekaf of Wolverine 7.0.0-rc.4) and <c>v1.31.0</c> (the Dekaf driver's floor, which Wolverine 7.0.0-rc.5 pins too; the file is the same as at 1.30.0), <c>Producer/Partitioner.cs</c>, and the fast suite compares each
     /// with Dekaf's own partitioner. A value Dekaf adds is not claimed until a test classifies it.
     /// </summary>
     /// <param name="type">What the producer's options choose.</param>
