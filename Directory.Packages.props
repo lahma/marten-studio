@@ -145,9 +145,10 @@
     DataStudioNpgsqlFloor is what the Postgres module package depends on (`Npgsql >= floor` in its
     nuspec). It must never be above the Npgsql the Marten floor resolves, or the Postgres module would raise
     every Marten module host's Npgsql through the ProjectReference (NpgsqlVersionTests reads
-    src/DataStudio.Marten's restore to check). 9.0.4 is that Npgsql: the one Marten 9.57.0 itself
-    references. Since 2026-11-03 nothing older is supported (AGENTS.md, Package budget changes);
-    the 8.0.3 floor of PS-7 is history.
+    src/DataStudio.Marten's restore to check). 9.0.4 is the lowest Npgsql that works correctly (AGENTS.md D3;
+    Package budget changes, 2026-12-03): the engine reads Npgsql 9's connection settings, 9.0.0 and 9.0.1 break
+    SSL Mode=VerifyFull, the studio's own TLS remedy, and 9.0.2 and 9.0.3 can loop without end when a client-side
+    timeout, which every statement of the studio has, breaks a connection.
 
     DataStudioNpgsqlLatest is the newest Npgsql CI tests the Postgres module at: the marten-latest
     workflow sets NPGSQL_VERSION=latest, the Fallout parameter `npgsql-version`. It applies ONLY to the

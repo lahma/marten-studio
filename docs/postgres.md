@@ -368,8 +368,10 @@ visitor could shape reaches a log line escaped and bounded.
 
 ## Npgsql
 
-The package depends on Npgsql 9.0.4 or later: 9.0.4 is the Npgsql Marten 9.57.0 itself uses, so a host that runs both
-modules never has two. A host on Npgsql 8 moves to 9.0.4 or later. It is tested at 9.0.4 and at 11.0.0, and it reads the pool
+The package depends on Npgsql 9.0.4 or later, the lowest that works correctly with it: the Connection page reads Npgsql 9's
+settings, 9.0.0 and 9.0.1 break `SSL Mode=VerifyFull`, which the studio advises, and 9.0.2 and 9.0.3 can loop without end
+after a client-side timeout. A Marten application gets the Npgsql Marten brings, which is never lower. A host on Npgsql 8
+moves to 9.0.4 or later. It is tested at 9.0.4 and at 11.0.0, and it reads the pool
 instruments Npgsql 10 renamed (`db.client.connection.count` and `.max`) as well as 9's (`db.client.connections.*`).
 
 ## Limits

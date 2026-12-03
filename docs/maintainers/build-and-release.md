@@ -54,9 +54,13 @@ latest-tested move; read a package's entries before changing its row. What they 
   (GHSA-rfx3-98h7-v3xp up to 9.12.0, `ShardFailure` from 9.20.0, `ShardName.HighWaterMarkFor` from 9.22.4, the
   generator's dispatcher from 9.24.0 and the extended progression columns from 9.31.0). Each latest-tested bump's entry
   records every behavioural difference and every light-up.
-- **The Postgres module's Npgsql floor is 9.0.4** (2026-11-03), the Npgsql Marten 9.57.0 itself references, so a Marten host is
-  never moved off Marten's own (`NpgsqlVersionTests`). It was 8.0.3 (2026-10-26, PS-7: 7.x has no pool instruments, and
-  8.0.0–8.0.2 carry CVE-2024-32655).
+- **The Postgres module's Npgsql floor is 9.0.4**, re-measured under *The rule for floors* on 2026-12-03. Npgsql 8 fails the
+  engine's reading of the connection settings, which follows Npgsql 9's defaults and environment variables; 9.0.0 and 9.0.1
+  break `SSL Mode=VerifyFull`, the studio's own TLS remedy (npgsql/npgsql#5942); 9.0.2 and 9.0.3 can loop without end when a
+  client-side timeout breaks a connection while a reader skips what it did not read (npgsql/npgsql#6160), and every statement
+  of the studio has that timeout. A Marten host is never moved off Marten's own (`NpgsqlVersionTests`). It was 8.0.3
+  (2026-10-26, PS-7: 7.x has no pool instruments, and 8.0.0–8.0.2 carry CVE-2024-32655), and 9.0.4 from 2026-11-03 as the
+  Npgsql Marten 9.57.0 references.
 - **The JasperFx source generator is removed from the Marten module's compilation by a target**, because `ExcludeAssets`
   does nothing for analyzers in SDK 10.0.402 (2026-10-15).
 - **The assets pack is the shell's** (2026-11-17). `Microsoft.AspNetCore.App.Internal.Assets` moved from the Postgres module to the
