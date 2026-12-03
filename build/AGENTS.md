@@ -62,8 +62,7 @@ SourceLink needs no package reference: it is in-SDK on .NET 8 and later.
 Every new package, floor move and latest-tested bump needs a dated entry in `docs/maintainers/package-budget-changes.md`
 first. What those entries settled, and the versions held deliberately (xunit.v3 3.2.2, Verify.XunitV3 32.0.0, Fallout
 10.5.0), are in
-[build-and-release.md](../docs/maintainers/build-and-release.md#package-budget-changes). Floors follow the latest releases: at a minor
-release the Marten and Npgsql floors may move to the latest tested versions (user, 2026-11-02). Keep a Marten host on
+[build-and-release.md](../docs/maintainers/build-and-release.md#package-budget-changes). A floor follows D3's rule. Keep a Marten host on
 Marten's own Npgsql (`NpgsqlVersionTests`). Read a package's entries before changing its row.
 
 ## Build

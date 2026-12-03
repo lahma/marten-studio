@@ -25,8 +25,7 @@ runtime assembly (D22); and the two engines, which a worker host takes alone, ne
 module has no direct `Npgsql`, which arrives through `Weasel.Postgresql` and must not drift from it; the engine, with no Marten to bring it,
 references `Npgsql` directly, and the Postgres module takes it through that reference (*Build*; *Package budget changes* 2026-11-01).
 The Kafka module references no Postgres module, no engine of Postgres and no Npgsql, so a host with only Kafka gets none of them: the
-nuspecs of the shell and of the five Kafka packages are asserted to name no database package (*Build*). The floors follow the latest releases (*Package budget changes*,
-2026-11-03: the user's policy of 2026-11-02 is that consumers keep up with Marten and Npgsql), tested and packed as *Build* says. The
+nuspecs of the shell and of the five Kafka packages are asserted to name no database package (*Build*). Each floor is set by *The rule for floors* (*Package budget changes*, below), and tested and packed as *Build* says. The
 Marten module compiles without the JasperFx source generator Marten bundles, so its public API is the same whichever Marten built it.
 
 The three upper bounds are exclusive ranges in the nuspecs (`Marten [10.0.0-rc.4, 11.0.0)`, `Confluent.Kafka [2.14.0, 3.0.0)`, `WolverineFx.Kafka [7.0.0-rc.5, 8.0.0)`), `Pack` asserts them, and each is backed at startup, because a range only makes a restore warn (NU1608) and a host can still take a newer major: `MartenVersionGuard` (called by `AddMarten()` and `AddMartenDiagnostics()` right after `PostgresVersionGuard`; it refuses a Marten later than 10 with "Marten 11 and later need a later Data Studio."; a Marten 9 is refused earlier, at restore, by NU1605, and the binder refuses a Marten 9 assembly before any method naming a Marten type runs, so the guard has no sentence for it), `ConfluentClientGuard` (the first call of `AddKafka()`'s body) and, for Wolverine, a shape check in `WolverineClusterSource` that turns a Wolverine whose Kafka configuration is not Wolverine 7's (the three options types) into one note and no cluster (D43 holds: a note, never an exception; a Wolverine 6 is refused at restore, by NU1605, so the note is for a later Wolverine whose shape changed). Data Studio 3.0 is the line for Marten 10 and Wolverine 7 (issue 103), and 2.x for Marten 9 and Wolverine 6. No range on Npgsql, the ASP.NET Core assets or `Microsoft.Extensions.*`.
@@ -48,9 +47,7 @@ floor move was, what it replaced, what was measured and its exit condition. A re
 <date>" names an entry there. Hard rule 1's decision is a new entry in that file, and so is every floor or
 latest-tested move; read a package's entries before changing its row. What they settled:
 
-- **Marten's floor is 10.0.0-rc.4 since 2026-12-01 (10.0.0-rc.3 from 2026-11-28, Data Studio 3.0; it was 9.57.0 from 2026-11-03), and the floors follow the latest releases** (2026-11-03; the user's policy of 2026-11-02:
-  "we can also target and require newer npgsql and marten if that helps, we can expect consumers to keep up with latest
-  development"). 9.57.0 fixes JasperFx/marten#5797 (compacting a stream that folds to null replaced its whole history with an empty
+- **Marten's floor is 10.0.0-rc.4 since 2026-12-01 (10.0.0-rc.3 from 2026-11-28, Data Studio 3.0; it was 9.57.0 from 2026-11-03).** 9.57.0 fixes JasperFx/marten#5797 (compacting a stream that folds to null replaced its whole history with an empty
   snapshot), which the studio's `CompactStreams` exposed on every host below it; every run-time light-up from 9.31 to 9.53
   became unconditional. History, all recorded in the entries: the 9.39.0 security floor (GHSA-q4xm-rhx9-xjm4 and
   GHSA-frqq-p5g3-8jq5, 2026-10-15), the code's own need of 9.31.0 (2026-09-19), and the walls below that
@@ -65,10 +62,15 @@ latest-tested move; read a package's entries before changing its row. What they 
 - **The assets pack is the shell's** (2026-11-17). `Microsoft.AspNetCore.App.Internal.Assets` moved from the Postgres module to the
   shell, which is where `blazor.web.js` is used, and the seven packages took their 2.0 ids. No package was added or removed and no
   version moved; every nuspec that listed the pack still does.
-- **The rule for floors, since 2026-11-03.** Floors follow the latest releases: at a minor release the Marten and Npgsql
-  floors may move to the latest tested versions (user, 2026-11-02), and a floor must still rise when a member the studio
-  needs is absent below the new value or a published advisory makes restore at the floor fail (`NU1901`-`NU1904`). Say
-  which in a new entry. Keep a Marten host on Marten's own Npgsql (`NpgsqlVersionTests`). Bump a latest-tested version in
+- **The rule for floors, since 2026-12-03 (the owner).** A floor is the lowest version that works correctly and has no
+  known security issue. It rises when a version below it has a bug the studio hits (Marten 9.57.0, #5797), lacks a member
+  the studio needs (Dekaf 1.31.0's public views), or carries a published advisory, which makes restore at it fail
+  (`NU1901`-`NU1904`; the 9.39.0 and 8.0.3 floors). A dependency raises it naturally: where a package the studio takes asks
+  for a higher version of one the studio also references, that minimum is the floor of the package that takes it, and it is
+  respected, never pinned under (`NU1109`, `NU1605`). A newer release alone moves no floor, with one exception: a release
+  candidate gives way to the next one the owner takes, since a superseded candidate is not fixed, and 3.0.0 moves each to
+  its stable release, the lowest a stable package may depend on (`NU5104`). It replaces the rule of 2026-11-03, under
+  which floors followed the latest releases (the user, 2026-11-02). Say which reason in a new entry. Keep a Marten host on Marten's own Npgsql (`NpgsqlVersionTests`). Bump a latest-tested version in
   a pull request of its own, with the suites it covers green at it; between releases it equals the floor, and the
   `RuntimeFeature` table is empty until a bump past the floor puts a feature in it.
 
