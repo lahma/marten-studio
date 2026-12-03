@@ -1,3 +1,16 @@
+# 3.0.0-preview.5
+
+The fifth preview of 3.0, on WolverineFx.Kafka 7.0.0-rc.5.
+
+- The Wolverine adapter needs WolverineFx.Kafka 7.0.0-rc.5 (`[7.0.0-rc.5, 8.0.0)`, JasperFx 3.20.1 as with rc.4), which brings Dekaf 1.31.0 and its
+  LZ4, Zstd and Snappy codecs: a Wolverine 7 host that adds the Dekaf driver now runs the Dekaf it already has (rc.4 brought 1.25.0, and the driver
+  raised it to 1.31.0).
+- `DataStudio.Kafka.Core`, the Confluent driver and the Wolverine adapter need `Microsoft.Extensions.DependencyInjection.Abstractions`,
+  `Logging.Abstractions` and `Options` 10.0.15 (they needed 10.0.14), the patch the Dekaf of rc.5 asks for and the Dekaf driver already needed.
+- The adapter lists and claims the same topics as with rc.4. rc.5's fixes are Wolverine's own: its listeners read committed records by default, a
+  broker-per-tenant listener connects with the tenant's credentials, a replay no longer creates the topic it reads, and the transport registers the
+  compression codecs only where none is registered, as the Dekaf driver does, so either may start first.
+
 # 3.0.0-preview.4
 
 The fourth preview of 3.0, on WolverineFx.Kafka 7.0.0-rc.4.

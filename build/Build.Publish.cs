@@ -242,7 +242,7 @@ partial class Build
                 });
 
             // DataStudio.Kafka.Core depends on the three Microsoft.Extensions.* abstractions it registers into, logs through and binds options with, at the Kafka group's own
-            // central floors (DataStudioKafkaCorePinsExtensions, 10.0.14): no Kafka client of any kind (the client is a driver package's, D36), no ASP.NET Core and no part of the
+            // central floors (DataStudioKafkaCorePinsExtensions, 10.0.15): no Kafka client of any kind (the client is a driver package's, D36), no ASP.NET Core and no part of the
             // Marten family.
             AssertNuspecDependencies(PackagesDirectory / $"{KafkaCorePackageId}.{Version}.nupkg",
                 new Dictionary<string, string>
@@ -296,7 +296,7 @@ partial class Build
                 });
 
             // DataStudio.Kafka.Wolverine depends on exactly its own DataStudio.Kafka.Core (DataStudioKafkaWolverinePinsCoreExactly) and on
-            // WolverineFx.Kafka at its central range, [7.0.0-rc.4, 8.0.0) (#103): Wolverine 7 uses Dekaf and brings no Confluent.Kafka, and neither does this package.
+            // WolverineFx.Kafka at its central range, [7.0.0-rc.5, 8.0.0) (#103): Wolverine 7 uses Dekaf and brings no Confluent.Kafka, and neither does this package.
             // The rest is CPM's transitive pinning (measured by K8), because the project sets DataStudioKafkaCorePinsExtensions: the
             // three abstractions, as DataStudio.Kafka.Core's own, and Microsoft.Extensions.Hosting, which
             // WolverineFx brings and the same conditional group (Directory.Packages.props) has a row for. All are floors a host
