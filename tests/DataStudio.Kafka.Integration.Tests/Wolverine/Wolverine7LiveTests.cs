@@ -30,7 +30,7 @@ namespace DataStudio.Kafka.Integration.Tests.Wolverine;
 /// KIP-848, so its listener's group is a <c>consumer</c> protocol group: this test shows that the engine lists the application's cluster, reads that group (its member, its
 /// assignment and its lag) through <see cref="IKafkaDiagnostics" />, and that a key search over a topic Wolverine's own Dekaf producer wrote prunes to the one partition the
 /// key maps to on the claim the adapter reads from Wolverine's options (murmur2 by default, CRC32 after <c>RestoreV6Defaults()</c>), which the sampled window verifies against what Dekaf really wrote; a topic that sets only a partitioner
-/// has a producer of its own in Wolverine's pool (rc.4 keys it by the partitioner, JasperFx/wolverine#6091) and is claimed by it, and a round-robin topic places nothing by its key and
+/// has a producer of its own in Wolverine's pool (rc.4 and later key it by the partitioner, JasperFx/wolverine#6091) and is claimed by it, and a round-robin topic places nothing by its key and
 /// makes no claim, so it is read whole (360-P, 380-W).
 /// </summary>
 public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind driver)
@@ -73,10 +73,10 @@ public abstract class Wolverine7LiveTests(Kafka4Fixture broker, KafkaDriverKind 
         Assert.SkipUnless(DockerAvailability.IsAvailable, DockerAvailability.SkipReason);
         DockerAvailability.ThrowIfMissingOnContinuousIntegration();
 
-        // 310-F decision 7: WolverineFx.Kafka 7.0.0-rc.4 pins Dekaf 1.25.0, and the driver brings 1.31.0, the higher of the two, which is what this process loads. Wolverine 7's producer, its
-        // KIP-848 listener and the engine's own clients all run on that 1.31, so a Wolverine 7 rc.4 host on Dekaf 1.31 is proven by this test and not assumed.
+        // 310-F decision 7, 400-W: WolverineFx.Kafka 7.0.0-rc.5 pins Dekaf 1.31.0, the driver's floor (rc.4 pinned 1.25.0, and the driver raised it), which is what this process loads. Wolverine 7's producer, its
+        // KIP-848 listener and the engine's own clients all run on that 1.31, so a Wolverine 7 host on Dekaf 1.31 is proven by this test and not assumed.
         string? dekafVersion = typeof(global::Dekaf.Kafka).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        DekafClientGuard.ReleaseVersion(dekafVersion).Should().BeGreaterThanOrEqualTo(new Version(1, 31, 0), "the Dekaf this test runs on is the driver's floor or later, not the 1.25.0 Wolverine 7 rc.4 pins (loaded: " + dekafVersion + ")");
+        DekafClientGuard.ReleaseVersion(dekafVersion).Should().BeGreaterThanOrEqualTo(new Version(1, 31, 0), "the Dekaf this test runs on is the driver's floor or later, which Wolverine 7.0.0-rc.5 pins too (loaded: " + dekafVersion + ")");
 
         string service = "wolv7-" + label + "-" + broker.RunId;
 

@@ -90,7 +90,7 @@ public class NpgsqlVersionTests
                 $"{id} must follow the property, or the latest-Npgsql pass restores the floor and Npgsql 11's net10.0 asset beats the pin (and Pack, which reads the floor, would not know the row)");
         }
 
-        // The Kafka projects' rows are their own group, so the Postgres engine's floors never move for Dekaf's 10.0.14 (Package budget changes, 2026-11-28).
+        // The Kafka projects' rows are their own group, so the Postgres engine's floors never move for Dekaf's 10.0.14 or 10.0.15 (Package budget changes, 2026-11-28 and 2026-12-03).
         string[] kafkaIds = ["Microsoft.Extensions.DependencyInjection.Abstractions", "Microsoft.Extensions.Logging.Abstractions", "Microsoft.Extensions.Options", "Microsoft.Extensions.Hosting"];
 
         foreach (string id in kafkaIds)
@@ -103,9 +103,9 @@ public class NpgsqlVersionTests
             ((string?) row.Attribute("Version")).Should().BeOneOf("$(DataStudioKafkaExtensionsVersion)", "$(DataStudioExtensionsFloor)");
         }
 
-        SingleProperty("DataStudioKafkaExtensionsVersion").Should().Be("10.0.14", "Dekaf 1.25, which WolverineFx.Kafka 7 brings, asks for Logging.Abstractions and Options 10.0.14");
+        SingleProperty("DataStudioKafkaExtensionsVersion").Should().Be("10.0.15", "Dekaf 1.31, which WolverineFx.Kafka 7.0.0-rc.5 brings, asks for Logging.Abstractions and Options 10.0.15 (rc.4 brought Dekaf 1.25, which asked for 10.0.14), and a central pin below it is NU1109");
 
-        // The Dekaf driver has rows of its own (DataStudioKafkaDekafDriver): Dekaf 1.31.0 asks for 10.0.15 (as 1.30.0 did), and neither the Kafka engine, the Confluent driver nor the adapter packs with that (310-F).
+        // The Dekaf driver has rows of its own (DataStudioKafkaDekafDriver): Dekaf 1.31.0 asks for 10.0.15 (as 1.30.0 did), which the Kafka projects' group now equals (400-W: WolverineFx.Kafka 7.0.0-rc.5 brings Dekaf 1.31).
         foreach (string id in kafkaIds.Where(static x => x != "Microsoft.Extensions.Hosting"))
         {
             XElement row = PackagesProps.Value.Descendants()
