@@ -241,8 +241,8 @@ partial class Build
                     ["Microsoft.Extensions.Diagnostics.HealthChecks"] = CentralPackageVersion("Microsoft.Extensions.Diagnostics.HealthChecks", "DataStudioDiagnosticsPinsExtensions"),
                 });
 
-            // DataStudio.Kafka.Core depends on the three Microsoft.Extensions.* abstractions it registers into, logs through and binds options with, at the Kafka group's own
-            // central floors (DataStudioKafkaCorePinsExtensions, 10.0.15): no Kafka client of any kind (the client is a driver package's, D36), no ASP.NET Core and no part of the
+            // DataStudio.Kafka.Core depends on the three Microsoft.Extensions.* abstractions it registers into, logs through and binds options with, at the Kafka engine's own
+            // central floors (DataStudioKafkaCorePinsExtensions, DataStudioExtensionsFloor, 10.0.0: nothing it takes raises them, AGENTS.md D3): no Kafka client of any kind (the client is a driver package's, D36), no ASP.NET Core and no part of the
             // Marten family.
             AssertNuspecDependencies(PackagesDirectory / $"{KafkaCorePackageId}.{Version}.nupkg",
                 new Dictionary<string, string>
@@ -253,7 +253,7 @@ partial class Build
                 });
 
             // DataStudio.Kafka.Confluent depends on exactly its own DataStudio.Kafka.Core (DataStudioKafkaConfluentPinsCoreExactly) and on Confluent.Kafka from its floor up to, and not
-            // including, 3.0.0 (#103). The three abstractions are CPM's transitive pinning, because the project sets DataStudioKafkaCorePinsExtensions, as DataStudio.Kafka.Core's own
+            // including, 3.0.0 (#103). The three abstractions are CPM's transitive pinning, because the project sets DataStudioKafkaCorePinsExtensions (10.0.0), as DataStudio.Kafka.Core's own
             // lines. No shell, no Kafka module, no Wolverine and no database package: the fence is KafkaConfluentFenceTests.
             AssertNuspecDependencies(PackagesDirectory / $"{KafkaConfluentPackageId}.{Version}.nupkg",
                 new Dictionary<string, string>
@@ -267,7 +267,7 @@ partial class Build
 
             // DataStudio.Kafka.Dekaf depends on exactly its own DataStudio.Kafka.Core (DataStudioKafkaDekafPinsCoreExactly) and on Dekaf and its three codec packages at the Dekaf floor (a minimum, as
             // NuGet reads a bare version: KafkaDekafPackOnlyAtTheDekafFloor holds the pack at it). The three Microsoft.Extensions.* abstractions are CPM's transitive pinning at the driver's own
-            // rows (DataStudioKafkaDekafDriver, 10.0.15: what Dekaf's net10.0 asset asks for), so DataStudio.Kafka.Core's, the Confluent driver's and the adapter's stay where they are. No shell, no
+            // rows (DataStudioKafkaDekafDriver, 10.0.15: what Dekaf's net10.0 asset asks for, a dependency's raise under the rule for floors), so DataStudio.Kafka.Core's and the Confluent driver's stay at 10.0.0 and the adapter's has its own. No shell, no
             // Kafka module, no Confluent, no Wolverine and no database package: the fence is KafkaDekafFenceTests.
             AssertNuspecDependencies(PackagesDirectory / $"{KafkaDekafPackageId}.{Version}.nupkg",
                 new Dictionary<string, string>
@@ -297,19 +297,19 @@ partial class Build
 
             // DataStudio.Kafka.Wolverine depends on exactly its own DataStudio.Kafka.Core (DataStudioKafkaWolverinePinsCoreExactly) and on
             // WolverineFx.Kafka at its central range, [7.0.0-rc.5, 8.0.0) (#103): Wolverine 7 uses Dekaf and brings no Confluent.Kafka, and neither does this package.
-            // The rest is CPM's transitive pinning (measured by K8), because the project sets DataStudioKafkaCorePinsExtensions: the
-            // three abstractions, as DataStudio.Kafka.Core's own, and Microsoft.Extensions.Hosting, which
-            // WolverineFx brings and the same conditional group (Directory.Packages.props) has a row for. All are floors a host
-            // can raise and none is a reference of this project.
+            // The rest is CPM's transitive pinning (measured by K8), because the project sets DataStudioKafkaWolverinePinsExtensions: the
+            // three abstractions at DataStudioKafkaWolverineExtensionsVersion (10.0.15: the Dekaf that WolverineFx.Kafka 7.0.0-rc.5 brings asks for it, so the rule for floors makes it
+            // the adapter's, and Core's are 10.0.0), and Microsoft.Extensions.Hosting, which WolverineFx brings and the same conditional group (Directory.Packages.props) has a row for.
+            // All are floors a host can raise and none is a reference of this project.
             AssertNuspecDependencies(PackagesDirectory / $"{KafkaWolverinePackageId}.{Version}.nupkg",
                 new Dictionary<string, string>
                 {
                     [KafkaCorePackageId] = $"[{Version}]",
                     ["WolverineFx.Kafka"] = CentralPackageVersion("WolverineFx.Kafka"),
-                    ["Microsoft.Extensions.DependencyInjection.Abstractions"] = CentralPackageVersion("Microsoft.Extensions.DependencyInjection.Abstractions", "DataStudioKafkaCorePinsExtensions"),
-                    ["Microsoft.Extensions.Logging.Abstractions"] = CentralPackageVersion("Microsoft.Extensions.Logging.Abstractions", "DataStudioKafkaCorePinsExtensions"),
-                    ["Microsoft.Extensions.Options"] = CentralPackageVersion("Microsoft.Extensions.Options", "DataStudioKafkaCorePinsExtensions"),
-                    ["Microsoft.Extensions.Hosting"] = CentralPackageVersion("Microsoft.Extensions.Hosting", "DataStudioKafkaCorePinsExtensions"),
+                    ["Microsoft.Extensions.DependencyInjection.Abstractions"] = CentralPackageVersion("Microsoft.Extensions.DependencyInjection.Abstractions", "DataStudioKafkaWolverinePinsExtensions"),
+                    ["Microsoft.Extensions.Logging.Abstractions"] = CentralPackageVersion("Microsoft.Extensions.Logging.Abstractions", "DataStudioKafkaWolverinePinsExtensions"),
+                    ["Microsoft.Extensions.Options"] = CentralPackageVersion("Microsoft.Extensions.Options", "DataStudioKafkaWolverinePinsExtensions"),
+                    ["Microsoft.Extensions.Hosting"] = CentralPackageVersion("Microsoft.Extensions.Hosting", "DataStudioKafkaWolverinePinsExtensions"),
                 });
 
             ReportSummary(_ => _
@@ -456,10 +456,10 @@ partial class Build
 
     /// <summary>
     /// A package's version from its <c>PackageVersion</c> row in <c>Directory.Packages.props</c>. The Microsoft.Extensions.* rows
-    /// say <c>$(DataStudioExtensionsVersion)</c> (the Postgres engine's group, and <c>$(DataStudioExtensionsFloor)</c> for the Kafka group's
-    /// Hosting row) or <c>$(DataStudioKafkaExtensionsVersion)</c> (the Kafka projects' own group), which this reads as text and never evaluates: Pack packs at
-    /// <see cref="ExtensionsFloor" /> for the first two, and at the Kafka property's own value for the third (the same way the Npgsql expectation is <see cref="NpgsqlFloor" />).
-    /// The same id has a row in each of the two groups, so the group the row is in - named by a word of its <c>Condition</c> - says which one is meant.
+    /// say <c>$(DataStudioExtensionsVersion)</c> (the Postgres engine's group), <c>$(DataStudioExtensionsFloor)</c> (the Kafka engine's and the Confluent driver's group, and the adapter's
+    /// Hosting row), <c>$(DataStudioKafkaWolverineExtensionsVersion)</c> (the adapter's own) or <c>$(DataStudioDekafExtensionsVersion)</c> (the Dekaf driver's), which this reads as text and never evaluates: Pack packs at
+    /// <see cref="ExtensionsFloor" /> for the first two, and at the property's own value for the others (the same way the Npgsql expectation is <see cref="NpgsqlFloor" />).
+    /// The same id has a row in each of the groups, so the group the row is in - named by a word of its <c>Condition</c> - says which one is meant.
     /// </summary>
     string CentralPackageVersion(string id, string group = null)
     {
@@ -474,7 +474,7 @@ partial class Build
         return rows[0] switch
         {
             "$(" + ExtensionsVersionProperty + ")" or "$(DataStudioExtensionsFloor)" => ExtensionsFloor,
-            "$(DataStudioKafkaExtensionsVersion)" => ReadPackagesProperty(XDocument.Load(PackagesPropsFile), "DataStudioKafkaExtensionsVersion"),
+            "$(DataStudioKafkaWolverineExtensionsVersion)" => ReadPackagesProperty(XDocument.Load(PackagesPropsFile), "DataStudioKafkaWolverineExtensionsVersion"),
             "$(DataStudioDekafVersion)" => DekafFloor,
             "$(DataStudioDekafExtensionsVersion)" => ReadPackagesProperty(XDocument.Load(PackagesPropsFile), "DataStudioDekafExtensionsVersion"),
             var other => other,

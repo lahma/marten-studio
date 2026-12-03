@@ -90,30 +90,42 @@ public class NpgsqlVersionTests
                 $"{id} must follow the property, or the latest-Npgsql pass restores the floor and Npgsql 11's net10.0 asset beats the pin (and Pack, which reads the floor, would not know the row)");
         }
 
-        // The Kafka projects' rows are their own group, so the Postgres engine's floors never move for Dekaf's 10.0.14 or 10.0.15 (Package budget changes, 2026-11-28 and 2026-12-03).
-        string[] kafkaIds = ["Microsoft.Extensions.DependencyInjection.Abstractions", "Microsoft.Extensions.Logging.Abstractions", "Microsoft.Extensions.Options", "Microsoft.Extensions.Hosting"];
+        // The Kafka projects' rows are their own groups, so the Postgres engine's floors never move for Dekaf's 10.0.14 or 10.0.15 (Package budget changes, 2026-11-28 and 2026-12-03), and under the rule for
+        // floors (AGENTS.md D3) each group is the lowest version that works for the package that takes it: the Kafka engine and the Confluent driver take neither Dekaf nor Wolverine and ask for 10.0.0, the
+        // adapter and its tests ask for the 10.0.15 that the Dekaf of WolverineFx.Kafka 7.0.0-rc.5 asks for, and the Dekaf driver for the same 10.0.15 from Dekaf 1.31.0 (400-W2).
+        string[] abstractionIds = ["Microsoft.Extensions.DependencyInjection.Abstractions", "Microsoft.Extensions.Logging.Abstractions", "Microsoft.Extensions.Options"];
 
-        foreach (string id in kafkaIds)
+        XElement KafkaRow(string id, string switchName) => PackagesProps.Value.Descendants()
+            .Where(x => x.Name.LocalName == "PackageVersion" && (string?) x.Attribute("Include") == id
+                && ((string?) x.Parent!.Attribute("Condition"))!.Contains(switchName, StringComparison.Ordinal))
+            .Should().ContainSingle($"Directory.Packages.props has one row for {id} in the group of {switchName}").Subject;
+
+        // DataStudio.Kafka.Core and DataStudio.Kafka.Confluent: DataStudioExtensionsFloor, never DataStudioExtensionsVersion (the latest-Npgsql pass moves that one to 11.0.0 and must not reach them).
+        foreach (string id in abstractionIds)
         {
-            XElement row = PackagesProps.Value.Descendants()
-                .Where(x => x.Name.LocalName == "PackageVersion" && (string?) x.Attribute("Include") == id
-                    && ((string?) x.Parent!.Attribute("Condition"))!.Contains("DataStudioKafkaCorePinsExtensions", StringComparison.Ordinal))
-                .Should().ContainSingle($"Directory.Packages.props has one row for {id} in the Kafka projects' group").Subject;
-
-            ((string?) row.Attribute("Version")).Should().BeOneOf("$(DataStudioKafkaExtensionsVersion)", "$(DataStudioExtensionsFloor)");
+            ((string?) KafkaRow(id, "DataStudioKafkaCorePinsExtensions").Attribute("Version")).Should().Be("$(DataStudioExtensionsFloor)",
+                $"{id} is the Kafka engine's and the Confluent driver's floor: nothing they take raises it, so it is the lowest Microsoft.Extensions 10, which the Postgres engine packs at too");
         }
 
-        SingleProperty("DataStudioKafkaExtensionsVersion").Should().Be("10.0.15", "Dekaf 1.31, which WolverineFx.Kafka 7.0.0-rc.5 brings, asks for Logging.Abstractions and Options 10.0.15 (rc.4 brought Dekaf 1.25, which asked for 10.0.14), and a central pin below it is NU1109");
+        PackagesProps.Value.Descendants()
+            .Where(static x => x.Name.LocalName == "PackageVersion" && (string?) x.Attribute("Include") == "Microsoft.Extensions.Hosting"
+                && ((string?) x.Parent!.Attribute("Condition"))!.Contains("DataStudioKafkaCorePinsExtensions", StringComparison.Ordinal))
+            .Should().BeEmpty("neither the Kafka engine nor the Confluent driver references Hosting: its row is the adapter's");
 
-        // The Dekaf driver has rows of its own (DataStudioKafkaDekafDriver): Dekaf 1.31.0 asks for 10.0.15 (as 1.30.0 did), which the Kafka projects' group now equals (400-W: WolverineFx.Kafka 7.0.0-rc.5 brings Dekaf 1.31).
-        foreach (string id in kafkaIds.Where(static x => x != "Microsoft.Extensions.Hosting"))
+        // DataStudio.Kafka.Wolverine and its tests: their own property, 10.0.15, and Hosting at WolverineFx's own minimum.
+        foreach (string id in abstractionIds)
         {
-            XElement row = PackagesProps.Value.Descendants()
-                .Where(x => x.Name.LocalName == "PackageVersion" && (string?) x.Attribute("Include") == id
-                    && ((string?) x.Parent!.Attribute("Condition"))!.Contains("DataStudioKafkaDekafDriver", StringComparison.Ordinal))
-                .Should().ContainSingle($"Directory.Packages.props has one row for {id} in the Dekaf driver's group").Subject;
+            ((string?) KafkaRow(id, "DataStudioKafkaWolverinePinsExtensions").Attribute("Version")).Should().Be("$(DataStudioKafkaWolverineExtensionsVersion)");
+        }
 
-            ((string?) row.Attribute("Version")).Should().Be("$(DataStudioDekafExtensionsVersion)");
+        ((string?) KafkaRow("Microsoft.Extensions.Hosting", "DataStudioKafkaWolverinePinsExtensions").Attribute("Version")).Should().Be("$(DataStudioExtensionsFloor)");
+
+        SingleProperty("DataStudioKafkaWolverineExtensionsVersion").Should().Be("10.0.15", "Dekaf 1.31, which WolverineFx.Kafka 7.0.0-rc.5 brings, asks for Logging.Abstractions and Options 10.0.15 (rc.4 brought Dekaf 1.25, which asked for 10.0.14), a central pin below it is NU1109, and the rule for floors makes it the adapter's floor");
+
+        // The Dekaf driver has rows of its own (DataStudioKafkaDekafDriver): Dekaf 1.31.0 asks for 10.0.15 (as 1.30.0 did).
+        foreach (string id in abstractionIds)
+        {
+            ((string?) KafkaRow(id, "DataStudioKafkaDekafDriver").Attribute("Version")).Should().Be("$(DataStudioDekafExtensionsVersion)");
         }
 
         SingleProperty("DataStudioDekafExtensionsVersion").Should().Be("10.0.15", "Dekaf 1.31.0's net10.0 asset asks for Logging.Abstractions and Options 10.0.15");

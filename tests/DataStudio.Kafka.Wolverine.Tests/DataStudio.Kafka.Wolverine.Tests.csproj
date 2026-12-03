@@ -8,8 +8,8 @@
     <IsTestProject>true</IsTestProject>
     <!-- The linked SourceScanner.cs documents itself with crefs to the other suite's tests (CS1574), which this project does not compile. -->
     <NoWarn>$(NoWarn);CS1574</NoWarn>
-    <!-- Selects the conditional Microsoft.Extensions.* rows in Directory.Packages.props, as DataStudio.Kafka.Core and the adapter do. -->
-    <DataStudioKafkaCorePinsExtensions>true</DataStudioKafkaCorePinsExtensions>
+    <!-- Selects the adapter's Microsoft.Extensions.* rows in Directory.Packages.props (10.0.15, what the Dekaf of WolverineFx.Kafka 7.0.0-rc.5 asks for), as the adapter does. -->
+    <DataStudioKafkaWolverinePinsExtensions>true</DataStudioKafkaWolverinePinsExtensions>
   </PropertyGroup>
 
   <!-- Global usings: `Xunit` comes from Verify.XunitV3's build props. -->

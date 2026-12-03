@@ -177,7 +177,8 @@
     DataStudioExtensionsLatest whenever it runs an Npgsql other than the floor, because Npgsql 11.0.0's net10.0 asset asks for
     Logging.Abstractions and DependencyInjection.Abstractions 11.0.0, and a central pin below that either fails restore
     (NU1109, the worker sample) or silently wins (the engine) - measured 2026-11-28. Only the projects that set
-    DataStudioDiagnosticsPinsExtensions or DataStudioKafkaCorePinsExtensions see the rows, and the pass reaches only the first.
+    DataStudioDiagnosticsPinsExtensions see the rows below that read DataStudioExtensionsVersion, and the pass reaches only those. The Kafka groups (DataStudioKafkaCorePinsExtensions,
+    DataStudioKafkaWolverinePinsExtensions) read DataStudioExtensionsFloor, or a property of their own, and never DataStudioExtensionsVersion, so the pass moves none of them.
   -->
   <PropertyGroup Label="Microsoft.Extensions version">
     <DataStudioExtensionsFloor>10.0.0</DataStudioExtensionsFloor>
@@ -227,8 +228,9 @@
     <DataStudioDekafFloor>1.31.0</DataStudioDekafFloor>
     <DataStudioDekafLatest>1.31.0</DataStudioDekafLatest>
     <DataStudioDekafVersion Condition="'$(DataStudioDekafVersion)' == ''">$(DataStudioDekafFloor)</DataStudioDekafVersion>
-    <!-- Dekaf 1.31.0's net10.0 asset (the same dependencies as 1.30.0's) asks for Microsoft.Extensions.Logging.Abstractions and Options 10.0.15 (and Options 10.0.15 for DependencyInjection.Abstractions 10.0.15): the driver's own rows, below, so that
-         the Dekaf driver packs with its own version: the Kafka projects' group (DataStudioKafkaExtensionsVersion) is at 10.0.15 too since 2026-12-03, the Dekaf WolverineFx.Kafka 7.0.0-rc.5 brings. -->
+    <!-- Dekaf 1.31.0's net10.0 asset (the same dependencies as 1.30.0's) asks for Microsoft.Extensions.Logging.Abstractions and Options 10.0.15 (and Options 10.0.15 for DependencyInjection.Abstractions 10.0.15): the driver's own rows, below,
+         which the rule for floors makes its floor, as a dependency raises it. The adapter's rows (DataStudioKafkaWolverineExtensionsVersion, below) are at 10.0.15 for the same Dekaf, which WolverineFx.Kafka 7.0.0-rc.5 brings;
+         DataStudio.Kafka.Core and the Confluent driver take neither Dekaf nor Wolverine and ask for 10.0.0. -->
     <DataStudioDekafExtensionsVersion>10.0.15</DataStudioDekafExtensionsVersion>
   </PropertyGroup>
 
@@ -280,7 +282,7 @@
 
     Microsoft.Extensions.Hosting is the worker sample's only addition (0.11-D, Package budget changes 2026-11-01): the
     generic host a worker runs in, which no shipped package references directly. DataStudio.Kafka.Wolverine (1.3) sets
-    DataStudioKafkaCorePinsExtensions, so its nuspec carries this row as a minimum through transitive pinning: it equals WolverineFx
+    DataStudioKafkaWolverinePinsExtensions, so its nuspec carries this row as a minimum through transitive pinning: it equals WolverineFx
     6.61's own net10.0 minimum and raises nothing.
   -->
   <ItemGroup Label="DataStudio.Postgres.Diagnostics (it sets DataStudioDiagnosticsPinsExtensions)" Condition="'$(DataStudioDiagnosticsPinsExtensions)' == 'true'">
@@ -292,19 +294,29 @@
   </ItemGroup>
 
   <!--
-    The Kafka projects' own Microsoft.Extensions.* rows (they set DataStudioKafkaCorePinsExtensions), split from the engine's above on 2026-11-28 so the
-    Postgres engine's floors do not move. WolverineFx.Kafka 7 brings a Dekaf whose net10.0 asset asks for Microsoft.Extensions.Logging.Abstractions and
-    Microsoft.Extensions.Options at its own patch (10.0.14 for the Dekaf 1.25 of rc.4, 10.0.15 for the Dekaf 1.31 of rc.5), and a central pin below it is NU1109 (measured 2026-11-28 and 2026-12-03), so the Kafka projects take
-    DataStudioKafkaExtensionsVersion, the highest minimum a Wolverine 7 host already carries (10.0.15 since 2026-12-03). The latest-Npgsql pass never builds them.
+    The Kafka projects' own Microsoft.Extensions.* rows, split from the engine's above on 2026-11-28 so the Postgres engine's floors do not move, and under the rule for floors
+    (AGENTS.md D3: the lowest version that works correctly and has no known security issue, raised naturally by a dependency, as the floor of the package that takes it) two groups:
+
+    - DataStudio.Kafka.Core and DataStudio.Kafka.Confluent (they set DataStudioKafkaCorePinsExtensions) take neither Dekaf nor Wolverine, so nothing raises them: DataStudioExtensionsFloor, 10.0.0,
+      the lowest Microsoft.Extensions 10 the Postgres engine packs at too. Never DataStudioExtensionsVersion: the latest-Npgsql pass moves that one to 11.0.0 and must not reach them.
+    - DataStudio.Kafka.Wolverine and its tests (they set DataStudioKafkaWolverinePinsExtensions) take WolverineFx.Kafka 7, which brings a Dekaf whose net10.0 asset asks for
+      Microsoft.Extensions.Logging.Abstractions and Microsoft.Extensions.Options at its own patch (10.0.14 for the Dekaf 1.25 of rc.4, 10.0.15 for the Dekaf 1.31 of rc.5), and a central pin below it is NU1109
+      (measured 2026-11-28 and 2026-12-03): the rule makes it the adapter's floor, DataStudioKafkaWolverineExtensionsVersion. Hosting is WolverineFx's own minimum. The latest-Npgsql pass never builds them.
   -->
   <PropertyGroup Label="Kafka Microsoft.Extensions version">
-    <DataStudioKafkaExtensionsVersion>10.0.15</DataStudioKafkaExtensionsVersion>
+    <DataStudioKafkaWolverineExtensionsVersion>10.0.15</DataStudioKafkaWolverineExtensionsVersion>
   </PropertyGroup>
 
-  <ItemGroup Label="DataStudio.Kafka.Core, DataStudio.Kafka.Wolverine and its tests (they set DataStudioKafkaCorePinsExtensions)" Condition="'$(DataStudioKafkaCorePinsExtensions)' == 'true'">
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(DataStudioKafkaExtensionsVersion)" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(DataStudioKafkaExtensionsVersion)" />
-    <PackageVersion Include="Microsoft.Extensions.Options" Version="$(DataStudioKafkaExtensionsVersion)" />
+  <ItemGroup Label="DataStudio.Kafka.Core and DataStudio.Kafka.Confluent (they set DataStudioKafkaCorePinsExtensions)" Condition="'$(DataStudioKafkaCorePinsExtensions)' == 'true'">
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(DataStudioExtensionsFloor)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(DataStudioExtensionsFloor)" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="$(DataStudioExtensionsFloor)" />
+  </ItemGroup>
+
+  <ItemGroup Label="DataStudio.Kafka.Wolverine and its tests (they set DataStudioKafkaWolverinePinsExtensions)" Condition="'$(DataStudioKafkaWolverinePinsExtensions)' == 'true'">
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(DataStudioKafkaWolverineExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(DataStudioKafkaWolverineExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="$(DataStudioKafkaWolverineExtensionsVersion)" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="$(DataStudioExtensionsFloor)" />
   </ItemGroup>
 
