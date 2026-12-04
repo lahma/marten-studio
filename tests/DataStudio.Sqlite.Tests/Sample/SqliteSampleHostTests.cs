@@ -7,10 +7,17 @@ using DataStudio.Sqlite.Tests.Support;
 namespace DataStudio.Sqlite.Tests.Sample;
 
 /// <summary>
+/// The collection of the tests that start the sample: it runs alone, because the console calls that stop the host (FreeConsole, AttachConsole, SetConsoleCtrlHandler) are process-wide.
+/// </summary>
+[CollectionDefinition(SqliteSampleProcess.CollectionName, DisableParallelization = true)]
+public sealed class SqliteSampleHostSerial;
+
+/// <summary>
 /// The SQLite sample, started as a plain <c>dotnet run</c> would start it, in a child process that needs no Docker: it starts with nothing configured, a signed-in <c>admin</c> gets the
 /// Connection and Storage pages of the default source, its throwaway folder is gone once it has stopped, and a database somebody configured is read and never written to
 /// (REVIEW-2A finding 1 was a Development host whose pages answered 500; only a started host shows that).
 /// </summary>
+[Collection(SqliteSampleProcess.CollectionName)]
 public class SqliteSampleHostTests
 {
     private static readonly string[] Pages = ["/studio/sqlite/database/connection", "/studio/sqlite/storage"];

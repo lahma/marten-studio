@@ -21,14 +21,38 @@ internal sealed class SqliteSampleProcess : IAsyncDisposable
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(4);
 
+    /// <summary>What the host logs, at Information, the moment it is asked to stop.</summary>
+    private const string ShuttingDown = "Application is shutting down";
+
+    /// <summary>The name of the xunit collection whose members never run in parallel with another test: the console calls below are process-wide.</summary>
+    internal const string CollectionName = "SQLite sample host";
+
     private static readonly Regex ListeningOn = new(@"Now listening on:\s*(?<url>http://\S+)", RegexOptions.None, TimeSpan.FromSeconds(5));
 
     private readonly Process process;
+    private readonly JobObject? job;
     private readonly StringBuilder log = new();
     private readonly Lock logGate = new();
     private readonly TaskCompletionSource<Uri> listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private SqliteSampleProcess(Process process) => this.process = process;
+    private SqliteSampleProcess(Process process)
+    {
+        this.process = process;
+
+        // On Windows the child belongs to a job that kills it when the job's handle closes, which it does when this process ends however it ends: a test host that is killed leaves no
+        // sample host behind. (On Unix the child ends with its parent's session when a runner is stopped the usual way; a kill -9 of the host is not covered.)
+        try
+        {
+            job = OperatingSystem.IsWindows() ? JobObject.KillOnClose(process) : null;
+        }
+        catch
+        {
+            // Never leave a host nobody holds.
+            process.Kill(entireProcessTree: true);
+            process.Dispose();
+            throw;
+        }
+    }
 
     /// <summary>Where the host listens, with a trailing slash.</summary>
     public Uri BaseAddress { get; private set; } = new("http://127.0.0.1/");
@@ -100,9 +124,17 @@ internal sealed class SqliteSampleProcess : IAsyncDisposable
 
             try
             {
+                bool first = true;
+
                 while (!process.HasExited)
                 {
-                    ignoring |= Interrupt(process.Id);
+                    // Windows: until the host says it is stopping (Microsoft.Hosting.Lifetime logs it at once). Unix: the signal is sent once.
+                    if (first || (OperatingSystem.IsWindows() && !Log.Contains(ShuttingDown, StringComparison.Ordinal)))
+                    {
+                        ignoring |= Interrupt(process.Id);
+                    }
+
+                    first = false;
 
                     try
                     {
@@ -154,6 +186,7 @@ internal sealed class SqliteSampleProcess : IAsyncDisposable
         finally
         {
             process.Dispose();
+            job?.Dispose();
         }
     }
 
@@ -311,8 +344,119 @@ internal sealed class SqliteSampleProcess : IAsyncDisposable
     private const uint CtrlCEvent = 0;
     private const uint AttachParentProcess = uint.MaxValue;
 
+    /// <summary>A Windows job object whose handle, while it is open, keeps the child in it; closing the handle - or this process ending - kills what is in it.</summary>
+    private sealed class JobObject : IDisposable
+    {
+        private const int ExtendedLimitInformation = 9;
+        private const uint KillOnJobClose = 0x2000;
+
+        private readonly IntPtr handle;
+
+        private JobObject(IntPtr handle) => this.handle = handle;
+
+        public static JobObject KillOnClose(Process child)
+        {
+            IntPtr handle = NativeMethods.CreateJobObject(IntPtr.Zero, null);
+
+            if (handle == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("Could not create a job object (error " + Marshal.GetLastWin32Error() + ").");
+            }
+
+            JobObject job = new(handle);
+
+            try
+            {
+                ExtendedLimits limits = default;
+                limits.Basic.LimitFlags = KillOnJobClose;
+
+                int size = Marshal.SizeOf<ExtendedLimits>();
+                IntPtr buffer = Marshal.AllocHGlobal(size);
+
+                try
+                {
+                    Marshal.StructureToPtr(limits, buffer, fDeleteOld: false);
+
+                    if (!NativeMethods.SetInformationJobObject(handle, ExtendedLimitInformation, buffer, (uint) size))
+                    {
+                        throw new InvalidOperationException("Could not set the job's limits (error " + Marshal.GetLastWin32Error() + ").");
+                    }
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(buffer);
+                }
+
+                if (!NativeMethods.AssignProcessToJobObject(handle, child.Handle))
+                {
+                    throw new InvalidOperationException("Could not put the sample host in the job (error " + Marshal.GetLastWin32Error() + ").");
+                }
+
+                return job;
+            }
+            catch
+            {
+                job.Dispose();
+                throw;
+            }
+        }
+
+        public void Dispose() => _ = NativeMethods.CloseHandle(handle);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct BasicLimits
+        {
+            public long PerProcessUserTimeLimit;
+            public long PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinimumWorkingSetSize;
+            public UIntPtr MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass;
+            public uint SchedulingClass;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct IoCounters
+        {
+            public ulong ReadOperationCount;
+            public ulong WriteOperationCount;
+            public ulong OtherOperationCount;
+            public ulong ReadTransferCount;
+            public ulong WriteTransferCount;
+            public ulong OtherTransferCount;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ExtendedLimits
+        {
+            public BasicLimits Basic;
+            public IoCounters Io;
+            public UIntPtr ProcessMemoryLimit;
+            public UIntPtr JobMemoryLimit;
+            public UIntPtr PeakProcessMemoryUsed;
+            public UIntPtr PeakJobMemoryUsed;
+        }
+    }
+
     private static class NativeMethods
     {
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        public static extern IntPtr CreateJobObject(IntPtr attributes, string? name);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SetInformationJobObject(IntPtr job, int informationClass, IntPtr information, uint length);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool CloseHandle(IntPtr handle);
+
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool AttachConsole(uint processId);
