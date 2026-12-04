@@ -333,6 +333,29 @@ public class WolverinePartitionerTests
         ClaimOf(options, "plain.v1", tenant: "acme").Should().BeNull("the tenant's routing endpoint is the same endpoint, with the same mapper");
     }
 
+    /// <summary>The routing endpoint's mapper counts with or without a subscription (<c>BroadcastToTopicAsync</c> needs none): Wolverine's raw-JSON one keeps every claim, a pinning one takes them all away (R1).</summary>
+    [Fact]
+    public void A_mapper_on_the_topic_routing_endpoint_counts_without_a_subscription_too()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport transport = WolverineRig.Default(options);
+        WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
+        KafkaTopic routing = transport.Topics[KafkaTopic.WolverineTopicsName];
+        routing.Subscriptions.Should().BeEmpty("nothing is sent through the routing endpoint but a Broadcast");
+        options.UseKafka("broker:9092").AddTenant("acme", "tenant:9092");
+        WolverineRig.ConnectTenants(options, transport);
+
+        routing.EnvelopeMapper = (IKafkaEnvelopeMapper) Activator.CreateInstance(typeof(KafkaTopic).Assembly.GetType("Wolverine.Kafka.JsonOnlyMapper", throwOnError: true)!, routing)!;
+
+        ClaimOf(options, "plain.v1").Should().BeSameAs(WolverineTopicReader.StickyMurmur2, "Wolverine's raw-JSON mapper places nothing");
+        ClaimOf(options, "plain.v1", tenant: "acme").Should().BeSameAs(WolverineTopicReader.StickyMurmur2);
+
+        routing.EnvelopeMapper = new PinningMapper();
+
+        ClaimOf(options, "plain.v1").Should().BeNull();
+        ClaimOf(options, "plain.v1", tenant: "acme").Should().BeNull();
+    }
+
     private sealed class PinningMapper : IKafkaEnvelopeMapper
     {
         public void MapIncomingToEnvelope(global::Wolverine.Envelope envelope, global::Dekaf.Consumer.ConsumeResult<string, byte[]> incoming)
