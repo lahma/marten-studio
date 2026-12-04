@@ -309,11 +309,11 @@ internal sealed record TableRowRequest
     public bool IsFirstPage => Cursor is null && Offset <= 0;
 }
 
-/// <summary>A Postgres error, as a value: its SQLSTATE and a sentence a person can act on.</summary>
-/// <param name="SqlState">The five-character SQLSTATE, or empty for a failure that never reached Postgres.</param>
+/// <summary>The engine's error, as a value: its code and a sentence a person can act on.</summary>
+/// <param name="SqlState">The engine's code for the error, as text (Postgres: the five-character SQLSTATE), or empty for a failure that never reached the engine.</param>
 /// <param name="Sentence">What happened, in plain words, naming the option that governs it where one does.</param>
-/// <param name="PostgresMessage">Postgres' (or Npgsql's) own message.</param>
-internal sealed record TableRowError(string SqlState, string Sentence, string? PostgresMessage);
+/// <param name="EngineMessage">The engine's (or its driver's) own message.</param>
+internal sealed record TableRowError(string SqlState, string Sentence, string? EngineMessage);
 
 /// <summary>One foreign key a column is part of, as the column header shows it.</summary>
 /// <param name="ForeignKey">The constraint name.</param>

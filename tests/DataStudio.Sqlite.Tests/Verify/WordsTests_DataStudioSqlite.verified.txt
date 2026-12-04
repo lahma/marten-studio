@@ -46,14 +46,23 @@ true
 [ForeignDescendantDenial]
 One of its parts is a foreign table: reading its rows would reach another server, so they are never read.
 
+[ForeignKeyUncoveredTitle]
+No index on the pointing table leads with the key's columns, so every delete from the table it references - and every update of that table's key - reads the whole pointing table to find the rows that point at it. SQLite indexes a primary key and a unique constraint by itself, never a foreign key.
+
 [ForeignViewDenial]
 This view reads a foreign table, so reading its rows would reach another server, and they are never read.
 
 [HiddenDependencyDenial]
 This view reads a table the host hides from the studio, so its rows and its query are not shown.
 
+[HiddenTableNamedDenial]
+Its definition names a table the host hides from the studio, so it is not shown.
+
 [HostRefusedReadLead]
 SQLite refused a read
+
+[InboundStoreDocumentReason]
+A store's document table: its rows are read through the store's own screens.
 
 [IndexStatisticsNote]
 Sizes are known only where this SQLite has the dbstat table, and they are as of the last time the file was written. A SQLite index keeps no scan counters; ANALYZE refreshes the row estimates.
@@ -63,6 +72,9 @@ the SQLite pages
 
 [NamedSchemasAreOwn]
 true
+
+[NoLocatorPagingNote]
+A table with no key pages by offset.
 
 [NoSelectPrivilege]
 The data source's SQLite role has no SELECT privilege on it.
@@ -81,6 +93,9 @@ It belongs to another data source, and the source policy (SqliteOptions.SourceAu
 
 [OtherStoreWritePolicyDenial]
 It belongs to another data source, and the write policy (SqliteOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that data source.
+
+[OutboundStoreDocumentReason]
+A store's document: open it in the store's own screens.
 
 [OwnSchemaFlag]
 (null)
@@ -115,6 +130,15 @@ No table is drawn:
 [RelationshipUnmatchedNote]
 These foreign keys have an end in a table this studio does not draw, so there is nothing to draw them between.
 
+[RelationshipUnplacedSource]
+It is on a table this studio does not draw.
+
+[RelationshipUnplacedTarget]
+It points at a table this studio does not draw.
+
+[RowNamedByUnvalidatedKeyMissing]
+The row it names does not exist: SQLite checks a foreign key only while foreign keys are enforced, so rows written without them were never checked.
+
 [ScopeDeniedEntry]
 Not authorized for this data source or database.
 
@@ -148,6 +172,15 @@ The definitions of a store library's own objects here need SqliteOptions.Capabil
 [StoreDependencyDenial]
 This view reads a table a store library keeps for itself, whose rows are never read here.
 
+[StoreDocumentRowsDenial]
+A store's document table is read through the store's own screens, never raw.
+
+[StoreEventStoreRowsDenial]
+A store's event tables are read through the store's own screens, never raw.
+
+[StoreInfrastructureRowsDenial]
+A store's own bookkeeping tables are never browsed raw.
+
 [StoreInternalTitle]
 A store library's own object. Its rows are never read here.
 
@@ -171,6 +204,12 @@ A temporal key: its last column is a range, and two rows with the same other col
 
 [UndeclaredDocumentDenial]
 This view reads a table the studio cannot place yet, and the host hides some tables from the studio, so the studio cannot tell whether this one is hidden.
+
+[UnquotableRowsDenial]
+Its name cannot be put into SQL safely (it contains a double quote), so the studio lists it and never reads it.
+
+[UnsortableColumnClause]
+which cannot be ordered
 
 [VirtualGeneratedColumnTitle]
 A virtual generated column: computed from the others when it is read, and not stored
@@ -225,6 +264,9 @@ The role 'example_role' (SqliteOptions.SqlConsoleRole) has no SELECT privilege o
 
 [OptionName("Example")]
 SqliteOptions.Example
+
+[RelationshipsReadRefusedWithheld("14")]
+14: SQLite refused a read. Its own words are withheld: the schemas they may name could not be checked for you.
 
 [ScopePolicyRefused(null)]
 The source policy (SqliteOptions.SourceAuthorizationPolicy) refused this data source and database.

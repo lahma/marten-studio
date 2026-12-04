@@ -1,21 +1,13 @@
 using System.Globalization;
 
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services.Settings;
-using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 
 using Microsoft.Extensions.Logging;
 
-using Npgsql;
-using DataStudio.Database.Services.Database;
-
-namespace DataStudio.Postgres.Services.Relationships;
+namespace DataStudio.Database.Services.Relationships;
 
 /// <summary>
 /// The reads every Relationships question shares, whoever asks it: the visitor's database-browser gate and the
@@ -46,21 +38,29 @@ namespace DataStudio.Postgres.Services.Relationships;
 /// </remarks>
 internal sealed class RelationshipReads
 {
-    private readonly IStudioSettings settings;
+    private readonly IDatabaseSettings settings;
     private readonly StudioSnapshotCache cache;
     private readonly ILogger<RelationshipDataService> logger;
     private readonly DatabaseAccess access;
     private readonly DatabaseCatalog catalog;
     private readonly StudioCapabilityGuard capabilities;
+    private readonly IDatabaseCatalogSource source;
+    private readonly IDatabaseEngine engine;
 
     public RelationshipReads(
-        IStudioSettings settings,
+        IDatabaseSettings settings,
         StudioSnapshotCache cache,
         ILogger<RelationshipDataService> logger,
         DatabaseAccess access,
         DatabaseCatalog catalog,
-        StudioCapabilityGuard capabilities)
+        StudioCapabilityGuard capabilities,
+        IDatabaseCatalogSource source,
+        IDatabaseEngine engine,
+        IRelationshipGraphRules rules)
     {
+        Rules = rules;
+        this.source = source;
+        this.engine = engine;
         this.settings = settings;
         this.cache = cache;
         this.logger = logger;
@@ -69,17 +69,11 @@ internal sealed class RelationshipReads
         this.capabilities = capabilities;
     }
 
-    /// <summary>The command timeout a catalog estimate runs under: the studio's query timeout, at least a second.</summary>
-    internal int CommandTimeoutSeconds => Math.Max(1, (int) settings.QueryTimeout.TotalSeconds);
+    /// <summary>What only a store's own tables change in the graph: the module's rules, or the kit's no-op default.</summary>
+    internal IRelationshipGraphRules Rules { get; }
 
     /// <summary>1.0-HARD: the studio's own words, for the sentences the graph builder writes.</summary>
-    internal StudioText Text => settings.Text;
-
-    /// <summary>
-    /// A little past the server-side <c>statement_timeout</c>, which is what should fire: it produces 57014 with a
-    /// message, where a client-side timeout only breaks the connection.
-    /// </summary>
-    internal int SessionCommandTimeoutSeconds => (int) Math.Ceiling(settings.QueryTimeout.TotalSeconds) + 5;
+    internal DatabaseText Text => settings.Text;
 
     /// <summary>
     /// This visitor's database-browser gate, with the relations it admits when the picture needs them - or, when the
@@ -163,7 +157,7 @@ internal sealed class RelationshipReads
         string[] schemas = await SchemaSetAsync(resolved, ownSchemas, cancellationToken).ConfigureAwait(false);
 
         return await cache
-            .GetAsync(CacheKey(resolved, schemas), token => ReadForeignKeysAsync(resolved.Target, schemas, token), cancellationToken)
+            .GetAsync(CacheKey(resolved, schemas), token => source.ReadForeignKeysAsync(resolved.Target, schemas, DatabaseBrowserLimits.ForeignKeyCap, token), cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -175,7 +169,7 @@ internal sealed class RelationshipReads
     /// <param name="text">The module's words.</param>
     /// <param name="browse">Whether <c>BrowseDatabase</c> is on for the process.</param>
     /// <param name="browsable">The configured entries.</param>
-    internal static IReadOnlyList<string> EntriesOf(StudioText text, bool browse, IReadOnlyList<string> browsable)
+    internal static IReadOnlyList<string> EntriesOf(DatabaseText text, bool browse, IReadOnlyList<string> browsable)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(browsable);
@@ -183,7 +177,7 @@ internal sealed class RelationshipReads
         return browse
             ? browsable
             : text.NamedSchemasAreOwn
-                ? [.. browsable.Where(static x => x != BrowsableSchemaMatcher.Everything)]
+                ? [.. browsable.Where(static x => x != BrowsableSchemaEntries.Everything)]
                 : [];
     }
 
@@ -211,7 +205,7 @@ internal sealed class RelationshipReads
                 IReadOnlyList<CatalogSchema> live = await catalog.SchemasAsync(resolved.Target, cancellationToken)
                     .ConfigureAwait(false);
 
-                set.UnionWith(BrowsableSchemaMatcher.Match(entries, live));
+                set.UnionWith(BrowsableSchemaEntries.Match(entries, live, engine.IsSystemSchema));
             }
             catch (Exception exception) when (access.IsCatalogFailure(exception))
             {
@@ -227,29 +221,6 @@ internal sealed class RelationshipReads
         return [.. set.Order(StringComparer.Ordinal)];
     }
 
-    /// <summary>The key read itself, in the read-only session.</summary>
-    private async Task<PhysicalForeignKeyRead> ReadForeignKeysAsync(
-        IStudioDatabase database,
-        IReadOnlyList<string> schemas,
-        CancellationToken cancellationToken)
-    {
-        await using NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.Read);
-        await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
-
-        return await Session()
-            .InTransactionAsync(
-                connection,
-                (transaction, token) => RelationshipQueries.ReadForeignKeysTouchingAsync(
-                    connection,
-                    transaction,
-                    schemas,
-                    RelationshipQueries.DefaultForeignKeyCap,
-                    SessionCommandTimeoutSeconds,
-                    token),
-                cancellationToken)
-            .ConfigureAwait(false);
-    }
-
     /// <summary>
     /// One key per source, database and schema set, in the <c>source|database|…</c> shape the other services use, so
     /// a prefix invalidation of that source reaches it.
@@ -261,34 +232,29 @@ internal sealed class RelationshipReads
     /// </remarks>
     private string CacheKey(ResolvedSource resolved, IReadOnlyList<string> schemas) =>
         resolved.Source.Key + "|" + resolved.Target.Identity + "|relationship-keys|"
-        + (settings.SqlConsoleRole ?? string.Empty) + "|" + string.Join('\u001e', schemas);
-
-    /// <summary>
-    /// The read-only session every read of an object Marten does not own runs in: read-only transaction,
-    /// <c>statement_timeout</c> from the studio's query timeout, a short <c>lock_timeout</c>, and <c>SqlConsoleRole</c>
-    /// when one is set.
-    /// </summary>
-    internal ReadOnlySqlSession Session() =>
-        new(new ReadOnlySqlOptions
-        {
-            StatementTimeout = settings.QueryTimeout,
-            Role = settings.SqlConsoleRole,
-        });
+        + engine.ReadIdentity + "|" + string.Join('\u001e', schemas);
 
     /// <summary>What a count that ran out of time says on its row.</summary>
     internal string NotCountedInTime() =>
-        "Counting these took longer than " + settings.OptionName("QueryTimeout") + " (" +
+        "Counting these took longer than " + settings.Text.OptionName("QueryTimeout") + " (" +
         settings.QueryTimeout.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture) +
         " s), so they were not counted.";
 
     /// <summary>
-    /// A failure as the page shows it, Postgres' own words masked through the visitor's gate when it was read
-    /// (<see cref="PostgresErrorText" />) - and withheld, with only the SQLSTATE said, when it was not: a scope that
+    /// A failure as the page shows it, the engine's own words masked through the visitor's gate when it was read
+    /// (<see cref="IDatabaseEngine.RedactMessage" />) - and withheld, with only the engine's code said, when it was not: a scope that
     /// failed to resolve in the database (a dynamic tenancy's list, tenant discovery), or a key read after the gate could
     /// not be read, can carry a schema's name, and with no gate there is nothing to mask it with (D27's rule for the Schema
     /// screen; H1). The studio's own sentences - a refused scope, one that names nothing - are said as they are.
     /// </summary>
-    internal static string Describe(Exception exception, DatabaseGate? gate, DatabaseText? text = null)
+    internal string Describe(Exception exception, DatabaseGate? gate) => Describe(exception, gate, settings.Text, engine);
+
+    /// <summary><see cref="Describe(Exception, DatabaseGate?)" />, over the words and the engine it is given.</summary>
+    /// <param name="exception">The failure.</param>
+    /// <param name="gate">The visitor's gate, or <see langword="null" /> when it was not read.</param>
+    /// <param name="text">The module's words.</param>
+    /// <param name="engine">The engine.</param>
+    internal static string Describe(Exception exception, DatabaseGate? gate, DatabaseText text, IDatabaseEngine engine)
     {
         // 1.0-HARD: the resolver wraps what a host's source threw; it is described as it was thrown (H1b). What was unwrapped is the
         // host's, whatever its type: a host's KeyNotFoundException is its own words, not the studio's refusal (RVH-FIX).
@@ -296,27 +262,27 @@ internal sealed class RelationshipReads
         exception = StudioHostFailure.Unwrap(exception);
         bool hosts = !ReferenceEquals(wrapped, exception);
 
-        if (gate is null && exception is PostgresException withheld)
+        DatabaseEngineFailureInfo failure = engine.ClassifyScopeFailure(exception);
+
+        if (gate is null && failure.Kind == DatabaseEngineFailure.Refused)
         {
-            return withheld.SqlState + ": Postgres refused a read. Its own words are withheld: the schemas they may name "
-                + "could not be checked for you.";
+            return text.RelationshipsReadRefusedWithheld(failure.Code);
         }
 
-        string message = exception switch
+        string message = engine.DescribeEngineFailure(exception) switch
         {
-            PostgresException postgres => $"{postgres.SqlState}: {postgres.MessageText}",
-            NpgsqlException => "The database could not be reached: " + exception.Message,
+            { } engineWords => engineWords,
 
             // A host's own exception, unwrapped: escaped and bounded, as DatabaseObjectService.ScopeReadFailure says it.
-            _ when hosts => StudioHostFailure.Words(exception, text ?? PostgresText.Instance),
+            _ when hosts => StudioHostFailure.Words(exception, text),
 
             // The studio's own sentences, which put whatever they quote through StudioLogValue already.
-            KeyNotFoundException or StudioNotAuthorizedException or StudioStoreUnavailableException => exception.Message,
+            _ when exception is KeyNotFoundException or StudioNotAuthorizedException or StudioStoreUnavailableException => exception.Message,
 
-            // Anything else may be a host's words - its IPostgresDatabaseSource's list threw it - and is escaped and bounded (H1b).
+            // Anything else may be a host's words - its source's list threw it - and is escaped and bounded (H1b).
             _ => StudioLogValue.CapText(exception.Message),
         };
 
-        return gate is null ? message : PostgresErrorText.Redact(message, gate.WithheldSchemas) ?? message;
+        return gate is null ? message : engine.RedactMessage(message, gate.WithheldSchemas) ?? message;
     }
 }

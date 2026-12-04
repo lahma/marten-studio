@@ -209,7 +209,7 @@ public class DatabaseCatalogLiveTests(DatabaseCatalogLiveTests.Fixture fixture) 
         byName["orders_enabled"].FunctionName.Should().Be("touch");
 
         byName["orders_disabled"].Enabled.Should().BeFalse();
-        byName["orders_disabled"].EnabledMode.Should().Be("D");
+        byName["orders_disabled"].EnabledMode.Should().Be(DatabaseTriggerState.Disabled);
         byName["orders_disabled"].Timing.Should().Be("AFTER");
 
         DatabaseObjectDefinition definition = await host.ObjectsAsync(x => x.GetDefinitionAsync(

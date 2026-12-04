@@ -109,14 +109,17 @@ internal static class StudioCoreRegistration
         // The notice logs event 9230 once at host start and changes nothing else about startup.
         // The kit's DatabaseCatalog, DatabaseAccess, object service and Find's relation kind read through the two this module brings: its catalog source and
         // its engine (D51).
+        // The kit's row service and Relationships read through the module's row source, its Marten-aware graph rules and its read-only session too.
         services.TryAddSingleton<IDatabaseCatalogSource, PostgresCatalogSource>();
         services.TryAddSingleton<IDatabaseEngine, PostgresEngine>();
+        services.TryAddScoped<IDatabaseRowSource, PostgresRowSource>();
+        services.TryAddSingleton<IRelationshipGraphRules, PostgresRelationshipGraphRules>();
+        services.TryAddScoped<PostgresRelationshipSession>();
         DatabaseKitRegistration.AddDatabaseBrowser(services);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, DatabaseBrowserConfigurationNotice>());
 
-        // DB-3: table rows. Scoped, like the gate it stands behind: it remembers, for this circuit only,
-        // which first page of a relation it has already audited, so a refresh is not a second opening.
-        services.TryAddScoped<ITableRowService, TableRowService>();
+        // DB-3: table rows (the kit's service, registered by AddDatabaseBrowser): scoped, like the gate it stands behind, since it remembers, for
+        // this circuit only, which first page of a relation it has already audited, so a refresh is not a second opening.
 
         // H1: what a visitor is shown of the sweep, what they muted and which Critical they have already been toasted about
         // are that circuit's, so scoped.
@@ -156,10 +159,8 @@ internal static class StudioCoreRegistration
         // 0.10-A: the facts beside a plan the Plan page ran - the console's gate, then each relation's own.
         services.TryAddScoped<IPlanFactsService, PlanFactsService>();
 
-        // Relationships: the foreign-key graph and its reads. A studio adds what it knows beside the catalog through its
-        // IRelationshipNodeSource, which the data service takes as optional - a studio with none draws plain tables.
-        services.TryAddScoped<RelationshipReads>();
-        services.TryAddScoped<IRelationshipDataService, RelationshipDataService>();
+        // Relationships: the foreign-key graph and its reads (the kit's, registered by AddDatabaseBrowser). A studio adds what it knows beside the
+        // catalog through its IRelationshipNodeSource, which the data service takes as optional - a studio with none draws plain tables.
 
         // W5-CAP: Storage. The facts are the engine's; what a visitor is shown of them is the circuit's.
         services.TryAddScoped<IStorageService, StorageService>();

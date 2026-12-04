@@ -382,7 +382,7 @@ internal static class FakeDatabaseObjects
             ["INSERT", "UPDATE"],
             true,
             enabled,
-            enabled ? "O" : "D",
+            enabled ? DatabaseTriggerState.Enabled : DatabaseTriggerState.Disabled,
             schema,
             "audit",
             false,

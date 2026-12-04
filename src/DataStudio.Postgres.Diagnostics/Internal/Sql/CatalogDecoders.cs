@@ -40,6 +40,43 @@ internal static class CatalogDecoders
         _ => DatabaseObjectKind.Function,
     };
 
+    /// <summary>An identity column's kind from its <c>attidentity</c>.</summary>
+    /// <param name="attidentity">Empty, <c>a</c> (always) or <c>d</c> (by default).</param>
+    public static DatabaseIdentityKind Identity(string attidentity) => attidentity switch
+    {
+        "a" => DatabaseIdentityKind.Always,
+        "d" => DatabaseIdentityKind.ByDefault,
+        _ => DatabaseIdentityKind.None,
+    };
+
+    /// <summary>A column's generation from its <c>attgenerated</c>.</summary>
+    /// <param name="attgenerated">Empty, <c>s</c> (stored) or, from server version 18, <c>v</c> (virtual).</param>
+    public static CatalogGeneratedKind Generated(string attgenerated) => attgenerated switch
+    {
+        "" => CatalogGeneratedKind.None,
+        "v" => CatalogGeneratedKind.Virtual,
+        _ => CatalogGeneratedKind.Stored,
+    };
+
+    /// <summary>A routine's volatility from its <c>provolatile</c>.</summary>
+    /// <param name="provolatile"><c>i</c>, <c>s</c> or <c>v</c>.</param>
+    public static CatalogVolatility Volatility(string provolatile) => provolatile switch
+    {
+        "i" => CatalogVolatility.Immutable,
+        "s" => CatalogVolatility.Stable,
+        _ => CatalogVolatility.Volatile,
+    };
+
+    /// <summary>A trigger's state from its <c>tgenabled</c>.</summary>
+    /// <param name="tgenabled"><c>O</c>, <c>D</c>, <c>R</c> or <c>A</c>.</param>
+    public static DatabaseTriggerState TriggerState(string tgenabled) => tgenabled switch
+    {
+        "D" => DatabaseTriggerState.Disabled,
+        "R" => DatabaseTriggerState.ReplicaOnly,
+        "A" => DatabaseTriggerState.Always,
+        _ => DatabaseTriggerState.Enabled,
+    };
+
     /// <summary>A type's kind from its <c>typtype</c>.</summary>
     /// <param name="typtype"><c>e</c>, <c>d</c>, <c>r</c> or <c>c</c>.</param>
     public static DatabaseObjectKind TypeKind(string typtype) => typtype switch

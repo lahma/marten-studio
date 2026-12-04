@@ -3,8 +3,8 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;

@@ -1,6 +1,6 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Services;
 
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Database.Services;

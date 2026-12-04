@@ -1,6 +1,8 @@
 @using DataStudio.Database.Components.Pages.Database
 @using DataStudio.Components.Json
 @using DataStudio.Database.Components.Shared
+@using DataStudio.Database.Services.Settings
+@inject IDatabaseSettings Settings
 @*
     The SQL console's results.
 
@@ -132,7 +134,7 @@ else
             {
                 <p class="ms-row-value-note ms-vector-panel-actions">
                     <CopyButton Value="@openVector" Label="@("Copy the whole value of " + openTitle)" />
-                    <span>The whole value, as Postgres prints it.</span>
+                    <span>The whole value, as @Settings.Text.EngineName prints it.</span>
                 </p>
             }
             <div class="ms-row-text-panel" role="region" aria-label="@openTitle" tabindex="0">

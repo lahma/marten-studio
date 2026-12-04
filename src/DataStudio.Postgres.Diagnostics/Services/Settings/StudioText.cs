@@ -137,12 +137,6 @@ internal sealed class StudioText : DatabaseText
     // ---------------------------------------------------------------------------------------------------------------
     // Query and Relationships.
 
-    /// <summary>Why a foreign key that points at a table the studio does not draw is not drawn.</summary>
-    public required string RelationshipUnplacedTarget { get; init; }
-
-    /// <summary>Why a foreign key on a table the studio does not draw is not drawn.</summary>
-    public required string RelationshipUnplacedSource { get; init; }
-
     // ---------------------------------------------------------------------------------------------------------------
     // Health.
 

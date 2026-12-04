@@ -557,8 +557,8 @@ internal sealed record DatabaseRoutineSummary(
 /// <param name="Timing"><c>BEFORE</c>, <c>AFTER</c> or <c>INSTEAD OF</c>.</param>
 /// <param name="Events"><c>INSERT</c>, <c>UPDATE</c>, <c>DELETE</c>, <c>TRUNCATE</c>.</param>
 /// <param name="ForEachRow">Row-level rather than statement-level.</param>
-/// <param name="Enabled">Whether it fires in an ordinary session (<c>tgenabled</c> <c>O</c> or <c>A</c>).</param>
-/// <param name="EnabledMode"><c>tgenabled</c> itself: <c>O</c>, <c>D</c>, <c>R</c> or <c>A</c>.</param>
+/// <param name="Enabled">Whether it fires in an ordinary session (<see cref="DatabaseTriggerState.Enabled" /> or <see cref="DatabaseTriggerState.Always" />).</param>
+/// <param name="EnabledMode">Whether and when it fires.</param>
 /// <param name="FunctionSchema">Its function's schema, or <see langword="null" /> when that schema is not one this visitor may see.</param>
 /// <param name="FunctionName">Its function's name, or <see langword="null" /> likewise.</param>
 /// <param name="IsConstraintTrigger">Whether it is a <c>CONSTRAINT TRIGGER</c>.</param>
@@ -576,7 +576,7 @@ internal sealed record DatabaseTriggerSummary(
     IReadOnlyList<string> Events,
     bool ForEachRow,
     bool Enabled,
-    string EnabledMode,
+    DatabaseTriggerState EnabledMode,
     string? FunctionSchema,
     string? FunctionName,
     bool IsConstraintTrigger,

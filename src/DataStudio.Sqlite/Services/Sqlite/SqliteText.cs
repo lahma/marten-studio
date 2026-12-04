@@ -97,6 +97,22 @@ internal sealed class SqliteText : DatabaseText
         OtherStoreWritePolicyDenial =
             "It belongs to another data source, and the write policy (SqliteOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) "
             + "refused BrowseDatabase for that data source.",
+
+        // What the browser's rows and Relationships say. The store's words are neutral: a plain SQLite source has no store, and nothing here is shown to its visitor today.
+        RelationshipUnplacedTarget = "It points at a table this studio does not draw.",
+        RelationshipUnplacedSource = "It is on a table this studio does not draw.",
+        StoreDocumentRowsDenial = "A store's document table is read through the store's own screens, never raw.",
+        StoreEventStoreRowsDenial = "A store's event tables are read through the store's own screens, never raw.",
+        StoreInfrastructureRowsDenial = "A store's own bookkeeping tables are never browsed raw.",
+        HiddenTableNamedDenial = "Its definition names a table the host hides from the studio, so it is not shown.",
+        ForeignKeyUncoveredTitle =
+            "No index on the pointing table leads with the key's columns, so every delete from the table it references - and every update of that table's key - "
+            + "reads the whole pointing table to find the rows that point at it. SQLite indexes a primary key and a unique constraint by itself, never a foreign key.",
+        OutboundStoreDocumentReason = "A store's document: open it in the store's own screens.",
+        InboundStoreDocumentReason = "A store's document table: its rows are read through the store's own screens.",
+        RowNamedByUnvalidatedKeyMissing =
+            "The row it names does not exist: SQLite checks a foreign key only while foreign keys are enforced, so rows written without them were never checked.",
+        UnsortableColumnClause = "which cannot be ordered",
     };
 
     /// <summary>

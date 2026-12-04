@@ -190,7 +190,7 @@ public class LogLevelsTests
             "The configuration screen's own load; not polled, and the page shows the failure."),
         ["src/DataStudio.Marten/Services/DatabaseReachAuthorization.cs : Data Studio could not enumerate the databases of store {StoreKey} before {Action}, so it refused it"] = (Verdict.VisitorAction,
             "A pause, resume or store-wide correction the visitor pressed is refused because the store's databases cannot be enumerated."),
-        ["src/DataStudio.Postgres/Services/Relationships/RelationshipDataService.cs : Data Studio could not read the relationships of {StoreKey}"] = (Verdict.VisitorAction,
+        ["src/DataStudio.Database/Services/Relationships/RelationshipDataService.cs : Data Studio could not read the relationships of {StoreKey}"] = (Verdict.VisitorAction,
             "The relationships screen's load failed on a catalog read; not polled."),
         ["src/DataStudio.Marten/Services/MartenRelationshipNodeSource.cs : Data Studio could not read what references '{Id}' of '{Alias}'"] = (Verdict.VisitorAction,
             "A document detail's referenced-by panel failed as a whole; the per-edge counts inside it are Debug."),

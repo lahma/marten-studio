@@ -6,7 +6,6 @@ using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Relationships;
 using DataStudio.Marten.Tests.Database;
-using DataStudio.Postgres.Services.Relationships;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Relationships;
 
@@ -217,6 +216,7 @@ public class RelationshipTablesBuilderTests
             [],
             ReadAt,
             MartenText.Instance,
+            new DataStudio.Postgres.Services.Relationships.PostgresRelationshipGraphRules(),
             new RelationshipDatabaseView(gate, []));
 
         graph.Withheld.Should().ContainSingle("only the key into the ordinary table is one into a schema this visitor is not shown")
@@ -576,6 +576,7 @@ public class RelationshipTablesBuilderTests
             ],
             ReadAt,
             MartenText.Instance,
+            new DataStudio.Postgres.Services.Relationships.PostgresRelationshipGraphRules(),
             new RelationshipDatabaseView(Open("quartz", "legacy"), []));
 
         graph.Nodes.Should().BeEmpty("a source with no node source has no document types to draw");

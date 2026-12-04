@@ -1,6 +1,6 @@
 using DataStudio.Marten.Services;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;
 

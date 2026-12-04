@@ -577,7 +577,7 @@
                 }
             </p>
             <p class="ms-row-state-text">@error.Sentence</p>
-            @if (error.PostgresMessage is { Length: > 0 } message)
+            @if (error.EngineMessage is { Length: > 0 } message)
             {
                 <details class="ms-row-state-detail">
                     <summary>What @Settings.Text.EngineName said</summary>

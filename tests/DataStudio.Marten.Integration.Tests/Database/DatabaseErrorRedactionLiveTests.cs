@@ -59,13 +59,13 @@ public class DatabaseErrorRedactionLiveTests(DatabaseErrorRedactionLiveTests.Fix
 
         page.State.Should().Be(TableRowPageState.Failed, page.Reason);
         page.Error!.SqlState.Should().Be("22P02");
-        page.Error.PostgresMessage.Should().Be("invalid input value for enum " + Mask + ".grade: \"nope\"");
+        page.Error.EngineMessage.Should().Be("invalid input value for enum " + Mask + ".grade: \"nope\"");
         JsonSerializer.Serialize(page).Should().NotContain(fixture.HrSchema, "nothing on the page names the withheld schema");
 
         TableRowCount count = await RowsAsync(host, x => x.CountExactAsync(
             BrowserHost.Scope, fixture.LegacySchema, "emp", "grade = nope", Token));
 
-        count.Error!.PostgresMessage.Should().Contain(Mask + ".grade").And.NotContain(fixture.HrSchema);
+        count.Error!.EngineMessage.Should().Contain(Mask + ".grade").And.NotContain(fixture.HrSchema);
     }
 
     [PostgresFact]
@@ -77,7 +77,7 @@ public class DatabaseErrorRedactionLiveTests(DatabaseErrorRedactionLiveTests.Fix
             BrowserHost.Scope, fixture.LegacySchema, "graded", new Dictionary<string, string> { ["grade"] = "nope" }, Token));
 
         row.Error!.SqlState.Should().Be("22P02");
-        row.Error.PostgresMessage.Should().Contain(Mask + ".grade").And.NotContain(fixture.HrSchema);
+        row.Error.EngineMessage.Should().Contain(Mask + ".grade").And.NotContain(fixture.HrSchema);
     }
 
     /// <summary>
@@ -97,7 +97,7 @@ public class DatabaseErrorRedactionLiveTests(DatabaseErrorRedactionLiveTests.Fix
             new TableRowRequest { Filter = RowFilterGrammar.Format("id", RowFilterOperator.Equal, typed) },
             Token));
 
-        page.Error!.PostgresMessage.Should().Be("invalid input syntax for type integer: \"" + typed + "\"");
+        page.Error!.EngineMessage.Should().Be("invalid input syntax for type integer: \"" + typed + "\"");
     }
 
     // ---------------------------------------------------------------------------------------------

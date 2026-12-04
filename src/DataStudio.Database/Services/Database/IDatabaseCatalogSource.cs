@@ -87,6 +87,20 @@ internal interface IDatabaseCatalogSource
     /// <param name="cancellationToken">Cancels the read.</param>
     Task<CatalogDefinition?> ReadViewDefinitionAsync(IStudioDatabase database, string schema, string name, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Every foreign key with either end in <paramref name="schemas" />, bounded by <paramref name="cap" />: the one read Relationships draws its
+    /// edges from, shared by every visitor.
+    /// </summary>
+    /// <param name="database">The resolved database.</param>
+    /// <param name="schemas">The schemas any visitor might see, ordered and distinct.</param>
+    /// <param name="cap">How many keys it takes before it stops and says so.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    Task<PhysicalForeignKeyRead> ReadForeignKeysAsync(
+        IStudioDatabase database,
+        IReadOnlyList<string> schemas,
+        int cap,
+        CancellationToken cancellationToken);
+
     /// <summary>One routine overload's definition, or <see langword="null" /> where the engine has no routines.</summary>
     /// <param name="database">The resolved database.</param>
     /// <param name="schema">Its schema.</param>

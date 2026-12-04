@@ -1302,7 +1302,7 @@ internal static class DatabaseCatalogQueries
                 CatalogDecoders.RoutineKind(reader.GetString(3)),
                 NullableString(reader, 4),
                 reader.GetString(5),
-                reader.GetString(6),
+                CatalogDecoders.Volatility(reader.GetString(6)),
                 reader.GetBoolean(7),
                 Strings(reader, 8),
                 NullableString(reader, 9)),
@@ -1338,7 +1338,7 @@ internal static class DatabaseCatalogQueries
                 CatalogDecoders.TriggerTiming(reader.GetInt32(3)),
                 CatalogDecoders.TriggerEvents(reader.GetInt32(3)),
                 CatalogDecoders.TriggerForEachRow(reader.GetInt32(3)),
-                reader.GetString(4),
+                CatalogDecoders.TriggerState(reader.GetString(4)),
                 reader.GetString(5),
                 reader.GetString(6),
                 reader.GetBoolean(7)),
@@ -1689,8 +1689,8 @@ internal static class DatabaseCatalogQueries
                     reader.GetString(2),
                     reader.GetBoolean(3),
                     NullableString(reader, 4),
-                    reader.IsDBNull(5) ? string.Empty : reader.GetString(5),
-                    reader.IsDBNull(6) ? string.Empty : reader.GetString(6),
+                    CatalogDecoders.Identity(reader.IsDBNull(5) ? string.Empty : reader.GetString(5)),
+                    CatalogDecoders.Generated(reader.IsDBNull(6) ? string.Empty : reader.GetString(6)),
                     reader.GetBoolean(7),
                     NullableString(reader, 8),
                     NullableString(reader, 9),
@@ -1792,7 +1792,7 @@ internal static class DatabaseCatalogQueries
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
 
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
-            ? new CatalogDefinition(NullableString(reader, 0), null)
+            ? new CatalogDefinition(NullableString(reader, 0))
             : null;
     }
 
@@ -1814,7 +1814,7 @@ internal static class DatabaseCatalogQueries
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
 
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
-            ? new CatalogDefinition(NullableString(reader, 1), reader.GetString(0))
+            ? new CatalogDefinition(NullableString(reader, 1), CatalogDecoders.RoutineKind(reader.GetString(0)) == DatabaseObjectKind.Aggregate)
             : null;
     }
 
@@ -1836,7 +1836,7 @@ internal static class DatabaseCatalogQueries
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
 
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
-            ? new CatalogDefinition(NullableString(reader, 0), null, NullableString(reader, 1))
+            ? new CatalogDefinition(NullableString(reader, 0), false, NullableString(reader, 1))
             : null;
     }
 

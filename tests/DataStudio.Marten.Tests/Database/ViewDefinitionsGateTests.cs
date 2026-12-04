@@ -297,8 +297,8 @@ public class ViewDefinitionsGateTests
             new CatalogList<CatalogRelation>([Relation("quartz", "qrtz_triggers"), Relation("legacy", "orders")], false),
             new CatalogList<CatalogRoutine>(
             [
-                new("quartz", "qrtz_cleanup", string.Empty, DatabaseObjectKind.Function, "integer", "sql", "v", false, [], null),
-                new("legacy", "recalculate", string.Empty, DatabaseObjectKind.Function, "integer", "sql", "v", false, [], null),
+                new("quartz", "qrtz_cleanup", string.Empty, DatabaseObjectKind.Function, "integer", "sql", CatalogVolatility.Volatile, false, [], null),
+                new("legacy", "recalculate", string.Empty, DatabaseObjectKind.Function, "integer", "sql", CatalogVolatility.Volatile, false, [], null),
             ],
                 false),
             new CatalogList<CatalogTrigger>([CatalogTestFacts.Trigger("quartz", "qrtz_triggers", "qrtz_touch", 23, "D", "quartz", "touch", false)], false),

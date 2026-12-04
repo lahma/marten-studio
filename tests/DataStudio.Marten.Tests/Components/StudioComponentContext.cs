@@ -93,6 +93,7 @@ internal class StudioComponentContext : BunitContext
         Services.AddSingleton<IStudioSettings>(static provider =>
             new MartenSettings(provider.GetRequiredService<IOptions<MartenOptions>>(), provider.GetRequiredService<IShellSettings>()));
         Services.AddSingleton<IDatabaseSettings>(static provider => provider.GetRequiredService<IStudioSettings>());
+        Services.AddSingleton<DataStudio.Database.Services.Database.IDatabaseEngine>(DataStudio.Postgres.Services.Database.PostgresEngine.ForRole());
         Services.AddSingleton(MartenDescriptor.Instance);
         Services.AddSingleton<IStudioLinks, MartenLinks>();
         Services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());

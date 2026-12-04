@@ -334,6 +334,64 @@ internal class DatabaseText
     public static string ScopeReadFailed(string message) => "The scope could not be resolved: " + message;
 
     // ---------------------------------------------------------------------------------------------------------------
+    // What the row reads, the gate's row refusals and Relationships say.
+
+    /// <summary>Why the rows of a store's document table are not read raw.</summary>
+    public required string StoreDocumentRowsDenial { get; init; }
+
+    /// <summary>Why the rows of a store's event tables are not read raw.</summary>
+    public required string StoreEventStoreRowsDenial { get; init; }
+
+    /// <summary>Why the rows of a store's own bookkeeping tables are not read raw.</summary>
+    public required string StoreInfrastructureRowsDenial { get; init; }
+
+    /// <summary>Why a foreign key that points at a table the studio does not draw is not drawn.</summary>
+    public required string RelationshipUnplacedTarget { get; init; }
+
+    /// <summary>Why a foreign key on a table the studio does not draw is not drawn.</summary>
+    public required string RelationshipUnplacedSource { get; init; }
+
+    /// <summary>Why a foreign table is listed and never read.</summary>
+    /// <param name="server">The foreign server, or <see langword="null" /> when the catalog did not say.</param>
+    public static string ForeignTableRowsDenial(string? server) =>
+        "A foreign table is listed, never read: reading it would reach the remote server" + (server is null ? string.Empty : " '" + server + "'") + ".";
+
+    /// <summary>Why a relation whose name cannot be quoted is listed and never read.</summary>
+    public string UnquotableRowsDenial { get; init; } =
+        "Its name cannot be put into SQL safely (it contains a double quote), so the studio lists it and never reads it.";
+
+    /// <summary>What a routine's or trigger's definition says when its text names a table the host hides.</summary>
+    public required string HiddenTableNamedDenial { get; init; }
+
+    /// <summary>The title of the badge on a foreign key no index covers: why it matters.</summary>
+    public required string ForeignKeyUncoveredTitle { get; init; }
+
+    /// <summary>What a reference check says of an outbound key whose far end is a store's document.</summary>
+    public required string OutboundStoreDocumentReason { get; init; }
+
+    /// <summary>What a reference check says of an inbound key whose pointing table is a store's document table.</summary>
+    public required string InboundStoreDocumentReason { get; init; }
+
+    /// <summary>What a reference check says when the row a foreign key that was never validated names does not exist.</summary>
+    public required string RowNamedByUnvalidatedKeyMissing { get; init; }
+
+    /// <summary>The clause that says why a column cannot be sorted by: "<c>'x' is T, </c>this<c>, so it cannot be sorted by.</c>"</summary>
+    public required string UnsortableColumnClause { get; init; }
+
+    /// <summary>What the paging note says of a partitioned table with no key, whose rows share no locator.</summary>
+    /// <param name="locatorName">The engine's name for its locator.</param>
+    public static string PartitionedPagingNote(string locatorName) =>
+        "A partitioned table with no key pages by offset: a " + locatorName + " repeats from one partition to the next.";
+
+    /// <summary>What the paging note says when the engine could not walk a keyless relation by its locator and gave no reason.</summary>
+    public string NoLocatorPagingNote { get; init; } = "A table with no key pages by offset.";
+
+    /// <summary>What Relationships says when the engine refused a read and no gate has been read to mask a schema its words name.</summary>
+    /// <param name="code">The engine's code for the refusal.</param>
+    public string RelationshipsReadRefusedWithheld(string code) =>
+        code + ": " + EngineName + " refused a read. Its own words are withheld: the schemas they may name could not be checked for you.";
+
+    // ---------------------------------------------------------------------------------------------------------------
     // The one shape the computed sentences share.
 
     protected string ReadOnlyTurnsOff(string readOnlyOption, string what) =>

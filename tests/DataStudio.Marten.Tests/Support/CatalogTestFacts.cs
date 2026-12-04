@@ -64,7 +64,7 @@ internal static class CatalogTestFacts
             CatalogDecoders.TriggerTiming(tgtype),
             CatalogDecoders.TriggerEvents(tgtype),
             CatalogDecoders.TriggerForEachRow(tgtype),
-            enabled,
+            CatalogDecoders.TriggerState(enabled),
             functionSchema,
             functionName,
             isConstraintTrigger);

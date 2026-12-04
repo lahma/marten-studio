@@ -4,12 +4,10 @@ using System.Text;
 using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using DataStudio.Marten.Integration.Tests.Logging;
-using DataStudio.Postgres.Services.Database;
 
 using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
-using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
@@ -475,7 +473,7 @@ public class TableRowSecurityLiveTests(TableRowSecurityLiveTests.Fixture fixture
                     "legacy", "review_types", new TableRowRequest { PageSize = 4, SortColumn = column, Direction = direction });
 
                 pages.Should().OnlyContain(static x => x.State == TableRowPageState.Loaded,
-                    column + " " + order + ": " + pages[^1].Error?.SqlState + " " + pages[^1].Error?.PostgresMessage + " " + pages[^1].Reason);
+                    column + " " + order + ": " + pages[^1].Error?.SqlState + " " + pages[^1].Error?.EngineMessage + " " + pages[^1].Reason);
 
                 List<string> walked = [.. pages.SelectMany(static x => x.Rows).Select(static x => x.Key!["id"])];
                 walked.Should().Equal(expected, column + " " + order);
@@ -491,7 +489,7 @@ public class TableRowSecurityLiveTests(TableRowSecurityLiveTests.Fixture fixture
             TableRowPage page = await host.RowsAsync(x => x.ListRowsAsync(
                 RowsHost.Scope, "legacy", "review_types", new TableRowRequest { Filter = filter, PageSize = 500 }, Token));
 
-            page.State.Should().Be(TableRowPageState.Loaded, filter + ": " + page.Error?.SqlState + " " + page.Error?.PostgresMessage + " " + page.Reason);
+            page.State.Should().Be(TableRowPageState.Loaded, filter + ": " + page.Error?.SqlState + " " + page.Error?.EngineMessage + " " + page.Reason);
             page.Rows.Should().NotBeEmpty(filter);
         }
     }

@@ -166,7 +166,7 @@ internal static class RowPresentation
             parts.Add(paging.Mode switch
             {
                 TableRowPagingMode.Key => "keyset on (" + string.Join(", ", paging.OrderColumns) + ")",
-                TableRowPagingMode.Locator => "keyset on ctid, the row's physical position",
+                TableRowPagingMode.Locator => "keyset on " + string.Join(", ", paging.OrderColumns) + ", the row's physical position",
                 _ => paging.OrderColumns.Count > 0
                     ? "numbered pages, ordered by (" + string.Join(", ", paging.OrderColumns) + ")"
                     : "numbered pages",

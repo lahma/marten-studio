@@ -1049,7 +1049,7 @@ public class DatabaseObjectsPageTests
             ["INSERT"],
             true,
             true,
-            "O",
+            DatabaseTriggerState.Enabled,
             null,
             null,
             false,

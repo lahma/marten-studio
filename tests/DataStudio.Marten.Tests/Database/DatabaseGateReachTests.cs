@@ -86,9 +86,9 @@ public class DatabaseGateReachTests
         CatalogRelationDetail detail = new(
             Relation("legacy", "bookings"),
             [
-                new CatalogColumn("id", 1, "integer", false, null, string.Empty, string.Empty, true, null),
-                new CatalogColumn("stored_col", 2, "integer", true, "id * 2", string.Empty, "s", true, null),
-                new CatalogColumn("virtual_col", 3, "integer", true, "id * 3", string.Empty, "v", true, null),
+                new CatalogColumn("id", 1, "integer", false, null, DatabaseIdentityKind.None, CatalogGeneratedKind.None, true, null),
+                new CatalogColumn("stored_col", 2, "integer", true, "id * 2", DatabaseIdentityKind.None, CatalogGeneratedKind.Stored, true, null),
+                new CatalogColumn("virtual_col", 3, "integer", true, "id * 3", DatabaseIdentityKind.None, CatalogGeneratedKind.Virtual, true, null),
             ],
             [
                 CatalogTestFacts.Constraint("bookings_pkey", "p", "PRIMARY KEY (id, valid_at WITHOUT OVERLAPS)", temporal: true),
@@ -335,7 +335,7 @@ public class DatabaseGateReachTests
         string kind = "v") =>
         new(
             Relation("legacy", name, kind),
-            [new CatalogColumn("id", 1, "integer", false, null, string.Empty, string.Empty, true, null)],
+            [new CatalogColumn("id", 1, "integer", false, null, DatabaseIdentityKind.None, CatalogGeneratedKind.None, true, null)],
             [],
             [],
             [],
@@ -346,7 +346,7 @@ public class DatabaseGateReachTests
         };
 
     private static CatalogRoutine Routine(string schema, string name) =>
-        new(schema, name, string.Empty, DatabaseObjectKind.Function, "void", "plpgsql", "v", false, [], null);
+        new(schema, name, string.Empty, DatabaseObjectKind.Function, "void", "plpgsql", CatalogVolatility.Volatile, false, [], null);
 
     private static CatalogSnapshot Snapshot(
         IReadOnlyList<CatalogRelation>? relations = null,

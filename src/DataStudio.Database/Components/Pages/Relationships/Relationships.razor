@@ -159,7 +159,7 @@
                 <p class="ms-empty-title">No foreign keys connect the document types and tables you can see</p>
                 <p class="ms-empty-description">
                     A table's keys are its own: <code>REFERENCES</code> in its DDL, which this screen draws as soon
-                    as Postgres has one. Between document types, @Settings.Text.StoreName declares one with
+                    as @Settings.Text.EngineName has one. Between document types, @Settings.Text.StoreName declares one with
                     <code>opts.Schema.For&lt;Order&gt;().ForeignKey&lt;Customer&gt;(x =&gt; x.CustomerId)</code>,
                     and into a table with <code>ForeignKey(x =&gt; x.CustomerId, "schema", "table", "column")</code>.
                 </p>

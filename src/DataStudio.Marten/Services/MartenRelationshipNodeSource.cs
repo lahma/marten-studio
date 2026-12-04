@@ -62,6 +62,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
     private readonly StudioScopeResolver resolver;
     private readonly ColumnCatalog columnCatalog;
     private readonly RelationshipReads reads;
+    private readonly PostgresRelationshipSession session;
     private readonly DatabaseAccess access;
     private readonly ILogger<RelationshipDataService> logger;
     private readonly TimeProvider timeProvider;
@@ -71,9 +72,10 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
         StudioScopeResolver resolver,
         ColumnCatalog columnCatalog,
         RelationshipReads reads,
+        PostgresRelationshipSession session,
         DatabaseAccess access,
         ILogger<RelationshipDataService> logger)
-        : this(settings, resolver, columnCatalog, reads, access, logger, TimeProvider.System)
+        : this(settings, resolver, columnCatalog, reads, session, access, logger, TimeProvider.System)
     {
     }
 
@@ -82,10 +84,12 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
         StudioScopeResolver resolver,
         ColumnCatalog columnCatalog,
         RelationshipReads reads,
+        PostgresRelationshipSession session,
         DatabaseAccess access,
         ILogger<RelationshipDataService> logger,
         TimeProvider timeProvider)
     {
+        this.session = session;
         this.settings = settings;
         this.resolver = resolver;
         this.columnCatalog = columnCatalog;
@@ -115,7 +119,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
             // One grouped reltuples read for every document node's count (D8); the table nodes' come with the gate's
             // relation list. A diagram of forty document types is not eighty round trips.
             IReadOnlyDictionary<string, DocumentBrowseQueries.TableEstimate> tableEstimates = await DocumentBrowseQueries
-                .EstimateAllAsync(connection, schemas, reads.CommandTimeoutSeconds, cancellationToken)
+                .EstimateAllAsync(connection, schemas, session.CommandTimeoutSeconds, cancellationToken)
                 .ConfigureAwait(false);
 
             // The diagram draws a row count per node and nothing else; the page count the browser's rail uses to
@@ -181,6 +185,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
                 keys.Keys,
                 timeProvider.GetUtcNow(),
                 MartenText.Instance,
+                reads.Rules,
                 view);
 
             List<RelationshipEdge> inbound = [];
@@ -287,7 +292,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
             logger.LogWarning(
                 exception, "Data Studio could not read what references '{Id}' of '{Alias}'", StudioLogValue.Cap(id), StudioLogValue.Cap(alias));
 
-            return ReferencedBy.Failed(RelationshipReads.Describe(exception, gate, reads.Text));
+            return ReferencedBy.Failed(reads.Describe(exception, gate));
         }
     }
 
@@ -367,9 +372,9 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
 
             // The store's own role, as every document read is: SqlConsoleRole narrows what the studio reads beyond
             // Marten's tables, never Marten's own.
-            var session = new ReadOnlySqlSession(new ReadOnlySqlOptions { StatementTimeout = settings.QueryTimeout });
+            var readSession = new ReadOnlySqlSession(new ReadOnlySqlOptions { StatementTimeout = settings.QueryTimeout });
 
-            long count = await session
+            long count = await readSession
                 .InTransactionAsync(
                     connection,
                     async (transaction, token) =>
@@ -381,7 +386,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
                             parsed.Value!,
                             resolved.TenantId,
                             RelationshipQueries.DefaultInboundCap,
-                            reads.SessionCommandTimeoutSeconds);
+                            session.SessionCommandTimeoutSeconds);
 
                         command.Connection = connection;
                         command.Transaction = transaction;
@@ -416,7 +421,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
                 logger.LogDebug(exception, "Data Studio could not count references from '{Alias}'", edge.FromAlias);
             }
 
-            return Entry(error: RelationshipReads.Describe(exception, gate, reads.Text));
+            return Entry(error: reads.Describe(exception, gate));
         }
     }
 
@@ -435,7 +440,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
     /// often) is a "not counted" on the row and a Debug line, never a refusal in the ring; the capability and the
     /// policies it still records, since they can only refuse there if their answer changed since the gate was read.
     /// The count names the catalog's schema and table, never a string from the page, and goes through the database
-    /// browser's own inbound count (<see cref="RelationshipDataService.TableInboundCount" />), so "referenced by" here
+    /// browser's own inbound count (<see cref="PostgresRowSource.TableInboundCount" />), so "referenced by" here
     /// and on a row's detail are one statement.
     /// </para>
     /// <para>
@@ -553,14 +558,14 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
             await using NpgsqlConnection connection = grant.Grant.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
             await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
-            long count = await reads.Session()
+            long count = await session.Session()
                 .InTransactionAsync(
                     connection,
                     async (transaction, token) =>
                     {
-                        await using NpgsqlCommand command = RelationshipDataService
+                        await using NpgsqlCommand command = PostgresRowSource
                             .TableInboundCount(relation.Schema, relation.Name, columns, values)
-                            .CreateCommand(connection, transaction, reads.SessionCommandTimeoutSeconds);
+                            .CreateCommand(connection, transaction, session.SessionCommandTimeoutSeconds);
 
                         object? result = await command.ExecuteScalarAsync(token).ConfigureAwait(false);
 

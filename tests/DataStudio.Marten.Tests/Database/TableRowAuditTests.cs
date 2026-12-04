@@ -1,4 +1,3 @@
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
 
@@ -12,7 +11,7 @@ public class TableRowAuditTests
 {
     private static TableRowPlan Plan(string? sort = null, bool descending = false, TableRowPagingPreference paging = TableRowPagingPreference.Keyset) =>
         TableRowService.Plan(
-            TableRowTestData.Relation(), TableRowTestData.QuartzColumns, TableRowTestData.QuartzKey, paging, sort, descending, tidRange: true);
+            TableRowTestData.Relation(), TableRowTestData.QuartzColumns, TableRowTestData.QuartzKey, paging, sort, descending, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text);
 
     private static RowFilterParse Filter(string? text) => RowFilterGrammar.Parse(text, TableRowTestData.QuartzColumns);
 

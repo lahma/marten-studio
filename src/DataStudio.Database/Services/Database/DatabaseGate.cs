@@ -622,28 +622,24 @@ internal sealed class DatabaseGate
             case DatabaseObjectOwner.StoreDocument:
                 return DatabaseRowAccess.Refused(
                     DatabaseRefusal.StoreOwned,
-                    "A Marten document table's rows are browsed in Documents, where tenancy, soft delete and " +
-                    "the store's serializer apply - never raw.");
+                    text.StoreDocumentRowsDenial);
 
             case DatabaseObjectOwner.StoreEventStore:
                 return DatabaseRowAccess.Refused(
                     DatabaseRefusal.StoreOwned,
-                    "The event store's tables are browsed in Streams, the Feed and Projections, where tenancy " +
-                    "and archiving apply - never raw.");
+                    text.StoreEventStoreRowsDenial);
 
             case DatabaseObjectOwner.StoreInfrastructure:
                 return DatabaseRowAccess.Refused(
                     DatabaseRefusal.StoreOwned,
-                    "Marten's own bookkeeping (every mt_ object, mt_tenant_databases' connection strings " +
-                    "included) is never browsed raw.");
+                    text.StoreInfrastructureRowsDenial);
         }
 
         if (relation.Kind == DatabaseObjectKind.ForeignTable)
         {
             return DatabaseRowAccess.Refused(
                 DatabaseRefusal.ForeignTable,
-                "A foreign table is listed, never read: reading it would reach the remote server" +
-                (relation.ForeignServer is { } server ? " '" + server + "'" : string.Empty) + ".");
+                DatabaseText.ForeignTableRowsDenial(relation.ForeignServer));
         }
 
         if (ForeignReach(relation, viewReads) is { } foreign)
@@ -660,8 +656,7 @@ internal sealed class DatabaseGate
         {
             return DatabaseRowAccess.Refused(
                 DatabaseRefusal.Unquotable,
-                "Its name cannot be put into SQL safely (it contains a double quote), so the studio lists it " +
-                "and never reads it.");
+                text.UnquotableRowsDenial);
         }
 
         DatabaseRowAccess data = DataAccess(relation.Schema);
