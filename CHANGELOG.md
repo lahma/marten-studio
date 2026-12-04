@@ -9,6 +9,9 @@ The sixth preview of 3.0.
   `PublishRawJson()` and `ReceiveRawJson<T>()`), because Wolverine 7's mapper can choose a record's partition: a key search on such a topic reads
   every partition, and its description says why. Such a mapper on the topic-routing endpoint (`ToKafkaTopics().UseInterop(...)`) takes every
   topic's claim away, with or without a subscription.
+- The Wolverine adapter lists a Kafka transport whose bootstrap servers Wolverine sets when the application starts (`UseKafkaUsingNamedConnection`)
+  once the application has started, whatever `IncludeTenants` says; before, a cluster list first built before start with `IncludeTenants = false` noted
+  it as having no servers and never listed it.
 
 # 3.0.0-preview.5
 
