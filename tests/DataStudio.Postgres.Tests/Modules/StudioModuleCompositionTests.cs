@@ -30,13 +30,19 @@ public class StudioModuleCompositionTests
 
     private static StudioShellDescriptor Compose(params IStudioModule[] others) => StudioModuleComposition.Compose([Database(), .. others]);
 
+    /// <summary>
+    /// A page assembly belongs to one module, so the fake that is registered beside another one ("b", beside "a") lists another assembly than this
+    /// test assembly, which is the one the others list (<c>ModuleOf</c> finds them by it).
+    /// </summary>
+    private static Assembly AssemblyOf(string key) => key == "b" ? typeof(object).Assembly : typeof(FakeModule).Assembly;
+
     private sealed class FakeModule(string key, string root, params string[] sections) : IStudioModule
     {
         public string Key => key;
 
         public string ProductName => "Fake " + key;
 
-        public IReadOnlyList<StudioPageAssembly> PageAssemblies => [new(typeof(FakeModule).Assembly, root)];
+        public IReadOnlyList<StudioPageAssembly> PageAssemblies => [new(AssemblyOf(key), root)];
 
         public IReadOnlyList<StudioNavSection> Navigation { get; } =
             [.. sections.Select(static title => new StudioNavSection(title, [new StudioNavItem(title + " item", title.ToLowerInvariant(), "grid")]))];

@@ -72,13 +72,36 @@ internal sealed class StudioRouteTable
     /// A template is not under its root, or two templates claim the same relative route.
     /// </exception>
     internal StudioRouteTable(IEnumerable<(Type Page, string CompileTimeRoot)> pages)
+        : this(WithSegments(pages))
+    {
+    }
+
+    /// <summary>
+    /// Builds the table from explicit components, each with the compile-time root its templates must start with and the segment it is served at: a
+    /// page's address is its template with the root replaced by <c>/</c> and the segment (<see cref="StudioPageAssembly.AddressOf(string)" />).
+    /// </summary>
+    /// <param name="pages">The routable components, each with its assembly's root and served segment.</param>
+    /// <exception cref="InvalidOperationException">
+    /// A template is not under its root, or two templates claim the same relative route.
+    /// </exception>
+    internal StudioRouteTable(IEnumerable<(Type Page, string CompileTimeRoot, string Segment)> pages)
     {
         ArgumentNullException.ThrowIfNull(pages);
 
         routes = Build(pages);
     }
 
-    private static IEnumerable<(Type Page, string CompileTimeRoot)> Pages(IEnumerable<StudioPageAssembly> pageAssemblies)
+    private static IEnumerable<(Type Page, string CompileTimeRoot, string Segment)> WithSegments(IEnumerable<(Type Page, string CompileTimeRoot)> pages)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+
+        foreach ((Type page, string root) in pages)
+        {
+            yield return (page, root, root.Trim('/'));
+        }
+    }
+
+    private static IEnumerable<(Type Page, string CompileTimeRoot, string Segment)> Pages(IEnumerable<StudioPageAssembly> pageAssemblies)
     {
         ArgumentNullException.ThrowIfNull(pageAssemblies);
 
@@ -88,7 +111,7 @@ internal sealed class StudioRouteTable
             {
                 if (typeof(IComponent).IsAssignableFrom(type))
                 {
-                    yield return (type, pageAssembly.CompileTimeRoot);
+                    yield return (type, pageAssembly.CompileTimeRoot, pageAssembly.Segment);
                 }
             }
         }
@@ -182,7 +205,7 @@ internal sealed class StudioRouteTable
         return true;
     }
 
-    private static List<RouteEntry> Build(IEnumerable<(Type Page, string CompileTimeRoot)> pages)
+    private static List<RouteEntry> Build(IEnumerable<(Type Page, string CompileTimeRoot, string Segment)> pages)
     {
         List<RouteEntry> built = [];
 
@@ -190,7 +213,7 @@ internal sealed class StudioRouteTable
         // are one route to the endpoint router and to this table alike.
         Dictionary<string, Type> claimed = new(StringComparer.OrdinalIgnoreCase);
 
-        foreach ((Type type, string root) in pages)
+        foreach ((Type type, string root, string servedAt) in pages)
         {
             // The shell's own root is "/", which is no prefix of a segment: every template is below it.
             string prefix = root.TrimEnd('/');
@@ -209,8 +232,10 @@ internal sealed class StudioRouteTable
                         $"'{root}'. All dashboard page templates in {type.Assembly.GetName().Name} must start with '{root}'.");
                 }
 
-                // The address below the mount is the template without its leading slash, whatever the root.
-                string[] segments = template.Length == 1 ? [] : template.TrimStart('/').Split('/');
+                // The address below the mount is the template, its compile-time root replaced by the segment it is served at, without its leading
+                // slash, whatever the root.
+                string address = StudioPageAssembly.AddressOf(template, root, servedAt);
+                string[] segments = address.Length == 1 ? [] : address.TrimStart('/').Split('/');
 
                 string shape = string.Join('/', segments.Select(static x => x.Length > 1 && x[0] == '{' ? "{}" : x));
                 if (claimed.TryGetValue(shape, out Type? first) && first != type)

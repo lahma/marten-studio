@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace DataStudio.Services.Settings;
 
 /// <summary>
@@ -16,8 +18,9 @@ internal interface IStudioModule
 
     /// <summary>
     /// The module's page assemblies, each with the root its pages' <c>@page</c> directives start with, which is also the segment they are served
-    /// under. The Marten module has two (its own, and the Postgres pages over its databases). No two assemblies of a composition share a root,
-    /// and none may use a segment the shell keeps (<see cref="StudioModuleComposition.ReservedSegments" />).
+    /// under unless the assembly says it is served at another one. The Marten module has two (its own, and the Postgres pages over its databases). No
+    /// two assemblies of a composition share a root, an assembly is one module's, a segment is one module's (its assemblies may share it), and none may
+    /// use a segment the shell keeps (<see cref="StudioModuleComposition.ReservedSegments" />).
     /// </summary>
     IReadOnlyList<StudioPageAssembly> PageAssemblies { get; }
 
@@ -114,7 +117,8 @@ internal static class StudioModuleComposition
     /// <summary>Composes the shell's descriptor from <paramref name="modules" />.</summary>
     /// <param name="modules">The registered modules, in registration order.</param>
     /// <exception cref="InvalidOperationException">
-    /// Two modules share a key, two page assemblies share a root (ignoring case), a root is more than one segment, empty or one the shell uses,
+    /// Two modules share a key, two page assemblies share a root (ignoring case), two modules list one assembly or serve one segment, a root or a served
+    /// segment is more than one segment, empty or one the shell uses,
     /// or a section title or item label of a module collides with another one on the composed rail, with the shell's own title (<c>Studio</c>) or
     /// with its label (<c>Activity</c>).
     /// </exception>
@@ -139,6 +143,12 @@ internal static class StudioModuleComposition
             [Normalized(StudioShellDescriptor.ShellPages.CompileTimeRoot)] = "the shell",
         };
 
+        // A segment below the mount belongs to one module: its page assemblies may share it (a kit's pages and the module's own), two modules may not.
+        Dictionary<string, string> segments = new(StringComparer.OrdinalIgnoreCase);
+
+        // An assembly belongs to one module, which is how a page is known to be the module's (StudioShellDescriptor.ModuleOf).
+        Dictionary<Assembly, string> assemblies = [];
+
         foreach (IStudioModule module in modules)
         {
             if (!keys.Add(module.Key))
@@ -152,7 +162,7 @@ internal static class StudioModuleComposition
 
                 // One segment, so that a root is its own and never inside another's: '/postgres/sub' would put pages inside the Postgres module's
                 // segment, where the router and the layout would attribute them to a module by assembly all the same.
-                if (pages.Segment.Contains('/', StringComparison.Ordinal))
+                if (pages.CompileTimeRoot.Trim('/').Contains('/', StringComparison.Ordinal))
                 {
                     throw new InvalidOperationException(
                         $"The pages of module '{module.Key}' are rooted at '{pages.CompileTimeRoot}', which is more than one segment. A page assembly's root is "
@@ -160,11 +170,21 @@ internal static class StudioModuleComposition
                 }
 
                 string firstSegment = pages.Segment;
+                string where = pages.ServedAt is null
+                    ? $"are rooted at '{pages.CompileTimeRoot}'"
+                    : $"are rooted at '{pages.CompileTimeRoot}' and served at '{firstSegment}'";
+
+                if (firstSegment.Contains('/', StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException(
+                        $"The pages of module '{module.Key}' {where}, which is more than one segment. A page assembly is served at "
+                        + "exactly one segment below the mount, so that no assembly's pages are inside another's.");
+                }
 
                 if (firstSegment.Length == 0 || ReservedSegments.Contains(firstSegment, StringComparer.OrdinalIgnoreCase))
                 {
                     throw new InvalidOperationException(
-                        $"The pages of module '{module.Key}' are rooted at '{pages.CompileTimeRoot}', which the shell keeps for itself. A module's pages are "
+                        $"The pages of module '{module.Key}' {where}, which the shell keeps for itself. A module's pages are "
                         + "served below a segment of their own under the mount, and it is none of: " + string.Join(", ", ReservedSegments) + ".");
                 }
 
@@ -173,6 +193,20 @@ internal static class StudioModuleComposition
                     throw new InvalidOperationException(
                         $"The pages of module '{module.Key}' are rooted at '{pages.CompileTimeRoot}', which the pages of '{roots[pageRoot]}' already use. "
                         + "Every page assembly of a studio has a root of its own.");
+                }
+
+                if (!assemblies.TryAdd(pages.Assembly, module.Key) && assemblies[pages.Assembly] != module.Key)
+                {
+                    throw new InvalidOperationException(
+                        $"The page assembly '{pages.Assembly.GetName().Name}' is listed by modules '{assemblies[pages.Assembly]}' and '{module.Key}'. "
+                        + "A page assembly belongs to one module, because a page is known to be a module's by its assembly.");
+                }
+
+                if (!segments.TryAdd(firstSegment, module.Key) && segments[firstSegment] != module.Key)
+                {
+                    throw new InvalidOperationException(
+                        $"Modules '{segments[firstSegment]}' and '{module.Key}' both serve pages at the segment '{firstSegment}'. "
+                        + "A segment below the mount belongs to one module; only the page assemblies of one module share it.");
                 }
             }
         }

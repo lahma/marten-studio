@@ -289,7 +289,7 @@ internal static class StudioEndpointMapper
     /// document-relative, so the studio-rooted <c>&lt;base href&gt;</c> points at the moved copy. Anything
     /// else is left alone.
     /// </remarks>
-    private static void ReRootUnderStudioPath(EndpointBuilder endpointBuilder, string studioPath, StudioShellDescriptor descriptor)
+    internal static void ReRootUnderStudioPath(EndpointBuilder endpointBuilder, string studioPath, StudioShellDescriptor descriptor)
     {
         IReadOnlyList<StudioPageAssembly> pageAssemblies = descriptor.PageAssemblies;
 
@@ -321,9 +321,11 @@ internal static class StudioEndpointMapper
             return;
         }
 
-        // Every page's address below the mount is its template, root segment included (v2 step 5): /marten/documents is {mount}/marten/documents,
-        // the shell's /activity is {mount}/activity and its "/" is the mount itself. A module is never a root of the mount.
-        string address = rawText.Length == 1 ? string.Empty : rawText;
+        // Every page's address below the mount is its template with the assembly's compile-time root replaced by the segment it is served at (v2 step 5):
+        // /marten/documents is {mount}/marten/documents, a kit's /database/objects is {mount}/postgres/objects in the Postgres module, the shell's
+        // /activity is {mount}/activity and its "/" is the mount itself. A module is never a root of the mount.
+        string served = assembly.AddressOf(rawText);
+        string address = served.Length == 1 ? string.Empty : served;
         string pattern = studioPath + address;
         routeEndpointBuilder.RoutePattern = RoutePatternFactory.Parse(pattern.Length == 0 ? "/" : pattern);
 
