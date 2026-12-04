@@ -192,6 +192,29 @@
   </ItemGroup>
 
   <!--
+    The Microsoft.Data.Sqlite.Core version of the SQLite module (src/DataStudio.Sqlite; AGENTS.md D3, D52; Package budget changes, 2026-12-04), defined once like Npgsql's above.
+    DataStudioSqliteFloor is the lowest version that builds the module and passes its tests on net10.0 with no known security advisory (measured, the versions tried are in the entry);
+    DataStudioSqliteLatest is the newest the suite was run at (by hand: no CI pass is wired yet); DataStudioSqliteVersion is what is restored, empty meaning the floor; the module's package will be packed at the floor only. The row is the module's and its tests' alone: only a project
+    that sets DataStudioSqlitePinsSqlite sees it, so no other module's graph is pinned by it.
+
+    DataStudioSqliteBundleVersion is the SQLitePCLRaw.bundle_e_sqlite3 of the test project alone (a native SQLite to run against; no shipped package references a bundle, because a bundle would
+    replace the host's own SQLite). 2.1.12, the lowest of the 2.1 line (the major Microsoft.Data.Sqlite.Core 8 to 10 declare) whose native SQLite has no advisory: SQLitePCLRaw.lib.e_sqlite3 2.1.11 and
+    below carry GHSA-2m69-gcr7-jv3q (high), which NuGet audit raises as NU1903. It raises SQLitePCLRaw.core to 2.1.12 in the test project alone.
+  -->
+  <PropertyGroup Label="SQLite module Microsoft.Data.Sqlite.Core version">
+    <DataStudioSqliteFloor>8.0.0</DataStudioSqliteFloor>
+    <DataStudioSqliteLatest>10.0.15</DataStudioSqliteLatest>
+    <DataStudioSqliteBundleFloor>2.1.12</DataStudioSqliteBundleFloor>
+    <DataStudioSqliteVersion Condition="'$(DataStudioSqliteVersion)' == ''">$(DataStudioSqliteFloor)</DataStudioSqliteVersion>
+    <DataStudioSqliteBundleVersion Condition="'$(DataStudioSqliteBundleVersion)' == ''">$(DataStudioSqliteBundleFloor)</DataStudioSqliteBundleVersion>
+  </PropertyGroup>
+
+  <ItemGroup Label="SQLite module and its tests (they set DataStudioSqlitePinsSqlite)">
+    <PackageVersion Include="Microsoft.Data.Sqlite.Core" Version="$(DataStudioSqliteVersion)" Condition="'$(DataStudioSqlitePinsSqlite)' == 'true'" />
+    <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="$(DataStudioSqliteBundleVersion)" Condition="'$(DataStudioSqliteTestBundle)' == 'true'" />
+  </ItemGroup>
+
+  <!--
     The Confluent.Kafka version of the Kafka projects, defined once and tested at both ends, like Marten's above.
     DataStudioConfluentFloor is what DataStudio.Kafka.Confluent, the Confluent driver of the engine, depends on: 2.14.0, the version WolverineFx.Kafka 6.61 pinned (a Wolverine 7
     host has no Confluent.Kafka: Dekaf is its client, and DataStudio.Kafka.Core references no client; AGENTS.md, Package budget changes, 2026-11-09 and 2026-11-28). DataStudioConfluentLatest is the newest

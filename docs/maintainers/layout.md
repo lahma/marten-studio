@@ -68,6 +68,13 @@ src/DataStudio.Postgres.Diagnostics/Services/  The log events every database mod
                                          (the scope types, the log throttle and the capping of a visitor's value in a log line are in src/DataStudio.Database.Core/Services/)
 src/DataStudio.Postgres/Services/             state, authorization, the capability guard, the action log and toasts
 
+src/DataStudio.Sqlite/                        The SQLite module's Razor Class Library (not packable yet): the read guard and the sources, on the shell and
+                                         DataStudio.Database.Core and Microsoft.Data.Sqlite.Core alone (SqliteFenceTests)
+src/DataStudio.Sqlite/Internal/               Nothing but the SQLite SQL, in Internal/Sql/ (hard rule 4)
+src/DataStudio.Sqlite/Internal/Sql/           D52's guard: the read connection, the authorizer's allowlist and the statement runner
+src/DataStudio.Sqlite/Services/               The module's services
+src/DataStudio.Sqlite/Services/Sources/       The sources: the application's SQLite data sources and host-listed databases, the registry and the provider
+
 src/DataStudio.Marten/                        The Marten Razor Class Library: public API, the store-facing services,
                                          pages and checks, and Internal/; references the Postgres module
 src/DataStudio.Marten/Components/             The component bridges
@@ -107,6 +114,11 @@ src/DataStudio.Postgres.Diagnostics/Services/Postgres/  The engine's plain-Postg
 src/DataStudio.Postgres/Services/Postgres/    The Postgres module's own: its settings and descriptor, the links out of the browser
                                          and the Overview's server read
 tests/DataStudio.Postgres.Tests/              The Postgres module's fast suite: no Docker, and no Marten anywhere in its graph
+tests/DataStudio.Sqlite.Tests/                The SQLite module's fast suite: no Docker; a SQLite file per test in a temporary folder
+tests/DataStudio.Sqlite.Tests/Conventions/    SqliteFenceTests: the module's project file, restore graph and built references hold no bundle, driver, store or other module
+tests/DataStudio.Sqlite.Tests/Guard/          D52's four layers on real files: the authorizer's allowlist, the read connection and the statement runner
+tests/DataStudio.Sqlite.Tests/Sources/        The source provider over DI descriptors and a host's own database sources
+tests/DataStudio.Sqlite.Tests/Support/        The SQLite provider's initialization, the temporary folder and the host's test data sources
 tests/DataStudio.Tests/                       The shell's fast suite: no Docker, no database. It references the DataStudio project and the one module that needs none, DataStudio.Kafka
 tests/DataStudio.Tests/Conventions/           ShellFenceTests: the shell's project file, restore graph and built references hold no driver, Marten or Kafka; this output folder holds none of those but the Kafka module
 tests/DataStudio.Tests/Endpoints/             MapDataStudio and the startup guard, and a host with only the Kafka module (its output folder holds no Npgsql and no DataStudio.Postgres*)

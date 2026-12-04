@@ -36,6 +36,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="DataStudio.Postgres.Diagnostics" />
     <InternalsVisibleTo Include="DataStudio.Postgres" />
+    <InternalsVisibleTo Include="DataStudio.Sqlite" />
+    <InternalsVisibleTo Include="DataStudio.Sqlite.Tests" />
     <InternalsVisibleTo Include="DataStudio.Marten" />
     <InternalsVisibleTo Include="DataStudio.Marten.Tests" />
     <InternalsVisibleTo Include="DataStudio.Marten.Integration.Tests" />
