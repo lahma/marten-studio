@@ -2,7 +2,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Services;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.Sqlite.Services.Sources;
 
@@ -53,7 +55,8 @@ internal interface ISqliteStorageReader
 
     /// <summary>
     /// The size of every table of <paramref name="scope" />'s database, measured with the <c>dbstat</c> table, which reads every page of the file: it runs only when a visitor asks, inside
-    /// <c>QueryTimeout</c>, and a library built without <c>dbstat</c> answers with that sentence instead. Never throws but for cancellation.
+    /// <c>QueryTimeout</c>, and a library built without <c>dbstat</c> answers with that sentence instead. A read authorized like a write (AGENTS.md hard rule 5): it needs
+    /// <c>BrowseDatabase</c> and the write policy with it, and is audited whether it completes, fails or is refused. Never throws but for cancellation.
     /// </summary>
     /// <param name="scope">The visitor's scope.</param>
     /// <param name="cancellationToken">Cancels the measurement.</param>
@@ -69,21 +72,37 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
     private readonly StudioSourceResolver resolver;
     private readonly IOptions<SqliteOptions> options;
     private readonly ILogger<SqliteStorageReader> logger;
+    private readonly StudioCapabilityGuard capabilities;
+    private readonly StudioAuthorization authorization;
+    private readonly StudioActionLog audit;
+    private readonly IDatabaseSettings settings;
     private readonly TimeProvider timeProvider;
 
     public SqliteStorageReader(
         StudioSourceResolver resolver,
         IOptions<SqliteOptions> options,
         ILogger<SqliteStorageReader> logger,
+        StudioCapabilityGuard capabilities,
+        StudioAuthorization authorization,
+        StudioActionLog audit,
+        IDatabaseSettings settings,
         TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(resolver);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(capabilities);
+        ArgumentNullException.ThrowIfNull(authorization);
+        ArgumentNullException.ThrowIfNull(audit);
+        ArgumentNullException.ThrowIfNull(settings);
 
         this.resolver = resolver;
         this.options = options;
         this.logger = logger;
+        this.capabilities = capabilities;
+        this.authorization = authorization;
+        this.audit = audit;
+        this.settings = settings;
         this.timeProvider = timeProvider ?? TimeProvider.System;
     }
 
@@ -122,16 +141,68 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The order is <c>QueryService</c>'s for <c>RunSql</c> (hard rule 5): the capability first, before anybody is asked who is asking; then the source policy and the write policy, asked one at
+    /// a time so the audit entry names the one that said no; then the scope resolved with the capability named; and only then the database. Every outcome is audited under
+    /// <c>BrowseDatabase</c>: the entry names the database that was read, so the Activity screen shows it only to a visitor who may read the same.
+    /// </remarks>
     public async Task<SqliteTableSizesRead> MeasureTablesAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        (SqliteDatabase? database, string? refusal) = await SqlitePageSource.ResolveAsync(resolver, scope, SqliteWords.StorageNotAuthorized, cancellationToken).ConfigureAwait(false);
+        StudioScope tenantless = scope with { TenantId = null };
+        string target = StudioLogValue.Cap(scope.DatabaseId) ?? string.Empty;
+
+        // 1. The capability, before anybody is asked who is asking.
+        try
+        {
+            capabilities.Require(StudioCapability.BrowseDatabase);
+        }
+        catch (StudioCapabilityDeniedException denied)
+        {
+            audit.RecordCapabilityDenied(denied, SqliteWords.MeasureAction, target);
+
+            return Refused(
+                denied.Reason == CapabilityDenialReason.ReadOnly
+                    ? SqliteWords.MeasureReadOnly(settings.ReadOnlyOption(), capabilities.EveryCapabilityOff)
+                    : SqliteWords.MeasureCapabilityOff(denied.CapabilityOption));
+        }
+
+        // 2. The two policies, of the database as a whole (a database has no tenant), asked one at a time.
+        if (!await authorization.IsAuthorizedAsync(tenantless, capability: null, cancellationToken).ConfigureAwait(false))
+        {
+            audit.RecordScopeDenied(tenantless, settings.ScopePolicy ?? "(none)", SqliteWords.MeasureAction, target, StudioCapability.BrowseDatabase);
+            return Refused(SqliteWords.StorageNotAuthorized);
+        }
+
+        if (!await authorization.IsAuthorizedAsync(tenantless, StudioCapability.BrowseDatabase, cancellationToken).ConfigureAwait(false))
+        {
+            audit.RecordScopeDenied(tenantless, WritePolicyName(), SqliteWords.MeasureAction, target, StudioCapability.BrowseDatabase);
+            return Refused(SqliteWords.MeasureNotAuthorized);
+        }
+
+        // 3. The scope, resolved with the capability named (the resolver asks both policies again, as the one place a scope is looked up).
+        (SqliteDatabase? database, string? refusal) = await SqlitePageSource.ResolveAsync(
+            resolver, tenantless, SqliteWords.MeasureNotAuthorized, cancellationToken, nameof(StudioCapability.BrowseDatabase)).ConfigureAwait(false);
 
         if (database is null)
         {
-            return new SqliteTableSizesRead(refusal ?? SqliteWords.ReadsOnlyItsOwnDatabases, null, null, timeProvider.GetUtcNow());
+            string sentence = refusal ?? SqliteWords.ReadsOnlyItsOwnDatabases;
+
+            if (string.Equals(sentence, SqliteWords.MeasureNotAuthorized, StringComparison.Ordinal))
+            {
+                audit.RecordScopeDenied(tenantless, WritePolicyName(), SqliteWords.MeasureAction, target, StudioCapability.BrowseDatabase);
+            }
+            else
+            {
+                audit.Record(SqliteWords.MeasureAction, target, succeeded: false, sentence, StudioCapability.BrowseDatabase, tenantless);
+            }
+
+            return Refused(sentence);
         }
+
+        // 4. The measurement, audited on failure as on success.
+        target = StudioLogValue.Cap(database.Identity) ?? target;
 
         try
         {
@@ -150,23 +221,38 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
                 },
                 cancellationToken).ConfigureAwait(false);
 
-            return tables is null
-                ? new SqliteTableSizesRead(null, null, SqliteWords.NoDbstat, timeProvider.GetUtcNow())
-                : new SqliteTableSizesRead(null, tables, null, timeProvider.GetUtcNow());
+            if (tables is null)
+            {
+                audit.Record(SqliteWords.MeasureAction, target, succeeded: false, SqliteWords.NoDbstat, StudioCapability.BrowseDatabase, tenantless);
+                return new SqliteTableSizesRead(null, null, SqliteWords.NoDbstat, timeProvider.GetUtcNow());
+            }
+
+            audit.Record(SqliteWords.MeasureAction, target, succeeded: true, SqliteWords.MeasuredTables(tables.Count), StudioCapability.BrowseDatabase, tenantless);
+            return new SqliteTableSizesRead(null, tables, null, timeProvider.GetUtcNow());
         }
         catch (StudioSourceTimeoutException exception)
         {
             Debug(exception, "table sizes", database);
 
-            return new SqliteTableSizesRead(null, null, SqliteWords.MeasurementStopped(SqliteReadConnection.Seconds(options.Value.QueryTimeout), SqliteText.OptionsName), timeProvider.GetUtcNow());
+            string sentence = SqliteWords.MeasurementStopped(SqliteReadConnection.Seconds(options.Value.QueryTimeout), SqliteText.OptionsName);
+            audit.Record(SqliteWords.MeasureAction, target, succeeded: false, sentence, StudioCapability.BrowseDatabase, tenantless);
+
+            return new SqliteTableSizesRead(null, null, sentence, timeProvider.GetUtcNow());
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             Debug(exception, "table sizes", database);
 
-            return new SqliteTableSizesRead(null, null, SqliteWords.OverviewUnreadable(SqliteHostFailure.Words(exception)), timeProvider.GetUtcNow());
+            string sentence = SqliteWords.OverviewUnreadable(SqliteHostFailure.Words(exception));
+            audit.Record(SqliteWords.MeasureAction, target, succeeded: false, sentence, StudioCapability.BrowseDatabase, tenantless);
+
+            return new SqliteTableSizesRead(null, null, sentence, timeProvider.GetUtcNow());
         }
     }
+
+    private SqliteTableSizesRead Refused(string sentence) => new(sentence, null, null, timeProvider.GetUtcNow());
+
+    private string WritePolicyName() => settings.WritePolicy ?? settings.ScopePolicy ?? "(none)";
 
     private void Debug(Exception exception, string what, SqliteDatabase database)
     {

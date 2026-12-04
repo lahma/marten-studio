@@ -6,7 +6,8 @@ namespace DataStudio.Sqlite.Services.Sqlite;
 
 /// <summary>
 /// How the module's own pages (Connection and Storage) turn a scope into the database behind it: the scope policy decides, and what it refuses or cannot build is a sentence the page
-/// says, not an exception it renders. No capability is asked, so nothing is audited (AGENTS.md hard rule 5: neither page is a read authorized like a write).
+/// says, not an exception it renders. No capability is asked, so nothing is audited (AGENTS.md hard rule 5: neither page is a read authorized like a write), but for the one read
+/// that is: measuring the tables, which passes its capability and audits itself in <c>SqliteStorageReader</c>.
 /// </summary>
 internal static class SqlitePageSource
 {
@@ -18,18 +19,20 @@ internal static class SqlitePageSource
     /// <param name="scope">The visitor's scope.</param>
     /// <param name="notAuthorized">What the page says to a visitor the scope policy refused.</param>
     /// <param name="cancellationToken">Cancels the resolution.</param>
+    /// <param name="capability">The capability the read is authorized with (the write policy is asked with it), or <see langword="null" /> for the source policy alone.</param>
     public static async Task<(SqliteDatabase? Database, string? Refusal)> ResolveAsync(
         StudioSourceResolver resolver,
         StudioScope scope,
         string notAuthorized,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? capability = null)
     {
         ArgumentNullException.ThrowIfNull(resolver);
         ArgumentNullException.ThrowIfNull(scope);
 
         try
         {
-            ResolvedSource resolved = await resolver.ResolveAsync(scope with { TenantId = null }, null, cancellationToken).ConfigureAwait(false);
+            ResolvedSource resolved = await resolver.ResolveAsync(scope with { TenantId = null }, capability, cancellationToken).ConfigureAwait(false);
 
             return resolved.Target is SqliteDatabase database
                 ? (database, null)

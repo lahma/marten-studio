@@ -217,7 +217,7 @@ internal static class SqliteWords
     public static string EngineBesideModule(string module, string engine, bool engineLast) =>
         (engineLast ? engine : module) + " was called in an application that already called " + (engineLast ? module : engine) + ". "
         + module + " registers the database source seam with a source provider of its own, so " + engine + " would register it a second time, with sources of its own. "
-        + "A host adds one database module, and the engine alone is not a second one: remove " + engine + ", or remove " + module + ".";
+        + "A host adds one database module, and the engine alone counts as one: remove " + engine + ", or remove " + module + ".";
 
     private static string Seconds(TimeSpan timeout) => timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture);
 
@@ -232,7 +232,7 @@ internal static class SqliteWords
 
     /// <summary>What the Connection page says to a visitor the scope policy refused.</summary>
     public static string ConnectionNotAuthorized =>
-        "Your account may not see how this database is connected to. The source policy refused it, and the connection of a database belongs to no tenant.";
+        "Your account may not see how this database is connected to. The source policy (" + SqliteText.OptionsName + ".SourceAuthorizationPolicy) refused it, and the connection of a database belongs to no tenant.";
 
     /// <summary>The lead of the Connection page.</summary>
     public static string ConnectionLead =>
@@ -256,14 +256,15 @@ internal static class SqliteWords
     /// <summary>The notice of a shared-cache memory database.</summary>
     /// <param name="seconds">The module's <c>QueryTimeout</c>, in seconds.</param>
     public static string SharedMemoryNotice(string seconds) =>
-        "Data Studio reads this memory database through the application's shared cache, where a read takes table locks for the duration of the call, so an application write to a table being read fails with "
-        + "SQLITE_LOCKED instead of waiting. Each read of the studio is bounded by QueryTimeout (" + seconds + " s).";
+        "Data Studio reads this memory database through the application's shared cache, where a read takes table locks for the duration of the call, so an application write to a table being read gets "
+        + "SQLITE_LOCKED and, through Microsoft.Data.Sqlite, retries until its command timeout: it waits while the read runs, and fails if the read outlasts that timeout. "
+        + "Each read of the studio is bounded by QueryTimeout (" + seconds + " s).";
 
     /// <summary>First line of "How Data Studio opens it".</summary>
     public static string OpensOwnConnection => "Its own connection, built from the application's connection string and never taken from the application's pool or data source.";
 
     /// <summary>Second line of "How Data Studio opens it" for a file.</summary>
-    public static string OpensReadOnly => "Mode=ReadOnly for a file; a shared memory database cannot be opened read-only, so the next two lines guard it.";
+    public static string OpensReadOnly => "Mode=ReadOnly for a file; a shared memory database cannot be opened read-only, so query_only and the authorizer below guard it.";
 
     /// <summary>Third line of "How Data Studio opens it".</summary>
     public static string OpensNotPooled => "Pooling=False, and a private cache for a file, whatever Cache the application wrote.";
@@ -306,11 +307,11 @@ internal static class SqliteWords
 
     /// <summary>What the Storage page says to a visitor the scope policy refused.</summary>
     public static string StorageNotAuthorized =>
-        "Your account may not see this database's storage. The source policy refused it, and the size of a database belongs to no tenant.";
+        "Your account may not see this database's storage. The source policy (" + SqliteText.OptionsName + ".SourceAuthorizationPolicy) refused it, and the size of a database belongs to no tenant.";
 
     /// <summary>The lead of the Storage page.</summary>
     public static string StorageLead =>
-        "How big this database is and how full: the sizes of its files from the file system and its pages from the file's own header. Nothing here reads a table, and the page offers no action: Data Studio does not write.";
+        "How big this database is and how full: the sizes of its files from the file system and its pages from the file's own header. Nothing here reads a table until you measure them, and the page offers no action: Data Studio does not write.";
 
     /// <summary>The sentence about free pages.</summary>
     public static string FreePagesSentence =>
@@ -325,7 +326,35 @@ internal static class SqliteWords
 
     /// <summary>What the page says about measuring tables.</summary>
     public static string MeasureNote =>
-        "Measuring reads every page of the file, so it runs only when you ask, one run at a time, and is not repeated by Refresh.";
+        "Measuring reads every page of the file, for up to QueryTimeout: on a rollback-journal database the application's writes wait meanwhile, and in WAL the -wal file grows. "
+        + "It needs " + SqliteText.OptionsName + ".Capabilities.BrowseDatabase, is recorded in the Activity log, runs only when you ask, one run at a time, and is not repeated by Refresh.";
+
+    /// <summary>What the audit ring calls measuring the tables.</summary>
+    public const string MeasureAction = "Measure table sizes";
+
+    /// <summary>What the page says to a visitor when measuring is off because the capability is not enabled.</summary>
+    /// <param name="option">The option a host would set, as it spells it.</param>
+    public static string MeasureCapabilityOff(string option) =>
+        "Measuring the tables reads every page of the file, so it needs " + option + ", which is false.";
+
+    /// <summary>What the page says to a visitor when measuring is off because a master switch is on.</summary>
+    /// <param name="readOnlyOption">The switch that is on, as a host spells it.</param>
+    /// <param name="turnedOff">What the switch turns off, as a sentence names it.</param>
+    public static string MeasureReadOnly(string readOnlyOption, string turnedOff) =>
+        "Measuring the tables is off because " + readOnlyOption + " is true, which turns " + turnedOff + " off.";
+
+    /// <summary>What the page says to a visitor the write policy refused.</summary>
+    public static string MeasureNotAuthorized =>
+        "Your account may not measure the tables here. The write policy (" + SqliteText.OptionsName + ".WriteAuthorizationPolicy) refused it: measuring reads every page of the file.";
+
+    /// <summary>The audit entry's outcome of a measurement that completed.</summary>
+    /// <param name="tables">How many tables it measured.</param>
+    public static string MeasuredTables(int tables) => "Measured " + tables.ToString(CultureInfo.InvariantCulture) + " tables.";
+
+    /// <summary>What the page says beside the disabled button of a measurement the capability does not allow.</summary>
+    /// <param name="option">The option a host would set, as it spells it.</param>
+    public static string MeasureNeedsCapability(string option) =>
+        "Set " + option + " to true to measure the tables.";
 
     /// <summary>What the page says when the measurement ran out of time.</summary>
     /// <param name="seconds">The module's <c>QueryTimeout</c>, in seconds.</param>

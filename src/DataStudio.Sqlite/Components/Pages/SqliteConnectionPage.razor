@@ -149,7 +149,7 @@
                                 <tbody>
                                     @foreach (SqliteUriParameter parameter in description.UriParameters)
                                     {
-                                        <tr class="ms-table-row" @key="parameter">
+                                        <tr class="ms-table-row">
                                             <td class="ms-table-cell ms-conn-keyword">@parameter.Name</td>
                                             <td class="@("ms-table-cell ms-conn-value" + (parameter.Value is null ? " ms-conn-withheld" : string.Empty))">@(parameter.Value ?? SqliteWords.Withheld)</td>
                                         </tr>

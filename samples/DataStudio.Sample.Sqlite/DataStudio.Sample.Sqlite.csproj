@@ -8,13 +8,13 @@
     Deliberately NO `RequiresAspNetWebAssets`, for the reason samples/DataStudio.Sample.Marten gives: the studio's own reference to Microsoft.AspNetCore.App.Internal.Assets brings
     blazor.web.js here, which is the shape a real host has.
 
-    It sets DataStudioSqlitePinsSqlite, so it restores the Microsoft.Data.Sqlite.Core the module is pinned to, and DataStudioSqliteTestBundle, which selects the
+    It sets DataStudioSqlitePinsSqlite, so it restores the Microsoft.Data.Sqlite.Core the module is pinned to, and DataStudioSqliteBundle, which selects the
     SQLitePCLRaw.bundle_e_sqlite3 row: the module references no native SQLite (SqliteFenceTests), so a host that has none brings its own, and this sample is that host. Neither package is new
     (Package budget changes, 2026-12-04).
   -->
   <PropertyGroup>
     <DataStudioSqlitePinsSqlite>true</DataStudioSqlitePinsSqlite>
-    <DataStudioSqliteTestBundle>true</DataStudioSqliteTestBundle>
+    <DataStudioSqliteBundle>true</DataStudioSqliteBundle>
   </PropertyGroup>
 
   <ItemGroup>

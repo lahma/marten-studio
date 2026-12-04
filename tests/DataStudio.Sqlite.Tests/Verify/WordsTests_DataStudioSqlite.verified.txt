@@ -237,6 +237,9 @@ The role 'example_role' (SqliteOptions.SqlConsoleRole) has neither SELECT nor US
 
 # SqliteWords (what the module says itself)
 
+[MeasureAction]
+Measure table sizes
+
 [CompileOptionsNote]
 The library is one per process, the same for every source.
 
@@ -244,7 +247,7 @@ The library is one per process, the same for every source.
 How this application connects to this database: the settings of its connection string one by one, how Data Studio opens the file, what the file itself stores and what the SQLite library says of itself. A password is only ever shown as set or not set, and the connection string is never shown. It changes nothing.
 
 [ConnectionNotAuthorized]
-Your account may not see how this database is connected to. The source policy refused it, and the connection of a database belongs to no tenant.
+Your account may not see how this database is connected to. The source policy (SqliteOptions.SourceAuthorizationPolicy) refused it, and the connection of a database belongs to no tenant.
 
 [ConnectionStringUnreadable]
 The application's connection string is not one the SQLite provider can read, so its settings are not listed.
@@ -258,8 +261,11 @@ The factory returned no database source.
 [FreePagesSentence]
 Free pages are reused by later writes, and only VACUUM (or incremental_vacuum when auto_vacuum is incremental) gives them back to the file system.
 
+[MeasureNotAuthorized]
+Your account may not measure the tables here. The write policy (SqliteOptions.WriteAuthorizationPolicy) refused it: measuring reads every page of the file.
+
 [MeasureNote]
-Measuring reads every page of the file, so it runs only when you ask, one run at a time, and is not repeated by Refresh.
+Measuring reads every page of the file, for up to QueryTimeout: on a rollback-journal database the application's writes wait meanwhile, and in WAL the -wal file grows. It needs SqliteOptions.Capabilities.BrowseDatabase, is recorded in the Activity log, runs only when you ask, one run at a time, and is not repeated by Refresh.
 
 [MemoryHasNoFile]
 A memory database has no file: its size is its page count times its page size.
@@ -289,7 +295,7 @@ Its own connection, built from the application's connection string and never tak
 PRAGMA query_only = 1, and an authorizer that allows only reads, the catalog and setting pragmas, and no ATTACH.
 
 [OpensReadOnly]
-Mode=ReadOnly for a file; a shared memory database cannot be opened read-only, so the next two lines guard it.
+Mode=ReadOnly for a file; a shared memory database cannot be opened read-only, so query_only and the authorizer below guard it.
 
 [OpensValueLimit]
 A limit of 64 MiB on any one value.
@@ -325,10 +331,10 @@ SqliteOptions.AddDataSource and AddDatabaseSource names must be unique, ignoring
 SQLite keeps this table for itself.
 
 [StorageLead]
-How big this database is and how full: the sizes of its files from the file system and its pages from the file's own header. Nothing here reads a table, and the page offers no action: Data Studio does not write.
+How big this database is and how full: the sizes of its files from the file system and its pages from the file's own header. Nothing here reads a table until you measure them, and the page offers no action: Data Studio does not write.
 
 [StorageNotAuthorized]
-Your account may not see this database's storage. The source policy refused it, and the size of a database belongs to no tenant.
+Your account may not see this database's storage. The source policy (SqliteOptions.SourceAuthorizationPolicy) refused it, and the size of a database belongs to no tenant.
 
 [TableSizesCaption]
 Every table of the main schema, largest first: its own pages, its indexes' pages, the two together and their share of the file. SQLite's own tables and shadow tables are named and flagged.
@@ -355,13 +361,25 @@ its database '<identity>' could not be opened: <reason>
 The databases of data source '<key>' could not be listed; the server log says why.
 
 [EngineBesideModule("<module>", "<engine>", false)]
-<module> was called in an application that already called <engine>. <module> registers the database source seam with a source provider of its own, so <engine> would register it a second time, with sources of its own. A host adds one database module, and the engine alone is not a second one: remove <engine>, or remove <module>.
+<module> was called in an application that already called <engine>. <module> registers the database source seam with a source provider of its own, so <engine> would register it a second time, with sources of its own. A host adds one database module, and the engine alone counts as one: remove <engine>, or remove <module>.
 
 [EngineBesideModule("<module>", "<engine>", true)]
-<engine> was called in an application that already called <module>. <module> registers the database source seam with a source provider of its own, so <engine> would register it a second time, with sources of its own. A host adds one database module, and the engine alone is not a second one: remove <engine>, or remove <module>.
+<engine> was called in an application that already called <module>. <module> registers the database source seam with a source provider of its own, so <engine> would register it a second time, with sources of its own. A host adds one database module, and the engine alone counts as one: remove <engine>, or remove <module>.
 
 [ListedNotOpened("<identity>", "<sourceKey>")]
 The database '<identity>' of source '<sourceKey>' has been listed, not opened: resolve the scope first.
+
+[MeasureCapabilityOff("<option>")]
+Measuring the tables reads every page of the file, so it needs <option>, which is false.
+
+[MeasureNeedsCapability("<option>")]
+Set <option> to true to measure the tables.
+
+[MeasureReadOnly("<readOnlyOption>", "<turnedOff>")]
+Measuring the tables is off because <readOnlyOption> is true, which turns <turnedOff> off.
+
+[MeasuredTables(3)]
+Measured 3 tables.
 
 [MeasurementStopped("<seconds>", "<optionsName>")]
 The measurement stopped after the time allowed (<seconds> s). A larger <optionsName>.QueryTimeout lets it run longer.
@@ -388,7 +406,7 @@ The scope names no database of data source '<sourceKey>': the SQLite module reso
 shared memory database <name>
 
 [SharedMemoryNotice("<seconds>")]
-Data Studio reads this memory database through the application's shared cache, where a read takes table locks for the duration of the call, so an application write to a table being read fails with SQLITE_LOCKED instead of waiting. Each read of the studio is bounded by QueryTimeout (<seconds> s).
+Data Studio reads this memory database through the application's shared cache, where a read takes table locks for the duration of the call, so an application write to a table being read gets SQLITE_LOCKED and, through Microsoft.Data.Sqlite, retries until its command timeout: it waits while the read runs, and fails if the read outlasts that timeout. Each read of the studio is bounded by QueryTimeout (<seconds> s).
 
 [SingletonRequired("<typeName>", "<registration>", "<lifetime>")]
 <typeName><registration> is registered as <lifetime>, and Data Studio keeps what a source's factory answers for the life of the process: register it as a singleton, or the studio would hold one scope's instance for every visitor.

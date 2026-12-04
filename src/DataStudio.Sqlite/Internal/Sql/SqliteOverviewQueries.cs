@@ -95,9 +95,10 @@ internal static class SqliteOverviewQueries
 
     /// <summary>
     /// The file SQLite itself opened for <c>main</c>: its absolute path, whatever the host's <c>Data Source</c> said (a relative path, <c>|DataDirectory|</c>, a <c>file:</c> URI),
-    /// or empty for a memory database.
+    /// or empty for a memory database. The one reader of it: the overview and the Storage page both call it.
     /// </summary>
-    private static string MainFile(SqliteConnection connection)
+    /// <param name="connection">The runner's connection.</param>
+    internal static string MainFile(SqliteConnection connection)
     {
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = "PRAGMA database_list";

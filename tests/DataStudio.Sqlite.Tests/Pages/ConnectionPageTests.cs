@@ -126,6 +126,21 @@ public class ConnectionPageTests
     }
 
     [Fact]
+    public async Task A_uri_that_repeats_a_parameter_renders_each_occurrence()
+    {
+        SqliteConnectionRead read = PageFacts.ConnectionRead(
+            description: PageFacts.Description("Data Source=file:app.db?key=a&key=b&vfs=x&vfs=x"));
+
+        (SqliteComponentContext context, IRenderedComponent<SqliteConnectionPage> page) = await With(new FakeConnectionReader(read));
+        await using SqliteComponentContext _ = context;
+
+        page.WaitForElement(".ms-sqlite-uri-parameters", Wait);
+
+        page.FindAll(".ms-sqlite-uri-parameters tbody tr").Select(static x => (x.Children[0].TextContent, x.Children[1].TextContent)).Should().Equal(
+            ("key", "withheld"), ("key", "withheld"), ("vfs", "x"), ("vfs", "x"));
+    }
+
+    [Fact]
     public async Task A_library_older_than_3_50_2_gets_the_cve_notice_and_a_warning_tone()
     {
         SqliteConnectionFacts facts = PageFacts.Connection(version: "3.50.1");
