@@ -372,9 +372,11 @@ its assembly, so a kit serves **one module per process**, and **a host adds one 
 `Shortcuts`, `SessionsLink`, `SqlText` (the words of its console) and `IsSystemSchema`, or through its words. The kit names no driver, store or module
 (`DatabaseFenceTests`, `DatabaseCoreFenceTests`, hard rule 16). A service that reads one engine's catalog stays in the module that reads it until a second module
 needs the same service; then its shared half moves to the kit, shaped by both, and the module keeps the reading. The browser was the first: its catalog,
-its gate and its object service are the kit's (`DatabaseCatalog`, `DatabaseAccess`, `DatabaseGate`, `DatabaseObjectService`), over two seams a module answers,
-`IDatabaseCatalogSource` (the catalog's facts, in the core's neutral `Catalog*` records, which no engine's catalog letter reaches) and `IDatabaseEngine` (its
-failures, its system schemas, its row locator). A module registers both and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
+its gate, its object service, its rows and Relationships are the kit's (`DatabaseCatalog`, `DatabaseAccess`, `DatabaseGate`, `DatabaseObjectService`,
+`TableRowService`, `RelationshipDataService`), over the seams a module answers: `IDatabaseCatalogSource` (the catalog's facts, in the core's neutral `Catalog*`
+records, which no engine's catalog letter reaches, and the foreign keys), `IDatabaseEngine` (its failures, its system schemas, its row locator),
+`IDatabaseRowSource` (a read session opened after the gate, the statements and their cells, and whether a relation is too large to count without asking)
+and `IRelationshipGraphRules` (what a store hides from the graph; none by default). A module registers them and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
 only what resolves from the kit, the shell and the core, so a module with no browser yet still builds in Development.
 
 *What did not move.* The kits change no address, sentence, log event id or audit entry of the modules they came from. The public-API baselines are as they were; the
