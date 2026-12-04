@@ -98,7 +98,9 @@ internal static class PostgresText
         StoreEventStoreRowsDenial =
             "The event store's tables are browsed in Streams, the Feed and Projections, where tenancy " +
             "and archiving apply - never raw.",
-        StoreInfrastructureRowsDenial = "A store's own bookkeeping tables are never browsed raw.",
+        StoreInfrastructureRowsDenial =
+            "Marten's own bookkeeping (every mt_ object, mt_tenant_databases' connection strings " +
+            "included) is never browsed raw.",
         HiddenTableNamedDenial = "Its definition names a table the host hides from the studio, so it is not shown.",
         ForeignKeyUncoveredTitle =
             "No valid, unconditional index on the pointing table leads with the key's columns, so every delete from the table it "
@@ -110,6 +112,7 @@ internal static class PostgresText
         RowNamedByUnvalidatedKeyMissing =
             "The row it names does not exist: this foreign key is NOT VALID, so rows older than it were never checked.",
         UnsortableColumnClause = "which has no ordering (no default btree operator class)",
+        UncomparableColumnClause = "which has no ordering Postgres can compare with (no default btree operator class)",
         AggregateHasNoBody = "An aggregate has no body Postgres will print: pg_get_functiondef refuses aggregates (42809).",
         StoreOwnObjects = "Marten's own objects",
         StoreName = "Marten",

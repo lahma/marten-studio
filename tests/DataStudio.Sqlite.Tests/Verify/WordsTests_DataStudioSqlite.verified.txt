@@ -77,7 +77,7 @@ true
 A table with no key pages by offset.
 
 [NoSelectPrivilege]
-The data source's SQLite role has no SELECT privilege on it.
+It is a virtual table whose module this SQLite library does not have, so it cannot be opened here.
 
 [OpaqueDependencyDenial]
 It calls a function; the studio cannot tell what that function reads.
@@ -155,7 +155,7 @@ SqliteOptions.SourceAuthorizationPolicy
 The scope could not be resolved: the database could not be reached.
 
 [SequenceNoPrivilege]
-The data source's SQLite role has neither SELECT nor USAGE on it.
+SQLite has no sequences to read.
 
 [SequenceNoPrivilegeUnnamed]
 The role the studio reads as has neither SELECT nor USAGE on it.
@@ -201,6 +201,9 @@ A temporal key: its last column is a range, and two rows with the same other col
 
 [TenantlessScopeClause]
 
+
+[UncomparableColumnClause]
+which cannot be compared
 
 [UndeclaredDocumentDenial]
 This view reads a table the studio cannot place yet, and the host hides some tables from the studio, so the studio cannot tell whether this one is hidden.
@@ -253,6 +256,12 @@ every capability of the SQLite pages
 [EveryCapabilityOff("DataStudioOptions.ReadOnly")]
 every capability
 
+[ForeignTableRowsDenial("fdw_server")]
+A foreign table is listed, never read: reading it would reach the remote server 'fdw_server'.
+
+[ForeignTableRowsDenial(null)]
+A foreign table is listed, never read: reading it would reach the remote server.
+
 [HostRefusedRead("14")]
 SQLite refused a read (14); its own words are withheld: the schemas they may name could not be checked for you
 
@@ -264,6 +273,9 @@ The role 'example_role' (SqliteOptions.SqlConsoleRole) has no SELECT privilege o
 
 [OptionName("Example")]
 SqliteOptions.Example
+
+[PartitionedPagingNote("rowid")]
+A partitioned table with no key pages by offset: a rowid repeats from one partition to the next.
 
 [RelationshipsReadRefusedWithheld("14")]
 14: SQLite refused a read. Its own words are withheld: the schemas they may name could not be checked for you.
@@ -351,6 +363,39 @@ This SQLite database is a private in-memory database. It belongs to the connecti
 [QueryUnavailable]
 Running SQL is not available here yet.
 
+[ReadCannotOpen]
+The database file could not be opened.
+
+[ReadDamaged]
+SQLite says the database file is damaged or is not a database.
+
+[ReadFailed]
+The read failed.
+
+[ReadLocked]
+A table of this shared-cache database is locked by another connection, so the read gave up.
+
+[ReadNoSuchColumn]
+A column no longer exists: the relation changed since the page was opened.
+
+[ReadNoSuchModule]
+This is a virtual table whose module this SQLite library does not have, so it cannot be read.
+
+[ReadNoSuchRelation]
+The relation no longer exists.
+
+[ReadRefused]
+SQLite refused the read.
+
+[ReadRefusedByGuard]
+The studio's read guard refused this statement.
+
+[ReadTimedOut]
+The read timed out before SQLite answered.
+
+[ReadValueTooLarge]
+A value is larger than the 64 MiB the studio reads.
+
 [ReadsOnlyItsOwnDatabases]
 The SQLite module reads only the SQLite databases of its own sources.
 
@@ -386,6 +431,9 @@ The values of the parameters SQLite documents (vfs, mode, cache, psow, nolock, i
 
 [Withheld]
 withheld
+
+[CatalogLibraryTooOld("<version>", "<floor>")]
+The browser's catalog needs SQLite <floor> or newer, and this library is <version>. The Overview, Connection and Storage pages are not affected.
 
 [DataSourceCouldNotBeBuilt("<key>")]
 Data source '<key>' could not be built; the server log says why.
@@ -440,6 +488,15 @@ Each statement runs inside QueryTimeout (<seconds> s) and is interrupted when it
 
 [OverviewUnreadable("<reason>")]
 The database could not be read: <reason>
+
+[ReadBusy("<seconds>")]
+The database file stayed locked by another connection for the <seconds> s the studio waits, so the read gave up.
+
+[ReadInterrupted("<optionName>", "<seconds>", false)]
+The read took longer than <optionName> (<seconds> s) and SQLite stopped it. Filter on an indexed column, or raise QueryTimeout.
+
+[ReadInterrupted("<optionName>", "<seconds>", true)]
+The read took longer than <optionName> (<seconds> s) and SQLite stopped it. A view runs its whole query for every page.
 
 [ScopeNamesNoDatabase("<sourceKey>")]
 The scope names no database of data source '<sourceKey>': the SQLite module resolves a database only by its name.

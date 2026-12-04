@@ -97,6 +97,7 @@ src/DataStudio.Sqlite/Components/Pages/       The module's pages and page bodies
 src/DataStudio.Sqlite/Internal/               The version guard, and the SQLite SQL in Internal/Sql/ (hard rule 4)
 src/DataStudio.Sqlite/Internal/Sql/           D52's guard: the read connection, the authorizer's allowlist and the statement runner; the overview's reads and the SQL text the kit shows a person
 src/DataStudio.Sqlite/Services/               The module's services
+src/DataStudio.Sqlite/Services/Database/      The database browser's three seams on SQLite (D51): the catalog source, the engine and the row source, with the reader of the text SQLite keeps of an object and the names of its result codes
 src/DataStudio.Sqlite/Services/Sources/       The sources: the application's SQLite data sources and host-listed databases, the registry and the provider
 src/DataStudio.Sqlite/Services/Sqlite/        What makes the module itself: its descriptor, settings, words, links, routes, shortcuts, options validation, the overview's reader and the Connection and Storage pages'
                                          readers (the connection string described keyword by keyword, the library, the table sizes' fold)
@@ -147,6 +148,7 @@ src/DataStudio.Postgres/Services/Postgres/    The Postgres module's own: its set
 tests/DataStudio.Postgres.Tests/              The Postgres module's fast suite: no Docker, and no Marten anywhere in its graph
 tests/DataStudio.Sqlite.Tests/                The SQLite module's fast suite: no Docker; a SQLite file per test in a temporary folder
 tests/DataStudio.Sqlite.Tests/Conventions/    SqliteFenceTests: the module's project file, restore graph and built references hold no bundle, driver, store or other module; its version guard and its words
+tests/DataStudio.Sqlite.Tests/Database/       The browser's catalog source, engine and row source on real files: every catalog fact, a page by key, by rowid and by offset, each value type, the probe, a row's references, the failure words, and the library floor
 tests/DataStudio.Sqlite.Tests/Guard/          D52's four layers on real files: the authorizer's allowlist, the read connection and the statement runner; the SQL text for display
 tests/DataStudio.Sqlite.Tests/Modules/        AddSqlite: its registration, settings, options, descriptor, rail and overview, the page readers and their pure parts, in a host with the shell
 tests/DataStudio.Sqlite.Tests/Pages/          The Connection and Storage pages rendered in bUnit over the real module: every section, a refused visitor, an unresolved source

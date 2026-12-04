@@ -1,0 +1,580 @@
+using Microsoft.Data.Sqlite;
+
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Settings;
+using DataStudio.Database.Services.Sources;
+using DataStudio.Sqlite.Internal.Sql;
+using DataStudio.Sqlite.Services.Sqlite;
+
+namespace DataStudio.Sqlite.Services.Database;
+
+/// <summary>A catalog read the library cannot answer: it is older than the browser's floor.</summary>
+/// <param name="message">The sentence a page says.</param>
+internal sealed class SqliteCatalogUnsupportedException(string message) : InvalidOperationException(message);
+
+/// <summary>
+/// Reads the database browser's catalog from SQLite (<see cref="IDatabaseCatalogSource" />): the tables, views and triggers of <c>main</c>, their columns, indexes and foreign keys,
+/// each call one run of the statement runner on the guarded connection (D52), inside <c>QueryTimeout</c>, with nothing left open when it returns.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>What SQLite has and what it shows.</b> One schema, <c>main</c>. Tables of every kind (ordinary, <c>WITHOUT ROWID</c>, <c>STRICT</c>, virtual, and a virtual table's shadow
+/// tables) and views, and triggers; an index lives inside its table's detail. No functions, sequences, types, partitions, materialized views or foreign tables: those lists are
+/// empty. <c>sqlite_*</c> tables and shadow tables are listed, flagged (<see cref="RelationStorage" />) and readable under <c>BrowseDatabase</c> (MAP-P204 §7, decisions 2 and 3).
+/// </para>
+/// <para>
+/// <b>Every field only another engine's catalog has stays neutral:</b> no row security, <c>Populated</c> true, no comment, no partitions, no foreign server, no descendants, no object id, no
+/// sizes (the Storage page measures those when a visitor asks: reading <c>dbstat</c> reads every page). The row estimate is <c>sqlite_stat1</c>'s, and unknown (never zero) until
+/// <c>ANALYZE</c> has run. <b>The library's floor is 3.37</b> (<see cref="SqliteCatalogQueries.Floor" />): below it every read says so.
+/// </para>
+/// </remarks>
+internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
+{
+    /// <summary>The only schema a SQLite database shows.</summary>
+    internal const string Main = "main";
+
+    private readonly IDatabaseSettings settings;
+    private readonly TimeProvider timeProvider;
+    private readonly Func<string, string>? libraryVersion;
+
+    /// <summary>Creates the source over the module's settings (the query timeout).</summary>
+    /// <param name="settings">The module's settings.</param>
+    public SqliteCatalogSource(IDatabaseSettings settings)
+        : this(settings, null, null)
+    {
+    }
+
+    /// <summary>Creates the source with a clock, and with what the library says its version is, for a test of the floor.</summary>
+    /// <param name="settings">The module's settings.</param>
+    /// <param name="timeProvider">The clock of the runner's budget; the system's when <see langword="null" />.</param>
+    /// <param name="libraryVersion">Answers a version in place of the library's, given the library's own; <see langword="null" /> to say the library's.</param>
+    internal SqliteCatalogSource(IDatabaseSettings settings, TimeProvider? timeProvider, Func<string, string>? libraryVersion)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        this.settings = settings;
+        this.timeProvider = timeProvider ?? TimeProvider.System;
+        this.libraryVersion = libraryVersion;
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<CatalogSchema>> ReadSchemasAsync(IStudioDatabase database, CancellationToken cancellationToken) =>
+        RunAsync<IReadOnlyList<CatalogSchema>>(database, static _ => [new CatalogSchema(Main, HasUsage: true, OwnedByExtension: false)], cancellationToken);
+
+    /// <inheritdoc />
+    public Task<CatalogSnapshot> ReadAsync(
+        IStudioDatabase database,
+        IReadOnlyList<string> schemas,
+        CatalogParts parts,
+        string nameFilter,
+        int cap,
+        CancellationToken cancellationToken) =>
+        RunAsync(
+            database,
+            connection =>
+            {
+                if (!HasMain(schemas))
+                {
+                    return CatalogSnapshot.Empty;
+                }
+
+                CatalogList<CatalogRelation> relations = CatalogList<CatalogRelation>.Empty;
+                CatalogList<CatalogTrigger> triggers = CatalogList<CatalogTrigger>.Empty;
+                CatalogList<CatalogForeignKey> foreignKeys = CatalogList<CatalogForeignKey>.Empty;
+
+                if (parts.HasFlag(CatalogParts.Relations))
+                {
+                    relations = Bounded(Relations(connection, nameFilter, string.Empty, cap + 1), cap);
+                }
+
+                if (parts.HasFlag(CatalogParts.Triggers))
+                {
+                    triggers = Bounded(Triggers(connection, nameFilter, string.Empty, cap + 1), cap);
+                }
+
+                // Foreign keys are what a list's rows are annotated with, whatever the list was filtered by, so they are not name-filtered.
+                if (parts.HasFlag(CatalogParts.ForeignKeys))
+                {
+                    foreignKeys = Bounded(ForeignKeys(connection), cap);
+                }
+
+                return CatalogSnapshot.Empty with { Relations = relations, Triggers = triggers, ForeignKeys = foreignKeys };
+            },
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<CatalogObjectCount>> ReadCountsAsync(
+        IStudioDatabase database,
+        IReadOnlyList<string> schemas,
+        IReadOnlyList<string> hiddenTables,
+        CancellationToken cancellationToken) =>
+        RunAsync<IReadOnlyList<CatalogObjectCount>>(
+            database,
+            connection => HasMain(schemas)
+                ? [.. SqliteCatalogQueries.ReadCounts(connection).Select(static x => new CatalogObjectCount(x.Kind, Main, x.Count))]
+                : [],
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<CatalogRelationDetail?> ReadRelationAsync(IStudioDatabase database, string schema, string name, CancellationToken cancellationToken) =>
+        RunAsync(
+            database,
+            connection => string.Equals(schema, Main, StringComparison.OrdinalIgnoreCase) ? Detail(connection, name) : null,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<CatalogSequence?> ReadSequenceAsync(IStudioDatabase database, string schema, string name, CancellationToken cancellationToken) =>
+        RunAsync<CatalogSequence?>(database, static _ => null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<CatalogSequenceValue?> ReadSequenceValueAsync(IStudioDatabase database, string schema, string name, CancellationToken cancellationToken) =>
+        RunAsync<CatalogSequenceValue?>(database, static _ => null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<CatalogDefinition?> ReadViewDefinitionAsync(IStudioDatabase database, string schema, string name, CancellationToken cancellationToken) =>
+        RunAsync(
+            database,
+            connection => SqliteCatalogQueries.ReadSchemaSql(connection, "view", name) is { } sql ? new CatalogDefinition(sql) : null,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<CatalogDefinition?> ReadRoutineDefinitionAsync(
+        IStudioDatabase database,
+        string schema,
+        string name,
+        string identityArguments,
+        CancellationToken cancellationToken) =>
+        RunAsync<CatalogDefinition?>(database, static _ => null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<CatalogDefinition?> ReadTriggerDefinitionAsync(
+        IStudioDatabase database,
+        string schema,
+        string table,
+        string name,
+        CancellationToken cancellationToken) =>
+        RunAsync(
+            database,
+            connection => SqliteCatalogQueries.ReadTriggerSql(connection, table, name) is { } sql ? new CatalogDefinition(sql) : null,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<PhysicalForeignKeyRead> ReadForeignKeysAsync(
+        IStudioDatabase database,
+        IReadOnlyList<string> schemas,
+        int cap,
+        CancellationToken cancellationToken) =>
+        RunAsync(
+            database,
+            connection =>
+            {
+                if (!HasMain(schemas))
+                {
+                    return PhysicalForeignKeyRead.Empty;
+                }
+
+                IReadOnlyList<SqliteForeignKeyRow> rows = SqliteCatalogQueries.ReadForeignKeys(connection);
+                Dictionary<string, string> tables = TableNames(connection);
+                Dictionary<string, IReadOnlyList<string>> primaryKeys = new(StringComparer.OrdinalIgnoreCase);
+
+                List<PhysicalForeignKey> keys = [];
+
+                foreach (ForeignKeyShape key in Group(connection, rows, tables))
+                {
+                    keys.Add(new PhysicalForeignKey(
+                        Main,
+                        key.Table,
+                        key.Columns,
+                        Main,
+                        key.LinkedTable,
+                        key.LinkedColumns,
+                        key.Name,
+                        key.OnDelete,
+                        key.OnUpdate,
+                        Validated: true,
+                        PrimaryKey: PrimaryKeyOf(connection, key.Table, primaryKeys),
+                        LinkedPrimaryKey: PrimaryKeyOf(connection, key.LinkedTable, primaryKeys),
+                        Period: false));
+                }
+
+                return keys.Count > cap ? new PhysicalForeignKeyRead(keys.Take(cap).ToList(), true) : new PhysicalForeignKeyRead(keys, false);
+            },
+            cancellationToken);
+
+    // ---------------------------------------------------------------------------------------------------------------
+
+    private Task<T> RunAsync<T>(IStudioDatabase database, Func<SqliteConnection, T> read, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+
+        SqliteStatementRunner runner = new(settings.QueryTimeout, timeProvider);
+
+        return runner.RunAsync(
+            database,
+            connection =>
+            {
+                CheckFloor(connection);
+                return read(connection);
+            },
+            cancellationToken);
+    }
+
+    private void CheckFloor(SqliteConnection connection)
+    {
+        string version = SqliteCatalogQueries.ReadVersion(connection);
+
+        if (libraryVersion is not null)
+        {
+            version = libraryVersion(version);
+        }
+
+        if (SqliteLibrary.TryParseVersion(version, out Version? parsed) && parsed < SqliteCatalogQueries.Floor)
+        {
+            throw new SqliteCatalogUnsupportedException(SqliteWords.CatalogLibraryTooOld(version, SqliteCatalogQueries.Floor.ToString(3)));
+        }
+    }
+
+    private static bool HasMain(IReadOnlyList<string> schemas) => schemas.Any(static x => string.Equals(x, Main, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A list read one past the cap, as the cap's list: the rows up to it, and whether there were more.</summary>
+    private static CatalogList<T> Bounded<T>(List<T> rows, int cap) =>
+        rows.Count > cap ? new CatalogList<T>(rows.Take(cap).ToList(), true) : new CatalogList<T>(rows, false);
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Relations
+
+    private static List<CatalogRelation> Relations(SqliteConnection connection, string nameFilter, string exact, int limit) =>
+        [.. RelationRows(connection, nameFilter, exact, limit).Select(static x => x.Relation)];
+
+    private static List<(SqliteTableRow Row, CatalogRelation Relation)> RelationRows(SqliteConnection connection, string nameFilter, string exact, int limit)
+    {
+        List<SqliteTableRow> rows = SqliteCatalogQueries.ReadTables(connection, nameFilter, exact, limit);
+
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
+        HashSet<string> modules = rows.Any(static x => x.Type == "virtual") ? SqliteCatalogQueries.ReadModules(connection) : [];
+        List<string> virtualTables = rows.Any(static x => x.Type == "shadow") ? SqliteCatalogQueries.ReadVirtualTables(connection) : [];
+
+        return [.. rows.Select(row => (row, Relation(row, modules, virtualTables)))];
+    }
+
+    internal static CatalogRelation Relation(SqliteTableRow row, IReadOnlySet<string> modules, IReadOnlyList<string> virtualTables)
+    {
+        bool isView = row.Type == "view";
+        bool isVirtual = row.Type == "virtual";
+        string? module = isVirtual ? SqliteDdl.VirtualModule(row.Sql) : null;
+
+        // A virtual table whose module this library lacks cannot be opened by any statement: it is listed, never read.
+        bool readable = !isVirtual || (module is not null && modules.Contains(module));
+
+        // rowid names the row id only where nothing shadows it: a column of that name hides it, and then no walk by rowid is honest.
+        bool hasRowId = !isView && !isVirtual && !row.WithoutRowId && !row.RowIdShadowed;
+
+        return new CatalogRelation(
+            Oid: null,
+            Schema: Main,
+            Name: row.Name,
+            Kind: isView ? DatabaseObjectKind.View : DatabaseObjectKind.Table,
+            EstimatedRows: isView || isVirtual ? null : row.StatRows,
+            SizeBytes: 0,
+            RowSecurity: false,
+            Populated: true,
+            Unlogged: false,
+            Readable: readable,
+            PartitionCount: 0,
+            ForeignServer: null,
+            Comment: null,
+            HasPrimaryKey: row.HasPrimaryKey,
+            ForeignDescendant: false,
+            DescendantSchemas: null,
+            Storage: new RelationStorage(
+                hasRowId,
+                row.Strict,
+                module,
+                row.Type == "shadow" ? ShadowOf(row.Name, virtualTables) : null,
+                row.Name.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>The virtual table a shadow table belongs to: SQLite names them <c>&lt;virtual&gt;_&lt;part&gt;</c>, so the longest virtual table whose name leads this one's.</summary>
+    internal static string? ShadowOf(string name, IReadOnlyList<string> virtualTables) =>
+        virtualTables
+            .Where(table => name.Length > table.Length + 1 && name.StartsWith(table + "_", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(static table => table.Length)
+            .FirstOrDefault();
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Triggers
+
+    private static List<CatalogTrigger> Triggers(SqliteConnection connection, string nameFilter, string table, int limit) =>
+        Triggers(connection, nameFilter, table, limit, string.Empty);
+
+    private static List<CatalogTrigger> Triggers(SqliteConnection connection, string nameFilter, string table, int limit, string exact) =>
+        [.. SqliteCatalogQueries.ReadTriggers(connection, nameFilter, table, exact, limit).Select(Trigger)];
+
+    internal static CatalogTrigger Trigger(SqliteTriggerRow row)
+    {
+        SqliteTriggerHeader? header = SqliteDdl.TriggerHeader(row.Sql);
+
+        // SQLite triggers fire per row only (it has no FOR EACH STATEMENT), are never disabled and call no function: the function's name is empty.
+        return new CatalogTrigger(
+            Main,
+            row.Table,
+            row.Name,
+            header?.Timing ?? "BEFORE",
+            header?.Events ?? [],
+            ForEachRow: true,
+            DatabaseTriggerState.Enabled,
+            FunctionSchema: string.Empty,
+            FunctionName: string.Empty,
+            IsConstraintTrigger: false);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Foreign keys
+
+    /// <summary>One foreign key: its columns gathered from the pragma's rows, its far end resolved to the table's own spelling.</summary>
+    private sealed record ForeignKeyShape(
+        string Table,
+        string Name,
+        IReadOnlyList<string> Columns,
+        string LinkedTable,
+        IReadOnlyList<string> LinkedColumns,
+        string OnDelete,
+        string OnUpdate);
+
+    private static Dictionary<string, string> TableNames(SqliteConnection connection) =>
+        SqliteCatalogQueries.ReadTables(connection, string.Empty, string.Empty, int.MaxValue)
+            .ToDictionary(static x => x.Name, static x => x.Name, StringComparer.OrdinalIgnoreCase);
+
+    private static List<ForeignKeyShape> Group(SqliteConnection connection, IReadOnlyList<SqliteForeignKeyRow> rows, Dictionary<string, string> tables)
+    {
+        List<ForeignKeyShape> keys = [];
+        Dictionary<string, IReadOnlyList<string>> primaryKeys = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (IGrouping<(string Table, int Id), SqliteForeignKeyRow> group in rows.GroupBy(static x => (x.Table, x.Id)))
+        {
+            List<SqliteForeignKeyRow> columns = [.. group.OrderBy(static x => x.Seq)];
+            string parent = tables.TryGetValue(columns[0].Parent, out string? spelled) ? spelled : columns[0].Parent;
+
+            // A key written with no referenced columns points at the parent's primary key.
+            IReadOnlyList<string> linked = columns.All(static x => x.To is not null)
+                ? [.. columns.Select(static x => x.To!)]
+                : PrimaryKeyOf(connection, parent, primaryKeys);
+
+            keys.Add(new ForeignKeyShape(
+                group.Key.Table,
+                "fk_" + group.Key.Table + "_" + group.Key.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                [.. columns.Select(static x => x.From ?? string.Empty)],
+                parent,
+                linked,
+                Action(columns[0].OnDelete),
+                Action(columns[0].OnUpdate)));
+        }
+
+        return keys;
+    }
+
+    private static IReadOnlyList<string> PrimaryKeyOf(SqliteConnection connection, string table, Dictionary<string, IReadOnlyList<string>> cache)
+    {
+        if (!cache.TryGetValue(table, out IReadOnlyList<string>? key))
+        {
+            key = SqliteCatalogQueries.ReadPrimaryKey(connection, table);
+            cache[table] = key;
+        }
+
+        return key;
+    }
+
+    /// <summary>SQLite's action word as the browser says it: <c>NO ACTION</c> becomes <c>no action</c>.</summary>
+    internal static string Action(string action) =>
+        action.ToUpperInvariant() switch
+        {
+            "CASCADE" => "cascade",
+            "RESTRICT" => "restrict",
+            "SET NULL" => "set null",
+            "SET DEFAULT" => "set default",
+            _ => "no action",
+        };
+
+    private static List<CatalogForeignKey> ForeignKeys(SqliteConnection connection)
+    {
+        Dictionary<string, string> tables = TableNames(connection);
+        List<ForeignKeyShape> keys = Group(connection, SqliteCatalogQueries.ReadForeignKeys(connection), tables);
+        Dictionary<string, IReadOnlyList<CoveringIndexColumns>> covering = new(StringComparer.OrdinalIgnoreCase);
+
+        return
+        [
+            .. keys.Select(key => new CatalogForeignKey(
+                Main,
+                key.Table,
+                key.Columns,
+                Main,
+                key.LinkedTable,
+                key.LinkedColumns,
+                key.Name,
+                Validated: true,
+                key.OnDelete,
+                key.OnUpdate)
+            {
+                Covered = ForeignKeyNameCoverage.IsServed(key.Columns, CoveringIndexes(connection, key.Table, covering)),
+            }),
+        ];
+    }
+
+    /// <summary>The indexes that can serve a lookup on one table, and the row id's own: an <c>INTEGER PRIMARY KEY</c> is an index SQLite never lists.</summary>
+    private static IReadOnlyList<CoveringIndexColumns> CoveringIndexes(SqliteConnection connection, string table, Dictionary<string, IReadOnlyList<CoveringIndexColumns>> cache)
+    {
+        if (cache.TryGetValue(table, out IReadOnlyList<CoveringIndexColumns>? known))
+        {
+            return known;
+        }
+
+        List<CoveringIndexColumns> indexes =
+        [
+            .. SqliteCatalogQueries.ReadIndexes(connection, table, withText: false).Select(static x => new CoveringIndexColumns(x.KeyColumns, IsValid: true, x.Partial)),
+        ];
+
+        bool withoutRowId = SqliteCatalogQueries.ReadTables(connection, string.Empty, table, 1).FirstOrDefault()?.WithoutRowId ?? false;
+
+        if (!withoutRowId && RowIdAlias(SqliteCatalogQueries.ReadColumns(connection, table)) is { } alias)
+        {
+            indexes.Add(new CoveringIndexColumns([alias], IsValid: true, IsPartial: false));
+        }
+
+        cache[table] = indexes;
+        return indexes;
+    }
+
+    /// <summary>The column that is the table's row id, or <see langword="null" />: a lone <c>INTEGER PRIMARY KEY</c> in a table that has a row id.</summary>
+    private static string? RowIdAlias(IReadOnlyList<SqliteColumnRow> columns)
+    {
+        List<SqliteColumnRow> primary = [.. columns.Where(static x => x.PrimaryKeyPosition > 0)];
+
+        return primary.Count == 1 && string.Equals(primary[0].Type, "INTEGER", StringComparison.OrdinalIgnoreCase) ? primary[0].Name : null;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // One relation
+
+    private static CatalogRelationDetail? Detail(SqliteConnection connection, string name)
+    {
+        List<(SqliteTableRow Row, CatalogRelation Relation)> found = RelationRows(connection, string.Empty, name, 1);
+
+        if (found.Count == 0 || !string.Equals(found[0].Relation.Name, name, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        CatalogRelation relation = found[0].Relation;
+        bool withoutRowId = found[0].Row.WithoutRowId;
+
+        // A virtual table whose module is missing answers every question about its columns with an error: it is shown as it is listed.
+        if (!relation.Readable)
+        {
+            return new CatalogRelationDetail(
+                relation,
+                [],
+                [],
+                [],
+                [],
+                CatalogList<CatalogForeignKey>.Empty,
+                CatalogList<CatalogViewDependency>.Empty);
+        }
+
+        List<SqliteColumnRow> columnRows = SqliteCatalogQueries.ReadColumns(connection, name);
+        string? tableSql = relation.Kind == DatabaseObjectKind.View ? null : SqliteCatalogQueries.ReadSchemaSql(connection, "table", name);
+        bool autoincrement = SqliteDdl.IsAutoincrement(tableSql);
+        string? alias = relation.Kind == DatabaseObjectKind.View || withoutRowId ? null : RowIdAlias(columnRows);
+
+        List<CatalogColumn> columns = [.. columnRows.Where(static x => x.Hidden != 1).Select(x => Column(x, withoutRowId, alias, autoincrement))];
+        List<SqliteIndexRow> indexRows = relation.Kind == DatabaseObjectKind.View ? [] : SqliteCatalogQueries.ReadIndexes(connection, name, withText: true);
+
+        List<CatalogIndex> indexes = [.. indexRows.Select(Index)];
+        List<CatalogConstraint> constraints = [];
+        List<string> primary = [.. columnRows.Where(static x => x.PrimaryKeyPosition > 0).OrderBy(static x => x.PrimaryKeyPosition).Select(static x => x.Name)];
+
+        if (primary.Count > 0)
+        {
+            constraints.Add(new CatalogConstraint("pk_" + name, DatabaseConstraintKind.PrimaryKey, "PRIMARY KEY (" + string.Join(", ", primary) + ")"));
+
+            // The row id's own key is an index SQLite does not list: the browser's row key is read from the primary index, so it is written here, named for what it is.
+            if (alias is not null && !indexes.Any(static x => x.IsPrimary))
+            {
+                indexes.Insert(
+                    0,
+                    new CatalogIndex(
+                        "pk_" + name,
+                        "PRIMARY KEY (" + alias + "), the table's row id",
+                        IsPrimary: true,
+                        IsUnique: true,
+                        IsValid: true,
+                        HasPredicate: false,
+                        HasExpressions: false,
+                        [alias]));
+            }
+        }
+
+        foreach (SqliteIndexRow index in indexRows.Where(static x => x.Origin == "u"))
+        {
+            constraints.Add(new CatalogConstraint(index.Name, DatabaseConstraintKind.Unique, "UNIQUE (" + string.Join(", ", index.KeyColumns) + ")"));
+        }
+
+        List<CatalogTrigger> triggers = Triggers(connection, string.Empty, name, int.MaxValue);
+        List<CatalogForeignKey> keys = [.. ForeignKeys(connection).Where(x => Same(x.Table, name) || Same(x.LinkedTable, name))];
+
+        return new CatalogRelationDetail(
+            relation,
+            columns,
+            constraints,
+            indexes,
+            triggers,
+            new CatalogList<CatalogForeignKey>(keys.Take(DatabaseBrowserLimits.ListCap).ToList(), keys.Count > DatabaseBrowserLimits.ListCap),
+            CatalogList<CatalogViewDependency>.Empty);
+    }
+
+    private static bool Same(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+
+    internal static CatalogColumn Column(SqliteColumnRow row, bool withoutRowId, string? rowIdAlias, bool autoincrement)
+    {
+        bool isAlias = rowIdAlias is not null && string.Equals(rowIdAlias, row.Name, StringComparison.Ordinal);
+
+        // SQLite lets a primary key column hold NULL in a table with a row id, except the row id itself; a WITHOUT ROWID table's key is NOT NULL by definition.
+        bool primaryOfWithoutRowId = row.PrimaryKeyPosition > 0 && withoutRowId;
+
+        return new CatalogColumn(
+            row.Name,
+            row.Cid + 1,
+            row.Type,
+            row.NotNull || isAlias || primaryOfWithoutRowId,
+            row.Default,
+            isAlias && autoincrement ? DatabaseIdentityKind.ByDefault : DatabaseIdentityKind.None,
+            row.Hidden switch
+            {
+                2 => CatalogGeneratedKind.Virtual,
+                3 => CatalogGeneratedKind.Stored,
+                _ => CatalogGeneratedKind.None,
+            },
+            Sortable: true,
+            Comment: null);
+    }
+
+    internal static CatalogIndex Index(SqliteIndexRow row)
+    {
+        string columns = string.Join(", ", row.KeyColumns.Select(static x => x ?? "(expression)"));
+
+        string definition = row.Sql ?? (row.Origin == "pk" ? "PRIMARY KEY (" + columns + ")" : "UNIQUE (" + columns + ")");
+
+        return new CatalogIndex(
+            row.Name,
+            definition,
+            IsPrimary: row.Origin == "pk",
+            IsUnique: row.Unique,
+            IsValid: true,
+            HasPredicate: row.Partial,
+            HasExpressions: row.KeyColumns.Any(static x => x is null),
+            row.KeyColumns);
+    }
+}

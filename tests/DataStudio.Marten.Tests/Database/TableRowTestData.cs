@@ -6,9 +6,9 @@ namespace DataStudio.Marten.Tests.Database;
 /// <summary>Catalog rows for the row reader's unit tests, built the way the catalog reader builds them.</summary>
 internal static class TableRowTestData
 {
-    /// <summary>What Postgres says of walking a relation: it can range-scan by ctid from PG 14.</summary>
+    /// <summary>What Postgres says of walking a relation: its own answer for a server of version 14 or 13 (it can range-scan by ctid from PG 14).</summary>
     public static RowWalkCapabilities Walk(bool tidRange) =>
-        new(tidRange, "Postgres before 14 cannot range-scan by ctid, so a table with no key pages by offset.");
+        DataStudio.Postgres.Services.Database.PostgresRowSource.Walk(tidRange ? new Version(14, 0) : new Version(13, 0));
 
     /// <summary>The Postgres module's engine.</summary>
     public static DataStudio.Postgres.Services.Database.PostgresEngine Engine { get; } = DataStudio.Postgres.Services.Database.PostgresEngine.ForRole();

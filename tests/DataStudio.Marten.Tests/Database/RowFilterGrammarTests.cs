@@ -38,7 +38,7 @@ public class RowFilterGrammarTests
     [InlineData("status = approved", nameof(RowFilterOperator.Equal), "approved")]
     public void Every_form_parses_and_keeps_the_raw_value(string text, string op, string? value)
     {
-        RowFilterParse parse = RowFilterGrammar.Parse(text, Columns);
+        RowFilterParse parse = RowFilterGrammar.Parse(text, Columns, TableRowTestData.Text);
 
         parse.Errors.Should().BeEmpty();
         RowFilterTerm term = parse.Terms.Should().ContainSingle().Which;
@@ -51,7 +51,7 @@ public class RowFilterGrammarTests
     {
         const string text = "status = approved  total >= 0100.00 entity_key is:null";
 
-        RowFilterParse parse = RowFilterGrammar.Parse(text, Columns);
+        RowFilterParse parse = RowFilterGrammar.Parse(text, Columns, TableRowTestData.Text);
 
         parse.Errors.Should().BeEmpty();
         parse.Terms.Select(static x => x.Column).Should().Equal("status", "total", "entity_key");
@@ -69,7 +69,7 @@ public class RowFilterGrammarTests
     [InlineData("entity_key = a=b", "a=b")]
     public void Quoted_values_are_how_to_say_anything(string text, string value)
     {
-        RowFilterParse parse = RowFilterGrammar.Parse(text, Columns);
+        RowFilterParse parse = RowFilterGrammar.Parse(text, Columns, TableRowTestData.Text);
 
         parse.Errors.Should().BeEmpty();
         parse.Terms.Should().ContainSingle().Which.Value.Should().Be(value);
@@ -78,9 +78,9 @@ public class RowFilterGrammarTests
     [Fact]
     public void A_bare_column_matches_case_insensitively_and_the_catalogs_spelling_is_kept()
     {
-        RowFilterGrammar.Parse("STATUS = draft", Columns).Terms.Single().Column.Should().Be("status");
-        RowFilterGrammar.Parse("\"Name\" = x", Columns).Terms.Single().Column.Should().Be("Name");
-        RowFilterGrammar.Parse("NAME = x", Columns).Terms.Single().Column.Should().Be("NAME", "an exact match wins");
+        RowFilterGrammar.Parse("STATUS = draft", Columns, TableRowTestData.Text).Terms.Single().Column.Should().Be("status");
+        RowFilterGrammar.Parse("\"Name\" = x", Columns, TableRowTestData.Text).Terms.Single().Column.Should().Be("Name");
+        RowFilterGrammar.Parse("NAME = x", Columns, TableRowTestData.Text).Terms.Single().Column.Should().Be("NAME", "an exact match wins");
     }
 
     [Theory]
@@ -98,7 +98,7 @@ public class RowFilterGrammarTests
     [InlineData("= 5", 0, 1, "does not start a filter term")]
     public void Every_problem_is_a_value_with_a_position(string text, int position, int length, string message)
     {
-        RowFilterParse parse = RowFilterGrammar.Parse(text, Columns);
+        RowFilterParse parse = RowFilterGrammar.Parse(text, Columns, TableRowTestData.Text);
 
         // The first problem is the one asked about; "= 5" goes on to report the orphaned 5 as well.
         parse.Errors.Should().NotBeEmpty(text);
@@ -111,7 +111,7 @@ public class RowFilterGrammarTests
     [Fact]
     public void A_column_that_cannot_be_quoted_is_refused()
     {
-        RowFilterParse parse = RowFilterGrammar.Parse("\"bad\"\"col\" = 1", Columns);
+        RowFilterParse parse = RowFilterGrammar.Parse("\"bad\"\"col\" = 1", Columns, TableRowTestData.Text);
 
         parse.Terms.Should().BeEmpty();
         parse.Errors.Should().ContainSingle().Which.Message.Should().Contain("cannot be put into SQL safely");
@@ -120,7 +120,7 @@ public class RowFilterGrammarTests
     [Fact]
     public void Substring_and_null_tests_work_on_a_column_with_no_ordering()
     {
-        RowFilterParse parse = RowFilterGrammar.Parse("payload ~ DESADV location is:notnull", Columns);
+        RowFilterParse parse = RowFilterGrammar.Parse("payload ~ DESADV location is:notnull", Columns, TableRowTestData.Text);
 
         parse.Errors.Should().BeEmpty();
         parse.Terms.Select(static x => x.Operator).Should().Equal(RowFilterOperator.Contains, RowFilterOperator.IsNotNull);
@@ -129,7 +129,7 @@ public class RowFilterGrammarTests
     [Fact]
     public void One_bad_term_does_not_silence_the_others()
     {
-        RowFilterParse parse = RowFilterGrammar.Parse("status = draft nope = 1 total > 5", Columns);
+        RowFilterParse parse = RowFilterGrammar.Parse("status = draft nope = 1 total > 5", Columns, TableRowTestData.Text);
 
         parse.Terms.Select(static x => x.Column).Should().Equal("status", "total");
         parse.Errors.Should().ContainSingle();
@@ -140,7 +140,7 @@ public class RowFilterGrammarTests
     [InlineData("   ")]
     [InlineData(null)]
     public void Nothing_typed_is_no_filter(string? text) =>
-        RowFilterGrammar.Parse(text, Columns).Should().BeEquivalentTo(RowFilterParse.Empty);
+        RowFilterGrammar.Parse(text, Columns, TableRowTestData.Text).Should().BeEquivalentTo(RowFilterParse.Empty);
 
     [Theory]
     [InlineData("\"")]
@@ -155,7 +155,7 @@ public class RowFilterGrammarTests
     [InlineData("status = 'x\\")]
     public void It_never_throws(string text)
     {
-        RowFilterParse parse = RowFilterGrammar.Parse(text, Columns);
+        RowFilterParse parse = RowFilterGrammar.Parse(text, Columns, TableRowTestData.Text);
 
         parse.HasErrors.Should().BeTrue();
         parse.Errors.Should().OnlyContain(x => x.Position >= 0 && x.Position <= text.Length && x.Length >= 1);
@@ -176,7 +176,7 @@ public class RowFilterGrammarTests
         RowFilterOperator op = Enum.Parse<RowFilterOperator>(opName);
         string text = RowFilterGrammar.Format(column, op, value);
 
-        RowFilterParse parse = RowFilterGrammar.Parse(text, Columns);
+        RowFilterParse parse = RowFilterGrammar.Parse(text, Columns, TableRowTestData.Text);
 
         parse.Errors.Should().BeEmpty(text);
         RowFilterTerm term = parse.Terms.Should().ContainSingle().Which;
@@ -193,7 +193,7 @@ public class RowFilterGrammarTests
         foreach (string column in new[] { "order total", "a=b" })
         {
             string text = RowFilterGrammar.Format(column, RowFilterOperator.Equal, "1");
-            RowFilterGrammar.Parse(text, odd).Terms.Should().ContainSingle().Which.Column.Should().Be(column, text);
+            RowFilterGrammar.Parse(text, odd, TableRowTestData.Text).Terms.Should().ContainSingle().Which.Column.Should().Be(column, text);
         }
     }
 }

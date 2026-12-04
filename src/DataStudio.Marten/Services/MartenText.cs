@@ -87,6 +87,7 @@ internal static class MartenText
         RowNamedByUnvalidatedKeyMissing =
             "The row it names does not exist: this foreign key is NOT VALID, so rows older than it were never checked.",
         UnsortableColumnClause = "which has no ordering (no default btree operator class)",
+        UncomparableColumnClause = "which has no ordering Postgres can compare with (no default btree operator class)",
         AggregateHasNoBody = "An aggregate has no body Postgres will print: pg_get_functiondef refuses aggregates (42809).",
         StoreOwnObjects = "Marten's own objects",
         StoreName = "Marten",

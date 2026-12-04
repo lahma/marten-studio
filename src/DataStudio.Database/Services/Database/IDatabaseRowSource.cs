@@ -22,7 +22,7 @@ internal enum RowSizeJudgement
     /// <summary>Large enough that a speculative count or a scan is declined.</summary>
     Large,
 
-    /// <summary>The catalog says nothing; the bounded probe (<see cref="IDatabaseRowSource.IsAboveThresholdAsync" />) decides.</summary>
+    /// <summary>The catalog says nothing; the bounded probe (<see cref="IDatabaseRowTransaction.IsAboveThresholdAsync" />), run on the read's own session, decides.</summary>
     Probe,
 }
 
@@ -138,17 +138,6 @@ internal interface IDatabaseRowSource
     /// <param name="relation">The relation.</param>
     RowSizeJudgement JudgeSize(CatalogRelation relation);
 
-    /// <summary>
-    /// Whether a relation holds more than <paramref name="threshold" /> rows, by a probe bounded by the threshold - asked only where
-    /// <see cref="JudgeSize" /> said <see cref="RowSizeJudgement.Probe" />.
-    /// </summary>
-    /// <param name="grant">The grant the read runs under.</param>
-    /// <param name="schema">The relation's schema.</param>
-    /// <param name="name">The relation's name.</param>
-    /// <param name="threshold">The studio's <c>ExactCountThreshold</c>.</param>
-    /// <param name="cancellationToken">Cancels the probe.</param>
-    Task<bool> IsAboveThresholdAsync(DatabaseRowGrant grant, string schema, string name, long threshold, CancellationToken cancellationToken);
-
     /// <summary>Whether an exception is a read going wrong, which a page renders rather than throws.</summary>
     /// <param name="exception">The exception.</param>
     bool IsReadFailure(Exception exception);
@@ -240,12 +229,33 @@ internal interface IDatabaseRowTransaction
         ReferenceBudget budget,
         CancellationToken cancellationToken);
 
-    /// <summary>The bounded probe of <see cref="IDatabaseRowSource.IsAboveThresholdAsync" />, on this guarded call's connection.</summary>
+    /// <summary>
+    /// Whether a relation holds more than <paramref name="threshold" /> rows, by a probe bounded by the threshold, on this guarded call's connection - asked only where
+    /// <see cref="IDatabaseRowSource.JudgeSize" /> said <see cref="RowSizeJudgement.Probe" />. It is never a read of its own: it runs inside the call a read is already making.
+    /// </summary>
     /// <param name="schema">The relation's schema.</param>
     /// <param name="name">The relation's name.</param>
-    /// <param name="threshold">The threshold.</param>
+    /// <param name="threshold">The studio's <c>ExactCountThreshold</c>.</param>
     /// <param name="cancellationToken">Cancels the probe.</param>
     Task<bool> IsAboveThresholdAsync(string schema, string name, long threshold, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <see cref="IsAboveThresholdAsync" /> as one of a row's reference checks: it fails alone, so that a probe the engine refuses - a timeout of its own - is a value and the
+    /// checks after it still run, and a probe its limit stopped is charged to <paramref name="budget" />.
+    /// </summary>
+    /// <param name="schema">The relation's schema.</param>
+    /// <param name="name">The relation's name.</param>
+    /// <param name="threshold">The studio's <c>ExactCountThreshold</c>.</param>
+    /// <param name="gate">The visitor's gate, whose withheld schemas mask what the engine says.</param>
+    /// <param name="budget">The time the row's checks are given.</param>
+    /// <param name="cancellationToken">Cancels the probe.</param>
+    Task<(bool Ok, bool Value, TableRowError? Error)> TryIsAboveThresholdAsync(
+        string schema,
+        string name,
+        long threshold,
+        DatabaseGate gate,
+        ReferenceBudget budget,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>D8's rule, once: whether an exact count of a relation may run, given the cheap answer already in hand.</summary>

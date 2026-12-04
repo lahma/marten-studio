@@ -483,6 +483,9 @@ a ToListAsync() with no Take() or paging
 [UnclearedDeadRows]
 every document Marten upserts leaves a dead row version that is never cleared
 
+[UncomparableColumnClause]
+which has no ordering Postgres can compare with (no default btree operator class)
+
 [UndeclaredDocumentDenial]
 This view reads a Marten document table that no registered store declares yet, and the host hides some document types from the studio (MartenOptions.IsDocumentTypeVisible), so the studio cannot tell whether this one is hidden.
 
@@ -549,6 +552,12 @@ every capability of the Marten pages
 [EveryCapabilityOff("DataStudioOptions.ReadOnly")]
 every capability
 
+[ForeignTableRowsDenial("fdw_server")]
+A foreign table is listed, never read: reading it would reach the remote server 'fdw_server'.
+
+[ForeignTableRowsDenial(null)]
+A foreign table is listed, never read: reading it would reach the remote server.
+
 [HostRefusedRead("42P01")]
 Postgres refused a read (42P01); its own words are withheld: the schemas they may name could not be checked for you
 
@@ -557,6 +566,9 @@ The role 'example_role' (MartenOptions.SqlConsoleRole) has no SELECT privilege o
 
 [OptionName("Example")]
 MartenOptions.Example
+
+[PartitionedPagingNote("ctid")]
+A partitioned table with no key pages by offset: a ctid repeats from one partition to the next.
 
 [RelationshipsReadRefusedWithheld("42501")]
 42501: Postgres refused a read. Its own words are withheld: the schemas they may name could not be checked for you.

@@ -219,7 +219,7 @@ internal class DatabaseText
         "Your account may not read definitions here. " + WritePolicyRefused(capabilities) + Scope(null);
 
     /// <summary>What a relation the connection's own role may not read says, when no <c>SqlConsoleRole</c> is set.</summary>
-    public string NoSelectPrivilege =>
+    public virtual string NoSelectPrivilege =>
         char.ToUpperInvariant(SourcePossessive[0]) + SourcePossessive[1..] + " " + EngineName + " role has no SELECT privilege on it.";
 
     /// <summary>What a relation the named role may not read says.</summary>
@@ -228,7 +228,7 @@ internal class DatabaseText
         "The role '" + role + "' (" + OptionName("SqlConsoleRole") + ") has no SELECT privilege on it.";
 
     /// <summary>What a sequence value refused for the reading role's want of a privilege says, when no <c>SqlConsoleRole</c> is set.</summary>
-    public string SequenceNoPrivilege =>
+    public virtual string SequenceNoPrivilege =>
         char.ToUpperInvariant(SourcePossessive[0]) + SourcePossessive[1..] + " " + EngineName + " role has neither SELECT nor USAGE on it.";
 
     /// <summary>What a sequence value refused for the named role's want of a privilege says.</summary>
@@ -353,7 +353,7 @@ internal class DatabaseText
 
     /// <summary>Why a foreign table is listed and never read.</summary>
     /// <param name="server">The foreign server, or <see langword="null" /> when the catalog did not say.</param>
-    public static string ForeignTableRowsDenial(string? server) =>
+    public virtual string ForeignTableRowsDenial(string? server) =>
         "A foreign table is listed, never read: reading it would reach the remote server" + (server is null ? string.Empty : " '" + server + "'") + ".";
 
     /// <summary>Why a relation whose name cannot be quoted is listed and never read.</summary>
@@ -378,9 +378,12 @@ internal class DatabaseText
     /// <summary>The clause that says why a column cannot be sorted by: "<c>'x' is T, </c>this<c>, so it cannot be sorted by.</c>"</summary>
     public required string UnsortableColumnClause { get; init; }
 
+    /// <summary>The clause that says why a comparison on a column is refused: "<c>'x' is T, </c>this<c>. Use ~ or is:null on it.</c>"</summary>
+    public required string UncomparableColumnClause { get; init; }
+
     /// <summary>What the paging note says of a partitioned table with no key, whose rows share no locator.</summary>
     /// <param name="locatorName">The engine's name for its locator.</param>
-    public static string PartitionedPagingNote(string locatorName) =>
+    public virtual string PartitionedPagingNote(string locatorName) =>
         "A partitioned table with no key pages by offset: a " + locatorName + " repeats from one partition to the next.";
 
     /// <summary>What the paging note says when the engine could not walk a keyless relation by its locator and gave no reason.</summary>

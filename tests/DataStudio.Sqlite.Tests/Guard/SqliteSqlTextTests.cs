@@ -34,8 +34,24 @@ public class SqliteSqlTextTests
     [Fact]
     public void A_where_clause_compares_each_column_with_its_literal_and_tests_a_null_with_is_null()
     {
-        Text.WhereClause([new("id", "7"), new("name", null)]).Should().Be("where \"id\" = '7'\n  and \"name\" is null");
+        Text.WhereClause([new("id", "7"), new("name", null)]).Should().Be("where \"id\" = 7\n  and \"name\" is null");
     }
+
+    [Theory]
+    [InlineData("7", "7")]
+    [InlineData("-3", "-3")]
+    [InlineData("2.5", "2.5")]
+    [InlineData("007", "'007'")]
+    [InlineData("7.0", "'7.0'")]
+    [InlineData("1e5", "'1e5'")]
+    [InlineData("12345678901234567890", "'12345678901234567890'")]
+    [InlineData("", "''")]
+    [InlineData("hello", "'hello'")]
+    [InlineData("x'0aFF'", "x'0AFF'")]
+    [InlineData("x''", "x''")]
+    [InlineData("x'0aF'", "'x''0aF'''")]
+    public void A_literal_follows_the_value_a_number_as_it_is_printed_is_bare_a_blob_is_hex_and_the_rest_is_quoted(string value, string literal) =>
+        SqliteSqlText.Literal(value).Should().Be(literal);
 
     [Fact]
     public void A_quote_in_a_literal_is_doubled_and_a_backslash_is_left_alone()
@@ -59,7 +75,7 @@ public class SqliteSqlTextTests
     [Fact]
     public void A_row_statement_is_the_select_of_its_table_and_the_where_clause_of_its_key()
     {
-        Text.RowStatement("main", "t", [new("id", "7")]).Should().Be("select * from \"main\".\"t\"\nwhere \"id\" = '7'");
+        Text.RowStatement("main", "t", [new("id", "7")]).Should().Be("select * from \"main\".\"t\"\nwhere \"id\" = 7");
     }
 
     /// <summary>The text is only ever shown: pasted into the studio's own read-only console it must parse, so SQLite itself is asked to prepare what the builder wrote.</summary>

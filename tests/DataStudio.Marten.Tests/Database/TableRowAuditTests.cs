@@ -13,7 +13,7 @@ public class TableRowAuditTests
         TableRowService.Plan(
             TableRowTestData.Relation(), TableRowTestData.QuartzColumns, TableRowTestData.QuartzKey, paging, sort, descending, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text);
 
-    private static RowFilterParse Filter(string? text) => RowFilterGrammar.Parse(text, TableRowTestData.QuartzColumns);
+    private static RowFilterParse Filter(string? text) => RowFilterGrammar.Parse(text, TableRowTestData.QuartzColumns, TableRowTestData.Text);
 
     private static string Signature(TableRowRequest request) =>
         TableRowService.AuditSignature(

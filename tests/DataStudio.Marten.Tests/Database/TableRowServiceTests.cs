@@ -332,7 +332,8 @@ public class TableRowServiceTests
 
         RowFilterParse parse = RowFilterGrammar.Parse(
             "next_fire_time > 5 sched_name ~ nightly nope = 1",
-            TableRowTestData.QuartzColumns);
+            TableRowTestData.QuartzColumns,
+            TableRowTestData.Text);
 
         RowFilterVerdict verdict = TableRowService.BuildVerdict(detail, TableRowTestData.QuartzKey, parse, null, TableRowPagingMode.Key, TableRowTestData.Text);
 

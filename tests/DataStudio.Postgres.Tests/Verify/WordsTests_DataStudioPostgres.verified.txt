@@ -439,7 +439,7 @@ A document table that a store owns is read through that store's own screens, nev
 The event store's tables are browsed in Streams, the Feed and Projections, where tenancy and archiving apply - never raw.
 
 [StoreInfrastructureRowsDenial]
-A store's own bookkeeping tables are never browsed raw.
+Marten's own bookkeeping (every mt_ object, mt_tenant_databases' connection strings included) is never browsed raw.
 
 [StoreInternalTitle]
 Named like Marten's own (mt_): a Marten store's document, event or bookkeeping object. Its rows are never read here; browse them on the Marten pages.
@@ -476,6 +476,9 @@ a query with no LIMIT or paging
 
 [UnclearedDeadRows]
 every row updated or deleted leaves a dead row version that is never cleared
+
+[UncomparableColumnClause]
+which has no ordering Postgres can compare with (no default btree operator class)
 
 [UndeclaredDocumentDenial]
 This view reads a table the studio cannot place yet, and the host hides some tables from the studio, so the studio cannot tell whether this one is hidden.
@@ -543,6 +546,12 @@ every capability of the Postgres pages
 [EveryCapabilityOff("DataStudioOptions.ReadOnly")]
 every capability
 
+[ForeignTableRowsDenial("fdw_server")]
+A foreign table is listed, never read: reading it would reach the remote server 'fdw_server'.
+
+[ForeignTableRowsDenial(null)]
+A foreign table is listed, never read: reading it would reach the remote server.
+
 [HostRefusedRead("42P01")]
 Postgres refused a read (42P01); its own words are withheld: the schemas they may name could not be checked for you
 
@@ -551,6 +560,9 @@ The role 'example_role' (PostgresOptions.SqlConsoleRole) has no SELECT privilege
 
 [OptionName("Example")]
 PostgresOptions.Example
+
+[PartitionedPagingNote("ctid")]
+A partitioned table with no key pages by offset: a ctid repeats from one partition to the next.
 
 [RelationshipsReadRefusedWithheld("42501")]
 42501: Postgres refused a read. Its own words are withheld: the schemas they may name could not be checked for you.

@@ -7,7 +7,8 @@ namespace DataStudio.Postgres.Tests.Conventions;
 /// <summary>
 /// The database kit and its core are the engines' common ground (D51): outside a comment, no file of either names the Postgres catalog (<c>ctid</c>, <c>pg_class</c>), Postgres, Npgsql or
 /// Marten. What a module alone knows reaches the kit through the module's registered seams and its words. The few places that still do are listed, each with the one thing it
-/// says, so that a new one fails this test and an old one that goes is noticed; none of them is read by a SQLite host's visitor today.
+/// says, so that a new one fails this test and an old one that goes is noticed; none of them is read by a SQLite host's visitor today. Each is listed with how many times its file
+/// says it, so a new mention in a file that already has one fails too.
 /// </summary>
 public partial class KitNeutralityTests
 {
@@ -18,14 +19,13 @@ public partial class KitNeutralityTests
     /// <summary>Every file and name that is known and not yet neutral: identifiers of the store gate (<c>MartenReach</c>) and of the query modes, and pages' sentences about the engine's types.</summary>
     private static readonly string[] Known =
     [
-        "src/DataStudio.Database/Components/Pages/Database/TableRowsTab.razor: Marten",
-        "src/DataStudio.Database/Components/Pages/Query/SavedQueryDrawer.razor: Marten",
-        "src/DataStudio.Database/Components/Shared/SqlCellView.razor: Postgres",
-        "src/DataStudio.Database/Components/Shared/VectorIndexSummary.razor: pg_class",
-        "src/DataStudio.Database/Services/Database/DatabaseGate.cs: Marten",
-        "src/DataStudio.Database/Services/Database/RowFilterGrammar.cs: Postgres",
-        "src/DataStudio.Database/Services/Query/QueryMode.cs: Marten",
-        "src/DataStudio.Database/Services/Query/QuerySavedQueries.cs: Marten",
+        "src/DataStudio.Database/Components/Pages/Database/TableRowsTab.razor: Marten x2",
+        "src/DataStudio.Database/Components/Pages/Query/SavedQueryDrawer.razor: Marten x1",
+        "src/DataStudio.Database/Components/Shared/SqlCellView.razor: Postgres x1",
+        "src/DataStudio.Database/Components/Shared/VectorIndexSummary.razor: pg_class x1",
+        "src/DataStudio.Database/Services/Database/DatabaseGate.cs: Marten x7",
+        "src/DataStudio.Database/Services/Query/QueryMode.cs: Marten x1",
+        "src/DataStudio.Database/Services/Query/QuerySavedQueries.cs: Marten x1",
     ];
 
     private static readonly string[] Projects = ["DataStudio.Database", "DataStudio.Database.Core"];
@@ -49,7 +49,8 @@ public partial class KitNeutralityTests
             .. files
                 .SelectMany(static x => Code(File.ReadAllText(x)).Split('\n')
                     .SelectMany(line => Names().Matches(line).Select(match => SourceScanner.Relative(x) + ": " + match.Value)))
-                .Distinct(StringComparer.Ordinal)
+                .GroupBy(static x => x, StringComparer.Ordinal)
+                .Select(static x => x.Key + " x" + x.Count().ToString(System.Globalization.CultureInfo.InvariantCulture))
                 .Order(StringComparer.Ordinal),
         ];
 

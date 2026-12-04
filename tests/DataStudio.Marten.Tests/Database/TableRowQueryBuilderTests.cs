@@ -398,7 +398,8 @@ public class TableRowQueryBuilderTests
         // and that is the only spelling the builder ever sees.
         RowFilterParse parse = RowFilterGrammar.Parse(
             "NEXT_FIRE_TIME > 5",
-            [TableRowTestData.Column("next_fire_time", "bigint", position: 1)]);
+            [TableRowTestData.Column("next_fire_time", "bigint", position: 1)],
+            TableRowTestData.Text);
 
         parse.Errors.Should().BeEmpty();
 

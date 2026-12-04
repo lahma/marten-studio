@@ -45,13 +45,10 @@ internal sealed class PostgresEngine : IDatabaseEngine
     public string ReadIdentity => role() ?? string.Empty;
 
     /// <inheritdoc />
-    public string LocatorName => "ctid";
+    public string LocatorName => Ctid.Name;
 
     /// <inheritdoc />
     public bool IsSystemSchema(string schema) => PostgresDescriptor.Instance.IsSystemSchema(schema);
-
-    /// <inheritdoc />
-    public bool IsValidSchemaEntry(string? entry) => BrowsableSchemaMatcher.IsValidEntry(entry);
 
     /// <inheritdoc />
     public bool IsQuotable(string? name) => DatabaseCatalogQueries.IsQuotable(name);
