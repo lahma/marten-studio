@@ -218,7 +218,7 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
     `DotNetObjectReference` that pins the component undisposed and the page's `CancellationTokenSource` uncancelled. A
     filter still rethrows anything that is a real bug (history: decision-notes.md, hard rule 15).
 16. **The fences are the assemblies, and each package takes exactly what it needs.** The references run one way: **Marten →
-    Postgres → kit → shell, kit → core, Postgres → engine → core, Sqlite → shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core,
+    Postgres → kit → shell, kit → core, Postgres → engine → core, Sqlite → kit, shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core,
     Kafka.Dekaf → Kafka.Core, Kafka.Wolverine → Kafka.Core** (the core is `DataStudio.Database.Core`, the kit `DataStudio.Database`), and what no arrow
     names is a reference that does not exist.
     - **The shell, `src/DataStudio`, references ASP.NET Core and nothing else**: no project, no `Npgsql`, no Marten, JasperFx
@@ -234,7 +234,7 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
       no Kafka client and no other module, so a database module added later (SQLite, Fisher) builds on it without it knowing the module exists.
       `DatabaseFenceTests` (`DataStudio.Postgres.Tests`) holds it at the project file, the restore graph and the built references, and its code
       binds no type of any of those.
-    - **The SQLite module, `src/DataStudio.Sqlite`, references the shell, the core and `Microsoft.Data.Sqlite.Core` and nothing else**: never
+    - **The SQLite module, `src/DataStudio.Sqlite`, references the shell, the core, the kit and `Microsoft.Data.Sqlite.Core` and nothing else**: never
       `Microsoft.Data.Sqlite` or a native SQLite bundle (a bundle would replace the host's own SQLite), no Npgsql, no Marten and no Kafka, at the project
       file, the restore graph and the built references, and its source names none of them (`SqliteFenceTests`, `DataStudio.Sqlite.Tests`).
     - **The Postgres module, `src/DataStudio.Postgres`, and the engine, `src/DataStudio.Postgres.Diagnostics`,

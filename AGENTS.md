@@ -158,11 +158,11 @@ The rules that hold in every directory are whole here. The others are in their a
     behaviour is to stop and report the question, never to guess. Full text: hard rule 13.
 
 16. **The fences are the assemblies.** The references run one way: Marten → Postgres → kit → shell, kit → core, Postgres → engine → core,
-    Sqlite → shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core, Kafka.Dekaf → Kafka.Core, Kafka.Wolverine → Kafka.Core
+    Sqlite → kit, shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core, Kafka.Dekaf → Kafka.Core, Kafka.Wolverine → Kafka.Core
     (the core is `DataStudio.Database.Core`, the kit `DataStudio.Database`). **The shell, `src/DataStudio`, references ASP.NET Core and nothing
     else** (`ShellFenceTests`). **The core references no ASP.NET Core, no driver and no `DataStudio.*` project** (`DatabaseCoreFenceTests`);
     **the kit references the shell, the core and ASP.NET Core only**, no driver, no store library, no Kafka client and no other module
-    (`DatabaseFenceTests`); **the SQLite module references the shell, the core and `Microsoft.Data.Sqlite.Core` only**, never a native SQLite
+    (`DatabaseFenceTests`); **the SQLite module references the shell, the core, the kit and `Microsoft.Data.Sqlite.Core` only**, never a native SQLite
     bundle (`SqliteFenceTests`). **The Postgres module and the engine, `src/DataStudio.Postgres` and
     `src/DataStudio.Postgres.Diagnostics`, reference no Marten, JasperFx or Weasel assembly or package**, directly, through a
     project or transitively: `PostgresFenceTests` holds that line at the project files, the restore graphs, the built
@@ -255,7 +255,7 @@ The Postgres module takes the shell, the kit and `DataStudio.Postgres.Diagnostic
 (`Marten`, floor `10.0.0-rc.4` and below 11.0.0, and the Postgres module at exactly its own version), plus the framework reference; it has no direct `Npgsql`, which
 arrives through `Weasel.Postgresql`. The engine (`DataStudio.Postgres.Diagnostics`) takes the core at exactly its own version, `Npgsql` (floor `9.0.4`) and four
 `Microsoft.Extensions.*` abstractions (floor `10.0.0`), with no framework reference at all. The SQLite module (`DataStudio.Sqlite`, not packed yet) takes
-the shell, the core and `Microsoft.Data.Sqlite.Core` (floor `8.0.0`), never a native SQLite bundle. The Kafka module takes the shell and
+the shell, the core, the kit and `Microsoft.Data.Sqlite.Core` (floor `8.0.0`), never a native SQLite bundle. The Kafka module takes the shell and
 `DataStudio.Kafka.Core`, each at exactly its own version, plus the framework reference; the Kafka engine takes three `Microsoft.Extensions.*` abstractions (floor `10.0.0`, nothing it takes raises it)
 and no Kafka client; the Confluent driver `DataStudio.Kafka.Confluent` takes `DataStudio.Kafka.Core` at exactly its own version, `Confluent.Kafka` (floor
 `2.14.0`) and the same three abstractions at `10.0.0`; the Dekaf driver `DataStudio.Kafka.Dekaf` `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three codec packages (floor
@@ -281,7 +281,7 @@ Full text: [authorization.md](docs/maintainers/authorization.md#d5).
 
 **D12 — The data seam is internal, across every assembly.** Per-area service interfaces (`IDocumentDataService`,
 `IEventDataService`, …) are internal, with `InternalsVisibleTo` for the test projects and along the references: from the shell to
-the three modules, from the core to the engine, the kit, the Postgres, Marten and SQLite modules, from the engine to the Postgres and Marten modules, from the
+the kit and the four modules, from the core to the engine, the kit, the Postgres, Marten and SQLite modules, from the engine to the Postgres and Marten modules, from the
 kit to the Postgres, Marten and SQLite modules, from the Postgres module to the Marten module, and from
 `DataStudio.Kafka.Core` to the Kafka module, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Wolverine` (D30). Each package's *registration* surface is
 snapshot-tested: the shell's two static classes and two classes; the Postgres module's one static class, two classes and one record; the Marten
