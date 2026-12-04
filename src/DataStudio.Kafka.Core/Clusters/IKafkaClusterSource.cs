@@ -15,7 +15,7 @@ internal interface IKafkaClusterSource
     /// <summary>The source's name for notes and logs, for example <c>Wolverine</c>.</summary>
     string Name { get; }
 
-    /// <summary>Called once, when the registry is built. Must not throw: every failure is a note.</summary>
+    /// <summary>Called when the registry is built, and once more if that answer was incomplete. Must not throw: every failure is a note.</summary>
     KafkaClusterContribution Contribute();
 }
 
@@ -24,8 +24,8 @@ internal interface IKafkaClusterSource
 /// <param name="Notes">What was not listed.</param>
 /// <param name="Incomplete">
 /// Whether the answer will be fuller later: the registry then asks the source <em>once more</em>, on the first access after
-/// <paramref name="CompleteWhen" /> has fired, and takes from that answer only the tenant clusters it adds. It never changes or removes an entry
-/// already listed, and never asks a third time.
+/// <paramref name="CompleteWhen" /> has fired, and adds from that answer what the first did not list (a cluster or a tenant); a key it already listed is skipped, and an entry
+/// already listed is never changed or removed, and it never asks a third time.
 /// </param>
 /// <param name="CompleteWhen">
 /// The token that fires when the source can complete its answer (Wolverine's <c>ApplicationStarted</c>). The engine cannot see the host's

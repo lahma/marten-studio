@@ -722,7 +722,7 @@ group never joined), and `Redaction/MaskTextTests`.
 ## D43
 
 **D43 — DataStudio.Kafka.Wolverine discovers configuration and nothing else.** `UseWolverineKafka()` reads the built `WolverineOptions` once, when
-the cluster registry is first built, through DataStudio.Kafka.Core's internal `IKafkaClusterSource` (`InternalsVisibleTo`, an exact version pin and a
+the cluster registry is first built, and once more after the host has started, through DataStudio.Kafka.Core's internal `IKafkaClusterSource` (`InternalsVisibleTo`, an exact version pin and a
 version guard). It starts, connects and writes nothing, runs no builder callback itself (it hands the consumer and admin ones, unrun, to the Dekaf driver, which runs them behind its read-only check: D37), and reads no message store or handler graph. Broker-per-tenant
 clusters (`{cluster}/{tenant}`, `TenantId` on the resource) come from a reflection probe of three members that fails closed. Before it reads a
 transport, the adapter checks, by reflection and without invoking anything, that `KafkaTransport.ConsumerConfig`, `ProducerConfig` and

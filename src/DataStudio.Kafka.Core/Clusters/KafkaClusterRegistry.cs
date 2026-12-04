@@ -101,7 +101,7 @@ internal sealed class KafkaClusterRegistry
     /// </summary>
     public KafkaEngineSnapshot Settings { get; }
 
-    /// <summary>Every cluster, in the order the host added them, then the clusters of each source in the order the source found them.</summary>
+    /// <summary>Every cluster, in the order the host added them, then the clusters of each source in the order the source found them; a cluster a source adds on its second read is appended after every entry already listed.</summary>
     public IReadOnlyList<KafkaClusterDefinition> Clusters => Current.Clusters;
 
     /// <summary>What the sources could not list, for the Settings page; the log has the same without the names.</summary>
@@ -243,14 +243,6 @@ internal sealed class KafkaClusterRegistry
 
         foreach (KafkaContributedCluster contributed in contribution.Clusters)
         {
-            // The second answer repeats what the first listed: that is not said twice, and never replaced.
-            if (secondRead
-                && byKey.TryGetValue(KafkaClusterKey.Compose(contributed.Key, contributed.TenantId), out KafkaClusterDefinition? listedByThisSource)
-                && string.Equals(listedByThisSource.Source, sourceName, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
             IReadOnlyList<string> problems = KafkaEngineOptionsValidation.ValidateContributed(contributed, options.Driver);
 
             if (problems.Count > 0)
@@ -266,6 +258,14 @@ internal sealed class KafkaClusterRegistry
             }
 
             string entryKey = KafkaClusterKey.Compose(contributed.Key, contributed.TenantId);
+
+            // The second answer repeats what the first listed: that is not said twice, and never replaced.
+            if (secondRead
+                && byKey.TryGetValue(entryKey, out KafkaClusterDefinition? listedByThisSource)
+                && string.Equals(listedByThisSource.Source, sourceName, StringComparison.Ordinal))
+            {
+                continue;
+            }
 
             if (byKey.ContainsKey(entryKey))
             {
