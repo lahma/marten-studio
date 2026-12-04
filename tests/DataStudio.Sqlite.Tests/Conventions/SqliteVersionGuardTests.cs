@@ -127,6 +127,39 @@ public class SqliteVersionGuardTests
             .Which.Message.Should().Contain("DataStudio.Sqlite 3.0.0+5f1c2a9d needs DataStudio.Database.Core 3.0.0+5f1c2a9d exactly, and found DataStudio.Database.Core 3.0.0+0b7e3c41.");
     }
 
+    /// <summary>
+    /// REVIEW-2A, finding 3: a core of another build whose <c>StudioVersionGuard.Ensure</c> moved or changed shape fails the call with a <see cref="MissingMemberException" /> (a
+    /// <see cref="MissingMethodException" /> is one) or a <see cref="TypeLoadException" />: the bare exception this guard exists to replace. It is worded as the skew it is, naming the core found.
+    /// </summary>
+    [Theory]
+    [InlineData(typeof(MissingMethodException))]
+    [InlineData(typeof(MissingMemberException))]
+    [InlineData(typeof(TypeLoadException))]
+    public void A_core_whose_check_changed_shape_is_refused_in_the_guards_own_words(Type thrown)
+    {
+        Exception changed = (Exception) Activator.CreateInstance(
+            thrown,
+            "Method not found: 'Void DataStudio.Database.Services.StudioVersionGuard.Ensure(System.String, System.Reflection.Assembly, System.String, System.Func`1<System.Reflection.Assembly>)'.")!;
+
+        InvalidOperationException refusal = FluentActions
+            .Invoking(() => SqliteVersionGuard.Ensure(WithVersion("3.0.0"), () => Shell, () => WithVersion("3.0.1"), () => Kit, (_, _, _, _) => throw changed))
+            .Should().Throw<InvalidOperationException>().Which;
+
+        refusal.InnerException.Should().BeSameAs(changed);
+        refusal.Message.Should().Be(SqliteVersionGuard.SkewWording("3.0.0", "3.0.1"))
+            .And.Contain("DataStudio.Sqlite 3.0.0 needs DataStudio.Database.Core 3.0.0 exactly, and found DataStudio.Database.Core 3.0.1, whose startup check this version of DataStudio.Sqlite cannot call.")
+            .And.Contain("a central PackageVersion or a PackageReference for DataStudio.Database.Core must say 3.0.0");
+    }
+
+    [Fact]
+    public void The_comparisons_own_refusal_is_not_replaced_by_the_skew_sentence()
+    {
+        InvalidOperationException own = new("the core's own sentence");
+
+        FluentActions.Invoking(() => SqliteVersionGuard.Ensure(WithVersion("3.0.0"), () => Shell, () => Core, () => Kit, (_, _, _, _) => throw own))
+            .Should().Throw<InvalidOperationException>().Which.Should().BeSameAs(own);
+    }
+
     [Fact]
     public void Any_other_load_failure_is_not_dressed_up_as_a_version_problem()
     {

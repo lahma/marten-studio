@@ -55,7 +55,7 @@ internal static class DiagnosticsCoreRegistration
         ArgumentNullException.ThrowIfNull(settings);
 
         // First, so that the other kind of registration is refused before anything of this one is registered.
-        DiagnosticsRegistrationMarker.Claim(services, registeredBy, byStudio);
+        DiagnosticsSeamClaim.Claim(services, registeredBy, byStudio);
 
         services.TryAddSingleton(descriptor);
         services.TryAddSingleton(settings);

@@ -204,8 +204,26 @@ The values of the parameters SQLite documents (vfs, mode, cache, psow, nolock, i
 [Withheld]
 withheld
 
+[DataSourceCouldNotBeBuilt("<key>")]
+Data source '<key>' could not be built; the server log says why.
+
+[DataSourceIsOneDatabase("<key>", "<identity>", "<asked>")]
+Data source '<key>' is one database, named '<identity>', not '<asked>'.
+
+[DataSourceListsNoDatabase("<key>", "<asked>")]
+Data source '<key>' lists no database named '<asked>'.
+
 [DatabaseCouldNotBeOpened("<identity>", "<reason>")]
 its database '<identity>' could not be opened: <reason>
+
+[DatabasesCouldNotBeListed("<key>")]
+The databases of data source '<key>' could not be listed; the server log says why.
+
+[EngineBesideModule("<module>", "<engine>", false)]
+<module> was called in an application that already called <engine>. <module> registers the database source seam with a source provider of its own, so <engine> would register it a second time, with sources of its own. A host adds one database module, and the engine alone is not a second one: remove <engine>, or remove <module>.
+
+[EngineBesideModule("<module>", "<engine>", true)]
+<engine> was called in an application that already called <module>. <module> registers the database source seam with a source provider of its own, so <engine> would register it a second time, with sources of its own. A host adds one database module, and the engine alone is not a second one: remove <engine>, or remove <module>.
 
 [ListedNotOpened("<identity>", "<sourceKey>")]
 The database '<identity>' of source '<sourceKey>' has been listed, not opened: resolve the scope first.
@@ -239,3 +257,9 @@ Data Studio reads this memory database through the application's shared cache, w
 
 [SingletonRequired("<typeName>", "<registration>", "<lifetime>")]
 <typeName><registration> is registered as <lifetime>, and Data Studio keeps what a source's factory answers for the life of the process: register it as a singleton, or the studio would hold one scope's instance for every visitor.
+
+[SourceDidNotHandOver("<key>", "<database>", 01:30:00)]
+The database source '<key>' did not hand over database '<database>' within 5400 s.
+
+[SourceDidNotList("<key>", 01:30:00)]
+The database source '<key>' did not list its databases within 5400 s.

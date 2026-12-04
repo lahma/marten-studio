@@ -1,6 +1,5 @@
 using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Runtime.CompilerServices;
 
 using Microsoft.Extensions.Logging;
@@ -161,21 +160,19 @@ internal sealed class SqliteSourceProvider : IStudioSourceProvider
 
         if (Find(sourceKey) is not { } registration)
         {
-            return StudioUnattendedResolution.NotFound("No data source is registered under '" + sourceKey + "'.");
+            return StudioUnattendedResolution.NotFound(SqliteWords.NoDataSourceRegistered(sourceKey));
         }
 
         if (!TryResolve(registration, out IStudioSource? source).IsAvailable || source is null)
         {
             // TryResolve has logged why (at Debug).
-            return StudioUnattendedResolution.NotReached(
-                "Data source '" + registration.Key + "' could not be built; the server log says why.");
+            return StudioUnattendedResolution.NotReached(SqliteWords.DataSourceCouldNotBeBuilt(registration.Key));
         }
 
         if (source is SqliteDataSourceSource single)
         {
             return databaseId.Length > 0 && !string.Equals(databaseId, single.Database.Identity, StringComparison.OrdinalIgnoreCase)
-                ? StudioUnattendedResolution.NotFound(
-                    "Data source '" + registration.Key + "' is one database, named '" + single.Database.Identity + "', not '" + databaseId + "'.")
+                ? StudioUnattendedResolution.NotFound(SqliteWords.DataSourceIsOneDatabase(registration.Key, single.Database.Identity, databaseId))
                 : StudioUnattendedResolution.Of(
                     new ResolvedSource(new StudioScope(registration.Key, single.Database.Identity, null), registration, single.Database));
         }
@@ -185,8 +182,7 @@ internal sealed class SqliteSourceProvider : IStudioSourceProvider
 
         if (names is null)
         {
-            return StudioUnattendedResolution.NotReached(
-                "The databases of data source '" + registration.Key + "' could not be listed; the server log says why.");
+            return StudioUnattendedResolution.NotReached(SqliteWords.DatabasesCouldNotBeListed(registration.Key));
         }
 
         string? name = databaseId.Length == 0
@@ -195,7 +191,7 @@ internal sealed class SqliteSourceProvider : IStudioSourceProvider
 
         if (name is null)
         {
-            return StudioUnattendedResolution.NotFound("Data source '" + registration.Key + "' lists no database named '" + databaseId + "'.");
+            return StudioUnattendedResolution.NotFound(SqliteWords.DataSourceListsNoDatabase(registration.Key, databaseId));
         }
 
         (SqliteDatabase? opened, bool failed) = await host.TryOpenAsync(name, cancellationToken).ConfigureAwait(false);
@@ -252,10 +248,7 @@ internal sealed class SqliteSourceProvider : IStudioSourceProvider
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested && timer.IsCancellationRequested)
         {
-            throw new StudioSourceTimeoutException(
-                "The database source '" + key + "' did not hand over database '" + StudioLogValue.Cap(name) + "' within "
-                + timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s.",
-                exception);
+            throw new StudioSourceTimeoutException(SqliteWords.SourceDidNotHandOver(key, StudioLogValue.Cap(name), timeout), exception);
         }
     }
 

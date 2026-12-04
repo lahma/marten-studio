@@ -74,7 +74,9 @@ public static class SqliteDataStudioBuilderExtensions
     {
         IServiceCollection services = builder.Services;
 
-        // First, so that a second database module in this container is refused before anything of this one is registered.
+        // First, so that an engine registered alone (which registers the same source seam) and a second database module in this container are refused before
+        // anything of this one is registered: the claim on the seam is the core's, the module's marker the shell's.
+        StudioSourceSeamClaim.Claim(services, SqliteDescriptor.Marker.RegisteredBy, byModule: true, SqliteWords.EngineBesideModule);
         StudioRegistrationMarker.Claim(services, SqliteDescriptor.Marker);
 
         // The database's own descriptor, as itself: the static instance, never composed.
