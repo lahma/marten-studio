@@ -1007,3 +1007,25 @@ names `Microsoft.Extensions.Logging.Abstractions` and, by central transitive pin
 (the pin the Postgres module has on the engine), and `Pack` asserts that line too. The id is new, so it has no release to compare with: its project empties
 `PackageValidationBaselineVersion` until the release after its first, as `DataStudio.Kafka.Dekaf` did in 3.0.0-preview.2. The existing trusted-publishing policy covers every id of
 the repository, so the new id needs no setup on nuget.org.
+
+**2026-12-04 — `DataStudio.Sqlite` takes `Microsoft.Data.Sqlite.Core` (floor `8.0.0`), and its test project a native SQLite (`SQLitePCLRaw.bundle_e_sqlite3` `2.1.12`).** The SQLite module
+reads a host's SQLite databases through a read connection of its own (D52: the connection is the guard), so it needs a SQLite driver: `Microsoft.Data.Sqlite.Core`, the
+driver without a bundled native library. **Never `Microsoft.Data.Sqlite`**: its meta package brings `SQLitePCLRaw.bundle_e_sqlite3`, whose native SQLite would replace the
+host's own (SQLCipher, the operating system's library). The module calls `SQLitePCL.raw` (`sqlite3_set_authorizer`, `sqlite3_interrupt`), which `Microsoft.Data.Sqlite.Core` brings as
+`SQLitePCLRaw.core`: no SQLitePCLRaw package is referenced directly. Nothing already present can do the job: Npgsql, Weasel and JasperFx are the other modules' and are fenced out
+(`SqliteFenceTests`), and Fisher's SQLite arrives through Weasel.Sqlite only in a later module. The row is conditional (`DataStudioSqlitePinsSqlite`, set by the module and its tests alone), so no other
+module's graph is pinned by it.
+
+*The floor, measured.* The rule is the lowest version that builds the module and passes its tests on `net10.0` with no known advisory (D3). The module and its 228 tests (the guard on real files: every
+statement the packet names refused by the authorizer and the file's bytes unchanged, the pool not poisoned, interrupt on cancellation and budget, the sources and the fence) were run at `8.0.0`, `9.0.0`, `10.0.0` and `10.0.15`:
+all four pass, and restore at `8.0.0` raises no `NU1901` to `NU1904` for the module (`SQLitePCLRaw.core` `2.1.6`). The first of the three majors passes, so the floor is `8.0.0`, the lowest `8.x`, which declares `SQLitePCLRaw.core` `2.1.6`
+for `net8.0` (`9.0.0` declares `2.1.10`, `10.0.0` `2.1.11`, `10.0.15` `2.1.13`; no `net10.0` asset exists before 10, so a host on net10.0 gets the `net8.0` one). `DataStudioSqliteLatest` is `10.0.15`, run by hand: no CI pass is wired yet.
+
+*The test bundle.* The suite needs a native SQLite to run against and has no host to supply one, so `tests/DataStudio.Sqlite.Tests` (and it alone) references `SQLitePCLRaw.bundle_e_sqlite3`. The
+packet asked for the version the floor's `SQLitePCLRaw.core` declares (`2.1.6`), and that cannot be taken: `SQLitePCLRaw.lib.e_sqlite3` `2.1.11` and below carry GHSA-2m69-gcr7-jv3q (high, a vulnerable SQLite; NuGet audit raises
+`NU1903`, an error here), and `2.1.6` with them. The row is `2.1.12`, the lowest advisory-free release of the 2.1 line (`2.1.12`, `2.1.13` and `2.1.14` have none; `3.x` is the other major), so the test project restores
+`SQLitePCLRaw.core` `2.1.12` (the bundle asks for it) where the module's own graph has `2.1.6`: the code under test uses only calls that are the same in both, and the 10.0.x runs above are at `2.1.12` or `2.1.13`
+as well. The module's own package never references a bundle, and `SqliteFenceTests` holds that at its project file, its restore graph and its built references.
+
+The module is not packable in this change (`IsPackable` false); the pack-only-at-the-floor guard is in its project file already, modelled on `PostgresDiagnosticsPackOnlyAtTheNpgsqlFloor`, for the change that turns packing on.
+Exit: the floor rises for a bug, a missing member or an advisory below it (*The rule for floors*); the bundle row follows the first advisory-free release of the line the floor declares.

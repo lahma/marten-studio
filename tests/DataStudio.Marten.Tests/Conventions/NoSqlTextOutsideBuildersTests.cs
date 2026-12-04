@@ -4,7 +4,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
 /// Hard rule 4, as text: no statement is written as a literal into a command outside the builders' folders
-/// (<c>src/DataStudio.Postgres.Diagnostics/Internal/Sql/</c>, <c>src/DataStudio.Postgres/Internal/Sql/</c>, <c>src/DataStudio.Marten/Internal/Sql/</c>).
+/// (<c>src/DataStudio.Postgres.Diagnostics/Internal/Sql/</c>, <c>src/DataStudio.Postgres/Internal/Sql/</c>, <c>src/DataStudio.Marten/Internal/Sql/</c>, <c>src/DataStudio.Sqlite/Internal/Sql/</c>).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -27,6 +27,7 @@ public partial class NoSqlTextOutsideBuildersTests
         "src/DataStudio.Postgres.Diagnostics/Internal/Sql/",
         "src/DataStudio.Postgres/Internal/Sql/",
         "src/DataStudio.Marten/Internal/Sql/",
+        "src/DataStudio.Sqlite/Internal/Sql/",
     ];
 
     /// <summary>A string literal's opening: plain, interpolated, verbatim, or the first quotes of a raw one.</summary>

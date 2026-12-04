@@ -1,0 +1,71 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <AssemblyName>DataStudio.Sqlite</AssemblyName>
+    <RootNamespace>DataStudio.Sqlite</RootNamespace>
+    <PackageId>DataStudio.Sqlite</PackageId>
+    <Title>Data Studio for SQLite</Title>
+    <!-- Not packable yet: the package is packed once it has a module to register (AddSqlite, its pages), and the packet that adds them turns this on together
+         with its README, its package validation and the Pack assertions (the exact pins of DataStudio and DataStudio.Database.Core, the pack-only-at-the-floor guard).
+         Until then it is a project of this repository and nothing a host can take. -->
+    <IsPackable>false</IsPackable>
+    <Product>Data Studio</Product>
+    <PackageTags>sqlite;database;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
+    <Description>The SQLite pages of Data Studio: an embeddable Blazor Server admin UI for the SQLite databases an ASP.NET Core application already registers.</Description>
+    <!-- Selects the conditional Microsoft.Data.Sqlite.Core PackageVersion row in Directory.Packages.props (AGENTS.md D3). -->
+    <DataStudioSqlitePinsSqlite>true</DataStudioSqlitePinsSqlite>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- Microsoft.Data.Sqlite.Core, never Microsoft.Data.Sqlite: the meta package brings a bundled native SQLite (SQLitePCLRaw.bundle_e_sqlite3) that would replace the
+       host's own (SQLCipher, the operating system's library). The module calls SQLitePCL.raw (sqlite3_set_authorizer, sqlite3_interrupt), which Microsoft.Data.Sqlite.Core
+       brings as SQLitePCLRaw.core: no SQLitePCLRaw package is referenced here. SqliteFenceTests holds that at this file, the restore graph and the built references. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" />
+  </ItemGroup>
+
+  <!-- The shell this module joins, and the database core under every database module (scope, the source seam, log values). -->
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio/DataStudio.csproj" />
+    <ProjectReference Include="../DataStudio.Database.Core/DataStudio.Database.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DataStudio.Sqlite.Tests" />
+  </ItemGroup>
+
+  <!--
+    The package is packed at the Microsoft.Data.Sqlite.Core floor and nowhere else - the same refusal, for the same reason, as PostgresPackOnlyAtTheNpgsqlFloor in
+    src/DataStudio.Postgres/DataStudio.Postgres.csproj: a nupkg packed after a restore at another version would say `Microsoft.Data.Sqlite.Core >= <that>` and raise every host's.
+    Two checks, because the property is not what NuGet packs from: the dependency range comes from project.assets.json, so a restore at another version followed by a pack with
+    no-restore would pass a property-only check. The library key "Microsoft.Data.Sqlite.Core/<floor>", quotes included (" in the pattern), must be in that file. No assets file is
+    a refusal, not a pass. Not exercised until the package is packable (IsPackable above), and the packet that turns that on adds the build's own Pack refusal.
+  -->
+  <Target Name="SqlitePackOnlyAtTheSqliteFloor" BeforeTargets="GenerateNuspec">
+    <PropertyGroup>
+      <_SqliteAssetsFileExists>false</_SqliteAssetsFileExists>
+      <_SqliteAssetsFileExists Condition="'$(ProjectAssetsFile)' != '' and Exists('$(ProjectAssetsFile)')">true</_SqliteAssetsFileExists>
+      <_SqliteFloorLibraryKey>"Microsoft.Data.Sqlite.Core/$(DataStudioSqliteFloor)"</_SqliteFloorLibraryKey>
+      <_SqliteFloorLibraryPattern>"Microsoft\.Data\.Sqlite\.Core/$(DataStudioSqliteFloor.Replace('.', '\.'))"</_SqliteFloorLibraryPattern>
+      <_SqliteAssets Condition="'$(_SqliteAssetsFileExists)' == 'true'">$([System.IO.File]::ReadAllText('$(ProjectAssetsFile)'))</_SqliteAssets>
+      <_SqliteAssetsAtFloor>false</_SqliteAssetsAtFloor>
+      <_SqliteAssetsAtFloor Condition="'$(_SqliteAssetsFileExists)' == 'true' and $([System.Text.RegularExpressions.Regex]::IsMatch($(_SqliteAssets), $(_SqliteFloorLibraryPattern)))">true</_SqliteAssetsAtFloor>
+    </PropertyGroup>
+
+    <Error Condition="'$(DataStudioSqliteVersion)' != '$(DataStudioSqliteFloor)'"
+           Text="DataStudio.Sqlite is packed only at the Microsoft.Data.Sqlite.Core floor ($(DataStudioSqliteFloor), Directory.Packages.props), and this pack asks for $(DataStudioSqliteVersion). A package packed here would depend on Microsoft.Data.Sqlite.Core &gt;= $(DataStudioSqliteVersion) and raise every host's. Pack without DataStudioSqliteVersion, or raise DataStudioSqliteFloor deliberately and record why in AGENTS.md, Package budget changes." />
+    <Error Condition="'$(_SqliteAssetsFileExists)' != 'true'"
+           Text="DataStudio.Sqlite is packed only at the Microsoft.Data.Sqlite.Core floor ($(DataStudioSqliteFloor)), and there is no restore output to prove it ('$(ProjectAssetsFile)' does not exist). NuGet writes the package's dependency range from that file, so the guard refuses rather than guess. Pack with a restore (without --no-restore) at the floor." />
+    <Error Condition="'$(_SqliteAssetsFileExists)' == 'true' and '$(_SqliteAssetsAtFloor)' != 'true'"
+           Text="DataStudio.Sqlite is packed only at the Microsoft.Data.Sqlite.Core floor ($(DataStudioSqliteFloor)), but the last restore ('$(ProjectAssetsFile)') resolved another version - it has no $(_SqliteFloorLibraryKey) library. NuGet writes the package's dependency range from that file, so this pack would raise every host's. Restore at the floor first: pack without --no-restore and without DataStudioSqliteVersion." />
+  </Target>
+
+</Project>

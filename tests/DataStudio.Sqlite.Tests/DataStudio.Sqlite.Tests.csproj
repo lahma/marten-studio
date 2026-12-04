@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The SQLite module's own fast suite: no Docker. The guard and the sources are tested on real SQLite files, made in a temporary folder per test and deleted after. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <!-- Selects the conditional Microsoft.Data.Sqlite.Core PackageVersion row in Directory.Packages.props, as DataStudio.Sqlite.csproj does, so this project restores
+         the one the module is pinned to and nothing else decides it. -->
+    <DataStudioSqlitePinsSqlite>true</DataStudioSqlitePinsSqlite>
+    <!-- Selects the SQLitePCLRaw.bundle_e_sqlite3 row: a native SQLite to run against, in this test project alone (no shipped package references a bundle). -->
+    <DataStudioSqliteTestBundle>true</DataStudioSqliteTestBundle>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="AwesomeAssertions" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="GitHubActionsTestLogger" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DataStudio.Sqlite/DataStudio.Sqlite.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+  </ItemGroup>
+
+</Project>
