@@ -49,7 +49,7 @@ public sealed class ScreenshotFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// Retakes the screenshots <c>README.md</c> links to, from the real studio in a real browser: ten of the
+/// Retakes the screenshots <c>README.md</c> and <c>docs/screenshots.md</c> show, from the real studio in a real browser: ten of the
 /// studio's screens - nine, and the Health page - and four of the database browser.
 /// </summary>
 /// <remarks>
