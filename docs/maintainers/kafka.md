@@ -22,9 +22,10 @@ module. `KafkaStartupGuard` refuses to start a host that enables a Kafka capabil
 a shell, because it extends the shell's builder. There is no `MapKafka()`: a second map call would be a second circuit, and a second place to
 forget authorization.
 
-*Routes.* A module's page assembly keeps its root, one unique segment the shell does not use: `@page "/kafka/search"` is served
+*Routes.* A module's page assembly keeps its compile-time root, one unique segment, and the segment it is served at (its root's, unless it says
+otherwise: the database kit's `/database` is served at its module's segment, D51) is one segment of one module and never one the shell uses: `@page "/kafka/search"` is served
 at `{mount}/kafka/search`, so a module never lands over another's routes, and the route table still refuses a route two
-pages claim. There is no root module: the shell's own pages, the front page at the
+pages claim, judged on the served address. There is no root module: the shell's own pages, the front page at the
 mount (one tile per module with its name, a sentence and a link, or a redirect to the module's home when there is one module) and Activity at
 `{mount}/activity`, are pages of no module. Every id travels in the query string, as D9 says of every id: `?cluster=`, `?topic=`, `?partition=`,
 `?offset=`. A topic name is case-sensitive and may look like a file name (`orders.json`), so it is never a path segment.

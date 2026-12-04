@@ -1,3 +1,19 @@
-# AGENTS.md
+# AGENTS.md: the database kit and its core
 
-The rules for this directory are in [../DataStudio.Postgres/AGENTS.md](../DataStudio.Postgres/AGENTS.md), the file of the Postgres module and its engine, and in the [root AGENTS.md](../../AGENTS.md). Read both before writing here.
+The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the product is, its two constraints, the hard rules and decisions that hold in every directory, and the index of all of them. This file holds what applies only to the database kit (`src/DataStudio.Database/`) and the core under it (`src/DataStudio.Database.Core/`), which share it. Rules and decisions keep their numbers wherever they live; each one's full text is in the topic document it names, which wins where they differ.
+
+**Read first.** What the kit and the core hold, and why they exist: [architecture.md](../../docs/maintainers/architecture.md#d51) (D51, with D30 and D12); the fences, the version guards and the exact pins: [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 7 and 16 and [build-and-release.md](../../docs/maintainers/build-and-release.md) (D3); the pages' routes and the served segment: [architecture.md](../../docs/maintainers/architecture.md#d11) (D11) and [kafka.md](../../docs/maintainers/kafka.md#d34) (D34); the UI the pages draw: [ui.md](../../docs/maintainers/ui.md) and [src/DataStudio/AGENTS.md](../DataStudio/AGENTS.md); authorization and the audit: [authorization.md](../../docs/maintainers/authorization.md) (D4, D5) and rule 5; what the browser and the console do: [sql-and-catalog.md](../../docs/maintainers/sql-and-catalog.md) (D13, D27).
+
+## Design decisions
+
+**D51 — Two modules that do the same thing share a kit, and a host runs one database module.** `DataStudio.Database.Core` (no ASP.NET Core, no driver)
+holds what the engines and the database kit share: the store, database and tenant scope, the source seam over `DbConnection`, the browser's model, the
+words (`DatabaseText`) and settings (`IDatabaseCoreSettings`) every database module answers, the shared log events (`DatabaseLog`) and the version
+guard. `DataStudio.Database` (the database kit: the shell, the core and ASP.NET Core only) holds the pages and services every database module shows. A
+kit's pages are compiled at the kit's own root (`/database`) and served at the segment of the module that brings it (`StudioDescriptor.PagesSegment`); a
+page knows its module by its assembly, so a kit serves one module per process, and **a host adds one database module**: Postgres, Marten, SQLite or
+Fisher (Kafka joins any; owner decision of 2026-12-04). What only one module does reaches a kit page through the module's descriptor (`HomeComponent`,
+`Shortcuts`, `SessionsLink`, `SqlText`, `IsSystemSchema`) or its words, never through a reference: the kit names no driver, store or module
+(`DatabaseFenceTests`, `DatabaseCoreFenceTests`). A service that reads one engine's catalog stays in that module until a second module needs the same
+service; then its shared half moves to the kit, shaped by both. The kits change no address, word, log event or audit entry of the modules they came from.
+Full text: [architecture.md](../../docs/maintainers/architecture.md#d51).

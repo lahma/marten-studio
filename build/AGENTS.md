@@ -20,7 +20,7 @@ The [root AGENTS.md](../AGENTS.md) applies here as everywhere: what the product 
 **D15 — Fallout's stable channel (10.5.0), CHANGELOG.md as the version authority, all four workflows generated, trusted publishing
 for nuget.org.** See *Build* and *Release engineering* below. The important half is that the version lives in one file
 that a human edits and no tool rewrites, and that the only credential anywhere in the release path lives for minutes.
-All nine packages take that one version, a prerelease suffix (`2.0.0-beta.1`) included: the CHANGELOG's header carries it.
+All eleven packages take that one version, a prerelease suffix (`2.0.0-beta.1`) included: the CHANGELOG's header carries it.
 
 ## Package budget
 
@@ -46,11 +46,11 @@ Complete. Versions are centrally pinned in `Directory.Packages.props`, with
 | `samples/DataStudio.Sample.Kafka` | `WolverineFx.RuntimeCompilation` | `7.0.0-rc.5` | Wolverine's opt-in Roslyn code generation, for the sample's Wolverine application only (D-CORR decision 11): Wolverine 6.61 no longer ships its runtime compiler, and a host with a handler (`PlaceCheckoutHandler`, which stores a Marten document) needs it, or pre-generated code, to start. It matches `WolverineFx.Kafka` 7.0.0-rc.5 and registers itself when referenced. One central row in `Directory.Packages.props`; no shipped package, no Kafka module or engine and no test project references it. *Package budget changes* 2026-11-12. |
 | the four sample hosts, `tests/DataStudio.Marten.Integration.Tests`, `tests/DataStudio.Postgres.Integration.Tests` | `Testcontainers.PostgreSql` | `4.15.0` | D18's throwaway Postgres (the Marten, Postgres and Kafka sample hosts and the diagnostics worker), and the container each database integration suite runs against. |
 | `samples/DataStudio.Sample.Postgres.Worker` | `Microsoft.Extensions.Hosting` | `10.0.0` (`11.0.0` in the latest-Npgsql pass) | The generic host the diagnostics worker sample runs in (*Package budget changes* 2026-11-01). A fifth row of the conditional `DataStudioDiagnosticsPinsExtensions` group: no shipped package references it directly. `DataStudio.Kafka.Wolverine`'s nuspec carries it as a minimum, through `DataStudioKafkaWolverinePinsExtensions` and transitive pinning; it equals WolverineFx 6.61's own net10.0 minimum and raises nothing. |
-| all eight test projects | `Microsoft.NET.Test.Sdk` | `18.10.0` | The VSTest host Fallout's `ITest` drives. |
-| all eight test projects | `xunit.v3` | `3.2.2` | Held — see below. |
-| all eight test projects | `xunit.runner.visualstudio` | `3.1.5` | The VSTest bridge. |
-| all eight test projects | `GitHubActionsTestLogger` | `2.4.1` | Held — see below. |
-| all eight test projects | `AwesomeAssertions` | `9.6.0` | The MIT fork of FluentAssertions. One assertion library, and **no mocking library**: the data seam is our own set of interfaces, and hand-written fakes are smaller and more auditable than a mocking framework's call-matching DSL. Its namespace is `AwesomeAssertions`, not `FluentAssertions` (verified 2026-09-14); every test project declares it as a global using. |
+| all nine test projects | `Microsoft.NET.Test.Sdk` | `18.10.0` | The VSTest host Fallout's `ITest` drives. |
+| all nine test projects | `xunit.v3` | `3.2.2` | Held — see below. |
+| all nine test projects | `xunit.runner.visualstudio` | `3.1.5` | The VSTest bridge. |
+| all nine test projects | `GitHubActionsTestLogger` | `2.4.1` | Held — see below. |
+| all nine test projects | `AwesomeAssertions` | `9.6.0` | The MIT fork of FluentAssertions. One assertion library, and **no mocking library**: the data seam is our own set of interfaces, and hand-written fakes are smaller and more auditable than a mocking framework's call-matching DSL. Its namespace is `AwesomeAssertions`, not `FluentAssertions` (verified 2026-09-14); every test project declares it as a global using. |
 | the three component suites (`tests/DataStudio.Marten.Tests`, `tests/DataStudio.Postgres.Tests`, `tests/DataStudio.Kafka.Tests`) | `bunit` | `2.13.3` | Component tests. |
 | the five fast suites | `Verify.XunitV3` | `32.0.0` | Held — see below. Also the source of each fast suite's `global using Xunit;`, which is why none of them declares one. |
 | the five fast suites | `PublicApiGenerator` | `11.5.4` | The public API snapshots (D20), one per package. |
@@ -80,13 +80,13 @@ by folder-name convention.
 it would fail to compile (`GitHubActionsAttribute.Env`). Move to a new stable release when it ships. Full text: [build-and-release.md](../docs/maintainers/build-and-release.md#build).
 
 ```powershell
-.\build.ps1 Test                           # restore, compile, install browsers if asked, run all eight test projects
+.\build.ps1 Test                           # restore, compile, install browsers if asked, run all nine test projects
 .\build.ps1 Test --playwright              # ... and install Chromium first (D19)
 .\build.ps1 Test --marten-version latest   # ... at the latest-tested Marten instead of the floor
 .\build.ps1 Test --npgsql-version latest   # ... and then the Postgres module's projects at the latest-tested Npgsql
 .\build.ps1 Test --confluent-version latest   # ... and the Kafka module at the latest-tested Confluent.Kafka
 .\build.ps1 Test --dekaf-version latest       # ... and the Dekaf driver's tests at the latest-tested Dekaf
-.\build.ps1 Pack                           # the nine NuGet packages into artifacts/packages (always at the floors)
+.\build.ps1 Pack                           # the eleven NuGet packages into artifacts/packages (always at the floors)
 .\build.ps1 Browsers                       # just the Chromium install
 ```
 
@@ -104,12 +104,13 @@ The Marten version is `Directory.Packages.props`'s: `DataStudioMartenFloor` and 
 anything else. The Postgres module's Npgsql follows the same scheme with `--npgsql-version` (`DataStudioNpgsqlFloor`,
 `DataStudioNpgsqlLatest`); anything but its floor gets a pass of its own over `data-studio-postgres.slnf`, never the `.slnx`.
 The Confluent driver's Confluent.Kafka follows it with `--confluent-version` (`DataStudioConfluentFloor`, `DataStudioConfluentLatest`), and the Dekaf driver's Dekaf with `--dekaf-version` (`DataStudioDekafFloor`, `DataStudioDekafLatest`); `Pack` refuses both unless at the floor.
-`Pack` packs `src/DataStudio.Postgres.Diagnostics`, then `src/DataStudio`, then `src/DataStudio.Postgres`, then
-`src/DataStudio.Marten`, all at the CHANGELOG version, each depending on exactly the ones below it
-(`DataStudio.Postgres.Diagnostics [<version>]`, `DataStudio [<version>]`, `DataStudio.Postgres [<version>]`), then
+`Pack` packs `src/DataStudio.Database.Core`, then `src/DataStudio.Postgres.Diagnostics`, then `src/DataStudio`, then `src/DataStudio.Database`, then
+`src/DataStudio.Postgres`, then `src/DataStudio.Marten`, all at the CHANGELOG version, each depending on exactly the ones below it
+(`DataStudio.Database.Core [<version>]`, `DataStudio.Postgres.Diagnostics [<version>]`, `DataStudio [<version>]`, `DataStudio.Database [<version>]`,
+`DataStudio.Postgres [<version>]`), then
 `src/DataStudio.Kafka.Core`, `src/DataStudio.Kafka.Confluent`, `src/DataStudio.Kafka.Dekaf`, `src/DataStudio.Kafka` and `src/DataStudio.Kafka.Wolverine` at the same version
 (`DataStudio.Kafka` on exactly `DataStudio [<version>]` and that `DataStudio.Kafka.Core`, each of the other three on exactly
-that `DataStudio.Kafka.Core`), and `Publish` pushes the nine in that order. Package validation compares each package with the last release
+that `DataStudio.Kafka.Core`), and `Publish` pushes the eleven in that order. Package validation compares each package with the last release
 (`PackageValidationBaselineVersion`, moved in the pull request that lands a release's CHANGELOG section). The
 build needs at least one commit. To bump the latest-tested Marten, change `DataStudioMartenLatest`, run the suites
 with `--marten-version latest` and fix or record every difference, in a pull request of its own. A project that sets
@@ -124,5 +125,5 @@ that commit; `CreateGitHubRelease` and `Publish` both refuse unless `GITHUB_REF_
 CHANGELOG.md}`. The one workflow that can mint a nuget.org key (`publish.yml`, `id-token: write`) must not also hold
 repository write. Never push a release version by hand. Run the ladder locally (`dotnet fallout Pack`, then `dotnet
 fallout Publish --skip`) before any tag. The NuGet leg, the token exchange's pitfalls and the one-time setup (the one existing
-trusted-publishing policy covers every id of the repository, the seven 2.0 ids and 3.0's `DataStudio.Kafka.Confluent` included; its owner confirms that before the first 2.0 tag):
+trusted-publishing policy covers every id of the repository, the seven 2.0 ids and 3.0's `DataStudio.Kafka.Confluent`, `DataStudio.Database.Core` and `DataStudio.Database` included; its owner confirms that before the first 2.0 tag):
 [build-and-release.md](../docs/maintainers/build-and-release.md#release-engineering).

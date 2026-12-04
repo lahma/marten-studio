@@ -4,7 +4,7 @@ Which packages to take and what they bring, registering and mounting, every opti
 
 ## Packages and modules
 
-Data Studio is nine packages, released together at one version.
+Data Studio is eleven packages, released together at one version.
 
 | Package | What it is | Register | Pages |
 |---|---|---|---|
@@ -12,6 +12,8 @@ Data Studio is nine packages, released together at one version.
 | `DataStudio.Marten` | The Marten module, for an application with a Marten `IDocumentStore`; brings the Postgres module | `.AddMarten()` | `/studio/marten/…`, and the Postgres pages over the stores' databases |
 | `DataStudio.Postgres` | The Postgres module, for any application that registers an `NpgsqlDataSource` and has no Marten | `.AddPostgres()` | `/studio/postgres/…` |
 | `DataStudio.Postgres.Diagnostics` | The findings in your own code, with no UI and no ASP.NET Core: a worker, a job host, a shared library | `services.AddPostgresDiagnostics()` | none |
+| `DataStudio.Database` | The pages and services the database modules share (the database browser, the query page, Relationships, the scope selector); brought by `DataStudio.Postgres` and `DataStudio.Marten` | none: take a database module | none |
+| `DataStudio.Database.Core` | What the diagnostics engine and the database pages share, with no ASP.NET Core and no database driver; brought by `DataStudio.Postgres.Diagnostics` | none: take the package that needs it | none |
 | `DataStudio.Kafka` | The Kafka module, over the application's own Kafka credentials; needs no database module | `.AddKafka()` | `/studio/kafka/…` |
 | `DataStudio.Kafka.Core` | The Kafka engine, with no ASP.NET Core and no Kafka client; brought by `DataStudio.Kafka` | none: take `DataStudio.Kafka` | none |
 | `DataStudio.Kafka.Confluent` | The Kafka engine's Confluent.Kafka driver: the client the Kafka module reads with. A Kafka host takes it, or the Dekaf driver, beside `DataStudio.Kafka` | `kafka.AddCluster(...)` or `kafka.UseConfluent()` | none |
