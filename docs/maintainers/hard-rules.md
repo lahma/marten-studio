@@ -71,7 +71,8 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
    scans the compiled assemblies — `DataStudio`, `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics`, `DataStudio.Database.Core` and
    `DataStudio.Marten` — for a void-returning `[AsyncStateMachine]` method, so an `async` lambda attached to one of the
    three, or to any `Action`, fails the suite; `KafkaNoAsyncVoidTests` holds the same line over `DataStudio.Kafka.Core`,
-   `DataStudio.Kafka.Confluent` and `DataStudio.Kafka` (sources and compiled assemblies).
+   `DataStudio.Kafka.Confluent` and `DataStudio.Kafka` (sources and compiled assemblies), and `SqliteNoAsyncVoidTests` over the compiled
+   `DataStudio.Sqlite`.
 7. **A public API change needs a reviewed Verify baseline and a CHANGELOG entry.** Each package has a baseline of its
    own, `PublicApiTest_<assembly name without its dots>.verified.txt` (`PublicApiTest_DataStudioMarten.verified.txt`) in its test project's `Verify/` folder, and what a package may publish
    is this and nothing else:
