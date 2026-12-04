@@ -12,6 +12,16 @@ The sixth preview of 3.0.
 - The Wolverine adapter lists a Kafka transport whose bootstrap servers Wolverine sets when the application starts (`UseKafkaUsingNamedConnection`)
   once the application has started, whatever `IncludeTenants` says; before, a cluster list first built before start with `IncludeTenants = false` noted
   it as having no servers and never listed it.
+- Two new packages sit under the database modules: `DataStudio.Database.Core` (the store, database and tenant scope, the source seam, the
+  browser's model and the shared words and log events; no ASP.NET Core and no database driver) and `DataStudio.Database` (the pages and services
+  every database module shares: the scope selector, Find, the database browser and its rows, the query page and Relationships).
+  `DataStudio.Postgres.Diagnostics` depends on exactly its own `DataStudio.Database.Core`, and `DataStudio.Postgres` on exactly its own
+  `DataStudio.Database`; a host never references either. Every page keeps its address, and no word, log event id or template moves.
+- `AddPostgresDiagnostics()`, the health-check registration and `AddPostgresConnectionHistory()` refuse to start beside a
+  `DataStudio.Database.Core` of another build (a central `PackageVersion` that pins it elsewhere), with the same message the modules give.
+- **Breaking:** the log categories of the services that moved are `DataStudio.Database.*` (for example
+  `DataStudio.Database.Services.StudioState`); a host that filters logs on a `DataStudio.Postgres.*` category of one of them filters on
+  `DataStudio.Database` too, or on `DataStudio`.
 
 # 3.0.0-preview.5
 

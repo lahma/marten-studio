@@ -237,7 +237,7 @@ behaviour, and they land before the modules that need them.
   shared halves are lifted in phase 2, with the SQLite implementation as the second case that shapes them.
 - [x] 1.5 Neutral names: `DatabaseObjectOwner.Marten*` becomes `Store*` and `StudioSourceKind.MartenStore` becomes
   `Store`, with the words from the store module.
-- [ ] 1.6 Write `src/DataStudio.Database/AGENTS.md` and decision D51 (the kits and segments), and update `layout.md` and
+- [x] 1.6 Write `src/DataStudio.Database/AGENTS.md` and decision D51 (the kits and segments), and update `layout.md` and
   hard rule 16's fence list.
 
 ### Phase 2: the SQLite module
