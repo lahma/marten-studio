@@ -1,14 +1,35 @@
 [AggregateHasNoBody]
 SQLite keeps no body for an aggregate or any other function: a function is code in the application.
 
+[BrowseCapabilityDenial]
+The rows of every object here need SqliteOptions.Capabilities.BrowseDatabase.
+
 [BrowseEmptyListDenial]
 No schema is browsable here: a SQLite database has one, main, and it is not listed.
+
+[BrowseStorePolicyDenial]
+Your account may not browse the database here. The source policy (SqliteOptions.SourceAuthorizationPolicy) refused this data source and database.
+
+[BrowseWritePolicyDenial]
+Your account may not browse the database here. The write policy (SqliteOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this data source and database.
 
 [ConfigurationDeclaresTables]
 false
 
+[DefinitionCapabilityDenial]
+The definitions of the objects here need SqliteOptions.Capabilities.ViewDefinitions or SqliteOptions.Capabilities.BrowseDatabase.
+
 [EngineName]
 SQLite
+
+[EstimatedRowsBadgeTitle]
+Estimated from sqlite_stat1 (written by ANALYZE)
+
+[EstimatedRowsTitle]
+Estimated from sqlite_stat1 (written by ANALYZE), not counted (D8)
+
+[EstimatedSizeTitle]
+Measured with the dbstat table, where this SQLite has it
 
 [ExamplesEmpty]
 There is no example to offer.
@@ -22,8 +43,20 @@ An exact table or view name
 [FindNamesScopeLikeThePickers]
 true
 
+[ForeignDescendantDenial]
+One of its parts is a foreign table: reading its rows would reach another server, so they are never read.
+
+[ForeignViewDenial]
+This view reads a foreign table, so reading its rows would reach another server, and they are never read.
+
+[HiddenDependencyDenial]
+This view reads a table the host hides from the studio, so its rows and its query are not shown.
+
 [HostRefusedReadLead]
 SQLite refused a read
+
+[IndexStatisticsNote]
+Sizes are known only where this SQLite has the dbstat table, and they are as of the last time the file was written. A SQLite index keeps no scan counters; ANALYZE refreshes the row estimates.
 
 [ModulePages]
 the SQLite pages
@@ -31,8 +64,23 @@ the SQLite pages
 [NamedSchemasAreOwn]
 true
 
+[NoSelectPrivilege]
+The data source's SQLite role has no SELECT privilege on it.
+
+[OpaqueDependencyDenial]
+It calls a function; the studio cannot tell what that function reads.
+
+[OpaqueWithheldDenial]
+This view calls a function whose body the studio cannot follow, and there are objects the studio can read that you cannot see here: the function could read them, so its rows are not shown.
+
 [OptionsTypeName]
 SqliteOptions
+
+[OtherStorePolicyDenial]
+It belongs to another data source, and the source policy (SqliteOptions.SourceAuthorizationPolicy) refused your account that data source.
+
+[OtherStoreWritePolicyDenial]
+It belongs to another data source, and the write policy (SqliteOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that data source.
 
 [OwnSchemaFlag]
 (null)
@@ -45,6 +93,9 @@ Everything else: this application's objects
 
 [OwnerFilterStoreTitle]
 Only the objects a store library keeps in this database, whose rows are never read here
+
+[RelationshipCountSource]
+sqlite_stat1
 
 [RelationshipIsolatedLabel]
 Tables with no foreign key
@@ -67,6 +118,30 @@ These foreign keys have an end in a table this studio does not draw, so there is
 [ScopeDeniedEntry]
 Not authorized for this data source or database.
 
+[ScopePolicyName]
+SourceAuthorizationPolicy
+
+[ScopePolicyNoun]
+source
+
+[ScopePolicyOption]
+SqliteOptions.SourceAuthorizationPolicy
+
+[ScopeReadUnreachable]
+The scope could not be resolved: the database could not be reached.
+
+[SequenceNoPrivilege]
+The data source's SQLite role has neither SELECT nor USAGE on it.
+
+[SequenceNoPrivilegeUnnamed]
+The role the studio reads as has neither SELECT nor USAGE on it.
+
+[SourceNoun]
+data source
+
+[SourcePossessive]
+the data source's
+
 [StoreDefinitionDenial]
 The definitions of a store library's own objects here need SqliteOptions.Capabilities.BrowseDatabase: SqliteOptions.Capabilities.ViewDefinitions covers the host's own objects only.
 
@@ -85,6 +160,54 @@ the store library
 [StoreOwnObjects]
 a store library's own objects
 
+[TemporalForeignKeyTitle]
+A temporal foreign key: its last column is a range, and the referenced table must cover that whole range, by one row or several, for the same other columns.
+
+[TemporalKeyTitle]
+A temporal key: its last column is a range, and two rows with the same other columns may not have overlapping ranges.
+
+[TenantlessScopeClause]
+
+
+[UndeclaredDocumentDenial]
+This view reads a table the studio cannot place yet, and the host hides some tables from the studio, so the studio cannot tell whether this one is hidden.
+
+[VirtualGeneratedColumnTitle]
+A virtual generated column: computed from the others when it is read, and not stored
+
+[WithheldDependencyDenial]
+It reads from a schema you cannot see.
+
+[WithheldDescendantDenial]
+Some of its rows are stored in a partition or child table in a schema you cannot see, so they are not shown.
+
+[WithheldDescendantViewDenial]
+This view reads a table some of whose rows are stored in a partition or child table in a schema you cannot see, so its rows are not shown.
+
+[BrowseReadOnlyDenial("SqliteOptions.ReadOnly")]
+SqliteOptions.ReadOnly is true, which turns SqliteOptions.Capabilities.BrowseDatabase off with every other capability of the SQLite pages.
+
+[BrowseReadOnlyDenial("DataStudioOptions.ReadOnly")]
+DataStudioOptions.ReadOnly is true, which turns SqliteOptions.Capabilities.BrowseDatabase off with every other capability.
+
+[CapabilityOption("Example")]
+SqliteOptions.Capabilities.Example
+
+[DefinitionReadOnlyDenial("SqliteOptions.ReadOnly")]
+SqliteOptions.ReadOnly is true, which turns SqliteOptions.Capabilities.ViewDefinitions and SqliteOptions.Capabilities.BrowseDatabase off with every other capability of the SQLite pages.
+
+[DefinitionReadOnlyDenial("DataStudioOptions.ReadOnly")]
+DataStudioOptions.ReadOnly is true, which turns SqliteOptions.Capabilities.ViewDefinitions and SqliteOptions.Capabilities.BrowseDatabase off with every other capability.
+
+[DefinitionWritePolicyDenialFor("ViewDefinitions")]
+Your account may not read definitions here. The write policy (SqliteOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused ViewDefinitions for this data source and database.
+
+[DefinitionWritePolicyDenialFor("BrowseDatabase")]
+Your account may not read definitions here. The write policy (SqliteOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this data source and database.
+
+[DefinitionWritePolicyDenialFor("ViewDefinitions and BrowseDatabase")]
+Your account may not read definitions here. The write policy (SqliteOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused ViewDefinitions and BrowseDatabase for this data source and database.
+
 [EveryCapabilityOff("SqliteOptions.ReadOnly")]
 every capability of the SQLite pages
 
@@ -97,8 +220,20 @@ SQLite refused a read (14); its own words are withheld: the schemas they may nam
 [HostRefusedReadCode("14")]
 SQLite refused a read (14); its own words are withheld: the paths and names they may carry could not be checked for you
 
+[NoSelectPrivilegeForRole("example_role")]
+The role 'example_role' (SqliteOptions.SqlConsoleRole) has no SELECT privilege on it.
+
 [OptionName("Example")]
 SqliteOptions.Example
+
+[ScopePolicyRefused(null)]
+The source policy (SqliteOptions.SourceAuthorizationPolicy) refused this data source and database.
+
+[ScopeReadRefused("14")]
+The scope could not be resolved: SQLite refused a read (14). Its own words are withheld: the schemas they may name could not be checked for you.
+
+[SequenceNoPrivilegeForRole("example_role")]
+The role 'example_role' (SqliteOptions.SqlConsoleRole) has neither SELECT nor USAGE on it.
 
 # SqliteWords (what the module says itself)
 

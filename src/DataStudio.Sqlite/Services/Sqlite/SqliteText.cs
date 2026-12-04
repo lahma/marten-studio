@@ -60,6 +60,43 @@ internal sealed class SqliteText : DatabaseText
         RelationshipNeighbourhoodUnmatched = "an end in a table this studio does not draw, so there is nothing to draw them between.",
         RelationshipTablesUnavailable = "No table is drawn:",
         HostRefusedReadLead = "SQLite refused a read",
+
+        // The data source and its policy, in the words every database module uses: a SQLite source is a "data source" and has no tenants.
+        SourceNoun = "data source",
+        SourcePossessive = "the data source's",
+        ScopePolicyName = "SourceAuthorizationPolicy",
+        ScopePolicyNoun = "source",
+        TenantlessScopeClause = string.Empty,
+        BrowseCapabilityDenial = "The rows of every object here need SqliteOptions.Capabilities.BrowseDatabase.",
+        DefinitionCapabilityDenial =
+            "The definitions of the objects here need SqliteOptions.Capabilities.ViewDefinitions or SqliteOptions.Capabilities.BrowseDatabase.",
+
+        // Where the numbers come from: an estimate is sqlite_stat1, which only ANALYZE writes, and a table's size is known only where the dbstat table is compiled in.
+        EstimatedRowsTitle = "Estimated from sqlite_stat1 (written by ANALYZE), not counted (D8)",
+        EstimatedRowsBadgeTitle = "Estimated from sqlite_stat1 (written by ANALYZE)",
+        EstimatedSizeTitle = "Measured with the dbstat table, where this SQLite has it",
+        RelationshipCountSource = "sqlite_stat1",
+        VirtualGeneratedColumnTitle = "A virtual generated column: computed from the others when it is read, and not stored",
+        IndexStatisticsNote =
+            "Sizes are known only where this SQLite has the dbstat table, and they are as of the last time the file was written. A SQLite index keeps no scan counters; ANALYZE refreshes the row estimates.",
+
+        // What SQLite has no such thing as. Nothing below is reachable in this module today - it has no temporal keys, no foreign tables or partitions, no other store,
+        // no document types and no function a view could call - so each is a neutral sentence that is true if it is ever shown.
+        TemporalKeyTitle = "A temporal key: its last column is a range, and two rows with the same other columns may not have overlapping ranges.",
+        TemporalForeignKeyTitle =
+            "A temporal foreign key: its last column is a range, and the referenced table must cover that whole range, by one row or several, for the same other columns.",
+        HiddenDependencyDenial = "This view reads a table the host hides from the studio, so its rows and its query are not shown.",
+        ForeignDescendantDenial = "One of its parts is a foreign table: reading its rows would reach another server, so they are never read.",
+        ForeignViewDenial = "This view reads a foreign table, so reading its rows would reach another server, and they are never read.",
+        OpaqueWithheldDenial =
+            "This view calls a function whose body the studio cannot follow, and there are objects the studio can read that you cannot see here: the function could read them, so its rows are not shown.",
+        UndeclaredDocumentDenial =
+            "This view reads a table the studio cannot place yet, and the host hides some tables from the studio, so the studio cannot tell whether this one is hidden.",
+        OtherStorePolicyDenial =
+            "It belongs to another data source, and the source policy (SqliteOptions.SourceAuthorizationPolicy) refused your account that data source.",
+        OtherStoreWritePolicyDenial =
+            "It belongs to another data source, and the write policy (SqliteOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) "
+            + "refused BrowseDatabase for that data source.",
     };
 
     /// <summary>
