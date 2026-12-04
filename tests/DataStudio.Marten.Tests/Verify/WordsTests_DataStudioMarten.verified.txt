@@ -71,6 +71,15 @@ await session.SaveChangesAsync(cancellationToken);
 [EngineName]
 Postgres
 
+[EstimatedRowsBadgeTitle]
+Estimated from pg_class.reltuples
+
+[EstimatedRowsTitle]
+Estimated from pg_class.reltuples, not counted (D8)
+
+[EstimatedSizeTitle]
+Estimated from pg_class.relpages
+
 [EveryDatabasesConnections]
 this store's and everybody else's
 
@@ -99,6 +108,12 @@ A document or stream id, a natural key, #sequence, an exact table or view name o
 [FindNamesScopeLikeThePickers]
 false
 
+[ForeignDescendantDenial]
+One of its partitions (or inheritance children) is a foreign table: reading its rows would reach the remote server, so they are never read.
+
+[ForeignViewDenial]
+This view reads a foreign table - directly, or through a partition or an inheritance child of a table it reads - so reading its rows would reach the remote server, and they are never read.
+
 [GenericPlanPlaceholders]
  - the JSON member names Marten writes into its SQL included - are placeholders; a filter on data ->> $n can never use an expression index in that plan, so a sequential scan filtering on one does not show that the table lacks an index.
 
@@ -107,6 +122,9 @@ true
 
 [HealthCheckRegistration]
 services.AddDataStudio().AddMarten() as well as AddHealthChecks().AddMartenDiagnostics()
+
+[HiddenDependencyDenial]
+This view reads a table whose document type the host hides from the studio (MartenOptions.IsDocumentTypeVisible), so its rows and its query are not shown.
 
 [HorizonDeadRowsLabel]
 Dead rows in the store's tables
@@ -119,6 +137,9 @@ Postgres refused a read
 
 [IdleTransactionIdCost]
  that Marten's high-water detection can wait behind, so async projections stop moving (D01)
+
+[IndexStatisticsNote]
+Sizes are estimates as of the last VACUUM, ANALYZE or build. Scans count since the database's statistics were last reset; Storage says when. Last scan needs PostgreSQL 16.
 
 [JitRemedyCode]
 opts.ConfigureNpgsqlDataSourceBuilder(b =>
@@ -197,11 +218,23 @@ pg_stat_statements has recorded no statement of the store's own role in this dat
 [OneOfTheTables]
 one of its tables
 
+[OpaqueDependencyDenial]
+It calls a function; the studio cannot tell what that function reads.
+
+[OpaqueWithheldDenial]
+This view calls a function whose body the studio cannot follow (PL/pgSQL, or SQL in a string), and there are schemas the studio's Postgres role can read that you cannot see here: the function could read them, so its rows are not shown. A function with a SQL-standard body (BEGIN ATOMIC or RETURN) is followed instead.
+
 [OptionsRegistration]
 services.AddDataStudio().AddMarten(options => ...)
 
 [OptionsTypeName]
 MartenOptions
+
+[OtherStorePolicyDenial]
+It belongs to another Marten store, and the store policy (MartenOptions.StoreAuthorizationPolicy) refused your account that store, with no tenant selected.
+
+[OtherStoreWritePolicyDenial]
+It belongs to another Marten store, and the write policy (MartenOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that store, with no tenant selected.
 
 [OwnRoleOnTables]
 the store's own role on its tables
@@ -262,6 +295,9 @@ and Marten, like most data access, never asks
 [ReadOnlyWrites]
 SaveChanges, append and projection write
 
+[RelationshipCountSource]
+pg_class
+
 [RelationshipIsolatedLabel]
 Document types and tables with no foreign key
 
@@ -303,6 +339,15 @@ store
 
 [ScopePolicyOption]
 MartenOptions.StoreAuthorizationPolicy
+
+[ScopeReadUnreachable]
+The scope could not be resolved: the database could not be reached.
+
+[SequenceNoPrivilege]
+The store's Postgres role has neither SELECT nor USAGE on it.
+
+[SequenceNoPrivilegeUnnamed]
+The role the studio reads as has neither SELECT nor USAGE on it.
 
 [ServerSettingComment]
 A server setting, not a StoreOptions one
@@ -396,6 +441,12 @@ health checks, the SQL console, the database browser, the Query page, and the sc
 [TempSpillCause]
 In a Marten store it is usually an ORDER BY on a document field no index covers, or a large aggregation
 
+[TemporalForeignKeyTitle]
+PERIOD (PostgreSQL 18): a temporal foreign key. Its last column is a range, and the referenced table must cover that whole range, by one row or several, for the same other columns.
+
+[TemporalKeyTitle]
+WITHOUT OVERLAPS (PostgreSQL 18): a temporal key. Its last column is a range, and two rows with the same other columns may not have overlapping ranges. Postgres backs it with a GiST index.
+
 [TenantlessScopeClause]
  as a whole, with no tenant selected
 
@@ -405,11 +456,26 @@ a ToListAsync() with no Take() or paging
 [UnclearedDeadRows]
 every document Marten upserts leaves a dead row version that is never cleared
 
+[UndeclaredDocumentDenial]
+This view reads a Marten document table that no registered store declares yet, and the host hides some document types from the studio (MartenOptions.IsDocumentTypeVisible), so the studio cannot tell whether this one is hidden.
+
 [UnjudgedOldest]
  The oldest table in this database is not one the studio judges - in a schema neither the store nor MartenOptions.BrowsableSchemas admits, another registered store's, a document type the studio hides, or beyond the largest tables a sweep reads - and wraparound protection counts every table in the database, so it holds the whole database back as surely as one of these would.
 
 [UnnamedPlanScans]
  of a partition, or of a table this store does not declare or the studio does not show, not named here
+
+[VirtualGeneratedColumnTitle]
+A virtual generated column (PostgreSQL 18): computed from the others when it is read, and not stored
+
+[WithheldDependencyDenial]
+It reads from a schema you cannot see.
+
+[WithheldDescendantDenial]
+Some of its rows are stored in a partition or child table in a schema you cannot see, so they are not shown.
+
+[WithheldDescendantViewDenial]
+This view reads a table some of whose rows are stored in a partition or child table in a schema you cannot see, so its rows are not shown.
 
 [ZeroedPageRows]
 including a document or an event the store still points at
@@ -453,6 +519,9 @@ every capability
 [HostRefusedRead("42P01")]
 Postgres refused a read (42P01); its own words are withheld: the schemas they may name could not be checked for you
 
+[NoSelectPrivilegeForRole("example_role")]
+The role 'example_role' (MartenOptions.SqlConsoleRole) has no SELECT privilege on it.
+
 [OptionName("Example")]
 MartenOptions.Example
 
@@ -461,6 +530,12 @@ The store policy (MartenOptions.StoreAuthorizationPolicy) refused this Marten st
 
 [ScopePolicyRefused("a thing belongs to no tenant")]
 The store policy (MartenOptions.StoreAuthorizationPolicy) refused this Marten store and database as a whole, with no tenant selected: a thing belongs to no tenant.
+
+[ScopeReadRefused("42501")]
+The scope could not be resolved: Postgres refused a read (42501). Its own words are withheld: the schemas they may name could not be checked for you.
+
+[SequenceNoPrivilegeForRole("example_role")]
+The role 'example_role' (MartenOptions.SqlConsoleRole) has neither SELECT nor USAGE on it.
 
 [SessionsReadOnlyDenial("MartenOptions.ReadOnly")]
 MartenOptions.ReadOnly is true, which turns MartenOptions.Capabilities.ViewDatabaseActivity off with every other capability of the Marten pages.

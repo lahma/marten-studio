@@ -9,7 +9,6 @@ using Marten.Storage;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Live;
 
 using Microsoft.Extensions.Logging;
@@ -21,6 +20,7 @@ using MartenCoordinator = Marten.Events.Daemon.Coordination.IProjectionCoordinat
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Services.Projections;
 

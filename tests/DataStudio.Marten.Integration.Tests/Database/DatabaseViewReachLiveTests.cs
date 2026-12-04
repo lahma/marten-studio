@@ -1,5 +1,4 @@
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Services.Database;
 
 using Microsoft.Extensions.DependencyInjection;
 using DataStudio.Postgres.Internal.Sql;
@@ -162,7 +161,7 @@ public class DatabaseViewReachLiveTests(DatabaseViewReachLiveTests.Fixture fixtu
             x.RequireRowAccessAsync(BrowserHost.Scope, fixture.LegacySchema, "zz_v_atomic", cancellationToken: Token));
 
         atomic.Refusal.Should().Be(DatabaseRefusal.WithheldDependency, "the SQL-standard body reads the withheld table, and Postgres says so");
-        atomic.Reason.Should().Be(DatabaseGate.WithheldDependencyDenial);
+        atomic.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.WithheldDependencyDenial);
 
         DatabaseObjectDetail detail = await host.ObjectsAsync(x => x.GetObjectAsync(BrowserHost.Scope, fixture.LegacySchema, "zz_v_atomic", Token));
         detail.Dependencies.Should().Contain(static x => x.Visible == false, "the withheld table is a dependency, blanked");
@@ -171,7 +170,7 @@ public class DatabaseViewReachLiveTests(DatabaseViewReachLiveTests.Fixture fixtu
             x.RequireRowAccessAsync(BrowserHost.Scope, fixture.LegacySchema, "zz_v_wrap", cancellationToken: Token));
 
         wrapped.Refusal.Should().Be(DatabaseRefusal.WithheldDependency);
-        wrapped.Reason.Should().Be(DatabaseGate.OpaqueWithheldDenial);
+        wrapped.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.OpaqueWithheldDenial);
 
         DatabaseRowAccessResult plain = await host.AccessAsync(x =>
             x.RequireRowAccessAsync(BrowserHost.Scope, fixture.LegacySchema, "zz_v_plain", cancellationToken: Token));

@@ -13,7 +13,6 @@ using DataStudio.Sample.Marten.Domain;
 using DataStudio.Marten.Services;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
-using DataStudio.Postgres.Services.Database;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;

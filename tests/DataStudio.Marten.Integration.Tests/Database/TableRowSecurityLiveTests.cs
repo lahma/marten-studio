@@ -266,7 +266,7 @@ public class TableRowSecurityLiveTests(TableRowSecurityLiveTests.Fixture fixture
         TableRowPage page = await host.RowsAsync(x => x.ListRowsAsync(RowsHost.Scope, "legacy", "split_parts", new TableRowRequest(), Token));
 
         page.Refusal.Should().Be(DatabaseRefusal.WithheldDependency, page.Reason);
-        page.Reason.Should().Be(DatabaseGate.WithheldDescendantDenial).And.NotContain("review_hidden");
+        page.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.WithheldDescendantDenial).And.NotContain("review_hidden");
 
         await using RowsHost both = fixture.Host(static options => options.BrowsableSchemas.Add("review_hidden"));
 

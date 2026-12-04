@@ -359,7 +359,7 @@ internal sealed class MartenDatabaseDeclarationsSource : IDatabaseDeclarationsSo
             if (!await authorization.IsAuthorizedAsync(other, capability: null, cancellationToken).ConfigureAwait(false))
             {
                 others[store.StoreKey] = new DatabaseStoreAccess(
-                    false, DatabaseRowAccess.Refused(DatabaseRefusal.StorePolicy, DatabaseGate.OtherStorePolicyDenial));
+                    false, DatabaseRowAccess.Refused(DatabaseRefusal.StorePolicy, MartenText.Instance.OtherStorePolicyDenial));
                 continue;
             }
 
@@ -375,7 +375,7 @@ internal sealed class MartenDatabaseDeclarationsSource : IDatabaseDeclarationsSo
             others[store.StoreKey] = await authorization.IsAuthorizedAsync(other, StudioCapability.BrowseDatabase, cancellationToken).ConfigureAwait(false)
                 ? DatabaseStoreAccess.Open
                 : new DatabaseStoreAccess(
-                    true, DatabaseRowAccess.Refused(DatabaseRefusal.WritePolicy, DatabaseGate.OtherStoreWritePolicyDenial));
+                    true, DatabaseRowAccess.Refused(DatabaseRefusal.WritePolicy, MartenText.Instance.OtherStoreWritePolicyDenial));
         }
 
         return others;

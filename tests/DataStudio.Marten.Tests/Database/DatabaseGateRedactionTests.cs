@@ -1,8 +1,7 @@
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Services.Database;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
-using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -47,7 +46,7 @@ public class DatabaseGateRedactionTests
                 new("grade", 2, "hr.grade", false, null, string.Empty, string.Empty, true, null),
                 new("tag", 3, "\"Legal\".tag", false, null, string.Empty, string.Empty, true, null),
             ],
-            [new("refs_check", "c", "CHECK (hr.is_ok(id))")],
+            [CatalogTestFacts.Constraint("refs_check", "c", "CHECK (hr.is_ok(id))")],
             [new("refs_idx", "CREATE INDEX refs_idx ON quartz.refs USING btree (hr.norm(id))", false, false, true, false, true, [null])],
             [],
             CatalogList<CatalogForeignKey>.Empty,
@@ -72,7 +71,7 @@ public class DatabaseGateRedactionTests
 
         CatalogSnapshot snapshot = Snapshot(routines:
         [
-            new("quartz", "leak", "g hr.grade", "f", "SETOF hr.salaries", "sql", "s", true, ["search_path=hr, quartz"], "see hr.salaries"),
+            new("quartz", "leak", "g hr.grade", DatabaseObjectKind.Function, "SETOF hr.salaries", "sql", "s", true, ["search_path=hr, quartz"], "see hr.salaries"),
         ]);
 
         DatabaseRoutineSummary routine = DatabaseObjectAssembler.Summaries(gate, snapshot, DatabaseObjectCategory.Functions)
@@ -93,7 +92,7 @@ public class DatabaseGateRedactionTests
 
         DatabaseTypeSummary type = DatabaseObjectAssembler.Type(
             gate,
-            new CatalogType("quartz", "guarded", "d", "hr.base", false, "hr.next()", [], ["CHECK (hr.is_ok(VALUE))"],
+            new CatalogType("quartz", "guarded", DatabaseObjectKind.DomainType, "hr.base", false, "hr.next()", [], ["CHECK (hr.is_ok(VALUE))"],
                 [new CatalogTypeAttribute("a", "hr.grade")], "hr.sub", 0, null));
 
         type.BaseType.Should().Be(Mask + ".base");
@@ -111,9 +110,9 @@ public class DatabaseGateRedactionTests
 
         CatalogSnapshot snapshot = Snapshot(triggers:
         [
-            new("quartz", "qrtz_triggers", "audit_hr", 5, "O", "hr", "audit", false),
-            new("quartz", "qrtz_triggers", "audit_catalog", 5, "O", "pg_catalog", "suppress_redundant_updates_trigger", false),
-            new("quartz", "qrtz_triggers", "audit_own", 5, "O", "quartz", "audit", false),
+            CatalogTestFacts.Trigger("quartz", "qrtz_triggers", "audit_hr", 5, "O", "hr", "audit", false),
+            CatalogTestFacts.Trigger("quartz", "qrtz_triggers", "audit_catalog", 5, "O", "pg_catalog", "suppress_redundant_updates_trigger", false),
+            CatalogTestFacts.Trigger("quartz", "qrtz_triggers", "audit_own", 5, "O", "quartz", "audit", false),
         ]);
 
         var triggers = DatabaseObjectAssembler.Summaries(gate, snapshot, DatabaseObjectCategory.Triggers)
@@ -138,12 +137,12 @@ public class DatabaseGateRedactionTests
 
         CatalogSnapshot snapshot = Snapshot(
             relations: [Relation("quartz", "hr_view", kind: "v")],
-            dependencies: what == "relation" ? [new("quartz", "hr_view", "hr", "salaries", "r", 1)] : [],
+            dependencies: what == "relation" ? [CatalogTestFacts.Dependency("quartz", "hr_view", "hr", "salaries", "r", 1)] : [],
             references: what switch
             {
-                "function" => [new("quartz", "hr_view", "f", "hr", "pay", false, 1)],
-                "type" => [new("quartz", "hr_view", "t", "hr", "grade", false, 1)],
-                "sequence" => [new("quartz", "hr_view", "S", "hr", "seq", false, 1)],
+                "function" => [CatalogTestFacts.Reference("quartz", "hr_view", "f", "hr", "pay", false, 1)],
+                "type" => [CatalogTestFacts.Reference("quartz", "hr_view", "t", "hr", "grade", false, 1)],
+                "sequence" => [CatalogTestFacts.Reference("quartz", "hr_view", "S", "hr", "seq", false, 1)],
                 _ => [],
             });
 
@@ -177,7 +176,7 @@ public class DatabaseGateRedactionTests
             [],
             [],
             CatalogList<CatalogForeignKey>.Empty,
-            new CatalogList<CatalogViewDependency>([new(DocumentSchema, "mt_peek", DocumentSchema, "mt_doc_dbsecret", "r", 1)], false));
+            new CatalogList<CatalogViewDependency>([CatalogTestFacts.Dependency(DocumentSchema, "mt_peek", DocumentSchema, "mt_doc_dbsecret", "r", 1)], false));
 
         gate.Classifier.ClassifyRelation(DocumentSchema, "mt_peek")!.Owner.Should().Be(DatabaseObjectOwner.StoreInfrastructure);
         gate.DefinitionAccess(DocumentSchema, gate.Classifier.ClassifyRelation(DocumentSchema, "mt_peek")!)
@@ -207,8 +206,8 @@ public class DatabaseGateRedactionTests
             relations: [Relation("quartz", "fn_view", kind: "v"), Relation("quartz", "ext_view", kind: "v")],
             references:
             [
-                new("quartz", "fn_view", "f", "quartz", "reads_anything", true, 1),
-                new("quartz", "ext_view", "f", "quartz", "an_extensions_function", false, 1),
+                CatalogTestFacts.Reference("quartz", "fn_view", "f", "quartz", "reads_anything", true, 1),
+                CatalogTestFacts.Reference("quartz", "ext_view", "f", "quartz", "an_extensions_function", false, 1),
             ]);
 
         var views = DatabaseObjectAssembler.Summaries(gate, snapshot, DatabaseObjectCategory.Views)
@@ -231,7 +230,7 @@ public class DatabaseGateRedactionTests
 
         CatalogSnapshot snapshot = Snapshot(
             relations: [Relation("quartz", "fn_view", kind: "v")],
-            references: [new("quartz", "fn_view", "f", "quartz", "reads_anything", true, 1)]);
+            references: [CatalogTestFacts.Reference("quartz", "fn_view", "f", "quartz", "reads_anything", true, 1)]);
 
         DatabaseRelationSummary view = (DatabaseRelationSummary) DatabaseObjectAssembler
             .Summaries(gate, snapshot, DatabaseObjectCategory.Views).Single();
@@ -250,7 +249,7 @@ public class DatabaseGateRedactionTests
         DatabaseGate hiding = Gate(entries: ["*"]);
         DatabaseGate open = Gate(entries: ["*"], classifier: Classifier(isVisible: null));
 
-        CatalogViewDependency[] reads = [new("quartz", "stale_view", DocumentSchema, "mt_doc_somethingnew", "r", 1)];
+        CatalogViewDependency[] reads = [CatalogTestFacts.Dependency("quartz", "stale_view", DocumentSchema, "mt_doc_somethingnew", "r", 1)];
 
         hiding.ViewRefusal(reads, [])!.Refusal.Should().Be(DatabaseRefusal.HiddenDependency);
         open.ViewRefusal(reads, []).Should().BeNull();
@@ -272,7 +271,7 @@ public class DatabaseGateRedactionTests
             storeKey: "default",
             otherStores: new Dictionary<string, DatabaseStoreAccess>
             {
-                [OtherStoreKey] = new(false, DatabaseRowAccess.Refused(DatabaseRefusal.StorePolicy, DatabaseGate.OtherStorePolicyDenial)),
+                [OtherStoreKey] = new(false, DatabaseRowAccess.Refused(DatabaseRefusal.StorePolicy, DataStudio.Marten.Services.MartenText.Instance.OtherStorePolicyDenial)),
             });
 
         refused.RefusedStoreDocumentTables().Should().Equal(["mt_doc_dbinvoice"],
@@ -296,7 +295,7 @@ public class DatabaseGateRedactionTests
             storeKey: "default",
             otherStores: new Dictionary<string, DatabaseStoreAccess>
             {
-                [OtherStoreKey] = new(false, DatabaseRowAccess.Refused(DatabaseRefusal.StorePolicy, DatabaseGate.OtherStorePolicyDenial)),
+                [OtherStoreKey] = new(false, DatabaseRowAccess.Refused(DatabaseRefusal.StorePolicy, DataStudio.Marten.Services.MartenText.Instance.OtherStorePolicyDenial)),
             });
 
         var tables = DatabaseObjectAssembler.Summaries(refused, snapshot, DatabaseObjectCategory.Tables)
@@ -337,7 +336,7 @@ public class DatabaseGateRedactionTests
             storeKey: "default",
             otherStores: new Dictionary<string, DatabaseStoreAccess>
             {
-                [OtherStoreKey] = new(true, DatabaseRowAccess.Refused(DatabaseRefusal.WritePolicy, DatabaseGate.OtherStoreWritePolicyDenial)),
+                [OtherStoreKey] = new(true, DatabaseRowAccess.Refused(DatabaseRefusal.WritePolicy, DataStudio.Marten.Services.MartenText.Instance.OtherStoreWritePolicyDenial)),
             });
 
         DatabaseRowAccess rows = gate.RowsFor(
@@ -433,7 +432,7 @@ public class DatabaseGateRedactionTests
     public void A_gate_shut_by_the_store_policy_says_so()
     {
         DatabaseGate gate = new(
-            StoreSchemas(), Live, ["*"], true, false, false, Classifier(), DataStudio.Marten.Services.MartenText.Instance, null, DatabaseRefusal.StorePolicy);
+            StoreSchemas(), Live, ["*"], true, false, false, Classifier(), DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole(), null, DatabaseRefusal.StorePolicy);
 
         gate.State.Refusal.Should().Be(DatabaseRefusal.StorePolicy);
         gate.State.Denial.Should().Be(DataStudio.Marten.Services.MartenText.Instance.BrowseStorePolicyDenial);
@@ -448,7 +447,7 @@ public class DatabaseGateRedactionTests
         IDatabaseObjectClassifier? classifier = null,
         string? storeKey = null,
         IReadOnlyDictionary<string, DatabaseStoreAccess>? otherStores = null) =>
-        new(StoreSchemas(), Live, entries, capability, false, capability ? true : null, classifier ?? Classifier(), DataStudio.Marten.Services.MartenText.Instance, null,
+        new(StoreSchemas(), Live, entries, capability, false, capability ? true : null, classifier ?? Classifier(), DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole(), null,
             DatabaseRefusal.WritePolicy, storeKey, otherStores);
 
     private static CatalogSnapshot Snapshot(

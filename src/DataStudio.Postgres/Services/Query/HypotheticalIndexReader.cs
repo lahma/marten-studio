@@ -9,6 +9,7 @@ using DataStudio.Postgres.Services.Sources;
 using Microsoft.Extensions.Logging;
 
 using Npgsql;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Postgres.Services.Query;
 

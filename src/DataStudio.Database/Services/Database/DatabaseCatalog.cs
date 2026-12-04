@@ -1,112 +1,26 @@
-using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 
-using Npgsql;
-
-namespace DataStudio.Postgres.Services.Database;
-
-/// <summary>Which parts of the catalog a read wants.</summary>
-[Flags]
-internal enum CatalogParts
-{
-    /// <summary>Nothing.</summary>
-    None = 0,
-
-    /// <summary>Tables, views, materialized views, foreign tables.</summary>
-    Relations = 1,
-
-    /// <summary>Functions and their kin.</summary>
-    Routines = 2,
-
-    /// <summary>Triggers.</summary>
-    Triggers = 4,
-
-    /// <summary>Sequences.</summary>
-    Sequences = 8,
-
-    /// <summary>Types.</summary>
-    Types = 16,
-
-    /// <summary>Foreign keys with either end in the set.</summary>
-    ForeignKeys = 32,
-
-    /// <summary>
-    /// What the views in the set read - the relations, and (in <see cref="CatalogSnapshot.ViewReferences" />)
-    /// the functions, operators, sequences and types they refer to.
-    /// </summary>
-    ViewDependencies = 64,
-
-    /// <summary>Every listing kind.</summary>
-    Listings = Relations | Routines | Triggers | Sequences | Types,
-}
-
-/// <summary>The parts of the catalog one read asked for; a part not asked for is empty.</summary>
-/// <param name="Relations">Relations.</param>
-/// <param name="Routines">Routines.</param>
-/// <param name="Triggers">Triggers.</param>
-/// <param name="Sequences">Sequences.</param>
-/// <param name="Types">Types.</param>
-/// <param name="ForeignKeys">Foreign keys.</param>
-/// <param name="ViewDependencies">View dependencies.</param>
-internal sealed record CatalogSnapshot(
-    CatalogList<CatalogRelation> Relations,
-    CatalogList<CatalogRoutine> Routines,
-    CatalogList<CatalogTrigger> Triggers,
-    CatalogList<CatalogSequence> Sequences,
-    CatalogList<CatalogType> Types,
-    CatalogList<CatalogForeignKey> ForeignKeys,
-    CatalogList<CatalogViewDependency> ViewDependencies)
-{
-    /// <summary>Nothing at all.</summary>
-    public static CatalogSnapshot Empty { get; } = new(
-        CatalogList<CatalogRelation>.Empty,
-        CatalogList<CatalogRoutine>.Empty,
-        CatalogList<CatalogTrigger>.Empty,
-        CatalogList<CatalogSequence>.Empty,
-        CatalogList<CatalogType>.Empty,
-        CatalogList<CatalogForeignKey>.Empty,
-        CatalogList<CatalogViewDependency>.Empty);
-
-    /// <summary>
-    /// The functions, operators, sequences and types the views in the set refer to - read with
-    /// <see cref="CatalogParts.ViewDependencies" />, and what decides whether a view calls code the studio
-    /// cannot see into.
-    /// </summary>
-    public CatalogList<CatalogViewReference> ViewReferences { get; init; } = CatalogList<CatalogViewReference>.Empty;
-}
+namespace DataStudio.Database.Services.Database;
 
 /// <summary>
-/// Reads the database browser's catalog, inside the read-only session, and remembers what it read.
+/// Remembers what the engine's <see cref="IDatabaseCatalogSource" /> read for the database browser, and decides what still has to be read.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Every read is a read-only transaction</b> through <see cref="ReadOnlySqlSession.InTransactionAsync{T}" />:
-/// <c>SET TRANSACTION READ ONLY</c>, <c>statement_timeout</c> from
-/// the studio's <c>QueryTimeout</c>, a three-second <c>lock_timeout</c> - so a catalog read
-/// queued behind somebody's migration gives up rather than joining the queue - and
-/// <c>SET LOCAL ROLE</c> to the studio's <c>SqlConsoleRole</c> when one is set, which is what
-/// makes <c>has_*_privilege</c> answer for that role. The browser therefore sees exactly as far as the
-/// console does, and a table the role cannot select from is listed as not readable rather than read.
+/// <b>Every read is the source's, in the engine's own read guard</b> (on Postgres a read-only transaction pinned to <c>pg_catalog</c>, with the
+/// studio's <c>QueryTimeout</c> and <c>SqlConsoleRole</c>): the browser sees exactly as far as the console does, and a table the role cannot
+/// select from is listed as not readable rather than read.
 /// </para>
 /// <para>
 /// <b>Cached for sixty seconds, shared by every circuit.</b> <see cref="CatalogCache{TValue}" />, keyed by
-/// the database's identity, the role, the part and the schema set - never by the visitor. What differs per
+/// the database's identity, the identity of the reading guard (<see cref="IDatabaseEngine.ReadIdentity" />: the role), the part and the schema set - never by the visitor. What differs per
 /// visitor is the gate, and the gate is applied <em>after</em> the cache: a cached answer is a fact about
 /// the database, filtered afresh for whoever asks. A failed read is not cached, and neither is a
 /// name-filtered one: a filter is typed, one keystroke at a time, and each distinct string would otherwise
 /// be an entry of up to <see cref="ListCap" /> rows per kind, kept until the cache overflowed.
 /// </para>
 /// <para>
-/// <b>Every transaction pins the <c>search_path</c> to <c>pg_catalog</c> first</b>
-/// (<see cref="DatabaseCatalogQueries.PinSearchPathSql" />), so every deparsed name is printed with its
-/// schema and a withheld schema's name can be masked wherever it appears.
-/// </para>
-/// <para>
-/// <b>Nothing here migrates.</b> The connection comes from
-/// <see cref="IStudioDatabase.CreateConnection" /> for a read, and nothing touches <c>AllObjects()</c>,
+/// <b>Nothing here migrates.</b> A source reads for a read and nothing touches <c>AllObjects()</c>,
 /// <c>AllSchemaNames()</c> or any Weasel migration (AGENTS.md hard rule 14);
 /// <c>DatabaseNoDdlLiveTests</c> holds every service method to that, live.
 /// </para>
@@ -121,7 +35,8 @@ internal sealed class DatabaseCatalog
 
     private const char Separator = '\u001f';
 
-    private readonly IStudioSettings settings;
+    private readonly IDatabaseCatalogSource source;
+    private readonly IDatabaseEngine engine;
 
     private readonly CatalogCache<IReadOnlyList<CatalogSchema>> schemas = new();
     private readonly CatalogCache<CatalogList<CatalogRelation>> relations = new();
@@ -135,9 +50,10 @@ internal sealed class DatabaseCatalog
     private readonly CatalogCache<IReadOnlyList<CatalogObjectCount>> counts = new();
     private readonly CatalogCache<CatalogRelationDetail?> details = new();
 
-    public DatabaseCatalog(IStudioSettings settings)
+    public DatabaseCatalog(IDatabaseCatalogSource source, IDatabaseEngine engine)
     {
-        this.settings = settings;
+        this.source = source;
+        this.engine = engine;
     }
 
     /// <summary>
@@ -167,12 +83,7 @@ internal sealed class DatabaseCatalog
             return cached;
         }
 
-        IReadOnlyList<CatalogSchema> read = await RunAsync(
-                database,
-                (connection, transaction, timeout, token) =>
-                    DatabaseCatalogQueries.ReadSchemasAsync(connection, transaction, timeout, token),
-                cancellationToken)
-            .ConfigureAwait(false);
+        IReadOnlyList<CatalogSchema> read = await source.ReadSchemasAsync(database, cancellationToken).ConfigureAwait(false);
 
         schemas.Set(key, read);
 
@@ -223,67 +134,86 @@ internal sealed class DatabaseCatalog
         Slot<CatalogViewDependency> dependencySlot = new(viewDependencies, Key(database, "deps", scope, Cap(cap)), parts.HasFlag(CatalogParts.ViewDependencies));
         Slot<CatalogViewReference> referenceSlot = new(viewReferences, Key(database, "refs", scope, Cap(cap)), parts.HasFlag(CatalogParts.ViewDependencies));
 
-        bool missing = relationSlot.Missing || routineSlot.Missing || triggerSlot.Missing || sequenceSlot.Missing
-            || typeSlot.Missing || foreignKeySlot.Missing || dependencySlot.Missing || referenceSlot.Missing;
+        CatalogParts missing = CatalogParts.None;
 
-        if (missing)
+        if (relationSlot.Missing)
         {
-            await RunAsync(
-                    database,
-                    async (connection, transaction, timeout, token) =>
-                    {
-                        if (relationSlot.Missing)
-                        {
-                            relationSlot.Store(await DatabaseCatalogQueries.ReadRelationsAsync(
-                                connection, transaction, ordered, q, null, cap, timeout, token).ConfigureAwait(false));
-                        }
+            missing |= CatalogParts.Relations;
+        }
 
-                        if (routineSlot.Missing)
-                        {
-                            routineSlot.Store(await DatabaseCatalogQueries.ReadRoutinesAsync(
-                                connection, transaction, ordered, q, null, cap, timeout, token).ConfigureAwait(false));
-                        }
+        if (routineSlot.Missing)
+        {
+            missing |= CatalogParts.Routines;
+        }
 
-                        if (triggerSlot.Missing)
-                        {
-                            triggerSlot.Store(await DatabaseCatalogQueries.ReadTriggersAsync(
-                                connection, transaction, ordered, q, null, null, cap, timeout, token).ConfigureAwait(false));
-                        }
+        if (triggerSlot.Missing)
+        {
+            missing |= CatalogParts.Triggers;
+        }
 
-                        if (sequenceSlot.Missing)
-                        {
-                            sequenceSlot.Store(await DatabaseCatalogQueries.ReadSequencesAsync(
-                                connection, transaction, ordered, q, null, cap, timeout, token).ConfigureAwait(false));
-                        }
+        if (sequenceSlot.Missing)
+        {
+            missing |= CatalogParts.Sequences;
+        }
 
-                        if (typeSlot.Missing)
-                        {
-                            typeSlot.Store(await DatabaseCatalogQueries.ReadTypesAsync(
-                                connection, transaction, ordered, q, null, cap, timeout, token).ConfigureAwait(false));
-                        }
+        if (typeSlot.Missing)
+        {
+            missing |= CatalogParts.Types;
+        }
 
-                        if (foreignKeySlot.Missing)
-                        {
-                            foreignKeySlot.Store(await DatabaseCatalogQueries.ReadForeignKeysAsync(
-                                connection, transaction, ordered, null, null, cap, timeout, token).ConfigureAwait(false));
-                        }
+        if (foreignKeySlot.Missing)
+        {
+            missing |= CatalogParts.ForeignKeys;
+        }
 
-                        if (dependencySlot.Missing)
-                        {
-                            dependencySlot.Store(await DatabaseCatalogQueries.ReadViewDependenciesAsync(
-                                connection, transaction, ordered, null, cap, timeout, token).ConfigureAwait(false));
-                        }
+        if (dependencySlot.Missing || referenceSlot.Missing)
+        {
+            missing |= CatalogParts.ViewDependencies;
+        }
 
-                        if (referenceSlot.Missing)
-                        {
-                            referenceSlot.Store(await DatabaseCatalogQueries.ReadViewReferencesAsync(
-                                connection, transaction, ordered, null, cap, timeout, token).ConfigureAwait(false));
-                        }
+        if (missing != CatalogParts.None)
+        {
+            CatalogSnapshot read = await source.ReadAsync(database, ordered, missing, q, cap, cancellationToken).ConfigureAwait(false);
 
-                        return true;
-                    },
-                    cancellationToken)
-                .ConfigureAwait(false);
+            if (relationSlot.Missing)
+            {
+                relationSlot.Store(read.Relations);
+            }
+
+            if (routineSlot.Missing)
+            {
+                routineSlot.Store(read.Routines);
+            }
+
+            if (triggerSlot.Missing)
+            {
+                triggerSlot.Store(read.Triggers);
+            }
+
+            if (sequenceSlot.Missing)
+            {
+                sequenceSlot.Store(read.Sequences);
+            }
+
+            if (typeSlot.Missing)
+            {
+                typeSlot.Store(read.Types);
+            }
+
+            if (foreignKeySlot.Missing)
+            {
+                foreignKeySlot.Store(read.ForeignKeys);
+            }
+
+            if (dependencySlot.Missing)
+            {
+                dependencySlot.Store(read.ViewDependencies);
+            }
+
+            if (referenceSlot.Missing)
+            {
+                referenceSlot.Store(read.ViewReferences);
+            }
         }
 
         return new CatalogSnapshot(
@@ -332,12 +262,7 @@ internal sealed class DatabaseCatalog
             return cached;
         }
 
-        IReadOnlyList<CatalogObjectCount> read = await RunAsync(
-                database,
-                (connection, transaction, timeout, token) =>
-                    DatabaseCatalogQueries.ReadObjectCountsAsync(connection, transaction, ordered, hidden, timeout, token),
-                cancellationToken)
-            .ConfigureAwait(false);
+        IReadOnlyList<CatalogObjectCount> read = await source.ReadCountsAsync(database, ordered, hidden, cancellationToken).ConfigureAwait(false);
 
         counts.Set(key, read);
 
@@ -358,14 +283,7 @@ internal sealed class DatabaseCatalog
         ArgumentException.ThrowIfNullOrEmpty(schema);
         ArgumentException.ThrowIfNullOrEmpty(name);
 
-        CatalogList<CatalogSequence> found = await RunAsync(
-                database,
-                (connection, transaction, timeout, token) =>
-                    DatabaseCatalogQueries.ReadSequencesAsync(connection, transaction, [schema], null, name, 1, timeout, token),
-                cancellationToken)
-            .ConfigureAwait(false);
-
-        return found.Items.Count == 0 ? null : found.Items[0];
+        return await source.ReadSequenceAsync(database, schema, name, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -378,11 +296,7 @@ internal sealed class DatabaseCatalog
         string schema,
         string name,
         CancellationToken cancellationToken = default) =>
-        RunAsync(
-            database,
-            (connection, transaction, timeout, token) =>
-                DatabaseCatalogQueries.ReadSequenceValueAsync(connection, transaction, schema, name, timeout, token),
-            cancellationToken);
+        source.ReadSequenceValueAsync(database, schema, name, cancellationToken);
 
     /// <summary>
     /// One relation's detail, or <see langword="null" /> when <paramref name="schema" /> has no such
@@ -405,12 +319,7 @@ internal sealed class DatabaseCatalog
             return cached;
         }
 
-        CatalogRelationDetail? read = await RunAsync(
-                database,
-                (connection, transaction, timeout, token) =>
-                    DatabaseCatalogQueries.ReadRelationDetailAsync(connection, transaction, schema, name, timeout, token),
-                cancellationToken)
-            .ConfigureAwait(false);
+        CatalogRelationDetail? read = await source.ReadRelationAsync(database, schema, name, cancellationToken).ConfigureAwait(false);
 
         details.Set(key, read);
 
@@ -423,11 +332,7 @@ internal sealed class DatabaseCatalog
         string schema,
         string name,
         CancellationToken cancellationToken = default) =>
-        RunAsync(
-            database,
-            (connection, transaction, timeout, token) =>
-                DatabaseCatalogQueries.ReadViewDefinitionAsync(connection, transaction, schema, name, timeout, token),
-            cancellationToken);
+        source.ReadViewDefinitionAsync(database, schema, name, cancellationToken);
 
     /// <summary>One routine overload's definition. Not cached.</summary>
     public Task<CatalogDefinition?> RoutineDefinitionAsync(
@@ -436,12 +341,7 @@ internal sealed class DatabaseCatalog
         string name,
         string identityArguments,
         CancellationToken cancellationToken = default) =>
-        RunAsync(
-            database,
-            (connection, transaction, timeout, token) =>
-                DatabaseCatalogQueries.ReadRoutineDefinitionAsync(
-                    connection, transaction, schema, name, identityArguments, timeout, token),
-            cancellationToken);
+        source.ReadRoutineDefinitionAsync(database, schema, name, identityArguments, cancellationToken);
 
     /// <summary>One trigger's definition. Not cached.</summary>
     public Task<CatalogDefinition?> TriggerDefinitionAsync(
@@ -450,11 +350,7 @@ internal sealed class DatabaseCatalog
         string table,
         string name,
         CancellationToken cancellationToken = default) =>
-        RunAsync(
-            database,
-            (connection, transaction, timeout, token) =>
-                DatabaseCatalogQueries.ReadTriggerDefinitionAsync(connection, transaction, schema, table, name, timeout, token),
-            cancellationToken);
+        source.ReadTriggerDefinitionAsync(database, schema, table, name, cancellationToken);
 
     /// <summary>Forgets everything, for a test or after the studio itself changed the schema.</summary>
     public void Clear()
@@ -472,45 +368,12 @@ internal sealed class DatabaseCatalog
         details.Clear();
     }
 
-    private async Task<T> RunAsync<T>(
-        IStudioDatabase database,
-        Func<NpgsqlConnection, NpgsqlTransaction, int, CancellationToken, Task<T>> read,
-        CancellationToken cancellationToken)
-    {
-        var session = new ReadOnlySqlSession(new ReadOnlySqlOptions
-        {
-            StatementTimeout = settings.QueryTimeout,
-            Role = settings.SqlConsoleRole,
-        });
-
-        // A little past the server-side statement_timeout, which is what should fire: it produces 57014
-        // with a message, where a client-side timeout only breaks the connection.
-        int commandTimeout = (int) Math.Ceiling(settings.QueryTimeout.TotalSeconds) + 5;
-
-        await using NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.Read);
-        await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
-
-        return await session
-            .InTransactionAsync(
-                connection,
-                async (transaction, token) =>
-                {
-                    // First, always: every deparsed name after this is printed with its schema.
-                    await DatabaseCatalogQueries.PinSearchPathAsync(connection, transaction, commandTimeout, token)
-                        .ConfigureAwait(false);
-
-                    return await read(connection, transaction, commandTimeout, token).ConfigureAwait(false);
-                },
-                cancellationToken)
-            .ConfigureAwait(false);
-    }
-
     /// <summary>
     /// A cache key: the database's identity (server and database - never a connection string, which holds
     /// a password), the role the read ran as, and whatever else distinguishes the read.
     /// </summary>
     private string Key(IStudioDatabase database, params string[] parts) =>
-        database.Identity + Separator + (settings.SqlConsoleRole ?? string.Empty) + Separator
+        database.Identity + Separator + engine.ReadIdentity + Separator
         + string.Join(Separator, parts);
 
     private static string Cap(int cap) => cap.ToString(System.Globalization.CultureInfo.InvariantCulture);

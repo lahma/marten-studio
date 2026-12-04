@@ -114,7 +114,7 @@ public class ForeignKeyCoverageTests
     [Fact]
     public void The_browsers_index_list_parses_as_the_rule_reads_it()
     {
-        IReadOnlyList<CoveringIndexCandidate> parsed = CatalogForeignKey.ParseIndexes(
+        IReadOnlyList<CoveringIndexCandidate> parsed = ForeignKeyCoverage.ParseIndexes(
             "[{\"k\": [2], \"m\": \"btree\", \"p\": false, \"v\": true}, {\"k\": [1, 2], \"m\": \"btree\", \"p\": true, \"v\": true}, {\"k\": [3], \"m\": \"gin\", \"p\": false, \"v\": false}]");
 
         parsed.Should().HaveCount(3);
@@ -123,13 +123,8 @@ public class ForeignKeyCoverageTests
         parsed[2].IsValid.Should().BeFalse();
         parsed[2].AccessMethod.Should().Be("gin");
 
-        new CatalogForeignKey("app", "child", ["parent_id"], "app", "parent", ["id"], "child_parent_fk", true, "a", "a")
-        {
-            Attributes = [2],
-            Indexes = parsed,
-        }.Covered.Should().BeTrue();
-
-        new CatalogForeignKey("app", "child", ["parent_id"], "app", "parent", ["id"], "child_parent_fk", true, "a", "a")
-            .Covered.Should().BeNull("a key whose columns were not read says nothing either way");
+        // The reader decodes the key's columns and its indexes into the one answer the browser's Keys badge shows.
+        CatalogDecoders.Covered([2], [], parsed).Should().BeTrue();
+        CatalogDecoders.Covered([], [], parsed).Should().BeNull("a key whose columns were not read says nothing either way");
     }
 }

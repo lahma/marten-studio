@@ -104,8 +104,8 @@ internal enum TableRowPagingMode
     /// <summary>Keyset over the row key, optionally after a sort column.</summary>
     Key,
 
-    /// <summary>Keyset over <c>ctid</c>, for a heap table or materialized view with no key (PG 14+).</summary>
-    Ctid,
+    /// <summary>Keyset over the engine's row locator (Postgres: <c>ctid</c>), for a table with no key.</summary>
+    Locator,
 
     /// <summary><c>limit … offset …</c>, capped at <see cref="DatabaseBrowserLimits.MaxOffset" />.</summary>
     Offset,
@@ -138,14 +138,14 @@ internal enum TableRowPagingPreference
 /// <param name="SortColumn">The sort column, or <see langword="null" /> for the key order.</param>
 /// <param name="Descending">Whether the walk is descending.</param>
 /// <param name="SortValue">The last row's sort value as text, or <see langword="null" /> when it was NULL.</param>
-/// <param name="Key">The last row's key values as text, in key order; one value, the ctid, for <see cref="IsCtid" />.</param>
-/// <param name="IsCtid">Whether the key is the row's physical position rather than its key.</param>
+/// <param name="Key">The last row's key values as text, in key order; one value, the ctid, for <see cref="IsLocator" />.</param>
+/// <param name="IsLocator">Whether the key is the row's physical position rather than its key.</param>
 internal sealed record TableRowCursor(
     string? SortColumn,
     bool Descending,
     string? SortValue,
     IReadOnlyList<string> Key,
-    bool IsCtid = false)
+    bool IsLocator = false)
 {
     /// <summary>
     /// The cursor as one opaque <c>?cursor=</c> value: Base64url of length-prefixed fields, so any text -
@@ -159,7 +159,7 @@ internal sealed record TableRowCursor(
 
         builder.Append('1');
         builder.Append(cursor.Descending ? 'd' : 'a');
-        builder.Append(cursor.IsCtid ? 'c' : 'k');
+        builder.Append(cursor.IsLocator ? 'c' : 'k');
         Field(builder, cursor.SortColumn);
         Field(builder, cursor.SortValue);
         builder.Append(cursor.Key.Count.ToString(CultureInfo.InvariantCulture)).Append(';');

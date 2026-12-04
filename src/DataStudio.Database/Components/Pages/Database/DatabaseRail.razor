@@ -395,7 +395,7 @@
                                     <span class="ms-db-rail-name">@relation.Name</span>
                                     @if (relation.EstimatedRows is { } rows)
                                     {
-                                        <span class="ms-rail-badge-count" title="Estimated from pg_class.reltuples">~@DatabasePresentation.Number(rows)</span>
+                                        <span class="ms-rail-badge-count" title="@Settings.Text.EstimatedRowsBadgeTitle">~@DatabasePresentation.Number(rows)</span>
                                     }
                                 </a>
                                 <span class="ms-rail-flags">

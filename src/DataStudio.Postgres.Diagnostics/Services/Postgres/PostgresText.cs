@@ -59,6 +59,41 @@ internal static class PostgresText
         ScopeDeniedEntry = "Not authorized for this data source or database.",
         FindHint = "An exact table or view name, or a statement's queryid",
         HostRefusedReadLead = "Postgres refused a read",
+        EstimatedRowsTitle = "Estimated from pg_class.reltuples, not counted (D8)",
+        EstimatedRowsBadgeTitle = "Estimated from pg_class.reltuples",
+        EstimatedSizeTitle = "Estimated from pg_class.relpages",
+        RelationshipCountSource = "pg_class",
+        VirtualGeneratedColumnTitle = "A virtual generated column (PostgreSQL 18): computed from the others when it is read, and not stored",
+        IndexStatisticsNote =
+            "Sizes are estimates as of the last VACUUM, ANALYZE or build. Scans count since the database's statistics were last reset; Storage says when. Last scan needs PostgreSQL 16.",
+        TemporalKeyTitle =
+            "WITHOUT OVERLAPS (PostgreSQL 18): a temporal key. Its last column is a range, and two rows with the same other "
+            + "columns may not have overlapping ranges. Postgres backs it with a GiST index.",
+        TemporalForeignKeyTitle =
+            "PERIOD (PostgreSQL 18): a temporal foreign key. Its last column is a range, and the referenced table must cover that "
+            + "whole range, by one row or several, for the same other columns.",
+        HiddenDependencyDenial =
+            "This view reads a table the host hides from the studio, so its rows and its query are not shown.",
+        ForeignDescendantDenial =
+            "One of its partitions (or inheritance children) is a foreign table: reading its rows would reach the " +
+            "remote server, so they are never read.",
+        ForeignViewDenial =
+            "This view reads a foreign table - directly, or through a partition or an inheritance child of a table " +
+            "it reads - so reading its rows would reach the remote server, and they are never read.",
+        OpaqueWithheldDenial =
+            "This view calls a function whose body the studio cannot follow (PL/pgSQL, or SQL in a string), and " +
+            "there are schemas the studio's Postgres role can read that you cannot see here: the function could " +
+            "read them, so its rows are not shown. A function with a SQL-standard body (BEGIN ATOMIC or RETURN) " +
+            "is followed instead.",
+        UndeclaredDocumentDenial =
+            "This view reads a table the studio cannot place yet, and the host hides some tables from the studio, " +
+            "so the studio cannot tell whether this one is hidden.",
+        OtherStorePolicyDenial =
+            "It belongs to another data source, and the source policy (PostgresOptions.SourceAuthorizationPolicy) " +
+            "refused your account that data source.",
+        OtherStoreWritePolicyDenial =
+            "It belongs to another data source, and the write policy (PostgresOptions.WriteAuthorizationPolicy, " +
+            "or SourceAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that data source.",
         AggregateHasNoBody = "An aggregate has no body Postgres will print: pg_get_functiondef refuses aggregates (42809).",
         StoreOwnObjects = "Marten's own objects",
         StoreName = "Marten",

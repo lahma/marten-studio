@@ -152,7 +152,7 @@ internal sealed class TableRowService : ITableRowService
         {
             Schema = relation.Schema,
             Name = relation.Name,
-            Kind = DatabaseObjectKinds.FromRelkind(relation.Kind),
+            Kind = relation.Kind,
             Ownership = grant.Ownership,
             RowKey = grant.RowKey,
             EstimatedRows = relation.EstimatedRows,
@@ -508,7 +508,7 @@ internal sealed class TableRowService : ITableRowService
         DatabaseRowGrant grant = result.Grant;
         CatalogRelation relation = grant.Relation.Relation;
 
-        if (relation.Kind == "v")
+        if (relation.Kind == DatabaseObjectKind.View)
         {
             return TableRowCount.Refused(
                 DatabaseRefusal.NotApplicable,
@@ -803,9 +803,9 @@ internal sealed class TableRowService : ITableRowService
                 ? new OutboundCheck(key, RowReferenceState.Present, parent, ownership, null)
                 : new OutboundCheck(key, RowReferenceState.NotChecked, parent, ownership, rows.Reason);
         }
-        catch (Exception exception) when (DatabaseAccess.IsCatalogFailure(exception))
+        catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
-            return new OutboundCheck(key, RowReferenceState.Failed, null, null, DatabaseAccess.CatalogFailure(exception, gate));
+            return new OutboundCheck(key, RowReferenceState.Failed, null, null, access.CatalogFailure(exception, gate));
         }
     }
 
@@ -850,9 +850,9 @@ internal sealed class TableRowService : ITableRowService
                 ? new InboundCheck(key, RowInboundState.NotChecked, ownership, unindexed)
                 : new InboundCheck(key, RowInboundState.Counted, ownership, null);
         }
-        catch (Exception exception) when (DatabaseAccess.IsCatalogFailure(exception))
+        catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
-            return new InboundCheck(key, RowInboundState.Failed, null, DatabaseAccess.CatalogFailure(exception, gate));
+            return new InboundCheck(key, RowInboundState.Failed, null, access.CatalogFailure(exception, gate));
         }
     }
 
@@ -1342,7 +1342,7 @@ internal sealed class TableRowService : ITableRowService
             ? rowKey.Columns
             : [];
 
-        bool heap = relation.Kind is "r" or "m";
+        bool heap = relation.Kind is DatabaseObjectKind.Table or DatabaseObjectKind.MaterializedView;
         bool locator = key.Count == 0 && heap;
 
         // The key alone, in either direction, is a plain row-value walk: a sort by the one key column is the
@@ -1365,7 +1365,7 @@ internal sealed class TableRowService : ITableRowService
         }
         else if (locator && tidRange)
         {
-            mode = TableRowPagingMode.Ctid;
+            mode = TableRowPagingMode.Locator;
             note = "No key, so it pages by physical position (ctid). A row that is updated can move and appear again.";
         }
         else
@@ -1373,9 +1373,9 @@ internal sealed class TableRowService : ITableRowService
             mode = TableRowPagingMode.Offset;
             note = relation.Kind switch
             {
-                "v" => "A view has no key, so it pages by offset - each page runs the view's query - up to " +
+                DatabaseObjectKind.View => "A view has no key, so it pages by offset - each page runs the view's query - up to " +
                        TableRowQueryBuilder.MaxOffset.ToString("N0", CultureInfo.InvariantCulture) + " rows in.",
-                "p" => "A partitioned table with no key pages by offset: a ctid repeats from one partition to the next.",
+                DatabaseObjectKind.PartitionedTable => "A partitioned table with no key pages by offset: a ctid repeats from one partition to the next.",
                 _ => "Postgres before 14 cannot range-scan by ctid, so a table with no key pages by offset.",
             };
         }
@@ -1482,7 +1482,7 @@ internal sealed class TableRowService : ITableRowService
             : mode switch
             {
                 TableRowPagingMode.Key => (IndexVerdictLevel.Green, "The row key's index serves this order."),
-                TableRowPagingMode.Ctid => (IndexVerdictLevel.Green, "Physical order: no index is needed."),
+                TableRowPagingMode.Locator => (IndexVerdictLevel.Green, "Physical order: no index is needed."),
                 _ => rowKey is null
                     ? (IndexVerdictLevel.Amber, "No key: pages by offset, over every row before the page.")
                     : (IndexVerdictLevel.Green, "The row key's index serves this order."),
@@ -1505,7 +1505,7 @@ internal sealed class TableRowService : ITableRowService
     {
         ArgumentNullException.ThrowIfNull(detail);
 
-        if (detail.Relation.Kind == "v")
+        if (detail.Relation.Kind == DatabaseObjectKind.View)
         {
             return (IndexVerdictLevel.Amber, "A view has no indexes of its own; whether its query can use one is up to Postgres.");
         }
@@ -1550,7 +1550,7 @@ internal sealed class TableRowService : ITableRowService
             return null;
         }
 
-        bool large = relation.Kind is "r" or "p" or "m"
+        bool large = relation.Kind is DatabaseObjectKind.Table or DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.MaterializedView
             && (relation.EstimatedRows is { } rows
                 ? rows > Math.Max(threshold, 0)
                 : relation.SizeBytes > CountEstimator.MaxSpeculativePages * 8192L);
@@ -1651,12 +1651,12 @@ internal sealed class TableRowService : ITableRowService
     /// one is a refusal the page can say, never an exception.
     /// </remarks>
     /// <param name="rowKey">The relation's row key, or <see langword="null" />.</param>
-    /// <param name="relationKind">The relation's <c>relkind</c>.</param>
+    /// <param name="relationKind">What the relation is.</param>
     /// <param name="key">What the caller passed.</param>
     /// <param name="allowLocator">Whether a <c>ctid</c> may stand in for a key.</param>
     internal static MatchedKey? KeyOf(
         DatabaseRowKey? rowKey,
-        string relationKind,
+        DatabaseObjectKind relationKind,
         IReadOnlyDictionary<string, string> key,
         bool allowLocator)
     {
@@ -1687,7 +1687,7 @@ internal sealed class TableRowService : ITableRowService
             return new MatchedKey(rowKey.Columns, values, null);
         }
 
-        if (allowLocator && rowKey is null && relationKind is "r" or "m"
+        if (allowLocator && rowKey is null && relationKind is DatabaseObjectKind.Table or DatabaseObjectKind.MaterializedView
             && key.Count == 1 && key.TryGetValue("ctid", out string? locator) && !string.IsNullOrEmpty(locator))
         {
             return new MatchedKey([], [], locator);
@@ -1727,7 +1727,7 @@ internal sealed class TableRowService : ITableRowService
                    string.Join(", ", key.Columns) + ".";
         }
 
-        return allowLocator && grant.Relation.Relation.Kind is "r" or "m"
+        return allowLocator && grant.Relation.Relation.Kind is DatabaseObjectKind.Table or DatabaseObjectKind.MaterializedView
             ? Target(grant.Relation.Relation) + " has no key; a cell of one of its rows is read by that row's ctid."
             : Target(grant.Relation.Relation) + " has no key, so a row of it cannot be opened on its own; its rows are shown inline.";
     }
@@ -1960,12 +1960,12 @@ internal sealed class TableRowService : ITableRowService
 
             string sentence = postgres.SqlState switch
             {
-                "55000" when relation?.Kind == "m" => "This materialized view has never been refreshed.",
+                "55000" when relation?.Kind == DatabaseObjectKind.MaterializedView => "This materialized view has never been refreshed.",
                 "42501" => settings.SqlConsoleRole is { } role
                     ? "The role '" + role + "' (" + settings.OptionName("SqlConsoleRole") + ") has no privilege to read this."
                     : "The store's Postgres role has no privilege to read this.",
                 "57014" => "The read took longer than " + settings.OptionName("QueryTimeout") + " (" + timeout + ") and Postgres cancelled it." +
-                           (relation?.Kind == "v"
+                           (relation?.Kind == DatabaseObjectKind.View
                                ? " A view runs its whole query for every page."
                                : " Filter on an indexed column, or raise QueryTimeout."),
                 "42704" when relation?.RowSecurity == true =>
@@ -2224,9 +2224,9 @@ internal sealed record TableRowPlan(
             return true;
         }
 
-        bool ctid = Mode == TableRowPagingMode.Ctid;
+        bool ctid = Mode == TableRowPagingMode.Locator;
 
-        return cursor.IsCtid == ctid
+        return cursor.IsLocator == ctid
             && cursor.Key.Count == (ctid ? 1 : KeyColumns.Count)
             && string.Equals(cursor.SortColumn, SortColumn, StringComparison.Ordinal)
             && cursor.Descending == Descending;
@@ -2237,17 +2237,17 @@ internal sealed record TableRowPlan(
     {
         ArgumentNullException.ThrowIfNull(last);
 
-        IReadOnlyList<string> key = Mode == TableRowPagingMode.Ctid
+        IReadOnlyList<string> key = Mode == TableRowPagingMode.Locator
             ? [last.Locator!]
             : [.. KeyColumns.Select(column => last.Key![column])];
 
-        return new TableRowCursor(SortColumn, descending, SortColumn is null ? null : lastSort, key, Mode == TableRowPagingMode.Ctid);
+        return new TableRowCursor(SortColumn, descending, SortColumn is null ? null : lastSort, key, Mode == TableRowPagingMode.Locator);
     }
 
     /// <summary>The paging note's facts.</summary>
     public TableRowPaging Describe(int offset) => new(
         Mode,
-        Mode == TableRowPagingMode.Ctid || (Mode == TableRowPagingMode.Offset && KeyColumns.Count == 0 && SelectLocator)
+        Mode == TableRowPagingMode.Locator || (Mode == TableRowPagingMode.Offset && KeyColumns.Count == 0 && SelectLocator)
             ? ["ctid"]
             : KeyColumns.Count > 0 ? KeyColumns : TieBreakColumns,
         SortColumn,

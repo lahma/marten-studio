@@ -1,8 +1,8 @@
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Query;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -21,7 +21,7 @@ public class PlanFactsHiddenPartitionTests
         readOnly: false,
         authorized: true,
         Classifier(),
-        DataStudio.Marten.Services.MartenText.Instance);
+        DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole());
 
     private static PlanFactsResolvedRow Partition(string[] ancestorSchemas, string[] ancestorNames) =>
         new(1, 16_385, DocumentSchema, "mt_doc_dbsecret_acme", "r") { AncestorSchemas = ancestorSchemas, AncestorNames = ancestorNames };

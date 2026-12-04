@@ -3,9 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Server;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Postgres.Integration.Tests.Versions;
 
@@ -237,7 +237,7 @@ public class ServerGrantsLiveTests(PostgresVersionMatrix matrix)
         CatalogRelationDetail detail = (await DatabaseCatalogQueries.ReadRelationDetailAsync(connection, transaction, "store", "child", 30, Token))!;
 
         detail.Constraints.Select(static x => (x.Name, x.Kind)).Should().Equal(
-            [("child_pkey", "p"), ("child_n_check", "c")],
+            [("child_pkey", DatabaseConstraintKind.PrimaryKey), ("child_n_check", DatabaseConstraintKind.Check)],
             "the key and the check - no foreign key (read with both ends named) and no NOT NULL (the Columns tab says it)");
     }
 

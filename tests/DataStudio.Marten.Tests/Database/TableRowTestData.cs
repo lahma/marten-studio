@@ -1,5 +1,5 @@
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -24,7 +24,7 @@ internal static class TableRowTestData
         bool rowSecurity = false,
         string schema = "legacy",
         string name = "things") =>
-        new(1, schema, name, kind, estimatedRows, sizeBytes, rowSecurity, true, false, true, 0, null, null, kind == "r");
+        new(1, schema, name, CatalogTestFacts.Relkind(kind), estimatedRows, sizeBytes, rowSecurity, true, false, true, 0, null, null, kind == "r");
 
     /// <summary>A relation's detail, with the indexes the verdict reads.</summary>
     public static CatalogRelationDetail Detail(CatalogRelation relation, params CatalogIndex[] indexes) =>

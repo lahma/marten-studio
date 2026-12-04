@@ -1,0 +1,94 @@
+using DataStudio.Database.Services.Database;
+using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Postgres.Services.Settings;
+
+using Npgsql;
+
+namespace DataStudio.Postgres.Services.Database;
+
+/// <summary>
+/// What Postgres says about itself to the database kit's services (<see cref="IDatabaseEngine" />): how its exceptions read, which schemas are its own,
+/// what an identifier it can quote is, and how a row with no key is told from the others - by its <c>ctid</c>.
+/// </summary>
+/// <remarks>
+/// Registered by the Postgres module's registration, and so by the Marten module's, which uses it: one per process (D51). Everything here is what
+/// <c>DatabaseAccess</c>, <c>DatabaseGate</c> and <c>DatabaseObjectService</c> hard-coded before the kit took them over, and none of it changes.
+/// </remarks>
+internal sealed class PostgresEngine : IDatabaseEngine
+{
+    private static readonly RowLocator Ctid = new(
+        "ctid",
+        Stable: false,
+        "A row that is updated can move and appear again.");
+
+    private readonly Func<string?> role;
+
+    /// <summary>Creates the engine over the module's settings, whose <c>SqlConsoleRole</c> is the reading guard's identity.</summary>
+    /// <param name="settings">The module's settings.</param>
+    public PostgresEngine(IStudioSettings settings)
+        : this(() => settings.SqlConsoleRole)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+    }
+
+    private PostgresEngine(Func<string?> role)
+    {
+        this.role = role;
+    }
+
+    /// <summary>The engine for reads that run as <paramref name="sqlConsoleRole" />, with no settings behind it: what a test builds a gate with.</summary>
+    /// <param name="sqlConsoleRole">The role, or <see langword="null" /> for none.</param>
+    internal static PostgresEngine ForRole(string? sqlConsoleRole = null) => new(() => sqlConsoleRole);
+
+    /// <inheritdoc />
+    public string ReadIdentity => role() ?? string.Empty;
+
+    /// <inheritdoc />
+    public string LocatorName => "ctid";
+
+    /// <inheritdoc />
+    public bool IsSystemSchema(string schema) => BrowsableSchemaMatcher.IsSystemSchema(schema);
+
+    /// <inheritdoc />
+    public bool IsValidSchemaEntry(string? entry) => BrowsableSchemaMatcher.IsValidEntry(entry);
+
+    /// <inheritdoc />
+    public bool IsQuotable(string? name) => DatabaseCatalogQueries.IsQuotable(name);
+
+    /// <inheritdoc />
+    public bool IsCatalogFailure(Exception exception) =>
+        exception is NpgsqlException or InvalidOperationException or TimeoutException
+        && exception is not OperationCanceledException;
+
+    /// <inheritdoc />
+    public string DescribeCatalogFailure(Exception exception, IReadOnlySet<string>? withheldSchemas)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        string message = exception is PostgresException postgres
+            ? postgres.SqlState + " " + postgres.MessageText
+            : exception.Message;
+
+        return withheldSchemas is null ? message : PostgresErrorText.Redact(message, withheldSchemas) ?? message;
+    }
+
+    /// <inheritdoc />
+    public DatabaseEngineFailureInfo ClassifyScopeFailure(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        return exception is PostgresException postgres
+            ? new DatabaseEngineFailureInfo(DatabaseEngineFailure.Refused, postgres.SqlState)
+            : exception is NpgsqlException
+                ? new DatabaseEngineFailureInfo(DatabaseEngineFailure.Unreachable, string.Empty)
+                : DatabaseEngineFailureInfo.Other;
+    }
+
+    /// <inheritdoc />
+    public RowLocator? LocatorFor(CatalogRelation relation)
+    {
+        ArgumentNullException.ThrowIfNull(relation);
+
+        return relation.Kind is DatabaseObjectKind.Table or DatabaseObjectKind.MaterializedView ? Ctid : null;
+    }
+}

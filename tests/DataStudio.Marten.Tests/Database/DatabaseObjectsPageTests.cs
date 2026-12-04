@@ -8,7 +8,6 @@ using Marten;
 
 using DataStudio.Marten.Services;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 
@@ -470,7 +469,7 @@ public class DatabaseObjectsPageTests
         await Expander(page, "host_fn").ClickAsync(new MouseEventArgs());
 
         page.Find(".ms-db-definition-row .ms-db-refusal").TextContent.Trim()
-            .Should().Be(DatabaseGate.SchemaDenial(FakeDatabaseObjects.StoreSchema, [FakeDatabaseObjects.Legacy, FakeDatabaseObjects.Quartz], DataStudio.Marten.Services.MartenText.Instance));
+            .Should().Be(DatabaseGate.SchemaDenial(FakeDatabaseObjects.StoreSchema, [FakeDatabaseObjects.Legacy, FakeDatabaseObjects.Quartz], DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole().IsSystemSchema));
         context.DatabaseObjects.DefinitionsAsked.Should().BeEmpty();
     }
 
@@ -802,7 +801,7 @@ public class DatabaseObjectsPageTests
         await Expander(page, "recalculate").ClickAsync(new MouseEventArgs());
 
         page.Find(".ms-db-definition-row .ms-db-refusal").TextContent.Trim()
-            .Should().Be(DatabaseGate.DefinitionSchemaDenial(FakeDatabaseObjects.Legacy, [FakeDatabaseObjects.Quartz, "*"], DataStudio.Marten.Services.MartenText.Instance))
+            .Should().Be(DatabaseGate.DefinitionSchemaDenial(FakeDatabaseObjects.Legacy, [FakeDatabaseObjects.Quartz, "*"], DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole().IsSystemSchema))
             .And.Contain("only through \"*\"");
         context.DatabaseObjects.DefinitionsAsked.Should().BeEmpty();
     }
@@ -830,7 +829,7 @@ public class DatabaseObjectsPageTests
     public void A_schema_the_gate_refuses_is_a_neutral_message_with_a_way_back()
     {
         using var context = DatabasePageData.Context();
-        string sentence = DatabaseGate.SchemaDenial("secret", ["quartz"], DataStudio.Marten.Services.MartenText.Instance);
+        string sentence = DatabaseGate.SchemaDenial("secret", ["quartz"], DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole().IsSystemSchema);
         context.DatabaseObjects.List = DatabaseObjectList.Refused(
             new DatabaseObjectQuery(DatabaseObjectCategory.Tables, "secret"), DatabaseRefusal.SchemaNotBrowsable, sentence);
 

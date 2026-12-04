@@ -6,7 +6,6 @@ using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Relationships;
 using DataStudio.Marten.Tests.Database;
-using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Relationships;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Relationships;
@@ -202,7 +201,7 @@ public class RelationshipTablesBuilderTests
             hidesDocumentTypes: true);
 
         // Short of the browser's gate: the store's own schema only, "secrets" withheld.
-        DatabaseGate gate = new([Doc], DatabaseTestStores.LiveSchemas(), ["secrets"], capabilityEnabled: false, readOnly: false, authorized: null, classifier, MartenText.Instance);
+        DatabaseGate gate = new([Doc], DatabaseTestStores.LiveSchemas(), ["secrets"], capabilityEnabled: false, readOnly: false, authorized: null, classifier, MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole());
 
         RelationshipNodeSet nodes = new(
             [new RelationshipNode("dbcustomer", "DbCustomer", 0, DocumentCount.Unknown, false, []) { Schema = Doc, Table = CustomerTable }],
@@ -635,7 +634,7 @@ public class RelationshipTablesBuilderTests
             readOnly: false,
             authorized: true,
             DatabaseTestStores.Classifier(),
-            MartenText.Instance);
+            MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole());
 
     /// <summary>A visitor without the capability: the store's own schemas, and nothing else.</summary>
     private static DatabaseGate Closed() =>
@@ -647,7 +646,7 @@ public class RelationshipTablesBuilderTests
             readOnly: false,
             authorized: null,
             DatabaseTestStores.Classifier(),
-            MartenText.Instance);
+            MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole());
 
     private static PhysicalForeignKey Quartz(string table, string[] columns, string linkedTable) =>
         Key(

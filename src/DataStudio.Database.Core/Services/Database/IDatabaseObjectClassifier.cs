@@ -90,4 +90,17 @@ internal interface IDatabaseObjectClassifier
     /// <param name="table">The trigger's table.</param>
     /// <param name="name">The trigger's name.</param>
     DatabaseObjectOwnership? ClassifyTrigger(string schema, string table, string name);
+
+    /// <summary>Whose one type is. A store declares no types of its own, so only its naming rule applies.</summary>
+    /// <param name="schema">The type's schema.</param>
+    /// <param name="name">The type's name.</param>
+    DatabaseObjectOwnership ClassifyType(string schema, string name);
+
+    /// <summary>Whether a sequence name is one of the store's per-tenant event sequences, counted into the global one and never listed.</summary>
+    /// <param name="name">The sequence's name.</param>
+    bool IsPerTenantEventSequence(string name);
+
+    /// <summary>Whether a sequence name is the store's global event sequence.</summary>
+    /// <param name="name">The sequence's name.</param>
+    bool IsEventSequence(string name);
 }

@@ -59,8 +59,29 @@ internal static class DatabaseKitRegistration
 
         // 1.2-SCOPE-3: Find by id, the header's box. The service is the circuit's (one Find at a time, a newer one cancelling the one
         // in flight); each kind is a contributor that asks the service of the page its hit opens, under that page's gates. A module adds its kinds with
-        // TryAddEnumerable, and a module with none draws no box. The relation kind is the kit's own class but needs the module's IDatabaseObjectService, which the kit
-        // does not register, so the module that has one registers the kind beside it.
+        // TryAddEnumerable, and a module with none draws no box. The relation kind is the kit's own class but needs the object service, so AddDatabaseBrowser
+        // registers it beside that service.
         services.TryAddScoped<FindService>();
+    }
+
+    /// <summary>
+    /// Registers the database browser's services, which read through the module's catalog source and engine: the catalog cache, the per-visitor access, the object
+    /// service and Find's relation kind, which asks it. <b>Only a module that registers an <see cref="IDatabaseCatalogSource" /> and an <see cref="IDatabaseEngine" /> calls it</b> (the Postgres module, and through
+    /// it the Marten module), after registering them, so a host with the kit and no source still builds.
+    /// </summary>
+    /// <param name="services">The application's service collection.</param>
+    public static void AddDatabaseBrowser(IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        // DB-1: database browser. The catalog is a singleton because what it caches is a fact about the database, the same for every circuit, and the per-visitor
+        // gate is applied after the cache. The gate and the service are about one circuit's visitor, so scoped.
+        services.TryAddSingleton<DatabaseCatalog>();
+        services.TryAddScoped<DatabaseAccess>();
+        services.TryAddScoped<IDatabaseObjectService, DatabaseObjectService>();
+
+        // 1.2-SCOPE-3: Find by id, the relation kind: the kit's contributor, which asks the object service registered just above (REVIEW-2A: a host whose module
+        // registers no object service must still build in Development, where every registration is validated).
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, RelationFindContributor>());
     }
 }

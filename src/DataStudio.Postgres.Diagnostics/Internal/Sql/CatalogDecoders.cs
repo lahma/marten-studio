@@ -1,0 +1,134 @@
+using DataStudio.Database.Services.Database;
+using DataStudio.Postgres.Services.Schema;
+
+namespace DataStudio.Postgres.Internal.Sql;
+
+/// <summary>
+/// Postgres's catalog characters and bits, decoded once, where the catalog is read: <c>relkind</c>, <c>prokind</c>, <c>typtype</c>,
+/// <c>contype</c>, <c>tgtype</c>'s bits, the foreign-key action codes and the dependency kinds. Nothing above the reader - the kit's gate,
+/// assembler and pages - ever reads one of these characters: it reads <see cref="DatabaseObjectKind" />, <see cref="DatabaseConstraintKind" />
+/// and <see cref="CatalogReferenceKind" />.
+/// </summary>
+internal static class CatalogDecoders
+{
+    private const int RowBit = 1;
+    private const int BeforeBit = 2;
+    private const int InsertBit = 4;
+    private const int DeleteBit = 8;
+    private const int UpdateBit = 16;
+    private const int TruncateBit = 32;
+    private const int InsteadBit = 64;
+
+    /// <summary>A relation's kind from its <c>relkind</c>.</summary>
+    /// <param name="relkind"><c>r</c>, <c>p</c>, <c>v</c>, <c>m</c> or <c>f</c>.</param>
+    public static DatabaseObjectKind RelationKind(string relkind) => relkind switch
+    {
+        "p" => DatabaseObjectKind.PartitionedTable,
+        "v" => DatabaseObjectKind.View,
+        "m" => DatabaseObjectKind.MaterializedView,
+        "f" => DatabaseObjectKind.ForeignTable,
+        _ => DatabaseObjectKind.Table,
+    };
+
+    /// <summary>A routine's kind from its <c>prokind</c>.</summary>
+    /// <param name="prokind"><c>f</c>, <c>p</c>, <c>a</c> or <c>w</c>.</param>
+    public static DatabaseObjectKind RoutineKind(string prokind) => prokind switch
+    {
+        "p" => DatabaseObjectKind.Procedure,
+        "a" => DatabaseObjectKind.Aggregate,
+        "w" => DatabaseObjectKind.WindowFunction,
+        _ => DatabaseObjectKind.Function,
+    };
+
+    /// <summary>A type's kind from its <c>typtype</c>.</summary>
+    /// <param name="typtype"><c>e</c>, <c>d</c>, <c>r</c> or <c>c</c>.</param>
+    public static DatabaseObjectKind TypeKind(string typtype) => typtype switch
+    {
+        "e" => DatabaseObjectKind.EnumType,
+        "d" => DatabaseObjectKind.DomainType,
+        "r" => DatabaseObjectKind.RangeType,
+        _ => DatabaseObjectKind.CompositeType,
+    };
+
+    /// <summary>A constraint's kind from its <c>contype</c>.</summary>
+    /// <param name="contype"><c>p</c>, <c>u</c>, <c>c</c>, <c>x</c> or <c>t</c>.</param>
+    public static DatabaseConstraintKind ConstraintKind(string contype) => contype switch
+    {
+        "p" => DatabaseConstraintKind.PrimaryKey,
+        "u" => DatabaseConstraintKind.Unique,
+        "c" => DatabaseConstraintKind.Check,
+        "x" => DatabaseConstraintKind.Exclusion,
+        "t" => DatabaseConstraintKind.ConstraintTrigger,
+        _ => DatabaseConstraintKind.Other,
+    };
+
+    /// <summary>What a view refers to, from the dependency kind character.</summary>
+    /// <param name="kind"><c>f</c> function, <c>o</c> operator, <c>S</c> sequence, <c>t</c> type, <c>n</c> schema, or <c>C</c>, <c>T</c>, <c>D</c>.</param>
+    public static CatalogReferenceKind ReferenceKind(string kind) => kind switch
+    {
+        "f" => CatalogReferenceKind.Function,
+        "o" => CatalogReferenceKind.Operator,
+        "S" => CatalogReferenceKind.Sequence,
+        "t" => CatalogReferenceKind.Type,
+        "n" => CatalogReferenceKind.Schema,
+        _ => CatalogReferenceKind.Other,
+    };
+
+    /// <summary><c>tgtype</c>'s timing bits, in SQL words.</summary>
+    public static string TriggerTiming(int type) =>
+        (type & BeforeBit) != 0 ? "BEFORE" : (type & InsteadBit) != 0 ? "INSTEAD OF" : "AFTER";
+
+    /// <summary>Whether <c>tgtype</c> says the trigger fires per row.</summary>
+    public static bool TriggerForEachRow(int type) => (type & RowBit) != 0;
+
+    /// <summary><c>tgtype</c>'s event bits, in SQL words and SQL's order.</summary>
+    public static IReadOnlyList<string> TriggerEvents(int type)
+    {
+        List<string> events = [];
+
+        if ((type & InsertBit) != 0)
+        {
+            events.Add("INSERT");
+        }
+
+        if ((type & UpdateBit) != 0)
+        {
+            events.Add("UPDATE");
+        }
+
+        if ((type & DeleteBit) != 0)
+        {
+            events.Add("DELETE");
+        }
+
+        if ((type & TruncateBit) != 0)
+        {
+            events.Add("TRUNCATE");
+        }
+
+        return events;
+    }
+
+    /// <summary>A foreign key action code, in SQL words.</summary>
+    /// <param name="code"><c>confdeltype</c> or <c>confupdtype</c>.</param>
+    public static string ForeignKeyAction(string code) => code switch
+    {
+        "r" => "restrict",
+        "c" => "cascade",
+        "n" => "set null",
+        "d" => "set default",
+        _ => "no action",
+    };
+
+    /// <summary>
+    /// Whether an index serves a foreign key's lookup at all (<see cref="ForeignKeyCoverage.Judge" />, T15's rule): <see langword="false" /> only when no usable
+    /// index leads with any of its columns; <see langword="null" /> when its columns were not read, so nothing is said either way.
+    /// </summary>
+    public static bool? Covered(
+        IReadOnlyList<short> attributes,
+        IReadOnlyList<short> partitionKey,
+        IReadOnlyList<CoveringIndexCandidate> indexes) =>
+        attributes.Count == 0
+            ? null
+            : ForeignKeyCoverage.Judge(attributes, partitionKey, indexes) != ForeignKeyCover.None;
+}

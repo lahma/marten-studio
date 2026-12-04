@@ -59,7 +59,7 @@ public class ScopeFailureWordsTests
         RelationshipReads.Describe(new KeyNotFoundException("No data source is registered under 'x'."), gate: null)
             .Should().Be("No data source is registered under 'x'.");
 
-        DatabaseObjectService.ScopeReadFailure(Named()).Should().Contain("42P01").And.NotContain(Withheld);
+        DatabaseObjectService.ScopeReadFailure(Named(), PostgresEngine.ForRole(), PostgresText.Instance).Should().Contain("42P01").And.NotContain(Withheld);
         RelationshipReads.Describe(Named(), gate: null).Should().Contain("42P01").And.NotContain(Withheld);
     }
 
@@ -92,7 +92,7 @@ public class ScopeFailureWordsTests
         RelationshipGraph graph = await circuit.ServiceProvider.GetRequiredService<IRelationshipDataService>().GetGraphAsync(scope, Token);
         ShouldBeEscapedAndBounded(graph.Error);
 
-        DatabaseObjectService.ScopeReadFailure(thrown).Should().Be(
+        DatabaseObjectService.ScopeReadFailure(thrown, PostgresEngine.ForRole(), PostgresText.Instance).Should().Be(
             "The scope could not be resolved: " + StudioLogValue.CapText(HostWords), "the sentence is the studio's, the words the host's");
     }
 

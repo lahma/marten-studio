@@ -1,12 +1,7 @@
-using Npgsql;
-
-using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Settings;
 
-namespace DataStudio.Postgres.Services.Database;
+namespace DataStudio.Database.Services.Database;
 
 /// <summary>
 /// The database browser's reads: the gate, the classification and the catalog, put together per visitor.
@@ -59,15 +54,18 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
     private readonly DatabaseAccess access;
     private readonly DatabaseCatalog catalog;
     private readonly StudioActionLog audit;
-    private readonly IStudioSettings settings;
+    private readonly IDatabaseSettings settings;
+    private readonly IDatabaseEngine engine;
 
     public DatabaseObjectService(
         StudioSourceResolver resolver,
         DatabaseAccess access,
         DatabaseCatalog catalog,
         StudioActionLog audit,
-        IStudioSettings settings)
+        IDatabaseSettings settings,
+        IDatabaseEngine engine)
     {
+        this.engine = engine;
         this.resolver = resolver;
         this.access = access;
         this.catalog = catalog;
@@ -105,9 +103,9 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
             return DatabaseObjectAssembler.Overview(gate, counts);
         }
-        catch (Exception exception) when (DatabaseAccess.IsCatalogFailure(exception))
+        catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
-            return DatabaseBrowserOverview.Unavailable(DatabaseAccess.CatalogFailure(exception, known));
+            return DatabaseBrowserOverview.Unavailable(access.CatalogFailure(exception, known));
         }
     }
 
@@ -173,9 +171,9 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
             return DatabaseObjectAssembler.List(gate, snapshot, clamped, limit);
         }
-        catch (Exception exception) when (DatabaseAccess.IsCatalogFailure(exception))
+        catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
-            return DatabaseObjectList.Refused(clamped, DatabaseRefusal.Unavailable, DatabaseAccess.CatalogFailure(exception, known));
+            return DatabaseObjectList.Refused(clamped, DatabaseRefusal.Unavailable, access.CatalogFailure(exception, known));
         }
     }
 
@@ -239,9 +237,9 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                 ? DatabaseObjectDetail.Unavailable(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name), gate.State)
                 : DatabaseObjectAssembler.Detail(gate, detail);
         }
-        catch (Exception exception) when (DatabaseAccess.IsCatalogFailure(exception))
+        catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
-            return DatabaseObjectDetail.Unavailable(DatabaseRefusal.Unavailable, DatabaseAccess.CatalogFailure(exception, known));
+            return DatabaseObjectDetail.Unavailable(DatabaseRefusal.Unavailable, access.CatalogFailure(exception, known));
         }
     }
 
@@ -342,11 +340,11 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
             return definition;
         }
-        catch (Exception exception) when (DatabaseAccess.IsCatalogFailure(exception))
+        catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
             // A definition read Postgres refused - pg_get_functiondef on something it will not print, a lock
             // it gave up on - is said in Postgres' words, masked through this visitor's gate.
-            return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.Unavailable, DatabaseAccess.CatalogFailure(exception, known));
+            return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.Unavailable, access.CatalogFailure(exception, known));
         }
     }
 
@@ -471,39 +469,25 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                 }
                 : Refuse(DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name), audited: false);
         }
-        catch (Exception exception) when (DatabaseAccess.IsCatalogFailure(exception))
+        catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
-            return Refuse(DatabaseRefusal.Unavailable, DatabaseAccess.CatalogFailure(exception, known), audited: false);
+            return Refuse(DatabaseRefusal.Unavailable, access.CatalogFailure(exception, known), audited: false);
         }
     }
 
-    /// <summary>What a sequence value refused for the reading role's want of a privilege says, when the role is not named.</summary>
-    internal const string SequenceNoPrivilegeUnnamed = "The role the studio reads as has neither SELECT nor USAGE on it.";
-
-    /// <summary>
-    /// Why the reading role may not read a sequence's value - naming <c>SqlConsoleRole</c> only to a visitor past the Database
-    /// gate (H1's R4, H1b).
-    /// </summary>
-    /// <remarks>
-    /// The name of the role the studio reads as is Database-gate information (D29): the store policy asked about the database
-    /// as a whole, with no tenant. The value of Marten's own sequence in the store's own schemas is the Schema screen's
-    /// structure, read with the visitor's own scope, tenant and all - so a visitor the store policy passes only for a tenant
-    /// reached this sentence, and was told the role. A scope with no tenant has passed that gate already: the resolver asked
-    /// it, by the spelling and again by the registered names, and so does every <c>BrowseDatabase</c> read.
-    /// </remarks>
     private async Task<string> SequenceNoPrivilegeAsync(StudioScope scope, ResolvedSource resolved, CancellationToken cancellationToken)
     {
-        if (settings.SqlConsoleRole is not { } role)
+        if (engine.ReadIdentity is not { Length: > 0 } role)
         {
-            return "The store's Postgres role has neither SELECT nor USAGE on it.";
+            return settings.Text.SequenceNoPrivilege;
         }
 
         bool named = resolved.Scope.TenantId is null
             || await access.PassesDatabaseGateAsync(scope, resolved, cancellationToken).ConfigureAwait(false);
 
         return named
-            ? "The role '" + role + "' (" + settings.OptionName("SqlConsoleRole") + ") has neither SELECT nor USAGE on it."
-            : SequenceNoPrivilegeUnnamed;
+            ? settings.Text.SequenceNoPrivilegeForRole(role)
+            : settings.Text.SequenceNoPrivilegeUnnamed;
     }
 
     private async Task<DatabaseObjectDefinition> ReadDefinitionAsync(
@@ -528,7 +512,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                     .RelationAsync(resolved.Target, schema, name, cancellationToken)
                     .ConfigureAwait(false);
 
-                if (detail is null || detail.Relation.Kind is not ("v" or "m"))
+                if (detail is null || detail.Relation.Kind is not (DatabaseObjectKind.View or DatabaseObjectKind.MaterializedView))
                 {
                     return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, notFound);
                 }
@@ -675,7 +659,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         "(MartenOptions.IsDocumentTypeVisible), so it is not shown.";
 
     /// <summary>Why a kind has no definition here, or <see langword="null" /> when it has one.</summary>
-    internal static string? NotApplicable(DatabaseObjectKind kind, StudioText text) => kind switch
+    internal static string? NotApplicable(DatabaseObjectKind kind, DatabaseText text) => kind switch
     {
         DatabaseObjectKind.Table or DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.ForeignTable =>
             "A table has no definition beyond its columns, keys and indexes, which its detail shows.",
@@ -800,9 +784,9 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         {
             IReadOnlyList<string> entries = [.. settings.BrowsableSchemas];
 
-            if (!BrowsableSchemaMatcher.MightMatch(entries, schema))
+            if (!BrowsableSchemaEntries.MightMatch(entries, schema, engine.IsSystemSchema))
             {
-                string reason = DatabaseGate.SchemaDenial(schema, entries, settings.Text);
+                string reason = DatabaseGate.SchemaDenial(schema, entries, settings.Text, engine.IsSystemSchema);
                 audit.Record(
                     action, target, succeeded: false, reason, browseOnly ? StudioCapability.BrowseDatabase : access.ReadCapability, scope with { TenantId = null });
 
@@ -823,7 +807,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                 or DatabaseObjectKind.WindowFunction => classifier.ClassifyRoutine(reference.Schema, reference.Name),
             DatabaseObjectKind.Trigger => classifier.ClassifyTrigger(reference.Schema, reference.Table ?? string.Empty, reference.Name),
             DatabaseObjectKind.Sequence => classifier.ClassifySequence(reference.Schema, reference.Name, null, null),
-            _ => DatabaseObjectClassifier.ClassifyType(reference.Schema, reference.Name),
+            _ => classifier.ClassifyType(reference.Schema, reference.Name),
         };
 
     private static bool IsStoreSchema(DatabaseDeclarations declared, string schema) =>
@@ -886,9 +870,9 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         {
             return (null, DatabaseRefusal.Unavailable, exception.Message);
         }
-        catch (Exception exception) when (DatabaseAccess.IsCatalogFailure(exception))
+        catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
-            return (null, DatabaseRefusal.Unavailable, ScopeReadFailure(exception));
+            return (null, DatabaseRefusal.Unavailable, ScopeReadFailure(exception, engine, settings.Text));
         }
     }
 
@@ -902,19 +886,21 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
     /// <c>IPostgresDatabaseSource.ListAsync</c> threw it - and so carry anything, a line break or a megabyte included, onto
     /// the page and into whatever records the refusal.
     /// </remarks>
-    internal static string ScopeReadFailure(Exception exception)
+    internal static string ScopeReadFailure(Exception exception, IDatabaseEngine engine, DatabaseText text)
     {
         ArgumentNullException.ThrowIfNull(exception);
 
         // 1.0-HARD: the resolver wraps what a host's source threw; it is described as it was thrown (H1b).
         exception = StudioHostFailure.Unwrap(exception);
 
-        return exception is PostgresException postgres
-            ? "The scope could not be resolved: Postgres refused a read (" + postgres.SqlState + "). Its own words are withheld: "
-              + "the schemas they may name could not be checked for you."
-            : exception is NpgsqlException
-                ? "The scope could not be resolved: the database could not be reached."
-                : "The scope could not be resolved: " + StudioLogValue.CapText(exception.Message);
+        DatabaseEngineFailureInfo failure = engine.ClassifyScopeFailure(exception);
+
+        return failure.Kind switch
+        {
+            DatabaseEngineFailure.Refused => text.ScopeReadRefused(failure.Code),
+            DatabaseEngineFailure.Unreachable => text.ScopeReadUnreachable,
+            _ => DatabaseText.ScopeReadFailed(StudioLogValue.CapText(exception.Message)),
+        };
     }
 
     /// <summary>

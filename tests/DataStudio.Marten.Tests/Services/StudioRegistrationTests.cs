@@ -124,8 +124,10 @@ public class StudioRegistrationTests
         (typeof(DatabaseAccess), ServiceLifetime.Scoped, How.Type, typeof(DatabaseAccess)),
         (typeof(IDatabaseObjectService), ServiceLifetime.Scoped, How.Type, typeof(DatabaseObjectService)),
 
-        // REVIEW-2A: the kit's relation kind of Find is registered with the object service it asks, which only the Postgres module and the Marten module have.
+        // REVIEW-2A: the kit's relation kind of Find is registered by AddDatabaseBrowser with the object service it asks, which only a module with a catalog source has.
         (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Database.Services.Find.RelationFindContributor)),
+        (typeof(IDatabaseCatalogSource), ServiceLifetime.Singleton, How.Type, typeof(PostgresCatalogSource)),
+        (typeof(IDatabaseEngine), ServiceLifetime.Singleton, How.Type, typeof(PostgresEngine)),
         (typeof(IHostedService), ServiceLifetime.Singleton, How.Type, typeof(DatabaseBrowserConfigurationNotice)),
         (typeof(ITableRowService), ServiceLifetime.Scoped, How.Type, typeof(TableRowService)),
         (typeof(DatabaseBrowserState), ServiceLifetime.Scoped, How.Type, typeof(DatabaseBrowserState)),

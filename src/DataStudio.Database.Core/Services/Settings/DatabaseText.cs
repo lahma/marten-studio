@@ -151,4 +151,210 @@ internal class DatabaseText
     /// <param name="sqlState">The SQLSTATE the database refused with.</param>
     public string HostRefusedRead(string sqlState) =>
         HostRefusedReadLead + " (" + sqlState + "); its own words are withheld: the schemas they may name could not be checked for you";
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The nouns every computed sentence below is written over (the options type's name and the module's pages are above).
+
+    /// <summary>A source in a sentence: <c>store</c>.</summary>
+    public required string SourceNoun { get; init; }
+
+    /// <summary>
+    /// The source, possessive, before "own role", "own schemas" or "most expensive statements": <c>the store's</c>.
+    /// </summary>
+    public required string SourcePossessive { get; init; }
+
+    /// <summary>The policy asked, with the scope as the resource, before anything of a source is listed: <c>StoreAuthorizationPolicy</c>.</summary>
+    public required string ScopePolicyName { get; init; }
+
+    /// <summary>K07: the policy that decides which source a visitor reaches, before " or write policy": <c>store</c>.</summary>
+    public required string ScopePolicyNoun { get; init; }
+
+    /// <summary>
+    /// What a refusal of a source says when the module has tenants, after "this store and database": <c> as a whole, with no tenant
+    /// selected</c> - or empty for a module with none.
+    /// </summary>
+    public required string TenantlessScopeClause { get; init; }
+
+    /// <summary>The option that switches <paramref name="capability" /> on: <c>ModuleOptions.Capabilities.BrowseDatabase</c>.</summary>
+    /// <param name="capability">The capability's name.</param>
+    public string CapabilityOption(string capability) => OptionName("Capabilities." + capability);
+
+    /// <summary>The scope policy as a host spells it: <c>ModuleOptions.StoreAuthorizationPolicy</c>.</summary>
+    public string ScopePolicyOption => OptionName(ScopePolicyName);
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The database browser's refusals.
+
+    /// <summary>What <c>ReadOnly</c> says about the database browser.</summary>
+    /// <param name="readOnlyOption">The switch that is on, as a host spells it.</param>
+    public string BrowseReadOnlyDenial(string readOnlyOption) =>
+        ReadOnlyTurnsOff(readOnlyOption, CapabilityOption("BrowseDatabase"));
+
+    /// <summary>What a <c>BrowseDatabase</c> that is off says.</summary>
+    public required string BrowseCapabilityDenial { get; init; }
+
+    /// <summary>What the write policy's refusal of <c>BrowseDatabase</c> says.</summary>
+    public string BrowseWritePolicyDenial =>
+        "Your account may not browse the database here. " + WritePolicyRefused("BrowseDatabase") + Scope(null);
+
+    /// <summary>What the scope policy's refusal of the database as a whole says.</summary>
+    public string BrowseStorePolicyDenial => "Your account may not browse the database here. " + ScopePolicyRefused(null);
+
+    /// <summary>
+    /// What <c>ReadOnly</c> says about a definition: it turns both ways in - <c>ViewDefinitions</c> and <c>BrowseDatabase</c> - off.
+    /// </summary>
+    /// <param name="readOnlyOption">The switch that is on, as a host spells it.</param>
+    public string DefinitionReadOnlyDenial(string readOnlyOption) =>
+        ReadOnlyTurnsOff(readOnlyOption, CapabilityOption("ViewDefinitions") + " and " + CapabilityOption("BrowseDatabase"));
+
+    /// <summary>What it says of a definition when both <c>ViewDefinitions</c> and <c>BrowseDatabase</c> are off.</summary>
+    public required string DefinitionCapabilityDenial { get; init; }
+
+    /// <summary>
+    /// What the write policy's refusal of a definition says: <paramref name="capabilities" /> is the capability, or both,
+    /// the policy was asked about and refused - never one that is off, which nobody asked.
+    /// </summary>
+    /// <param name="capabilities">The names, as <c>ViewDefinitions</c>, <c>BrowseDatabase</c> or <c>ViewDefinitions and BrowseDatabase</c>.</param>
+    public string DefinitionWritePolicyDenialFor(string capabilities) =>
+        "Your account may not read definitions here. " + WritePolicyRefused(capabilities) + Scope(null);
+
+    /// <summary>What a relation the connection's own role may not read says, when no <c>SqlConsoleRole</c> is set.</summary>
+    public string NoSelectPrivilege =>
+        char.ToUpperInvariant(SourcePossessive[0]) + SourcePossessive[1..] + " " + EngineName + " role has no SELECT privilege on it.";
+
+    /// <summary>What a relation the named role may not read says.</summary>
+    /// <param name="role">The role reads run as.</param>
+    public string NoSelectPrivilegeForRole(string role) =>
+        "The role '" + role + "' (" + OptionName("SqlConsoleRole") + ") has no SELECT privilege on it.";
+
+    /// <summary>What a sequence value refused for the reading role's want of a privilege says, when no <c>SqlConsoleRole</c> is set.</summary>
+    public string SequenceNoPrivilege =>
+        char.ToUpperInvariant(SourcePossessive[0]) + SourcePossessive[1..] + " " + EngineName + " role has neither SELECT nor USAGE on it.";
+
+    /// <summary>What a sequence value refused for the named role's want of a privilege says.</summary>
+    /// <param name="role">The role reads run as.</param>
+    public string SequenceNoPrivilegeForRole(string role) =>
+        "The role '" + role + "' (" + OptionName("SqlConsoleRole") + ") has neither SELECT nor USAGE on it.";
+
+    /// <summary>What a sequence value refused says to a visitor who may not be told which role it is.</summary>
+    public string SequenceNoPrivilegeUnnamed { get; init; } = "The role the studio reads as has neither SELECT nor USAGE on it.";
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // What the gate says of a relation whose rows it will not read.
+
+    /// <summary>What a view that reaches into a withheld schema says.</summary>
+    public string WithheldDependencyDenial { get; init; } = "It reads from a schema you cannot see.";
+
+    /// <summary>What a view that calls a function says, while any document type may be hidden.</summary>
+    public string OpaqueDependencyDenial { get; init; } =
+        "It calls a function; the studio cannot tell what that function reads.";
+
+    /// <summary>What a view over a hidden type's table says.</summary>
+    public required string HiddenDependencyDenial { get; init; }
+
+    /// <summary>What a partitioned table with a foreign partition, or a table with a foreign child, says.</summary>
+    public required string ForeignDescendantDenial { get; init; }
+
+    /// <summary>What a view whose rows would be read from a foreign table says.</summary>
+    public required string ForeignViewDenial { get; init; }
+
+    /// <summary>What a relation whose partitions or children sit in a withheld schema says about its rows.</summary>
+    public string WithheldDescendantDenial { get; init; } =
+        "Some of its rows are stored in a partition or child table in a schema you cannot see, so they are " +
+        "not shown.";
+
+    /// <summary>What a view over such a relation says about its rows.</summary>
+    public string WithheldDescendantViewDenial { get; init; } =
+        "This view reads a table some of whose rows are stored in a partition or child table in a schema you " +
+        "cannot see, so its rows are not shown.";
+
+    /// <summary>
+    /// What a view that calls a function the studio cannot see into says about its rows, while some schema
+    /// the reading role may read is withheld from this visitor.
+    /// </summary>
+    public required string OpaqueWithheldDenial { get; init; }
+
+    /// <summary>What a view over a document table no store declares says, while hiding is configured.</summary>
+    public required string UndeclaredDocumentDenial { get; init; }
+
+    /// <summary>What another store's refused store policy says about that store's rows.</summary>
+    public required string OtherStorePolicyDenial { get; init; }
+
+    /// <summary>What another store's refused write policy says about that store's rows.</summary>
+    public required string OtherStoreWritePolicyDenial { get; init; }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // What the pages say of where a number comes from and what an engine's own feature is.
+
+    /// <summary>The tooltip of a relation's estimated row count, which is never counted (D8).</summary>
+    public required string EstimatedRowsTitle { get; init; }
+
+    /// <summary>The tooltip of the rail's estimated row count of a relation.</summary>
+    public required string EstimatedRowsBadgeTitle { get; init; }
+
+    /// <summary>The tooltip of a relation's estimated size.</summary>
+    public required string EstimatedSizeTitle { get; init; }
+
+    /// <summary>The name of the catalog an estimate is read from, in the Relationships screen's note: <c>counts are pg_class estimates</c>.</summary>
+    public required string RelationshipCountSource { get; init; }
+
+    /// <summary>The tooltip of a virtual generated column.</summary>
+    public required string VirtualGeneratedColumnTitle { get; init; }
+
+    /// <summary>The note under the indexes: what their sizes and scan counts are as of.</summary>
+    public required string IndexStatisticsNote { get; init; }
+
+    /// <summary>What a key declared <c>WITHOUT OVERLAPS</c> means, in its badge's title.</summary>
+    public required string TemporalKeyTitle { get; init; }
+
+    /// <summary>What a foreign key declared <c>PERIOD</c> means, in its badge's title.</summary>
+    public required string TemporalForeignKeyTitle { get; init; }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // What a failed read says.
+
+    /// <summary>What a failed catalog read says: the lead, before the engine's own words (masked) or its code.</summary>
+    /// <param name="detail">What the engine said, masked through the visitor's gate.</param>
+    public static string CatalogReadFailed(string detail) => "The catalog could not be read: " + detail;
+
+    /// <summary>
+    /// What a page is told when resolving the scope itself failed because the engine refused a read: its code, never its words - no gate has been
+    /// read to mask a schema they name.
+    /// </summary>
+    /// <param name="code">The engine's code for the refusal.</param>
+    public string ScopeReadRefused(string code) =>
+        "The scope could not be resolved: " + EngineName + " refused a read (" + code + "). Its own words are withheld: "
+        + "the schemas they may name could not be checked for you.";
+
+    /// <summary>What a page is told when resolving the scope failed because the engine could not be reached.</summary>
+    public string ScopeReadUnreachable { get; init; } = "The scope could not be resolved: the database could not be reached.";
+
+    /// <summary>What a page is told of any other failure of resolving the scope: its words, escaped and bounded by the caller.</summary>
+    /// <param name="message">The exception's message, as the caller bounded it.</param>
+    public static string ScopeReadFailed(string message) => "The scope could not be resolved: " + message;
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The one shape the computed sentences share.
+
+    protected string ReadOnlyTurnsOff(string readOnlyOption, string what) =>
+        readOnlyOption + " is true, which turns " + what + " off with every other capability" + ReadOnlyReach(readOnlyOption) + ".";
+
+    /// <summary>"The write policy (…, or … when no write policy is set) refused <paramref name="what" /> for this store and database", without the closing.</summary>
+    protected string WritePolicyRefused(string what) =>
+        "The write policy (" + OptionName("WriteAuthorizationPolicy") + ", or " + ScopePolicyName + " when no write policy is set) refused "
+        + what + " for this " + SourceNoun + " and database";
+
+    /// <summary>
+    /// "The store policy (…) refused this store and database…", ending with a full stop: the one sentence every refusal by the scope policy
+    /// says, after what the visitor may not see.
+    /// </summary>
+    /// <param name="because">Why a source as a whole belongs to no tenant, or <see langword="null" /> for none.</param>
+    public string ScopePolicyRefused(string? because) =>
+        "The " + ScopePolicyNoun + " policy (" + ScopePolicyOption + ") refused this " + SourceNoun + " and database" + Scope(because);
+
+    /// <summary>What closes a refusal of a source: " for this …" is the caller's; this is the tenant clause and the full stop.</summary>
+    protected string Scope(string? because) =>
+        TenantlessScopeClause.Length == 0
+            ? "."
+            : TenantlessScopeClause + (because is null ? string.Empty : ": " + because) + ".";
 }

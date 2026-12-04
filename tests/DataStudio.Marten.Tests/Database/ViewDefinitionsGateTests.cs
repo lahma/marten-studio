@@ -1,8 +1,7 @@
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Database;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -94,7 +93,7 @@ public class ViewDefinitionsGateTests
 
         // A view that reaches into such a schema is refused its query, as it is for any visitor short of that schema.
         DatabaseRowAccess refused = gate.ViewRefusal(
-            [new CatalogViewDependency("quartz", "job_summary", "legacy", "orders", "r", 1)],
+            [CatalogTestFacts.Dependency("quartz", "job_summary", "legacy", "orders", "r", 1)],
             []) ?? throw new InvalidOperationException("The view reads a schema this visitor may not see.");
 
         refused.Allowed.Should().BeFalse();
@@ -298,15 +297,15 @@ public class ViewDefinitionsGateTests
             new CatalogList<CatalogRelation>([Relation("quartz", "qrtz_triggers"), Relation("legacy", "orders")], false),
             new CatalogList<CatalogRoutine>(
             [
-                new("quartz", "qrtz_cleanup", string.Empty, "f", "integer", "sql", "v", false, [], null),
-                new("legacy", "recalculate", string.Empty, "f", "integer", "sql", "v", false, [], null),
+                new("quartz", "qrtz_cleanup", string.Empty, DatabaseObjectKind.Function, "integer", "sql", "v", false, [], null),
+                new("legacy", "recalculate", string.Empty, DatabaseObjectKind.Function, "integer", "sql", "v", false, [], null),
             ],
                 false),
-            new CatalogList<CatalogTrigger>([new("quartz", "qrtz_triggers", "qrtz_touch", 23, "D", "quartz", "touch", false)], false),
+            new CatalogList<CatalogTrigger>([CatalogTestFacts.Trigger("quartz", "qrtz_triggers", "qrtz_touch", 23, "D", "quartz", "touch", false)], false),
             new CatalogList<CatalogSequence>(
                 [new("quartz", "qrtz_seq", "bigint", 1, 1, 1, long.MaxValue, false, true, 5, null, null, null, null)],
                 false),
-            new CatalogList<CatalogType>([new("quartz", "job_state", "e", null, false, null, ["waiting"], [], [], null, 1, null)], false),
+            new CatalogList<CatalogType>([new("quartz", "job_state", DatabaseObjectKind.EnumType, null, false, null, ["waiting"], [], [], null, 1, null)], false),
             CatalogList<CatalogForeignKey>.Empty,
             CatalogList<CatalogViewDependency>.Empty);
 
@@ -347,6 +346,7 @@ public class ViewDefinitionsGateTests
             Classifier(),
             policyRefusal: policyRefusal,
             text: DataStudio.Marten.Services.MartenText.Instance,
+            engine: DataStudio.Postgres.Services.Database.PostgresEngine.ForRole(),
             definitions: definitions,
             readOnlyOption: "MartenOptions.ReadOnly");
 }

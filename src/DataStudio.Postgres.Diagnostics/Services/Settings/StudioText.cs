@@ -15,8 +15,8 @@ namespace DataStudio.Postgres.Services.Settings;
 /// </para>
 /// <para>
 /// <b>It holds only what differs.</b> A sentence that is the same in both modules but for the nouns below
-/// (<see cref="DatabaseText.OptionsTypeName" />, <see cref="SourceNoun" />, <see cref="SourcePossessive" />, <see cref="ScopePolicyName" />,
-/// <see cref="TenantlessScopeClause" />) is a computed member written once. A sentence that truly differs - a remedy that is a
+/// (<see cref="DatabaseText.OptionsTypeName" />, <see cref="DatabaseText.SourceNoun" />, <see cref="DatabaseText.SourcePossessive" />, <see cref="DatabaseText.ScopePolicyName" />,
+/// <see cref="DatabaseText.TenantlessScopeClause" />) is a computed member written once. A sentence that truly differs - a remedy that is a
 /// <c>StoreOptions</c> line in one module and SQL in the other - is a <see langword="required" /> member each module says in its own
 /// words. The actor of a sentence is Data Studio, never a module.
 /// </para>
@@ -33,26 +33,6 @@ internal sealed class StudioText : DatabaseText
     /// </summary>
     public bool HasVisitors { get; init; } = true;
 
-    /// <summary>A source in a sentence: <c>Marten store</c>.</summary>
-    public required string SourceNoun { get; init; }
-
-    /// <summary>
-    /// The source, possessive, before "own role", "own schemas" or "most expensive statements": <c>the store's</c>.
-    /// </summary>
-    public required string SourcePossessive { get; init; }
-
-    /// <summary>The policy asked, with the scope as the resource, before anything of a source is listed: <c>StoreAuthorizationPolicy</c>.</summary>
-    public required string ScopePolicyName { get; init; }
-
-    /// <summary>K07: the policy that decides which source a visitor reaches, before " or write policy": <c>store</c>.</summary>
-    public required string ScopePolicyNoun { get; init; }
-
-    /// <summary>
-    /// What a refusal of a source says when the module has tenants, after "this store and database": <c> as a whole, with no tenant
-    /// selected</c> - or empty for a module with none.
-    /// </summary>
-    public required string TenantlessScopeClause { get; init; }
-
     /// <summary>
     /// The registration a host writes to configure the module, in a remedy's comment: <c>services.AddDataStudio().AddMarten(options =&gt; ...)</c>.
     /// </summary>
@@ -62,13 +42,6 @@ internal sealed class StudioText : DatabaseText
     /// What a host that added the health check without the module calls, whole, after "Data Studio's services are not registered: call ".
     /// </summary>
     public required string HealthCheckRegistration { get; init; }
-
-    /// <summary>The option that switches <paramref name="capability" /> on: <c>MartenOptions.Capabilities.BrowseDatabase</c>.</summary>
-    /// <param name="capability">The capability's name.</param>
-    public string CapabilityOption(string capability) => OptionName("Capabilities." + capability);
-
-    /// <summary>The scope policy as a host spells it: <c>MartenOptions.StoreAuthorizationPolicy</c>.</summary>
-    public string ScopePolicyOption => OptionName(ScopePolicyName);
 
     /// <summary>
     /// What decides whether activity-grade evidence is shown, after "is": <c>shown with MartenOptions.Capabilities.ViewDatabaseActivity</c>
@@ -85,43 +58,6 @@ internal sealed class StudioText : DatabaseText
 
     // ---------------------------------------------------------------------------------------------------------------
     // The database browser.
-
-    /// <summary>What <c>ReadOnly</c> says about the database browser.</summary>
-    /// <param name="readOnlyOption">The switch that is on, as a host spells it.</param>
-    public string BrowseReadOnlyDenial(string readOnlyOption) =>
-        ReadOnlyTurnsOff(readOnlyOption, CapabilityOption("BrowseDatabase"));
-
-    /// <summary>What a <c>BrowseDatabase</c> that is off says.</summary>
-    public required string BrowseCapabilityDenial { get; init; }
-
-    /// <summary>What the write policy's refusal of <c>BrowseDatabase</c> says.</summary>
-    public string BrowseWritePolicyDenial =>
-        "Your account may not browse the database here. " + WritePolicyRefused("BrowseDatabase") + Scope(null);
-
-    /// <summary>What the scope policy's refusal of the database as a whole says.</summary>
-    public string BrowseStorePolicyDenial => "Your account may not browse the database here. " + ScopePolicyRefused(null);
-
-    /// <summary>
-    /// What <c>ReadOnly</c> says about a definition: it turns both ways in - <c>ViewDefinitions</c> and <c>BrowseDatabase</c> - off.
-    /// </summary>
-    /// <param name="readOnlyOption">The switch that is on, as a host spells it.</param>
-    public string DefinitionReadOnlyDenial(string readOnlyOption) =>
-        ReadOnlyTurnsOff(readOnlyOption, CapabilityOption("ViewDefinitions") + " and " + CapabilityOption("BrowseDatabase"));
-
-    /// <summary>What it says of a definition when both <c>ViewDefinitions</c> and <c>BrowseDatabase</c> are off.</summary>
-    public required string DefinitionCapabilityDenial { get; init; }
-
-    /// <summary>
-    /// What the write policy's refusal of a definition says: <paramref name="capabilities" /> is the capability, or both,
-    /// the policy was asked about and refused - never one that is off, which nobody asked.
-    /// </summary>
-    /// <param name="capabilities">The names, as <c>ViewDefinitions</c>, <c>BrowseDatabase</c> or <c>ViewDefinitions and BrowseDatabase</c>.</param>
-    public string DefinitionWritePolicyDenialFor(string capabilities) =>
-        "Your account may not read definitions here. " + WritePolicyRefused(capabilities) + Scope(null);
-
-    /// <summary>What a relation the connection's own role may not read says, when no <c>SqlConsoleRole</c> is set.</summary>
-    public string NoSelectPrivilege =>
-        char.ToUpperInvariant(SourcePossessive[0]) + SourcePossessive[1..] + " Postgres role has no SELECT privilege on it.";
 
     // ---------------------------------------------------------------------------------------------------------------
     // The SQL console.
@@ -508,29 +444,4 @@ internal sealed class StudioText : DatabaseText
 
     /// <summary>Plan insight P07's remedy: what serves a pattern with a leading wildcard, and where it is declared.</summary>
     public required string PlanPatternRemedy { get; init; }
-
-    // ---------------------------------------------------------------------------------------------------------------
-    // The one shape the computed sentences share.
-
-    private string ReadOnlyTurnsOff(string readOnlyOption, string what) =>
-        readOnlyOption + " is true, which turns " + what + " off with every other capability" + ReadOnlyReach(readOnlyOption) + ".";
-
-    /// <summary>"The write policy (…, or … when no write policy is set) refused <paramref name="what" /> for this store and database", without the closing.</summary>
-    private string WritePolicyRefused(string what) =>
-        "The write policy (" + OptionName("WriteAuthorizationPolicy") + ", or " + ScopePolicyName + " when no write policy is set) refused "
-        + what + " for this " + SourceNoun + " and database";
-
-    /// <summary>
-    /// "The store policy (…) refused this store and database…", ending with a full stop: the one sentence every refusal by the scope policy
-    /// says, after what the visitor may not see.
-    /// </summary>
-    /// <param name="because">Why a source as a whole belongs to no tenant, or <see langword="null" /> for none.</param>
-    public string ScopePolicyRefused(string? because) =>
-        "The " + ScopePolicyNoun + " policy (" + ScopePolicyOption + ") refused this " + SourceNoun + " and database" + Scope(because);
-
-    /// <summary>What closes a refusal of a source: " for this …" is the caller's; this is the tenant clause and the full stop.</summary>
-    private string Scope(string? because) =>
-        TenantlessScopeClause.Length == 0
-            ? "."
-            : TenantlessScopeClause + (because is null ? string.Empty : ": " + because) + ".";
 }

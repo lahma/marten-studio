@@ -3,7 +3,6 @@ using Bunit;
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Support;
 
-using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
@@ -96,7 +95,7 @@ public class ViewDefinitionsWordsTests
         foreach (string sentence in new[]
                  {
                      Words.DefinitionReadOnlyDenial("PostgresOptions.ReadOnly"), Words.DefinitionCapabilityDenial, Words.DefinitionWritePolicyDenialFor("ViewDefinitions"),
-                     DatabaseGate.DefinitionSchemaDenial("archive", Entries, Words),
+                     DatabaseGate.DefinitionSchemaDenial("archive", Entries, Words, PostgresEngine.ForRole().IsSystemSchema),
                  })
         {
             sentence.Should().NotContain("Marten").And.NotContain("MartenOptions").And.NotContain("store");
@@ -155,5 +154,6 @@ public class ViewDefinitionsWordsTests
             authorized,
             new DatabaseObjectClassifier([], hidesDocumentTypes: false),
             text: Words,
+            engine: PostgresEngine.ForRole(),
             definitions: definitions);
 }

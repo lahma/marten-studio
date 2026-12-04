@@ -7,7 +7,6 @@ using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
@@ -201,9 +200,9 @@ internal sealed class PlanFactsService : IPlanFactsService
         {
             gateRead = await access.GateAsync(sqlScope, resolved, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (DatabaseAccess.IsCatalogFailure(exception))
+        catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
-            gateRead = new DatabaseGateRead(null, DatabaseRefusal.Unavailable, DatabaseAccess.CatalogFailure(exception));
+            gateRead = new DatabaseGateRead(null, DatabaseRefusal.Unavailable, access.CatalogFailure(exception));
         }
 
         if (!gateRead.Succeeded)

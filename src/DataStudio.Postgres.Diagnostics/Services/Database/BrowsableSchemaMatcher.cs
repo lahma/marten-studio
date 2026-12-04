@@ -1,6 +1,7 @@
 using System.Text;
 
 using DataStudio.Database.Services.Settings;
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Postgres.Services.Database;
@@ -88,10 +89,7 @@ internal static class BrowsableSchemaMatcher
     /// </summary>
     public static bool MightMatch(IEnumerable<string> entries, string schema)
     {
-        ArgumentNullException.ThrowIfNull(entries);
-        ArgumentNullException.ThrowIfNull(schema);
-
-        return !IsSystemSchema(schema) && (IncludesEverything(entries) || IsNamed(entries, schema));
+        return BrowsableSchemaEntries.MightMatch(entries, schema, IsSystemSchema);
     }
 
     /// <summary>The live schemas the entries admit.</summary>
@@ -99,28 +97,6 @@ internal static class BrowsableSchemaMatcher
     /// <param name="live">The database's schemas, as the reading role sees them.</param>
     public static IReadOnlySet<string> Match(IEnumerable<string> entries, IReadOnlyList<CatalogSchema> live)
     {
-        ArgumentNullException.ThrowIfNull(entries);
-        ArgumentNullException.ThrowIfNull(live);
-
-        string[] configured = [.. entries];
-        bool everything = IncludesEverything(configured);
-        HashSet<string> named = new(configured.Where(static x => x != Everything), StringComparer.Ordinal);
-
-        HashSet<string> matched = new(StringComparer.Ordinal);
-
-        foreach (CatalogSchema schema in live)
-        {
-            if (IsSystemSchema(schema.Name) || !schema.HasUsage)
-            {
-                continue;
-            }
-
-            if (named.Contains(schema.Name) || (everything && !schema.OwnedByExtension))
-            {
-                matched.Add(schema.Name);
-            }
-        }
-
-        return matched;
+        return BrowsableSchemaEntries.Match(entries, live, IsSystemSchema);
     }
 }

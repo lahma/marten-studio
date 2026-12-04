@@ -529,7 +529,7 @@
                 <span class="ms-db-object-fact" title="@DatabasePresentation.RowsTitle(relation, Settings.Text)">@RowsFact(relation)</span>
                 @if (DatabasePresentation.Size(relation) is not "—" and var size)
                 {
-                    <span class="ms-db-object-fact" title="Estimated from pg_class.relpages">@size</span>
+                    <span class="ms-db-object-fact" title="@Settings.Text.EstimatedSizeTitle">@size</span>
                 }
             </div>
 

@@ -41,7 +41,8 @@ src/DataStudio.Database/Components/Pages/Query/     The SQL console's editor, ex
 src/DataStudio.Database/Components/Pages/Relationships/  The relationship graph, its table, legend and neighbourhood
 src/DataStudio.Database/Components/Shared/  Building blocks that name a database type: the SQL views and disclosure, chips, the refusal and not-authorized notices
 src/DataStudio.Database/Services/        State, authorization, the capability guard, the audit scope and gate, the action log and the scope catalog
-src/DataStudio.Database/Services/Database/   The browser's links, per-circuit state, row model and filter grammar, and the seams its pages read through
+src/DataStudio.Database/Services/Database/   The browser's links, per-circuit state, row model and filter grammar, the per-visitor gate, access and object service, the catalog cache, and the seams
+                                         (the catalog source, the engine) its pages and services read through
 src/DataStudio.Database/Services/Find/       Find by id: the query, the service and its contributor seam
 src/DataStudio.Database/Services/Live/       The live-update log's database half, the since-mark clock and the rail's scope half (a module's rail derives from it; the plain one badges nothing)
 src/DataStudio.Database/Services/Query/      The console's saved queries, export, caret, modes and error reading
@@ -163,6 +164,7 @@ tests/DataStudio.Postgres.Tests/Components/   bUnit: PostgresComponentContext an
 tests/DataStudio.Postgres.Tests/Components/Json/  The JSON viewer's parameters a host that is not a database module sets (the Kafka module): no download, no
                                          Postgres copy items, and a host's "Copy as search"
 tests/DataStudio.Postgres.Tests/Conventions/  The assembly fence: no Marten family in the assembly, the restore or the output folder
+tests/DataStudio.Postgres.Tests/Database/     The database kit's catalog seam over the Postgres source: the catalog decoders, the engine's traits, the gate's system-schema rule
 tests/DataStudio.Postgres.Tests/Endpoints/    An API-only host with one NpgsqlDataSource; the two registration guards
 tests/DataStudio.Postgres.Tests/Shell/        Golden files of the prerendered rail, header and anonymous banner of the Postgres pages (the shell's
                                          markup stays byte for byte as it is restructured)
@@ -236,7 +238,7 @@ src/DataStudio.Marten/Services/Projections/    Projection data service, daemon a
 src/DataStudio.Database.Core/Services/         The store, database and tenant scope and its models, the log throttle and the capping of a visitor's value in a log line,
                                          the events the database kit raises (DatabaseLog) and the failure of a host's source in words (StudioHostFailure)
 src/DataStudio.Database.Core/Services/Database/ The database browser's model (objects, owners, refusals, columns, keys, indexes), the pgvector shapes and parser, the withheld-names
-                                         masker, the classifier seam and the declarations a browser reads
+                                         masker, the catalog facts (the neutral records every catalog source returns, and their cache), the classifier seam and the declarations a browser reads
 src/DataStudio.Database.Core/Services/Schema/  What a store's configuration declares, as the browser reads it, and the number formatting and SQL tokenizer the screens and the engine's checks share
 src/DataStudio.Database.Core/Services/Settings/ What the kit and the engines read of a module's options: the core settings seam, the module's words (DatabaseText) and the descriptor
 src/DataStudio.Database.Core/Services/Query/   The shapes of a console result: cells, columns and errors
@@ -310,8 +312,8 @@ tests/DataStudio.Marten.Integration.Tests/Relationships/  Live Postgres: drift b
 tests/DataStudio.Marten.Integration.Tests/Browser/  Playwright over the sample host on real Kestrel: thirteen scenarios, the D19 gate, the large-data passes
 src/DataStudio.Postgres.Diagnostics/Services/Database/  What the engine reads of a database: the schema matcher, the ownership classifier (the store's naming rules), the lock graph (X3),
                                          the sessions' reader, models and pool observer, and the statement screen
-src/DataStudio.Postgres/Services/Database/     The database browser's reads over pg_catalog: the per-visitor gate, the catalog cache and the object
-                                         service; Sessions' per-visitor service (the browser's links, state and row model are the kit's)
+src/DataStudio.Postgres/Services/Database/     The database browser's reads over pg_catalog: the catalog source and the engine (the kit's gate, cache and object
+                                         service read through them); the row service; Sessions' per-visitor service (the browser's links, state and row model are the kit's)
 src/DataStudio.Postgres/Components/Pages/Database/  Sessions and its Blocking tab (X3), and Connection (the browser's own screens are the kit's)
 tests/DataStudio.Marten.Tests/Database/        Gate, matcher, classifier, catalog SQL shape, options - no database
 tests/DataStudio.Marten.Integration.Tests/Database/  Live Postgres: catalog reads, the gate and its audit, no DDL,

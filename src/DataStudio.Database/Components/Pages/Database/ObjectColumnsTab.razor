@@ -54,7 +54,7 @@
                             }
                             @if (column.Generated && column.GeneratedVirtual)
                             {
-                                <span class="ms-db-badge" title="A virtual generated column (PostgreSQL 18): computed from the others when it is read, and not stored">virtual</span>
+                                <span class="ms-db-badge" title="@Settings.Text.VirtualGeneratedColumnTitle">virtual</span>
                             }
                             else if (column.Generated)
                             {

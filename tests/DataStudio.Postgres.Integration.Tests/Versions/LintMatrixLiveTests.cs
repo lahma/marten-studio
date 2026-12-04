@@ -168,7 +168,7 @@ public class LintMatrixLiveTests(PostgresVersionMatrix matrix)
         MatrixRead browserKeys = new("browser: foreign keys with their indexes", true, static async (x, t) =>
         {
             var keys = await DataStudio.Postgres.Internal.Sql.DatabaseCatalogQueries.ReadForeignKeysAsync(
-                x.Connection, x.Transaction, ["public"], null, null, DataStudio.Postgres.Services.Database.DatabaseCatalog.ListCap, x.Timeout, t);
+                x.Connection, x.Transaction, ["public"], null, null, DataStudio.Database.Services.Database.DatabaseCatalog.ListCap, x.Timeout, t);
 
             if (!keys.Items.Any(static k => k.Table == "child" && k.Covered == false))
             {

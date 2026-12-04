@@ -1,7 +1,6 @@
 using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 
@@ -115,7 +114,7 @@ public class DatabaseAccessLiveTests(DatabaseAccessLiveTests.Fixture fixture) : 
             DatabaseSequenceValue refused = await host.ObjectsAsync(x => x.GetSequenceValueAsync(acme, fixture.EventSchema, "mt_events_sequence", Token));
 
             refused.Refusal.Should().Be(DatabaseRefusal.NoPrivilege, refused.Reason);
-            refused.Reason.Should().Be(DatabaseObjectService.SequenceNoPrivilegeUnnamed).And.NotContain(fixture.Role);
+            refused.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.SequenceNoPrivilegeUnnamed).And.NotContain(fixture.Role);
             tenantOnly.Calls.Should().Contain(static x => x.Policy == StorePolicy && x.Resource.TenantId == null,
                 "the Database gate was asked: the store policy, about the database as a whole");
         }

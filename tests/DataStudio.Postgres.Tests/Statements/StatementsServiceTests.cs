@@ -184,7 +184,8 @@ public class StatementsServiceTests
                 readOnly: false,
                 authorized: true,
                 new DatabaseObjectClassifier([]),
-                PostgresText.Instance),
+                PostgresText.Instance,
+                PostgresEngine.ForRole()),
             DatabaseRefusal.None,
             null);
 
