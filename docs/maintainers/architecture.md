@@ -62,7 +62,7 @@ somewhere; rewriting it would be the single most likely way to ship something th
 
 **D12 — The data seam is internal, across every assembly.** Per-area service interfaces (`IDocumentDataService`,
 `IEventDataService`, …) with `InternalsVisibleTo` for the test projects and, along the references, for the module above:
-the shell grants its internals to `DataStudio.Postgres`, `DataStudio.Marten` and `DataStudio.Kafka`, the core (`DataStudio.Database.Core`) its to the engine, the kit and the
+the shell grants its internals to the kit, `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Sqlite` and `DataStudio.Kafka`, the core (`DataStudio.Database.Core`) its to the engine, the kit and the
 Postgres, Marten and SQLite modules, the kit (`DataStudio.Database`) its to the Postgres, Marten and SQLite modules, the engine its to
 `DataStudio.Postgres` and `DataStudio.Marten`, the Postgres module its to `DataStudio.Marten`, and `DataStudio.Kafka.Core` its to
 `DataStudio.Kafka`, `DataStudio.Kafka.Confluent` (`IKafkaDriver`, the wire seam, D36) and `DataStudio.Kafka.Wolverine` (`IKafkaClusterSource`, D43). Each package's *registration* surface is snapshot-tested: the shell's is two
@@ -113,7 +113,7 @@ Sessions, the Health page, the SQL console, Relationships, the router's database
 `DataStudio.Database.Core`, the core under the engine and the kit (no ASP.NET Core, no driver: D51), `DataStudio.Kafka.Core`, which holds no Kafka client, and its two drivers, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Dekaf` (D36). A host calls `AddDataStudio()` once and adds a module to the builder it returns:
 `AddPostgres()`, `AddMarten()` and `AddKafka()`, in the order it wants them shown, and `MapDataStudio()` serves them all.
 
-*The references.* Marten → Postgres → kit → shell, kit → core and Postgres → engine → core; Sqlite → shell and core (not packed yet); Kafka → shell and Kafka.Core; Kafka.Confluent → Kafka.Core; Kafka.Dekaf → Kafka.Core; Kafka.Wolverine → Kafka.Core.
+*The references.* Marten → Postgres → kit → shell, kit → core and Postgres → engine → core; Sqlite → kit, shell and core (not packed yet); Kafka → shell and Kafka.Core; Kafka.Confluent → Kafka.Core; Kafka.Dekaf → Kafka.Core; Kafka.Wolverine → Kafka.Core.
 Each package is packed with an **exact** dependency (`[x.y.z]`) on the ones it is built on and checks it at startup, so the
 packages are one program in many files, as the nuspec says (*Build*): the Marten module is packed with
 `DataStudio.Postgres [x.y.z]` (`DataStudioMartenPinsPostgresExactly`), the Postgres module with `DataStudio.Postgres.Diagnostics [x.y.z]`,
@@ -354,12 +354,13 @@ services both modules show were lifted out of the Postgres module, with no chang
   floor) holds what the engines and the kit share: the store, database and tenant scope (`StudioScope`, the tenant lists, availability), the source seam over
   `DbConnection` and `DbDataSource` (`IStudioSource`, `IStudioSourceProvider`, `IStudioDatabase`, `ResolvedSource`), the bounded log values and their throttle, the
   single-flight snapshot cache, the browser's model (`DatabaseModels`, `PgVector`), the declarations, the words (`DatabaseText`) and settings
-  (`IDatabaseCoreSettings`) every database module answers, `DiagnosticsDescriptor`, `StudioHostFailure`, the thirteen shared log events (`DatabaseLog`), the result shapes
+  (`IDatabaseCoreSettings`) every database module answers, `DiagnosticsDescriptor`, `StudioHostFailure`, the fourteen shared log events (`DatabaseLog`), the statement-timeout bound every module's options share (`DatabaseOptionsBounds`), the result shapes
   (`SqlShapes`), `SchemaFormat`, `SqlTokenizer`, `DatabasePageRoutes` and the version guard (`StudioVersionGuard`). It exists because a dry run of the lift found
   the engine needing back eleven of the types the kit was to take, and an engine that references the kit would have brought ASP.NET Core into a worker host.
 - **`DataStudio.Database`**, the kit (the shell, the core and ASP.NET Core only), holds the pages and services every database module shows: the scope selector, Find, the
-  browser and its rows, the query page, Relationships, the per-circuit state, authorization, the capability guard, the audit gate, `IDatabaseSettings`,
-  `StudioDescriptor` and `DatabaseKitRegistration`. Neither package has a public type (hard rule 7).
+  browser and its rows, the query page, Relationships, the per-circuit state, authorization, the capability guard, the audit gate, the scope half of the rail (`DatabaseModuleRailBase`, and
+  `PlainDatabaseModuleRail` for a module with no badges), the options' shared bounds (`DatabaseOptionsValidation`), `IDatabaseSettings`, `StudioDescriptor` and
+  `DatabaseKitRegistration`. Neither package has a public type (hard rule 7).
 
 *Served segment.* The kit's pages are compiled at the kit's own root, `/database`, and served at the segment of the module that brings it
 (`StudioDescriptor.PagesSegment`: `postgres` for the Postgres and Marten modules), which is how the addresses of 2.x stay as they are (D11). A page knows its module by
