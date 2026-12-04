@@ -1,1 +1,1 @@
-@../DataStudio.Postgres/AGENTS.md
+@../DataStudio.Database/AGENTS.md

@@ -23,7 +23,8 @@ is hosted in this process, a lazy observer on `ShardStateTracker` gives sub-seco
 [architecture.md](../../docs/maintainers/architecture.md#d10).
 
 **D11 — Sub-path mounting is ported from Quartz.Dashboard, and the shell does it for every module.** Compile-time routes are re-rooted at
-map time, from each assembly's own root (`/postgres`, `/marten`, `/kafka`), so a module's pages are served at `{mount}/{segment}/…` and
+map time, from each assembly's own compile-time root, to the segment it is served at (`/postgres`, `/marten`, `/kafka`, or a kit's `/database` at its module's segment),
+so a module's pages are served at `{mount}/{segment}/…` and
 the shell's own (the front page, `{mount}/activity`) at the mount; and `/_blazor`, `blazor.web.js`, `opaque-redirect` and
 `_content/DataStudio` are mirrored under the mount path (`StudioEndpointMapper`). Do not rewrite it; there is no
 "integrate into the host's own Blazor app" mode. Full text: [architecture.md](../../docs/maintainers/architecture.md#d11).
@@ -59,7 +60,7 @@ module's pages, so there is no second map call to forget authorization on, and a
 an internal `IStudioModule` that the shell composes into its descriptor at first resolution, so what is refused does not depend on
 registration order and a host with no module is refused at map time; **modules are shown in registration order** (D49). **There is
 no root module**: every module's pages sit below a segment of its own under the mount (`{mount}/kafka/…`, `{mount}/marten/…`,
-`{mount}/postgres/…`), a page assembly's root is one unique segment and never one the shell uses, and the shell's own
+`{mount}/postgres/…`), a page assembly's compile-time root is one unique segment and the segment it is served at is one segment of one module, never one the shell uses, and the shell's own
 pages - the front page (one tile per module, or a redirect to its home when there is one) and Activity (`{mount}/activity`) -
 are pages of no module, with no scope selector, no header search and no scope gate. Every section title and item label on the composed rail is
 unique. On a module's page, known by the matched page's assembly and never by the address, the header draws that module's scope selector (and

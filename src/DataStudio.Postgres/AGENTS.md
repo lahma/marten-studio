@@ -2,17 +2,7 @@
 
 The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the product is, its two constraints, the hard rules and decisions that hold in every directory, and the index of all of them. This file holds what applies only to the Postgres module and its engine. Rules and decisions keep their numbers wherever they live; each one's full text is in the topic document it names, which wins where they differ.
 
-**Read first.** SQL builders, catalog reads, the SQL console, the database browser: [sql-and-catalog.md](../../docs/maintainers/sql-and-catalog.md) (D13, D27); health checks, the sweep and the codes table: [health-engine.md](../../docs/maintainers/health-engine.md) (D29); the diagnostics API and the Connection page: [architecture.md](../../docs/maintainers/architecture.md#d31) (D31, D33); plans and plan insights: [plan-analyzer.md](../../docs/maintainers/plan-analyzer.md) (D32); authorization and the audit: [authorization.md](../../docs/maintainers/authorization.md) (D4, D5); [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 4, 5, 7 and 16.
-
-## Hard rules
-
-4. **No raw SQL outside the three builders' folders, `src/DataStudio.Postgres.Diagnostics/Internal/Sql/`,
-   `src/DataStudio.Postgres/Internal/Sql/` and `src/DataStudio.Marten/Internal/Sql/`.** Identifiers are quoted through the builder,
-   values are always parameters. The engine's builders, `SqlIdentifier` and `SqlLexer` among them, live in the first; the
-   Postgres module's own (the console's plans, the browser's rows) in the second; the statements only a Marten store has
-   (the document, event, daemon and projection reads) in the third, which calls the first's quoting. The compiled fence in
-   `HealthQueryConventionTests` exempts each assembly's builders' namespace by name, and each assembly **only in its own
-   folder** (the first two share a namespace). Full text: hard rule 4.
+**Read first.** SQL builders, catalog reads, the SQL console, the database browser: [sql-and-catalog.md](../../docs/maintainers/sql-and-catalog.md) (D13, D27); health checks, the sweep and the codes table: [health-engine.md](../../docs/maintainers/health-engine.md) (D29); the diagnostics API and the Connection page: [architecture.md](../../docs/maintainers/architecture.md#d31) (D31, D33); plans and plan insights: [plan-analyzer.md](../../docs/maintainers/plan-analyzer.md) (D32); authorization and the audit: [authorization.md](../../docs/maintainers/authorization.md) (D4, D5); what the module shares with the other database modules (the scope, the source seam, the pages): [the database kit's file](../DataStudio.Database/AGENTS.md) (D51); [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 4, 5, 7 and 16 (rule 4, the builders' folders, is in the root file).
 
 ## Design decisions
 

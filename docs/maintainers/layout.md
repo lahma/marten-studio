@@ -170,7 +170,7 @@ tests/DataStudio.Postgres.Integration.Tests/Query/  Live Postgres: every SQL con
                                          postgresql-17-hypopg)
 tests/DataStudio.Postgres.Integration.Tests/Sources/  Live Postgres: discovery, and isolation between a host source's
                                          databases through every cache
-src/DataStudio.Postgres.Diagnostics/Internal/Sql/  The engine's builders, SqlIdentifier and SqlLexer: the first of the three places a Postgres
+src/DataStudio.Postgres.Diagnostics/Internal/Sql/  The engine's builders, SqlIdentifier and SqlLexer: the first of the four places a Postgres
                                          identifier becomes SQL text (hard rule 4) - the health sweep's and the facts readers'
                                          statements, the catalog's, the read-only guard and session; the blocking chain's
                                          hand-over text (X3); partition bounds and column skew (X4)
@@ -181,7 +181,6 @@ src/DataStudio.Postgres/Internal/Sql/         The Postgres module's own builders
 src/DataStudio.Marten/Internal/Sql/           The Marten builders - documents, events, the daemon, projections: the
                                          third (hard rule 4); Marten's own DDL for a what-if (X2); the dead-letter
                                          groups (M3)
-                                         (the layout, rail and chip are in src/DataStudio/Components/Layout/)
 src/DataStudio.Postgres/Components/Pages/     The shared routed pages; each @page must be rooted at /postgres
 src/DataStudio.Marten/Components/Pages/       The Marten routed pages; each @page must be rooted at /marten
 samples/DataStudio.Sample.Marten.Domain/Documents/  The demo document types

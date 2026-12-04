@@ -72,7 +72,7 @@ Modules combine: a Marten app with Kafka takes `DataStudio.Marten` and the Kafka
 dotnet add package DataStudio.Marten --prerelease
 ```
 
-The nine packages are released together at one version and pin each other exactly, so upgrade them together. Any release
+The eleven packages are released together at one version and pin each other exactly, so upgrade them together. Any release
 may change what your code compiles against, so pin the version you tested
 ([docs/stability.md](https://github.com/lahma/marten-studio/blob/main/docs/stability.md)). Depending on the module, they need
 `Marten` (floor `10.0.0-rc.4`, below 11), `Npgsql` (floor `9.0.4`), `Confluent.Kafka` (floor `2.14.0`) or `Dekaf` (floor

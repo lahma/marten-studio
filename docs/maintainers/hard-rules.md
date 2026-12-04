@@ -1,6 +1,6 @@
 # Hard rules
 
-This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area files (`src/DataStudio.Marten/AGENTS.md` and its like, which the root's table *Where the rules live* lists) state each rule in brief, each rule in one of them; this document holds the detail and wins where they differ. In rule 1, 'this file' and 'below' mean the package budget in `build/AGENTS.md`. Where a rule names a studio's module it names the module, as 2.0 does: **Marten**, **Postgres** and **Kafka** attach to the one shell, **Data Studio** (`DataStudio`), and the engines are `DataStudio.Postgres.Diagnostics` and `DataStudio.Kafka.Core`.
+This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area files (`src/DataStudio.Marten/AGENTS.md` and its like, which the root's table *Where the rules live* lists) state each rule in brief, each rule in one of them; this document holds the detail and wins where they differ. In rule 1, 'this file' and 'below' mean the package budget in `build/AGENTS.md`. Where a rule names a studio's module it names the module, as 2.0 does: **Marten**, **Postgres** and **Kafka** attach to the one shell, **Data Studio** (`DataStudio`), the engines are `DataStudio.Postgres.Diagnostics` and `DataStudio.Kafka.Core`, and the database modules share the database core (`DataStudio.Database.Core`) and the database kit (`DataStudio.Database`, D51); the SQLite module (`DataStudio.Sqlite`) is built on them and is not packed yet.
 
 ## Hard rules 1-17
 
@@ -23,22 +23,24 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
    embeddable component that injects global styles or pins a component-library version is a component that
    breaks the host's own UI on upgrade; that is the failure Quartz.Dashboard documented and this project
    inherits the rule from.
-4. **No raw SQL outside the three builders' folders, `src/DataStudio.Postgres.Diagnostics/Internal/Sql/`,
-   `src/DataStudio.Postgres/Internal/Sql/` and `src/DataStudio.Marten/Internal/Sql/`.** Identifiers are quoted through the
+4. **No raw SQL outside the four builders' folders, `src/DataStudio.Postgres.Diagnostics/Internal/Sql/`,
+   `src/DataStudio.Postgres/Internal/Sql/`, `src/DataStudio.Marten/Internal/Sql/` and `src/DataStudio.Sqlite/Internal/Sql/`.** Identifiers are quoted through the
    builder, values are always parameters. Marten only ever hands the studio a runtime `Type`, and the Postgres module
    knows a relation only by its catalog name, so the reads *are* generated SQL — which means there is exactly one
    place per assembly where an interpolated identifier could become an injection, and each is small enough to
    review. The diagnostics engine's builders - the health sweep's and the facts readers' statements, the catalog's,
    `SqlIdentifier`, `SqlLexer` and the read-only guard and session - live in the first; the Postgres module's own
    (the SQL console's plans, the browser's rows, Relationships) in the second; the statements only a Marten store
-   has (the document, event, daemon and projection reads) in the third, which calls the first's quoting. The
-   compiled fence in `HealthQueryConventionTests` exempts each assembly's builders' namespace by name —
+   has (the document, event, daemon and projection reads) in the third, which calls the first's quoting; the SQLite module's own
+   (its read connection, the authorizer's allowlist and the statement runner: the guard of D52) in the fourth. The
+   compiled fence in `HealthQueryConventionTests` exempts each of the first three assemblies' builders' namespace by name —
    `DataStudio.Postgres.Internal.Sql` in `DataStudio.Postgres.Diagnostics.dll` and in `DataStudio.Postgres.dll`,
    `DataStudio.Marten.Internal.Sql` in `DataStudio.Marten.dll` — and each assembly **only in its own folder** (the first two
    assemblies share a namespace, so the exemption is by assembly and folder, not by namespace alone), so the same test
    refuses a declaration of either namespace, or of one inside it, in any `.cs` or `.razor` file under `src/` outside
    a folder that namespace belongs to, comparing names as C# does (a leading `@` removed, Unicode escapes decoded,
-   formatting characters removed). The shell and the Kafka module and engine have no SQL at all.
+   formatting characters removed). `NoSqlTextOutsideBuildersTests` holds the text of all four folders: no statement is written as a literal into a
+   command anywhere else. The shell, the database core and kit, and the Kafka module and engine have no SQL at all.
 5. **Every mutating operation, and every read authorized like a write, is capability-gated in the service layer,
    and audited.** (The Postgres module has only the latter: `RunSql`, `BrowseDatabase`, `ViewDefinitions` and `ViewDatabaseActivity`.)
    Hiding a button is
@@ -63,10 +65,10 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
    way. That is why every event this codebase raises is declared `event Func<Task>?` rather than `EventHandler` — an
    `EventHandler` is what *forces* the mistake, so the type is the enforcement and the scanner is only the backstop. The
    exceptions are three internal `event Action?` members whose handlers must run before anything is awaited, because
-   they are synchronous methods that only ask for a render: `StudioState.LinkScopeChanged` (the Postgres module's),
+   they are synchronous methods that only ask for a render: `StudioState.LinkScopeChanged` (the database kit's),
    `IStudioModuleRail.LinksChanged` (the shell's seam, which the database module's rail forwards to it) and
-   `DatabaseScopeAccess.Changed`. A handler of any of them is a method, never an `async` lambda. `NoAsyncVoidTests` also
-   scans the compiled assemblies — `DataStudio`, `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics` and
+   `DatabaseScopeAccess.Changed` (the kit's too). A handler of any of them is a method, never an `async` lambda. `NoAsyncVoidTests` also
+   scans the compiled assemblies — `DataStudio`, `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics`, `DataStudio.Database.Core` and
    `DataStudio.Marten` — for a void-returning `[AsyncStateMachine]` method, so an `async` lambda attached to one of the
    three, or to any `Action`, fails the suite; `KafkaNoAsyncVoidTests` holds the same line over `DataStudio.Kafka.Core`,
    `DataStudio.Kafka.Confluent` and `DataStudio.Kafka` (sources and compiled assemblies).
@@ -102,6 +104,10 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
      (`UseConfluent`, both `AddCluster` overloads and `OAuthBearerTokenRefresh`, as extension methods in namespace `DataStudio.Kafka`) and
      `KafkaConfluentOptions` (`GroupIdPrefix`). **`DataStudio.Kafka.Wolverine`**'s (`tests/DataStudio.Kafka.Wolverine.Tests`) is one static class and
      one class, `KafkaWolverineExtensions` (`UseWolverineKafka`) and `KafkaWolverineOptions`.
+   - **`DataStudio.Database.Core`** and **`DataStudio.Database`**, the core and the kit (D51), publish **nothing**: no public type, which
+     `PublicApiTest` in `DataStudio.Postgres.Tests` asserts as empty text (`The_database_core_public_api_is_empty`,
+     `The_database_kit_public_api_is_empty`), because Verify reads an empty `.verified.txt` as no baseline. A public type appearing in
+     either is a mistake, not a feature. The SQLite module has no baseline until it is packed.
 
    Anything else that appears in any baseline is a mistake, not a feature.
    Never hand-edit a `.verified.txt`: run the test, read the diff deliberately, say in the pull request
@@ -212,13 +218,25 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
     `DotNetObjectReference` that pins the component undisposed and the page's `CancellationTokenSource` uncancelled. A
     filter still rethrows anything that is a real bug (history: decision-notes.md, hard rule 15).
 16. **The fences are the assemblies, and each package takes exactly what it needs.** The references run one way: **Marten →
-    Postgres → shell, Postgres → engine, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core, Kafka.Wolverine → Kafka.Core**, and what no arrow
+    Postgres → kit → shell, kit → core, Postgres → engine → core, Sqlite → shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core,
+    Kafka.Dekaf → Kafka.Core, Kafka.Wolverine → Kafka.Core** (the core is `DataStudio.Database.Core`, the kit `DataStudio.Database`), and what no arrow
     names is a reference that does not exist.
     - **The shell, `src/DataStudio`, references ASP.NET Core and nothing else**: no project, no `Npgsql`, no Marten, JasperFx
       or Weasel, no `Confluent.*`, no Wolverine and no module. `ShellFenceTests` (`DataStudio.Tests`) holds it at the project
       file, the restore graph (`obj/project.assets.json`), the built assembly's references and the test project's
       output folder, which holds the Kafka module, its engine, its driver and the client (the one module the shell's suite builds a host
       with) and nothing else of that list. The shell's source, like the Postgres module's, the engine's and the Marten module's, names no Kafka, KStudio or Confluent (`ModuleNeutralityTests`).
+    - **The core, `src/DataStudio.Database.Core`, references no ASP.NET Core, no database driver and no `DataStudio.*` project**: only
+      `Microsoft.Extensions.Logging.Abstractions` (and the `DependencyInjection.Abstractions` it brings), at the engine's floor.
+      `DatabaseCoreFenceTests` (`DataStudio.Postgres.Tests`) holds it at the project file, the restore graph, the built assembly's references and the
+      text of its source, so a worker host that takes the engine gets no web stack and no driver through the core.
+    - **The kit, `src/DataStudio.Database`, references the shell, the core and ASP.NET Core and nothing else**: no database driver, no store library,
+      no Kafka client and no other module, so a database module added later (SQLite, Fisher) builds on it without it knowing the module exists.
+      `DatabaseFenceTests` (`DataStudio.Postgres.Tests`) holds it at the project file, the restore graph and the built references, and its code
+      binds no type of any of those.
+    - **The SQLite module, `src/DataStudio.Sqlite`, references the shell, the core and `Microsoft.Data.Sqlite.Core` and nothing else**: never
+      `Microsoft.Data.Sqlite` or a native SQLite bundle (a bundle would replace the host's own SQLite), no Npgsql, no Marten and no Kafka, at the project
+      file, the restore graph and the built references, and its source names none of them (`SqliteFenceTests`, `DataStudio.Sqlite.Tests`).
     - **The Postgres module, `src/DataStudio.Postgres`, and the engine, `src/DataStudio.Postgres.Diagnostics`,
       reference no Marten, JasperFx or Weasel assembly or package**, directly, through a project or transitively:
       `PostgresFenceTests` (`DataStudio.Postgres.Tests`) holds that line at the project files, the restore graphs, the built
@@ -231,9 +249,10 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
       the built references.
     - **The Marten module reaches the Postgres module only through `InternalsVisibleTo`**, and is packed with an
       **exact** dependency on its own Postgres build (`[x.y.z]`, D30), which `Pack` asserts in the nuspec and
-      `AddMarten()` checks at startup (`PostgresVersionGuard`); the Postgres module reaches the engine and the shell the
+      `AddMarten()` checks at startup (`PostgresVersionGuard`); the Postgres module reaches the engine, the kit and the shell the
       same way (`InternalsVisibleTo`, exact `[x.y.z]` pins asserted by `Pack` and checked by `AddPostgres()`'s
-      `PostgresDiagnosticsVersionGuard`, which `AddMarten()`'s guard repeats for the engine). `SharedStudioReferenceTests`
+      `PostgresDiagnosticsVersionGuard`, which `AddMarten()`'s guard repeats for the engine), and the engine and the kit are each packed with an exact
+      pin on the core (`DatabaseCoreVersionGuard` runs first in every public entry point of the engine, and the module guards check the core and the kit too). `SharedStudioReferenceTests`
       holds that the reference runs from the Marten module to the Postgres module and never back.
     - **The Postgres module, the engine and the Marten module reference no `Confluent.*`, `Wolverine*` or `DataStudio.Kafka*`
       assembly or package, and their source names no Kafka** (`PostgresKafkaFenceTests` in `DataStudio.Postgres.Tests` and
@@ -256,12 +275,15 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
       **`DataStudio.Kafka.Wolverine` references `DataStudio.Kafka.Core` and
       `WolverineFx.Kafka` only**: no shell, no module, no Marten, Weasel or Npgsql (`KafkaWolverineFenceTests`), and
       `DataStudio.Kafka.Tests` does not reference it.
-    - **A page assembly's root is one segment, unique, and never one the shell uses.** The shell serves `activity`, and
-      mirrors `_blazor`, `_framework`, `_content` and `opaque-redirect`; a module's pages sit below a segment of their own
-      under the mount (`/postgres`, `/marten`, `/kafka`), the Marten module has two roots (its own and the Postgres
-      pages over its databases), and the composition refuses a root of more than one segment, an empty one, a reserved
-      one and one two assemblies claim (`StudioModuleCompositionTests`); the route table refuses a route two pages
-      claim (`StudioRouteTableTests`, `StudioRouteTableModuleTests`).
+    - **A page assembly's compile-time root is one segment and unique, and the segment it is served at is one segment and never one the shell uses.**
+      The shell serves `activity`, and mirrors `_blazor`, `_framework`, `_content` and `opaque-redirect`; a module's pages sit below a segment of their own
+      under the mount (`/postgres`, `/marten`, `/kafka`). An assembly is served at its root's segment unless it says otherwise: the database kit's pages
+      are compiled at `/database` and served at the segment of the module that brings them (`postgres` for the Postgres and Marten modules, D51). The Marten
+      module has two assemblies (its own and the Postgres pages over its databases). **A segment below the mount and a page assembly each belong to one
+      module**: a module's own assemblies may share its segment, two modules may not, and two modules may not list one assembly. The composition refuses a
+      root of more than one segment, an empty one, a reserved one and one two assemblies claim, and a segment or an assembly two modules claim
+      (`StudioModuleCompositionTests`, `StudioModuleSegmentsTests`, `StudioPageAssemblySegmentTests`); the route table refuses a route two pages claim,
+      judged on the served address (`StudioRouteTableTests`, `StudioRouteTableModuleTests`, `StudioRouteTableServedSegmentTests`).
 17. **In the Kafka module, a read never writes.** No client the engine builds may create a topic, commit or store an offset,
     join or subscribe a group, or run a host's builder delegate (the one exception is the Dekaf driver running Wolverine's consumer and admin callbacks on its own builders, its overrides last and behind its read-only check: D37); every assign carries explicit offsets, and the wire
     seam has no produce, commit, delete or alter method. `DekafCallbackCheckTests`, `DekafCallbackDriverTests` and `WolverineCallbackLiveTests` hold the exception, and `ForbiddenDekafCallsTests` holds the allow-list of private members of Dekaf the driver reaches empty (since 3.0.0-preview.3 the check reads Dekaf's public views). D37 has the overrides; `ConfluentOverridesTests`,

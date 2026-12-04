@@ -1,6 +1,6 @@
 # SQL and catalog reads
 
-This is the full text of D13 (the SQL console) and D27 (the database browser, with its *Reach, not scope* and *D27 in the Postgres module* passages). AGENTS.md states each rule in brief; this document holds the detail and wins where they differ.
+This is the full text of D13 (the Postgres SQL console), D52 (the SQLite module's guard, which D13's beside it) and D27 (the database browser, with its *Reach, not scope* and *D27 in the Postgres module* passages). AGENTS.md states each rule in brief; this document holds the detail and wins where they differ.
 
 ## D13
 
@@ -25,6 +25,42 @@ result formats into its row description, so with `Max Auto Prepare` above zero i
 in the string; the data source's string carries it) the describe and the list are skipped and the statement runs exactly
 as before 1.2; a column Npgsql cannot read says to cast it to `::text`, and `ReadCell` catches `ArgumentException` (the
 decoder's fallback exception) so nothing escapes unaudited.
+
+## D52
+
+**D52 — In the SQLite module, the connection is the guard.** SQLite has no read-only transaction and no statement timeout, so D13's guard has nothing to stand on:
+a `SET TRANSACTION READ ONLY` and a `statement_timeout` do not exist there. Every statement the module runs, a visitor's console statement included, runs on a
+`SqliteReadConnection` of the module's own, through `SqliteStatementRunner`. Four layers hold it, and the module never relies on its statement parser.
+
+1. **`Mode=ReadOnly`.** The connection is built from the host's connection string (every other keyword the host set is kept: `Password`, `Foreign Keys`, …)
+   with `Mode=ReadOnly`, `Pooling=False`, a **private cache** for a file (whatever `Cache` or a URI's `cache=shared` the host wrote: in the host's shared cache the
+   locks are table locks that do not wait, and a studio read would fail the host's writer with `SQLITE_LOCKED`), a **2 s busy timeout** (Microsoft.Data.Sqlite's
+   30 s default is too long to hold a host's writer, and 0 would wait for ever) and a **64 MiB value limit** (`SQLITE_LIMIT_LENGTH`: SQLite's default is a billion
+   bytes, and one `randomblob(900000000)` makes it allocate about a gigabyte inside the host's process, which an interrupt cannot stop). It is **never taken from the
+   host's `DbDataSource`**, and never pooled: on a pooled connection the guard outlives `Close()` and the host's next connection with the same string would inherit
+   it.
+2. **`PRAGMA query_only = 1`**, set right after the limit and before the authorizer.
+3. **An authorizer** (`SqliteAuthorizer`), an allowlist read in one table: it allows reads, recursive CTEs, transactions, savepoints, functions other than
+   `load_extension` and `fts3_tokenizer`, and the pragmas on its read allowlist (the catalog pragmas with or without an argument, the setting reads without one);
+   it denies `ATTACH` and `DETACH`, which is also what stops `VACUUM INTO`, and any action code SQLite adds later. Nothing in it parses SQL.
+4. **The runner.** `SqliteStatementRunner` runs the work on a worker thread; `sqlite3_interrupt` stops it on cancellation or when the budget runs out; and no
+   reader or transaction outlives the call, because the host's own writer waits for a studio read for as long as the read holds a statement open.
+
+**A private `:memory:` database is refused** (no source, `:memory:` and a memory database with no shared cache): it belongs to the connection that made it and no other connection can reach it, so the studio cannot read it. **A shared-cache memory
+database cannot open read-only**, so it keeps `Mode=Memory` and its shared cache, layers 2 and 3 guard it, the transactions that take a write lock fail under
+`query_only`, and reading it takes table locks for the call. The module references `Microsoft.Data.Sqlite.Core`, never `Microsoft.Data.Sqlite` or a native
+SQLite bundle, which would replace the host's own SQLite (`SqliteFenceTests`).
+
+*Evidence (the phase 0 spike).* `VACUUM INTO '<path>'` passes `Mode=ReadOnly` and `query_only`, and writes a full copy of the database to any path the process can
+write; `PRAGMA query_only = 0` switches layer 2 off from the visitor's own statement, and `VACUUM INTO` then leaves a zero-byte file behind, so only denying `ATTACH`,
+which both `VACUUM` forms raise, stops them, and that is why the authorizer is the load-bearing layer. The authorizer is handed a pragma's argument for a read
+(`PRAGMA table_info(t)`) and for a write (`PRAGMA x = 1`) alike, so the allowlist decides by the pragma's name and by whether an argument is present. The guard survives `Close()` on a pooled
+connection (hence `Pooling=False`). Only `sqlite3_interrupt` stops a running statement. A shared cache on a file would join the host's table locks (hence the private
+cache). `SqliteHostIsolationTests` and `SqliteReadGuardTests` hold the measurements.
+
+*The accepted price.* The value limit is on every value the connection builds **or reads**: a value a host stored that is longer than 64 MiB cannot be selected (the
+statement fails with `SQLITE_TOOBIG`, "string or blob too big"), although its `length()` and every other column of its row can. The module never shows a value that
+size. Full text of the code's side: `SqliteReadConnection`'s remarks.
 
 ## D27
 
