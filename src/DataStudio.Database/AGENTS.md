@@ -15,5 +15,7 @@ page knows its module by its assembly, so a kit serves one module per process, a
 Fisher (Kafka joins any; owner decision of 2026-12-04). What only one module does reaches a kit page through the module's descriptor (`HomeComponent`,
 `Shortcuts`, `SessionsLink`, `SqlText`, `IsSystemSchema`) or its words, never through a reference: the kit names no driver, store or module
 (`DatabaseFenceTests`, `DatabaseCoreFenceTests`). A service that reads one engine's catalog stays in that module until a second module needs the same
-service; then its shared half moves to the kit, shaped by both. The kits change no address, word, log event or audit entry of the modules they came from.
+service; then its shared half moves to the kit, shaped by both, and reads through a seam the module answers: the browser's catalog through
+`IDatabaseCatalogSource` and `IDatabaseEngine`, which a module registers before it calls `DatabaseKitRegistration.AddDatabaseBrowser` (a module with no
+browser yet does not, and its host still builds). The kits change no address, word, log event or audit entry of the modules they came from.
 Full text: [architecture.md](../../docs/maintainers/architecture.md#d51).
