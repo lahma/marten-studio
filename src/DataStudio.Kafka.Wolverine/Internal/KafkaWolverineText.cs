@@ -14,6 +14,9 @@ internal static class KafkaWolverineText
     /// <summary>The Settings page's sentence while the tenants are not read yet.</summary>
     public const string TenantClustersListedAfterStart = "Tenant clusters are listed once the application has started.";
 
+    /// <summary>The Settings page's sentence while a transport's servers are not set yet: Wolverine sets some when the application starts.</summary>
+    public const string ClustersListedAfterStart = "Wolverine's clusters are listed once the application has started.";
+
     /// <summary>What a topic's description adds when an endpoint writing to or reading from it has Wolverine's raw-JSON mapper, which places nothing but writes none of Wolverine's headers: header names may differ.</summary>
     public const string CustomEnvelopeMapperHeaders = " · custom envelope mapper: header names may differ";
 

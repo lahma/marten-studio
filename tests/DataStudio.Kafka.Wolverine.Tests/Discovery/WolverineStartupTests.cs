@@ -130,12 +130,108 @@ public class WolverineStartupTests
     }
 
     [Fact]
-    public void IncludeTenants_false_is_never_incomplete()
+    public void IncludeTenants_false_is_complete_before_start_when_every_transports_servers_are_set()
     {
         (WolverineOptions options, _) = Application();
         using FakeLifetime lifetime = new();
 
         WolverineRig.Contribute(options, static o => o.IncludeTenants = false, lifetime).Incomplete.Should().BeFalse();
+    }
+
+    /// <summary>A default transport whose servers Wolverine sets when it starts (<c>UseKafkaUsingNamedConnection</c>): it has none before.</summary>
+    private static KafkaTransport ServersComeAtStart(WolverineOptions options)
+    {
+        KafkaTransport transport = WolverineRig.Default(options);
+        transport.ConsumerConfig.BootstrapServers = null;
+        transport.AdminClientConfig.BootstrapServers = null;
+        return transport;
+    }
+
+    /// <summary>What Wolverine's runtime does at start: applies the named connection to the transport's options.</summary>
+    private static void ApplyNamedConnection(KafkaTransport transport)
+    {
+        transport.ConsumerConfig.BootstrapServers = "named:9092";
+        transport.AdminClientConfig.BootstrapServers = "named:9092";
+    }
+
+    [Fact]
+    public void A_transport_with_no_servers_yet_is_incomplete_before_start_whatever_IncludeTenants_says_and_is_not_noted()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        ServersComeAtStart(options);
+        using FakeLifetime lifetime = new();
+
+        KafkaClusterContribution contribution = WolverineRig.Contribute(options, static o => o.IncludeTenants = false, lifetime);
+
+        contribution.Clusters.Should().BeEmpty();
+        contribution.Incomplete.Should().BeTrue();
+        contribution.IncompleteNote.Should().Be("Wolverine's clusters are listed once the application has started.");
+        contribution.CompleteWhen.Should().Be(lifetime.ApplicationStarted);
+        contribution.Notes.Should().BeEmpty("its servers may still come at start");
+    }
+
+    [Fact]
+    public void With_tenants_pending_too_a_transport_with_no_servers_yet_says_the_clusters_sentence()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        ServersComeAtStart(options);
+        using FakeLifetime lifetime = new();
+
+        WolverineRig.Contribute(options, lifetime: lifetime).IncompleteNote.Should().Be("Wolverine's clusters are listed once the application has started.");
+    }
+
+    [Fact]
+    public void A_broker_left_out_with_no_servers_does_not_make_the_source_incomplete()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport named = WolverineRig.Named(options, "Left Out");
+        named.ConsumerConfig.BootstrapServers = null;
+        named.AdminClientConfig.BootstrapServers = null;
+        using FakeLifetime lifetime = new();
+
+        KafkaClusterContribution contribution = WolverineRig.Contribute(options, static o => { o.IncludeTenants = false; o.ExcludeBroker("Left Out"); }, lifetime);
+
+        contribution.Incomplete.Should().BeFalse();
+        contribution.Notes.Select(static x => x.Text).Should().NotContain(static x => x.Contains("bootstrap servers"));
+    }
+
+    [Fact]
+    public void A_registry_built_before_start_lists_a_transport_whose_servers_arrive_at_start_whatever_IncludeTenants_says()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport transport = ServersComeAtStart(options);
+        using FakeLifetime lifetime = new();
+        int asked = 0;
+
+        KafkaClusterRegistry registry = WolverineRig.Registry(options, configure: static o => o.IncludeTenants = false, lifetime: lifetime, asked: () => asked++);
+
+        registry.Clusters.Should().BeEmpty();
+
+        // What Wolverine's runtime does while the application starts: the named connection reaches the transport's options.
+        ApplyNamedConnection(transport);
+        lifetime.Start();
+
+        registry.Clusters.Select(static x => x.Key).Should().Equal("wolverine");
+        asked.Should().Be(2);
+        registry.Notes.Should().BeEmpty();
+
+        _ = registry.Clusters;
+        asked.Should().Be(2, "a source is never asked a third time");
+    }
+
+    [Fact]
+    public void After_start_a_transport_that_still_has_no_servers_is_noted_and_the_source_is_complete()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        ServersComeAtStart(options);
+        using FakeLifetime lifetime = new();
+        lifetime.Start();
+
+        KafkaClusterContribution contribution = WolverineRig.Contribute(options, static o => o.IncludeTenants = false, lifetime);
+
+        contribution.Incomplete.Should().BeFalse();
+        contribution.Clusters.Should().BeEmpty();
+        contribution.Notes.Should().ContainSingle().Which.Text.Should().Contain("has no bootstrap servers");
     }
 
     [Fact]

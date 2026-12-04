@@ -166,6 +166,29 @@ public class ClusterSourceTests
     }
 
     [Fact]
+    public void The_second_answer_adds_a_cluster_the_first_did_not_list_and_neither_doubles_nor_notes_one_the_first_listed()
+    {
+        using CancellationTokenSource started = new();
+        KafkaEngineOptions options = new();
+        options.AddSourceForTest(static _ => new FakeSource(Contribution(Cluster("other"))));
+        options.AddSourceForTest(_ => new LaterSource(started.Token));
+
+        KafkaClusterRegistry registry = new(options, new ServiceCollection().BuildServiceProvider());
+
+        registry.Clusters.Select(static x => x.Key).Should().Equal("other", "listed-first");
+        KafkaClusterDefinition listedFirst = registry.Get("listed-first");
+
+        started.Cancel();
+
+        registry.Clusters.Select(static x => x.Key).Should().Equal("other", "listed-first", "added-later");
+        registry.Get("listed-first").Should().BeSameAs(listedFirst, "a cluster the first read listed is never replaced");
+        registry.Get("added-later").Source.Should().Be("Later");
+        registry.Notes.Select(static x => x.Text).Should().Equal(
+            ["A cluster keyed 'other' is already registered, so the one found was not listed."],
+            "the repeat of 'listed-first' is not said, and the key another source owns is refused as on a first read");
+    }
+
+    [Fact]
     public void A_source_built_after_its_token_fired_is_asked_once()
     {
         int calls = 0;
@@ -471,6 +494,25 @@ public class ClusterSourceTests
             return throwOnSecond
                 ? throw new InvalidOperationException("boom")
                 : new KafkaClusterContribution([Cluster(), Cluster("wolverine", "acme")], []);
+        }
+    }
+
+    /// <summary>Lists one cluster, says it is incomplete, and once its token fires answers with that cluster again, a new one, and a key another source owns.</summary>
+    private sealed class LaterSource(CancellationToken started) : IKafkaClusterSource
+    {
+        private bool asked;
+
+        public string Name => "Later";
+
+        public KafkaClusterContribution Contribute()
+        {
+            if (!asked)
+            {
+                asked = true;
+                return new KafkaClusterContribution([Cluster("listed-first")], [], Incomplete: true, IncompleteNote: "Some clusters are listed later.", CompleteWhen: started);
+            }
+
+            return new KafkaClusterContribution([Cluster("listed-first"), Cluster("added-later"), Cluster("other")], []);
         }
     }
 

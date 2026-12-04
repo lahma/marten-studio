@@ -17,10 +17,11 @@ namespace DataStudio.Kafka.Core.Clusters;
 /// <para>
 /// <b>A source runs once, or twice.</b> The registry runs every source when it is built. A source that says its answer is incomplete (its
 /// contribution is <see cref="KafkaClusterContribution.Incomplete" />) is run <em>once more</em>, on the first access of the registry after the
-/// token it gave has fired (for Wolverine, <c>ApplicationStarted</c>): the tenants of a broker-per-tenant registration have no configuration
-/// until Wolverine's runtime has connected them, and a registry first read before then must not list them half-configured. The second answer
-/// can only <em>add</em> tenant entries, atomically, as a new snapshot: an entry already listed is never changed or removed, and a source is
-/// never run a third time.
+/// token it gave has fired (for Wolverine, <c>ApplicationStarted</c>): the tenants of a broker-per-tenant registration, and a transport whose
+/// bootstrap servers Wolverine sets when it starts, have no configuration until Wolverine's runtime has run, and a registry first read before then
+/// must not list them half-configured. The second answer can only <em>add</em> what the first did not list, tenant or not, atomically, as a new
+/// snapshot: an entry already listed is never changed or removed (a key the same source listed on its first read is skipped without a note, and a
+/// key another source or the host owns is refused with the usual note), and a source is never run a third time.
 /// </para>
 /// </remarks>
 internal sealed class KafkaClusterRegistry
@@ -159,7 +160,7 @@ internal sealed class KafkaClusterRegistry
             AddNote(sourceName, note);
         }
 
-        AddClusters(contribution, sourceName, tenantsOnly: false);
+        AddClusters(contribution, sourceName, secondRead: false);
 
         if (contribution.Incomplete)
         {
@@ -217,14 +218,23 @@ internal sealed class KafkaClusterRegistry
             AddNote(source.Name, note);
         }
 
-        AddClusters(contribution, source.Name, tenantsOnly: true);
+        AddClusters(contribution, source.Name, secondRead: true);
     }
 
-    private void AddClusters(KafkaClusterContribution contribution, string sourceName, bool tenantsOnly)
+    private void AddClusters(KafkaClusterContribution contribution, string sourceName, bool secondRead)
     {
         // A tenant is listed only under a parent this source listed: a parent that broke a rule or whose key was taken leaves its tenants out,
         // because a tenant entry shows under, and is judged by, its cluster.
         HashSet<string> listedParents = new(StringComparer.Ordinal);
+
+        // A cluster the first answer already refused is refused again on the second, and a sentence already said is not said twice.
+        void Note(KafkaSourceNote note)
+        {
+            if (!secondRead || !notes.Any(x => string.Equals(x.Source, sourceName, StringComparison.Ordinal) && string.Equals(x.Text, note.Text, StringComparison.Ordinal)))
+            {
+                AddNote(sourceName, note);
+            }
+        }
 
         foreach (KafkaClusterDefinition listed in clusters.Where(x => x.TenantId is null && string.Equals(x.Source, sourceName, StringComparison.Ordinal)))
         {
@@ -233,7 +243,10 @@ internal sealed class KafkaClusterRegistry
 
         foreach (KafkaContributedCluster contributed in contribution.Clusters)
         {
-            if (tenantsOnly && contributed.TenantId is null)
+            // The second answer repeats what the first listed: that is not said twice, and never replaced.
+            if (secondRead
+                && byKey.TryGetValue(KafkaClusterKey.Compose(contributed.Key, contributed.TenantId), out KafkaClusterDefinition? listedByThisSource)
+                && string.Equals(listedByThisSource.Source, sourceName, StringComparison.Ordinal))
             {
                 continue;
             }
@@ -242,13 +255,13 @@ internal sealed class KafkaClusterRegistry
 
             if (problems.Count > 0)
             {
-                AddNote(sourceName, KafkaEngineText.ContributedClusterBreaksRule(problems));
+                Note(KafkaEngineText.ContributedClusterBreaksRule(problems));
                 continue;
             }
 
             if (contributed.TenantId is not null && !listedParents.Contains(contributed.Key))
             {
-                AddNote(sourceName, KafkaEngineText.TenantParentNotListed(contributed.Key));
+                Note(KafkaEngineText.TenantParentNotListed(contributed.Key));
                 continue;
             }
 
@@ -256,7 +269,7 @@ internal sealed class KafkaClusterRegistry
 
             if (byKey.ContainsKey(entryKey))
             {
-                AddNote(sourceName, KafkaEngineText.ClusterKeyAlreadyRegistered(entryKey));
+                Note(KafkaEngineText.ClusterKeyAlreadyRegistered(entryKey));
                 continue;
             }
 

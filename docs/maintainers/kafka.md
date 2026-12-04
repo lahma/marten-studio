@@ -796,8 +796,12 @@ transport and says so once; it never lists the parent's cluster in a tenant's pl
 listed: Wolverine had not connected it. **Tenants are read only after the host has started.** The source lists the transports' own clusters at once
 and, when `IHostApplicationLifetime` is registered and `ApplicationStarted` has not fired, no tenants: its contribution is marked incomplete (with the
 token it waits on and the Settings page's sentence, "Tenant clusters are listed once the application has started."). The registry runs an incomplete
-source once more, on the first access of the registry after the token has fired, and adds that answer's tenant entries as one new snapshot; it never
-changes or removes an entry already listed and never runs the source a third time. With no host lifetime registered the source behaves as if the host had
+source once more, on the first access of the registry after the token has fired, and adds what that answer lists and the first did not (tenants, and a
+transport whose servers Wolverine sets at start) as one new snapshot; a key the same source listed on the first read is skipped without a note, a key another
+source or the host owns is refused with the usual note, and it never changes or removes an entry already listed and never runs the source a third time.
+**A Kafka transport with no bootstrap servers before start** (one whose servers Wolverine sets when it starts, as `UseKafkaUsingNamedConnection(...)` does) is
+not listed and not noted before start, and makes the contribution incomplete whatever `IncludeTenants` says, with the sentence "Wolverine's clusters are listed
+once the application has started."; after start, a transport that still has none gets the "has no bootstrap servers" note. A broker left out never counts. With no host lifetime registered the source behaves as if the host had
 started. A tenant is listed only under a parent cluster the same source listed (a parent that broke a rule, or whose key was taken, takes its tenants
 with it), and two named brokers whose names make one slug list only the first, with its tenants. A tenant id that is blank, over 128 characters, holds a
 control character or a `|` (the engine's log-once keys use it as a separator) is not listed, and its note does not repeat it. Wolverine keeps its tenants in a dictionary, so they are listed ordinal by id, at most 200 a transport.
