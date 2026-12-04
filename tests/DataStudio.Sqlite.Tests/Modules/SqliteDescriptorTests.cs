@@ -73,7 +73,7 @@ public class SqliteDescriptorTests
         navigation.Select(static x => x.Title).Should().Equal("Data", "Database");
         navigation[0].Items.Select(static x => (x.Label, x.Route)).Should().Equal(("Overview", "sqlite"));
         navigation[0].Items[0].Exact.Should().BeTrue("the overview sits at the module's home, a prefix of every other page");
-        navigation[1].Items.Select(static x => (x.Label, x.Route)).Should().Equal(("Connection", "sqlite/database/connection"), ("Storage", "sqlite/database/storage"));
+        navigation[1].Items.Select(static x => (x.Label, x.Route)).Should().Equal(("Connection", "sqlite/database/connection"), ("Storage", "sqlite/storage"));
         navigation.SelectMany(static x => x.Items).Should().OnlyContain(static x => x.Route!.StartsWith("sqlite", StringComparison.Ordinal));
     }
 

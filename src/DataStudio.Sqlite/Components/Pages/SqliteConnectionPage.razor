@@ -1,0 +1,394 @@
+@page "/sqlite/database/connection"
+@using System.Globalization
+@using Microsoft.Extensions.Options
+@using DataStudio.Sqlite.Internal.Sql
+@implements IAsyncDisposable
+@inject ISqliteConnectionReader Reader
+@inject StudioState State
+@inject IOptions<SqliteOptions> Options
+@inject NavigationManager Navigation
+
+@*
+    Database › Connection: how this application connects to this database - the settings of its connection string one by one, how Data Studio opens the file, what the file itself stores and what the
+    SQLite library says of itself. D33's rule holds: the connection string is never shown, and a password only as set or not set; a URI's parameters are listed one by one and an undocumented one (an
+    encryption extension's key) by name, its value withheld.
+
+    Behind the scope policy alone: it reads no row of the host's own tables, so no capability is asked and nothing is audited. It changes nothing. The settings that belong to each connection are
+    never read here: Data Studio's own connection would answer with its own values, not the application's.
+
+    Nothing is read during the static prerender: the page reads once it is interactive, on a scope change and on Refresh.
+*@
+
+<PageTitle>Connection</PageTitle>
+
+<div class="ms-page ms-conn ms-sqlite-conn">
+    <div class="ms-page-header">
+        <h1 class="ms-page-title">Connection</h1>
+        <div class="ms-conn-actions">
+            <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!started || busy)">Refresh</button>
+        </div>
+    </div>
+
+    <p class="ms-conn-lead">@SqliteWords.ConnectionLead</p>
+
+    @if (!started || (busy && read is null))
+    {
+        <LoadingSpinner />
+    }
+    else if (error is { Length: > 0 } problem)
+    {
+        <ErrorAlert Message="@problem" OnRetry="RefreshAsync" />
+    }
+    else if (State.ActiveScope is null || read is null)
+    {
+        <div class="ms-empty">
+            <p class="ms-empty-title">No database selected</p>
+            <p class="ms-empty-description">Pick a database in the header to see how the application connects to it.</p>
+        </div>
+    }
+    else if (read.Refusal is { Length: > 0 } refusal)
+    {
+        <div class="ms-alert ms-alert-warning ms-conn-refusal" role="status">
+            <div class="ms-alert-content">
+                <p>@refusal</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        SqliteConnectionDescription? description = read.Description;
+        SqliteConnectionFacts? facts = read.Facts;
+
+        <section class="ms-conn-strip" aria-label="Connection at a glance">
+            <dl class="ms-conn-facts">
+                <div class="ms-conn-fact ms-conn-fact-ok">
+                    <dt>Database</dt>
+                    <dd><a href="@Anchor("conn-string")">@DatabaseLine(description, read.Name)</a></dd>
+                </div>
+                @if (facts is not null)
+                {
+                    <div class="@("ms-conn-fact ms-conn-fact-" + (VersionIsOld(facts) ? "warn" : "ok"))">
+                        <dt>SQLite</dt>
+                        <dd><a href="@Anchor("conn-library")">@facts.SqliteVersion</a></dd>
+                    </div>
+                    <div class="ms-conn-fact ms-conn-fact-ok">
+                        <dt>Journal</dt>
+                        <dd><a href="@Anchor("conn-file")">@JournalWord(facts)</a></dd>
+                    </div>
+                }
+                @if (description is not null)
+                {
+                    <div class="ms-conn-fact ms-conn-fact-ok">
+                        <dt>Opened as</dt>
+                        <dd><a href="@Anchor("conn-string")">@description.Mode</a></dd>
+                    </div>
+                }
+            </dl>
+        </section>
+
+        @foreach (SqliteNotice notice in read.Notices)
+        {
+            <div class="ms-alert ms-alert-warning ms-conn-notice" role="status" data-notice="@notice.Id" @key="notice.Id">
+                <div class="ms-alert-content">
+                    <p>@notice.Text</p>
+                </div>
+            </div>
+        }
+
+        @if (read.Failure is { Length: > 0 } failure)
+        {
+            <p class="ms-muted ms-conn-unreadable">@failure</p>
+        }
+
+        <section class="ms-section ms-conn-section" id="conn-string" aria-labelledby="conn-string-title">
+            <h2 class="ms-section-title" id="conn-string-title">The application's connection string</h2>
+
+            @if (description is null)
+            {
+                <p class="ms-muted">@SqliteWords.ConnectionStringUnreadable</p>
+            }
+            else
+            {
+                <TableScroll Label="Connection string settings">
+                    <table class="ms-table ms-conn-table ms-conn-settings-table">
+                        <thead>
+                            <tr class="ms-table-header">
+                                <th scope="col" class="ms-conn-col-setting">Keyword</th>
+                                <th scope="col" class="ms-conn-col-now">Value</th>
+                                <th scope="col" class="ms-conn-col-default">Default</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (SqliteKeywordRow row in description.Keywords)
+                            {
+                                <tr class="ms-table-row" data-keyword="@row.Keyword" @key="row.Keyword">
+                                    <td class="ms-table-cell ms-conn-keyword">@row.Keyword</td>
+                                    <td class="@("ms-table-cell ms-conn-value" + (row.IsSet ? string.Empty : " ms-muted"))">@row.Value</td>
+                                    <td class="ms-table-cell ms-conn-default">@row.Default</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </TableScroll>
+
+                @if (description.IsUri)
+                {
+                    <h3 class="ms-conn-subtitle">The data source is a URI</h3>
+                    <p class="ms-muted">@SqliteWords.UriParametersNote</p>
+
+                    @if (description.UriParameters.Count > 0)
+                    {
+                        <TableScroll Label="URI parameters">
+                            <table class="ms-table ms-conn-table ms-sqlite-uri-parameters">
+                                <thead>
+                                    <tr class="ms-table-header">
+                                        <th scope="col">Parameter</th>
+                                        <th scope="col">Value</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (SqliteUriParameter parameter in description.UriParameters)
+                                    {
+                                        <tr class="ms-table-row" @key="parameter">
+                                            <td class="ms-table-cell ms-conn-keyword">@parameter.Name</td>
+                                            <td class="@("ms-table-cell ms-conn-value" + (parameter.Value is null ? " ms-conn-withheld" : string.Empty))">@(parameter.Value ?? SqliteWords.Withheld)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </TableScroll>
+                    }
+                }
+            }
+        </section>
+
+        <section class="ms-section ms-conn-section" id="conn-opens" aria-labelledby="conn-opens-title">
+            <h2 class="ms-section-title" id="conn-opens-title">How Data Studio opens it</h2>
+            <ul class="ms-conn-observed-list">
+                <li class="ms-conn-observed-row">@SqliteWords.OpensOwnConnection</li>
+                <li class="ms-conn-observed-row">@SqliteWords.OpensReadOnly</li>
+                <li class="ms-conn-observed-row">@SqliteWords.OpensNotPooled</li>
+                <li class="ms-conn-observed-row">@SqliteWords.OpensBusyTimeout</li>
+                <li class="ms-conn-observed-row">@SqliteWords.OpensQueryOnly</li>
+                <li class="ms-conn-observed-row">@SqliteWords.OpensValueLimit</li>
+                <li class="ms-conn-observed-row">@SqliteWords.OpensWithinTimeout(Seconds)</li>
+            </ul>
+        </section>
+
+        @if (facts is not null)
+        {
+            <section class="ms-section ms-conn-section" id="conn-file" aria-labelledby="conn-file-title">
+                <h2 class="ms-section-title" id="conn-file-title">The file's own settings</h2>
+                <dl class="ms-kv ms-sqlite-file-settings">
+                    <div class="ms-kv-row">
+                        <dt class="ms-kv-key">page_size</dt>
+                        <dd class="ms-kv-value">@Number(facts.PageSize) bytes</dd>
+                    </div>
+                    <div class="ms-kv-row">
+                        <dt class="ms-kv-key">auto_vacuum</dt>
+                        <dd class="ms-kv-value">@facts.AutoVacuum</dd>
+                    </div>
+                    <div class="ms-kv-row">
+                        <dt class="ms-kv-key">encoding</dt>
+                        <dd class="ms-kv-value">@facts.Encoding</dd>
+                    </div>
+                    <div class="ms-kv-row">
+                        <dt class="ms-kv-key">user_version</dt>
+                        <dd class="ms-kv-value">@facts.UserVersion.ToString(CultureInfo.InvariantCulture)</dd>
+                    </div>
+                    <div class="ms-kv-row">
+                        <dt class="ms-kv-key">application_id</dt>
+                        <dd class="ms-kv-value">@facts.ApplicationId.ToString(CultureInfo.InvariantCulture)</dd>
+                    </div>
+                    <div class="ms-kv-row">
+                        <dt class="ms-kv-key">journal</dt>
+                        <dd class="ms-kv-value">@(IsWal(facts) ? "WAL" : SqliteWords.RollbackJournalSentence)</dd>
+                    </div>
+                </dl>
+            </section>
+        }
+
+        <section class="ms-section ms-conn-section" id="conn-per-connection" aria-labelledby="conn-per-connection-title">
+            <h2 class="ms-section-title" id="conn-per-connection-title">Settings of each connection</h2>
+            <p class="ms-muted">@SqliteWords.PerConnectionSettings</p>
+        </section>
+
+        @if (facts is not null)
+        {
+            <section class="ms-section ms-conn-section" id="conn-library" aria-labelledby="conn-library-title">
+                <h2 class="ms-section-title" id="conn-library-title">The SQLite library</h2>
+                <p class="ms-muted">@SqliteWords.CompileOptionsNote</p>
+                <dl class="ms-kv ms-sqlite-library">
+                    <div class="ms-kv-row">
+                        <dt class="ms-kv-key">sqlite_version()</dt>
+                        <dd class="ms-kv-value">@facts.SqliteVersion</dd>
+                    </div>
+                    <div class="ms-kv-row">
+                        <dt class="ms-kv-key">sqlite_source_id()</dt>
+                        <dd class="ms-kv-value ms-mono">@facts.SourceId</dd>
+                    </div>
+                    @if (read.NativeLibrary is { Length: > 0 } native)
+                    {
+                        <div class="ms-kv-row">
+                            <dt class="ms-kv-key">Native library</dt>
+                            <dd class="ms-kv-value ms-mono">@native</dd>
+                        </div>
+                    }
+                </dl>
+
+                <details class="ms-conn-disclosure ms-sqlite-compile-options">
+                    <summary class="ms-conn-disclosure-summary">Compile options (@facts.CompileOptions.Count)</summary>
+                    <TableScroll Label="Compile options">
+                        <table class="ms-table ms-conn-table">
+                            <thead>
+                                <tr class="ms-table-header">
+                                    <th scope="col">Option</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (string option in facts.CompileOptions)
+                                {
+                                    <tr class="ms-table-row" @key="option">
+                                        <td class="ms-table-cell ms-table-cell-mono">@option</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </TableScroll>
+                </details>
+            </section>
+        }
+
+        <p class="ms-muted ms-conn-measured">Read <TimeAgo Timestamp="read.MeasuredAt" />.</p>
+    }
+</div>
+
+@code {
+    private readonly CancellationTokenSource pageCancellation = new();
+
+    private bool started;
+    private bool busy;
+    private bool disposed;
+    private SqliteConnectionRead? read;
+    private string? error;
+
+    private string Seconds => SqliteReadConnection.Seconds(Options.Value.QueryTimeout);
+
+    protected override void OnInitialized() => State.ScopeChanged += OnScopeChangedAsync;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || started || disposed)
+        {
+            return;
+        }
+
+        started = true;
+        await State.EnsureInitializedAsync(pageCancellation.Token);
+        await LoadAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (started)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task OnScopeChangedAsync()
+    {
+        read = null;
+        error = null;
+
+        if (started)
+        {
+            await LoadAsync();
+        }
+        else
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    /// <summary>One read, for the scope the selector is on: its failure is a value on the page, and an answer for a scope the selector has since left is dropped.</summary>
+    private async Task LoadAsync()
+    {
+        StudioScope? scope = State.ActiveScope;
+
+        if (disposed)
+        {
+            return;
+        }
+
+        busy = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            SqliteConnectionRead? answer = scope is null ? null : await Reader.ReadAsync(scope, pageCancellation.Token);
+
+            if (State.ActiveScope == scope)
+            {
+                read = answer;
+                error = null;
+            }
+        }
+        catch (OperationCanceledException) when (pageCancellation.IsCancellationRequested)
+        {
+            // The page went away while it was reading.
+        }
+        catch (Exception exception)
+        {
+            // On the page rather than in the log only: a failure the visitor cannot see is a page that silently shows nothing.
+            if (State.ActiveScope == scope)
+            {
+                error = exception.Message;
+            }
+        }
+        finally
+        {
+            busy = false;
+
+            if (!disposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private string Anchor(string id) => Navigation.Uri.Split('#', 2)[0] + "#" + id;
+
+    private static string DatabaseLine(SqliteConnectionDescription? description, string name) => description switch
+    {
+        null => name,
+        { SharedMemory: true } => SqliteWords.SharedMemoryDatabase(description.Path),
+        { InMemory: true } => "an in-memory database",
+        { Path.Length: 0 } => "not named",
+        _ => description.Path,
+    };
+
+    private static bool VersionIsOld(SqliteConnectionFacts facts) => SqliteLibrary.IsBelowCve20256965Fix(facts.SqliteVersion);
+
+    private static bool IsWal(SqliteConnectionFacts facts) => string.Equals(facts.JournalMode, "wal", StringComparison.OrdinalIgnoreCase);
+
+    private static string JournalWord(SqliteConnectionFacts facts) => IsWal(facts) ? "WAL" : "rollback journal";
+
+    private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    public ValueTask DisposeAsync()
+    {
+        if (disposed)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        disposed = true;
+        State.ScopeChanged -= OnScopeChangedAsync;
+
+        // The token source is cancelled and then left to the collector: a read still in flight observes the cancellation, and disposing under it would make its token throw.
+        pageCancellation.Cancel();
+
+        return ValueTask.CompletedTask;
+    }
+}

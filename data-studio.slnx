@@ -42,6 +42,7 @@
     <Project Path="samples/DataStudio.Sample.Postgres.Data/DataStudio.Sample.Postgres.Data.csproj" />
     <Project Path="samples/DataStudio.Sample.Postgres/DataStudio.Sample.Postgres.csproj" />
     <Project Path="samples/DataStudio.Sample.Postgres.Worker/DataStudio.Sample.Postgres.Worker.csproj" />
+    <Project Path="samples/DataStudio.Sample.Sqlite/DataStudio.Sample.Sqlite.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DataStudio.Tests/DataStudio.Tests.csproj" />

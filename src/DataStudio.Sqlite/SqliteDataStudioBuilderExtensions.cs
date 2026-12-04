@@ -120,6 +120,10 @@ public static class SqliteDataStudioBuilderExtensions
 
         // The overview's read: scoped, like every data service, behind the scope policy alone.
         services.TryAddScoped<ISqliteOverviewReader, SqliteOverviewReader>();
+
+        // The Connection and Storage pages' reads: scoped as well, behind the scope policy alone (neither page is a read authorized like a write).
+        services.TryAddScoped<ISqliteConnectionReader, SqliteConnectionReader>();
+        services.TryAddScoped<ISqliteStorageReader, SqliteStorageReader>();
     }
 
     /// <summary>The options every database module shares, as the shared validation reads them.</summary>
