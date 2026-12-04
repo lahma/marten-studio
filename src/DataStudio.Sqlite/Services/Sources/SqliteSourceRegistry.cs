@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Sqlite.Services.Sqlite;
 
 namespace DataStudio.Sqlite.Services.Sources;
 
@@ -170,7 +171,7 @@ internal sealed class SqliteSourceRegistry
             isDefault
                 ? static services => RequireSqlite(services.GetRequiredService<DbDataSource>())
                 : definition?.DataSource is { } factory
-                    ? services => RequireSqlite(factory(services) ?? throw new InvalidOperationException("The factory returned no data source."))
+                    ? services => RequireSqlite(factory(services) ?? throw new InvalidOperationException(SqliteWords.FactoryReturnedNoDataSource))
                     : null,
             out object? instance);
 
@@ -196,7 +197,7 @@ internal sealed class SqliteSourceRegistry
             registration.Key,
             typeof(ISqliteDatabaseSource),
             definition?.DatabaseSource is { } factory
-                ? services => factory(services) ?? throw new InvalidOperationException("The factory returned no database source.")
+                ? services => factory(services) ?? throw new InvalidOperationException(SqliteWords.FactoryReturnedNoDatabaseSource)
                 : null,
             out object? instance);
 
@@ -359,7 +360,7 @@ internal sealed class SqliteSourceRegistry
 
         if (build is null)
         {
-            return StoreAvailability.Unavailable("No data source is registered under '" + key + "'.", TimeProvider.GetUtcNow());
+            return StoreAvailability.Unavailable(SqliteWords.NoDataSourceRegistered(key), TimeProvider.GetUtcNow());
         }
 
         lock (builds.GetOrAdd(key, static _ => new Lock()))
@@ -413,7 +414,7 @@ internal sealed class SqliteSourceRegistry
 
                 root.GetService<ILoggerFactory>()?
                     .CreateLogger<SqliteSourceRegistry>()
-                    .SourceDidNotBuild(level, key, serviceType.FullName ?? serviceType.Name, exception.Message);
+                    .StoreUnavailable(level, key, serviceType.FullName ?? serviceType.Name, exception.Message);
 
                 return unavailable;
             }
@@ -495,7 +496,7 @@ internal sealed class SqliteSourceRegistry
 
             root.GetService<ILoggerFactory>()?
                 .CreateLogger<SqliteSourceRegistry>()
-                .SourceDidNotBuild(level, SqliteSourceNames.Default, typeof(DbDataSource).FullName ?? nameof(DbDataSource), exception.Message);
+                .StoreUnavailable(level, SqliteSourceNames.Default, typeof(DbDataSource).FullName ?? nameof(DbDataSource), exception.Message);
 
             return false;
         }
@@ -511,7 +512,7 @@ internal sealed class SqliteSourceRegistry
     private static DbDataSource RequireSqlite(DbDataSource dataSource) =>
         IsSqlite(dataSource)
             ? dataSource
-            : throw new InvalidOperationException("The data source does not create SQLite connections.");
+            : throw new InvalidOperationException(SqliteWords.NotASqliteDataSource);
 
     /// <summary>What the scan found: whether the container's last unkeyed data source is a singleton.</summary>
     private sealed record DefaultScan(bool HasDefault);
@@ -544,7 +545,7 @@ internal sealed class SqliteSourceRegistry
             Require(serviceType, keyed: true, serviceKey);
             return root is IKeyedServiceProvider keyed
                 ? keyed.GetKeyedService(serviceType, serviceKey)
-                : throw new InvalidOperationException("The application's service provider does not support keyed services.");
+                : throw new InvalidOperationException(SqliteWords.NoKeyedServices);
         }
 
         public object GetRequiredKeyedService(Type serviceType, object? serviceKey)
@@ -581,10 +582,7 @@ internal sealed class SqliteSourceRegistry
             if (Last(services, type, keyed, key) is { Lifetime: not ServiceLifetime.Singleton } descriptor)
             {
                 string registration = keyed ? " under the key '" + key + "'" : string.Empty;
-                throw new InvalidOperationException(
-                    type.Name + registration + " is registered as " + descriptor.Lifetime + ", and Data Studio keeps what a "
-                    + "source's factory answers for the life of the process: register it as a singleton, or the studio would hold "
-                    + "one scope's instance for every visitor.");
+                throw new InvalidOperationException(SqliteWords.SingletonRequired(type.Name, registration, descriptor.Lifetime.ToString()));
             }
         }
     }

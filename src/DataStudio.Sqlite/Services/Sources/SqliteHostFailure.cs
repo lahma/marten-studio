@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 
 using DataStudio.Database.Services;
+using DataStudio.Sqlite.Services.Sqlite;
 
 namespace DataStudio.Sqlite.Services.Sources;
 
@@ -18,8 +19,7 @@ internal static class SqliteHostFailure
 
         return exception switch
         {
-            SqliteException sqlite => "SQLite refused a read (" + sqlite.SqliteErrorCode.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + "); its own words are withheld: the paths and names they may carry could not be checked for you",
+            SqliteException sqlite => SqliteText.Instance.HostRefusedReadCode(sqlite.SqliteErrorCode.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             StudioSourceTimeoutException timeout => timeout.Message,
             _ => StudioLogValue.CapText(exception.Message) ?? string.Empty,
         };

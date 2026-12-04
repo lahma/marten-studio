@@ -1,0 +1,222 @@
+@using System.Globalization
+@implements IAsyncDisposable
+@inject ISqliteOverviewReader Reader
+@inject StudioState State
+
+@*
+    The SQLite module's overview: the body of the SQLite module's home page (the database kit's StudioHome, once the kit's pages are served at this module's segment),
+    so it has no @page of its own.
+
+    Behind the scope policy alone, like the other database modules' server line: it reads no row of the host's own tables, so no capability is asked and nothing is audited. The file's
+    size and its write-ahead log's come from the file system, which says them without a byte being read; everything else the database says of itself through the
+    module's guarded connection.
+
+    Nothing is read during the static prerender: the page reads once it is interactive, so a prerender never opens a connection.
+*@
+
+<PageTitle>Overview</PageTitle>
+
+<div class="ms-page ms-overview ms-sqlite-overview">
+    <div class="ms-page-header">
+        <h1 class="ms-page-title">Overview</h1>
+        <button type="button" class="ms-button ms-overview-refresh" @onclick="RefreshAsync">Refresh</button>
+    </div>
+
+    @if (State.ActiveScope is not null)
+    {
+        <section class="ms-section ms-overview-region ms-sqlite-overview-database">
+            <h2 class="ms-section-title">Database</h2>
+
+            @if (error is { Length: > 0 } problem)
+            {
+                <ErrorAlert Message="@problem" OnRetry="RefreshAsync" />
+            }
+            else if (read is null)
+            {
+                <p class="ms-muted">@(started ? "Reading..." : "Read once the page is interactive.")</p>
+            }
+            else
+            {
+                <dl class="ms-kv ms-sqlite-overview-facts">
+                    <div class="ms-kv-row">
+                        <dt class="ms-kv-key">Name</dt>
+                        <dd class="ms-kv-value ms-mono">@State.ActiveScope.DatabaseId</dd>
+                    </div>
+                    <div class="ms-kv-row">
+                        <dt class="ms-kv-key">File</dt>
+                        <dd class="ms-kv-value ms-mono">@FileLine</dd>
+                    </div>
+                    @if (read.FileBytes is { } fileBytes)
+                    {
+                        <div class="ms-kv-row">
+                            <dt class="ms-kv-key">File size</dt>
+                            <dd class="ms-kv-value">@SqlCellFormat.Bytes(fileBytes)</dd>
+                        </div>
+                    }
+                    @if (read.WalBytes is { } walBytes)
+                    {
+                        <div class="ms-kv-row">
+                            <dt class="ms-kv-key">Write-ahead log size</dt>
+                            <dd class="ms-kv-value">@SqlCellFormat.Bytes(walBytes)</dd>
+                        </div>
+                    }
+                </dl>
+
+                @if (read.Failure is { Length: > 0 } failure)
+                {
+                    <p class="ms-muted">@failure</p>
+                }
+                else if (read.Facts is { } facts)
+                {
+                    <dl class="ms-kv ms-sqlite-overview-facts">
+                        <div class="ms-kv-row">
+                            <dt class="ms-kv-key">SQLite</dt>
+                            <dd class="ms-kv-value">@facts.SqliteVersion</dd>
+                        </div>
+                        <div class="ms-kv-row">
+                            <dt class="ms-kv-key">Page size</dt>
+                            <dd class="ms-kv-value">@Number(facts.PageSize) bytes</dd>
+                        </div>
+                        <div class="ms-kv-row">
+                            <dt class="ms-kv-key">Pages</dt>
+                            <dd class="ms-kv-value">@Number(facts.PageCount)</dd>
+                        </div>
+                        <div class="ms-kv-row">
+                            <dt class="ms-kv-key">Free pages</dt>
+                            <dd class="ms-kv-value">@Number(facts.FreelistCount)</dd>
+                        </div>
+                        <div class="ms-kv-row">
+                            <dt class="ms-kv-key">Journal mode</dt>
+                            <dd class="ms-kv-value ms-mono">@facts.JournalMode</dd>
+                        </div>
+                        <div class="ms-kv-row">
+                            <dt class="ms-kv-key">Auto-vacuum</dt>
+                            <dd class="ms-kv-value">@facts.AutoVacuum</dd>
+                        </div>
+                        <div class="ms-kv-row">
+                            <dt class="ms-kv-key">User version</dt>
+                            <dd class="ms-kv-value">@facts.UserVersion.ToString(CultureInfo.InvariantCulture)</dd>
+                        </div>
+                    </dl>
+                }
+            }
+        </section>
+
+        @if (read?.Facts is { } objects)
+        {
+            <div class="ms-stat-grid ms-overview-tiles">
+                <StatCard Title="Tables" Value="@Number(objects.Tables)" Color="info" />
+                <StatCard Title="Views" Value="@Number(objects.Views)" Color="info" />
+                <StatCard Title="Indexes" Value="@Number(objects.Indexes)" Color="info" />
+                <StatCard Title="Triggers" Value="@Number(objects.Triggers)" Color="info" />
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private readonly CancellationTokenSource pageCancellation = new();
+
+    private bool started;
+    private bool disposed;
+    private SqliteOverviewRead? read;
+    private string? error;
+
+    /// <summary>The file as the host named it, or a word for a database that has none.</summary>
+    private string FileLine => read switch
+    {
+        null => string.Empty,
+        { InMemory: true } => "an in-memory database",
+        { DataSource.Length: 0 } => "not named",
+        _ => read.DataSource,
+    };
+
+    protected override void OnInitialized() => State.ScopeChanged += OnScopeChangedAsync;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || started || disposed)
+        {
+            return;
+        }
+
+        started = true;
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (!started)
+        {
+            return;
+        }
+
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnScopeChangedAsync()
+    {
+        read = null;
+        error = null;
+
+        if (started)
+        {
+            await LoadAsync();
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>One read, for the scope the selector is on: its failure is a value on the page, and an answer for a scope the selector has since left is dropped.</summary>
+    private async Task LoadAsync()
+    {
+        StudioScope? scope = State.ActiveScope;
+        if (scope is null || disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            SqliteOverviewRead answer = await Reader.ReadAsync(scope, pageCancellation.Token);
+
+            if (State.ActiveScope == scope)
+            {
+                read = answer;
+                error = null;
+            }
+        }
+        catch (OperationCanceledException) when (pageCancellation.IsCancellationRequested)
+        {
+            // The page went away while it was reading.
+        }
+        catch (Exception exception)
+        {
+            // On the page rather than in the log only: a failure the visitor cannot see is a page that silently shows nothing.
+            if (State.ActiveScope == scope)
+            {
+                error = exception.Message;
+            }
+        }
+    }
+
+    private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    public ValueTask DisposeAsync()
+    {
+        if (disposed)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        disposed = true;
+        State.ScopeChanged -= OnScopeChangedAsync;
+
+        // The token source is cancelled and then left to the collector: a read still in flight observes the cancellation, and disposing under it would make its token throw.
+        pageCancellation.Cancel();
+
+        return ValueTask.CompletedTask;
+    }
+}

@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Options;
 
+using DataStudio.Database.Services.Settings;
+
 namespace DataStudio.Postgres.Services.Settings;
 
 /// <summary>
@@ -30,7 +32,11 @@ internal sealed record StudioOptionsShape(
     bool HasCapabilities,
     IEnumerable<string> BrowsableSchemas,
     int MaxStudioConnections = Internal.Sql.StudioConnectionPools.DefaultMax,
-    string? StudioApplicationName = null);
+    string? StudioApplicationName = null)
+{
+    /// <summary>The bounds every database module shares, as the kit's validation reads them.</summary>
+    public DatabaseOptionsShape Database => new(DefaultPageSize, MaxPageSize, QueryTimeout, MaxInlineBytes, MaxSqlConsoleRows, ExactCountThreshold, HasCapabilities);
+}
 
 /// <summary>
 /// One validation chain for the options both database modules have - the same bounds, and sentences that differ only in the type
@@ -58,28 +64,13 @@ internal static class StudioOptionsValidation
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(shape);
 
+        // The kit's bounds (page sizes, timeout, inline cap, console rows), this module's console role, the kit's count threshold, then this module's own.
         return builder
-            .Validate(
-                options => shape(options) is { } x && x.DefaultPageSize >= 1 && x.DefaultPageSize <= x.MaxPageSize,
-                optionsType + ".DefaultPageSize must be between 1 and MaxPageSize")
-            .Validate(
-                options => shape(options).MaxPageSize is >= 1 and <= 5000,
-                optionsType + ".MaxPageSize must be between 1 and 5000: a larger page is a sequential scan rendered into a browser")
-            .Validate(
-                options => DiagnosticsOptionsValidation.IsQueryTimeout(shape(options).QueryTimeout),
-                DiagnosticsOptionsValidation.QueryTimeoutMessage(optionsType))
-            .Validate(
-                options => shape(options).MaxInlineBytes is > 0 and <= 64 * 1024 * 1024,
-                optionsType + "." + inlineMember + " must be between 1 and 64 MiB")
-            .Validate(
-                options => shape(options).MaxSqlConsoleRows is >= 1 and <= 10_000,
-                optionsType + ".MaxSqlConsoleRows must be between 1 and 10000")
+            .ValidateBounds(optionsType, inlineMember, options => shape(options).Database)
             .Validate(
                 options => DiagnosticsOptionsValidation.IsSqlConsoleRole(shape(options).SqlConsoleRole),
                 DiagnosticsOptionsValidation.SqlConsoleRoleMessage(optionsType))
-            .Validate(
-                options => shape(options).ExactCountThreshold >= 0,
-                optionsType + ".ExactCountThreshold cannot be negative")
+            .ValidateExactCountThreshold(optionsType, options => shape(options).Database)
             .Validate(
                 options => DiagnosticsOptionsValidation.IsHealthInterval(shape(options).HealthInterval),
                 DiagnosticsOptionsValidation.HealthIntervalMessage(optionsType))
@@ -106,9 +97,7 @@ internal static class StudioOptionsValidation
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(shape);
 
-        return builder.Validate(
-            options => shape(options).HasCapabilities,
-            optionsType + ".Capabilities cannot be null: use new " + capabilitiesType + "() for none, or " + capabilitiesType + ".All()");
+        return builder.ValidateCapabilities(optionsType, capabilitiesType, options => shape(options).Database);
     }
 
     /// <summary>The browsable schemas: each <c>"*"</c> or a name the studio could quote.</summary>

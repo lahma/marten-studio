@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
+using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Internal;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
@@ -79,7 +80,7 @@ public static class PostgresDiagnosticsServiceCollectionExtensions
 
         OptionsBuilder<PostgresDiagnosticsOptions> optionsBuilder = services
             .AddOptions<PostgresDiagnosticsOptions>()
-            .Validate(static options => DiagnosticsOptionsValidation.IsQueryTimeout(options.QueryTimeout), DiagnosticsOptionsValidation.QueryTimeoutMessage(optionsType))
+            .Validate(static options => DatabaseOptionsBounds.IsQueryTimeout(options.QueryTimeout), DatabaseOptionsBounds.QueryTimeoutMessage(optionsType))
             .Validate(static options => DiagnosticsOptionsValidation.IsSqlConsoleRole(options.SqlConsoleRole), DiagnosticsOptionsValidation.SqlConsoleRoleMessage(optionsType))
             .Validate(static options => DiagnosticsOptionsValidation.IsHealthInterval(options.HealthInterval), DiagnosticsOptionsValidation.HealthIntervalMessage(optionsType))
             .Validate(static options => DiagnosticsOptionsValidation.IsMaxStudioConnections(options.MaxStudioConnections), DiagnosticsOptionsValidation.MaxStudioConnectionsMessage(optionsType))

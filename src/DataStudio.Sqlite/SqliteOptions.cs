@@ -5,11 +5,12 @@ using DataStudio.Sqlite.Services.Sources;
 namespace DataStudio.Sqlite;
 
 /// <summary>
-/// The SQLite module's options: which of the application's SQLite databases the studio lists, and how long it lets any one read run.
+/// The SQLite module's options: which of the application's SQLite databases the studio lists, who may reach them, what the studio may read beyond their structure and
+/// storage, and how long it lets any one read run.
 /// </summary>
 /// <remarks>
 /// There is no connection string anywhere here, but in the database source a host supplies: the studio reads through its own read-only connection
-/// to the databases the application already names. The module's other options (policies, <c>ReadOnly</c>, capabilities, page sizes) arrive with its registration.
+/// to the databases the application already names. Every capability is off by default (D4).
 /// </remarks>
 public sealed class SqliteOptions
 {
@@ -23,8 +24,41 @@ public sealed class SqliteOptions
     /// </summary>
     public bool IncludeDefaultDataSource { get; set; } = true;
 
-    /// <summary>The longest any one read may run before the studio interrupts it.</summary>
+    /// <summary>The longest any one read may run before the studio interrupts it: between one second and ten minutes.</summary>
     public TimeSpan QueryTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// The authorization policy asked, with a <see cref="SqliteResource" /> naming the source and database as the resource, before anything of a source or database is listed or
+    /// read. <see langword="null" /> asks none, and the shell's own policy still decides who reaches the studio at all.
+    /// </summary>
+    public string? SourceAuthorizationPolicy { get; set; }
+
+    /// <summary>
+    /// The authorization policy asked, with the capability named on the <see cref="SqliteResource" />, for every read authorized like a write. <see langword="null" /> falls back to
+    /// <see cref="SourceAuthorizationPolicy" />.
+    /// </summary>
+    public string? WriteAuthorizationPolicy { get; set; }
+
+    /// <summary>Turns every capability of this module off, whatever <see cref="Capabilities" /> says; the shell's own <c>ReadOnly</c> turns off every module's.</summary>
+    public bool ReadOnly { get; set; }
+
+    /// <summary>What the studio may read beyond the structure and storage of the databases: every capability off by default.</summary>
+    public SqliteCapabilities Capabilities { get; set; } = new();
+
+    /// <summary>The page size a grid opens with: between 1 and <see cref="MaxPageSize" />.</summary>
+    public int DefaultPageSize { get; set; } = 50;
+
+    /// <summary>The largest page size a visitor may ask for: between 1 and 5000.</summary>
+    public int MaxPageSize { get; set; } = 500;
+
+    /// <summary>The largest value, in bytes, rendered inline before it is offered on demand: between 1 and 64 MiB.</summary>
+    public int MaxInlineValueBytes { get; set; } = 512 * 1024;
+
+    /// <summary>The most rows the SQL console returns: between 1 and 10000.</summary>
+    public int MaxSqlConsoleRows { get; set; } = 500;
+
+    /// <summary>Above this many rows (SQLite keeps no estimate, so a count is exact) a count is offered on demand rather than run: never negative.</summary>
+    public long ExactCountThreshold { get; set; } = 100_000;
 
     /// <summary>
     /// Lists one more of the application's own SQLite databases under <paramref name="name" />. Listed after <c>default</c>, in the order added.

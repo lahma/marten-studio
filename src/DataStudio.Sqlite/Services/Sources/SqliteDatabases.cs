@@ -2,6 +2,7 @@ using System.Data.Common;
 
 using DataStudio.Database.Services.Sources;
 using DataStudio.Sqlite.Internal.Sql;
+using DataStudio.Sqlite.Services.Sqlite;
 
 namespace DataStudio.Sqlite.Services.Sources;
 
@@ -22,6 +23,8 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
 {
     private readonly string connectionString;
     private readonly string directory;
+    private readonly string file;
+    private readonly bool inMemory;
 
     /// <param name="identity">The source-defined identity.</param>
     /// <param name="connectionString">The host's connection string.</param>
@@ -34,8 +37,18 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
         Identity = identity;
         DataSource = dataSource;
         this.connectionString = connectionString;
-        directory = DirectoryOf(connectionString);
+        (file, inMemory) = FileOf(connectionString);
+        directory = file.Length == 0 ? string.Empty : Path.GetDirectoryName(file) ?? string.Empty;
     }
+
+    /// <summary>
+    /// The database's file as the host named it (<c>Data Source</c>, without a <c>file:</c> URI's scheme and query), or empty. Shown, never read: the overview
+    /// asks the file system for its size and nothing else (D33's rule for a path).
+    /// </summary>
+    public string FilePath => file;
+
+    /// <summary>Whether the host named a memory database, which has no file.</summary>
+    public bool IsInMemory => inMemory;
 
     /// <inheritdoc />
     public string Identity { get; }
@@ -54,7 +67,7 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
     public SqliteReadConnection CreateConnection(StudioConnectionUsage usage) =>
         usage == StudioConnectionUsage.Read
             ? SqliteReadConnection.Create(connectionString)
-            : throw new InvalidOperationException("The SQLite module never writes.");
+            : throw new InvalidOperationException(SqliteWords.NeverWrites);
 
     /// <inheritdoc />
     DbConnection IStudioDatabase.CreateConnection(StudioConnectionUsage usage) => CreateConnection(usage);
@@ -75,24 +88,29 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
     /// <summary>Never the connection string.</summary>
     public override string ToString() => "SqliteDatabase " + Identity;
 
-    private static string DirectoryOf(string connectionString)
+    private static (string File, bool InMemory) FileOf(string connectionString)
     {
         try
         {
-            string source = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(connectionString).DataSource ?? string.Empty;
+            Microsoft.Data.Sqlite.SqliteConnectionStringBuilder builder = new(connectionString);
+            string source = builder.DataSource ?? string.Empty;
+            bool uri = source.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
+            bool memory = builder.Mode == Microsoft.Data.Sqlite.SqliteOpenMode.Memory
+                || string.Equals(source, ":memory:", StringComparison.OrdinalIgnoreCase)
+                || (uri && (source.Contains("mode=memory", StringComparison.OrdinalIgnoreCase) || source.StartsWith("file::memory:", StringComparison.OrdinalIgnoreCase)));
 
-            if (source.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+            if (uri)
             {
                 source = source["file:".Length..];
                 int query = source.IndexOf('?', StringComparison.Ordinal);
                 source = query >= 0 ? source[..query] : source;
             }
 
-            return Path.GetDirectoryName(source) ?? string.Empty;
+            return (source, memory);
         }
         catch (ArgumentException)
         {
-            return string.Empty;
+            return (string.Empty, false);
         }
     }
 }
@@ -117,6 +135,5 @@ internal sealed record HostListedDatabase(string SourceKey, string Identity) : I
     /// <inheritdoc />
     /// <exception cref="InvalidOperationException">Always: a listed database is opened through the source, never here.</exception>
     public DbConnection CreateConnection(StudioConnectionUsage usage) =>
-        throw new InvalidOperationException(
-            "The database '" + Identity + "' of source '" + SourceKey + "' has been listed, not opened: resolve the scope first.");
+        throw new InvalidOperationException(SqliteWords.ListedNotOpened(Identity, SourceKey));
 }

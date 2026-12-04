@@ -1,0 +1,85 @@
+using Microsoft.Extensions.DependencyInjection;
+
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
+using DataStudio.Services.Settings;
+using DataStudio.Sqlite.Components.Pages;
+using DataStudio.Sqlite.Internal.Sql;
+using DataStudio.Sqlite.Services.Sqlite;
+
+namespace DataStudio.Sqlite.Tests.Modules;
+
+/// <summary>The SQLite module's <c>StudioDescriptor</c>: what makes it this module - its key and pages, its sidebar, its nouns and the resource an authorization handler is shown.</summary>
+public class SqliteDescriptorTests
+{
+    private static readonly StudioDescriptor Descriptor = SqliteDescriptor.Instance;
+
+    [Fact]
+    public void It_is_the_sqlite_module_at_its_own_segment()
+    {
+        Descriptor.Key.Should().Be("sqlite");
+        Descriptor.ProductName.Should().Be("SQLite");
+        Descriptor.PagesSegment.Should().Be("sqlite");
+        Descriptor.PageAssemblies.Should().ContainSingle().Which.Should().Be(new StudioPageAssembly(typeof(SqliteOverview).Assembly, "/sqlite"));
+        Descriptor.PageAssemblies[0].Segment.Should().Be("sqlite");
+        Descriptor.HomeComponent.Should().Be<SqliteOverview>();
+        Descriptor.QueryComponent.Should().Be<SqliteQueryUnavailable>();
+    }
+
+    [Fact]
+    public void It_names_its_sources_as_the_other_database_modules_do()
+    {
+        Descriptor.SourceQueryParameter.Should().Be("store");
+        Descriptor.SourceNoun.Should().Be("data source");
+        Descriptor.SourceLabel.Should().Be("Database");
+        Descriptor.Summary.Should().Be("The structure and storage of the application's SQLite databases.");
+        Descriptor.ExposedContent.Should().Be("the structure and storage of every SQLite database this application registered, and whatever its capabilities read,");
+    }
+
+    [Fact]
+    public void It_has_no_sessions_page_no_health_checks_and_no_shortcut_of_its_own_yet()
+    {
+        Descriptor.SessionsLink.Should().BeNull();
+        Descriptor.HealthCheckAssemblies.Should().BeEmpty();
+        Descriptor.Shortcuts.Should().BeEmpty("a shortcut is listed in the change that adds its handler");
+        Descriptor.ExtraShortcuts.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Its_dialect_is_sqlites_and_only_temp_is_a_system_schema()
+    {
+        Descriptor.SqlText.Should().BeSameAs(SqliteSqlText.Instance);
+        Descriptor.IsSystemSchema("temp").Should().BeTrue();
+        Descriptor.IsSystemSchema("TEMP").Should().BeTrue();
+        Descriptor.IsSystemSchema("main").Should().BeFalse();
+        Descriptor.IsSystemSchema("sqlite_schema").Should().BeFalse("it is a table of main, not a schema");
+    }
+
+    [Fact]
+    public void The_resource_names_the_source_the_database_and_the_capability_and_no_tenant()
+    {
+        object resource = Descriptor.CreateResource(new StudioScope("default", "host", null), "RunSql");
+
+        resource.Should().Be(new SqliteResource("default", "host", "RunSql"));
+        Descriptor.CreateResource(new StudioScope("default", "host", null), null).Should().Be(new SqliteResource("default", "host", null));
+    }
+
+    [Fact]
+    public void The_sidebar_has_the_overview_and_the_two_database_pages_below_the_module_segment()
+    {
+        using ServiceProvider host = Support.SqliteHost.Build();
+        IReadOnlyList<StudioNavSection> navigation = Descriptor.Navigation(host.GetRequiredService<IDatabaseSettings>());
+
+        navigation.Select(static x => x.Title).Should().Equal("Data", "Database");
+        navigation[0].Items.Select(static x => (x.Label, x.Route)).Should().Equal(("Overview", "sqlite"));
+        navigation[0].Items[0].Exact.Should().BeTrue("the overview sits at the module's home, a prefix of every other page");
+        navigation[1].Items.Select(static x => (x.Label, x.Route)).Should().Equal(("Connection", "sqlite/database/connection"), ("Storage", "sqlite/database/storage"));
+        navigation.SelectMany(static x => x.Items).Should().OnlyContain(static x => x.Route!.StartsWith("sqlite", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_marker_is_the_one_the_registration_claims()
+    {
+        SqliteDescriptor.Marker.Should().Be(new StudioRegistrationMarker("sqlite", "the SQLite module", "AddSqlite()"));
+    }
+}

@@ -5,6 +5,8 @@ using Microsoft.Data.Sqlite;
 
 using SQLitePCL;
 
+using DataStudio.Sqlite.Services.Sqlite;
+
 namespace DataStudio.Sqlite.Internal.Sql;
 
 /// <summary>
@@ -81,9 +83,7 @@ internal sealed partial class SqliteReadConnection : SqliteConnection
             || string.Equals(source, ":memory:", StringComparison.OrdinalIgnoreCase)
             || (memory && !shared))
         {
-            throw new InvalidOperationException(
-                "This SQLite database is a private in-memory database. It belongs to the connection that made it and no other connection can reach it, so the studio "
-                + "cannot read it. Use a file, or a named shared-cache memory database (Mode=Memory;Cache=Shared).");
+            throw new InvalidOperationException(SqliteWords.PrivateMemoryRefusal);
         }
 
         // A named shared-cache memory database cannot be opened read-only (SPIKE-P0, B6): it stays Mode=Memory and Cache=Shared (it is only reachable through the shared

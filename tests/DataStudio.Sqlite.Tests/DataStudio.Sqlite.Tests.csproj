@@ -11,9 +11,9 @@
     <DataStudioSqliteTestBundle>true</DataStudioSqliteTestBundle>
   </PropertyGroup>
 
+  <!-- Global usings, as in DataStudio.Postgres.Tests: `Xunit` comes from Verify.XunitV3's build props. -->
   <ItemGroup>
     <Using Include="AwesomeAssertions" />
-    <Using Include="Xunit" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +23,8 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="GitHubActionsTestLogger" />
     <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Verify.XunitV3" />
+    <PackageReference Include="PublicApiGenerator" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
   </ItemGroup>
 
@@ -32,6 +34,8 @@
 
   <ItemGroup>
     <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
     <!-- The fast suites run in fi-FI (testing.md): its module initializer makes that culture the process's default. -->
     <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
   </ItemGroup>

@@ -1,0 +1,157 @@
+[AggregateHasNoBody]
+SQLite keeps no body for an aggregate or any other function: a function is code in the application.
+
+[BrowseEmptyListDenial]
+No schema is browsable here: a SQLite database has one, main, and it is not listed.
+
+[ConfigurationDeclaresTables]
+false
+
+[EngineName]
+SQLite
+
+[ExamplesEmpty]
+There is no example to offer.
+
+[ExamplesIntro]
+Catalog reads that run against any SQLite database. Click one to load it.
+
+[FindHint]
+An exact table or view name
+
+[FindNamesScopeLikeThePickers]
+true
+
+[HostRefusedReadLead]
+SQLite refused a read
+
+[ModulePages]
+the SQLite pages
+
+[NamedSchemasAreOwn]
+true
+
+[OptionsTypeName]
+SqliteOptions
+
+[OwnSchemaFlag]
+(null)
+
+[OwnSchemaFlagTitle]
+(null)
+
+[OwnerFilterOtherTitle]
+Everything else: this application's objects
+
+[OwnerFilterStoreTitle]
+Only the objects a store library keeps in this database, whose rows are never read here
+
+[RelationshipIsolatedLabel]
+Tables with no foreign key
+
+[RelationshipNeighbourhoodUnmatched]
+an end in a table this studio does not draw, so there is nothing to draw them between.
+
+[RelationshipTableCaption]
+Every foreign key between the tables on the diagram, with the end that points, the end pointed at, the columns, and what a delete does.
+
+[RelationshipTableKey]
+A foreign key - declared in the table's definition.
+
+[RelationshipTablesUnavailable]
+No table is drawn:
+
+[RelationshipUnmatchedNote]
+These foreign keys have an end in a table this studio does not draw, so there is nothing to draw them between.
+
+[ScopeDeniedEntry]
+Not authorized for this data source or database.
+
+[StoreDefinitionDenial]
+The definitions of a store library's own objects here need SqliteOptions.Capabilities.BrowseDatabase: SqliteOptions.Capabilities.ViewDefinitions covers the host's own objects only.
+
+[StoreDependencyDenial]
+This view reads a table a store library keeps for itself, whose rows are never read here.
+
+[StoreInternalTitle]
+A store library's own object. Its rows are never read here.
+
+[StoreName]
+the store library
+
+[StoreNotice]
+(null)
+
+[StoreOwnObjects]
+a store library's own objects
+
+[EveryCapabilityOff("SqliteOptions.ReadOnly")]
+every capability of the SQLite pages
+
+[EveryCapabilityOff("DataStudioOptions.ReadOnly")]
+every capability
+
+[HostRefusedRead("14")]
+SQLite refused a read (14); its own words are withheld: the schemas they may name could not be checked for you
+
+[HostRefusedReadCode("14")]
+SQLite refused a read (14); its own words are withheld: the paths and names they may carry could not be checked for you
+
+[OptionName("Example")]
+SqliteOptions.Example
+
+# SqliteWords (what the module says itself)
+
+[FactoryReturnedNoDataSource]
+The factory returned no data source.
+
+[FactoryReturnedNoDatabaseSource]
+The factory returned no database source.
+
+[NeverWrites]
+The SQLite module never writes.
+
+[NoKeyedServices]
+The application's service provider does not support keyed services.
+
+[NotASqliteDataSource]
+The data source does not create SQLite connections.
+
+[PrivateMemoryRefusal]
+This SQLite database is a private in-memory database. It belongs to the connection that made it and no other connection can reach it, so the studio cannot read it. Use a file, or a named shared-cache memory database (Mode=Memory;Cache=Shared).
+
+[QueryUnavailable]
+Running SQL is not available here yet.
+
+[ReadsOnlyItsOwnDatabases]
+The SQLite module reads only the SQLite databases of its own sources.
+
+[SourceNameNotAKey]
+SqliteOptions.AddDataSource and AddDatabaseSource names must each be a letter or digit followed by at most 63 letters, digits, '.', '_' or '-': the name travels in the URL and keys every cache
+
+[SourceNamedDefault]
+SqliteOptions.AddDataSource and AddDatabaseSource cannot name a source 'default': it is the application's unkeyed DbDataSource's, listed unless IncludeDefaultDataSource is false
+
+[SourceNamesNotUnique]
+SqliteOptions.AddDataSource and AddDatabaseSource names must be unique, ignoring case, across both
+
+[DatabaseCouldNotBeOpened("<identity>", "<reason>")]
+its database '<identity>' could not be opened: <reason>
+
+[ListedNotOpened("<identity>", "<sourceKey>")]
+The database '<identity>' of source '<sourceKey>' has been listed, not opened: resolve the scope first.
+
+[NoDataSourceRegistered("<key>")]
+No data source is registered under '<key>'.
+
+[NoTenants("<tenant>", "<sourceKey>")]
+'<tenant>' is not a tenant of data source '<sourceKey>': the SQLite module's sources have no tenants.
+
+[OverviewUnreadable("<reason>")]
+The database could not be read: <reason>
+
+[ScopeNamesNoDatabase("<sourceKey>")]
+The scope names no database of data source '<sourceKey>': the SQLite module resolves a database only by its name.
+
+[SingletonRequired("<typeName>", "<registration>", "<lifetime>")]
+<typeName><registration> is registered as <lifetime>, and Data Studio keeps what a source's factory answers for the life of the process: register it as a singleton, or the studio would hold one scope's instance for every visitor.

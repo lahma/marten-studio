@@ -1,0 +1,47 @@
+namespace DataStudio.Sqlite
+{
+    public interface ISqliteDatabaseSource
+    {
+        System.Threading.Tasks.ValueTask<string?> GetConnectionStringAsync(string name, System.Threading.CancellationToken cancellationToken);
+        System.Collections.Generic.IAsyncEnumerable<string> ListAsync(System.Threading.CancellationToken cancellationToken);
+    }
+    public sealed class SqliteCapabilities
+    {
+        public SqliteCapabilities() { }
+        public bool BrowseDatabase { get; set; }
+        public bool RunSql { get; set; }
+        public bool ViewDefinitions { get; set; }
+        public static DataStudio.Sqlite.SqliteCapabilities All() { }
+    }
+    public sealed class SqliteOptions
+    {
+        public SqliteOptions() { }
+        public DataStudio.Sqlite.SqliteCapabilities Capabilities { get; set; }
+        public int DefaultPageSize { get; set; }
+        public long ExactCountThreshold { get; set; }
+        public bool IncludeDefaultDataSource { get; set; }
+        public int MaxInlineValueBytes { get; set; }
+        public int MaxPageSize { get; set; }
+        public int MaxSqlConsoleRows { get; set; }
+        public System.TimeSpan QueryTimeout { get; set; }
+        public bool ReadOnly { get; set; }
+        public string? SourceAuthorizationPolicy { get; set; }
+        public string? WriteAuthorizationPolicy { get; set; }
+        public DataStudio.Sqlite.SqliteOptions AddDataSource(string name, System.Func<System.IServiceProvider, System.Data.Common.DbDataSource> resolve) { }
+        public DataStudio.Sqlite.SqliteOptions AddDatabaseSource(string name, System.Func<System.IServiceProvider, DataStudio.Sqlite.ISqliteDatabaseSource> resolve) { }
+    }
+    public sealed record SqliteResource : System.IEquatable<DataStudio.Sqlite.SqliteResource>
+    {
+        public SqliteResource(string Source, string Database, string? Capability) { }
+        public string? Capability { get; init; }
+        public string Database { get; init; }
+        public string Source { get; init; }
+    }
+}
+namespace DataStudio
+{
+    public static class SqliteDataStudioBuilderExtensions
+    {
+        public static DataStudio.DataStudioBuilder AddSqlite(this DataStudio.DataStudioBuilder builder, System.Action<DataStudio.Sqlite.SqliteOptions>? configure = null) { }
+    }
+}

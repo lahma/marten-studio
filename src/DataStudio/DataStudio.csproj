@@ -44,12 +44,14 @@
     <InternalsVisibleTo Include="DataStudio.Database" />
     <InternalsVisibleTo Include="DataStudio.Postgres" />
     <InternalsVisibleTo Include="DataStudio.Marten" />
+    <InternalsVisibleTo Include="DataStudio.Sqlite" />
     <InternalsVisibleTo Include="DataStudio.Kafka" />
     <InternalsVisibleTo Include="DataStudio.Tests" />
     <InternalsVisibleTo Include="DataStudio.Postgres.Tests" />
     <InternalsVisibleTo Include="DataStudio.Postgres.Integration.Tests" />
     <InternalsVisibleTo Include="DataStudio.Marten.Tests" />
     <InternalsVisibleTo Include="DataStudio.Marten.Integration.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Sqlite.Tests" />
     <InternalsVisibleTo Include="DataStudio.Kafka.Tests" />
     <InternalsVisibleTo Include="DataStudio.Kafka.Integration.Tests" />
   </ItemGroup>

@@ -10,7 +10,7 @@ using DataStudio.Sqlite.Tests.Support;
 namespace DataStudio.Sqlite.Tests.Sources;
 
 /// <summary>
-/// What the SQLite module's sources log (REVIEW-1B, finding 5): each event has its id (9213, shared, or 9750-9752, the module's own) and the level the throttle chose - Warning the first
+/// What the SQLite module's sources log (REVIEW-1B, finding 5): each event has its id (9213, shared, or 9751-9752, the module's own; a source that will not build is 9210) and the level the throttle chose - Warning the first
 /// time a source and a kind of failure are seen, Debug after that - exactly as the Postgres module's source registry does it.
 /// </summary>
 public class SqliteSourceLogTests
@@ -45,14 +45,14 @@ public class SqliteSourceLogTests
     }
 
     [Fact]
-    public void A_source_that_will_not_build_is_9750_at_warning()
+    public void A_source_that_will_not_build_is_9210_at_warning()
     {
         using Harness harness = Build(null, o => o.AddDataSource("broken", _ => throw new InvalidOperationException("no such thing")));
 
         StudioSourceRegistration registration = harness.Provider.Registrations()[0];
         harness.Provider.TryResolve(registration, out _).IsAvailable.Should().BeFalse();
 
-        CapturedLine first = harness.Logs.Lines.Should().ContainSingle(static x => x.EventId == 9750).Subject;
+        CapturedLine first = harness.Logs.Lines.Should().ContainSingle(static x => x.EventId == 9210).Subject;
         first.Level.Should().Be(LogLevel.Warning);
         first.Message.Should().StartWith("Data Studio could not resolve source broken (").And.EndWith("): no such thing");
     }
@@ -80,7 +80,7 @@ public class SqliteSourceLogTests
             provider.TryResolve(provider.Registrations()[0], out _).IsAvailable.Should().BeFalse("round " + round);
         }
 
-        logs.Lines.Where(static x => x.EventId == 9750).Select(static x => x.Level).Should().Equal(LogLevel.Warning, LogLevel.Debug);
+        logs.Lines.Where(static x => x.EventId == 9210).Select(static x => x.Level).Should().Equal(LogLevel.Warning, LogLevel.Debug);
     }
 
     [Fact]
