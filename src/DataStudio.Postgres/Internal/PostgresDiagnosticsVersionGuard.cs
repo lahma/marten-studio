@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 namespace DataStudio.Postgres.Internal;
 
 /// <summary>
-/// Refuses to start the Postgres module beside any DataStudio.Postgres.Diagnostics, DataStudio (the shell) or DataStudio.Database.Core but its own build - including none at all.
+/// Refuses to start the Postgres module beside any DataStudio.Postgres.Diagnostics, DataStudio (the shell), DataStudio.Database.Core or DataStudio.Database (the kit) but its own build - including none at all.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -65,11 +65,17 @@ internal static class PostgresDiagnosticsVersionGuard
     internal const string DatabaseCoreAssemblyName = "DataStudio.Database.Core";
 
     /// <summary>
-    /// Throws unless the DataStudio.Postgres.Diagnostics, the DataStudio and the DataStudio.Database.Core this process loads are the builds this DataStudio.Postgres was packed with.
+    /// The database kit's assembly name, checked the same way: a string, never a type. The kit is this module's own exact dependency (the pages and services the
+    /// module draws with), and a central pin that drops it is the same failure as for the engine.
+    /// </summary>
+    internal const string DatabaseKitAssemblyName = "DataStudio.Database";
+
+    /// <summary>
+    /// Throws unless the DataStudio.Postgres.Diagnostics, the DataStudio, the DataStudio.Database.Core and the DataStudio.Database this process loads are the builds this DataStudio.Postgres was packed with.
     /// </summary>
     /// <exception cref="InvalidOperationException">Any is missing, or is another version.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void Ensure() => Ensure(typeof(PostgresDiagnosticsVersionGuard).Assembly, LoadDiagnostics, LoadShell, LoadDatabaseCore);
+    public static void Ensure() => Ensure(typeof(PostgresDiagnosticsVersionGuard).Assembly, LoadDiagnostics, LoadShell, LoadDatabaseCore, LoadDatabaseKit);
 
     /// <summary>The check for the engine alone, with the two assemblies supplied - a seam the tests use.</summary>
     /// <param name="postgresAssembly">DataStudio.Postgres' own assembly, whose version is the one required.</param>
@@ -107,8 +113,29 @@ internal static class PostgresDiagnosticsVersionGuard
         EnsureAssembly(DatabaseCoreAssemblyName, postgresAssembly, loadDatabaseCore);
     }
 
+    /// <summary>
+    /// The whole check, with the five assemblies supplied - a seam the tests use: the engine, the shell, the database core, then the database kit
+    /// (<c>DataStudio.Database</c>), which this module draws every page and service of its shared half with and a deployment can lack or skew in the same way.
+    /// </summary>
+    /// <param name="postgresAssembly">DataStudio.Postgres' own assembly, whose version is the one required.</param>
+    /// <param name="loadDiagnostics">Loads the engine's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <param name="loadShell">Loads the shell's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <param name="loadDatabaseCore">Loads the database core's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <param name="loadDatabaseKit">Loads the database kit's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <exception cref="InvalidOperationException">Any is missing, or is another version.</exception>
+    internal static void Ensure(
+        Assembly postgresAssembly,
+        Func<Assembly> loadDiagnostics,
+        Func<Assembly> loadShell,
+        Func<Assembly> loadDatabaseCore,
+        Func<Assembly> loadDatabaseKit)
+    {
+        Ensure(postgresAssembly, loadDiagnostics, loadShell, loadDatabaseCore);
+        EnsureAssembly(DatabaseKitAssemblyName, postgresAssembly, loadDatabaseKit);
+    }
+
     /// <summary>One required assembly: loaded, and the same build as DataStudio.Postgres' own.</summary>
-    /// <param name="name">The required package, <c>DataStudio.Postgres.Diagnostics</c>, <c>DataStudio</c> or <c>DataStudio.Database.Core</c>.</param>
+    /// <param name="name">The required package, <c>DataStudio.Postgres.Diagnostics</c>, <c>DataStudio</c>, <c>DataStudio.Database.Core</c> or <c>DataStudio.Database</c>.</param>
     /// <param name="postgresAssembly">DataStudio.Postgres' own assembly, whose version is the one required.</param>
     /// <param name="load">Loads the required assembly; may throw <see cref="FileNotFoundException" />.</param>
     private static void EnsureAssembly(string name, Assembly postgresAssembly, Func<Assembly> load)
@@ -212,4 +239,8 @@ internal static class PostgresDiagnosticsVersionGuard
     /// <summary>Loads the database core by name, for the same reason and from a method of its own.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Assembly LoadDatabaseCore() => Assembly.Load(new AssemblyName(DatabaseCoreAssemblyName));
+
+    /// <summary>Loads the database kit by name, for the same reason and from a method of its own.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static Assembly LoadDatabaseKit() => Assembly.Load(new AssemblyName(DatabaseKitAssemblyName));
 }

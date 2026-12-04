@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using DataStudio.Database.Services.Live;
 using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Integration.Tests.Relationships;
 
@@ -211,7 +212,7 @@ public class RelationshipsLiveTests(RelationshipsLiveTests.Fixture fixture)
 
         graph.Nodes.Single(x => x.Alias == "vehicle").SubclassAliases.Should().NotBeEmpty();
         graph.Nodes.Single(x => x.Alias == "customer").Count.Should()
-            .NotBe(DataStudio.Postgres.Internal.Sql.DocumentCount.Unavailable,
+            .NotBe(DataStudio.Database.Services.Database.DocumentCount.Unavailable,
                 "the diagram reads every node's reltuples in one grouped query - a freshly seeded table " +
                 "may well be 'never analysed', but it is never 'could not be read'");
     }

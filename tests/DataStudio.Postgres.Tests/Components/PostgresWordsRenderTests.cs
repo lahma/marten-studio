@@ -1,12 +1,13 @@
 using Bunit;
 
 using DataStudio.Components.Pages;
-using DataStudio.Postgres.Components.Pages;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Components.Pages.Health;
-using DataStudio.Postgres.Components.Pages.Relationships;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;
+using DataStudio.Database.Components.Pages;
+using DataStudio.Database.Components.Pages.Database;
+using DataStudio.Database.Components.Pages.Relationships;
 
 namespace DataStudio.Postgres.Tests.Components;
 

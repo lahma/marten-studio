@@ -12,7 +12,6 @@ using DataStudio.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Services.Connection;
 

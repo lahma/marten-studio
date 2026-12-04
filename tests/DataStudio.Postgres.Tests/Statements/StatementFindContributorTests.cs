@@ -4,6 +4,7 @@ using DataStudio.Postgres.Services.Find;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Statements;
+using DataStudio.Database.Services.Find;
 
 namespace DataStudio.Postgres.Tests.Statements;
 

@@ -34,6 +34,12 @@ public class PostgresSolutionFilterTests
     /// </summary>
     private const string DatabaseCoreProject = "src/DataStudio.Database.Core/DataStudio.Database.Core.csproj";
 
+    /// <summary>
+    /// The third project the filter holds without its setting the property (3.0): the database kit, which the Postgres module references and which references no
+    /// Npgsql at all (DatabaseFenceTests) - so, like the shell, it is in the filter because the filter is closed.
+    /// </summary>
+    private const string DatabaseKitProject = "src/DataStudio.Database/DataStudio.Database.csproj";
+
     private static string FilterFile => RepositoryRoot.Combine("data-studio-postgres.slnf");
 
     [Fact]
@@ -44,12 +50,13 @@ public class PostgresSolutionFilterTests
         // Not vacuous: the shared studio and the engine it is built on set the property, and the scan found both.
         pinning.Should().Contain("src/DataStudio.Postgres/DataStudio.Postgres.csproj").And.Contain("src/DataStudio.Postgres.Diagnostics/DataStudio.Postgres.Diagnostics.csproj");
 
-        FilterProjects().Should().BeEquivalentTo([.. pinning, ShellProject, DatabaseCoreProject],
+        FilterProjects().Should().BeEquivalentTo([.. pinning, ShellProject, DatabaseCoreProject, DatabaseKitProject],
             "data-studio-postgres.slnf is what the latest-Npgsql pass builds and tests: a project that sets " +
             $"{PinProperty} and is missing from it is never tested at that Npgsql, and one listed without setting it " +
-            "ignores the version the pass hands it - the shell and the database core alone excepted, which have no Npgsql and are referenced from inside the filter");
+            "ignores the version the pass hands it - the shell, the database core and the database kit alone excepted, which have no Npgsql and are referenced from inside the filter");
         pinning.Should().NotContain(ShellProject, "the shell references no Npgsql, so it pins none");
         pinning.Should().NotContain(DatabaseCoreProject, "the database core references no Npgsql, so it pins none");
+        pinning.Should().NotContain(DatabaseKitProject, "the database kit references no Npgsql, so it pins none");
     }
 
     [Fact]

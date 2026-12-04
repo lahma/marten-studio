@@ -1,8 +1,9 @@
 using DataStudio.Internal;
-using DataStudio.Postgres.Services.Settings;
 using DataStudio.Services.Settings;
 
 using Microsoft.Extensions.DependencyInjection;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Health.Checks;
 

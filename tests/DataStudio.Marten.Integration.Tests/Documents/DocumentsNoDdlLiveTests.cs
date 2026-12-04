@@ -125,7 +125,7 @@ public class DocumentsNoDdlLiveTests(PostgresFixture fixture)
         DocumentPage page = await host.DocumentsAsync(x => x.ListAsync(Scope, "numbered", Newest("meta:LastModified")));
 
         page.SortKey.Should().Be("meta:LastModified");
-        page.Direction.Should().Be(DataStudio.Postgres.Services.Query.SortDirection.Descending);
+        page.Direction.Should().Be(DataStudio.Database.Services.Query.SortDirection.Descending);
         page.Sql.Should().Contain("desc nulls last", "the same order Marten 9.52's metadata ordering asks for");
 
         (await host.ReadObjectsAsync()).Should().Be(before, "ordering a deployed table newest first creates nothing");
@@ -174,7 +174,7 @@ public class DocumentsNoDdlLiveTests(PostgresFixture fixture)
     private static DocumentListRequest Newest(string key) => new()
     {
         SortKey = key,
-        Direction = DataStudio.Postgres.Services.Query.SortDirection.Descending,
+        Direction = DataStudio.Database.Services.Query.SortDirection.Descending,
     };
 
     /// <summary>

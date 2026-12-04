@@ -6,13 +6,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Postgres.Tests.Components;
 

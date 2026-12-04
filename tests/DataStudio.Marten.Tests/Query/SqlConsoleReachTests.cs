@@ -16,7 +16,6 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Marten.Tests.Query;

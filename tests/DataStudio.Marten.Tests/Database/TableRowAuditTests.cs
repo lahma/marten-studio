@@ -1,5 +1,6 @@
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Tests.Database;
 

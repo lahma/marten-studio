@@ -21,7 +21,6 @@ using Npgsql;
 using Weasel.Core;
 using Weasel.Postgresql.Tables;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Marten.Services.Schema;

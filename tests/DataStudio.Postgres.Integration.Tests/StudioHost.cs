@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Postgres.Integration.Tests;
 
@@ -242,6 +242,7 @@ internal sealed class LogCapture : ILoggerProvider
 
     public ILogger CreateLogger(string categoryName) =>
         categoryName.StartsWith("DataStudio.Postgres", StringComparison.Ordinal)
+        || categoryName.StartsWith("DataStudio.Database", StringComparison.Ordinal)
         || categoryName.StartsWith("DataStudio.Services", StringComparison.Ordinal)
         || categoryName.StartsWith("DataStudio.Components", StringComparison.Ordinal)
         || categoryName.StartsWith("DataStudio.Sample.Postgres", StringComparison.Ordinal)

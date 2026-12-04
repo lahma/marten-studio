@@ -9,7 +9,7 @@ using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Aurora;
 

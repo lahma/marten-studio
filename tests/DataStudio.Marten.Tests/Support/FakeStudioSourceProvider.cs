@@ -2,8 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Marten.Tests.Support;
 
@@ -49,7 +47,7 @@ internal sealed class FakeStudioSourceProvider : IStudioSourceProvider
     public int DatabaseListings => sources.Sum(static x => x.Listings);
 
     /// <summary>The resolver a circuit over these sources asks with <paramref name="authorization" />.</summary>
-    public StudioSourceResolver Resolver(StudioAuthorization authorization) => new(this, authorization, MartenSpine.Descriptor);
+    public StudioSourceResolver Resolver(StudioAuthorization authorization) => new(this, authorization, MartenSpine.Descriptor, MartenSpine.Settings());
 
     /// <inheritdoc />
     public long Generation { get; private set; }

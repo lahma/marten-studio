@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Services.Connection;
 

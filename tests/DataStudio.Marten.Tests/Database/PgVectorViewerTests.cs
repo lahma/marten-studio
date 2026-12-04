@@ -2,9 +2,6 @@ using Bunit;
 
 using DataStudio.Components.Json;
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Components.Pages.Database;
-using DataStudio.Postgres.Components.Shared;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Schema;
@@ -12,6 +9,8 @@ using DataStudio.Marten.Tests.Schema;
 using Microsoft.Extensions.DependencyInjection;
 
 using SchemaPage = DataStudio.Marten.Components.Pages.Schema.Schema;
+using DataStudio.Database.Components.Pages.Database;
+using DataStudio.Database.Components.Shared;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -114,9 +113,9 @@ public class PgVectorViewerTests
         Columns =
         [
             new TableRowColumn("id", 1, "integer", false, true, true, DataStudio.Database.Services.Query.SqlCellKind.Number, 1, [],
-                DataStudio.Postgres.Services.Query.IndexVerdictLevel.Green, string.Empty, null),
+                DataStudio.Database.Services.Query.IndexVerdictLevel.Green, string.Empty, null),
             new TableRowColumn("embedding", 2, "public.vector(5)", true, false, true, DataStudio.Database.Services.Query.SqlCellKind.Text, null, [],
-                DataStudio.Postgres.Services.Query.IndexVerdictLevel.Green, string.Empty, null, Vector5),
+                DataStudio.Database.Services.Query.IndexVerdictLevel.Green, string.Empty, null, Vector5),
         ],
         Rows =
         [

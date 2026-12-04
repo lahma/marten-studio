@@ -1,5 +1,6 @@
 using System.Text;
 
+using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Postgres.Services.Database;
@@ -32,7 +33,7 @@ namespace DataStudio.Postgres.Services.Database;
 internal static class BrowsableSchemaMatcher
 {
     /// <summary>The entry that means every schema the role can use.</summary>
-    public const string Everything = "*";
+    public const string Everything = BrowsableSchemaEntries.Everything;
 
     /// <summary>Postgres' own limit on an identifier, in bytes.</summary>
     public const int MaxIdentifierBytes = 63;
@@ -75,18 +76,10 @@ internal static class BrowsableSchemaMatcher
     }
 
     /// <summary>Whether the entries include <c>"*"</c>.</summary>
-    public static bool IncludesEverything(IEnumerable<string> entries)
-    {
-        ArgumentNullException.ThrowIfNull(entries);
-        return entries.Any(static x => x == Everything);
-    }
+    public static bool IncludesEverything(IEnumerable<string> entries) => BrowsableSchemaEntries.IncludesEverything(entries);
 
     /// <summary>Whether <paramref name="schema" /> is named exactly by an entry.</summary>
-    public static bool IsNamed(IEnumerable<string> entries, string schema)
-    {
-        ArgumentNullException.ThrowIfNull(entries);
-        return entries.Any(x => x != Everything && string.Equals(x, schema, StringComparison.Ordinal));
-    }
+    public static bool IsNamed(IEnumerable<string> entries, string schema) => BrowsableSchemaEntries.IsNamed(entries, schema);
 
     /// <summary>
     /// Whether an entry could admit <paramref name="schema" /> at all - by name, or through <c>"*"</c> -

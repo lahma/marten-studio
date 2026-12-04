@@ -38,7 +38,7 @@ namespace DataStudio.Marten.Services.Links;
 /// because the page would open the visitor's current tenant and say "not found" falsely (OPEN-8). That holds for conjoined tenants
 /// in one database, and for a store that keeps each tenant in a database of its own. A <b>static</b> tenancy always answers: the
 /// host declared in configuration which database serves each tenant, and the page a link opens places the tenant from that declaration
-/// (<see cref="DataStudio.Postgres.Services.StudioState.SetScopeAsync" />, in memory, with no tenancy enumeration), whether or not rows are
+/// (<see cref="DataStudio.Database.Services.StudioState.SetScopeAsync" />, in memory, with no tenancy enumeration), whether or not rows are
 /// tenanted - except where they are tenanted and the host listed <c>KnownTenantIds</c>, which make the database on screen "list" every
 /// tenant so that the page never looks for it elsewhere. A master-table, sharded or one-server tenancy answers only when it also keeps its
 /// rows per tenant (<see cref="StoreTenancy.KeepsRowsPerTenant" />) and the host listed no <c>KnownTenantIds</c>: the page looks for the

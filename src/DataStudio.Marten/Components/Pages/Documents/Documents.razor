@@ -1,3 +1,7 @@
+@using DataStudio.Database.Services.Database
+@using DataStudio.Database.Components.Shared
+@using DataStudio.Database.Services
+@using DataStudio.Database.Services.Query
 @page "/marten/documents"
 @page "/marten/documents/{Alias}"
 @using System.Text.Json
@@ -1006,7 +1010,7 @@
 
         try
         {
-            DataStudio.Postgres.Internal.Sql.DocumentCount exact = await Data.CountExactAsync(scope, alias, cts?.Token ?? CancellationToken.None);
+            DataStudio.Database.Services.Database.DocumentCount exact = await Data.CountExactAsync(scope, alias, cts?.Token ?? CancellationToken.None);
             rail = ReplaceCount(rail, alias, exact);
             StateHasChanged();
         }
@@ -1020,7 +1024,7 @@
         }
     }
 
-    private static CollectionRail ReplaceCount(CollectionRail rail, string alias, DataStudio.Postgres.Internal.Sql.DocumentCount count)
+    private static CollectionRail ReplaceCount(CollectionRail rail, string alias, DataStudio.Database.Services.Database.DocumentCount count)
     {
         List<CollectionGroup> groups = [];
 

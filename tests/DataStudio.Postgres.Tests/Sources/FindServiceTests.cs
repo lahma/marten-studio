@@ -2,10 +2,9 @@ using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.Logging.Abstractions;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Find;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Tests.Support;
+using DataStudio.Database.Services.Find;
 
 namespace DataStudio.Postgres.Tests.Sources;
 

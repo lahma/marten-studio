@@ -1,3 +1,7 @@
+@using DataStudio.Database.Components.Pages.Query
+@using DataStudio.Database.Components.Shared
+@using DataStudio.Database.Services
+@using DataStudio.Database.Services.Query
 @using System.Globalization
 @using Microsoft.Extensions.Logging
 @using Microsoft.Extensions.Options
@@ -1345,6 +1349,6 @@
         }
 
         // 1.0-HARD: a long order clause is cut to a window around the caret, so the caret is on screen at any width.
-        return DataStudio.Postgres.Services.Query.QueryCaret.Window(text, position);
+        return DataStudio.Database.Services.Query.QueryCaret.Window(text, position);
     }
 }

@@ -1,0 +1,84 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <AssemblyName>DataStudio.Database</AssemblyName>
+    <RootNamespace>DataStudio.Database</RootNamespace>
+    <PackageId>DataStudio.Database</PackageId>
+    <Title>Data Studio database kit</Title>
+    <IsPackable>true</IsPackable>
+    <Product>Data Studio</Product>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>database;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
+    <Description>The pages and services every Data Studio database module shares: the database browser, the row grid, the SQL console's page, Relationships, Find, the scope selector and the module's rail. A host does not reference it: a database module (DataStudio.Postgres, DataStudio.Marten) brings it.</Description>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- A new id has no release to compare with (3.0.0-preview.6 is its first): no baseline until the release that follows, as DataStudio.Database.Core has. -->
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../icon.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- The shell this kit draws into, and the database core under every database module: nothing else. No database driver, no store library, no Kafka client, no
+       other module (DatabaseFenceTests holds that at this file, the restore graph and the built references). DataStudio.Database is packed with an exact dependency on
+       each of the two. -->
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio/DataStudio.csproj" />
+    <ProjectReference Include="../DataStudio.Database.Core/DataStudio.Database.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DataStudio.Postgres" />
+    <InternalsVisibleTo Include="DataStudio.Marten" />
+    <InternalsVisibleTo Include="DataStudio.Sqlite" />
+    <InternalsVisibleTo Include="DataStudio.Postgres.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Postgres.Integration.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Marten.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Marten.Integration.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Sqlite.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Kafka.Integration.Tests" />
+  </ItemGroup>
+
+  <!--
+    The kit depends on exactly its own DataStudio and exactly its own DataStudio.Database.Core: `DataStudio [x.y.z]` and `DataStudio.Database.Core [x.y.z]` in the
+    nuspec, not NuGet's default `>= x.y.z`. The assemblies are one program split in files - the shell and the core grant this assembly their internals - so a kit
+    beside another build of either is a MissingMethodException on the first internal signature that moved. The same mechanism, for the same reason, as
+    DataStudioPostgresPinsDiagnosticsExactly in src/DataStudio.Postgres/DataStudio.Postgres.csproj (GenerateNuspec hands PackTask @(_ProjectReferencesWithVersions);
+    bracketing each version after _GetProjectReferenceVersions is the whole change; both names are NuGet-private, so the build's Pack target also asserts the nuspec
+    text). A host that ends up with another build anyway is stopped at startup by the module's version guard.
+  -->
+  <Target Name="DataStudioDatabasePinsShellExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio'))' == ''"
+           Text="DataStudio.Database must depend on exactly its own DataStudio build, and pack found no DataStudio project reference to pin." />
+  </Target>
+
+  <Target Name="DataStudioDatabasePinsCoreExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Database.Core'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Database.Core'))' == ''"
+           Text="DataStudio.Database must depend on exactly its own DataStudio.Database.Core build, and pack found no DataStudio.Database.Core project reference to pin." />
+  </Target>
+
+</Project>

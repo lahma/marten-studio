@@ -84,7 +84,7 @@ public class HealthLiveTestConventionTests
             // The shared studio's two assemblies: the engine's checks, and the three that judge a studio's own exposure.
             System.Reflection.Assembly assembly = check!.Info.CheckType.Assembly;
             (assembly == typeof(DataStudio.Postgres.Services.Health.HealthCheckRegistry).Assembly
-                || assembly == typeof(DataStudio.Postgres.Services.Settings.StudioDescriptor).Assembly)
+                || assembly == typeof(DataStudio.Database.Services.Settings.StudioDescriptor).Assembly)
                 .Should().BeTrue(code + " is the Marten module's own, whose live proof needs a Marten store and belongs here");
         }
     }

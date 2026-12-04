@@ -14,7 +14,6 @@ using DataStudio.Marten.Services.Schema;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Services;
 

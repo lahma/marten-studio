@@ -11,8 +11,6 @@ using DataStudio.Postgres.Integration.Tests.Versions;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Statements;
 

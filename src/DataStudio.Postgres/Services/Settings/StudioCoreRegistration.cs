@@ -1,7 +1,5 @@
 using DataStudio.Services.Settings;
-using DataStudio.Services;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Find;
@@ -20,6 +18,10 @@ using DataStudio.Postgres.Services.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Find;
+using DataStudio.Database.Services.Relationships;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Settings;
 
@@ -83,36 +85,16 @@ internal static class StudioCoreRegistration
 
         services.TryAddSingleton(settings);
 
-        // The database as a module of the shell: the root, always there (D34).
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStudioModule, DatabaseStudioModule>());
+        // The kit's own view of the same settings object: one instance answers IStudioSettings, IDatabaseSettings and the engine's interface.
+        services.TryAddSingleton<IDatabaseSettings>(static provider => provider.GetRequiredService<IStudioSettings>());
 
-        // The shell's IShellSettings is the shell's own object, never this module's: the module's settings answer the shell's members from it.
-
-        services.TryAddSingleton<StudioCapabilityGuard>();
-        services.TryAddSingleton<StudioActionLogService>();
+        // What the database kit's pages render with: the module, the scope, authorization, capability and audit services, Find and the browser's circuit state.
+        DatabaseKitRegistration.AddDatabaseKit(services);
 
         // Reads the database's catalog and caches what it said, keyed by database identity. A singleton because what it
         // caches - a table's physical columns - changes only with a schema migration and is the same answer for every circuit;
         // a per-circuit cache would ask the catalog once per visitor per page.
         services.TryAddSingleton<ColumnCatalog>();
-
-        // Scoped, because all of these are about one circuit: what it is pointed at and who is driving it.
-        services.TryAddScoped<StudioState>();
-
-        // What the database's scope gate answered for this circuit: written by the module's circuit host, read by its frame.
-        services.TryAddScoped<DatabaseScopeAccess>();
-        services.TryAddScoped<IStudioScopeCatalog, StudioScopeCatalog>();
-        services.TryAddScoped<StudioAuthorization>();
-        services.TryAddScoped<StudioSourceResolver>();
-        services.TryAddScoped<StudioActionLog>();
-
-        // The database's half of what a visitor may read of the ring: its entries are judged here, as every module's are by its own gate.
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IStudioAuditScopeGate, DatabaseAuditGate>());
-
-        // The live-update loop's log is this module's: its own log methods, in place of the shell's default (the same sentences, with the
-        // container's throttle for event 9220) - Replace, so that the answer does not depend on which of the two registered first. The shell's loop names no throttle:
-        // the database side closes over the container's, so event 9220 takes its level where it is logged.
-        services.Replace(ServiceDescriptor.Singleton(static provider => DatabaseLiveLogs.For(provider.GetService<StudioLogThrottle>())));
 
         // The sidebar's badges. Scoped like the pages they point at, and reading through the same
         // services, so a badge is subject to the same source, database and tenant policies as the screen.
@@ -133,10 +115,6 @@ internal static class StudioCoreRegistration
         // DB-3: table rows. Scoped, like the gate it stands behind: it remembers, for this circuit only,
         // which first page of a relation it has already audited, so a refresh is not a second opening.
         services.TryAddScoped<ITableRowService, TableRowService>();
-
-        // DB-5: the Rows tab's per-circuit memory - "Run anyway" answers, keyset history and the page a row
-        // was opened from. Scoped, so it is one browser tab's and nobody else's.
-        services.TryAddScoped<DatabaseBrowserState>();
 
         // H1: what a visitor is shown of the sweep, what they muted and which Critical they have already been toasted about
         // are that circuit's, so scoped.
@@ -227,11 +205,8 @@ internal static class StudioCoreRegistration
         // 1.2-H-B: "Compare with an earlier snapshot". The visitor's gate first, then the file; no logger, no audit, no cache.
         services.TryAddScoped<Diagnostics.ISnapshotCompareService, Diagnostics.SnapshotCompareService>();
 
-        // 1.2-SCOPE-3: Find by id, the header's box. The service is the circuit's (one Find at a time, a newer one cancelling the one
-        // in flight); each kind is a contributor that asks the service of the page its hit opens, under that page's gates. These two
-        // are the Postgres module's own; a studio adds its kinds beside them with TryAddEnumerable, and a studio with none draws no box.
-        services.TryAddScoped<FindService>();
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, RelationFindContributor>());
+        // 1.2-SCOPE-3: Find by id. The relation kind is the kit's (DatabaseKitRegistration); this one is the Postgres module's own, and asks the Statements page's
+        // service under its gates.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, StatementFindContributor>());
     }
 }

@@ -5,8 +5,8 @@ using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Components;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Tests.Documents;
 

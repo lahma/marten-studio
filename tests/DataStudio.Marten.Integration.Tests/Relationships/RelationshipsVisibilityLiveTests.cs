@@ -1,7 +1,7 @@
 using Marten;
 
 using DataStudio.Sample.Marten.Domain.Documents;
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Integration.Tests.Relationships;
 

@@ -1,11 +1,11 @@
 using DataStudio.Kafka.Internal;
 using DataStudio.Marten.Tests.Support;
 using DataStudio.Postgres;
-using DataStudio.Postgres.Services.Settings;
 using DataStudio.Services.Settings;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Kafka.Integration.Tests.Composition;
 

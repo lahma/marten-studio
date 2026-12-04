@@ -11,7 +11,6 @@ using Microsoft.Extensions.Logging;
 using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Components.Pages.Health;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Diagnostics;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;

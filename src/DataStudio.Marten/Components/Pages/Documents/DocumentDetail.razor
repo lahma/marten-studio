@@ -1,3 +1,7 @@
+@using DataStudio.Database.Components.Pages.Relationships
+@using DataStudio.Database.Components.Shared
+@using DataStudio.Database.Services
+@using DataStudio.Database.Services.Relationships
 @page "/marten/documents/{Alias}/doc"
 @using System.Text.Json
 @using Microsoft.Extensions.Options
@@ -5,7 +9,7 @@
 @using DataStudio.Services.Json
 @using DocumentModel = DataStudio.Marten.Services.Documents.DocumentDetail
 @using RelatedModel = DataStudio.Marten.Services.Documents.RelatedDocuments
-@using ReferencedByModel = DataStudio.Postgres.Services.Relationships.ReferencedBy
+@using ReferencedByModel = DataStudio.Database.Services.Relationships.ReferencedBy
 @using DataStudio.Components.Json
 @using DataStudio.Postgres.Components.Shared
 @using DataStudio.Postgres.Services
@@ -13,7 +17,7 @@
 @using DataStudio.Postgres.Services.Settings
 @implements IAsyncDisposable
 @inject IDocumentDataService Data
-@inject DataStudio.Postgres.Services.Relationships.IRelationshipDataService RelationshipData
+@inject DataStudio.Database.Services.Relationships.IRelationshipDataService RelationshipData
 @inject IDocumentWriteService Writes
 @inject DocumentBrowserState Browser
 @inject StudioState State
@@ -422,7 +426,7 @@
             <p><a class="ms-btn ms-btn-sm" href="@BackHref">Back to @Alias</a></p>
         </div>;
 
-    private int Hue => DataStudio.Postgres.Services.CollectionColorizer.HueFor(Alias);
+    private int Hue => DataStudio.Database.Services.CollectionColorizer.HueFor(Alias);
 
     /// <summary>
     /// The <c>?from=</c> the link carried, but only when it is a return link this page may render.

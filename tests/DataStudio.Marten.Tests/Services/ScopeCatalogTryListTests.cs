@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Support;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Services;
 

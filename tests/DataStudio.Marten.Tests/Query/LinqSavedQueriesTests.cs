@@ -6,10 +6,9 @@ using DataStudio.Marten.Tests.Components;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Components.Pages.Query;
-using DataStudio.Postgres.Services.Query;
-
 using QueryPage = DataStudio.Marten.Components.Pages.Query.Query;
+using DataStudio.Database.Components.Pages.Query;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Tests.Query;
 

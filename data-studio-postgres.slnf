@@ -5,6 +5,7 @@
       "src\\DataStudio.Database.Core\\DataStudio.Database.Core.csproj",
       "src\\DataStudio.Postgres.Diagnostics\\DataStudio.Postgres.Diagnostics.csproj",
       "src\\DataStudio\\DataStudio.csproj",
+      "src\\DataStudio.Database\\DataStudio.Database.csproj",
       "src\\DataStudio.Postgres\\DataStudio.Postgres.csproj",
       "samples\\DataStudio.Sample.Postgres.Data\\DataStudio.Sample.Postgres.Data.csproj",
       "samples\\DataStudio.Sample.Postgres\\DataStudio.Sample.Postgres.csproj",

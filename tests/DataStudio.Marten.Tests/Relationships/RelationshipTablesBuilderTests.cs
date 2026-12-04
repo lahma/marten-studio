@@ -7,8 +7,9 @@ using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Relationships;
 using DataStudio.Marten.Tests.Database;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;
 
@@ -289,7 +290,7 @@ public class RelationshipTablesBuilderTests
 
         table.Name.Should().Be("flat_orders");
         table.Owner.Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
-        table.OwnerHint.Should().Be("Marten-managed");
+        table.OwnerHintFor(DataStudio.Marten.Services.MartenText.Instance).Should().Be("Marten-managed");
         table.InStoreSchema.Should().BeTrue("the store declares the schema, so its structure needs no capability");
     }
 

@@ -1,7 +1,7 @@
 using Bunit;
 
 using DataStudio.Marten.Tests.Components;
-using DataStudio.Postgres.Components.Pages.Query;
+using DataStudio.Database.Components.Pages.Query;
 
 namespace DataStudio.Marten.Tests.Query;
 

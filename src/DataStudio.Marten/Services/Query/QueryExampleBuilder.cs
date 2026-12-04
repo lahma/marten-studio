@@ -1,7 +1,7 @@
 using System.Globalization;
 
-using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Services.Query;
 

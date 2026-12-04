@@ -8,10 +8,10 @@ using Microsoft.JSInterop;
 using Npgsql;
 
 using DataStudio.Database.Services.Settings;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health.Export;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Postgres.Tests.Endpoints;
 

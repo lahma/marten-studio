@@ -7,6 +7,7 @@ using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Services.Statements;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Postgres.Services.Health;
 

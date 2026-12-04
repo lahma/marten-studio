@@ -10,10 +10,8 @@ using Npgsql;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Replication;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Tests.Support;
 
 using static DataStudio.Postgres.Tests.Replication.ReplicationTestFacts;

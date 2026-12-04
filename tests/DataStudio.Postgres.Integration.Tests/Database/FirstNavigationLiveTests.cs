@@ -7,13 +7,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Live;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Postgres.Integration.Tests.Database;
 

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 using DataStudio.Marten.Internal.Sql;
 
-using DataStudio.Postgres.Services.Schema;
+using DataStudio.Database.Services.Schema;
 
 namespace DataStudio.Marten.Services.Schema;
 

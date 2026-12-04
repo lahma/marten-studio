@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Services.Settings;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Postgres.Services.Postgres;
 

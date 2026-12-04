@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Components.Layout;
 using DataStudio.Database.Services;
+using DataStudio.Database.Components.Layout;
 
 namespace DataStudio.Marten.Tests.Components;
 

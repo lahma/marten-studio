@@ -14,7 +14,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using Npgsql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Tests.Database;

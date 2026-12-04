@@ -423,7 +423,7 @@ public class PlanPageTests
 
         await RanAsync(context);
 
-        (string? source, string? database, _) = DataStudio.Postgres.Components.StudioScopeQuery.Read(
+        (string? source, string? database, _) = DataStudio.Database.Components.StudioScopeQuery.Read(
             context.CurrentUri, DataStudio.Postgres.Services.Postgres.PostgresDescriptor.Instance.SourceQueryParameter);
         source.Should().Be(context.State.ActiveScope!.StoreKey);
         database.Should().Be(context.State.ActiveScope!.DatabaseId);

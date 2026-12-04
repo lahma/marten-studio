@@ -73,17 +73,3 @@ internal static class EmptyAcceptedChecks
     public static IReadOnlyDictionary<string, string> Instance { get; } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 }
-
-/// <summary>The sentences built from <see cref="IDiagnosticsSettings" /> that more than one place writes.</summary>
-internal static class DiagnosticsSettingsText
-{
-    /// <summary>
-    /// The source picker's label: what <paramref name="settings" /> says for this configuration, or the descriptor's.
-    /// </summary>
-    public static string SourceLabelOf(this IDiagnosticsSettings settings, DiagnosticsDescriptor descriptor)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-        ArgumentNullException.ThrowIfNull(descriptor);
-        return settings.SourceLabel ?? descriptor.SourceLabel;
-    }
-}

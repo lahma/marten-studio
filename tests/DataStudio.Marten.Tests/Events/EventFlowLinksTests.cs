@@ -134,7 +134,7 @@ public class EventFlowLinksTests
         row.TextContent.Should().Contain("Event types read").And.Contain("order_placed (and Marten's own archived)");
         row.QuerySelector("a.ms-rebuild-flow-link")!.GetAttribute("href").Should().StartWith("marten/events/flow?projection=DailySales");
         context.EventData.EventFlowReads.Should().Be(1, "it comes from the flow's cached model, read once for the one dialog opened");
-        context.EventData.EventFlowScopes.Single().Should().Be(context.Services.GetRequiredService<DataStudio.Postgres.Services.StudioState>().ActiveScope, "the scope the page is on");
+        context.EventData.EventFlowScopes.Single().Should().Be(context.Services.GetRequiredService<DataStudio.Database.Services.StudioState>().ActiveScope, "the scope the page is on");
     }
 
     [Fact]

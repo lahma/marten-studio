@@ -4,7 +4,7 @@ using DataStudio.Marten.Services.Query;
 using Npgsql;
 
 using NpgsqlTypes;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Tests.Sql;
 

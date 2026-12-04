@@ -555,7 +555,7 @@ public sealed class ConnectionCompareTests
             (field.FieldType == typeof(string) || field.FieldType == typeof(StringBuilder) || field.FieldType == typeof(ReadOnlyMemory<char>) || field.FieldType.IsArray)
                 .Should().BeFalse(field.Name + " (" + field.FieldType + ") could hold the text");
             IsPastedType(field.FieldType).Should().BeFalse(field.Name + " holds the comparison's own types");
-            (field.FieldType.IsInterface || field.FieldType == typeof(DataStudio.Postgres.Services.StudioAuthorization) || field.FieldType == typeof(DataStudio.Postgres.Services.Sources.StudioSourceResolver) || field.FieldType == typeof(TimeProvider))
+            (field.FieldType.IsInterface || field.FieldType == typeof(DataStudio.Database.Services.StudioAuthorization) || field.FieldType == typeof(DataStudio.Database.Services.Sources.StudioSourceResolver) || field.FieldType == typeof(TimeProvider))
                 .Should().BeTrue(field.Name + " (" + field.FieldType + ") is not a service");
         }
 

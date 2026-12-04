@@ -8,9 +8,9 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
-using GraphModel = DataStudio.Postgres.Services.Relationships.RelationshipGraph;
-using RelationshipsPage = DataStudio.Postgres.Components.Pages.Relationships.Relationships;
-using DataStudio.Postgres.Services.Relationships;
+using GraphModel = DataStudio.Database.Services.Relationships.RelationshipGraph;
+using RelationshipsPage = DataStudio.Database.Components.Pages.Relationships.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;
 

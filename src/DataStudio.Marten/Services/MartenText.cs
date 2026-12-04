@@ -27,6 +27,10 @@ internal static class MartenText
         ScopeDeniedEntry = "Not authorized for this store, database or tenant.",
         FindHint = "A document or stream id, a natural key, #sequence, an exact table or view name or a queryid",
         HostRefusedReadLead = "Postgres refused a read",
+        AggregateHasNoBody = "An aggregate has no body Postgres will print: pg_get_functiondef refuses aggregates (42809).",
+        StoreOwnObjects = "Marten's own objects",
+        StoreName = "Marten",
+        EngineName = "Postgres",
         NamedSchemasAreOwn = false,
         ConfigurationDeclaresTables = true,
         BrowseCapabilityDenial =

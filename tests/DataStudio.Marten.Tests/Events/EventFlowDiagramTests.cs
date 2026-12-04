@@ -2,7 +2,7 @@ using JasperFx.Events.Projections;
 
 using DataStudio.Marten.Services.Events;
 
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Events;
 

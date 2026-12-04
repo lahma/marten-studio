@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Text;
 
-using DataStudio.Postgres.Services.Schema;
+using DataStudio.Database.Services.Schema;
 
 namespace DataStudio.Marten.Tests.Schema;
 

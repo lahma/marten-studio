@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
@@ -116,7 +117,7 @@ internal sealed class DatabaseCatalog
     /// How many objects of one kind a read takes before it stops and says there were more. A list shows
     /// fewer; the overview's counts are read by a count query of their own and never depend on it.
     /// </summary>
-    internal const int ListCap = 5000;
+    internal const int ListCap = DatabaseBrowserLimits.ListCap;
 
     private const char Separator = '\u001f';
 

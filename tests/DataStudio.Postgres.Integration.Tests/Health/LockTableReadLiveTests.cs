@@ -8,7 +8,6 @@ using Npgsql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Integration.Tests.Health;
 

@@ -2,7 +2,7 @@ using Marten;
 
 using DataStudio.Marten.Services.Relationships;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;
 

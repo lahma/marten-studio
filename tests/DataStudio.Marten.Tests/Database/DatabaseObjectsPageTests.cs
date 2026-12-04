@@ -6,7 +6,6 @@ using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using Marten;
 
-using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
@@ -20,8 +19,8 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-using BrowserPage = DataStudio.Postgres.Components.Pages.Database.DatabaseObjects;
-using DataStudio.Postgres.Services;
+using BrowserPage = DataStudio.Database.Components.Pages.Database.DatabaseObjects;
+using DataStudio.Database.Components.Pages.Database;
 
 namespace DataStudio.Marten.Tests.Database;
 

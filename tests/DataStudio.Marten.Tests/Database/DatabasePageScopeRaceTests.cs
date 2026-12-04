@@ -2,13 +2,12 @@ using Bunit;
 
 using JasperFx.Descriptors;
 
-using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Components.Pages.Database;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -19,7 +18,7 @@ namespace DataStudio.Marten.Tests.Database;
 /// <remarks>
 /// <para>
 /// <b>The race.</b> Applying a <c>?store=&amp;db=&amp;tenant=</c> that differs from the active scope is
-/// <see cref="StudioState.SetScopeAsync" />, which lists databases and describes tenants - a query on a real
+/// <see cref="DataStudio.Database.Services.StudioState.SetScopeAsync" />, which lists databases and describes tenants - a query on a real
 /// catalog - and the framework renders the page, and calls its first <c>OnAfterRenderAsync</c>, while that is
 /// awaited. The pages read there, so an in-circuit Back or Forward to an entry of another database read - and
 /// audited - against the previous scope first, and again once the scope arrived: a stray "not found" or 9203,
@@ -195,7 +194,7 @@ public class DatabasePageScopeRaceTests
         return context;
     }
 
-    /// <summary>Holds the next scope change half way: <see cref="StudioState.SetScopeAsync" /> describes the new database.</summary>
+    /// <summary>Holds the next scope change half way: <see cref="DataStudio.Database.Services.StudioState.SetScopeAsync" /> describes the new database.</summary>
     private static TaskCompletionSource Hold(StudioComponentContext context)
     {
         TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);

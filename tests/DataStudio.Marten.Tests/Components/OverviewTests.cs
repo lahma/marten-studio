@@ -624,7 +624,7 @@ public class OverviewTests
     /// With no per-store policy configured the ring costs nothing at all.
     /// </summary>
     /// <remarks>
-    /// The fast path <see cref="DataStudio.Postgres.Services.StudioAuthorization.FilterAsync{T}" /> takes, and
+    /// The fast path <see cref="DataStudio.Database.Services.StudioAuthorization.FilterAsync{T}" /> takes, and
     /// the reason an application that never set the option pays nothing for this panel.
     /// </remarks>
     [Fact]

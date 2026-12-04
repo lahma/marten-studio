@@ -2,12 +2,12 @@ using Bunit;
 
 using DataStudio.Marten.Tests.Support;
 
-using DataStudio.Postgres.Components.Pages.Database;
-using DataStudio.Postgres.Components.Pages.Relationships;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Relationships;
 
-using GraphModel = DataStudio.Postgres.Services.Relationships.RelationshipGraph;
+using GraphModel = DataStudio.Database.Services.Relationships.RelationshipGraph;
+using DataStudio.Database.Components.Pages.Database;
+using DataStudio.Database.Components.Pages.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Postgres.Tests.Components;
 

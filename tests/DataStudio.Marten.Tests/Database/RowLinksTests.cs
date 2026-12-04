@@ -1,13 +1,13 @@
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
 
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Primitives;
-using DataStudio.Postgres.Components.Shared;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Components.Shared;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -78,13 +78,13 @@ public class RowLinksTests
     [Fact]
     public void A_return_link_into_the_object_page_is_kept_and_one_anywhere_else_is_not()
     {
-        SafeReturnLink.Sanitize("postgres/database/object?schema=quartz&name=qrtz_triggers&tab=rows", Settings, DatabaseLinks.ObjectRoute)
+        SafeReturnLink.Sanitize("postgres/database/object?schema=quartz&name=qrtz_triggers&tab=rows", Settings, DatabaseLinks.ObjectRoute(Descriptor))
             .Should().Be("postgres/database/object?schema=quartz&name=qrtz_triggers&tab=rows");
-        SafeReturnLink.Sanitize("studio/postgres/database/object?schema=quartz", Settings, DatabaseLinks.ObjectRoute).Should().NotBeNull();
+        SafeReturnLink.Sanitize("studio/postgres/database/object?schema=quartz", Settings, DatabaseLinks.ObjectRoute(Descriptor)).Should().NotBeNull();
 
-        SafeReturnLink.Sanitize("marten/documents/customer", Settings, DatabaseLinks.ObjectRoute).Should().BeNull();
-        SafeReturnLink.Sanitize("javascript:alert(1)", Settings, DatabaseLinks.ObjectRoute).Should().BeNull();
-        SafeReturnLink.Sanitize("//evil.example/database/object", Settings, DatabaseLinks.ObjectRoute).Should().BeNull();
+        SafeReturnLink.Sanitize("marten/documents/customer", Settings, DatabaseLinks.ObjectRoute(Descriptor)).Should().BeNull();
+        SafeReturnLink.Sanitize("javascript:alert(1)", Settings, DatabaseLinks.ObjectRoute(Descriptor)).Should().BeNull();
+        SafeReturnLink.Sanitize("//evil.example/database/object", Settings, DatabaseLinks.ObjectRoute(Descriptor)).Should().BeNull();
 
         SafeReturnLink.Sanitize("marten/documents/customer", Settings).Should().Be("marten/documents/customer", "the documents list's rule is unchanged");
     }

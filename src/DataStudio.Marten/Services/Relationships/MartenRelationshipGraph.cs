@@ -8,8 +8,10 @@ using DataStudio.Marten.Services.Schema;
 
 using Weasel.Postgresql.Tables;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Relationships;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Services.Relationships;
 

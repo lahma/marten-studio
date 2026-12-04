@@ -8,7 +8,7 @@ using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Components.Web;
 
-using DataStudio.Postgres.Components.Pages.Database;
+using DataStudio.Database.Components.Pages.Database;
 
 namespace DataStudio.Marten.Tests.Database;
 

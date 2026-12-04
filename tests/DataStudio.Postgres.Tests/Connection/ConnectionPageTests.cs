@@ -6,7 +6,6 @@ using DataStudio.Components.Shared;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Components.Pages;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Database;
@@ -14,6 +13,7 @@ using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Tests.Components;
 
 using static DataStudio.Postgres.Tests.Connection.ConnectionTestFacts;
+using DataStudio.Database.Components.Pages;
 
 namespace DataStudio.Postgres.Tests.Connection;
 

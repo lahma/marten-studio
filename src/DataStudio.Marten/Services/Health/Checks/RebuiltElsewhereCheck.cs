@@ -9,8 +9,8 @@ using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Projections;
 
 using Microsoft.Extensions.DependencyInjection;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Services.Health.Checks;
 

@@ -6,7 +6,7 @@ using DataStudio.Marten.Tests.Sql;
 
 using Npgsql;
 using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Tests.Documents;
 

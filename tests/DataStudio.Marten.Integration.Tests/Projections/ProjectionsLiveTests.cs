@@ -10,7 +10,7 @@ using DataStudio.Marten.Services.Projections;
 using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 

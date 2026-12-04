@@ -1,7 +1,7 @@
 using System.Globalization;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Statements;
 
@@ -17,7 +17,7 @@ internal static class StatementLinkBuilder
         public static string ToStatements(StudioDescriptor descriptor, StudioScope? scope)
         {
             ArgumentNullException.ThrowIfNull(descriptor);
-            return DataStudio.Postgres.Components.StudioScopeQuery.Append(DataStudio.Components.StudioLink.To(StatementLinks.Route), scope, descriptor.SourceQueryParameter);
+            return DataStudio.Database.Components.StudioScopeQuery.Append(DataStudio.Components.StudioLink.To(StatementLinks.Route), scope, descriptor.SourceQueryParameter);
         }
 
         /// <summary>
@@ -29,7 +29,7 @@ internal static class StatementLinkBuilder
             ArgumentNullException.ThrowIfNull(descriptor);
 
             string url = DataStudio.Components.StudioLink.To(StatementLinks.Route) + "?" + IndexAdvisor.AdviseParameter + "=" + Uri.EscapeDataString(table ?? IndexAdvisor.AdviseAll);
-            return DataStudio.Postgres.Components.StudioScopeQuery.Append(url, scope, descriptor.SourceQueryParameter);
+            return DataStudio.Database.Components.StudioScopeQuery.Append(url, scope, descriptor.SourceQueryParameter);
         }
 
         /// <summary>One statement's drill-in: the page, its <c>queryid</c> and the scope - a link that reopens the same statement.</summary>
@@ -38,7 +38,7 @@ internal static class StatementLinkBuilder
             ArgumentNullException.ThrowIfNull(descriptor);
 
             string url = DataStudio.Components.StudioLink.To(StatementLinks.Route) + "?" + StatementLinks.QueryIdParameter + "=" + queryId.ToString(CultureInfo.InvariantCulture);
-            return DataStudio.Postgres.Components.StudioScopeQuery.Append(url, scope, descriptor.SourceQueryParameter);
+            return DataStudio.Database.Components.StudioScopeQuery.Append(url, scope, descriptor.SourceQueryParameter);
         }
     }
 }

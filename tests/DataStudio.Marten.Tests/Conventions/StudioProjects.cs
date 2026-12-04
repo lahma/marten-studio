@@ -27,20 +27,23 @@ internal static class StudioProjects
     /// <summary>The shared studio's project folder name under <c>src/</c>, and its assembly name.</summary>
     public const string Shared = "DataStudio.Postgres";
 
+    /// <summary>The database kit's project folder name under <c>src/</c>, and its assembly name (3.0): the pages and services every database module shares.</summary>
+    public const string Kit = "DataStudio.Database";
+
     /// <summary>The diagnostics engine's project folder name under <c>src/</c>, and its assembly name.</summary>
     public const string Diagnostics = "DataStudio.Postgres.Diagnostics";
 
     /// <summary>The Marten module's project folder name under <c>src/</c>, and its assembly name.</summary>
     public const string Marten = "DataStudio.Marten";
 
-    /// <summary>All four: the shared studio first, the engine it is built on second, the Marten module third and the shell, which all three sit on, last.</summary>
-    public static IReadOnlyList<string> Names { get; } = [Shared, Diagnostics, Marten, Shell];
+    /// <summary>All five: the shared studio first, the database kit second, the engine it is built on third, the Marten module fourth and the shell, which all sit on, last.</summary>
+    public static IReadOnlyList<string> Names { get; } = [Shared, Kit, Diagnostics, Marten, Shell];
 
     /// <summary>The shell's assembly.</summary>
     public static Assembly ShellAssembly => typeof(DataStudio.Components.StudioRoutes).Assembly;
 
     /// <summary>
-    /// The projects that hold database code: every one but the shell. A convention about a database folder - a builder folder, a health check, a
+    /// The projects that hold database code: every one but the shell and the database kit, which holds pages and services but no SQL builder, health check or query page of its own (it is in <see cref="Names" />, so every rule that reads every file reads it). A convention about a database folder - a builder folder, a health check, a
     /// query page - asserts that each of these contributed to what it read, and the shell, which has none of those folders, is not asked to.
     /// </summary>
     public static IReadOnlyList<string> Databases { get; } = [Shared, Diagnostics, Marten];
@@ -48,14 +51,17 @@ internal static class StudioProjects
     /// <summary>The shared studio's assembly.</summary>
     public static Assembly SharedAssembly => typeof(StudioCoreRegistration).Assembly;
 
+    /// <summary>The database kit's assembly.</summary>
+    public static Assembly KitAssembly => typeof(DataStudio.Database.Services.StudioState).Assembly;
+
     /// <summary>The diagnostics engine's assembly.</summary>
     public static Assembly DiagnosticsAssembly => typeof(IDiagnosticsSettings).Assembly;
 
     /// <summary>The Marten module's assembly.</summary>
     public static Assembly MartenAssembly => typeof(MartenOptions).Assembly;
 
-    /// <summary>All four assemblies, the shared studio's first; four distinct ones, or the split did not happen.</summary>
-    public static IReadOnlyList<Assembly> Assemblies => [SharedAssembly, DiagnosticsAssembly, MartenAssembly, ShellAssembly];
+    /// <summary>All five assemblies, the shared studio's first; five distinct ones, or the split did not happen.</summary>
+    public static IReadOnlyList<Assembly> Assemblies => [SharedAssembly, KitAssembly, DiagnosticsAssembly, MartenAssembly, ShellAssembly];
 
     /// <summary>
     /// <c>src/&lt;project&gt;/&lt;segments&gt;</c> for each database project (<see cref="Databases" />), as a repository-relative path with forward

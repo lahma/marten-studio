@@ -6,8 +6,8 @@ using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Services.Schema;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Integration.Tests.Generation;
 

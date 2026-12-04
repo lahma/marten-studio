@@ -9,6 +9,7 @@ using DataStudio.Postgres.Internal;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Services.Settings;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio;
 

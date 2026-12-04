@@ -3,11 +3,10 @@ using System.Text.Json;
 using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using DataStudio.Marten.Integration.Tests.Logging;
-using DataStudio.Postgres.Services.Database;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

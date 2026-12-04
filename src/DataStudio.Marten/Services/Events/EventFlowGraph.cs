@@ -13,7 +13,7 @@ using Marten.Schema;
 
 using DataStudio.Marten.Services.Documents;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Services.Events;
 

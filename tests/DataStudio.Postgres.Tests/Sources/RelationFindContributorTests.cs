@@ -2,9 +2,8 @@ using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Support;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Find;
 using DataStudio.Postgres.Services.Postgres;
+using DataStudio.Database.Services.Find;
 
 namespace DataStudio.Postgres.Tests.Sources;
 

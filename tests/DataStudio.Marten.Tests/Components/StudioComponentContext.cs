@@ -21,8 +21,9 @@ using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Live;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Marten.Tests.Components;
 
@@ -73,7 +74,7 @@ internal class StudioComponentContext : BunitContext
         RelationshipData = new FakeRelationshipDataService();
         DatabaseObjects = new FakeDatabaseObjectService();
         TableRows = new FakeTableRowService();
-        DatabaseBrowser = new DataStudio.Postgres.Services.Database.DatabaseBrowserState();
+        DatabaseBrowser = new DataStudio.Database.Services.Database.DatabaseBrowserState();
         AuthorizationService = new TestStoreAuthorizationService();
         AuthenticationState = new TestAuthenticationStateProvider();
 
@@ -91,6 +92,7 @@ internal class StudioComponentContext : BunitContext
         Services.AddSingleton<IShellSettings, ShellSettings>();
         Services.AddSingleton<IStudioSettings>(static provider =>
             new MartenSettings(provider.GetRequiredService<IOptions<MartenOptions>>(), provider.GetRequiredService<IShellSettings>()));
+        Services.AddSingleton<IDatabaseSettings>(static provider => provider.GetRequiredService<IStudioSettings>());
         Services.AddSingleton(MartenDescriptor.Instance);
         Services.AddSingleton<IStudioLinks, MartenLinks>();
         Services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
@@ -107,16 +109,16 @@ internal class StudioComponentContext : BunitContext
 
         // Document detail renders the "referenced by" panel, so every detail test needs this one too. A
         // test about the relationships screen registers its own instance through the hook, which wins.
-        Services.AddSingleton<DataStudio.Postgres.Services.Relationships.IRelationshipDataService>(RelationshipData);
+        Services.AddSingleton<DataStudio.Database.Services.Relationships.IRelationshipDataService>(RelationshipData);
 
         // The database browser's pages read through this one; a test that needs other answers sets them on
         // the fake rather than registering its own.
-        Services.AddSingleton<DataStudio.Postgres.Services.Database.IDatabaseObjectService>(DatabaseObjects);
-        Services.AddSingleton<DataStudio.Postgres.Services.Database.ITableRowService>(TableRows);
+        Services.AddSingleton<DataStudio.Database.Services.Database.IDatabaseObjectService>(DatabaseObjects);
+        Services.AddSingleton<DataStudio.Database.Services.Database.ITableRowService>(TableRows);
         Services.AddSingleton(DatabaseBrowser);
 
         // Every live page builds its own loop from this, so the circuit's container never tracks one.
-        Services.AddSingleton(DataStudio.Postgres.Services.Live.DatabaseLiveLogs.For());
+        Services.AddSingleton(DataStudio.Database.Services.Live.DatabaseLiveLogs.For());
         Services.AddScoped<StudioLiveUpdatesFactory>();
 
         // 1.2-H-A: Mark on Statements, Storage and Maintenance - the circuit's, so the context's one root is the one circuit.
@@ -141,7 +143,7 @@ internal class StudioComponentContext : BunitContext
         Services.AddSingleton<StudioAuthorization>();
 
         // 1.2-SCOPE-3: the header's Find box. No contributor is registered, so the box is not drawn; a test that wants it adds its own.
-        Services.AddSingleton<DataStudio.Postgres.Services.Find.FindService>();
+        Services.AddSingleton<DataStudio.Database.Services.Find.FindService>();
 
         // The time zone is pinned here rather than by resolving the state in this constructor: bUnit
         // seals its service provider the moment anything is resolved from it, and a derived context - one
@@ -233,7 +235,7 @@ internal class StudioComponentContext : BunitContext
     public FakeTableRowService TableRows { get; }
 
     /// <summary>The Rows tab's per-circuit memory - "Run anyway", keyset history, the page a row came from.</summary>
-    public DataStudio.Postgres.Services.Database.DatabaseBrowserState DatabaseBrowser { get; }
+    public DataStudio.Database.Services.Database.DatabaseBrowserState DatabaseBrowser { get; }
 
     /// <summary>The policy engine, and the record of what it was asked.</summary>
     public TestStoreAuthorizationService AuthorizationService { get; }
@@ -328,7 +330,7 @@ internal class StudioComponentContext : BunitContext
     {
         if (typeof(TComponent) == typeof(DataStudio.Components.Layout.StudioLayout)
             || typeof(TComponent) == typeof(DataStudio.Components.Layout.NavMenu)
-            || typeof(TComponent) == typeof(DataStudio.Postgres.Components.Layout.ScopeSelector))
+            || typeof(TComponent) == typeof(DataStudio.Database.Components.Layout.ScopeSelector))
         {
             NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
             if (string.Equals(navigation.Uri, navigation.BaseUri, StringComparison.Ordinal))

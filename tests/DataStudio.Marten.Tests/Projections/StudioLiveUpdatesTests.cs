@@ -1,7 +1,7 @@
 using DataStudio.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
-using DataStudio.Postgres.Services.Live;
+using DataStudio.Database.Services.Live;
 
 namespace DataStudio.Marten.Tests.Projections;
 

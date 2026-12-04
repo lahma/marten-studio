@@ -37,7 +37,7 @@ public partial class PostgresWordsTests
     [
         nameof(StudioText.StoreDependencyDenial), nameof(StudioText.StoreInternalTitle), nameof(StudioText.StoreNotice),
         nameof(StudioText.OwnerFilterStoreTitle), nameof(StudioText.OwnerFilterOtherTitle),
-        nameof(StudioText.MartenTablePartitionParameters),
+        nameof(StudioText.MartenTablePartitionParameters), nameof(StudioText.StoreDefinitionDenial), nameof(StudioText.StoreOwnObjects), nameof(StudioText.StoreName),
     ];
 
     /// <summary>

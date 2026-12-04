@@ -3,6 +3,7 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 
 using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Postgres.Services.Relationships;
 

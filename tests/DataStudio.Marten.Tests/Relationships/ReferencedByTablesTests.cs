@@ -9,7 +9,7 @@ using DataStudio.Marten.Tests.Documents;
 using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
 using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
 using ReferencedByPanel = DataStudio.Marten.Components.Pages.Documents.ReferencedBy;
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;
 

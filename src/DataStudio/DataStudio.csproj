@@ -41,6 +41,7 @@
   <!-- The modules, and the test projects that read the shell's internals. The shell and its modules are one program split in several files, and
        each module is packed with an exact dependency on its own build of this one. -->
   <ItemGroup>
+    <InternalsVisibleTo Include="DataStudio.Database" />
     <InternalsVisibleTo Include="DataStudio.Postgres" />
     <InternalsVisibleTo Include="DataStudio.Marten" />
     <InternalsVisibleTo Include="DataStudio.Kafka" />

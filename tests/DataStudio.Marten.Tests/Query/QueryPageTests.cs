@@ -14,11 +14,10 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 
 using QueryPage = DataStudio.Marten.Components.Pages.Query.Query;
-using DataStudio.Postgres.Components.Pages.Query;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Components.Pages.Query;
 
 namespace DataStudio.Marten.Tests.Query;
 

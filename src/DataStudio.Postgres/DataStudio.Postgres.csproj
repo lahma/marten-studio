@@ -41,6 +41,12 @@
     <ProjectReference Include="../DataStudio/DataStudio.csproj" />
   </ItemGroup>
 
+  <!-- The database kit under every database module (the pages and services it shares with the Marten module and the SQLite module): DataStudio.Postgres is packed with an exact
+       dependency on its own build of it. -->
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio.Database/DataStudio.Database.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <SupportedPlatform Include="browser" />
   </ItemGroup>
@@ -81,6 +87,19 @@
     </ItemGroup>
     <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Postgres.Diagnostics'))' == ''"
            Text="DataStudio.Postgres must depend on exactly its own DataStudio.Postgres.Diagnostics build, and pack found no DataStudio.Postgres.Diagnostics project reference to pin." />
+  </Target>
+
+  <!-- Exactly its own DataStudio.Database, for the same reason and by the same mechanism as DataStudioPostgresPinsDiagnosticsExactly above: the kit grants this assembly its
+       internals, so DataStudio.Database [x.y.z] goes into the nuspec, not NuGet's default >=. A host that ends up with another DataStudio.Database anyway is stopped at startup
+       by Internal/PostgresDiagnosticsVersionGuard.cs, which checks the kit beside the engine. -->
+  <Target Name="DataStudioPostgresPinsDatabaseKitExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Database'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Database'))' == ''"
+           Text="DataStudio.Postgres must depend on exactly its own DataStudio.Database build, and pack found no DataStudio.Database project reference to pin." />
   </Target>
 
   <!-- Exactly its own DataStudio, for the same reason and by the same mechanism as DataStudioPostgresPinsDiagnosticsExactly above: the shell grants this

@@ -12,10 +12,8 @@ using Npgsql;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Sources;
@@ -790,7 +788,7 @@ public class PostgresSourceProviderTests
     {
         IStudioSettings settings = PostgresSettings.Of(options);
         StudioAuthorization authorization = new(settings, PostgresDescriptor.Instance, policy, new TestAuthenticationStateProvider());
-        return new StudioSourceResolver(harness.Provider, authorization, PostgresDescriptor.Instance, logger, throttle);
+        return new StudioSourceResolver(harness.Provider, authorization, PostgresDescriptor.Instance, settings, logger, throttle);
     }
 
     // 1.0-HARD, item 1: a host's source code never reaches a page raw

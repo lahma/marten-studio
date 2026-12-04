@@ -20,7 +20,9 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
-using DataStudio.Postgres.Services.Sources;
+using DataStudio.Database.Services.Query;
+using DataStudio.Database.Services.Sources;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Services.Documents;
 

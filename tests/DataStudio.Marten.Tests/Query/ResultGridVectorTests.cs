@@ -12,6 +12,7 @@ using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Sources;
 
 using MartenQueryBody = DataStudio.Marten.Components.Pages.Query.Query;
+using DataStudio.Database.Components.Pages.Query;
 
 namespace DataStudio.Marten.Tests.Query;
 

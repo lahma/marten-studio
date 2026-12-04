@@ -1,7 +1,6 @@
 using Bunit;
 
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Components;
 

@@ -4,6 +4,9 @@ shown only with PostgresOptions.Capabilities.ViewDatabaseActivity
 [ActivityShownWith]
 shown with PostgresOptions.Capabilities.ViewDatabaseActivity
 
+[AggregateHasNoBody]
+An aggregate has no body Postgres will print: pg_get_functiondef refuses aggregates (42809).
+
 [AmbiguousPoolNotChecked]
 More than one Npgsql pool in this process reports under the name of this data source's pool - its connection string, or on Npgsql 11 its Application Name. They are a second data source built from the same connection string, NpgsqlConnections opened with it, or on Npgsql 11 a data source of another database with the same Application Name, and Npgsql reports each under that same name. Their numbers differ, so which pool is this data source's cannot be told, and the pool is not judged; naming the other data source (NpgsqlDataSourceBuilder.Name), or giving its connections an Application Name of their own, tells them apart.
 
@@ -63,6 +66,9 @@ await using var connection = await dataSource.OpenConnectionAsync(cancellationTo
 await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 // ... work ...
 await transaction.CommitAsync(cancellationToken);
+
+[EngineName]
+Postgres
 
 [EveryDatabasesConnections]
 this application's and everybody else's
@@ -357,14 +363,23 @@ Your account may not see the statements this database runs. The write policy (Po
 [StorageStorePolicyDenial]
 Your account may not see this database's storage. The source policy (PostgresOptions.SourceAuthorizationPolicy) refused this data source and database.
 
+[StoreDefinitionDenial]
+The definitions of Marten's own objects here need PostgresOptions.Capabilities.BrowseDatabase: PostgresOptions.Capabilities.ViewDefinitions covers the host's own objects only.
+
 [StoreDependencyDenial]
 This view reads one of Marten's own tables - a document or event table, or Marten's bookkeeping - whose rows are never read here: browse them on the Marten pages, where the store's tenancy and visibility rules apply.
 
 [StoreInternalTitle]
 Named like Marten's own (mt_): a Marten store's document, event or bookkeeping object. Its rows are never read here; browse them on the Marten pages.
 
+[StoreName]
+Marten
+
 [StoreNotice]
 This database holds a Marten store; browse its documents on the Marten pages, where its tenancy and visibility rules apply.
+
+[StoreOwnObjects]
+Marten's own objects
 
 [StrongerLockExamples]
 a migration's ALTER TABLE, a TRUNCATE

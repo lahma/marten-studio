@@ -26,7 +26,6 @@ using MartenCoordinator = Marten.Events.Daemon.Coordination.IProjectionCoordinat
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 
