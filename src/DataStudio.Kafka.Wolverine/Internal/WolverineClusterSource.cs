@@ -106,7 +106,8 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
         // has connected the parent, and that is part of starting. With no host lifetime registered there is nothing to wait for.
         IHostApplicationLifetime? lifetime = services.GetService<IHostApplicationLifetime>();
         bool started = lifetime is null || lifetime.ApplicationStarted.IsCancellationRequested;
-        bool incomplete = settings.IncludeTenants && !started;
+        bool incomplete = !started && settings.IncludeTenants;
+        bool serversPending = false;
 
         try
         {
@@ -133,10 +134,19 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
             foreach (KafkaTransport transport in wolverine.Transports.OfType<KafkaTransport>().ToArray())
             {
+                // A transport whose servers Wolverine sets when it starts (UseKafkaUsingNamedConnection) has none yet: it is listed by the second read, whatever IncludeTenants says.
+                if (!started && !HasBootstrapServers(transport) && !IsExcluded(transport))
+                {
+                    serversPending = true;
+                    continue;
+                }
+
                 AddTransport(clusters, notes, usedKeys, wolverine, transport, listTenants: settings.IncludeTenants && started);
             }
 
-            if (clusters.Count == 0 && notes.Count == 0)
+            incomplete |= serversPending && !started;
+
+            if (clusters.Count == 0 && notes.Count == 0 && !serversPending)
             {
                 notes.Add(KafkaWolverineText.NoKafkaTransport());
             }
@@ -148,12 +158,23 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
         }
 
         return incomplete
-            ? new KafkaClusterContribution(clusters, notes, Incomplete: true, IncompleteNote: IncompleteNote, CompleteWhen: lifetime!.ApplicationStarted)
+            ? new KafkaClusterContribution(clusters, notes, Incomplete: true, IncompleteNote: serversPending ? ClustersNote : IncompleteNote, CompleteWhen: lifetime!.ApplicationStarted)
             : new KafkaClusterContribution(clusters, notes);
     }
 
     /// <summary>The Settings page's sentence while the tenants are not read yet.</summary>
     internal const string IncompleteNote = KafkaWolverineText.TenantClustersListedAfterStart;
+
+    /// <summary>The Settings page's sentence while a transport's servers are not set yet (with or without tenants pending).</summary>
+    internal const string ClustersNote = KafkaWolverineText.ClustersListedAfterStart;
+
+    /// <summary>Whether a broker is left out of discovery: no cluster, topics, groups, tenants or note.</summary>
+    private bool IsExcluded(KafkaTransport transport) =>
+        !string.Equals(transport.Protocol, DefaultProtocol, StringComparison.Ordinal) && settings.ExcludedBrokers.Contains(transport.Protocol);
+
+    /// <summary>Whether a transport has bootstrap servers on either client: the test <see cref="TryConnection" /> makes.</summary>
+    private static bool HasBootstrapServers(KafkaTransport transport) =>
+        !string.IsNullOrWhiteSpace(transport.ConsumerConfig.BootstrapServers) || !string.IsNullOrWhiteSpace(transport.AdminClientConfig.BootstrapServers);
 
     /// <summary>
     /// Whether a transport type keeps its Kafka configuration the way this build reads it: the public instance properties <c>ConsumerConfig</c>, <c>ProducerConfig</c> and
@@ -296,7 +317,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
         bool hasConsumer = !string.IsNullOrWhiteSpace(consumerOptions.BootstrapServers);
         bool hasAdmin = !string.IsNullOrWhiteSpace(adminOptions.BootstrapServers);
 
-        if (!hasConsumer && !hasAdmin)
+        if (!HasBootstrapServers(transport))
         {
             notes.Add(KafkaWolverineText.NoBootstrapServers(label));
             return false;

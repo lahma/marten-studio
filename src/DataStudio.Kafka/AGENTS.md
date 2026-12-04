@@ -95,7 +95,7 @@ Full text: [kafka.md](../../docs/maintainers/kafka.md#d42).
 
 **D43 — `DataStudio.Kafka.Wolverine` discovers configuration and nothing else.** `UseWolverineKafka()` reads the built
 `WolverineOptions` when the cluster registry is first built, through `DataStudio.Kafka.Core`'s internal `IKafkaClusterSource`
-(`InternalsVisibleTo`, an exact pin and a version guard), and its tenants once more after the host has started. It starts,
+(`InternalsVisibleTo`, an exact pin and a version guard), and, once more after the host has started, its tenants and any transport whose servers Wolverine sets at start. It starts,
 connects and writes nothing, runs no builder callback itself (it hands the consumer and admin ones, unrun, to the Dekaf driver, which runs them behind its check, and never reads the producer's), and reads no message store or handler graph. Broker-per-tenant
 clusters (`{cluster}/{tenant}`, `TenantId` on the resource, listed only under their listed cluster) come from a
 reflection probe of three members that fails closed, and list the tenant's own consumer group for every topic whose group is the parent's when the tenant sets one, as Wolverine 7 runs its listeners (from 7.0.0-rc.5); a Wolverine whose transport does not keep Wolverine 7's own option types (a later Wolverine

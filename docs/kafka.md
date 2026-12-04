@@ -438,7 +438,9 @@ Wolverine 7 (as 6.61 did) keeps its broker-per-tenant registrations internal. Th
 nothing when Wolverine's shape differs. A tenant's cluster has no configuration until Wolverine has connected it, which
 happens as the application starts, so the Kafka module reads tenants only after the application has started: until then the
 Settings page says "Not listed: some clusters, because the application had not started", and the first read after it adds the
-tenants Wolverine has connected. A tenant Wolverine had not connected by then is not listed.
+tenants Wolverine has connected. A tenant Wolverine had not connected by then is not listed. The same holds for a transport whose
+servers Wolverine sets when it starts (`UseKafkaUsingNamedConnection(...)`), with or without `IncludeTenants`: it has none before, so it is
+listed after the application has started too, and a transport that still has none then is noted.
 
 The Settings page says what was not listed and why, without names.
 
