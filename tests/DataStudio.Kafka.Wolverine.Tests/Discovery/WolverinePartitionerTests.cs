@@ -296,6 +296,43 @@ public class WolverinePartitionerTests
             .Should().Be("Wolverine sender" + KafkaWolverineText.CustomEnvelopeMapper);
     }
 
+    /// <summary>Wolverine's raw-JSON mapper (<c>PublishRawJson()</c>) is its own and sets no partition, so its topics keep their claim and say only that headers may differ (F1).</summary>
+    [Fact]
+    public void A_topic_with_Wolverines_raw_JSON_mapper_keeps_its_claim_and_says_only_that_header_names_may_differ()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport transport = WolverineRig.Default(options);
+        KafkaTopic raw = WolverineRig.Send<OrderPlaced>(transport, "raw.v1");
+        raw.EnvelopeMapper = (IKafkaEnvelopeMapper) Activator.CreateInstance(typeof(KafkaTopic).Assembly.GetType("Wolverine.Kafka.JsonOnlyMapper", throwOnError: true)!, raw)!;
+        options.UseKafka("broker:9092").AddTenant("acme", "tenant:9092");
+        WolverineRig.ConnectTenants(options, transport);
+
+        ClaimOf(options, "raw.v1").Should().BeSameAs(WolverineTopicReader.StickyMurmur2);
+        ClaimOf(options, "raw.v1", tenant: "acme").Should().BeSameAs(WolverineTopicReader.StickyMurmur2);
+        WolverineRig.Contribute(options).Clusters.Single(static x => x.TenantId is null).Topics.Single().Description
+            .Should().Be("Wolverine sender" + KafkaWolverineText.CustomEnvelopeMapperHeaders);
+    }
+
+    /// <summary>A mapper on the topic-routing endpoint (<c>ToKafkaTopics().UseInterop(...)</c>) maps every record it routes into any topic, so no topic is claimed, on the parent and on a tenant (F2).</summary>
+    [Fact]
+    public void A_mapper_that_may_place_records_on_the_topic_routing_endpoint_takes_every_claim_away()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport transport = WolverineRig.Default(options);
+        WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
+        WolverineRig.Send<string>(transport, KafkaTopic.WolverineTopicsName);
+        options.UseKafka("broker:9092").AddTenant("acme", "tenant:9092");
+        WolverineRig.ConnectTenants(options, transport);
+
+        ClaimOf(options, "plain.v1").Should().BeSameAs(WolverineTopicReader.StickyMurmur2, "control: the routing endpoint has the default mapper");
+        ClaimOf(options, "plain.v1", tenant: "acme").Should().BeSameAs(WolverineTopicReader.StickyMurmur2);
+
+        transport.Topics[KafkaTopic.WolverineTopicsName].EnvelopeMapper = new PinningMapper();
+
+        ClaimOf(options, "plain.v1").Should().BeNull();
+        ClaimOf(options, "plain.v1", tenant: "acme").Should().BeNull("the tenant's routing endpoint is the same endpoint, with the same mapper");
+    }
+
     private sealed class PinningMapper : IKafkaEnvelopeMapper
     {
         public void MapIncomingToEnvelope(global::Wolverine.Envelope envelope, global::Dekaf.Consumer.ConsumeResult<string, byte[]> incoming)

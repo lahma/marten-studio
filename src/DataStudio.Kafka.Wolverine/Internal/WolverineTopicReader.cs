@@ -14,12 +14,14 @@ namespace DataStudio.Kafka.Internal;
 /// <param name="Topics">The topics, ordinal by name.</param>
 /// <param name="ConsumerGroups">The distinct consumer groups of its listeners, ordinal.</param>
 /// <param name="Notes">What was not listed and why.</param>
-/// <param name="CustomMapperTopics">The topics an endpoint with a custom envelope mapper writes to, which make no partitioner claim on any cluster.</param>
+/// <param name="MapperMayPlaceTopics">The topics one of whose endpoints has an envelope mapper that may place a record in a partition, which make no partitioner claim on any cluster.</param>
+/// <param name="RoutingMapperMayPlace">Whether the topic-routing endpoint (<c>wolverine.topics</c>) has such a mapper: it can reach every topic, so none makes a claim on any cluster.</param>
 internal sealed record WolverineTopicRead(
     IReadOnlyList<KafkaDiscoveredTopic> Topics,
     IReadOnlyList<string> ConsumerGroups,
     IReadOnlyList<KafkaSourceNote> Notes,
-    IReadOnlySet<string> CustomMapperTopics);
+    IReadOnlySet<string> MapperMayPlaceTopics,
+    bool RoutingMapperMayPlace);
 
 /// <summary>
 /// Reads one Kafka transport's topics (D43, decision 5.5). It enumerates <c>Topics</c> and never indexes it - the indexer creates an endpoint - and
@@ -37,6 +39,9 @@ internal static class WolverineTopicReader
     private const string RetryInfix = ".retry.";
 
     private const string EnvelopeMapperTypeName = "Wolverine.Kafka.Internals.KafkaEnvelopeMapper";
+
+    /// <summary>Wolverine's raw-JSON mapper (<c>PublishRawJson()</c>, <c>ReceiveRawJson&lt;T&gt;()</c>), internal to Wolverine: it sets a record's key, value and ping header, and never its partition.</summary>
+    private const string JsonOnlyMapperTypeName = "Wolverine.Kafka.JsonOnlyMapper";
 
     /// <summary>Reads <paramref name="transport" />'s topics.</summary>
     /// <param name="transport">A Kafka transport of the application's Wolverine configuration.</param>
@@ -120,9 +125,9 @@ internal static class WolverineTopicReader
                 .Order(StringComparer.Ordinal),
         ];
 
-        HashSet<string> customMapper = new(byName.Values.Where(static x => x.CustomMapper).Select(static x => x.Name), StringComparer.Ordinal);
+        HashSet<string> mayPlace = new(byName.Values.Where(static x => x.MapperMayPlace).Select(static x => x.Name), StringComparer.Ordinal);
 
-        return new WolverineTopicRead(topics, groups, notes, customMapper);
+        return new WolverineTopicRead(topics, groups, notes, mayPlace, routing.MapperMayPlace);
     }
 
     private static void Add(
@@ -176,17 +181,30 @@ internal static class WolverineTopicReader
         }
 
         accumulator.CloudEvents |= IsCloudEvents(endpoint.DefaultSerializer, cloudEventsSerializers);
-        accumulator.CustomMapper |= endpoint.EnvelopeMapper is { } mapper
-            && !string.Equals(mapper.GetType().FullName, EnvelopeMapperTypeName, StringComparison.Ordinal);
+        accumulator.CustomMapper |= IsCustomMapper(endpoint.EnvelopeMapper);
+        accumulator.MapperMayPlace |= MapperMayPlaceRecords(endpoint.EnvelopeMapper);
 
         if (!accumulator.PartitionerRead)
         {
             // The first endpoint of a name decides, claim or none: a later endpoint of the same name must not claim what the first would not.
-            // Whether a custom mapper is on any endpoint of the name is decided in ToTopic, which drops the claim.
+            // Whether a mapper that may place a record is on any endpoint of the name is decided in ToTopic, which drops the claim.
             accumulator.Partitioner = routing.Apply(ClaimOf(transport, endpoint, v6DefaultsRestored));
             accumulator.PartitionerRead = true;
         }
     }
+
+    /// <summary>Whether a mapper is not Wolverine's default one: its header names may differ, which a topic's description says.</summary>
+    private static bool IsCustomMapper(object? mapper) =>
+        mapper is not null && !string.Equals(mapper.GetType().FullName, EnvelopeMapperTypeName, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether a mapper may place a record in a partition, which no partitioner claim describes (Wolverine 7's <c>OutgoingKafkaRecord.Partition</c> is public). Wolverine's own two mappers place nothing,
+    /// <c>KafkaEnvelopeMapper</c> and the raw-JSON <c>JsonOnlyMapper</c>, and are known by their exact type; every other type may, a subclass of either included, because a subclass can set the partition.
+    /// A customisation of Wolverine's own mapper (<c>UseInterop</c> with an <c>Action</c>) keeps its type and cannot be seen without reading a private field: only D39's sampling checks such a claim.
+    /// </summary>
+    private static bool MapperMayPlaceRecords(object? mapper) =>
+        mapper is not null
+        && mapper.GetType().FullName is not (EnvelopeMapperTypeName or JsonOnlyMapperTypeName);
 
     /// <summary>
     /// Whether an endpoint's serializer writes structured CloudEvents: Wolverine's own mapper, or one of (or assignable to) the types the host declared (#71).
@@ -264,7 +282,7 @@ internal static class WolverineTopicReader
     /// cluster's, and the tenant's own consumer options then fill it in (<c>KafkaTenant.Compile</c> gives the tenant's transport the parent's, which the tenant's <c>Configure</c> may change). So a topic
     /// whose listed group is the parent's effective one takes the tenant's, and a retry tier's group, or a topic's own, stays.
     /// </para>
-    /// <para>A topic an endpoint with a custom envelope mapper writes to makes no claim here either: the mapper is the endpoint's, and a tenant's topic is the same endpoint.</para>
+    /// <para>A topic one of whose endpoints has a mapper that may place a record makes no claim here either: the mapper is the endpoint's, and a tenant's topic is the same endpoint. The same holds for every topic where the topic-routing endpoint has one.</para>
     /// </remarks>
     /// <param name="read">What the parent's topology gave.</param>
     /// <param name="parentTransport">The parent's transport.</param>
@@ -290,11 +308,10 @@ internal static class WolverineTopicReader
             [
                 .. read.Topics.Select(x => x with
                 {
-                    Partitioner = read.CustomMapperTopics.Contains(x.Name) ? null : claim,
+                    Partitioner = read.RoutingMapperMayPlace || read.MapperMayPlaceTopics.Contains(x.Name) ? null : claim,
                     ConsumerGroup = GroupOf(x.ConsumerGroup),
                 }),
             ],
-            ConsumerGroups = [.. read.ConsumerGroups.Select(GroupOf).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
         };
     }
 
@@ -324,7 +341,8 @@ internal static class WolverineTopicReader
     /// </summary>
     /// <param name="Active">Whether the routing endpoint has a subscription.</param>
     /// <param name="Claim">The routing endpoint's own claim, by the precedence of any endpoint.</param>
-    private readonly record struct Routing(bool Active, KafkaPartitioner? Claim)
+    /// <param name="MapperMayPlace">Whether the routing endpoint's envelope mapper may place a record (<c>ToKafkaTopics().UseInterop(...)</c>): then it can place a record of any topic it reaches, and no topic is claimed.</param>
+    private readonly record struct Routing(bool Active, KafkaPartitioner? Claim, bool MapperMayPlace)
     {
         public static Routing Of(KafkaTransport transport, IEnumerable<KafkaTopic> endpoints, bool v6DefaultsRestored)
         {
@@ -332,9 +350,10 @@ internal static class WolverineTopicReader
             {
                 if (endpoint is not KafkaTopicGroup
                     && string.Equals(endpoint.TopicName, KafkaTopic.WolverineTopicsName, StringComparison.Ordinal)
-                    && endpoint.Subscriptions.Count > 0)
+                    && (endpoint.Subscriptions.Count > 0 || MapperMayPlaceRecords(endpoint.EnvelopeMapper)))
                 {
-                    return new Routing(true, ClaimOf(transport, endpoint, v6DefaultsRestored));
+                    // A mapper the host set on the endpoint is its intent to write through it, with or without a subscription (BroadcastToTopicAsync needs none).
+                    return new Routing(endpoint.Subscriptions.Count > 0, ClaimOf(transport, endpoint, v6DefaultsRestored), MapperMayPlaceRecords(endpoint.EnvelopeMapper));
                 }
             }
 
@@ -347,6 +366,11 @@ internal static class WolverineTopicReader
         /// </summary>
         public KafkaPartitioner? Apply(KafkaPartitioner? claim)
         {
+            if (MapperMayPlace)
+            {
+                return null;
+            }
+
             if (!Active || ReferenceEquals(claim, Claim))
             {
                 return claim;
@@ -424,6 +448,8 @@ internal static class WolverineTopicReader
 
         public bool CustomMapper { get; set; }
 
+        public bool MapperMayPlace { get; set; }
+
         public KafkaPartitioner? Partitioner { get; set; }
 
         public bool PartitionerRead { get; set; }
@@ -453,9 +479,13 @@ internal static class WolverineTopicReader
                         _ => "Wolverine sender",
                     };
 
-            if (CustomMapper)
+            if (MapperMayPlace)
             {
                 description += KafkaWolverineText.CustomEnvelopeMapper;
+            }
+            else if (CustomMapper)
+            {
+                description += KafkaWolverineText.CustomEnvelopeMapperHeaders;
             }
 
             // A dead letter is produced with the options of the listener that failed, whichever it is (KafkaListener.cs:724 at V7.0.0-rc.4), so no one partitioner places the records of this topic,
@@ -467,7 +497,7 @@ internal static class WolverineTopicReader
                 Serializer,
                 Listener && !DeadLetter ? ConsumerGroup : null,
                 CloudEvents,
-                DeadLetter || CustomMapper ? null : Partitioner,
+                DeadLetter || MapperMayPlace ? null : Partitioner,
                 WolverineClusterSource.SourceName,
                 description);
         }
