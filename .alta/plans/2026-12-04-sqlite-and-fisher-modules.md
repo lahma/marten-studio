@@ -129,17 +129,26 @@ page sizes, `AddDataSource`, `AddDatabaseSource`), `SqliteCapabilities` (`RunSql
 (`DbDataSource` instances in DI, or a source the host writes), never on a connection string in the studio's options.
 
 SQLite has no read-only transaction and no `statement_timeout`, and one writer per file. So the read guard, a new
-decision beside D13, is four layers, every one on every studio connection:
+decision beside D13, is four layers, every one on every studio connection (the spike's evidence is in
+*The evidence behind the plan*):
 
-1. The connection is opened from the host's connection string with `Mode=ReadOnly`: nothing can write, and a missing
-   file is never created. A named shared-cache memory database may not open read-only (0.2 checks); if it cannot, it
-   relies on the next two layers. A private `:memory:` database cannot be reached at all, and the page says so.
-2. `PRAGMA query_only = 1`.
-3. An authorizer, set with `sqlite3_set_authorizer` through `SqliteConnection.Handle`, refuses `ATTACH`, `DETACH`,
-   every write and every pragma assignment.
-4. A time budget. Cancellation interrupts the statement (`sqlite3_interrupt`), and no read transaction outlives one
-   call. In rollback-journal mode a reader stops the host's writer from committing; in WAL mode a long reader stops
-   checkpoints and the WAL file grows.
+1. The connection is the studio's own, built from the host's connection string with `Mode=ReadOnly` and
+   `Pooling=False`, and never taken from the host's `DbDataSource`: nothing can write, a missing file is never created,
+   and the guard cannot reach a connection the host later gets from the pool (on a pooled connection it survives
+   `Close()`). A named shared-cache memory database cannot open read-only, so it relies on layers 2 and 3; a private
+   `:memory:` database cannot be reached at all, and the page says so.
+2. `PRAGMA query_only = 1`, which the authorizer keeps on (the visitor's own SQL could turn it off).
+3. An authorizer, set with `sqlite3_set_authorizer` through `SqliteConnection.Handle`. It is the load-bearing layer:
+   it refuses `ATTACH` and `DETACH` (which is also what stops `VACUUM INTO 'path'`, a full copy written anywhere that
+   layers 1 and 2 let through), every write, `load_extension`, and every pragma not on a read allowlist: the catalog
+   pragmas with an argument (`table_xinfo`, `index_list`, `foreign_key_list` and their kin) and the setting reads
+   without one, never a pragma that writes even without an argument (`optimize`, `incremental_vacuum`,
+   `wal_checkpoint`).
+4. A time budget. A statement runs on a worker thread, and cancellation calls `sqlite3_interrupt` itself:
+   Microsoft.Data.Sqlite's async methods run synchronously and its token, `CommandTimeout` and `Cancel()` do not stop
+   a running statement. A small `Default Timeout` keeps the studio from waiting on the host's writer. No read
+   transaction outlives one call: in rollback-journal mode a reader holds the host's writer off (up to the writer's
+   own busy timeout), and in WAL mode a long reader stops checkpoints and the WAL file grows.
 
 The module references `Microsoft.Data.Sqlite.Core`, never `Microsoft.Data.Sqlite`. The latter brings a native SQLite
 bundle that would replace the host's own: SQLCipher, or the operating system's library.
@@ -151,7 +160,7 @@ bundle that would replace the host's own: SQLCipher, or the operating system's l
 | Relationships | The kit's graph over `pragma_foreign_key_list` |
 | Query: SQL console, export, saved queries, and `EXPLAIN QUERY PLAN` drawn as a tree | The kit's console; the SQLite runner and plan tree are the module's own |
 | Connection: the connection string keyword by keyword (D33: `Password` shows only set or not set), the journal mode, `synchronous`, foreign keys, busy timeout, page size, compile options, the SQLite version | A SQLite page |
-| Storage: file size, page count, free pages, WAL size, and per-table sizes where `dbstat` is compiled in | A SQLite page |
+| Storage: file size, page count, free pages, WAL size, and per-table sizes where `dbstat` is compiled in (the bundled `e_sqlite3` does not have it, so the page probes) | A SQLite page |
 
 ### The Fisher module
 
@@ -177,8 +186,12 @@ How it reads is D6's and hard rule 14's counterpart, decided by what Fisher does
   `IProjectionCoordinator`, never `BuildProjectionDaemonAsync()` (hard rule 11 holds for Fisher too). Rebuild, rewind,
   skip and compaction go through `IEventStore`. Each is capability-gated and audited (hard rule 5).
 - **Databases and tenants come from `IDocumentStore.Tenancy`:** one file; a file per tenant, shared files included
-  (`SharedFiles()`); and tenants that appear at runtime (`DynamicTenancy`), listed without registering or migrating
-  them.
+  (`SharedFiles()`, always conjoined); and tenants that appear at runtime (`DynamicTenancy`), listed without registering
+  or migrating them: a directory source through `ITenantSource.AllAsync()`, a registry by reading `fi_tenants` on the
+  read-only connection (the registry source's `AllAsync()` creates its file and table), never `DatabaseFor` or
+  `RefreshAsync`. A listed file may not exist yet (`*DEFAULT*`), and is shown as not created.
+- **What a table has comes from the table:** Weasel's `ITable` from `BuildFeatureSchemas()` gives each document table's
+  name, columns, indexes and foreign keys; `DocumentMapping`'s metadata flags are not a sign that a column exists.
 
 Fisher's own pages are Configuration (its `StoreOptions` described) and Schema (check, preview, and apply under
 `ApplySchemaChanges`). The SQLite pages come with it under `{mount}/sqlite`. There, Fisher's `fi_` tables are shown as
@@ -193,24 +206,24 @@ behaviour, and they land before the modules that need them.
 
 ### Phase 0: prove the three unknowns (no change to `src/`)
 
-- [ ] 0.1 Fisher read access, on Fisher 2.0.0-rc.4. A `Mode=ReadOnly` connection built from a `FisherDatabase`'s
+- [x] 0.1 Fisher read access, on Fisher 2.0.0-rc.4. A `Mode=ReadOnly` connection built from a `FisherDatabase`'s
   `ConnectionString` reads while Fisher writes in WAL mode. Listing `Tenancy.AllDatabases()`, `SharedFiles()` and a
   `DynamicTenancy`'s source creates no file and no table. Record which Fisher and JasperFx calls create or migrate
   storage: sessions, `IDocumentStoreDiagnostics`, `CreateMigrationAsync`, `AssertDatabaseMatchesConfigurationAsync`,
   `ITenantSource.AllAsync`. Before asking Fisher for anything, search its open issues and pull requests.
-- [ ] 0.2 The SQLite read guard. Prove that `Mode=ReadOnly`, `query_only` and an authorizer set through
+- [x] 0.2 The SQLite read guard. Prove that `Mode=ReadOnly`, `query_only` and an authorizer set through
   `SqliteConnection.Handle` refuse `ATTACH`, writes and pragma assignments, and that cancellation interrupts a long
   statement. Measure how long a studio read can hold off a writer in rollback-journal mode, and how it delays
   checkpoints in WAL mode.
-- [ ] 0.3 The shell. On a throwaway branch, serve one page assembly at a segment other than its compile-time root:
-  route table, endpoint mapper and one link.
+- [x] 0.3 The shell. On a throwaway branch, serve one page assembly at a segment other than its compile-time root:
+  route table, endpoint mapper and one link. *Folded into 1.2: the real change behind tests, no throwaway branch.*
 
 ### Phase 1: the database kit (no behaviour change)
 
 - [ ] 1.1 `DataStudio.Database.Core`: move `StudioScope` and its models, the source seam (`IStudioSource`,
   `IStudioSourceProvider`, `IStudioDatabase` returning `DbConnection`), `StudioLogValue`, `StudioLogThrottle` and
   `StudioSnapshotCache` out of the Postgres engine. Add the fence test.
-- [ ] 1.2 The shell: `StudioPageAssembly` gains `Segment`. A module may hold several assemblies under one segment, and
+- [x] 1.2 The shell: `StudioPageAssembly` gains `Segment`. A module may hold several assemblies under one segment, and
   an assembly belongs to one module (from 0.3).
 - [ ] 1.3 `DataStudio.Database`: move the state, authorization, capability guard and `StudioCapability`, the audit gate,
   the scope selector, gate and host, the Find box and `IFindContributor`, the store seams, and the shared components
@@ -347,6 +360,19 @@ behaviour, and they land before the modules that need them.
   module supplies its own Query body to a shared page (`StudioDescriptor.QueryComponent`).
 - Size, counting comments: Postgres module about 69,000 lines, the Postgres engine 61,000, the Marten module 94,000.
   Roughly 25,000 of these lines move to the database kit and 30,000 to the store kit.
+
+**Phase 0's spike** (Fisher 2.0.0-rc.4, Microsoft.Data.Sqlite 10.0.15, SQLite 3.53.4; report `SPIKE-P0.md` in the
+campaign's orchestration folder):
+
+- A `Mode=ReadOnly` connection reads Fisher's WAL file while Fisher appends, with no error and no slower commits; only
+  the WAL grows while a reader holds a statement open. Listing a tenancy creates nothing, except a registry source's
+  `AllAsync()`. Sessions create missing tables and files; Fisher's diagnostics create a missing file and its sidecars,
+  and any Fisher connection sets `journal_mode=WAL` on the file.
+- The authorizer sees a pragma's argument for reads and writes alike, so it needs a name allowlist. `VACUUM INTO`
+  passes `Mode=ReadOnly` and `query_only`, and only the `ATTACH` denial stops it. `query_only` can be switched off by
+  SQL. The guard survives `Close()` on a pooled connection. Only `sqlite3_interrupt` stops a running statement.
+- `dbstat` is not compiled into the bundled `e_sqlite3`. `sqlite_stat1` exists only after `ANALYZE`, and its first
+  number is the row estimate.
 
 **Ruled out:**
 
