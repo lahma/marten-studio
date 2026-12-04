@@ -35,6 +35,14 @@ public class SqliteWordsTests
         string text = WordsSnapshot.OfInstance(SqliteText.Instance, new Dictionary<string, object?[][]>(StringComparer.Ordinal)
         {
             ["EveryCapabilityOff"] = [["SqliteOptions.ReadOnly"], ["DataStudioOptions.ReadOnly"]],
+            ["BrowseReadOnlyDenial"] = [["SqliteOptions.ReadOnly"], ["DataStudioOptions.ReadOnly"]],
+            ["DefinitionReadOnlyDenial"] = [["SqliteOptions.ReadOnly"], ["DataStudioOptions.ReadOnly"]],
+            ["ScopePolicyRefused"] = [[null]],
+            ["DefinitionWritePolicyDenialFor"] = [["ViewDefinitions"], ["BrowseDatabase"], ["ViewDefinitions and BrowseDatabase"]],
+            ["CapabilityOption"] = [["Example"]],
+            ["NoSelectPrivilegeForRole"] = [["example_role"]],
+            ["SequenceNoPrivilegeForRole"] = [["example_role"]],
+            ["ScopeReadRefused"] = [["14"]],
             ["OptionName"] = [["Example"]],
             ["HostRefusedRead"] = [["14"]],
             ["HostRefusedReadCode"] = [["14"]],
