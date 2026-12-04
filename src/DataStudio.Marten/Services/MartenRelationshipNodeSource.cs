@@ -2,6 +2,8 @@ using Marten;
 using Marten.Schema;
 
 using DataStudio.Marten.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Relationships;
 using DataStudio.Marten.Services.Schema;
@@ -104,7 +106,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
         string[] schemas = SchemaNames(scope);
         IReadOnlyDictionary<string, long> estimates;
 
-        await using (NpgsqlConnection connection = scope.Target.CreateConnection(StudioConnectionUsage.Read))
+        await using (NpgsqlConnection connection = scope.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read))
         {
             await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
@@ -225,7 +227,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
 
             if (inbound.Any(static x => !x.FromIsTable))
             {
-                await using NpgsqlConnection connection = resolved.Target.CreateConnection(StudioConnectionUsage.Read);
+                await using NpgsqlConnection connection = resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
                 await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
                 foreach (RelationshipEdge edge in inbound)
@@ -546,7 +548,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
 
         try
         {
-            await using NpgsqlConnection connection = grant.Grant.Resolved.Target.CreateConnection(StudioConnectionUsage.Read);
+            await using NpgsqlConnection connection = grant.Grant.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
             await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
             long count = await reads.Session()

@@ -1,4 +1,4 @@
-using DataStudio.Postgres.Services.Sources;
+using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Postgres.Services.Connection;
 

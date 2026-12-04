@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using Npgsql;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Live;
 

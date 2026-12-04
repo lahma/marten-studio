@@ -9,6 +9,7 @@ using Marten.Events.Projections.Flattened;
 using Marten.Schema;
 
 using DataStudio.Marten.Internal.Sql;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 
@@ -20,7 +21,6 @@ using Npgsql;
 
 using Weasel.Postgresql;
 using Weasel.Postgresql.Tables;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Schema;
 

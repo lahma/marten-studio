@@ -6,11 +6,11 @@ using Microsoft.Extensions.Options;
 
 using Npgsql;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Aurora;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Aurora;
@@ -62,9 +62,9 @@ public sealed class CapacityReaderTests : IDisposable
 
         public string Server => "127.0.0.1:1";
 
-        public NpgsqlDataSource? DataSource => dataSource;
+        public System.Data.Common.DbDataSource? DataSource => dataSource;
 
-        public NpgsqlConnection CreateConnection(StudioConnectionUsage usage) => dataSource.CreateConnection();
+        public System.Data.Common.DbConnection CreateConnection(StudioConnectionUsage usage) => dataSource.CreateConnection();
     }
 
     private ResolvedSource Resolved => new(

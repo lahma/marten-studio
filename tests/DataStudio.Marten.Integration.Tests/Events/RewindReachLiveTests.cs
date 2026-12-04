@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Events;

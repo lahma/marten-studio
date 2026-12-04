@@ -1,4 +1,4 @@
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Services;
 
 using Microsoft.Extensions.DependencyInjection;

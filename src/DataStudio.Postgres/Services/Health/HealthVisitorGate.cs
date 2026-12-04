@@ -1,3 +1,4 @@
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Health;

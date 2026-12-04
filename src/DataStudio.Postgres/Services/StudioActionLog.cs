@@ -2,6 +2,7 @@ using DataStudio.Services;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Services;

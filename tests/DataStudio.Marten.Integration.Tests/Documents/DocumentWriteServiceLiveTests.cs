@@ -9,6 +9,7 @@ using DataStudio.Marten.Services.Documents;
 using DataStudio.Services.Json;
 
 using Npgsql;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;

@@ -5,6 +5,7 @@ using Marten;
 using Marten.Storage;
 
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Sql;

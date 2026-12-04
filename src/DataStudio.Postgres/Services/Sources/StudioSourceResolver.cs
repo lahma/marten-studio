@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Sources;

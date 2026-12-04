@@ -3,6 +3,7 @@ using System.Globalization;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Services.Statements;
@@ -114,7 +115,7 @@ internal sealed class ForeignKeyWhatIfAction(HypotheticalIndexReader hypothetica
 
             IReadOnlyList<ForeignKeyLookupKey> keys;
 
-            await using (NpgsqlConnection connection = database.CreateConnection(StudioConnectionUsage.Read))
+            await using (NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.Read))
             {
                 await connection.OpenStudioAsync(cancellationToken).ConfigureAwait(false);
 

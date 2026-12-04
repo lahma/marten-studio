@@ -6,6 +6,7 @@ using DataStudio.Services;
 using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 using Page = DataStudio.Marten.Components.Pages.Projections.Projections;

@@ -4,6 +4,7 @@ using Bunit;
 
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
@@ -12,7 +13,6 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Primitives;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Marten.Tests.Database;

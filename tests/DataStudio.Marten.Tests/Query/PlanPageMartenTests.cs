@@ -21,7 +21,7 @@ public class PlanPageMartenTests
     /// <summary>The Plan page's facts read (0.10-A): the page is smoke-tested here, so it reads no relation.</summary>
     private sealed class NoFacts : IPlanFactsService
     {
-        public Task<PlanFacts> ReadAsync(DataStudio.Postgres.Services.StudioScope scope, QueryPlan plan, CancellationToken cancellationToken = default) =>
+        public Task<PlanFacts> ReadAsync(DataStudio.Database.Services.StudioScope scope, QueryPlan plan, CancellationToken cancellationToken = default) =>
             Task.FromResult(new PlanFacts(DateTimeOffset.UnixEpoch, [], []));
     }
 

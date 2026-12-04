@@ -19,8 +19,8 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Live;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Live;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 

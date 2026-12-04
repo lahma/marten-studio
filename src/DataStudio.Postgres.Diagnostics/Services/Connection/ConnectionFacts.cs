@@ -3,6 +3,7 @@ using System.Runtime.ExceptionServices;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
@@ -464,7 +465,7 @@ internal sealed record ConnectionFacts
             identified = await NamedPoolIdentities.ReadAsync(context, named, cancellationToken).ConfigureAwait(false);
         }
 
-        string? ownPoolName = context.Target.DataSource is { } own ? NamedPoolIdentities.NameOf(own) : null;
+        string? ownPoolName = context.Target.NpgsqlDataSource() is { } own ? NamedPoolIdentities.NameOf(own) : null;
 
         return ConnectionPoolSiblings.Count(identity, readings, identified?.Identities, identified?.CutOff ?? false, ownPoolName);
     }

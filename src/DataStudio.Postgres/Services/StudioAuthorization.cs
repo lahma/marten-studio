@@ -1,6 +1,7 @@
 using System.Security.Claims;
 
 using DataStudio.Services.Settings;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Settings;
 
 using Microsoft.AspNetCore.Authorization;

@@ -13,6 +13,7 @@ using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
 using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
 using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
 using WriteActions = DataStudio.Marten.Components.Pages.Documents.DocumentWriteActions;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Tests.Documents;

@@ -2,6 +2,7 @@ using System.Security.Claims;
 
 using Marten;
 
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 
 using Microsoft.AspNetCore.Components.Authorization;
@@ -9,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using Npgsql;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

@@ -1,6 +1,6 @@
 using DataStudio.Kafka.Core.Logging;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Kafka.Integration.Tests.Composition;
 

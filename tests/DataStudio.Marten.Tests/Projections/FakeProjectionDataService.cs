@@ -2,7 +2,7 @@ using JasperFx.Events.Projections;
 
 using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Support;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Tests.Projections;

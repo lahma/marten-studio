@@ -1,5 +1,6 @@
 using DataStudio.Components;
 using DataStudio.Postgres.Components;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Database;

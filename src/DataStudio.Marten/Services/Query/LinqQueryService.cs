@@ -14,6 +14,7 @@ using Marten.Storage;
 
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Configuration;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 
 using Microsoft.Extensions.DependencyInjection;

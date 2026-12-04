@@ -5,7 +5,7 @@ using Marten;
 using Marten.Storage;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 

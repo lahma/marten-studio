@@ -4,6 +4,7 @@ using Npgsql;
 
 using DataStudio.Postgres.Integration.Tests.Statements;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Sources;

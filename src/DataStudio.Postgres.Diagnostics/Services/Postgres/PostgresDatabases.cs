@@ -1,7 +1,9 @@
+using System.Data.Common;
+
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Sources;
+using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Postgres.Services.Postgres;
 
@@ -54,6 +56,12 @@ internal sealed record DataSourceDatabase(string Identity, NpgsqlDataSource Data
     public NpgsqlConnection CreateConnection(StudioConnectionUsage usage) =>
         StudioConnectionMeter.Attach(DataSource.CreateConnection(), pool: Pool ?? StudioConnectionPools.Of(DataSource));
 
+    /// <inheritdoc />
+    DbConnection IStudioDatabase.CreateConnection(StudioConnectionUsage usage) => CreateConnection(usage);
+
+    /// <inheritdoc />
+    DbDataSource? IStudioDatabase.DataSource => DataSource;
+
     private static (string Name, string Server) Describe(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
@@ -91,11 +99,11 @@ internal sealed record HostListedDatabase(string SourceKey, string Identity) : I
     public string Server => string.Empty;
 
     /// <inheritdoc />
-    public NpgsqlDataSource? DataSource => null;
+    public DbDataSource? DataSource => null;
 
     /// <inheritdoc />
     /// <exception cref="InvalidOperationException">Always: a listed database is opened through the source, never here.</exception>
-    public NpgsqlConnection CreateConnection(StudioConnectionUsage usage) =>
+    public DbConnection CreateConnection(StudioConnectionUsage usage) =>
         throw new InvalidOperationException(
             "The database '" + Identity + "' of source '" + SourceKey + "' has been listed, not opened: resolve the scope first.");
 }

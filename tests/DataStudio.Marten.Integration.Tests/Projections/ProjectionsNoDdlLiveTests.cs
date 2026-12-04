@@ -12,7 +12,7 @@ using DataStudio.Sample.Marten.Domain.Events;
 using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Live;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;

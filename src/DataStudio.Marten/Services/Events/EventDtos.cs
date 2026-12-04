@@ -2,7 +2,7 @@ using System.Globalization;
 
 using JasperFx.Events;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Services.Events;
 

@@ -1,6 +1,6 @@
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Services.Json;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Documents;
 

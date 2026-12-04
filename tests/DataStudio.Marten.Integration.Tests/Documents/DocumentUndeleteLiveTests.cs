@@ -4,6 +4,7 @@ using Marten.Schema;
 
 using DataStudio.Marten.Services.Documents;
 
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;

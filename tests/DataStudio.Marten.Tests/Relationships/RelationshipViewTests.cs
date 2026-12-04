@@ -2,7 +2,7 @@ using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Support;
 
 using GraphModel = DataStudio.Postgres.Services.Relationships.RelationshipGraph;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;

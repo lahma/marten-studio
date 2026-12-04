@@ -1,5 +1,5 @@
 using DataStudio.Marten.Services.Configuration;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Configuration;
 

@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 
-namespace DataStudio.Postgres.Services;
+namespace DataStudio.Database.Services;
 
 /// <summary>
 /// A value a visitor could have typed, made safe to write into the application's log (wave 6): every control, format and
@@ -16,7 +16,7 @@ namespace DataStudio.Postgres.Services;
 /// one request writes a log line of any length; with a line break in it, it writes a second line that reads as the
 /// application's own (log forging); with a bidirectional override, a line that does not read as it is. So the audit and
 /// refusal events - 9200 to 9205, 9235, 9236, 9245 and 9452 through the dispatchers every call goes through
-/// (<c>StudioLog.Dispatchers.cs</c>, <c>StudioLog.HealthActions.cs</c>, <c>StudioLog.StatementsPage.cs</c>), 9206, 9207 and 9209 through MartenLog's
+/// (<c>StudioLog.Dispatchers.cs</c>, <c>StudioLog.HealthActions.cs</c>, <c>StudioLog.StatementsPage.cs</c>), 9206, 9207 and 9209 through the store module's log
 /// wrappers, and LINQ mode's 9260 to 9263 through its run's <c>Logged*</c> values - take each value a visitor could have
 /// shaped through here, and so does every Warning that names a value from the address: a document id, a collection alias,
 /// the scope's store, database or tenant (<c>RefusalLogValuesTests</c>).

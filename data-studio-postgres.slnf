@@ -2,6 +2,7 @@
   "solution": {
     "path": "data-studio.slnx",
     "projects": [
+      "src\\DataStudio.Database.Core\\DataStudio.Database.Core.csproj",
       "src\\DataStudio.Postgres.Diagnostics\\DataStudio.Postgres.Diagnostics.csproj",
       "src\\DataStudio\\DataStudio.csproj",
       "src\\DataStudio.Postgres\\DataStudio.Postgres.csproj",

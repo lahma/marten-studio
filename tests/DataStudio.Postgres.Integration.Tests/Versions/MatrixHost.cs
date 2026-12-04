@@ -6,7 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Services.Statements;

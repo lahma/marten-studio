@@ -1944,8 +1944,8 @@
                     + "that database as a whole, or it holds this tenant and no other.";
             }
 
-            bool several = State.Cardinality is DataStudio.Postgres.Services.Sources.StudioDatabaseCardinality.StaticMultiple
-                or DataStudio.Postgres.Services.Sources.StudioDatabaseCardinality.DynamicMultiple;
+            bool several = State.Cardinality is DataStudio.Database.Services.Sources.StudioDatabaseCardinality.StaticMultiple
+                or DataStudio.Database.Services.Sources.StudioDatabaseCardinality.DynamicMultiple;
 
             if (!several)
             {

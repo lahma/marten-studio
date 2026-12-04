@@ -2,7 +2,7 @@ using JasperFx.Events.Daemon;
 
 using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Postgres;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 

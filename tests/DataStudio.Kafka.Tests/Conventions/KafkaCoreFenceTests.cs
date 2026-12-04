@@ -29,7 +29,7 @@ public class KafkaCoreFenceTests
     private static readonly string[] ForbiddenExactInCore = ["DataStudio", "DataStudio.Kafka"];
 
     /// <summary>The projects the engine may never reference, exactly or below: The Marten module, the database module and the engine under it, the Kafka adapter and the samples.</summary>
-    private static readonly string[] ForbiddenDottedInCore = ["DataStudio.Marten", "DataStudio.Postgres", "DataStudio.Kafka.Wolverine", "DataStudio.Kafka.Confluent", "DataStudio.Sample"];
+    private static readonly string[] ForbiddenDottedInCore = ["DataStudio.Marten", "DataStudio.Postgres", "DataStudio.Database", "DataStudio.Kafka.Wolverine", "DataStudio.Kafka.Confluent", "DataStudio.Sample"];
 
     /// <summary>What the shell and the database and Marten studios may never reference, by prefix: the client and the adapter's package.</summary>
     private static readonly string[] ForbiddenFamiliesInStudios = ["Confluent", "librdkafka", "Wolverine"];
@@ -99,6 +99,7 @@ public class KafkaCoreFenceTests
     [Theory]
     [InlineData("src/DataStudio/DataStudio.csproj")]
     [InlineData("src/DataStudio.Postgres.Diagnostics/DataStudio.Postgres.Diagnostics.csproj")]
+    [InlineData("src/DataStudio.Database.Core/DataStudio.Database.Core.csproj")]
     [InlineData("src/DataStudio.Postgres/DataStudio.Postgres.csproj")]
     [InlineData("src/DataStudio.Marten/DataStudio.Marten.csproj")]
     public void A_studio_project_references_no_Kafka_client_no_Wolverine_and_no_Kafka(string project)
@@ -117,6 +118,7 @@ public class KafkaCoreFenceTests
     [InlineData("DataStudio.Marten.Tests", true)]
     [InlineData("DataStudio.Postgres", true)]
     [InlineData("DataStudio.Postgres.Diagnostics", true)]
+    [InlineData("DataStudio.Database.Core", true)]
     [InlineData("DataStudio.Kafka.Wolverine", true)]
     [InlineData("DataStudio.Sample.Kafka", true)]
     [InlineData("Microsoft.AspNetCore.Components", true)]

@@ -18,6 +18,7 @@ using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Services.Shapes;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Find;
 using DataStudio.Postgres.Services.Query;

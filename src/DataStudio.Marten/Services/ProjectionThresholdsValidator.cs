@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Services;
 

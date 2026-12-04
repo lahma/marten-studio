@@ -2,7 +2,7 @@ using JasperFx.Events;
 
 using NpgsqlTypes;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Internal.Sql;
 

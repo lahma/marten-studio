@@ -1,8 +1,10 @@
 using System.Globalization;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Live;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Live;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
 
@@ -228,7 +230,7 @@ internal sealed class RelationshipReads
         IReadOnlyList<string> schemas,
         CancellationToken cancellationToken)
     {
-        await using NpgsqlConnection connection = database.CreateConnection(StudioConnectionUsage.Read);
+        await using NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.Read);
         await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
         return await Session()

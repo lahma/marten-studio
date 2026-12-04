@@ -8,6 +8,8 @@ using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Live;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Live;
 

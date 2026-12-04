@@ -15,6 +15,7 @@ using Npgsql;
 
 using StreamState = DataStudio.Marten.Services.Events.StreamState;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Events;

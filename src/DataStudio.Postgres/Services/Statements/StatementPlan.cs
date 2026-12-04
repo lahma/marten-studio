@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Query;
@@ -268,7 +269,7 @@ internal sealed class StatementPlanReader
         ReadOnlySqlSession session = new(options);
         int commandTimeout = (int) Math.Ceiling(statementTimeout.TotalSeconds) + 5;
 
-        await using NpgsqlConnection connection = database.CreateConnection(StudioConnectionUsage.Read);
+        await using NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.Read);
         await connection.OpenStudioAsync(cancellationToken).ConfigureAwait(false);
 
         for (int attempt = 0; ; attempt++)

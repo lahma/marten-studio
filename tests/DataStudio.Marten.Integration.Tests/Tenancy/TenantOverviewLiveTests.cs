@@ -11,7 +11,7 @@ using DataStudio.Marten.Services.Tenants;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 

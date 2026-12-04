@@ -16,6 +16,7 @@ using Npgsql;
 // JasperFx.Events has a StreamState of its own; the studio's is the page's record.
 using StreamState = DataStudio.Marten.Services.Events.StreamState;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Events;

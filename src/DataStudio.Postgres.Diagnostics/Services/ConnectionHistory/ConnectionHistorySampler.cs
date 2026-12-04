@@ -7,10 +7,12 @@ using Microsoft.Extensions.Options;
 
 using Npgsql;
 
+using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Services.ConnectionHistory;
 
@@ -600,7 +602,7 @@ internal sealed class ConnectionHistorySampler : BackgroundService, IAsyncDispos
 
             foreach (IStudioDatabase database in databases)
             {
-                if (database.DataSource is { } dataSource && ServerOf(dataSource.ConnectionString) is { } server && found.Count < MaxServers)
+                if (database.NpgsqlDataSource() is { } dataSource && ServerOf(dataSource.ConnectionString) is { } server && found.Count < MaxServers)
                 {
                     found.TryAdd(server, dataSource);
                 }

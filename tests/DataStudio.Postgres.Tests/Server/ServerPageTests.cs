@@ -5,7 +5,7 @@ using DataStudio.Marten.Tests.Health;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Postgres.Components.Pages.Server;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Tests.Components;

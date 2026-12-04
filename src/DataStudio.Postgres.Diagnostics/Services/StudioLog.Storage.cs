@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Services;
 
 // W5-CAP's events, 9410-9419: the Storage page. In a file of their own so that the wave-5 packets' event blocks never meet in

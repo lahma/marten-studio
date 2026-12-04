@@ -1,7 +1,8 @@
 using Marten.Storage;
 
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Sources;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Services;
 

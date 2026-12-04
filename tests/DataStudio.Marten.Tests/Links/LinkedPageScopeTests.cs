@@ -7,6 +7,7 @@ using DataStudio.Marten.Tests.Documents;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 using DocumentPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;

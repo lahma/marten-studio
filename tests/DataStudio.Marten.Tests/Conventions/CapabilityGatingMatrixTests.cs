@@ -5,6 +5,7 @@ using Marten;
 
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Events;

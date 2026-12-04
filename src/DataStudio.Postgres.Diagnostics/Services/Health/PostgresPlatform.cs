@@ -1,8 +1,9 @@
 using System.Globalization;
 
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Sources;
+using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Sources;
+using DataStudio.Postgres.Services.Connection;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -387,7 +388,7 @@ internal sealed record DataSourceEndpoints(IReadOnlyList<(string Host, int Port)
     {
         ArgumentNullException.ThrowIfNull(database);
 
-        if (database.DataSource is not { } dataSource)
+        if (database.NpgsqlDataSource() is not { } dataSource)
         {
             return null;
         }

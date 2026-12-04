@@ -3,6 +3,7 @@ using Bunit;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Postgres.Services.Settings;
@@ -10,7 +11,6 @@ using DataStudio.Marten.Tests.Components;
 
 using Microsoft.Extensions.DependencyInjection;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Database;

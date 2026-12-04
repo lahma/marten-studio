@@ -13,7 +13,7 @@ using Npgsql;
 
 using DataStudio.Marten.Services;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Statements;
 
 using Testcontainers.PostgreSql;

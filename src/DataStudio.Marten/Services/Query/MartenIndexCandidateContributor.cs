@@ -5,7 +5,7 @@ using DataStudio.Marten.Internal.Sql;
 
 using Microsoft.Extensions.Options;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Query;
 

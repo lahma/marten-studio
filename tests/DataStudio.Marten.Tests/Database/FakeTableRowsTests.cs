@@ -59,7 +59,7 @@ public class FakeTableRowsTests
     public async Task The_fake_answers_from_the_sample_and_records_what_it_was_asked()
     {
         var fake = new FakeTableRowService();
-        var scope = new DataStudio.Postgres.Services.StudioScope("default", string.Empty, null);
+        var scope = new DataStudio.Database.Services.StudioScope("default", string.Empty, null);
         CancellationToken token = TestContext.Current.CancellationToken;
 
         (await fake.ListRowsAsync(scope, FakeTableRows.Schema, FakeTableRows.Table, new TableRowRequest { Filter = "x = 1" }, token))

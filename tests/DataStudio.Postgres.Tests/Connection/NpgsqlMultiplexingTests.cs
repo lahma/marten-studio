@@ -1,8 +1,8 @@
 using Npgsql;
 
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Tests.Connection;
 
@@ -74,8 +74,8 @@ public sealed class NpgsqlMultiplexingTests
 
         public string Server => "db.example";
 
-        public NpgsqlDataSource? DataSource => dataSource;
+        public System.Data.Common.DbDataSource? DataSource => dataSource;
 
-        public NpgsqlConnection CreateConnection(StudioConnectionUsage usage) => dataSource.CreateConnection();
+        public System.Data.Common.DbConnection CreateConnection(StudioConnectionUsage usage) => dataSource.CreateConnection();
     }
 }

@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 
-using Npgsql;
-
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Sources;
 
@@ -120,9 +120,9 @@ internal sealed class FakeStudioSourceProvider : IStudioSourceProvider
 
         public string Server => "localhost";
 
-        public NpgsqlDataSource? DataSource => null;
+        public System.Data.Common.DbDataSource? DataSource => null;
 
-        public NpgsqlConnection CreateConnection(StudioConnectionUsage usage) =>
+        public System.Data.Common.DbConnection CreateConnection(StudioConnectionUsage usage) =>
             throw new NotSupportedException("This fake's databases are never opened.");
     }
 }

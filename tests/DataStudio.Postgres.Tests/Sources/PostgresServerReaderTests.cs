@@ -5,6 +5,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 using Npgsql;
 
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;

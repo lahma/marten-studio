@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Options;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Live;
+using DataStudio.Database.Services.Live;
 
 namespace DataStudio.Marten.Services.Events;
 

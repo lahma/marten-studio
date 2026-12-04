@@ -1,4 +1,4 @@
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 
 namespace DataStudio.Postgres.Components.Pages.Database;

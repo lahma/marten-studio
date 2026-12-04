@@ -118,7 +118,7 @@ public class KafkaCoreVersionGuardTests
         KafkaCoreVersionGuard.SameBuild(kafka, other, bothRelease).Should().Be(passes);
     }
 
-    /// <summary>A prerelease of the family (2.0.0-beta.1) is one version for all nine packages: the five Kafka packages (the engine, both drivers, the module and the Wolverine adapter) carry the same suffix as the other four.</summary>
+    /// <summary>A prerelease of the family (2.0.0-beta.1) is one version for all ten packages: the five Kafka packages (the engine, both drivers, the module and the Wolverine adapter) carry the same suffix as the other five.</summary>
     [Theory]
     [InlineData("2.0.0-beta.1")]
     [InlineData("2.0.0-beta.1+5f1c2a9d")]

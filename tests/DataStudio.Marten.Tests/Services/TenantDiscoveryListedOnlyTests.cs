@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 using Npgsql;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Services;
 

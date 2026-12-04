@@ -8,6 +8,7 @@ using Marten.Schema;
 using Marten.Storage;
 
 using DataStudio.Marten.Internal.Sql;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 
 using Microsoft.Extensions.Logging;
@@ -407,7 +408,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
     /// <remarks>
     /// <para>
     /// Classified by the database browser's own rules (<see cref="DatabaseObjectClassifier" />, read through
-    /// <see cref="DatabaseAccess.ReadDeclarations(DataStudio.Postgres.Services.Sources.ResolvedSource)" /> over every registered store). A store that
+    /// <see cref="DatabaseAccess.ReadDeclarations(DataStudio.Database.Services.Sources.ResolvedSource)" /> over every registered store). A store that
     /// cannot be read degrades the tab rather than blanking it (<see cref="SchemaClassification" />): what a
     /// readable store declares is listed, and what the unreadable one could own is withheld and counted. Only
     /// a configuration of the scope's own store that cannot be read is a tab that says so and lists nothing.
@@ -1180,7 +1181,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
     /// A failure only when the scope's own store's configuration cannot be read.
     /// </summary>
     /// <remarks>
-    /// Mirrors <see cref="DatabaseAccess.ReadDeclarations(DataStudio.Postgres.Services.Sources.ResolvedSource)" />: every registration, ancillary
+    /// Mirrors <see cref="DatabaseAccess.ReadDeclarations(DataStudio.Database.Services.Sources.ResolvedSource)" />: every registration, ancillary
     /// stores included whatever <see cref="MartenOptions.IncludeAncillaryStores" /> says, the resolved
     /// store in its registration's place, options only and no database of any store enumerated. A store that
     /// cannot be read is named only to a visitor that store's store policy passes for the database with no

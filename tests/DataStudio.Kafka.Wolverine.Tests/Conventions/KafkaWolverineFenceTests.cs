@@ -17,7 +17,7 @@ public class KafkaWolverineFenceTests
     private static readonly string[] ForbiddenFamilies = ["Marten", "Weasel", "Npgsql", "Confluent"];
 
     /// <summary>The studio projects it may never reference, exactly or below (REVIEW-V2-R finding 1): the database module and the engine under it, the Marten module and the samples.</summary>
-    private static readonly string[] ForbiddenDotted = ["DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Sample", "DataStudio.Kafka.Confluent"];
+    private static readonly string[] ForbiddenDotted = ["DataStudio.Postgres", "DataStudio.Database", "DataStudio.Marten", "DataStudio.Sample", "DataStudio.Kafka.Confluent"];
 
     /// <summary>The projects it may never reference, exactly: the shell, and the Kafka module that sits above the engine (its own engine, <c>DataStudio.Kafka.Core</c>, is below it).</summary>
     private static readonly string[] ForbiddenExact = ["DataStudio", "DataStudio.Kafka"];
@@ -34,6 +34,7 @@ public class KafkaWolverineFenceTests
     [InlineData("DataStudio.Marten", true)]
     [InlineData("DataStudio.Postgres", true)]
     [InlineData("DataStudio.Postgres.Diagnostics", true)]
+    [InlineData("DataStudio.Database.Core", true)]
     [InlineData("DataStudio.Sample.Kafka", true)]
     [InlineData("Npgsql", true)]
     [InlineData("Weasel.Postgresql", true)]

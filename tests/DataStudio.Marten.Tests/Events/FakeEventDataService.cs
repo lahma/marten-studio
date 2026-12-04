@@ -8,7 +8,7 @@ using DataStudio.Marten.Services.Events;
 // the page's record and carries the tenant as well; wherever both namespaces are in scope the alias says
 // which one is meant rather than leaving it to the reader.
 using StreamState = DataStudio.Marten.Services.Events.StreamState;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Events;
 

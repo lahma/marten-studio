@@ -7,7 +7,7 @@ using DataStudio.Marten.Services.Projections;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;

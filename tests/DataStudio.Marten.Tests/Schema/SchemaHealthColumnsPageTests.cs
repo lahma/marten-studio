@@ -1,6 +1,7 @@
 using Bunit;
 
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Components;
@@ -9,7 +10,6 @@ using DataStudio.Marten.Tests.Health;
 using Microsoft.Extensions.DependencyInjection;
 
 using SchemaPage = DataStudio.Marten.Components.Pages.Schema.Schema;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Schema;
 

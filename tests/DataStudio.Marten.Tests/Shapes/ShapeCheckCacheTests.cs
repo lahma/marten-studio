@@ -5,7 +5,7 @@ using DataStudio.Marten.Services.Shapes;
 using DataStudio.Marten.Tests.Sql;
 using DataStudio.Marten.Tests.Support;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Shapes;
 

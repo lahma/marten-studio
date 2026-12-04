@@ -1,19 +1,20 @@
+using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
 
-namespace DataStudio.Postgres.Services.Sources;
+namespace DataStudio.Database.Services.Sources;
 
 /// <summary>What kind of thing a source is, which decides which studio-specific screens and checks apply to it.</summary>
 internal enum StudioSourceKind
 {
-    /// <summary>A host's own <c>NpgsqlDataSource</c>, found in its container or named by it.</summary>
+    /// <summary>A host's own data source, found in its container or named by it.</summary>
     DataSource,
 
-    /// <summary>A Marten store - its databases, its declarations, its tenancy.</summary>
-    MartenStore,
+    /// <summary>A store - its databases, its declarations, its tenancy.</summary>
+    Store,
 
     /// <summary>
     /// A host-registered provider that enumerates its databases while the process runs - one per tenant plus an admin
-    /// database, say (issue #8, G11). Plain PostgreSQL, like <see cref="DataSource" />, but many databases, enumerated.
+    /// database, say (issue #8, G11). A plain database, like <see cref="DataSource" />, but many databases, enumerated.
     /// </summary>
     HostProvider,
 }
@@ -57,7 +58,7 @@ internal interface IStudioSource
     bool ShowsTenantSelector { get; }
 
     /// <summary>
-    /// Whether the source's configuration says which tenants each of its databases serves (a Marten static multi-database tenancy
+    /// Whether the source's configuration says which tenants each of its databases serves (a store's static multi-database tenancy
     /// declares it in memory), so that a tenant can be placed in its database without reading any listing of tenants. Read from
     /// configuration: no IO. The default is <see langword="false" />: a tenant is then placed only by the databases' tenant listings
     /// (<see cref="DiscoverTenantsAsync" />), which exist only where <see cref="ShowsTenantSelector" /> is <see langword="true" />.
@@ -84,7 +85,7 @@ internal interface IStudioSource
     /// <remarks>
     /// <para>
     /// Called on navigation, so it must not create, migrate or apply anything it can avoid; where the underlying
-    /// enumeration is not read-only (a Marten dynamic tenancy's <c>BuildDatabases()</c>, D27) that is the source's
+    /// enumeration is not read-only (a store's dynamic tenancy enumerating by building its databases, D27) that is the source's
     /// documented known limit and the call sites are fenced (<c>TenancyEnumerationCallTests</c>).
     /// </para>
     /// <para>
@@ -111,7 +112,7 @@ internal interface IStudioSource
     /// tenant is one this database answers for, and which same-identity instance that tenant was built from.
     /// </summary>
     /// <remarks>
-    /// The Marten module answers a <c>ResolvedScope</c>, the <see cref="ResolvedSource" /> subtype its own screens take. A source
+    /// A store module answers a <c>ResolvedScope</c>, the <see cref="ResolvedSource" /> subtype its own screens take. A source
     /// without tenancy refuses any tenant with <see cref="KeyNotFoundException" /> - the same answer as an unknown one.
     /// </remarks>
     /// <param name="scope">The scope being resolved.</param>
@@ -220,8 +221,8 @@ internal sealed record StudioUnattendedResolution(StudioUnattendedOutcome Outcom
 /// caller before it gets here: a source the visitor may not see and a source that does not exist must be one answer.
 /// </para>
 /// <para>
-/// <b>Identity is the source's.</b> Each source defines its databases' <see cref="IStudioDatabase.Identity" />: a Marten
-/// store the database's <c>Id.Identity</c>, unchanged; a DI-registered <c>NpgsqlDataSource</c> its registration name; a
+/// <b>Identity is the source's.</b> Each source defines its databases' <see cref="IStudioDatabase.Identity" />: a
+/// store the database's own identity, unchanged; a DI-registered data source its registration name; a
 /// host-supplied provider the name the host lists the database under. Whatever it is, it is stable across processes and
 /// restarts, because URLs, policies, caches and the sweep history key on it.
 /// </para>
@@ -268,7 +269,7 @@ internal interface IStudioSourceProvider
     /// <remarks>
     /// <para>
     /// <b>Names, never connections</b> (API design S1). Nothing is opened, no data source is built and no tenancy that
-    /// builds is enumerated: a Marten store's databases are the ones its tenancy already holds (<c>HeldDatabases</c>, D27),
+    /// builds is enumerated: a store's databases are the ones its tenancy already holds (<c>HeldDatabases</c>, D27),
     /// a data source is its one database by its key, and a host's database source is the names it lists (its own
     /// minute-long cache). A database is named by an identity <see cref="ResolveUnattendedAsync" /> looks up again.
     /// </para>
@@ -299,16 +300,16 @@ internal interface IStudioSourceProvider
     ValueTask<StudioUnattendedResolution> ResolveUnattendedAsync(string sourceKey, string databaseId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The application's own <see cref="Npgsql.NpgsqlDataSource" /> instances this provider already resolves or holds, streamed,
-    /// so a reader that sees a pool only by the name Npgsql's meter reports it under (C18, issue #56) can tell which database and
+    /// The application's own <see cref="DbDataSource" /> instances this provider already resolves or holds, streamed,
+    /// so a reader that sees a pool only by the name the driver's meter reports it under (C18, issue #56) can tell which database and
     /// login a <em>named</em> data source connects to. Instances only: nothing is opened, no connection string leaves the reader
     /// that asked, and the caller stops reading as soon as it has what it needs.
     /// </summary>
     /// <remarks>
     /// <para>
     /// <b>Nothing new is scanned.</b> A data source registration is the instance the studio already built for its sources, and a
-    /// Marten store is its tenancy's held databases (<c>HeldDatabases</c>, which builds none, D27). <b>A host's database source
-    /// (<c>IPostgresDatabaseSource</c>) is never asked</b>: it is promised to be asked for a data source only for a database
+    /// store is its tenancy's held databases (<c>HeldDatabases</c>, which builds none, D27). <b>A host's database source
+    /// (an interface of the database module) is never asked</b>: it is promised to be asked for a data source only for a database
     /// somebody opens or a sweep reaches. A source that will not build is skipped; the provider has logged why, throttled.
     /// </para>
     /// <para>
@@ -316,6 +317,6 @@ internal interface IStudioSourceProvider
     /// </para>
     /// </remarks>
     /// <param name="cancellationToken">Cancels the enumeration.</param>
-    IAsyncEnumerable<Npgsql.NpgsqlDataSource> HeldDataSourcesAsync(CancellationToken cancellationToken) =>
-        System.Linq.AsyncEnumerable.Empty<Npgsql.NpgsqlDataSource>();
+    IAsyncEnumerable<DbDataSource> HeldDataSourcesAsync(CancellationToken cancellationToken) =>
+        System.Linq.AsyncEnumerable.Empty<DbDataSource>();
 }

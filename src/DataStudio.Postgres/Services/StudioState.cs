@@ -1,5 +1,6 @@
 using DataStudio.Services;
-using DataStudio.Postgres.Services.Sources;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 
 using Microsoft.Extensions.Logging;
 

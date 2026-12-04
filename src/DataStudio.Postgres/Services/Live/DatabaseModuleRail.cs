@@ -5,6 +5,7 @@ using DataStudio.Services;
 using Microsoft.JSInterop;
 
 using DataStudio.Postgres.Components;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;
 

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 using System.Net.Sockets;
 
@@ -6,7 +7,7 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.Extensions.Logging;
 
 using Npgsql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Projections;
 
@@ -137,6 +138,57 @@ public class StudioLogThrottleTests
         StudioLogThrottle.KindOf(wrapped).Should().Be(Invalid + ":42501");
         StudioLogThrottle.KindOf(new InvalidOperationException("command failed", Postgres("53300")))
             .Should().NotBe(StudioLogThrottle.KindOf(wrapped));
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // The kind of a driver's error, with no Npgsql in it: the same three arms over any DbException
+    // ------------------------------------------------------------------------------------------------
+
+    /// <summary>A driver's exception with a SQLSTATE of its own, as a driver other than Npgsql would raise one.</summary>
+    private sealed class SqlStateException(string? sqlState, Exception? inner = null) : DbException("driver error", inner)
+    {
+        public override string? SqlState => sqlState;
+    }
+
+    [Fact]
+    public void The_kind_of_any_DbException_with_a_SQLSTATE_is_its_type_and_its_SQLSTATE()
+    {
+        StudioLogThrottle.KindOf(new SqlStateException("42501")).Should().Be(typeof(SqlStateException).FullName + ":42501");
+
+        StudioLogThrottle.KindOf(new SqlStateException("53300"))
+            .Should().NotBe(StudioLogThrottle.KindOf(new SqlStateException("42501")));
+    }
+
+    [Fact]
+    public void The_kind_of_any_DbException_without_a_SQLSTATE_names_what_it_wraps_and_nothing_from_its_message()
+    {
+        string timeout = StudioLogThrottle.KindOf(new SqlStateException(null, new TimeoutException("tenant acme")));
+        string socket = StudioLogThrottle.KindOf(new SqlStateException(null, new SocketException()));
+
+        timeout.Should().Be(typeof(SqlStateException).FullName + "(System.TimeoutException)");
+        socket.Should().Be(typeof(SqlStateException).FullName + "(System.Net.Sockets.SocketException)");
+        StudioLogThrottle.KindOf(new SqlStateException(null)).Should().Be(typeof(SqlStateException).FullName);
+    }
+
+    [Fact]
+    public void A_wrapped_DbException_with_a_SQLSTATE_still_keys_on_it_and_the_walk_is_bounded_at_eight()
+    {
+        var wrapped = new InvalidOperationException("command failed", new InvalidOperationException("inner", new SqlStateException("40P01")));
+
+        StudioLogThrottle.KindOf(wrapped).Should().Be(Invalid + ":40P01");
+
+        // Eight links are read from the wrapper's own inner exception; a SQLSTATE nine deep is not reached.
+        Exception deep = new SqlStateException("40P01");
+
+        for (int link = 0; link < 7; link++)
+        {
+            deep = new InvalidOperationException("link " + link.ToString(CultureInfo.InvariantCulture), deep);
+        }
+
+        StudioLogThrottle.KindOf(new InvalidOperationException("top", deep)).Should().Be(Invalid + ":40P01", "it is the eighth link");
+
+        deep = new InvalidOperationException("one more", deep);
+        StudioLogThrottle.KindOf(new InvalidOperationException("top", deep)).Should().Be(Invalid, "it is the ninth link");
     }
 
     /// <summary>

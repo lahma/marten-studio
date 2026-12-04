@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>DataStudio.Database.Core</AssemblyName>
+    <RootNamespace>DataStudio.Database</RootNamespace>
+    <PackageId>DataStudio.Database.Core</PackageId>
+    <Title>Data Studio database core</Title>
+    <IsPackable>true</IsPackable>
+    <Product>Data Studio</Product>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>database;diagnostics</PackageTags>
+    <Description>The database-neutral core under Data Studio's database modules: the store, database and tenant scope, the source seam over ADO.NET and the bounded log values. It has no ASP.NET Core and no database driver. A host does not reference it: DataStudio.Postgres.Diagnostics brings it.</Description>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- A new id has no release to compare with (3.0.0-preview.6 is its first): no baseline until the release that follows, as DataStudio.Kafka.Dekaf had in 3.0.0-preview.2. -->
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
+    <!-- Selects the conditional Microsoft.Extensions.* rows in Directory.Packages.props, the engine's (AGENTS.md D3). -->
+    <DataStudioDiagnosticsPinsExtensions>true</DataStudioDiagnosticsPinsExtensions>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../icon.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <!-- No FrameworkReference and no database driver: this assembly is the neutral core alone, and a host that takes a database module's engine must not get
+       ASP.NET Core or a driver through it. DatabaseCoreFenceTests holds that at this file, the assets file and the built references. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DataStudio.Postgres.Diagnostics" />
+    <InternalsVisibleTo Include="DataStudio.Postgres" />
+    <InternalsVisibleTo Include="DataStudio.Marten" />
+    <InternalsVisibleTo Include="DataStudio.Marten.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Marten.Integration.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Postgres.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Postgres.Integration.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Kafka.Integration.Tests" />
+  </ItemGroup>
+
+</Project>

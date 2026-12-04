@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Services;
 
 // H3's events, 9245-9249: Database › Sessions and the ViewDatabaseActivity gate. In a file of their own so that

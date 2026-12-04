@@ -4,13 +4,13 @@ namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
 /// The text half of hard rule 16's Kafka fence (D34), as <see cref="CoreFenceTests" /> is the text half of the Marten one: no C# or Razor file under
-/// <c>src/DataStudio.Postgres/</c>, <c>src/DataStudio.Postgres.Diagnostics/</c> or <c>src/DataStudio.Marten/</c> names Kafka, KStudio or Confluent - in code, in a
+/// <c>src/DataStudio.Postgres/</c>, <c>src/DataStudio.Postgres.Diagnostics/</c>, <c>src/DataStudio.Database.Core/</c> or <c>src/DataStudio.Marten/</c> names Kafka, KStudio or Confluent - in code, in a
 /// comment, in markup or in a string. The shell's module seam is written in terms of "a module", and a word that names the first module would be the first
 /// step of the shell knowing it. <c>studio.css</c> is exempt on purpose: the one stylesheet holds every module's titled section (D26).
 /// </summary>
 public partial class ModuleNeutralityTests
 {
-    private static readonly string[] Roots = ["DataStudio", "DataStudio.Postgres", "DataStudio.Postgres.Diagnostics", "DataStudio.Marten"];
+    private static readonly string[] Roots = ["DataStudio", "DataStudio.Postgres", "DataStudio.Postgres.Diagnostics", "DataStudio.Database.Core", "DataStudio.Marten"];
 
     [Fact]
     public void No_source_file_of_the_studios_names_Kafka_KStudio_or_Confluent()

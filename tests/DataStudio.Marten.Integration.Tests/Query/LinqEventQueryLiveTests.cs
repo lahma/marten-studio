@@ -17,6 +17,7 @@ using Microsoft.Extensions.Logging;
 
 using Npgsql;
 
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 using Weasel.Core;

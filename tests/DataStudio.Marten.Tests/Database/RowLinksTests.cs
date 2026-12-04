@@ -1,4 +1,5 @@
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
 
@@ -6,7 +7,6 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Primitives;
 using DataStudio.Postgres.Components.Shared;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Tests.Database;
 

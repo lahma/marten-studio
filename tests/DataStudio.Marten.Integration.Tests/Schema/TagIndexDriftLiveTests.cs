@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Schema;
 

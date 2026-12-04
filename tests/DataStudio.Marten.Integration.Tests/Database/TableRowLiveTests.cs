@@ -3,6 +3,7 @@ using System.Globalization;
 using DataStudio.Services;
 using DataStudio.Marten.Integration.Tests.Logging;
 using DataStudio.Sample.Marten.Domain.Documents;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 
 using Microsoft.Extensions.DependencyInjection;

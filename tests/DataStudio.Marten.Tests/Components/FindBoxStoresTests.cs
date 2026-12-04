@@ -8,7 +8,7 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Postgres.Components.Layout;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Find;
 
 namespace DataStudio.Marten.Tests.Components;

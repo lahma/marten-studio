@@ -1,5 +1,5 @@
 using DataStudio.Marten.Services.Events;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Events;
 

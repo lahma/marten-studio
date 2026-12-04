@@ -17,6 +17,7 @@ using Microsoft.Extensions.Options;
 
 using Npgsql;
 
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;

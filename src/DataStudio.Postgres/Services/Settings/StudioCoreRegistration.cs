@@ -1,6 +1,8 @@
 using DataStudio.Services.Settings;
 using DataStudio.Services;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Find;
 using DataStudio.Postgres.Services.Health;

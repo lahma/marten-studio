@@ -1,9 +1,8 @@
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Postgres.Services.Settings;
-
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Services;
 

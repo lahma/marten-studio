@@ -7,6 +7,7 @@ using Marten;
 
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Configuration;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Health.Checks;
 

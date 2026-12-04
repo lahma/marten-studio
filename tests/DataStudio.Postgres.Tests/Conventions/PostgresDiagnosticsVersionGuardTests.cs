@@ -32,6 +32,9 @@ public class PostgresDiagnosticsVersionGuardTests
     /// <summary>The shell (v2 step 3), which the guard checks beside the engine.</summary>
     private static readonly Assembly Shell = typeof(DataStudio.Components.StudioRoutes).Assembly;
 
+    /// <summary>The database core the engine is built on, which the guard checks after the shell.</summary>
+    private static readonly Assembly Core = typeof(DataStudio.Database.Services.StudioScope).Assembly;
+
     private static readonly Dictionary<short, OpCode> ByValue = typeof(OpCodes)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .Select(static field => (OpCode) field.GetValue(null)!)
@@ -50,6 +53,9 @@ public class PostgresDiagnosticsVersionGuardTests
 
         PostgresDiagnosticsVersionGuard.InformationalVersion(Shell)
             .Should().Be(PostgresDiagnosticsVersionGuard.InformationalVersion(Studio), "and the shell too: one build stamps all three");
+
+        PostgresDiagnosticsVersionGuard.InformationalVersion(Core)
+            .Should().Be(PostgresDiagnosticsVersionGuard.InformationalVersion(Studio), "and the database core: one build stamps all four");
 
         FluentActions.Invoking(() => PostgresDiagnosticsVersionGuard.Ensure()).Should().NotThrow();
         FluentActions.Invoking(() => new ServiceCollection().AddDataStudio().AddPostgres()).Should().NotThrow();
@@ -93,6 +99,46 @@ public class PostgresDiagnosticsVersionGuardTests
             .And.Contain("CentralPackageTransitivePinningEnabled")
             .And.Contain($"pin DataStudio to {required}")
             .And.Contain("let DataStudio.Postgres bring it");
+    }
+
+    [Fact]
+    public void A_missing_database_core_is_refused_and_the_central_pin_is_named()
+    {
+        var missing = new FileNotFoundException("Could not load file or assembly 'DataStudio.Database.Core'.", "DataStudio.Database.Core");
+        string required = PostgresDiagnosticsVersionGuard.ReleaseVersion(Studio);
+
+        InvalidOperationException refusal = FluentActions
+            .Invoking(() => PostgresDiagnosticsVersionGuard.Ensure(Studio, () => Engine, () => Shell, () => throw missing))
+            .Should().Throw<InvalidOperationException>().Which;
+
+        refusal.InnerException.Should().BeSameAs(missing);
+        refusal.Message.Should()
+            .Contain($"DataStudio.Postgres {required} needs DataStudio.Database.Core {required} exactly")
+            .And.Contain("deployed without DataStudio.Database.Core")
+            .And.Contain("central PackageVersion for DataStudio.Database.Core at another version")
+            .And.Contain("CentralPackageTransitivePinningEnabled")
+            .And.Contain($"pin DataStudio.Database.Core to {required}")
+            .And.Contain("let DataStudio.Postgres bring it");
+    }
+
+    [Fact]
+    public void Another_database_core_version_is_refused_and_named()
+    {
+        FluentActions.Invoking(() => PostgresDiagnosticsVersionGuard.Ensure(
+                WithVersion("0.11.0"), () => WithVersion("0.11.0"), () => WithVersion("0.11.0"), () => WithVersion("0.11.1")))
+            .Should().Throw<InvalidOperationException>()
+            .Which.Message.Should()
+            .Contain("DataStudio.Postgres 0.11.0 needs DataStudio.Database.Core 0.11.0 exactly, and found DataStudio.Database.Core 0.11.1.")
+            .And.Contain("central PackageVersion or a PackageReference for DataStudio.Database.Core must say 0.11.0");
+    }
+
+    [Fact]
+    public void The_database_core_is_checked_after_the_engine_and_the_shell()
+    {
+        FluentActions.Invoking(() => PostgresDiagnosticsVersionGuard.Ensure(
+                WithVersion("0.11.0"), () => WithVersion("0.11.0"), () => WithVersion("0.11.1"), () => WithVersion("0.11.2")))
+            .Should().Throw<InvalidOperationException>()
+            .Which.Message.Should().Contain("needs DataStudio 0.11.0 exactly");
     }
 
     [Fact]
@@ -251,8 +297,9 @@ public class PostgresDiagnosticsVersionGuardTests
         MethodInfo ensure = typeof(PostgresDiagnosticsVersionGuard).GetMethod(nameof(PostgresDiagnosticsVersionGuard.Ensure), Type.EmptyTypes)!;
         MethodInfo load = typeof(PostgresDiagnosticsVersionGuard).GetMethod("LoadDiagnostics", Declared)!;
         MethodInfo loadShell = typeof(PostgresDiagnosticsVersionGuard).GetMethod("LoadShell", Declared)!;
+        MethodInfo loadCore = typeof(PostgresDiagnosticsVersionGuard).GetMethod("LoadDatabaseCore", Declared)!;
 
-        foreach (MethodInfo method in new[] { services, ensure, load, loadShell })
+        foreach (MethodInfo method in new[] { services, ensure, load, loadShell, loadCore })
         {
             method.Should().NotBeNull();
             method.MethodImplementationFlags.HasFlag(MethodImplAttributes.NoInlining).Should().BeTrue(
@@ -375,12 +422,13 @@ public class PostgresDiagnosticsVersionGuardTests
     }
 
     /// <summary>
-    /// A type of the engine or of the shell: the two assemblies the guard checks, which neither it nor <c>AddPostgres</c> may name - except the
+    /// A type of the engine, of the shell or of the database core: the three assemblies the guard checks, which neither it nor <c>AddPostgres</c> may name - except the
     /// shell's <c>DataStudioBuilder</c>, which is <c>AddPostgres</c>'s own first parameter: the loader resolves it before the body runs whatever the body
     /// names (as it does the engine-derived options type), so the guard cannot cover it, and the body only hands it on.
     /// </summary>
     private static bool IsEngine(Type type) =>
         !type.IsGenericParameter
         && type != typeof(DataStudioBuilder)
-        && type.Assembly.GetName().Name is PostgresDiagnosticsVersionGuard.DiagnosticsAssemblyName or PostgresDiagnosticsVersionGuard.ShellAssemblyName;
+        && type.Assembly.GetName().Name is PostgresDiagnosticsVersionGuard.DiagnosticsAssemblyName or PostgresDiagnosticsVersionGuard.ShellAssemblyName
+            or PostgresDiagnosticsVersionGuard.DatabaseCoreAssemblyName;
 }

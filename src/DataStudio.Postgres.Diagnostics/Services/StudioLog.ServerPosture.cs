@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Services;
 
 // W5-S2's events, 9440-9449: the Server page's reads. In a file of their own so that the wave-5 packets' event blocks never

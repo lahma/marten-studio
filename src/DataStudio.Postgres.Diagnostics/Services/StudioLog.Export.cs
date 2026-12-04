@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Services;
 
 // H8's events, 9270-9274: the opt-in ASP.NET Core health check. In a file of their own so that no other packet's

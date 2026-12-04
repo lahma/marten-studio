@@ -4,7 +4,7 @@ using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Projections;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Conventions;
 

@@ -1,4 +1,4 @@
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Find;
 
 namespace DataStudio.Postgres.Tests.Support;

@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 using MartenCoordinator = Marten.Events.Daemon.Coordination.IProjectionCoordinator;
 using MartensCoordinator = Marten.Events.Daemon.Coordination.ProjectionCoordinator;

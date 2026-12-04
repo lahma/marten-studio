@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace DataStudio.Postgres.Services.Live;
+namespace DataStudio.Database.Services.Live;
 
 /// <summary>
 /// One query per interval, however many browser tabs are watching.

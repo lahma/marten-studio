@@ -8,8 +8,9 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Services.Postgres;
 
@@ -235,7 +236,7 @@ internal sealed class PostgresSourceProvider : IStudioSourceProvider
     /// source only for a database somebody opens or a sweep reaches, and a host that builds lazily would have every tenant's built
     /// by the first sweep of an unrelated check. Lazy: the reader that stops early resolves no more sources than it needs.
     /// </remarks>
-    public async IAsyncEnumerable<NpgsqlDataSource> HeldDataSourcesAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<System.Data.Common.DbDataSource> HeldDataSourcesAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
         foreach (StudioSourceRegistration registration in Registrations())
         {

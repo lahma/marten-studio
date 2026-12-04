@@ -1,6 +1,6 @@
 using DataStudio.Marten.Services.Tenants;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Support;
 

@@ -168,7 +168,7 @@ public class HealthExportTests
     {
         await using HealthExportHarness harness = HealthExportHarness.Create(validateScopes: true);
 
-        Action fromRoot = () => harness.Services.GetService<DataStudio.Postgres.Services.Sources.IStudioSourceProvider>();
+        Action fromRoot = () => harness.Services.GetService<DataStudio.Database.Services.Sources.IStudioSourceProvider>();
         fromRoot.Should().Throw<InvalidOperationException>("the container validates scopes, so this test can tell a root resolution");
 
         HealthReportEntry entry = await harness.ProbeAsync();

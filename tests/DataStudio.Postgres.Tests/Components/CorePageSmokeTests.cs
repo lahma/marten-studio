@@ -33,7 +33,7 @@ public class CorePageSmokeTests
     {
         await using PostgresComponentContext context = await new PostgresComponentContext().ReadyAsync();
 
-        context.State.ActiveScope.Should().Be(new DataStudio.Postgres.Services.StudioScope("default", "default", null));
+        context.State.ActiveScope.Should().Be(new DataStudio.Database.Services.StudioScope("default", "default", null));
         context.State.AvailableStores.Should().ContainSingle().Which.DisplayName.Should().Be("Default");
         context.State.AvailableDatabases.Should().ContainSingle().Which.Name.Should().Be("app");
     }

@@ -89,7 +89,7 @@ public class DiagnosticsMapperTests
             Remedy = HealthRemedy.ForMigration("REINDEX INDEX CONCURRENTLY \"public\".\"orders_idx\";", "Rebuilds it."),
         };
 
-        PostgresFinding mapped = DiagnosticsMapper.Finding(finding, info, Gate(false), NoStudioRuntime.Instance, "store", new DataStudio.Postgres.Services.StudioScope("main", "db1", null));
+        PostgresFinding mapped = DiagnosticsMapper.Finding(finding, info, Gate(false), NoStudioRuntime.Instance, "store", new DataStudio.Database.Services.StudioScope("main", "db1", null));
 
         mapped.Code.Should().Be("T03");
         mapped.Variant.Should().Be("index");
@@ -180,7 +180,7 @@ public class DiagnosticsMapperTests
             AcceptedReason = "Roles belong to the platform team; the console is admin-only.",
         };
 
-        PostgresFinding api = DiagnosticsMapper.Finding(finding, info, Gate(false), NoStudioRuntime.Instance, "store", new DataStudio.Postgres.Services.StudioScope("main", "db1", null));
+        PostgresFinding api = DiagnosticsMapper.Finding(finding, info, Gate(false), NoStudioRuntime.Instance, "store", new DataStudio.Database.Services.StudioScope("main", "db1", null));
         PostgresFinding page = DiagnosticsMapper.Finding(new HealthReportFinding(finding, [], "main|db1|K05", info.DocsUrl, true, null));
 
         foreach (PostgresFinding mapped in new[] { api, page })
@@ -197,7 +197,7 @@ public class DiagnosticsMapperTests
         HealthCheckInfo info = Info("K05", HealthArea.Configuration, HealthGate.None);
         HealthFinding finding = Finding(info, "The console reads as the data source's own role");
 
-        PostgresFinding api = DiagnosticsMapper.Finding(finding, info, Gate(false), NoStudioRuntime.Instance, "store", new DataStudio.Postgres.Services.StudioScope("main", "db1", null));
+        PostgresFinding api = DiagnosticsMapper.Finding(finding, info, Gate(false), NoStudioRuntime.Instance, "store", new DataStudio.Database.Services.StudioScope("main", "db1", null));
 
         api.Accepted.Should().BeFalse();
         api.AcceptedReason.Should().BeNull();

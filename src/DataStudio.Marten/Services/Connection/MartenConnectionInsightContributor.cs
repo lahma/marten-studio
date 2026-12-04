@@ -3,6 +3,7 @@ using JasperFx.Events.Daemon;
 
 using Marten;
 
+using DataStudio.Postgres.Services.Sources;
 using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Marten.Services.Projections;
 
@@ -68,7 +69,7 @@ internal sealed class MartenConnectionInsightContributor : IConnectionInsightCon
 
         // Whether Marten built the data source is a public fact of Weasel's database; the container is only read as descriptors.
         bool? ownedByMarten = scope.Database is Weasel.Postgresql.PostgresqlDatabase postgres ? postgres.OwnsDataSource : null;
-        MartenDataSourceOrigin origin = MartenDataSourceOrigin.Of(scope.Target.DataSource, ownedByMarten, dataSources.Read());
+        MartenDataSourceOrigin origin = MartenDataSourceOrigin.Of(scope.Target.NpgsqlDataSource(), ownedByMarten, dataSources.Read());
 
         string storeKey = scope.Source.Key;
         string databaseId = scope.Target.Identity;

@@ -9,7 +9,7 @@ using DataStudio.Services.Json;
 
 using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
 using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Documents;
 

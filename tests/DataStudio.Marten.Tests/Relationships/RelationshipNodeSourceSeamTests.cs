@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;

@@ -4,6 +4,8 @@ using System.Net.Sockets;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Settings;
@@ -220,7 +222,7 @@ internal sealed class PlanFactsService : IPlanFactsService
             Role = settings.SqlConsoleRole,
         });
 
-        await using NpgsqlConnection connection = resolved.Target.CreateConnection(StudioConnectionUsage.Read);
+        await using NpgsqlConnection connection = resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
         await connection.OpenStudioAsync(cancellationToken).ConfigureAwait(false);
 
         // 1. Resolve every name to the catalog's own, with no lock and no fact: the gate is applied before anything is asked.

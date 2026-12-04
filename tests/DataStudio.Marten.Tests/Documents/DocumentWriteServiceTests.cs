@@ -19,6 +19,7 @@ using Npgsql;
 
 using NpgsqlTypes;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Tests.Documents;
