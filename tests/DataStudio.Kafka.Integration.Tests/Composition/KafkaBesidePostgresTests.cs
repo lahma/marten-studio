@@ -75,12 +75,14 @@ public class KafkaBesidePostgresTests
 
         first.Modules.Select(static x => x.Key).Should().Equal("kafka", "postgres");
         first.Navigation.Select(static x => x.Title).Should().Equal("Kafka", "Data", "Database", "Operations", "System", "Studio");
-        first.PageAssemblies.Should().HaveCount(3, "the database's, the shell's Activity page and the module's");
+        first.PageAssemblies.Select(static x => x.CompileTimeRoot).Order(StringComparer.Ordinal).Should().Equal(
+            ["/", "/database", "/kafka", "/postgres"],
+            "the shell's Activity page, the database kit's pages served at the Postgres module's segment, the Kafka module's and the Postgres module's own");
         first.Navigation.Single(static x => x.Title == "Kafka").ModuleKey.Should().Be("kafka");
 
         second.Modules.Select(static x => x.Key).Should().Equal("postgres", "kafka");
         second.Navigation.Select(static x => x.Title).Should().Equal("Data", "Database", "Operations", "System", "Kafka", "Studio");
-        second.PageAssemblies.Should().HaveCount(3);
+        second.PageAssemblies.Should().HaveCount(4);
 
         chained.GetRequiredService<StudioShellDescriptor>().Modules.Select(static x => x.Key).Should().Equal("postgres", "kafka");
         chainedReversed.GetRequiredService<StudioShellDescriptor>().Modules.Select(static x => x.Key).Should().Equal("kafka", "postgres");
