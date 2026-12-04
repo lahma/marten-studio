@@ -13,6 +13,11 @@ namespace DataStudio.Sqlite.Internal.Sql;
 /// <c>sqlite3_interrupt</c> on the caller's token and on a budget timer, and disposes the connection when the call ends: no read transaction or open reader outlives one call (B5),
 /// so the host's writer is never held off by a reader the studio forgot.
 /// </summary>
+/// <remarks>
+/// <b>The work finishes its reading inside the delegate.</b> The connection is disposed when the call ends, so what the delegate returns must be materialized: no
+/// <c>SqliteDataReader</c>, no command and no lazy sequence over either may escape, because each is closed by then (a reader that escapes answers
+/// <see cref="InvalidOperationException" /> to its next read: <c>SqliteStatementRunnerTests</c> pins it).
+/// </remarks>
 internal sealed class SqliteStatementRunner
 {
     private const int InterruptedCode = 9;
