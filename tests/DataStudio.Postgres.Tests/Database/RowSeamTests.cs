@@ -29,7 +29,7 @@ public class RowSeamTests
     {
         var rows = new JudgingRowSource(Enum.Parse<RowSizeJudgement>(judgement), probeSays: !expected);
 
-        bool large = await TableRowService.NoEstimateIsLargeAsync(rows, null!, Relation(null), 100_000, CancellationToken.None);
+        bool large = await TableRowService.NoEstimateIsLargeAsync(rows, Relation(null), () => rows.ProbeAsync(Relation(null), 100_000));
 
         large.Should().Be(expected);
         rows.Probes.Should().BeEmpty("the engine settled it from the catalog facts, so no statement runs");
@@ -42,20 +42,22 @@ public class RowSeamTests
     {
         var rows = new JudgingRowSource(RowSizeJudgement.Probe, probeSays: above);
 
-        bool large = await TableRowService.NoEstimateIsLargeAsync(rows, null!, Relation(null), 100_000, CancellationToken.None);
+        bool large = await TableRowService.NoEstimateIsLargeAsync(rows, Relation(null), () => rows.ProbeAsync(Relation(null), 100_000));
 
         large.Should().Be(above);
         rows.Probes.Should().Equal(("legacy", "things", 100_000L));
     }
 
     [Fact]
-    public async Task The_probe_is_asked_about_a_threshold_that_is_never_negative()
+    public void Postgres_walks_by_ctid_from_14_and_before_it_pages_by_offset_and_says_so()
     {
-        var rows = new JudgingRowSource(RowSizeJudgement.Probe, probeSays: false);
+        RowWalkCapabilities thirteen = PostgresRowSource.Walk(new Version(13, 9));
+        RowWalkCapabilities fourteen = PostgresRowSource.Walk(new Version(14, 0));
 
-        await TableRowService.NoEstimateIsLargeAsync(rows, null!, Relation(null), -5, CancellationToken.None);
-
-        rows.Probes.Should().Equal(("legacy", "things", 0L));
+        thirteen.KeysetOnLocator.Should().BeFalse();
+        thirteen.NoLocatorNote.Should().Be("Postgres before 14 cannot range-scan by ctid, so a table with no key pages by offset.");
+        fourteen.KeysetOnLocator.Should().BeTrue();
+        PostgresRowSource.Walk(new Version(18, 1)).KeysetOnLocator.Should().BeTrue();
     }
 
     [Fact]
@@ -154,6 +156,8 @@ public class RowSeamTests
         plan.Note.Should().Be("No key, so it pages by physical position (ctid). A row that is updated can move and appear again.");
         plan.Describe(0).OrderColumns.Should().Equal("ctid");
 
+        engine.LocatorFor(table)!.Name.Should().Be(engine.LocatorName, "the plan's note and a cell's key are the one name, from either member");
+
         TableRowService.KeyOf(null, engine.LocatorFor(table), new Dictionary<string, string> { [engine.LocatorName] = "(0,1)" }, allowLocator: true, engine.IsQuotable)!
             .Locator.Should().Be("(0,1)");
     }
@@ -198,9 +202,10 @@ public class RowSeamTests
 
         public RowSizeJudgement JudgeSize(CatalogRelation relation) => judgement;
 
-        public Task<bool> IsAboveThresholdAsync(DatabaseRowGrant grant, string schema, string name, long threshold, CancellationToken cancellationToken)
+        /// <summary>The probe the service runs on the session it already has: recorded, never a read of its own.</summary>
+        public Task<bool> ProbeAsync(CatalogRelation relation, long threshold)
         {
-            Probes.Add((schema, name, threshold));
+            Probes.Add((relation.Schema, relation.Name, threshold));
             return Task.FromResult(probeSays);
         }
 

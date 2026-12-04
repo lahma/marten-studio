@@ -113,7 +113,17 @@ internal sealed class SqliteText : DatabaseText
         RowNamedByUnvalidatedKeyMissing =
             "The row it names does not exist: SQLite checks a foreign key only while foreign keys are enforced, so rows written without them were never checked.",
         UnsortableColumnClause = "which cannot be ordered",
+        UncomparableColumnClause = "which cannot be compared",
     };
+
+    /// <summary>
+    /// What a relation the browser cannot read says. In this module that is one thing only: a virtual table whose module this SQLite library does not have, which no
+    /// statement can open (there are no roles and no privileges to lack).
+    /// </summary>
+    public override string NoSelectPrivilege => "It is a virtual table whose module this SQLite library does not have, so it cannot be opened here.";
+
+    /// <summary>What a sequence value refused for want of a privilege says: this module has no sequences, so no read of one is ever made.</summary>
+    public override string SequenceNoPrivilege => "SQLite has no sequences to read.";
 
     /// <summary>
     /// What a page says of a host source's failure when SQLite refused a read and gave a result code: SQLite's own words are withheld, because they can name a path or a
@@ -387,6 +397,62 @@ internal static class SqliteWords
 
     /// <summary>The flag on a shadow table.</summary>
     public static string ShadowFlagTitle => "A shadow table: the storage of a virtual table such as a full-text index.";
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The database browser: what a failed read says. SQLite's own message is never said: it can carry a path or a name no gate has masked, so a sentence names the
+    // result code and what governs it, as the Overview's does.
+
+    /// <summary>What every catalog read says when the library is older than the browser's floor.</summary>
+    /// <param name="version">The library's version, as it says it.</param>
+    /// <param name="floor">The oldest version the browser reads.</param>
+    public static string CatalogLibraryTooOld(string version, string floor) =>
+        "The browser's catalog needs SQLite " + floor + " or newer, and this library is " + version + ". The Overview, Connection and Storage pages are not affected.";
+
+    /// <summary>A read that found the file locked by another connection for as long as the studio waits.</summary>
+    /// <param name="seconds">How long the connection waits, in seconds.</param>
+    public static string ReadBusy(string seconds) =>
+        "The database file stayed locked by another connection for the " + seconds + " s the studio waits, so the read gave up.";
+
+    /// <summary>A read that found a table locked by another connection of the shared cache.</summary>
+    public static string ReadLocked => "A table of this shared-cache database is locked by another connection, so the read gave up.";
+
+    /// <summary>A read that SQLite stopped because it ran out of time.</summary>
+    /// <param name="optionName">The option that sets the time, as a host spells it.</param>
+    /// <param name="seconds">The time, in seconds.</param>
+    /// <param name="isView">Whether the relation is a view, whose query runs for every page.</param>
+    public static string ReadInterrupted(string optionName, string seconds, bool isView) =>
+        "The read took longer than " + optionName + " (" + seconds + " s) and SQLite stopped it." +
+        (isView ? " A view runs its whole query for every page." : " Filter on an indexed column, or raise QueryTimeout.");
+
+    /// <summary>A statement the studio's read guard refused.</summary>
+    public static string ReadRefusedByGuard => "The studio's read guard refused this statement.";
+
+    /// <summary>A relation that is no longer there.</summary>
+    public static string ReadNoSuchRelation => "The relation no longer exists.";
+
+    /// <summary>A column that is no longer there.</summary>
+    public static string ReadNoSuchColumn => "A column no longer exists: the relation changed since the page was opened.";
+
+    /// <summary>A virtual table whose module this library does not have.</summary>
+    public static string ReadNoSuchModule => "This is a virtual table whose module this SQLite library does not have, so it cannot be read.";
+
+    /// <summary>A value larger than the connection's limit.</summary>
+    public static string ReadValueTooLarge => "A value is larger than the 64 MiB the studio reads.";
+
+    /// <summary>A file that is damaged or is not a database.</summary>
+    public static string ReadDamaged => "SQLite says the database file is damaged or is not a database.";
+
+    /// <summary>A file that could not be opened.</summary>
+    public static string ReadCannotOpen => "The database file could not be opened.";
+
+    /// <summary>Any other read SQLite refused.</summary>
+    public static string ReadRefused => "SQLite refused the read.";
+
+    /// <summary>A read that failed with no result code of SQLite's.</summary>
+    public static string ReadFailed => "The read failed.";
+
+    /// <summary>A read the studio stopped because it ran out of time, with no result code of SQLite's.</summary>
+    public static string ReadTimedOut => "The read timed out before SQLite answered.";
 
     /// <summary>The refusal of a source name that is not a key.</summary>
     public static string SourceNameNotAKey =>

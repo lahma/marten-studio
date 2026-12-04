@@ -51,10 +51,6 @@ internal interface IDatabaseEngine
     /// <param name="schema">The schema.</param>
     bool IsSystemSchema(string schema);
 
-    /// <summary>Whether <paramref name="entry" /> is one <c>BrowsableSchemas</c> accepts.</summary>
-    /// <param name="entry">The entry.</param>
-    bool IsValidSchemaEntry(string? entry);
-
     /// <summary>
     /// Whether <paramref name="name" /> can be put into this engine's SQL as an identifier: an object whose name cannot is listed and never read.
     /// </summary>

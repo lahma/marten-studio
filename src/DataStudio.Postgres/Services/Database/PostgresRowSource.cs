@@ -125,18 +125,6 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
     }
 
     /// <inheritdoc />
-    public async Task<bool> IsAboveThresholdAsync(DatabaseRowGrant grant, string schema, string name, long threshold, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(grant);
-
-        await using IDatabaseRowSession session = await BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
-
-        return await session
-            .InTransactionAsync(1, null, (transaction, token) => transaction.IsAboveThresholdAsync(schema, name, threshold, token), cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
     public bool IsReadFailure(Exception exception) =>
         exception is NpgsqlException or InvalidOperationException or TimeoutException or InvalidCastException
         && exception is not OperationCanceledException;
@@ -292,6 +280,19 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
 
     private static readonly SqlValueFormatter Formatter = new();
 
+    /// <summary>
+    /// What the server of this version can walk by: Postgres 14 range-scans by <c>ctid</c>; before it a table with no key pages by offset, and the page says so.
+    /// </summary>
+    /// <param name="server">The server's version, as its connection reports it.</param>
+    internal static RowWalkCapabilities Walk(Version server)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+
+        return new RowWalkCapabilities(
+            server.Major >= 14,
+            "Postgres before 14 cannot range-scan by ctid, so a table with no key pages by offset.");
+    }
+
     /// <summary>A little past the server-side <c>statement_timeout</c>, which is what should fire.</summary>
     internal static int CommandTimeoutSeconds(IStudioSettings settings) => (int) Math.Ceiling(settings.QueryTimeout.TotalSeconds) + 5;
 
@@ -299,9 +300,7 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
     private sealed class PostgresRowSession(NpgsqlConnection connection, IStudioSettings settings) : IDatabaseRowSession
     {
         /// <inheritdoc />
-        public RowWalkCapabilities WalkCapabilities { get; } = new(
-            connection.PostgreSqlVersion.Major >= 14,
-            "Postgres before 14 cannot range-scan by ctid, so a table with no key pages by offset.");
+        public RowWalkCapabilities WalkCapabilities { get; } = Walk(connection.PostgreSqlVersion);
 
         /// <inheritdoc />
         public Task<T> InTransactionAsync<T>(
@@ -450,8 +449,26 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
         /// One scalar statement inside a savepoint, so that a reference check Postgres refuses - a column
         /// privilege the role lacks, a timeout - fails alone rather than aborting the transaction for the rest.
         /// </summary>
-        public async Task<(bool Ok, T Value, TableRowError? Error)> TryScalarAsync<T>(
+        public Task<(bool Ok, T Value, TableRowError? Error)> TryScalarAsync<T>(
             IRowStatement statement,
+            DatabaseGate gate,
+            ReferenceBudget budget,
+            CancellationToken cancellationToken) =>
+            AloneAsync(() => ScalarAsync<T>(statement, cancellationToken), statement, gate, budget, cancellationToken);
+
+        /// <inheritdoc />
+        public Task<(bool Ok, bool Value, TableRowError? Error)> TryIsAboveThresholdAsync(
+            string schema,
+            string name,
+            long threshold,
+            DatabaseGate gate,
+            ReferenceBudget budget,
+            CancellationToken cancellationToken) =>
+            AloneAsync(() => IsAboveThresholdAsync(schema, name, threshold, cancellationToken), null, gate, budget, cancellationToken);
+
+        private async Task<(bool Ok, T Value, TableRowError? Error)> AloneAsync<T>(
+            Func<Task<T>> run,
+            IRowStatement? statement,
             DatabaseGate gate,
             ReferenceBudget budget,
             CancellationToken cancellationToken)
@@ -462,7 +479,7 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
 
             try
             {
-                T value = await ScalarAsync<T>(statement, cancellationToken).ConfigureAwait(false);
+                T value = await run().ConfigureAwait(false);
                 await transaction.ReleaseAsync(savepoint, cancellationToken).ConfigureAwait(false);
                 return (true, value, null);
             }

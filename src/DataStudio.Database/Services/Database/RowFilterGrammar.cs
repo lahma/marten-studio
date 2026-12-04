@@ -1,6 +1,7 @@
 using System.Text;
 
 using DataStudio.Database.Services.Query;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Database.Services.Database;
 
@@ -38,9 +39,10 @@ internal static class RowFilterGrammar
     /// column, a comparison on a column with no btree opclass, and a column whose name cannot be quoted are
     /// all errors with positions.
     /// </summary>
-    public static RowFilterParse Parse(string? text, IReadOnlyList<DatabaseColumnInfo> columns)
+    public static RowFilterParse Parse(string? text, IReadOnlyList<DatabaseColumnInfo> columns, DatabaseText words)
     {
         ArgumentNullException.ThrowIfNull(columns);
+        ArgumentNullException.ThrowIfNull(words);
 
         (IReadOnlyList<RawTerm> raw, List<SearchGrammarError> errors) = Tokenize(text);
         List<RowFilterTerm> terms = [];
@@ -68,8 +70,7 @@ internal static class RowFilterGrammar
             if (resolved.IsComparison && !column.Sortable)
             {
                 errors.Add(new SearchGrammarError(
-                    "'" + column.Name + "' is " + column.Type + ", which has no ordering Postgres can compare " +
-                    "with (no default btree operator class). Use ~ or is:null on it.",
+                    "'" + column.Name + "' is " + column.Type + ", " + words.UncomparableColumnClause + ". Use ~ or is:null on it.",
                     term.OperatorPosition,
                     Math.Max(term.OperatorLength, 1)));
                 continue;

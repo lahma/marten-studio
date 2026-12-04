@@ -639,7 +639,7 @@ internal sealed class DatabaseGate
         {
             return DatabaseRowAccess.Refused(
                 DatabaseRefusal.ForeignTable,
-                DatabaseText.ForeignTableRowsDenial(relation.ForeignServer));
+                text.ForeignTableRowsDenial(relation.ForeignServer));
         }
 
         if (ForeignReach(relation, viewReads) is { } foreign)

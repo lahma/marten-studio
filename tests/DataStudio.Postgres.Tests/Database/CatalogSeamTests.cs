@@ -163,8 +163,6 @@ public class CatalogSeamTests
 
         public bool IsSystemSchema(string schema) => schema.StartsWith("sys_", StringComparison.Ordinal);
 
-        public bool IsValidSchemaEntry(string? entry) => entry is not null;
-
         public bool IsQuotable(string? name) => name is not null;
 
         public bool IsCatalogFailure(Exception exception) => false;

@@ -1,0 +1,450 @@
+using System.Globalization;
+
+using Microsoft.Data.Sqlite;
+
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
+using DataStudio.Database.Services.Settings;
+using DataStudio.Database.Services.Sources;
+using DataStudio.Sqlite.Internal.Sql;
+using DataStudio.Sqlite.Services.Sqlite;
+
+namespace DataStudio.Sqlite.Services.Database;
+
+/// <summary>
+/// What SQLite does for the database kit's row reads (<see cref="IDatabaseRowSource" />): it builds the statements (<see cref="SqliteRowQueryBuilder" />), runs them on the guarded
+/// connection (D52), reads a cell as SQLite types it - by <c>typeof</c>, per value - and says what a result code means.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>A session is one runner call.</b> <see cref="BeginReadAsync" /> holds nothing open: the database is the grant's, and every <see cref="IDatabaseRowSession.InTransactionAsync{T}" />
+/// is one <see cref="SqliteStatementRunner" /> call - one connection, one read transaction, its statements run one after another on the runner's worker thread inside
+/// <c>QueryTimeout</c> - so no reader or transaction outlives the call and the host's writer is never held off by a read the studio forgot.
+/// </para>
+/// <para>
+/// <b>The withhold judgement is always <see cref="RowSizeJudgement.Probe" />.</b> A table with no <c>sqlite_stat1</c> row has no size the catalog gives, and the file's pages are
+/// not a table's, so the bounded probe (<c>limit 1 offset threshold</c>) decides, on the call's own connection. A reference check that fails fails alone: a failed read does not abort
+/// SQLite's transaction, so no savepoint is needed.
+/// </para>
+/// </remarks>
+internal sealed class SqliteRowSource : IDatabaseRowSource
+{
+    private readonly IDatabaseSettings settings;
+    private readonly TimeProvider timeProvider;
+
+    /// <summary>Creates the row source over the module's settings (the query timeout).</summary>
+    /// <param name="settings">The module's settings.</param>
+    public SqliteRowSource(IDatabaseSettings settings)
+        : this(settings, null)
+    {
+    }
+
+    /// <summary>Creates the row source with the clock of the runner's budget.</summary>
+    /// <param name="settings">The module's settings.</param>
+    /// <param name="timeProvider">The clock; the system's when <see langword="null" />.</param>
+    internal SqliteRowSource(IDatabaseSettings settings, TimeProvider? timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        this.settings = settings;
+        this.timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    /// <inheritdoc />
+    public IRowStatement BuildList(TableRowListSpec spec) => SqliteRowQueryBuilder.BuildList(spec);
+
+    /// <inheritdoc />
+    public IRowStatement BuildRow(
+        string schema,
+        string name,
+        IReadOnlyList<TableRowColumnRead> columns,
+        IReadOnlyList<string> keyColumns,
+        IReadOnlyList<string> keyValues,
+        string? locator,
+        TableRowCaps caps) =>
+        SqliteRowQueryBuilder.BuildRow(schema, name, columns, keyColumns, keyValues, locator, caps);
+
+    /// <inheritdoc />
+    public IRowStatement BuildCell(
+        string schema,
+        string name,
+        TableRowColumnRead column,
+        IReadOnlyList<string> keyColumns,
+        IReadOnlyList<string> keyValues,
+        string? locator,
+        int cap) =>
+        SqliteRowQueryBuilder.BuildCell(schema, name, column, keyColumns, keyValues, locator, cap);
+
+    /// <inheritdoc />
+    public IRowStatement BuildCount(string schema, string name, IReadOnlyList<RowFilterTerm> filter, long cap) =>
+        SqliteRowQueryBuilder.BuildCount(schema, name, filter, cap);
+
+    /// <inheritdoc />
+    public IRowStatement BuildKeyRead(
+        string schema,
+        string name,
+        IReadOnlyList<string> keyColumns,
+        IReadOnlyList<string> keyValues,
+        IReadOnlyList<string> wanted) =>
+        SqliteRowQueryBuilder.BuildKeyRead(schema, name, keyColumns, keyValues, wanted);
+
+    /// <inheritdoc />
+    public IRowStatement BuildExists(string schema, string name, IReadOnlyList<string> columns, IReadOnlyList<string> values) =>
+        SqliteRowQueryBuilder.BuildExists(schema, name, columns, values);
+
+    /// <inheritdoc />
+    public IRowStatement BuildInboundCount(string schema, string table, IReadOnlyList<string> columns, IReadOnlyList<string> values) =>
+        SqliteRowQueryBuilder.BuildInboundCount(schema, table, columns, values);
+
+    /// <inheritdoc />
+    public SqlCellKind KindOf(string? type) => SqliteRowQueryBuilder.KindOf(type);
+
+    /// <inheritdoc />
+    public RowSizeJudgement JudgeSize(CatalogRelation relation)
+    {
+        ArgumentNullException.ThrowIfNull(relation);
+
+        return RowSizeJudgement.Probe;
+    }
+
+    /// <inheritdoc />
+    public bool IsReadFailure(Exception exception) =>
+        exception is SqliteException or InvalidOperationException or TimeoutException or InvalidCastException
+        && exception is not OperationCanceledException;
+
+    /// <inheritdoc />
+    public TableRowError Describe(Exception exception, CatalogRelation? relation)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        string optionName = settings.Text.OptionName("QueryTimeout");
+        string seconds = SqliteReadConnection.Seconds(settings.QueryTimeout);
+        bool isView = relation?.Kind == DatabaseObjectKind.View;
+
+        if (exception is StudioSourceTimeoutException)
+        {
+            return new TableRowError(SqliteResultCodes.Name(SqliteResultCodes.Interrupt, SqliteResultCodes.Interrupt), SqliteWords.ReadInterrupted(optionName, seconds, isView), null);
+        }
+
+        if (exception is SqliteException sqlite)
+        {
+            string code = SqliteEngine.CodeName(sqlite);
+
+            string sentence = sqlite.SqliteErrorCode switch
+            {
+                SqliteResultCodes.Busy => SqliteWords.ReadBusy(SqliteReadConnection.BusyTimeoutSeconds.ToString(CultureInfo.InvariantCulture)),
+                SqliteResultCodes.Locked => SqliteWords.ReadLocked,
+                SqliteResultCodes.Interrupt => SqliteWords.ReadInterrupted(optionName, seconds, isView),
+                SqliteResultCodes.Auth => SqliteWords.ReadRefusedByGuard,
+                SqliteResultCodes.TooBig => SqliteWords.ReadValueTooLarge,
+                SqliteResultCodes.Corrupt or SqliteResultCodes.NotADatabase => SqliteWords.ReadDamaged,
+                SqliteResultCodes.CantOpen => SqliteWords.ReadCannotOpen,
+                SqliteResultCodes.Error => ErrorSentence(sqlite.Message),
+                _ => SqliteWords.ReadRefused,
+            };
+
+            // SQLite's own message is never said: it can carry a path or a name no gate has masked.
+            return new TableRowError(code, sentence, null);
+        }
+
+        return exception is TimeoutException
+            ? new TableRowError(string.Empty, SqliteWords.ReadTimedOut, null)
+            : new TableRowError(string.Empty, SqliteWords.ReadFailed, null);
+    }
+
+    /// <summary>The sentence for a plain <c>SQLITE_ERROR</c>, which SQLite says in words only: the three it says when the relation changed under the page.</summary>
+    private static string ErrorSentence(string message) =>
+        message.Contains("no such table", StringComparison.OrdinalIgnoreCase) ? SqliteWords.ReadNoSuchRelation
+        : message.Contains("no such column", StringComparison.OrdinalIgnoreCase) ? SqliteWords.ReadNoSuchColumn
+        : message.Contains("no such module", StringComparison.OrdinalIgnoreCase) ? SqliteWords.ReadNoSuchModule
+        : SqliteWords.ReadRefused;
+
+    /// <inheritdoc />
+    public bool IsExpected(TableRowError error, Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(exception);
+
+        if (exception is StudioSourceTimeoutException)
+        {
+            return true;
+        }
+
+        return exception is SqliteException sqlite
+            && (sqlite.SqliteErrorCode is SqliteResultCodes.Busy or SqliteResultCodes.Locked or SqliteResultCodes.Interrupt or SqliteResultCodes.TooBig
+                || (sqlite.SqliteErrorCode == SqliteResultCodes.Error && ErrorSentence(sqlite.Message) != SqliteWords.ReadRefused));
+    }
+
+    /// <inheritdoc />
+    public string? RedactMessage(string? message, IReadOnlySet<string> withheldSchemas, IEnumerable<string?> boundText) =>
+        SqliteEngine.Instance.RedactMessage(message, withheldSchemas);
+
+    /// <inheritdoc />
+    public Task<IDatabaseRowSession> BeginReadAsync(DatabaseRowGrant grant, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(grant);
+
+        return Task.FromResult(Begin(grant.Resolved.Target));
+    }
+
+    /// <summary>Begins a read of <paramref name="database" />. Nothing is opened here: each guarded call opens its own connection and closes it.</summary>
+    /// <param name="database">The resolved database.</param>
+    internal IDatabaseRowSession Begin(IStudioDatabase database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+
+        return new SqliteRowSession(database, settings, timeProvider, this);
+    }
+
+    /// <summary>The walk SQLite offers every read: by <c>rowid</c> where a table has one, and the sentence for a table that has neither it nor a key.</summary>
+    internal static RowWalkCapabilities Walk { get; } = new(
+        KeysetOnLocator: true,
+        "A table with no key and no usable rowid (a virtual table, or one with a column named rowid) pages by offset.");
+
+    /// <summary>One read: the database, and the runner each guarded call goes through.</summary>
+    private sealed class SqliteRowSession(IStudioDatabase database, IDatabaseSettings settings, TimeProvider timeProvider, SqliteRowSource source) : IDatabaseRowSession
+    {
+        /// <inheritdoc />
+        public RowWalkCapabilities WalkCapabilities => Walk;
+
+        /// <inheritdoc />
+        public Task<T> InTransactionAsync<T>(
+            int maxRows,
+            TimeSpan? statementTimeout,
+            Func<IDatabaseRowTransaction, CancellationToken, Task<T>> work,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(work);
+
+            SqliteStatementRunner runner = new(settings.QueryTimeout, timeProvider);
+
+            // The runner runs its delegate on a worker thread and finishes with the connection when it returns, so the work is run to its end inside it. Every method of the
+            // transaction answers a task that is already complete, so nothing in the work waits for anything the worker thread is not doing.
+            return runner.RunAsync(
+                database,
+                connection =>
+                {
+                    using SqliteTransaction _ = connection.BeginTransaction(deferred: true);
+                    SqliteRowTransaction rows = new(connection, timeProvider, source);
+
+                    return work(rows, cancellationToken).GetAwaiter().GetResult();
+                },
+                cancellationToken);
+        }
+
+        /// <inheritdoc />
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    /// <summary>The reads of one guarded call, on its one connection.</summary>
+    private sealed class SqliteRowTransaction(SqliteConnection connection, TimeProvider timeProvider, SqliteRowSource source) : IDatabaseRowTransaction
+    {
+        /// <inheritdoc />
+        public Task<RowPageRead> ReadRowsAsync(IRowStatement statement, TableRowCaps caps, CancellationToken cancellationToken)
+        {
+            var built = (SqliteRowStatement) statement;
+            SqliteRowLayout layout = built.Layout;
+            List<TableRow> rows = [];
+            List<string?> sortValues = [];
+            TableRowService.CellBudget budget = new(caps);
+
+            using SqliteCommand command = built.CreateCommand(connection);
+            using SqliteDataReader reader = command.ExecuteReader();
+
+            while (reader.Read())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                Dictionary<string, string>? key = null;
+
+                if (layout.KeyOrdinals.Count > 0)
+                {
+                    key = new Dictionary<string, string>(StringComparer.Ordinal);
+
+                    for (int i = 0; i < layout.KeyOrdinals.Count; i++)
+                    {
+                        key[layout.KeyColumns[i]] = reader.IsDBNull(layout.KeyOrdinals[i]) ? string.Empty : reader.GetString(layout.KeyOrdinals[i]);
+                    }
+                }
+
+                string? locator = layout.LocatorOrdinal >= 0 ? reader.GetString(layout.LocatorOrdinal) : null;
+                sortValues.Add(layout.SortOrdinal >= 0 && !reader.IsDBNull(layout.SortOrdinal) ? reader.GetString(layout.SortOrdinal) : null);
+
+                SqlCell[] cells = new SqlCell[layout.Cells.Count];
+
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    cells[i] = budget.Keep(ReadCell(reader, layout.Cells[i], caps, budget.OverBudget));
+                }
+
+                rows.Add(new TableRow(key, locator, cells));
+            }
+
+            return Task.FromResult(new RowPageRead(rows, sortValues, budget.Shortened));
+        }
+
+        /// <inheritdoc />
+        public Task<TableCellValue> ReadCellAsync(IRowStatement statement, TableCellValue shell, int cap, CancellationToken cancellationToken)
+        {
+            var built = (SqliteRowStatement) statement;
+            SqliteCellLayout cell = built.Layout.Cells[0];
+
+            using SqliteCommand command = built.CreateCommand(connection);
+            using SqliteDataReader reader = command.ExecuteReader();
+
+            if (!reader.Read())
+            {
+                return Task.FromResult(shell with { Found = false, Reason = "There is no row with that key - it may have been deleted or changed." });
+            }
+
+            string typeOf = reader.GetString(cell.TypeOrdinal);
+
+            if (typeOf == "null")
+            {
+                return Task.FromResult(shell with { Found = true, IsNull = true });
+            }
+
+            long length = reader.IsDBNull(cell.LengthOrdinal) ? 0 : reader.GetInt64(cell.LengthOrdinal);
+
+            if (typeOf == "blob")
+            {
+                byte[] bytes = (byte[]) reader.GetValue(cell.ValueOrdinal);
+                return Task.FromResult(shell with { Found = true, Bytes = bytes, Truncated = length > bytes.Length, FullLength = length });
+            }
+
+            (string text, bool truncated) = TableRowService.CutToUtf8Bytes(reader.GetString(cell.ValueOrdinal), cap);
+
+            return Task.FromResult(shell with { Found = true, Text = text, Truncated = truncated, FullLength = length });
+        }
+
+        /// <inheritdoc />
+        public Task<IReadOnlyDictionary<string, string?>?> ReadKeyAsync(IRowStatement statement, IReadOnlyList<string> wanted, CancellationToken cancellationToken)
+        {
+            var built = (SqliteRowStatement) statement;
+
+            using SqliteCommand command = built.CreateCommand(connection);
+            using SqliteDataReader reader = command.ExecuteReader();
+
+            if (!reader.Read())
+            {
+                return Task.FromResult<IReadOnlyDictionary<string, string?>?>(null);
+            }
+
+            Dictionary<string, string?> values = new(StringComparer.Ordinal);
+
+            for (int i = 0; i < wanted.Count; i++)
+            {
+                int ordinal = built.Layout.ValueOrdinals[i];
+                values[wanted[i]] = reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+            }
+
+            return Task.FromResult<IReadOnlyDictionary<string, string?>?>(values);
+        }
+
+        /// <inheritdoc />
+        public Task<T> ScalarAsync<T>(IRowStatement statement, CancellationToken cancellationToken) => Task.FromResult(Scalar<T>(statement));
+
+        /// <inheritdoc />
+        public Task<(bool Ok, T Value, TableRowError? Error)> TryScalarAsync<T>(
+            IRowStatement statement,
+            DatabaseGate gate,
+            ReferenceBudget budget,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                // Each check is held to its own limit inside the call's: a check the limit stopped fails alone, and the checks after it still run.
+                T value = SqliteStatementLimit.Run(connection, budget.PerStatement, timeProvider, () => Scalar<T>(statement));
+                return Task.FromResult<(bool, T, TableRowError?)>((true, value, null));
+            }
+            catch (StudioSourceTimeoutException exception)
+            {
+                // The per-check limit fired, not QueryTimeout: the sentence names the limit that did, and the check is charged its whole limit.
+                budget.ChargeTimeout();
+                TableRowError error = source.Describe(exception, null) with { Sentence = budget.TimeoutSentence };
+                return Task.FromResult<(bool, T, TableRowError?)>((false, default!, error));
+            }
+            catch (SqliteException exception) when (exception.SqliteErrorCode != SqliteResultCodes.Interrupt)
+            {
+                return Task.FromResult<(bool, T, TableRowError?)>((false, default!, source.Describe(exception, null)));
+            }
+        }
+
+        /// <inheritdoc />
+        public Task<bool> IsAboveThresholdAsync(string schema, string name, long threshold, CancellationToken cancellationToken) =>
+            Task.FromResult(Probe(schema, name, threshold));
+
+        private bool Probe(string schema, string name, long threshold)
+        {
+            SqliteRowStatement probe = SqliteRowQueryBuilder.BuildProbe(schema, name, threshold);
+
+            using SqliteCommand command = probe.CreateCommand(connection);
+            using SqliteDataReader reader = command.ExecuteReader();
+
+            return reader.Read();
+        }
+
+        /// <inheritdoc />
+        public Task<(bool Ok, bool Value, TableRowError? Error)> TryIsAboveThresholdAsync(
+            string schema,
+            string name,
+            long threshold,
+            DatabaseGate gate,
+            ReferenceBudget budget,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                bool above = SqliteStatementLimit.Run(connection, budget.PerStatement, timeProvider, () => Probe(schema, name, threshold));
+                return Task.FromResult<(bool, bool, TableRowError?)>((true, above, null));
+            }
+            catch (StudioSourceTimeoutException exception)
+            {
+                budget.ChargeTimeout();
+                TableRowError error = source.Describe(exception, null) with { Sentence = budget.TimeoutSentence };
+                return Task.FromResult<(bool, bool, TableRowError?)>((false, false, error));
+            }
+            catch (SqliteException exception) when (exception.SqliteErrorCode != SqliteResultCodes.Interrupt)
+            {
+                return Task.FromResult<(bool, bool, TableRowError?)>((false, false, source.Describe(exception, null)));
+            }
+        }
+
+        private T Scalar<T>(IRowStatement statement)
+        {
+            var built = (SqliteRowStatement) statement;
+
+            using SqliteCommand command = built.CreateCommand(connection);
+            object? value = command.ExecuteScalar();
+
+            return (T) Convert.ChangeType(value!, typeof(T), CultureInfo.InvariantCulture);
+        }
+
+        private static SqlCell ReadCell(SqliteDataReader reader, SqliteCellLayout layout, TableRowCaps caps, bool overBudget)
+        {
+            string typeOf = reader.GetString(layout.TypeOrdinal);
+
+            if (typeOf == "null")
+            {
+                return SqlCell.Null;
+            }
+
+            SqlCellKind kind = SqliteRowQueryBuilder.CellKind(typeOf, layout.Type);
+            int length = reader.IsDBNull(layout.LengthOrdinal) ? 0 : (int) Math.Min(reader.GetInt64(layout.LengthOrdinal), int.MaxValue);
+
+            if (typeOf == "blob")
+            {
+                return TableRowService.BinaryCell(
+                    (byte[]) reader.GetValue(layout.ValueOrdinal),
+                    length,
+                    overBudget ? Math.Min(caps.Binary, Math.Max(caps.OverBudget / 2, 1)) : caps.Binary,
+                    "x'");
+            }
+
+            int cap = kind == SqlCellKind.Json ? caps.Json : caps.Text;
+
+            return TableRowService.TextCell(reader.GetString(layout.ValueOrdinal), length, overBudget ? Math.Min(cap, caps.OverBudget) : cap, kind);
+        }
+    }
+}

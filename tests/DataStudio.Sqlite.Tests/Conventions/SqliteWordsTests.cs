@@ -47,6 +47,8 @@ public class SqliteWordsTests
             ["OptionName"] = [["Example"]],
             ["HostRefusedRead"] = [["14"]],
             ["HostRefusedReadCode"] = [["14"]],
+            ["ForeignTableRowsDenial"] = [["fdw_server"], [null]],
+            ["PartitionedPagingNote"] = [["rowid"]],
         });
 
         return text + "\n# SqliteWords (what the module says itself)\n\n" + WordsSnapshot.OfStatic(typeof(SqliteWords));

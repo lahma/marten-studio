@@ -151,7 +151,7 @@ internal sealed class TableRowService : ITableRowService
             AvailableColumns = available,
         };
 
-        RowFilterParse parse = RowFilterGrammar.Parse(request.Filter, grant.Columns);
+        RowFilterParse parse = RowFilterGrammar.Parse(request.Filter, grant.Columns, settings.Text);
         (string? sortColumn, string? sortProblem) = ResolveSort(grant, request.SortColumn);
         bool descending = request.Direction == SortDirection.Descending;
 
@@ -249,7 +249,7 @@ internal sealed class TableRowService : ITableRowService
             };
 
             if (!request.RunAnyway
-                && await ShouldWithholdAsync(grant, verdict, value.ExactCountThreshold, cancellationToken).ConfigureAwait(false) is { } withheld)
+                && await ShouldWithholdAsync(session, grant, verdict, value.ExactCountThreshold, cancellationToken).ConfigureAwait(false) is { } withheld)
             {
                 return page with { State = TableRowPageState.Withheld, Reason = withheld };
             }
@@ -508,7 +508,7 @@ internal sealed class TableRowService : ITableRowService
                 "A view has no rows of its own to count: counting it runs its whole query, so the studio does not offer it.");
         }
 
-        RowFilterParse parse = RowFilterGrammar.Parse(filter, grant.Columns);
+        RowFilterParse parse = RowFilterGrammar.Parse(filter, grant.Columns, settings.Text);
         RowFilterVerdict verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, null, TableRowPagingMode.Key, settings.Text);
 
         if (parse.HasErrors)
@@ -688,7 +688,7 @@ internal sealed class TableRowService : ITableRowService
         }
     }
 
-    private async Task<TableRowReferences> ReadReferencesAsync(
+    internal async Task<TableRowReferences> ReadReferencesAsync(
         IDatabaseRowTransaction transaction,
         DatabaseRowGrant grant,
         IRowStatement keyRead,
@@ -818,16 +818,35 @@ internal sealed class TableRowService : ITableRowService
                 return new InboundCheck(key, RowInboundState.NotChecked, ownership, rows.Reason);
             }
 
-            // A bounded count still reads every row of a large table when no index finds the pointing rows:
-            // "limit 1000" stops at the thousandth match, and a table with none scans to the end.
-            return await UnindexedInboundCountAsync(grant, child, key.Columns, settings.ExactCountThreshold, cancellationToken).ConfigureAwait(false) is { } unindexed
-                ? new InboundCheck(key, RowInboundState.NotChecked, ownership, unindexed)
-                : new InboundCheck(key, RowInboundState.Counted, ownership, null);
+            return SettleSize(key, ownership, child);
         }
         catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
             return new InboundCheck(key, RowInboundState.Failed, null, access.CatalogFailure(exception, gate));
         }
+    }
+
+    /// <summary>
+    /// Whether the rows of a pointing table that point at a row may be counted, as far as the catalog can say: a bounded count still reads every row of a
+    /// large table when no index finds the pointing rows - "limit 1000" stops at the thousandth match, and a table with none scans to the end. What the
+    /// catalog says decides it here; a relation the engine can only size by a probe is left to the guarded call, where the probe runs on the open
+    /// session, charged to the budget - never a connection of its own, never before the budget starts.
+    /// </summary>
+    /// <param name="key">The inbound key.</param>
+    /// <param name="ownership">Whose the pointing table is.</param>
+    /// <param name="child">The pointing table's catalog detail.</param>
+    internal InboundCheck SettleSize(DatabaseForeignKeyInfo key, DatabaseObjectOwnership ownership, CatalogRelationDetail child)
+    {
+        RowSizeJudgement judgement = rowSource.JudgeSize(child.Relation);
+
+        if (child.Relation.EstimatedRows is null && judgement == RowSizeJudgement.Probe)
+        {
+            return new InboundCheck(key, RowInboundState.Counted, ownership, null) { Pending = child };
+        }
+
+        return UnindexedInboundCount(child, key.Columns, settings.ExactCountThreshold, settings.Text, judgement == RowSizeJudgement.Large) is { } unindexed
+            ? new InboundCheck(key, RowInboundState.NotChecked, ownership, unindexed)
+            : new InboundCheck(key, RowInboundState.Counted, ownership, null);
     }
 
     private async Task<RowOutboundReference> ResolveOutboundAsync(
@@ -963,6 +982,32 @@ internal sealed class TableRowService : ITableRowService
         if (budget.Spent)
         {
             return reference with { State = RowInboundState.NotChecked, Reason = budget.Sentence };
+        }
+
+        // The size of a pointing table the catalog cannot size, settled here: on the open session, under the budget, and a probe that fails is this
+        // check's alone.
+        if (check.Pending is { } child)
+        {
+            long limit = Math.Max(settings.ExactCountThreshold, 0);
+
+            (bool probed, bool above, TableRowError? probeError) = await transaction
+                .TryIsAboveThresholdAsync(child.Relation.Schema, child.Relation.Name, limit, gate, budget, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!probed)
+            {
+                return reference with { State = RowInboundState.NotChecked, Reason = probeError!.Sentence };
+            }
+
+            if (UnindexedInboundCount(child, key.Columns, settings.ExactCountThreshold, settings.Text, above) is { } unindexed)
+            {
+                return reference with { State = RowInboundState.NotChecked, Reason = unindexed };
+            }
+
+            if (budget.Spent)
+            {
+                return reference with { State = RowInboundState.NotChecked, Reason = budget.Sentence };
+            }
         }
 
         IRowStatement count = rowSource.BuildInboundCount(
@@ -1160,7 +1205,7 @@ internal sealed class TableRowService : ITableRowService
             {
                 DatabaseObjectKind.View => "A view has no key, so it pages by offset - each page runs the view's query - up to " +
                        DatabaseBrowserLimits.MaxOffset.ToString("N0", CultureInfo.InvariantCulture) + " rows in.",
-                DatabaseObjectKind.PartitionedTable => DatabaseText.PartitionedPagingNote(engine.LocatorName),
+                DatabaseObjectKind.PartitionedTable => text.PartitionedPagingNote(engine.LocatorName),
                 _ => walk.NoLocatorNote ?? text.NoLocatorPagingNote,
             };
         }
@@ -1324,11 +1369,17 @@ internal sealed class TableRowService : ITableRowService
     /// Why a read is withheld until "Run anyway", or <see langword="null" />: the relation is above the studio's <c>ExactCountThreshold</c>
     /// option (or, with no estimate, is judged large) and a filter or sort column is one no index serves.
     /// </summary>
+    /// <param name="session">The read's own session: a probe, when one is needed, runs on it and on no other.</param>
     /// <param name="grant">The grant the read runs under.</param>
     /// <param name="verdict">The filter's and sort's verdict.</param>
     /// <param name="threshold">The studio's <c>ExactCountThreshold</c> option.</param>
     /// <param name="cancellationToken">Cancels the probe, when one is needed.</param>
-    private async Task<string?> ShouldWithholdAsync(DatabaseRowGrant grant, RowFilterVerdict verdict, long threshold, CancellationToken cancellationToken)
+    private async Task<string?> ShouldWithholdAsync(
+        IDatabaseRowSession session,
+        DatabaseRowGrant grant,
+        RowFilterVerdict verdict,
+        long threshold,
+        CancellationToken cancellationToken)
     {
         CatalogRelation relation = grant.Relation.Relation;
 
@@ -1343,7 +1394,15 @@ internal sealed class TableRowService : ITableRowService
         }
 
         bool large = relation.EstimatedRows is not null
-            || await NoEstimateIsLargeAsync(rowSource, grant, relation, threshold, cancellationToken).ConfigureAwait(false);
+            || await NoEstimateIsLargeAsync(
+                    rowSource,
+                    relation,
+                    () => session.InTransactionAsync(
+                        1,
+                        null,
+                        (transaction, token) => transaction.IsAboveThresholdAsync(relation.Schema, relation.Name, Math.Max(threshold, 0), token),
+                        cancellationToken))
+                .ConfigureAwait(false);
 
         return ShouldWithhold(relation, verdict, threshold, settings.Text, large);
     }
@@ -1353,24 +1412,23 @@ internal sealed class TableRowService : ITableRowService
     /// <see cref="RowSizeJudgement.Probe" /> - the bounded probe.
     /// </summary>
     /// <param name="rowSource">The module's row source.</param>
-    /// <param name="grant">The grant the read runs under.</param>
     /// <param name="relation">The relation.</param>
-    /// <param name="threshold">The studio's <c>ExactCountThreshold</c>.</param>
-    /// <param name="cancellationToken">Cancels the probe.</param>
-    internal static async Task<bool> NoEstimateIsLargeAsync(
-        IDatabaseRowSource rowSource,
-        DatabaseRowGrant grant,
-        CatalogRelation relation,
-        long threshold,
-        CancellationToken cancellationToken) =>
-        rowSource.JudgeSize(relation) switch
+    /// <param name="probe">
+    /// The bounded probe, on a session that is already open: asked only for <see cref="RowSizeJudgement.Probe" />, and never a read of its own.
+    /// </param>
+    internal static async Task<bool> NoEstimateIsLargeAsync(IDatabaseRowSource rowSource, CatalogRelation relation, Func<Task<bool>> probe)
+    {
+        ArgumentNullException.ThrowIfNull(rowSource);
+        ArgumentNullException.ThrowIfNull(relation);
+        ArgumentNullException.ThrowIfNull(probe);
+
+        return rowSource.JudgeSize(relation) switch
         {
             RowSizeJudgement.Large => true,
             RowSizeJudgement.Small => false,
-            _ => await rowSource
-                .IsAboveThresholdAsync(grant, relation.Schema, relation.Name, Math.Max(threshold, 0), cancellationToken)
-                .ConfigureAwait(false),
+            _ => await probe().ConfigureAwait(false),
         };
+    }
 
     /// <summary>
     /// The withheld sentence for a relation, or <see langword="null" />: a filter or sort column no index serves over a relation that is above
@@ -1790,24 +1848,6 @@ internal sealed class TableRowService : ITableRowService
         queryTimeout > TimeSpan.Zero && queryTimeout < ReferenceBudgetCap ? queryTimeout : ReferenceBudgetCap;
 
     /// <summary>
-    /// <see cref="UnindexedInboundCount" /> for a child relation: asks the engine how big it is only when it has no row estimate and the
-    /// engine's judgement says it must probe.
-    /// </summary>
-    private async Task<string?> UnindexedInboundCountAsync(
-        DatabaseRowGrant grant,
-        CatalogRelationDetail child,
-        IReadOnlyList<string> columns,
-        long threshold,
-        CancellationToken cancellationToken)
-    {
-        CatalogRelation relation = child.Relation;
-        bool large = relation.EstimatedRows is not null
-            || await NoEstimateIsLargeAsync(rowSource, grant, relation, threshold, cancellationToken).ConfigureAwait(false);
-
-        return UnindexedInboundCount(child, columns, threshold, settings.Text, large);
-    }
-
-    /// <summary>
     /// Why the rows of <paramref name="child" /> that point at a row are not counted - it is larger than
     /// <paramref name="threshold" /> (or, with no estimate, was judged large) and no valid, unconditional index leads with one of
     /// <paramref name="columns" /> - or <see langword="null" /> when counting them is cheap enough to do.
@@ -1928,7 +1968,7 @@ internal sealed class TableRowService : ITableRowService
     }
 
     /// <summary>An outbound key, judged before the row is read.</summary>
-    private sealed record OutboundCheck(
+    internal sealed record OutboundCheck(
         DatabaseForeignKeyInfo Key,
         RowReferenceState State,
         CatalogRelationDetail? Parent,
@@ -1936,11 +1976,18 @@ internal sealed class TableRowService : ITableRowService
         string? Reason);
 
     /// <summary>An inbound key, judged before the row is read.</summary>
-    private sealed record InboundCheck(
+    internal sealed record InboundCheck(
         DatabaseForeignKeyInfo Key,
         RowInboundState State,
         DatabaseObjectOwnership? Ownership,
-        string? Reason);
+        string? Reason)
+    {
+        /// <summary>
+        /// The pointing table, when the catalog could not say whether it is large and the engine must probe: the check is counted only once the probe, on
+        /// the open session and under the budget, says it is cheap enough.
+        /// </summary>
+        public CatalogRelationDetail? Pending { get; init; }
+    }
 }
 
 /// <summary>

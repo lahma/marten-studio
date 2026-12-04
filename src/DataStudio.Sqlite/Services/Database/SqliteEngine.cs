@@ -1,0 +1,99 @@
+using Microsoft.Data.Sqlite;
+
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
+using DataStudio.Sqlite.Internal.Sql;
+using DataStudio.Sqlite.Services.Sqlite;
+
+namespace DataStudio.Sqlite.Services.Database;
+
+/// <summary>
+/// What SQLite says about itself to the database kit's services (<see cref="IDatabaseEngine" />): how its exceptions read - by result code, never by its own message, which can
+/// carry a path or a name no gate has masked - which schema is its own, what an identifier it can quote is, and how a row with no key is told from the others: by its
+/// <c>rowid</c>.
+/// </summary>
+/// <remarks>
+/// Registered by the SQLite module's registration, with its catalog source and its row source: one per process (D51). There is no reading role in SQLite (<see cref="ReadIdentity" />
+/// is empty), so no sentence names one.
+/// </remarks>
+internal sealed class SqliteEngine : IDatabaseEngine
+{
+    /// <summary>The row id: what a table with a row id and no primary key is walked and read by.</summary>
+    internal static readonly RowLocator RowId = new(
+        SqliteRowQueryBuilder.Locator,
+        Stable: false,
+        "A table's rowid is renumbered by VACUUM when the table has no INTEGER PRIMARY KEY, so a position is only good until then.");
+
+    /// <summary>The one instance: it holds no state.</summary>
+    public static SqliteEngine Instance { get; } = new();
+
+    /// <inheritdoc />
+    public string ReadIdentity => string.Empty;
+
+    /// <inheritdoc />
+    public string LocatorName => RowId.Name;
+
+    /// <inheritdoc />
+    public bool IsSystemSchema(string schema) => SqliteDescriptor.IsSystemSchema(schema);
+
+    /// <inheritdoc />
+    public bool IsQuotable(string? name) => SqliteSqlText.Quote(name) is not null;
+
+    /// <inheritdoc />
+    public bool IsCatalogFailure(Exception exception) =>
+        exception is SqliteException or InvalidOperationException or TimeoutException
+        && exception is not OperationCanceledException;
+
+    /// <inheritdoc />
+    public string DescribeCatalogFailure(Exception exception, IReadOnlySet<string>? withheldSchemas)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        return exception switch
+        {
+            SqliteException sqlite => SqliteText.Instance.HostRefusedReadCode(CodeName(sqlite)),
+            StudioSourceTimeoutException or SqliteCatalogUnsupportedException => exception.Message,
+            _ => StudioLogValue.CapText(exception.Message) ?? string.Empty,
+        };
+    }
+
+    /// <inheritdoc />
+    public string? DescribeEngineFailure(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        return exception is SqliteException sqlite ? SqliteText.Instance.HostRefusedReadCode(CodeName(sqlite)) : null;
+    }
+
+    /// <inheritdoc />
+    public string? RedactMessage(string? message, IReadOnlySet<string> withheldSchemas)
+    {
+        ArgumentNullException.ThrowIfNull(withheldSchemas);
+
+        return string.IsNullOrEmpty(message) || withheldSchemas.Count == 0 ? message : WithheldNames.RedactText(message, withheldSchemas) ?? message;
+    }
+
+    /// <inheritdoc />
+    public DatabaseEngineFailureInfo ClassifyScopeFailure(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        return exception is SqliteException sqlite
+            ? sqlite.SqliteErrorCode is SqliteResultCodes.CantOpen or SqliteResultCodes.NotADatabase or SqliteResultCodes.Corrupt
+                ? new DatabaseEngineFailureInfo(DatabaseEngineFailure.Unreachable, string.Empty)
+                : new DatabaseEngineFailureInfo(DatabaseEngineFailure.Refused, CodeName(sqlite))
+            : DatabaseEngineFailureInfo.Other;
+    }
+
+    /// <inheritdoc />
+    public RowLocator? LocatorFor(CatalogRelation relation)
+    {
+        ArgumentNullException.ThrowIfNull(relation);
+
+        return relation.Kind == DatabaseObjectKind.Table && relation.Storage is { HasRowId: true } ? RowId : null;
+    }
+
+    /// <summary>The name of the result code <paramref name="exception" /> carries: <c>SQLITE_BUSY</c>.</summary>
+    /// <param name="exception">The exception.</param>
+    internal static string CodeName(SqliteException exception) => SqliteResultCodes.Name(exception.SqliteErrorCode, exception.SqliteExtendedErrorCode);
+}
