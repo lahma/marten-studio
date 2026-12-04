@@ -1,8 +1,8 @@
 using Bunit;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Health;
@@ -21,7 +21,7 @@ namespace DataStudio.Marten.Tests.Schema;
 /// </summary>
 public class SchemaHealthColumnsPageTests
 {
-    private static readonly DatabaseObjectOwnership Customer = new(DatabaseObjectOwner.MartenDocument, "default", "customer");
+    private static readonly DatabaseObjectOwnership Customer = new(DatabaseObjectOwner.StoreDocument, "default", "customer");
 
     private static TableStats Stats(Func<TableStats, TableStats>? shape = null)
     {

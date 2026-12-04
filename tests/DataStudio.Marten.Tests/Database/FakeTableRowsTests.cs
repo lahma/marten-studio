@@ -1,8 +1,8 @@
 using System.Text;
 
+using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Tests.Support;
-using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Marten.Tests.Database;
 

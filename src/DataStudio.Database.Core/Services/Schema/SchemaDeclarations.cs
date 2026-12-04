@@ -1,4 +1,4 @@
-namespace DataStudio.Postgres.Services.Schema;
+namespace DataStudio.Database.Services.Schema;
 
 /// <summary>One index the store's configuration asks for, flattened out of <c>IDocumentType.Indexes</c>.</summary>
 /// <param name="CollectionAlias">The document type that declares it.</param>
@@ -18,15 +18,15 @@ internal sealed record DeclaredIndex(
 /// <summary>
 /// Everything the Schema screen's read paths need to know about what <c>StoreOptions</c> declares,
 /// derived from the options alone - the model the database browser classifies objects with, read by
-/// The Marten module's <c>SchemaDeclarationReader</c>.
+/// the store module's <c>SchemaDeclarationReader</c>.
 /// </summary>
 /// <param name="Schemas">
 /// The schemas this store owns in this database, in a stable order: the document and event schemas, every
 /// document type's, and every event-store feature object's (a projection's table included). Not the schema of
 /// an <c>ExtendedSchemaObjects</c> object, on purpose: this is D27's "store's own schemas", whose structure the
 /// database browser shows without <c>BrowseDatabase</c> and which the Schema screen lists, and handing an object
-/// to Marten to manage does not hand its schema to every visitor. Code that needs such an object's schema reads
-/// it from <see cref="MartenDeclaredObject.Schema" />, never by splitting a key against this list.
+/// to the store to manage does not hand its schema to every visitor. Code that needs such an object's schema reads
+/// it from <see cref="StoreDeclaredObject.Schema" />, never by splitting a key against this list.
 /// </param>
 /// <param name="Indexes">Every index the configuration asks for, on a table it manages.</param>
 /// <param name="ManagedTables">
@@ -37,11 +37,11 @@ internal sealed record DeclaredIndex(
 /// cannot be listed without applying migrations (AGENTS.md hard rule 14).
 /// </param>
 /// <param name="IgnoredIndexes">
-/// The qualified index names the host told Marten's migration detection to leave alone
+/// The qualified index names the host told the store's migration detection to leave alone
 /// (<c>Schema.For&lt;T&gt;().IgnoreIndex(name)</c> / <c>Events.IgnoreIndex(name)</c>). Weasel removes
 /// these from both sides of the delta, so they are neither created nor dropped.
 /// </param>
-/// <param name="Functions">The qualified names of the functions Marten installs.</param>
+/// <param name="Functions">The qualified names of the functions the store installs.</param>
 internal sealed record SchemaDeclarations(
     IReadOnlyList<string> Schemas,
     IReadOnlyList<DeclaredIndex> Indexes,
@@ -51,32 +51,32 @@ internal sealed record SchemaDeclarations(
 {
     /// <summary>
     /// Every object the configuration declares, keyed by <see cref="SchemaKey.For(string, string)" />, with
-    /// what Marten means it to be.
+    /// what the store means it to be.
     /// </summary>
     /// <remarks>
     /// <para>
     /// A wider net than <see cref="ManagedTables" />: it also holds the event store's sequences (which the
     /// Schema screen has never listed) and <c>StoreOptions.Storage.ExtendedSchemaObjects</c> (EF Core
-    /// projection tables, PgVector, anything a host hands Marten to manage), and it says <em>what</em> each
-    /// one is rather than only that Marten manages it. The database browser classifies objects with it, and
+    /// projection tables, PgVector, anything a host hands the store to manage), and it says <em>what</em> each
+    /// one is rather than only that the store manages it. The database browser classifies objects with it, and
     /// so do the Schema screen's Tables and Indexes tabs (DB-7): adding to it changes what they show.
     /// </para>
     /// <para>
-    /// Case-insensitive, like every other set on this record. Erring towards "this is Marten's" is the
-    /// safe direction for a map whose job is to keep Marten's rows from being read raw.
+    /// Case-insensitive, like every other set on this record. Erring towards "this is the store's" is the
+    /// safe direction for a map whose job is to keep the store's rows from being read raw.
     /// </para>
     /// <para>
-    /// <b>Not everything Marten creates can be here.</b> Features added with
+    /// <b>Not everything the store creates can be here.</b> Features added with
     /// <c>StoreOptions.Storage.Add(IFeatureSchema)</c> - TimescaleDB's hypertable and continuous-aggregate
-    /// objects, a host's own feature - are reachable only through Marten's internal
+    /// objects, a host's own feature - are reachable only through the store's internal
     /// <c>StorageFeatures.AllActiveFeatures(database)</c>, which applies migrations on the way (AGENTS.md hard
     /// rule 14), and the HiLo <c>SequenceFactory</c> is internal. Those objects are known here only when
-    /// their name starts with <c>mt_</c>, which is the database browser's own rule for "Marten
+    /// their name starts with <c>mt_</c>, which is the database browser's own rule for "store
     /// infrastructure" in any schema; anything else they create reads as the host's own.
     /// </para>
     /// </remarks>
-    public IReadOnlyDictionary<string, MartenDeclaredObject> Objects { get; init; } =
-        new Dictionary<string, MartenDeclaredObject>(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<string, StoreDeclaredObject> Objects { get; init; } =
+        new Dictionary<string, StoreDeclaredObject>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Why <see cref="Objects" /> is incomplete, or <see langword="null" /> when it is not.
@@ -90,29 +90,29 @@ internal sealed record SchemaDeclarations(
     public string? ObjectsFailure { get; init; }
 }
 
-/// <summary>What Marten declares one database object to be.</summary>
-internal enum MartenObjectKind
+/// <summary>What the store declares one database object to be.</summary>
+internal enum StoreObjectKind
 {
-    /// <summary>A document type's table. See <see cref="MartenDeclaredObject.Visible" />.</summary>
+    /// <summary>A document type's table. See <see cref="StoreDeclaredObject.Visible" />.</summary>
     DocumentTable,
 
     /// <summary>One of the event store's own tables: <c>mt_events</c>, <c>mt_streams</c> and their kin.</summary>
     EventTable,
 
     /// <summary>
-    /// A relational object Marten manages on the host's behalf and whose rows are the host's own data: a
+    /// A relational object the store manages on the host's behalf and whose rows are the host's own data: a
     /// flat-table projection's table, an <c>EventProjection.SchemaObjects</c> table, anything in
     /// <c>ExtendedSchemaObjects</c> that is not a function or a sequence.
     /// </summary>
     ProjectionOrExtendedTable,
 
-    /// <summary>Marten's own bookkeeping table (<c>mt_hilo</c>).</summary>
+    /// <summary>the store's own bookkeeping table (<c>mt_hilo</c>).</summary>
     Infrastructure,
 
-    /// <summary>A function Marten installs or was handed to manage.</summary>
+    /// <summary>A function the store installs or was handed to manage.</summary>
     Function,
 
-    /// <summary>A sequence Marten creates or was handed to manage.</summary>
+    /// <summary>A sequence the store creates or was handed to manage.</summary>
     Sequence,
 }
 
@@ -124,16 +124,16 @@ internal enum MartenObjectKind
 /// with a name that may itself hold a dot.
 /// </param>
 /// <param name="Name">The object's own name, unqualified.</param>
-/// <param name="Kind">What Marten means it to be.</param>
+/// <param name="Kind">What the store means it to be.</param>
 /// <param name="Alias">
 /// The collection alias of a document table whose type is visible; <see langword="null" /> for everything
 /// else, including a hidden type's table - its alias is exactly what a hidden type must not show.
 /// </param>
 /// <param name="Visible">
 /// <see langword="false" /> only for a document table whose type
-/// <c>MartenOptions.IsDocumentTypeVisible</c> hides.
+/// <c>IsDocumentTypeVisible</c> hides.
 /// </param>
-internal sealed record MartenDeclaredObject(string Schema, string Name, MartenObjectKind Kind, string? Alias = null, bool Visible = true)
+internal sealed record StoreDeclaredObject(string Schema, string Name, StoreObjectKind Kind, string? Alias = null, bool Visible = true)
 {
     /// <summary>The key <see cref="SchemaDeclarations.Objects" /> holds it under.</summary>
     public string Key => SchemaKey.For(Schema, Name);

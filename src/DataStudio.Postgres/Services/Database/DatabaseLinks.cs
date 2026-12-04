@@ -1,6 +1,7 @@
 using System.Text;
 
 using DataStudio.Components;
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Components;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
@@ -60,7 +61,7 @@ internal sealed record DatabaseRowLink(string? Schema, string? Name, IReadOnlyLi
 /// <para>
 /// The page parameters come first and the scope last, which is the order the event screens' links write
 /// them in: the part a person reads is at the front of the address bar. The scope's source travels under the
-/// studio's own parameter (<see cref="DiagnosticsDescriptor.SourceQueryParameter" />), which is why every link here takes
+/// studio's own parameter (<see cref="DataStudio.Database.Services.Settings.DiagnosticsDescriptor.SourceQueryParameter" />), which is why every link here takes
 /// the descriptor beside the settings.
 /// </para>
 /// <para>
@@ -410,7 +411,7 @@ internal static class DatabaseLinks
     /// <summary>The owner filter as <c>?owner=</c> spells it.</summary>
     public static string OwnerToken(DatabaseOwnerFilter owner) => owner switch
     {
-        DatabaseOwnerFilter.Marten => "marten",
+        DatabaseOwnerFilter.Store => "marten",
         DatabaseOwnerFilter.Other => "other",
         _ => "all",
     };
@@ -418,7 +419,7 @@ internal static class DatabaseLinks
     /// <summary>Reads <c>?owner=</c>, defaulting to everything.</summary>
     public static DatabaseOwnerFilter ParseOwner(string? token) => token?.Trim().ToLowerInvariant() switch
     {
-        "marten" => DatabaseOwnerFilter.Marten,
+        "marten" => DatabaseOwnerFilter.Store,
         "other" => DatabaseOwnerFilter.Other,
         _ => DatabaseOwnerFilter.All,
     };
@@ -480,11 +481,11 @@ internal static class DatabaseLinks
 
         return ownership.Owner switch
         {
-            DatabaseObjectOwner.MartenDocument => ownership.Alias is { Length: > 0 } alias
+            DatabaseObjectOwner.StoreDocument => ownership.Alias is { Length: > 0 } alias
                 ? links.ToCollection(scope, alias)
                 : links.ToDocuments(scope),
-            DatabaseObjectOwner.MartenEventStore => links.ToStreams(scope),
-            DatabaseObjectOwner.MartenInfrastructure => links.ToSchema(scope),
+            DatabaseObjectOwner.StoreEventStore => links.ToStreams(scope),
+            DatabaseObjectOwner.StoreInfrastructure => links.ToSchema(scope),
             _ => null,
         };
     }

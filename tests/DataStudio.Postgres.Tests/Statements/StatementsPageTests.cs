@@ -5,6 +5,7 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;

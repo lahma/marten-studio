@@ -2,6 +2,7 @@ using JasperFx;
 
 using Marten;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Integration.Tests.Database;
 using DataStudio.Sample.Marten.Domain;
 using DataStudio.Sample.Marten.Domain.Documents;

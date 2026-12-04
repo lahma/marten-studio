@@ -25,7 +25,8 @@ build/                                   The Fallout orchestrator. `build/` is a
 build/Extensions/                        Vendored Cake helpers (StringExtensions) - do not edit
 src/                                     The shipped libraries, and nothing else: the shell, the three modules and the engines
 src/DataStudio.Database.Core/            The database-neutral core under the database modules, with no ASP.NET Core and no driver: the store, database and
-                                         tenant scope, the source seam over ADO.NET and the bounded log values. Its namespace is DataStudio.Database; every
+                                         tenant scope, the source seam over ADO.NET, the bounded log values, the database browser's model, the settings and words
+                                         the database kit and the engines share, and the events the kit raises. Its namespace is DataStudio.Database; every
                                          type is internal, reached through InternalsVisibleTo (DatabaseCoreFenceTests)
 src/DataStudio.Postgres.Diagnostics/          The diagnostics engine, with no ASP.NET Core: the health sweep and its
                                          checks, the facts readers, the sources, the settings seam and IPostgresDiagnostics.
@@ -64,8 +65,8 @@ src/DataStudio.Postgres/Components/Shared/    small building-block components th
                                          refusal and not-authorized notices (the neutral ones are in src/DataStudio/Components/Shared/)
 src/DataStudio.Postgres/Internal/             the diagnostics and shell version guard (the endpoint mapper and its guard are in src/DataStudio/Internal/)
 src/DataStudio.Postgres.Diagnostics/Internal/  Nothing but the engine's SQL builders, in Internal/Sql/ (hard rule 4)
-src/DataStudio.Postgres.Diagnostics/Services/  The log events every database module shares (StudioLog, one template each) and the Postgres words of a failure
-                                         (the scope types, the log throttle and the capping of a visitor's value in a log line are in src/DataStudio.Database.Core/Services/)
+src/DataStudio.Postgres.Diagnostics/Services/  The engine's own log events (StudioLog, one template each) and the Postgres words of a failure
+                                         (the scope types, the log throttle, the capping of a visitor's value and the events the database kit raises, DatabaseLog, are in src/DataStudio.Database.Core/Services/)
 src/DataStudio.Postgres/Services/             state, authorization, the capability guard, the action log and toasts
 
 src/DataStudio.Sqlite/                        The SQLite module's Razor Class Library (not packable yet): the read guard and the sources, on the shell and
@@ -202,17 +203,23 @@ src/DataStudio.Marten/Components/Shapes/       The shape check's panels and the 
 tests/DataStudio.Marten.Tests/Shapes/          The shape check's classifier, sentences, queries, cache and panels - no database
 src/DataStudio.Marten/Services/Projections/    Projection data service, daemon accessor, operation tracker; the lag history
                                          (M2); the progression-row classifier and the daemon topology (M47)
-src/DataStudio.Database.Core/Services/         The store, database and tenant scope and its models, the log throttle and the capping of a visitor's value in a log line
+src/DataStudio.Database.Core/Services/         The store, database and tenant scope and its models, the log throttle and the capping of a visitor's value in a log line,
+                                         the events the database kit raises (DatabaseLog) and the failure of a host's source in words (StudioHostFailure)
+src/DataStudio.Database.Core/Services/Database/ The database browser's model (objects, owners, refusals, columns, keys, indexes), the pgvector shapes and parser, the withheld-names
+                                         masker, the classifier seam and the declarations a browser reads
+src/DataStudio.Database.Core/Services/Schema/  What a store's configuration declares, as the browser reads it
+src/DataStudio.Database.Core/Services/Settings/ What the kit and the engines read of a module's options: the core settings seam, the module's words (DatabaseText) and the descriptor
+src/DataStudio.Database.Core/Services/Query/   The shapes of a console result: cells, columns and errors
 src/DataStudio.Database.Core/Services/Live/    The single-flight snapshot cache every reader shares (D10)
 src/DataStudio.Database.Core/Services/Sources/ The neutral source seam: databases, the source provider, the resolved source
 src/DataStudio.Postgres/Services/Live/         The database's rail, the nav indicators, the per-circuit since-marks and the live loop's log words
                                          (the per-page polling helper, D10, is in Shell/Services/)
 src/DataStudio.Marten/Services/Live/           The tracker observer: the in-process daemon's latest shard state (D10)
-src/DataStudio.Postgres.Diagnostics/Services/Settings/  The engine's settings seam, descriptor, words, mount path, registration marker, option validation and
+src/DataStudio.Postgres.Diagnostics/Services/Settings/  The engine's settings seam (it extends the core's), the engine's words (they extend the core's), mount path, registration marker, option validation and
                                          core registration (AddPostgresDiagnostics and every Add*Studio call it)
 src/DataStudio.Postgres/Services/Settings/     The studio's settings seam (it extends the engine's), descriptor, links, registration
                                          marker, option validation and core registration (PS-1a; moved whole in PS-2)
-src/DataStudio.Postgres.Diagnostics/Services/Sources/  The declarations, the table and lock seams and the statement classifier, and the one way from the neutral
+src/DataStudio.Postgres.Diagnostics/Services/Sources/  The table and lock seams and the statement classifier, and the one way from the neutral
                                          source seam to Npgsql (the seam itself is in src/DataStudio.Database.Core/Services/Sources/)
 src/DataStudio.Postgres/Services/Sources/      The shared resolver and the seams the Marten module implements for a UI (PS-1a-1d; moved
                                          whole in PS-2)
@@ -230,7 +237,7 @@ tests/DataStudio.Marten.Tests/Events/          Event builder cases, links, the p
 tests/DataStudio.Marten.Integration.Tests/Events/  Live Postgres: the event reads and the dead-letter writes, the stepper
                                          against Marten's own fold, and the dead-letter groups over a corpus
 src/DataStudio.Marten/Services/Schema/         Schema data service, index advice, migration risk and their DTOs
-src/DataStudio.Postgres.Diagnostics/Services/Schema/  The DDL tokenizer, schema declarations, storage parameters, index redundancy
+src/DataStudio.Postgres.Diagnostics/Services/Schema/  The DDL tokenizer, storage parameters, index redundancy
                                          and foreign-key coverage the table checks judge by
 src/DataStudio.Marten/Services/Configuration/  The read-only StoreOptions describer and its DTOs
 src/DataStudio.Marten/Components/Pages/Schema/ The schema screen's five tabs and their parts
@@ -273,7 +280,7 @@ src/DataStudio.Postgres/Components/Pages/Relationships/  The relationships scree
 tests/DataStudio.Marten.Tests/Relationships/       Layout, graph builder, SQL shape, page and panel - no database
 tests/DataStudio.Marten.Integration.Tests/Relationships/  Live Postgres: drift both ways, visibility, bounded counts
 tests/DataStudio.Marten.Integration.Tests/Browser/  Playwright over the sample host on real Kestrel: thirteen scenarios, the D19 gate, the large-data passes
-src/DataStudio.Postgres.Diagnostics/Services/Database/  What the engine reads of a database: the schema matcher, the ownership classifier, the lock graph (X3),
+src/DataStudio.Postgres.Diagnostics/Services/Database/  What the engine reads of a database: the schema matcher, the ownership classifier (the store's naming rules), the lock graph (X3),
                                          the sessions' reader, models and pool observer, and the statement screen
 src/DataStudio.Postgres/Services/Database/     The database browser: the per-visitor gate, the catalog cache and the object
                                          service; Sessions' per-visitor service; the visitor's links

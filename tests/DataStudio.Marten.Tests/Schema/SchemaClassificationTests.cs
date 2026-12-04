@@ -1,8 +1,9 @@
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Schema;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Tests.Schema;
 

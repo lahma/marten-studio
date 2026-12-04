@@ -2,6 +2,8 @@ using System.Buffers.Text;
 using System.Globalization;
 using System.Text;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Query;
 
@@ -565,7 +567,7 @@ internal enum RowReferenceState
     /// <see cref="RowOutboundReference.DocumentAlias" /> and <see cref="RowOutboundReference.DocumentId" />
     /// open it in Documents.
     /// </summary>
-    MartenDocument,
+    StoreDocument,
 
     /// <summary>The parent's rows may not be read here; <see cref="RowOutboundReference.Reason" /> says why.</summary>
     NotChecked,
@@ -621,7 +623,7 @@ internal enum RowInboundState
     NoReference,
 
     /// <summary>The pointing table is a Marten document table: browsed in Documents, never counted raw.</summary>
-    MartenDocument,
+    StoreDocument,
 
     /// <summary>The pointing table's rows may not be read here.</summary>
     NotChecked,

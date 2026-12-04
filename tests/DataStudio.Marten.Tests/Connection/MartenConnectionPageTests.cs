@@ -1,5 +1,6 @@
 using Bunit;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Components;
 
 using Microsoft.Extensions.DependencyInjection;

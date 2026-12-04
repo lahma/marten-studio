@@ -305,7 +305,7 @@ public class SqlConsoleReachTests
         WhatIfResult result = await harness.Queries.WhatIfAsync(
             new StudioScope("DEFAULT", string.Empty, null), new MartenQueryRequest(Harness.Alias, "where data ->> 'Subject' = 'x'"), Imagined, Token);
 
-        result.Refusal.Should().Be(DataStudio.Postgres.Services.Database.DatabaseRefusal.WritePolicy, result.Reason);
+        result.Refusal.Should().Be(DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy, result.Reason);
         harness.Policies.Calls.Should().Contain(x => x.Resource.Capability == nameof(StudioCapability.RunSql)
             && x.Resource.StoreName == MartenStoreRegistry.DefaultStoreKey && x.Resource.DatabaseIdentifier == harness.Database);
     }
@@ -319,7 +319,7 @@ public class SqlConsoleReachTests
 
         WhatIfResult result = await harness.Queries.WhatIfAsync(harness.Scope(null), new MartenQueryRequest(Hostile, "where 1 = 1"), Imagined, Token);
 
-        result.Refusal.Should().Be(DataStudio.Postgres.Services.Database.DatabaseRefusal.NotFound);
+        result.Refusal.Should().Be(DataStudio.Database.Services.Database.DatabaseRefusal.NotFound);
         result.Reason.Should().Contain("'" + StudioLogValue.Cap(Hostile) + "'").And.NotContain("\r").And.NotContain("\u001b");
     }
 
@@ -338,7 +338,7 @@ public class SqlConsoleReachTests
         WhatIfResult result = await harness.Documents.WhatIfAsync(
             new StudioScope("DEFAULT", string.Empty, null), Harness.Alias, new DocumentListRequest(), Imagined, Token);
 
-        result.Refusal.Should().Be(DataStudio.Postgres.Services.Database.DatabaseRefusal.WritePolicy, result.Reason);
+        result.Refusal.Should().Be(DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy, result.Reason);
         harness.Ring.GetLatest().Should().Contain(x => x.Action == DocumentDataService.WhatIfAction && !x.Succeeded
             && x.DatabaseScope()!.StoreKey == MartenStoreRegistry.DefaultStoreKey && x.DatabaseScope()!.DatabaseId == harness.Database,
             "the refusal is audited against the resource the policy refused");
@@ -359,7 +359,7 @@ public class SqlConsoleReachTests
         WhatIfResult result = await harness.Linq.WhatIfAsync(
             new StudioScope("DEFAULT", string.Empty, Acme), new LinqQueryRequest(Harness.Alias, "Subject == \"x\""), Imagined, Token);
 
-        result.Refusal.Should().Be(DataStudio.Postgres.Services.Database.DatabaseRefusal.WritePolicy, result.Reason);
+        result.Refusal.Should().Be(DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy, result.Reason);
         result.Reason.Should().Be(LinqQueryService.PlanRefusedMessage, "the run passed for the tenant; the plan, for the whole database, did not");
     }
 

@@ -339,7 +339,7 @@ internal sealed class StoreInfoService : IStoreInfoService
 
             // The host's own sentence, said escaped and bounded - and Postgres' words withheld (StudioHostFailure): this card is on the
             // Overview and the Stores page, whose visitor may not see every schema a Postgres message can name.
-            return [new DatabaseOverview(string.Empty, string.Empty, string.Empty, [], StudioHostFailure.Words(exception))];
+            return [new DatabaseOverview(string.Empty, string.Empty, string.Empty, [], StudioHostFailure.Words(exception, MartenText.Instance))];
         }
     }
 

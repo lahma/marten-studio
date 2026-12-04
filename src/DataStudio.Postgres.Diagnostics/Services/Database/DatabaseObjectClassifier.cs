@@ -1,11 +1,7 @@
-using DataStudio.Postgres.Services.Schema;
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Schema;
 
 namespace DataStudio.Postgres.Services.Database;
-
-/// <summary>One registered store's declarations, and the key it is registered under.</summary>
-/// <param name="StoreKey">The registration key.</param>
-/// <param name="Declarations">What its configuration declares.</param>
-internal sealed record StoreDeclarations(string StoreKey, SchemaDeclarations Declarations);
 
 /// <summary>
 /// Says whose each database object is - Marten's, in which of four ways, or somebody else's - and which
@@ -47,7 +43,7 @@ internal sealed record StoreDeclarations(string StoreKey, SchemaDeclarations Dec
 /// 14). Its objects are Marten's here only if their names start with <c>mt_</c>.
 /// </para>
 /// </remarks>
-internal sealed class DatabaseObjectClassifier
+internal sealed class DatabaseObjectClassifier : IDatabaseObjectClassifier
 {
     /// <summary>The prefix every Marten-created object name carries.</summary>
     internal const string MartenPrefix = "mt_";
@@ -64,7 +60,7 @@ internal sealed class DatabaseObjectClassifier
     /// </summary>
     internal static readonly IReadOnlyList<string> PerTypeRoutinePrefixes = ["mt_upsert_", "mt_insert_", "mt_update_", "mt_overwrite_"];
 
-    private readonly Dictionary<string, (string StoreKey, MartenDeclaredObject Declared)> declared =
+    private readonly Dictionary<string, (string StoreKey, StoreDeclaredObject Declared)> declared =
         new(StringComparer.OrdinalIgnoreCase);
 
     private readonly HashSet<string> hiddenTables = new(StringComparer.OrdinalIgnoreCase);
@@ -86,9 +82,9 @@ internal sealed class DatabaseObjectClassifier
 
         foreach (StoreDeclarations store in stores)
         {
-            foreach ((string key, MartenDeclaredObject value) in store.Declarations.Objects)
+            foreach ((string key, StoreDeclaredObject value) in store.Declarations.Objects)
             {
-                if (value is { Kind: MartenObjectKind.DocumentTable, Visible: false })
+                if (value is { Kind: StoreObjectKind.DocumentTable, Visible: false })
                 {
                     // Hidden in any store is hidden: one store's visible type and another's hidden type
                     // sharing a table is a configuration nobody means, and the conservative answer wins.
@@ -139,9 +135,9 @@ internal sealed class DatabaseObjectClassifier
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        foreach ((string key, (string _, MartenDeclaredObject value)) in declared)
+        foreach ((string key, (string _, StoreDeclaredObject value)) in declared)
         {
-            if (value.Kind == MartenObjectKind.DocumentTable
+            if (value.Kind == StoreObjectKind.DocumentTable
                 && key.Length > name.Length
                 && key[^(name.Length + 1)] == '.'
                 && key.EndsWith(name, StringComparison.OrdinalIgnoreCase))
@@ -169,27 +165,27 @@ internal sealed class DatabaseObjectClassifier
         {
             switch (found.Declared.Kind)
             {
-                case MartenObjectKind.DocumentTable:
-                    return new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, found.StoreKey, found.Declared.Alias);
+                case StoreObjectKind.DocumentTable:
+                    return new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, found.StoreKey, found.Declared.Alias);
 
-                case MartenObjectKind.EventTable:
-                    return new DatabaseObjectOwnership(DatabaseObjectOwner.MartenEventStore, found.StoreKey);
+                case StoreObjectKind.EventTable:
+                    return new DatabaseObjectOwnership(DatabaseObjectOwner.StoreEventStore, found.StoreKey);
             }
         }
 
         if (IsMartenName(name))
         {
-            return new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure, found.StoreKey);
+            return new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure, found.StoreKey);
         }
 
-        if (found.Declared is { Kind: MartenObjectKind.Infrastructure })
+        if (found.Declared is { Kind: StoreObjectKind.Infrastructure })
         {
-            return new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure, found.StoreKey);
+            return new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure, found.StoreKey);
         }
 
-        if (found.Declared is { Kind: MartenObjectKind.ProjectionOrExtendedTable })
+        if (found.Declared is { Kind: StoreObjectKind.ProjectionOrExtendedTable })
         {
-            return new DatabaseObjectOwnership(DatabaseObjectOwner.MartenProjectionOrExtended, found.StoreKey);
+            return new DatabaseObjectOwnership(DatabaseObjectOwner.StoreProjectionOrExtended, found.StoreKey);
         }
 
         return Other(schema, name);
@@ -295,11 +291,11 @@ internal sealed class DatabaseObjectClassifier
 
         if (IsMartenName(name))
         {
-            return new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure, found.StoreKey);
+            return new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure, found.StoreKey);
         }
 
-        return found.Declared is { Kind: MartenObjectKind.Function }
-            ? new DatabaseObjectOwnership(DatabaseObjectOwner.MartenProjectionOrExtended, found.StoreKey)
+        return found.Declared is { Kind: StoreObjectKind.Function }
+            ? new DatabaseObjectOwnership(DatabaseObjectOwner.StoreProjectionOrExtended, found.StoreKey)
             : Other(schema, name);
     }
 
@@ -327,18 +323,18 @@ internal sealed class DatabaseObjectClassifier
 
         if (IsMartenName(name))
         {
-            return new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure, found.StoreKey);
+            return new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure, found.StoreKey);
         }
 
-        if (found.Declared is { Kind: MartenObjectKind.Sequence })
+        if (found.Declared is { Kind: StoreObjectKind.Sequence })
         {
-            return new DatabaseObjectOwnership(DatabaseObjectOwner.MartenProjectionOrExtended, found.StoreKey);
+            return new DatabaseObjectOwnership(DatabaseObjectOwner.StoreProjectionOrExtended, found.StoreKey);
         }
 
         // An identity or serial column's sequence belongs with its table: one on a projection's table is
         // Marten-managed, one on the host's table is the host's.
         if (ownerSchema is not null && ownerTable is not null
-            && ClassifyRelation(ownerSchema, ownerTable) is { IsMarten: true } owner)
+            && ClassifyRelation(ownerSchema, ownerTable) is { IsStore: true } owner)
         {
             return owner with { Alias = null };
         }
@@ -358,14 +354,14 @@ internal sealed class DatabaseObjectClassifier
         }
 
         return IsMartenName(name)
-            ? new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure)
+            ? new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure)
             : Other(schema, name);
     }
 
     /// <summary>Whose one type is. Marten declares no types of its own, so only the <c>mt_</c> rule applies.</summary>
     public static DatabaseObjectOwnership ClassifyType(string schema, string name) =>
         IsMartenName(name)
-            ? new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure)
+            ? new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure)
             : Other(schema, name);
 
     /// <summary>Whether a sequence name is one of <c>mt_events_sequence_&lt;tenant&gt;</c>.</summary>

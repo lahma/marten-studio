@@ -2,7 +2,7 @@ using System.Reflection;
 
 using DataStudio.Database.Services.Sources;
 
-namespace DataStudio.Postgres.Services.Settings;
+namespace DataStudio.Database.Services.Settings;
 
 /// <summary>
 /// One assembly whose health checks a studio runs, and the kinds of source they may run against.
@@ -10,7 +10,7 @@ namespace DataStudio.Postgres.Services.Settings;
 /// <param name="Assembly">The assembly the registry discovers checks in.</param>
 /// <param name="SourceKinds">
 /// The kinds of source its checks are offered, or <see langword="null" /> for every kind. A check that reads a source
-/// through a studio's own types - the Marten module's checks read the store, its options and its daemon - names that studio's
+/// through a studio's own types - a store module's checks read the store, its options and its daemon - names that studio's
 /// kind here, and is then never run against any other: no row, not a "could not check" one.
 /// </param>
 internal sealed record StudioHealthCheckAssembly(Assembly Assembly, IReadOnlySet<StudioSourceKind>? SourceKinds = null);
@@ -20,16 +20,16 @@ internal sealed record StudioHealthCheckAssembly(Assembly Assembly, IReadOnlySet
 /// health checks are discovered in and how it names a source.
 /// </summary>
 /// <remarks>
-/// A singleton, registered by <c>AddPostgresDiagnostics()</c> or by a studio's <c>Add…()</c>, whose
+/// A singleton, registered by the engine's own registration or by a studio's <c>Add…()</c>, whose
 /// <see cref="DiagnosticsDescriptor" /> is one of these with the studio's pages, navigation and authorization resource added.
 /// Nothing on it is about a visitor and nothing on it does IO.
 /// </remarks>
 internal class DiagnosticsDescriptor
 {
-    /// <summary>The studio's key: <c>marten</c>. Also what <c>StudioRegistrationMarker</c> holds.</summary>
+    /// <summary>The studio's key: <c>store</c>. Also what <c>StudioRegistrationMarker</c> holds.</summary>
     public required string Key { get; init; }
 
-    /// <summary>The module's name, as the chip, the rail's credit and the front page's tile say it: <c>Marten</c>.</summary>
+    /// <summary>The module's name, as the chip, the rail's credit and the front page's tile say it: <c>Store</c>.</summary>
     public required string ProductName { get; init; }
 
     /// <summary>
@@ -42,7 +42,7 @@ internal class DiagnosticsDescriptor
     /// <summary>The query-string name the source key travels under: <c>store</c>.</summary>
     public required string SourceQueryParameter { get; init; }
 
-    /// <summary>A source in a sentence: <c>Marten store</c>.</summary>
+    /// <summary>A source in a sentence: <c>store</c>.</summary>
     public required string SourceNoun { get; init; }
 
     /// <summary>A source as a control's label: <c>Store</c>.</summary>

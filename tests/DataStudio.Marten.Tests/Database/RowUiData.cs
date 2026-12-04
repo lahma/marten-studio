@@ -1,5 +1,7 @@
 using Bunit;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Tests.Components;

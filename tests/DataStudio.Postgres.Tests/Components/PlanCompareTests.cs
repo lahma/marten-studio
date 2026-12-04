@@ -1,5 +1,6 @@
 using Bunit;
 
+using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Components.Pages.Query;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Query;

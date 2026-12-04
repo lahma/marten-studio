@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
@@ -175,8 +176,8 @@ public class DatabaseGateReachTests
         {
             DatabaseObjectDetail detail = DatabaseObjectAssembler.Detail(gate, View("docs", [read]));
 
-            detail.Relation!.Rows.Refusal.Should().Be(DatabaseRefusal.MartenOwned, read.Name);
-            detail.Relation.Rows.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.MartenDependencyDenial);
+            detail.Relation!.Rows.Refusal.Should().Be(DatabaseRefusal.StoreOwned, read.Name);
+            detail.Relation.Rows.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.StoreDependencyDenial);
             detail.Relation.DefinitionAvailable.Should().BeTrue(read.Name);
         }
 
@@ -305,7 +306,7 @@ public class DatabaseGateReachTests
 
     private static DatabaseGate Gate(
         IReadOnlyList<CatalogSchema>? live = null,
-        DatabaseObjectClassifier? classifier = null,
+        IDatabaseObjectClassifier? classifier = null,
         IReadOnlyDictionary<string, DatabaseStoreAccess>? otherStores = null,
         bool capability = true) =>
         new(StoreSchemas(), live ?? Live, ["quartz", "legacy", OtherSchema], capability, false, capability ? true : null,

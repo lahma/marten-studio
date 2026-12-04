@@ -1,5 +1,6 @@
 using System.Security.Claims;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using JasperFx;
 using JasperFx.Events.Projections;
@@ -74,18 +75,18 @@ public class SchemaAlignmentLiveTests(PostgresFixture fixture)
         quartz.IsEventTable.Should().BeFalse();
 
         tables.Tables.Single(x => x.Table == "mt_hilo").Ownership.Owner
-            .Should().Be(DatabaseObjectOwner.MartenInfrastructure);
+            .Should().Be(DatabaseObjectOwner.StoreInfrastructure);
 
         tables.Tables.Single(x => x.Table == "flat_orders").Ownership.Owner
-            .Should().Be(DatabaseObjectOwner.MartenProjectionOrExtended);
+            .Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
 
         tables.Tables.Single(x => x.Table == "ext_things").Ownership.Owner
-            .Should().Be(DatabaseObjectOwner.MartenProjectionOrExtended);
+            .Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
 
         tables.Tables.Single(x => x.Table == "mt_events").IsEventTable.Should().BeTrue();
 
         TableStats customer = tables.Tables.Single(x => x.Table == "mt_doc_aligncustomer");
-        customer.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenDocument);
+        customer.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreDocument);
         customer.CollectionAlias.Should().Be("aligncustomer");
     }
 
@@ -457,7 +458,7 @@ public class SchemaAlignmentLiveTests(PostgresFixture fixture)
         functions.Reason.Should().BeNull();
 
         FunctionInfo touch = functions.Functions.Single(x => x.Name == "host_touch");
-        touch.Ownership.IsMarten.Should().BeFalse();
+        touch.Ownership.IsStore.Should().BeFalse();
         touch.DefinitionAvailable.Should().BeFalse();
         touch.DefinitionRefusal.Should().Contain("MartenOptions.Capabilities.BrowseDatabase");
 

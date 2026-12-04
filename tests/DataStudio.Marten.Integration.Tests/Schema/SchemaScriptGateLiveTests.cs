@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using JasperFx;
 
@@ -9,7 +10,6 @@ using Marten.Schema;
 
 using DataStudio.Marten.Integration.Tests.Database;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 
 using Microsoft.AspNetCore.Authorization;

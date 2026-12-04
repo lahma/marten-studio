@@ -1,5 +1,6 @@
 using Bunit;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Components;
@@ -121,7 +122,7 @@ public class SchemaScriptGatePageTests
         schema.Tables = new SchemaTables(
             [
                 new TableStats("studio", "mt_tenant_partitions", 16384, 8192, 8192, -1, null, null, null, null, null, null, null, null,
-                    new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure), FiguresWithheld: true),
+                    new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure), FiguresWithheld: true),
             ],
             ["studio"],
             1048576,
@@ -150,7 +151,7 @@ public class SchemaScriptGatePageTests
         schema.Tables = new SchemaTables(
             [
                 new TableStats("studio", "mt_doc_customer", 98304, 65536, 32768, 1200, 1200, 3, 4, 500, null, null, "customer", "Customer",
-                    new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "default", "customer")),
+                    new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "default", "customer")),
             ],
             ["studio"],
             1048576,
@@ -187,7 +188,7 @@ public class SchemaScriptGatePageTests
         schema.Functions = new SchemaFunctions(
             [
                 new FunctionInfo("studio", "mt_jsonb_patch", "jsonb, jsonb", DatabaseObjectKind.Function, true,
-                    new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure), true, null,
+                    new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure), true, null,
                     "CREATE OR REPLACE FUNCTION studio.mt_jsonb_patch(jsonb, jsonb) RETURNS jsonb AS $function$ select 1 $function$"),
             ],
             null)

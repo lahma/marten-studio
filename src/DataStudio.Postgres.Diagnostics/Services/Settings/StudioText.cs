@@ -1,8 +1,10 @@
+using DataStudio.Database.Services.Settings;
+
 namespace DataStudio.Postgres.Services.Settings;
 
 /// <summary>
-/// Every sentence the shared studio says in a module's own words: the refusals that name an option or a policy, the prose that names
-/// a store's configuration, the remedies that are code, and the wording of the judged-table checks.
+/// Every sentence the shared studio says in a module's own words that the database kit (<see cref="DatabaseText" />) does not: the refusals that name an option or a policy,
+/// the prose that names a store's configuration, the remedies that are code, and the wording of the judged-table checks.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -13,22 +15,16 @@ namespace DataStudio.Postgres.Services.Settings;
 /// </para>
 /// <para>
 /// <b>It holds only what differs.</b> A sentence that is the same in both modules but for the nouns below
-/// (<see cref="OptionsTypeName" />, <see cref="SourceNoun" />, <see cref="SourcePossessive" />, <see cref="ScopePolicyName" />,
+/// (<see cref="DatabaseText.OptionsTypeName" />, <see cref="SourceNoun" />, <see cref="SourcePossessive" />, <see cref="ScopePolicyName" />,
 /// <see cref="TenantlessScopeClause" />) is a computed member written once. A sentence that truly differs - a remedy that is a
 /// <c>StoreOptions</c> line in one module and SQL in the other - is a <see langword="required" /> member each module says in its own
 /// words. The actor of a sentence is Data Studio, never a module.
 /// </para>
 /// </remarks>
-internal sealed class StudioText
+internal sealed class StudioText : DatabaseText
 {
     // ---------------------------------------------------------------------------------------------------------------
-    // The nouns every computed sentence is written over.
-
-    /// <summary>The public options type's name: <c>MartenOptions</c>.</summary>
-    public required string OptionsTypeName { get; init; }
-
-    /// <summary>The module's own pages, where a switch of the module's reaches no further: <c>the Marten pages</c>.</summary>
-    public required string ModulePages { get; init; }
+    // The nouns every computed sentence is written over (the options type's name and the module's pages are DatabaseText's).
 
     /// <summary>
     /// Whether the host has a studio, and so visitors a capability is granted to. <see langword="false" /> only for the engine's own
@@ -67,10 +63,6 @@ internal sealed class StudioText
     /// </summary>
     public required string HealthCheckRegistration { get; init; }
 
-    /// <summary><paramref name="member" /> as a host's registration spells it: <c>MartenOptions.SqlConsoleRole</c>.</summary>
-    /// <param name="member">The member path below the options type.</param>
-    public string OptionName(string member) => OptionsTypeName + "." + member;
-
     /// <summary>The option that switches <paramref name="capability" /> on: <c>MartenOptions.Capabilities.BrowseDatabase</c>.</summary>
     /// <param name="capability">The capability's name.</param>
     public string CapabilityOption(string capability) => OptionName("Capabilities." + capability);
@@ -90,49 +82,6 @@ internal sealed class StudioText
         HasVisitors ? "shown only with " + CapabilityOption("ViewDatabaseActivity") : ActivityReturnedOnRequest;
 
     private const string ActivityReturnedOnRequest = "returned only when the call sets IncludeActivity = true";
-
-    /// <summary>
-    /// What <paramref name="readOnlyOption" /> turns off: <c>every capability</c> when it is the shell's switch, which turns every
-    /// module's off, and <c>every capability of the Marten pages</c> when it is this module's own, which turns off only this module's.
-    /// </summary>
-    /// <param name="readOnlyOption">The switch that is on, as a host spells it.</param>
-    public string EveryCapabilityOff(string readOnlyOption) => "every capability" + ReadOnlyReach(readOnlyOption);
-
-    /// <summary>The words after "every capability" or "every other capability" that say how far <paramref name="readOnlyOption" /> reaches.</summary>
-    private string ReadOnlyReach(string readOnlyOption)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(readOnlyOption);
-        return string.Equals(readOnlyOption, OptionName("ReadOnly"), StringComparison.Ordinal) ? " of " + ModulePages : string.Empty;
-    }
-
-    /// <summary>What the Activity ring says of a scope a policy refused.</summary>
-    public required string ScopeDeniedEntry { get; init; }
-
-    /// <summary>What the header's Find box offers to find, for a screen reader.</summary>
-    public required string FindHint { get; init; }
-
-    /// <summary>
-    /// Whether Find's empty result names the scope as the header's pickers do, with their labels ("Source Default › Database admin")
-    /// rather than bare ("Default › primary").
-    /// </summary>
-    public bool FindNamesScopeLikeThePickers { get; init; }
-
-    // ---------------------------------------------------------------------------------------------------------------
-    // What the module's own schemas and tables are: two facts, each named for what a page decides with it.
-
-    /// <summary>
-    /// Whether the schemas <c>BrowsableSchemas</c> names exactly are the source's own - their structure shown to anyone the source
-    /// policy admits, and never withheld - as a plain data source's are. <see langword="false" /> where the module's configuration
-    /// declares which schemas are its own (a Marten store's), and <c>ViewDefinitions</c> is the second way to see the ones named.
-    /// </summary>
-    public required bool NamedSchemasAreOwn { get; init; }
-
-    /// <summary>
-    /// Whether the module's configuration declares tables, keys and sequences of its own (a Marten store's document types), so that
-    /// the owner filter always has two sides, the relationships page speaks of declared keys, and the store's own sequences are
-    /// structure only. <see langword="false" /> for a source that is whatever its database holds.
-    /// </summary>
-    public required bool ConfigurationDeclaresTables { get; init; }
 
     // ---------------------------------------------------------------------------------------------------------------
     // The database browser.
@@ -173,33 +122,9 @@ internal sealed class StudioText
     public string DefinitionWritePolicyDenialFor(string capabilities) =>
         "Your account may not read definitions here. " + WritePolicyRefused(capabilities) + Scope(null);
 
-    /// <summary>What a view reading one of Marten's own tables says about its rows.</summary>
-    public required string MartenDependencyDenial { get; init; }
-
     /// <summary>What a relation the connection's own role may not read says, when no <c>SqlConsoleRole</c> is set.</summary>
     public string NoSelectPrivilege =>
         char.ToUpperInvariant(SourcePossessive[0]) + SourcePossessive[1..] + " Postgres role has no SELECT privilege on it.";
-
-    /// <summary>The rail's flag on a source's own schema - <c>M</c> - or <see langword="null" /> to draw none.</summary>
-    public required string? OwnSchemaFlag { get; init; }
-
-    /// <summary>The flag's tooltip.</summary>
-    public required string? OwnSchemaFlagTitle { get; init; }
-
-    /// <summary>The tooltip of an object the <c>mt_</c> rule calls Marten's own.</summary>
-    public required string MartenInternalTitle { get; init; }
-
-    /// <summary>
-    /// The database page's notice when the database holds objects named like Marten's, or <see langword="null" /> for a
-    /// module that is the place to browse them.
-    /// </summary>
-    public required string? MartenStoreNotice { get; init; }
-
-    /// <summary>The owner filter's tooltip on its "Marten" side.</summary>
-    public required string OwnerFilterMartenTitle { get; init; }
-
-    /// <summary>The owner filter's tooltip on its "Other" side.</summary>
-    public required string OwnerFilterOtherTitle { get; init; }
 
     // ---------------------------------------------------------------------------------------------------------------
     // The SQL console.
@@ -279,38 +204,11 @@ internal sealed class StudioText
     // ---------------------------------------------------------------------------------------------------------------
     // Query and Relationships.
 
-    /// <summary>The examples panel's lead.</summary>
-    public required string ExamplesIntro { get; init; }
-
-    /// <summary>What the examples panel says with nothing to offer.</summary>
-    public required string ExamplesEmpty { get; init; }
-
-    /// <summary>The Relationships legend's line for a key between plain tables.</summary>
-    public required string RelationshipTableKey { get; init; }
-
-    /// <summary>The caption of the Relationships table, the diagram's accessible form: what each of its rows is.</summary>
-    public required string RelationshipTableCaption { get; init; }
-
-    /// <summary>The accessible name of the list, under the Relationships diagram, of what no foreign key reaches.</summary>
-    public required string RelationshipIsolatedLabel { get; init; }
-
-    /// <summary>The Relationships screen's note above the foreign keys it cannot draw.</summary>
-    public required string RelationshipUnmatchedNote { get; init; }
-
     /// <summary>Why a foreign key that points at a table the studio does not draw is not drawn.</summary>
     public required string RelationshipUnplacedTarget { get; init; }
 
     /// <summary>Why a foreign key on a table the studio does not draw is not drawn.</summary>
     public required string RelationshipUnplacedSource { get; init; }
-
-    /// <summary>
-    /// The object detail's Relationships tab on the foreign keys it cannot draw, after "Its foreign keys have" or "These
-    /// foreign keys have".
-    /// </summary>
-    public required string RelationshipNeighbourhoodUnmatched { get; init; }
-
-    /// <summary>What the Relationships screen says when the tables could not be read, before the reason.</summary>
-    public required string RelationshipTablesUnavailable { get; init; }
 
     // ---------------------------------------------------------------------------------------------------------------
     // Health.

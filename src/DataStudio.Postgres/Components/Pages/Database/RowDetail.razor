@@ -410,7 +410,7 @@
                     @for (int index = 0; index < row.Columns.Count; index++)
                     {
                         TableRowColumn column = row.Columns[index];
-                        DataStudio.Postgres.Internal.Sql.SqlCell cell = index < row.Cells.Count ? row.Cells[index] : DataStudio.Postgres.Internal.Sql.SqlCell.Null;
+                        DataStudio.Database.Services.Query.SqlCell cell = index < row.Cells.Count ? row.Cells[index] : DataStudio.Database.Services.Query.SqlCell.Null;
 
                         <div class="ms-kv-row ms-row-kv-row" role="listitem" @key="index">
                             <div class="ms-kv-key ms-row-kv-key">
@@ -516,16 +516,16 @@
     /// the ones with none. Not for a value cut on the server (it is not the value) or a column with no
     /// ordering to compare with.
     /// </summary>
-    private (string Href, string Filter)? FilterHref(TableRowColumn column, DataStudio.Postgres.Internal.Sql.SqlCell cell)
+    private (string Href, string Filter)? FilterHref(TableRowColumn column, DataStudio.Database.Services.Query.SqlCell cell)
     {
         if (cell.IsTruncated || !column.Shown)
         {
             return null;
         }
 
-        bool isNull = cell.Kind == DataStudio.Postgres.Internal.Sql.SqlCellKind.Null;
+        bool isNull = cell.Kind == DataStudio.Database.Services.Query.SqlCellKind.Null;
 
-        if (!isNull && (!column.Sortable || cell.Kind is DataStudio.Postgres.Internal.Sql.SqlCellKind.Binary or DataStudio.Postgres.Internal.Sql.SqlCellKind.Json or DataStudio.Postgres.Internal.Sql.SqlCellKind.Array))
+        if (!isNull && (!column.Sortable || cell.Kind is DataStudio.Database.Services.Query.SqlCellKind.Binary or DataStudio.Database.Services.Query.SqlCellKind.Json or DataStudio.Database.Services.Query.SqlCellKind.Array))
         {
             return null;
         }

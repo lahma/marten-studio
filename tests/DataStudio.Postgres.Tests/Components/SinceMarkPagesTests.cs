@@ -3,7 +3,7 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Live;
 using DataStudio.Postgres.Services.Maintenance;

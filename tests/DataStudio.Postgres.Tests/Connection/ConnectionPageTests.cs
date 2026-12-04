@@ -5,6 +5,7 @@ using Bunit;
 using DataStudio.Components.Shared;
 using Microsoft.Extensions.DependencyInjection;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Components.Pages;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Services.Connection;

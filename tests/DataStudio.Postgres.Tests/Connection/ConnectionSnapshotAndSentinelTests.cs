@@ -6,6 +6,7 @@ using Bunit;
 
 using Npgsql;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Database;

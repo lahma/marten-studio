@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Schema;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
@@ -7,7 +9,6 @@ using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Query;
-using DataStudio.Postgres.Services.Schema;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
 

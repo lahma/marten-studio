@@ -1,6 +1,7 @@
 using Bunit;
 
 using DataStudio.Components.Json;
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Components.Shared;
 using DataStudio.Postgres.Services.Database;
@@ -104,7 +105,7 @@ public class PgVectorViewerTests
     }
 
     /// <summary>A page of one row: its key, and a vector(5) cell as the server sent it.</summary>
-    private static TableRowPage VectorPage(DataStudio.Postgres.Internal.Sql.SqlCell cell) => new()
+    private static TableRowPage VectorPage(DataStudio.Database.Services.Query.SqlCell cell) => new()
     {
         Schema = "legacy",
         Name = "items",
@@ -112,9 +113,9 @@ public class PgVectorViewerTests
         RowKey = new DatabaseRowKey(DatabaseRowKeySource.PrimaryKey, "items_pkey", ["id"]),
         Columns =
         [
-            new TableRowColumn("id", 1, "integer", false, true, true, DataStudio.Postgres.Internal.Sql.SqlCellKind.Number, 1, [],
+            new TableRowColumn("id", 1, "integer", false, true, true, DataStudio.Database.Services.Query.SqlCellKind.Number, 1, [],
                 DataStudio.Postgres.Services.Query.IndexVerdictLevel.Green, string.Empty, null),
-            new TableRowColumn("embedding", 2, "public.vector(5)", true, false, true, DataStudio.Postgres.Internal.Sql.SqlCellKind.Text, null, [],
+            new TableRowColumn("embedding", 2, "public.vector(5)", true, false, true, DataStudio.Database.Services.Query.SqlCellKind.Text, null, [],
                 DataStudio.Postgres.Services.Query.IndexVerdictLevel.Green, string.Empty, null, Vector5),
         ],
         Rows =
@@ -122,11 +123,11 @@ public class PgVectorViewerTests
             new TableRow(
                 new Dictionary<string, string> { ["id"] = "1" },
                 null,
-                [new DataStudio.Postgres.Internal.Sql.SqlCell("1", DataStudio.Postgres.Internal.Sql.SqlCellKind.Number, false, 1), cell]),
+                [new DataStudio.Database.Services.Query.SqlCell("1", DataStudio.Database.Services.Query.SqlCellKind.Number, false, 1), cell]),
         ],
     };
 
-    private static IRenderedComponent<RowGrid> RenderGrid(StudioComponentContext context, DataStudio.Postgres.Internal.Sql.SqlCell cell) =>
+    private static IRenderedComponent<RowGrid> RenderGrid(StudioComponentContext context, DataStudio.Database.Services.Query.SqlCell cell) =>
         context.Render<RowGrid>(parameters => parameters
             .Add(x => x.Model, (object?) VectorPage(cell))
             .Add(x => x.Schema, "legacy")
@@ -138,7 +139,7 @@ public class PgVectorViewerTests
         using var context = new StudioComponentContext();
         await context.ReadyAsync();
 
-        var grid = RenderGrid(context, new DataStudio.Postgres.Internal.Sql.SqlCell(Five, DataStudio.Postgres.Internal.Sql.SqlCellKind.Text, false, Five.Length));
+        var grid = RenderGrid(context, new DataStudio.Database.Services.Query.SqlCell(Five, DataStudio.Database.Services.Query.SqlCellKind.Text, false, Five.Length));
 
         grid.Find("button.ms-vector-chip").Click();
 
@@ -155,7 +156,7 @@ public class PgVectorViewerTests
 
         context.TableRows.Cell = new TableCellValue { Found = true, Text = "[0.1,0.2,0.3,0.4,0.5", Truncated = true, FullLength = 9_000_000, Cap = 1024 };
 
-        var grid = RenderGrid(context, new DataStudio.Postgres.Internal.Sql.SqlCell("[0.1,0.2,0.3", DataStudio.Postgres.Internal.Sql.SqlCellKind.Text, true, 9_000_000));
+        var grid = RenderGrid(context, new DataStudio.Database.Services.Query.SqlCell("[0.1,0.2,0.3", DataStudio.Database.Services.Query.SqlCellKind.Text, true, 9_000_000));
 
         grid.Find("button.ms-vector-chip").Click();
 
@@ -171,11 +172,11 @@ public class PgVectorViewerTests
         using var context = new StudioComponentContext();
         await context.ReadyAsync();
 
-        RenderGrid(context, DataStudio.Postgres.Internal.Sql.SqlCell.Null).FindAll("button.ms-vector-chip").Should().BeEmpty();
+        RenderGrid(context, DataStudio.Database.Services.Query.SqlCell.Null).FindAll("button.ms-vector-chip").Should().BeEmpty();
 
         context.TableRows.Cell = new TableCellValue { Found = true, IsNull = true };
 
-        var grid = RenderGrid(context, new DataStudio.Postgres.Internal.Sql.SqlCell("[0.1,0.2,0.3", DataStudio.Postgres.Internal.Sql.SqlCellKind.Text, true, 4_000));
+        var grid = RenderGrid(context, new DataStudio.Database.Services.Query.SqlCell("[0.1,0.2,0.3", DataStudio.Database.Services.Query.SqlCellKind.Text, true, 4_000));
 
         grid.Find("button.ms-vector-chip").Click();
 

@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
@@ -47,7 +48,7 @@ internal static class FakeDatabaseObjects
 
     private static readonly DatabaseObjectOwnership OtherOwner = new(DatabaseObjectOwner.Other);
     private static readonly DatabaseObjectOwnership QuartzOwner = new(DatabaseObjectOwner.Other, RecognisedAs: "Quartz.NET");
-    private static readonly DatabaseObjectOwnership InfrastructureOwner = new(DatabaseObjectOwner.MartenInfrastructure, "default");
+    private static readonly DatabaseObjectOwnership InfrastructureOwner = new(DatabaseObjectOwner.StoreInfrastructure, "default");
 
     /// <summary>The gate, open or shut.</summary>
     /// <param name="refusal">
@@ -141,12 +142,12 @@ internal static class FakeDatabaseObjects
             && (query.Schema is null || x.Schema == query.Schema)
             && (query.NameFilter is null || x.Name.Contains(query.NameFilter, StringComparison.OrdinalIgnoreCase)))];
 
-        int marten = matching.Count(static x => x.Ownership.IsMarten);
+        int marten = matching.Count(static x => x.Ownership.IsStore);
 
         List<DatabaseObjectSummary> shown = [.. matching.Where(x => query.Owner switch
         {
-            DatabaseOwnerFilter.Marten => x.Ownership.IsMarten,
-            DatabaseOwnerFilter.Other => !x.Ownership.IsMarten,
+            DatabaseOwnerFilter.Store => x.Ownership.IsStore,
+            DatabaseOwnerFilter.Other => !x.Ownership.IsStore,
             _ => true,
         })];
 
@@ -261,12 +262,12 @@ internal static class FakeDatabaseObjects
     /// <summary>Every object in the sample, whatever the gate says.</summary>
     public static IReadOnlyList<DatabaseObjectSummary> Objects() =>
     [
-        Table(StoreSchema, "mt_doc_customer", new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "default", "customer"),
-            rows: DatabaseRowAccess.Refused(DatabaseRefusal.MartenOwned, "A Marten document table's rows are browsed in Documents.")),
+        Table(StoreSchema, "mt_doc_customer", new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "default", "customer"),
+            rows: DatabaseRowAccess.Refused(DatabaseRefusal.StoreOwned, "A Marten document table's rows are browsed in Documents.")),
         Table(StoreSchema, "host_settings", OtherOwner),
-        Table(EventSchema, "mt_events", new DatabaseObjectOwnership(DatabaseObjectOwner.MartenEventStore, "default"),
-            rows: DatabaseRowAccess.Refused(DatabaseRefusal.MartenOwned, "The event store's tables are browsed in Streams and the Feed.")),
-        Table(StoreSchema, "flat_orders", new DatabaseObjectOwnership(DatabaseObjectOwner.MartenProjectionOrExtended, "default")),
+        Table(EventSchema, "mt_events", new DatabaseObjectOwnership(DatabaseObjectOwner.StoreEventStore, "default"),
+            rows: DatabaseRowAccess.Refused(DatabaseRefusal.StoreOwned, "The event store's tables are browsed in Streams and the Feed.")),
+        Table(StoreSchema, "flat_orders", new DatabaseObjectOwnership(DatabaseObjectOwner.StoreProjectionOrExtended, "default")),
         Table(Quartz, "qrtz_job_details", QuartzOwner, estimatedRows: 12, foreignKeysIn: 1),
         Table(Quartz, "qrtz_triggers", QuartzOwner, estimatedRows: 1204, foreignKeysOut: 1, foreignKeysIn: 1),
         Table(Quartz, "qrtz_simprop_triggers", QuartzOwner, estimatedRows: 0, foreignKeysOut: 1),

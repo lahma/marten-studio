@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using Marten;
 using Marten.Schema;
@@ -6,7 +7,6 @@ using DataStudio.Marten.Services;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Authorization;
@@ -250,7 +250,7 @@ public class DatabaseAccessTests
         string schema = learned.TableName.Schema;
         string table = learned.TableName.Name;
 
-        before.Classifier.ClassifyRelation(schema, table)!.Owner.Should().Be(DatabaseObjectOwner.MartenInfrastructure,
+        before.Classifier.ClassifyRelation(schema, table)!.Owner.Should().Be(DatabaseObjectOwner.StoreInfrastructure,
             "this is the stale answer: the table named by its mt_ prefix, not known to be hidden");
 
         DatabaseDeclarations after = harness.Access.ReadDeclarations(resolved);

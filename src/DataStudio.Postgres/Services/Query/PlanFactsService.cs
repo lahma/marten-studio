@@ -3,6 +3,7 @@ using System.Net.Sockets;
 
 using Npgsql;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;

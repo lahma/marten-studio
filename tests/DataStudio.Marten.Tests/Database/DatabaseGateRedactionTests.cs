@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
@@ -178,7 +179,7 @@ public class DatabaseGateRedactionTests
             CatalogList<CatalogForeignKey>.Empty,
             new CatalogList<CatalogViewDependency>([new(DocumentSchema, "mt_peek", DocumentSchema, "mt_doc_dbsecret", "r", 1)], false));
 
-        gate.Classifier.ClassifyRelation(DocumentSchema, "mt_peek")!.Owner.Should().Be(DatabaseObjectOwner.MartenInfrastructure);
+        gate.Classifier.ClassifyRelation(DocumentSchema, "mt_peek")!.Owner.Should().Be(DatabaseObjectOwner.StoreInfrastructure);
         gate.DefinitionAccess(DocumentSchema, gate.Classifier.ClassifyRelation(DocumentSchema, "mt_peek")!)
             .Allowed.Should().BeTrue("by name it is Marten's own, in the store's own schema");
 
@@ -303,13 +304,13 @@ public class DatabaseGateRedactionTests
             .ToDictionary(static x => x.Name);
 
         DatabaseObjectOwnership invoice = tables["mt_doc_dbinvoice"].Ownership;
-        invoice.Owner.Should().Be(DatabaseObjectOwner.MartenDocument, "still Marten's, so still never read raw");
+        invoice.Owner.Should().Be(DatabaseObjectOwner.StoreDocument, "still Marten's, so still never read raw");
         invoice.StoreKey.Should().BeNull("a store the policy refuses and a store that does not exist are one answer");
         invoice.Alias.Should().BeNull();
-        tables["mt_doc_dbinvoice"].Rows.Refusal.Should().Be(DatabaseRefusal.MartenOwned);
+        tables["mt_doc_dbinvoice"].Rows.Refusal.Should().Be(DatabaseRefusal.StoreOwned);
 
         DatabaseRelationSummary report = tables[OtherReportTable];
-        report.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenProjectionOrExtended);
+        report.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
         report.Ownership.StoreKey.Should().BeNull();
         report.Rows.Allowed.Should().BeFalse("this store's grant says nothing about another store's data");
         report.Rows.Refusal.Should().Be(DatabaseRefusal.StorePolicy);
@@ -444,7 +445,7 @@ public class DatabaseGateRedactionTests
     private static DatabaseGate Gate(
         IReadOnlyList<string> entries,
         bool capability = true,
-        DatabaseObjectClassifier? classifier = null,
+        IDatabaseObjectClassifier? classifier = null,
         string? storeKey = null,
         IReadOnlyDictionary<string, DatabaseStoreAccess>? otherStores = null) =>
         new(StoreSchemas(), Live, entries, capability, false, capability ? true : null, classifier ?? Classifier(), DataStudio.Marten.Services.MartenText.Instance, null,

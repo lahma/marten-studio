@@ -1,12 +1,13 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Schema;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
 
@@ -75,7 +76,7 @@ internal sealed record MartenTableScope(
     /// <param name="tableCap">The most tables a sweep judges.</param>
     public static MartenTableScope For(
         MartenTableSet declared,
-        DatabaseObjectClassifier classifier,
+        IDatabaseObjectClassifier classifier,
         IStudioSettings settings,
         string storeKey,
         int tableCap)
@@ -134,7 +135,7 @@ internal sealed record MartenTableScope(
                 continue;
             }
 
-            foreach (MartenDeclaredObject other in store.Declarations.Objects.Values)
+            foreach (StoreDeclaredObject other in store.Declarations.Objects.Values)
             {
                 if (!IsTable(other))
                 {
@@ -143,7 +144,7 @@ internal sealed record MartenTableScope(
 
                 // A hidden type's table is never bound - SkipDocumentTables leaves every document table out of the read - and
                 // never said to be there either: it is absent from every list, and from this sentence's count (D27, H1).
-                if (other is { Kind: MartenObjectKind.DocumentTable, Visible: false })
+                if (other is { Kind: StoreObjectKind.DocumentTable, Visible: false })
                 {
                     continue;
                 }
@@ -154,7 +155,7 @@ internal sealed record MartenTableScope(
                 // this store's, and judged here as such: it is not "another store's table", whatever else declares it. And
                 // Marten's bookkeeping (mt_hilo, which every store declares beside its documents whatever it uses) is no
                 // store's data: left out of the read, but never the reason the sentence says another store's tables are (H1).
-                if (ownTables.Contains(other.Key) || other.Kind == MartenObjectKind.Infrastructure)
+                if (ownTables.Contains(other.Key) || other.Kind == StoreObjectKind.Infrastructure)
                 {
                     continue;
                 }
@@ -179,9 +180,9 @@ internal sealed record MartenTableScope(
     }
 
     /// <summary>Whether a declared object is a table: a document, event, projection or extended table, or bookkeeping.</summary>
-    internal static bool IsTable(MartenDeclaredObject declared) =>
-        declared.Kind is MartenObjectKind.DocumentTable or MartenObjectKind.EventTable
-            or MartenObjectKind.ProjectionOrExtendedTable or MartenObjectKind.Infrastructure;
+    internal static bool IsTable(StoreDeclaredObject declared) =>
+        declared.Kind is StoreObjectKind.DocumentTable or StoreObjectKind.EventTable
+            or StoreObjectKind.ProjectionOrExtendedTable or StoreObjectKind.Infrastructure;
 }
 
 /// <summary>
@@ -222,7 +223,7 @@ internal static class MartenDatabaseTables
         string schema,
         string table,
         IReadOnlySet<string> storeSchemas,
-        DatabaseObjectClassifier classifier)
+        IDatabaseObjectClassifier classifier)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(table);
@@ -287,7 +288,7 @@ internal static class MartenDatabaseTables
         MartenTableSet declared,
         IReadOnlyList<HealthRelationalTableRow> rows,
         MartenTableScope scope,
-        DatabaseObjectClassifier classifier,
+        IDatabaseObjectClassifier classifier,
         int tableCap)
     {
         ArgumentNullException.ThrowIfNull(declared);

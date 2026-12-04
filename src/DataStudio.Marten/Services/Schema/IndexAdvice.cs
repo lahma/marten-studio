@@ -1,5 +1,5 @@
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Services.Schema;
 
@@ -254,7 +254,7 @@ internal static class IndexAdvice
                 DeclaredKeys = declaredIndex is not null && row.KeyColumns.Any(static x => x is null)
                     ? DeclaredKeysOf(declaredIndex.Definition)
                     : null,
-                Vector = DataStudio.Postgres.Services.Database.PgVector.Index(
+                Vector = DataStudio.Database.Services.Database.PgVector.Index(
                     row.AccessMethodIsPgVector, row.AccessMethod, row.KeyColumnNames, row.OperatorClasses, row.Options),
             });
         }

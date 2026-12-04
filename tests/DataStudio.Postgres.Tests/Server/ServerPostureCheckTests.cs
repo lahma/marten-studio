@@ -201,11 +201,11 @@ public class ServerPostureCheckTests
     [Fact]
     public void S06_fails_closed_when_the_sources_declarations_could_not_be_read()
     {
-        PublicSchemaCreateCheck.OwnSchemas(new DataStudio.Postgres.Services.Database.DatabaseDeclarations(
+        PublicSchemaCreateCheck.OwnSchemas(new DataStudio.Database.Services.Database.DatabaseDeclarations(
                 new DataStudio.Postgres.Services.Database.DatabaseObjectClassifier([]), ["public"], null))
             .Should().Equal("public");
 
-        FluentActions.Invoking(() => PublicSchemaCreateCheck.OwnSchemas(new DataStudio.Postgres.Services.Database.DatabaseDeclarations(null, ["public"], "another store's declarations failed")))
+        FluentActions.Invoking(() => PublicSchemaCreateCheck.OwnSchemas(new DataStudio.Database.Services.Database.DatabaseDeclarations(null, ["public"], "another store's declarations failed")))
             .Should().Throw<HealthCheckUnavailableException>().WithMessage(PublicSchemaCreateCheck.DeclarationsUnread);
         FluentActions.Invoking(() => PublicSchemaCreateCheck.OwnSchemas(null))
             .Should().Throw<HealthCheckUnavailableException>("a studio with no declarations has no schemas of its own to call so");

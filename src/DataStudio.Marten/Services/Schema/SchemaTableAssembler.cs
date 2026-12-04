@@ -1,3 +1,5 @@
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Schema;
@@ -68,7 +70,7 @@ internal static class SchemaTableAssembler
     /// </param>
     public static IReadOnlyList<TableStats> Assemble(
         IReadOnlyList<TableStatsRow> rows,
-        DatabaseObjectClassifier classifier,
+        IDatabaseObjectClassifier classifier,
         string storeKey,
         IReadOnlyDictionary<string, string> documentTypeNames,
         bool partitionCountsShown,
@@ -126,7 +128,7 @@ internal static class SchemaTableAssembler
             bool ours = ownership.StoreKey is null
                 || string.Equals(ownership.StoreKey, storeKey, StringComparison.OrdinalIgnoreCase);
 
-            string? alias = ownership.Owner == DatabaseObjectOwner.MartenDocument && ours ? ownership.Alias : null;
+            string? alias = ownership.Owner == DatabaseObjectOwner.StoreDocument && ours ? ownership.Alias : null;
             string? typeName = alias is not null
                 && documentTypeNames.TryGetValue(SchemaKey.For(row.Schema, row.Table), out string? name)
                     ? name

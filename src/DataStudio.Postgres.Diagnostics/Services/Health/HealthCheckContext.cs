@@ -1,4 +1,5 @@
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Settings;
@@ -107,7 +108,7 @@ internal sealed class HealthCheckContext
     public DateTimeOffset Now { get; }
 
     /// <summary>
-    /// Whether the studio's document-type filter (<see cref="IDiagnosticsSettings.IsDocumentTypeVisible" />) lets it show
+    /// Whether the studio's document-type filter (<see cref="IDatabaseCoreSettings.IsDocumentTypeVisible" />) lets it show
     /// <paramref name="documentType" />. A gatherer leaves a hidden type out of what it reads where it can;
     /// the sweep drops any finding that names one either way.
     /// </summary>

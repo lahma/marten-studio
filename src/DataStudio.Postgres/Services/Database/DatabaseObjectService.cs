@@ -1,5 +1,6 @@
 using Npgsql;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
@@ -284,7 +285,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                         // A hidden type's table, or a trigger on one: not there, as far as this visitor is
                         // concerned - said from the name alone, before anything is asked.
                         null => RouteKind.NotThere,
-                        { IsMarten: true } when IsStoreSchema(declared, schema) && DeclaresAStore(declared) => RouteKind.Structure,
+                        { IsStore: true } when IsStoreSchema(declared, schema) && DeclaresAStore(declared) => RouteKind.Structure,
                         _ => RouteKind.Browse,
                     };
                 },
@@ -383,7 +384,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                     return byName switch
                     {
                         null => RouteKind.NotThere,
-                        { IsMarten: true } when IsStoreSchema(declared, schema) && DeclaresAStore(declared) => RouteKind.Structure,
+                        { IsStore: true } when IsStoreSchema(declared, schema) && DeclaresAStore(declared) => RouteKind.Structure,
                         _ => RouteKind.Browse,
                     };
                 },
@@ -817,7 +818,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         return new Route(grant.Resolved, DatabaseRefusal.None, null);
     }
 
-    private static DatabaseObjectOwnership? ClassifyByName(DatabaseObjectClassifier classifier, DatabaseObjectRef reference) =>
+    private static DatabaseObjectOwnership? ClassifyByName(IDatabaseObjectClassifier classifier, DatabaseObjectRef reference) =>
         reference.Kind switch
         {
             DatabaseObjectKind.View or DatabaseObjectKind.MaterializedView or DatabaseObjectKind.Table

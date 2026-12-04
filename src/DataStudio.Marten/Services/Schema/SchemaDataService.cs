@@ -7,6 +7,8 @@ using Marten;
 using Marten.Schema;
 using Marten.Storage;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
@@ -20,7 +22,6 @@ using Weasel.Core;
 using Weasel.Postgresql.Tables;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Schema;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Marten.Services.Schema;
@@ -575,7 +576,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
                     cancellationToken)
                 .ConfigureAwait(false);
 
-            DatabaseObjectClassifier classifier = classification.Value.Classifier;
+            IDatabaseObjectClassifier classifier = classification.Value.Classifier;
             HashSet<string> excluded = new(classifier.HiddenTables, StringComparer.OrdinalIgnoreCase);
             HashSet<string> withheldTables = new(StringComparer.OrdinalIgnoreCase);
             List<IndexStatsRow> shown = new(actual.Count);
@@ -826,7 +827,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
             }
 
             SchemaClassification? degraded = classification.Value is { IsDegraded: true } value ? value : null;
-            DatabaseObjectClassifier? classifier = gate?.Classifier ?? classification.Value?.Classifier;
+            IDatabaseObjectClassifier? classifier = gate?.Classifier ?? classification.Value?.Classifier;
 
             IReadOnlySet<string> withheldSchemas = gate?.WithheldSchemas
                 ?? await EverySchemaButTheStoresAsync(resolved, schemas, cancellationToken).ConfigureAwait(false);
@@ -851,7 +852,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
                             .. read
                                 .Where(x => x.Kind != "a"
                                     && !degraded.HidesRoutine(x.Schema, x.Name)
-                                    && degraded.Classifier.ClassifyRoutine(x.Schema, x.Name)?.IsMarten == true)
+                                    && degraded.Classifier.ClassifyRoutine(x.Schema, x.Name)?.IsStore == true)
                                 .Select(static x => x.Name)
                                 .Distinct(StringComparer.Ordinal),
                         ];
@@ -890,7 +891,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
 
                 DatabaseObjectOwnership ownership = classifier?.ClassifyRoutine(row.Schema, row.Name)
                     ?? (declaredHere || DatabaseObjectClassifier.IsMartenName(row.Name)
-                        ? new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure)
+                        ? new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure)
                         : new DatabaseObjectOwnership(
                             DatabaseObjectOwner.Other,
                             RecognisedAs: DatabaseObjectClassifier.RecognisedAs(row.Schema, row.Name)));
@@ -913,7 +914,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
                 {
                     access = gate.DefinitionAccess(row.Schema, ownership);
                 }
-                else if (degraded is not null && ownership.IsMarten && storeSchemas.Contains(row.Schema))
+                else if (degraded is not null && ownership.IsStore && storeSchemas.Contains(row.Schema))
                 {
                     definition = bodyByKey.TryGetValue(row.Schema + "." + row.Name + "(" + row.IdentityArguments + ")", out string? text)
                         ? WithheldNames.Redact(text, withheldSchemas)
@@ -1666,17 +1667,17 @@ internal sealed partial class SchemaDataService : ISchemaDataService
         HashSet<string> tables = new(declarations.ManagedTables, StringComparer.OrdinalIgnoreCase);
         HashSet<string> relational = new(StringComparer.OrdinalIgnoreCase);
 
-        foreach ((string key, MartenDeclaredObject declared) in declarations.Objects)
+        foreach ((string key, StoreDeclaredObject declared) in declarations.Objects)
         {
             switch (declared.Kind)
             {
-                case MartenObjectKind.DocumentTable:
-                case MartenObjectKind.EventTable:
-                case MartenObjectKind.Infrastructure:
+                case StoreObjectKind.DocumentTable:
+                case StoreObjectKind.EventTable:
+                case StoreObjectKind.Infrastructure:
                     tables.Add(key);
                     break;
 
-                case MartenObjectKind.ProjectionOrExtendedTable:
+                case StoreObjectKind.ProjectionOrExtendedTable:
                     tables.Add(key);
                     relational.Add(key);
                     break;

@@ -62,7 +62,7 @@ public class PostgresWordsRenderTests
 
         page.WaitForAssertion(() => page.FindAll(".ms-db-marten-notice").Should().ContainSingle(
             "the fake catalog lists objects named like Marten's, so the page says where they are browsed"));
-        page.Find(".ms-db-marten-notice").TextContent.Should().Contain(PostgresText.Instance.MartenStoreNotice!);
+        page.Find(".ms-db-marten-notice").TextContent.Should().Contain(PostgresText.Instance.StoreNotice!);
         page.Markup.Should().NotContain("MartenOptions").And.NotContain("Declared by this Marten store");
     }
 
@@ -92,8 +92,8 @@ public class PostgresWordsRenderTests
         // The sentences that name the Marten module on purpose: where a Marten store's objects are browsed.
         foreach (string onPurpose in new[]
                  {
-                     PostgresText.Instance.MartenStoreNotice!, PostgresText.Instance.MartenInternalTitle,
-                     PostgresText.Instance.OwnerFilterMartenTitle, PostgresText.Instance.MartenDependencyDenial,
+                     PostgresText.Instance.StoreNotice!, PostgresText.Instance.StoreInternalTitle,
+                     PostgresText.Instance.OwnerFilterStoreTitle, PostgresText.Instance.StoreDependencyDenial,
                  })
         {
             markup = markup.Replace(onPurpose, string.Empty, StringComparison.Ordinal)

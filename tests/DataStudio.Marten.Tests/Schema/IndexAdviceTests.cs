@@ -1,6 +1,6 @@
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Schema;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Tests.Schema;
 

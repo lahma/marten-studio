@@ -1,6 +1,6 @@
 using Bunit;
 
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 
@@ -60,7 +60,7 @@ internal static class DatabasePageData
         bool truncated = false,
         DatabaseRefusal refusal = DatabaseRefusal.None)
     {
-        int marten = items.Count(static x => x.Ownership.IsMarten);
+        int marten = items.Count(static x => x.Ownership.IsStore);
 
         return new DatabaseObjectList(
             new DatabaseObjectQuery(category, Limit: items.Count),

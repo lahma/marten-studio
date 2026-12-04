@@ -1,5 +1,6 @@
 using System.Security.Claims;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Integration.Tests.Browser;
 using DataStudio.Marten.Integration.Tests.Health;
 
@@ -109,21 +110,21 @@ public class PostgresSeamsLiveTests(PostgresFixture postgres)
             .ListAsync(scope, new DatabaseObjectQuery(DatabaseObjectCategory.Tables, App), Token);
 
         tables.Refusal.Should().Be(DatabaseRefusal.None);
-        tables.Items.Single(static x => x.Name == "mt_doc_order").Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenInfrastructure);
+        tables.Items.Single(static x => x.Name == "mt_doc_order").Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreInfrastructure);
         tables.Items.Single(static x => x.Name == "qrtz_triggers").Ownership.RecognisedAs.Should().Be("Quartz.NET");
         tables.Items.Single(static x => x.Name == "orders").Ownership.Owner.Should().Be(DatabaseObjectOwner.Other);
-        tables.Counts.Marten.Should().BePositive("which is what puts the Data Studio notice on the page");
+        tables.Counts.Store.Should().BePositive("which is what puts the Data Studio notice on the page");
 
         ITableRowService rows = circuit.ServiceProvider.GetRequiredService<ITableRowService>();
 
         TableRowPage marten = await rows.ListRowsAsync(scope, App, "mt_doc_order", new TableRowRequest(), Token);
         marten.State.Should().Be(TableRowPageState.Refused);
-        marten.Refusal.Should().Be(DatabaseRefusal.MartenOwned);
+        marten.Refusal.Should().Be(DatabaseRefusal.StoreOwned);
         marten.Rows.Should().BeEmpty();
 
         TableRowPage view = await rows.ListRowsAsync(scope, App, "order_docs", new TableRowRequest(), Token);
-        view.Refusal.Should().Be(DatabaseRefusal.MartenOwned);
-        view.Reason.Should().Be(PostgresText.Instance.MartenDependencyDenial, "the refusal is in the Postgres module's words");
+        view.Refusal.Should().Be(DatabaseRefusal.StoreOwned);
+        view.Reason.Should().Be(PostgresText.Instance.StoreDependencyDenial, "the refusal is in the Postgres module's words");
 
         TableRowPage own = await rows.ListRowsAsync(scope, App, "orders", new TableRowRequest(), Token);
         own.State.Should().Be(TableRowPageState.Loaded);

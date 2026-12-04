@@ -127,7 +127,7 @@
     private DatabaseObjectDetail? DetailModel => Detail as DatabaseObjectDetail;
 
     /// <summary>"1,536 dimensions", or "any length" for a column declared without them.</summary>
-    private static string DimensionsText(DataStudio.Postgres.Services.Database.PgVectorColumn vector) =>
+    private static string DimensionsText(DataStudio.Database.Services.Database.PgVectorColumn vector) =>
         vector.Dimensions is { } dimensions
             ? dimensions.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + (dimensions == 1 ? " dimension" : " dimensions")
             : "any length";

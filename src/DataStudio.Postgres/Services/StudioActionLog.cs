@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Services;
@@ -35,7 +36,7 @@ internal sealed class StudioActionLog
     private readonly AuthenticationStateProvider authenticationStateProvider;
     private readonly StudioState state;
     private readonly StudioDescriptor descriptor;
-    private readonly StudioText text;
+    private readonly DatabaseText text;
 
     /// <param name="activity">The ring's neutral way in and out.</param>
     /// <param name="logger">Where events 9200-9203 go.</param>

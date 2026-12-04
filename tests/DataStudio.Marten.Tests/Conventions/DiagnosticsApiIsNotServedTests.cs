@@ -124,14 +124,15 @@ public partial class DiagnosticsApiIsNotServedTests
     {
         Assembly postgres = typeof(DataStudio.Postgres.PostgresDiagnosticsOptions).Assembly;
         Assembly marten = typeof(DataStudio.Marten.MartenOptions).Assembly;
+        Assembly core = typeof(DataStudio.Database.Services.StudioScope).Assembly;
         HashSet<string> readModel = [.. ReadModel(), "HostGate"];
 
         Type[] logs =
         [
-            .. postgres.GetTypes().Concat(marten.GetTypes())
-                .Where(static x => x.IsAbstract && x.IsSealed && x.Name is "StudioLog" or "MartenLog"),
+            .. postgres.GetTypes().Concat(core.GetTypes()).Concat(marten.GetTypes())
+                .Where(static x => x.IsAbstract && x.IsSealed && x.Name is "StudioLog" or "DatabaseLog" or "MartenLog"),
         ];
-        logs.Should().HaveCountGreaterThanOrEqualTo(2);
+        logs.Should().HaveCountGreaterThanOrEqualTo(3);
 
         foreach (MethodInfo method in logs.SelectMany(static x => x.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)))
         {

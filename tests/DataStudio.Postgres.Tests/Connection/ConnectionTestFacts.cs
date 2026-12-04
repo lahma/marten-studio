@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Health;
 
 using DataStudio.Postgres.Services.Connection;

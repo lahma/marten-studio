@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
@@ -9,7 +10,7 @@ namespace DataStudio.Marten.Tests.Database;
 /// </summary>
 public class DatabaseObjectClassifierTests
 {
-    private readonly DatabaseObjectClassifier classifier = Classifier();
+    private readonly IDatabaseObjectClassifier classifier = Classifier();
 
     [Fact]
     public void A_visible_document_types_table_is_a_Marten_document_with_its_alias_and_its_store()
@@ -17,10 +18,10 @@ public class DatabaseObjectClassifierTests
         DatabaseObjectOwnership? owner = classifier.ClassifyRelation(DocumentSchema, "mt_doc_dbcustomer");
 
         owner.Should().NotBeNull();
-        owner!.Owner.Should().Be(DatabaseObjectOwner.MartenDocument);
+        owner!.Owner.Should().Be(DatabaseObjectOwner.StoreDocument);
         owner.Alias.Should().Be("dbcustomer");
         owner.StoreKey.Should().Be("default");
-        owner.IsMarten.Should().BeTrue();
+        owner.IsStore.Should().BeTrue();
     }
 
     /// <summary>
@@ -44,24 +45,24 @@ public class DatabaseObjectClassifierTests
     [InlineData("mt_streams")]
     [InlineData("mt_event_progression")]
     public void The_event_stores_own_tables_are_the_event_store(string table) =>
-        classifier.ClassifyRelation(EventSchema, table)!.Owner.Should().Be(DatabaseObjectOwner.MartenEventStore);
+        classifier.ClassifyRelation(EventSchema, table)!.Owner.Should().Be(DatabaseObjectOwner.StoreEventStore);
 
     [Fact]
     public void A_flat_table_projections_table_is_Marten_managed_and_browsable_data()
     {
         classifier.ClassifyRelation(ReportingSchema, "flat_orders")!.Owner
-            .Should().Be(DatabaseObjectOwner.MartenProjectionOrExtended);
+            .Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
     }
 
     [Fact]
     public void ExtendedSchemaObjects_are_Marten_managed_table_function_and_sequence_alike()
     {
         classifier.ClassifyRelation(ReportingSchema, "ef_things")!.Owner
-            .Should().Be(DatabaseObjectOwner.MartenProjectionOrExtended);
+            .Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
         classifier.ClassifyRoutine(ReportingSchema, "ext_touch")!.Owner
-            .Should().Be(DatabaseObjectOwner.MartenProjectionOrExtended);
+            .Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
         classifier.ClassifySequence(ReportingSchema, "ext_numbers", null, null)!.Owner
-            .Should().Be(DatabaseObjectOwner.MartenProjectionOrExtended);
+            .Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
     }
 
     /// <summary>
@@ -75,21 +76,21 @@ public class DatabaseObjectClassifierTests
     [InlineData("somebody_elses", "mt_doc_ghost")]
     [InlineData("somebody_elses", "MT_ANYTHING")]
     public void Every_mt_table_in_any_schema_is_Marten_infrastructure(string schema, string table) =>
-        classifier.ClassifyRelation(schema, table)!.Owner.Should().Be(DatabaseObjectOwner.MartenInfrastructure);
+        classifier.ClassifyRelation(schema, table)!.Owner.Should().Be(DatabaseObjectOwner.StoreInfrastructure);
 
     [Fact]
     public void Marten_functions_and_sequences_are_infrastructure_wherever_they_are()
     {
         classifier.ClassifyRoutine(EventSchema, "mt_quick_append_events")!.Owner
-            .Should().Be(DatabaseObjectOwner.MartenInfrastructure);
+            .Should().Be(DatabaseObjectOwner.StoreInfrastructure);
         classifier.ClassifyRoutine(ReportingSchema, "mt_upsert_flat_orders_dborderplaced")!.Owner
-            .Should().Be(DatabaseObjectOwner.MartenInfrastructure);
+            .Should().Be(DatabaseObjectOwner.StoreInfrastructure);
         classifier.ClassifyRoutine("elsewhere", "mt_jsonb_patch")!.Owner
-            .Should().Be(DatabaseObjectOwner.MartenInfrastructure);
+            .Should().Be(DatabaseObjectOwner.StoreInfrastructure);
         classifier.ClassifySequence(EventSchema, "mt_events_sequence", null, null)!.Owner
-            .Should().Be(DatabaseObjectOwner.MartenInfrastructure);
+            .Should().Be(DatabaseObjectOwner.StoreInfrastructure);
         DatabaseObjectClassifier.ClassifyType("public", "mt_something").Owner
-            .Should().Be(DatabaseObjectOwner.MartenInfrastructure);
+            .Should().Be(DatabaseObjectOwner.StoreInfrastructure);
     }
 
     /// <summary>The per-tenant event sequences are named after tenants, so they are never listed.</summary>
@@ -109,7 +110,7 @@ public class DatabaseObjectClassifierTests
     {
         DatabaseObjectOwnership? owner = classifier.ClassifyRelation(OtherSchema, "mt_doc_dbinvoice");
 
-        owner!.Owner.Should().Be(DatabaseObjectOwner.MartenDocument);
+        owner!.Owner.Should().Be(DatabaseObjectOwner.StoreDocument);
         owner.StoreKey.Should().Be(OtherStoreKey);
         owner.Alias.Should().Be("dbinvoice");
     }
@@ -126,7 +127,7 @@ public class DatabaseObjectClassifierTests
         DatabaseObjectOwnership owner = classifier.ClassifyRelation(schema, table)!;
 
         owner.Owner.Should().Be(DatabaseObjectOwner.Other);
-        owner.IsMarten.Should().BeFalse();
+        owner.IsStore.Should().BeFalse();
         owner.RecognisedAs.Should().Be(hint);
     }
 
@@ -150,7 +151,7 @@ public class DatabaseObjectClassifierTests
             .Should().Be(DatabaseObjectOwner.Other);
 
         classifier.ClassifySequence(ReportingSchema, "flat_orders_seq", ReportingSchema, "flat_orders")!.Owner
-            .Should().Be(DatabaseObjectOwner.MartenProjectionOrExtended);
+            .Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
     }
 
     /// <summary>A trigger a host put on a Marten table is the host's: its owner is its own name's.</summary>

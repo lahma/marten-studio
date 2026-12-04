@@ -2,7 +2,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Query;
 
@@ -218,7 +219,7 @@ internal static class RowPresentation
         DatabaseRefusal.NoPrivilege => "The reading role may not select from it",
         DatabaseRefusal.ForeignTable => "A foreign table is listed, never read",
         DatabaseRefusal.HiddenDependency => "This view reads a table the host hides",
-        DatabaseRefusal.MartenOwned => "Marten's own rows are read where Marten's rules apply",
+        DatabaseRefusal.StoreOwned => "Marten's own rows are read where Marten's rules apply",
         _ => "These rows cannot be read here",
     };
 

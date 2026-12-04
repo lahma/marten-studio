@@ -1,5 +1,6 @@
 using Bunit;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
@@ -56,9 +57,9 @@ public class DatabaseSeamTests
     }
 
     [Theory]
-    [InlineData(nameof(DatabaseObjectOwner.MartenDocument))]
-    [InlineData(nameof(DatabaseObjectOwner.MartenEventStore))]
-    [InlineData(nameof(DatabaseObjectOwner.MartenInfrastructure))]
+    [InlineData(nameof(DatabaseObjectOwner.StoreDocument))]
+    [InlineData(nameof(DatabaseObjectOwner.StoreEventStore))]
+    [InlineData(nameof(DatabaseObjectOwner.StoreInfrastructure))]
     public void A_studio_without_the_screen_has_nowhere_to_send_a_Marten_object(string owner)
     {
         DatabaseLinks.ToWhereItLives(new NoLinks(), Scope, new DatabaseObjectOwnership(Enum.Parse<DatabaseObjectOwner>(owner), "orders", "customer"))
@@ -78,9 +79,9 @@ public class DatabaseSeamTests
     }
 
     [Theory]
-    [InlineData(nameof(DatabaseObjectOwner.MartenDocument), "a.ms-db-owner-document")]
-    [InlineData(nameof(DatabaseObjectOwner.MartenEventStore), "a.ms-db-owner-events")]
-    [InlineData(nameof(DatabaseObjectOwner.MartenInfrastructure), "a.ms-db-owner-internal")]
+    [InlineData(nameof(DatabaseObjectOwner.StoreDocument), "a.ms-db-owner-document")]
+    [InlineData(nameof(DatabaseObjectOwner.StoreEventStore), "a.ms-db-owner-events")]
+    [InlineData(nameof(DatabaseObjectOwner.StoreInfrastructure), "a.ms-db-owner-internal")]
     public void The_owner_badge_is_a_link_in_Marten(string owner, string selector)
     {
         using var context = new StudioComponentContext();
@@ -92,9 +93,9 @@ public class DatabaseSeamTests
     }
 
     [Theory]
-    [InlineData(nameof(DatabaseObjectOwner.MartenDocument), "span.ms-db-owner-document")]
-    [InlineData(nameof(DatabaseObjectOwner.MartenEventStore), "span.ms-db-owner-events")]
-    [InlineData(nameof(DatabaseObjectOwner.MartenInfrastructure), "span.ms-db-owner-internal")]
+    [InlineData(nameof(DatabaseObjectOwner.StoreDocument), "span.ms-db-owner-document")]
+    [InlineData(nameof(DatabaseObjectOwner.StoreEventStore), "span.ms-db-owner-events")]
+    [InlineData(nameof(DatabaseObjectOwner.StoreInfrastructure), "span.ms-db-owner-internal")]
     public void The_owner_badge_is_plain_text_where_the_studio_has_no_such_screen(string owner, string selector)
     {
         using var context = new StudioComponentContext(static services => services.AddSingleton<IStudioLinks>(new NoLinks()));
@@ -147,12 +148,12 @@ public class DatabaseSeamTests
         Outbound =
         [
             new RowOutboundReference("fk_customer", ["customer_id"], ["42"], null, null, [], true,
-                RowReferenceState.MartenDocument, false, null, null, "customer", "42", "default", null),
+                RowReferenceState.StoreDocument, false, null, null, "customer", "42", "default", null),
         ],
         Inbound =
         [
             new RowInboundReference("fk_invoice", "public", "mt_doc_invoice", ["customer_id"], ["id"], ["42"],
-                RowInboundState.MartenDocument, null, false, null, "invoice", "no action", null),
+                RowInboundState.StoreDocument, null, false, null, "invoice", "no action", null),
         ],
     };
 

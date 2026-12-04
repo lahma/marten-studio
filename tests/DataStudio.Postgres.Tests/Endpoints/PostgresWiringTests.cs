@@ -7,6 +7,7 @@ using Microsoft.JSInterop;
 
 using Npgsql;
 
+using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health.Export;
 using DataStudio.Postgres.Services.Postgres;
@@ -55,7 +56,7 @@ public sealed class PostgresWiringTests : IAsyncDisposable
         {
             FieldInfo[] words = [.. owner.GetType()
                 .GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
-                .Where(static x => x.FieldType == typeof(StudioText))];
+                .Where(static x => typeof(DatabaseText).IsAssignableFrom(x.FieldType))];
 
             words.Should().NotBeEmpty(owner.GetType().Name + " takes the studio's words");
 

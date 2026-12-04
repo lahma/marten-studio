@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
 

@@ -1,8 +1,8 @@
-namespace DataStudio.Postgres.Services.Database;
+namespace DataStudio.Database.Services.Database;
 
 /// <summary>The declarations of every registered source, or why they could not all be read.</summary>
 /// <remarks>
-/// Read through the studio's <c>IDatabaseDeclarationsSource</c>: the Marten module's reads every registered
+/// Read through the studio's <c>IDatabaseDeclarationsSource</c>: the store module's reads every registered
 /// store's options; a source with no declarations of its own answers an empty classifier.
 /// </remarks>
 /// <param name="Classifier">The classifier over every source, when every source could be read.</param>
@@ -10,11 +10,11 @@ namespace DataStudio.Postgres.Services.Database;
 /// <param name="Failure">
 /// Why the classification is unavailable - fail closed - in words any visitor of the resolved store may read:
 /// the resolved store is named, because the visitor's own scope names it, and another store is "a registered
-/// Marten store". <c>DatabaseAccess.DescribeFailureAsync</c> names that one to a visitor its store
+/// store". <c>DatabaseAccess.DescribeFailureAsync</c> names that one to a visitor its store
 /// policy passes.
 /// </param>
 internal sealed record DatabaseDeclarations(
-    DatabaseObjectClassifier? Classifier,
+    IDatabaseObjectClassifier? Classifier,
     IReadOnlyList<string> StoreSchemas,
     string? Failure)
 {

@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 using DataStudio.Services;
 using DataStudio.Marten.Integration.Tests.Logging;
 using DataStudio.Sample.Marten.Domain.Documents;
@@ -464,7 +466,7 @@ public class TableRowLiveTests(TableRowLiveTests.Fixture fixture) : IClassFixtur
             RowsHost.Scope, "legacy", "customer_credit", new Dictionary<string, string> { ["customer_id"] = customerId }, Token));
 
         RowOutboundReference customer = references.Outbound.Should().ContainSingle().Which;
-        customer.State.Should().Be(RowReferenceState.MartenDocument);
+        customer.State.Should().Be(RowReferenceState.StoreDocument);
         customer.DocumentAlias.Should().Be("customer");
         customer.DocumentId.Should().Be(customerId);
         customer.Table.Should().Be("mt_doc_customer");
@@ -560,7 +562,7 @@ public class TableRowLiveTests(TableRowLiveTests.Fixture fixture) : IClassFixtur
                 o.WriteAuthorizationPolicy = "write";
             }, new ResourcePolicy(static r => r.Capability is null), "legacy", "departments", DatabaseRefusal.WritePolicy),
             ("schema not browsable", null, null, "studio_sample", "app_settings", DatabaseRefusal.SchemaNotBrowsable),
-            ("a Marten document table", static o => o.BrowsableSchemas.Add("studio_sample"), null, "studio_sample", "mt_doc_customer", DatabaseRefusal.MartenOwned),
+            ("a Marten document table", static o => o.BrowsableSchemas.Add("studio_sample"), null, "studio_sample", "mt_doc_customer", DatabaseRefusal.StoreOwned),
             ("a foreign table", null, null, "legacy", TableRowDemoFixture.ForeignTable, DatabaseRefusal.ForeignTable),
             ("a view over a hidden type", static o => o.IsDocumentTypeVisible = static t => t != typeof(Customer), null, "legacy", TableRowDemoFixture.CustomerView, DatabaseRefusal.HiddenDependency),
         ];

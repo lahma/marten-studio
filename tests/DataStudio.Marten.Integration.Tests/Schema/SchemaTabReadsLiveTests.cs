@@ -3,8 +3,8 @@ using System.Text.Json;
 
 using Marten;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Integration.Tests.Database;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 
 using Microsoft.Extensions.DependencyInjection;

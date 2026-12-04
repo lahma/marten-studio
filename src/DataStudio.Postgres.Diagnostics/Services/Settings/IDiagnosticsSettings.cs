@@ -1,3 +1,5 @@
+using DataStudio.Database.Services.Settings;
+
 namespace DataStudio.Postgres.Services.Settings;
 
 /// <summary>
@@ -15,21 +17,27 @@ namespace DataStudio.Postgres.Services.Settings;
 /// capabilities, the page sizes - and one object answers both in a host that registers a studio.
 /// </para>
 /// </remarks>
-internal interface IDiagnosticsSettings
+internal interface IDiagnosticsSettings : IDatabaseCoreSettings
 {
-    /// <summary>The public options type's name, as a host's registration spells it: <c>MartenOptions</c>.</summary>
-    string OptionsTypeName { get; }
-
     /// <summary>
-    /// Every sentence the shared studio says in this module's own words (<see cref="StudioText" />). This member has no default
-    /// implementation, so a module's settings must say, and no shared code falls back to one module's words when it is given none:
-    /// every service reads the registered settings' words, and a host with no studio is read in the engine's own
+    /// Every sentence the shared studio says in this module's own words (<see cref="StudioText" />), which is every sentence of <see cref="DatabaseText" /> and the
+    /// engine's own besides. This member has no default implementation, so a module's settings must say, and no shared code falls back to one module's
+    /// words when it is given none: every service reads the registered settings' words, and a host with no studio is read in the engine's own
     /// (<c>PostgresText.DiagnosticsInstance</c>).
     /// </summary>
-    StudioText Text { get; }
+    new StudioText Text { get; }
 
-    /// <summary>The <c>statement_timeout</c> every studio statement runs under.</summary>
-    TimeSpan QueryTimeout { get; }
+    /// <summary>
+    /// The words the database kit reads, which are <see cref="Text" />.
+    /// </summary>
+    DatabaseText IDatabaseCoreSettings.Text => Text;
+
+    /// <summary>
+    /// Issue #84: the home page of the module that owns the databases: <c>postgres</c> is the engine's own answer, and the Postgres module's; the Marten
+    /// module supplies its own (<c>marten</c>), because its home is the one the Postgres module's address redirects to. The engine names no module but
+    /// its own.
+    /// </summary>
+    string IDatabaseCoreSettings.DatabaseHomeRoute => PostgresRoutes.Root;
 
     /// <summary>The health sweep interval, never shorter than <c>RefreshInterval</c>.</summary>
     TimeSpan EffectiveHealthInterval { get; }
@@ -51,43 +59,11 @@ internal interface IDiagnosticsSettings
     /// </summary>
     string SessionProduct => "Data Studio";
 
-    /// <summary>The schemas the database browser may show beyond a source's own: exact names, or <c>"*"</c> (D27).</summary>
-    IReadOnlyList<string> BrowsableSchemas { get; }
-
     /// <summary>
     /// The checks the host accepted, by code with its reason (<c>AcceptedChecks</c>), keys compared ignoring case. Host
     /// configuration, validated at startup. Empty by default, so a settings object built without one accepts nothing.
     /// </summary>
     IReadOnlyDictionary<string, string> AcceptedChecks => EmptyAcceptedChecks.Instance;
-
-    /// <summary>
-    /// The host's document-type filter, or <see langword="null" /> when every type is visible - which is always the
-    /// answer of a studio that has no document types. Every rule that exists only to protect a hidden type is off
-    /// while this is <see langword="null" />, which under D27 is correct when no hidden type can exist.
-    /// </summary>
-    Func<Type, bool>? IsDocumentTypeVisible { get; }
-
-    /// <summary>
-    /// The source picker's label for this configuration, or <see langword="null" /> for the descriptor's own
-    /// (<see cref="DiagnosticsDescriptor.SourceLabel" />). The Postgres module says "Source" once a host or <c>AddDataSource</c>
-    /// source exists, so the source picker and the database picker are never both called "Database".
-    /// </summary>
-    string? SourceLabel => null;
-
-    /// <summary>
-    /// Issue #84: the home page of the module that owns the databases, below the mount, with no leading slash - the page a
-    /// link to "the Overview" ends on. <c>postgres</c> is the engine's own answer, and the Postgres module's; the Marten module
-    /// supplies its own (<c>marten</c>), because its home is the one the Postgres module's address redirects to. The engine
-    /// names no module but its own.
-    /// </summary>
-    string DatabaseHomeRoute => PostgresRoutes.Root;
-
-    /// <summary>
-    /// <paramref name="member" /> spelled the way a host's registration spells it: <c>MartenOptions.ReadOnly</c>,
-    /// <c>MartenOptions.Capabilities.RunSql</c>.
-    /// </summary>
-    /// <param name="member">The member path below the options type, such as <c>ReadOnly</c> or <c>Capabilities.RunSql</c>.</param>
-    string OptionName(string member) => OptionsTypeName + "." + member;
 }
 
 /// <summary>The accepted checks of a settings object that has none.</summary>

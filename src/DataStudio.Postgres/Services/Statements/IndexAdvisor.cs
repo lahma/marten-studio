@@ -1,11 +1,11 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 
+using DataStudio.Database.Services.Schema;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Query;
-using DataStudio.Postgres.Services.Schema;
 using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Services.Statements;

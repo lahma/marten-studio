@@ -8,7 +8,7 @@ using Weasel.Core;
 using Weasel.Core.Migrations;
 using Weasel.Postgresql.Functions;
 using Weasel.Postgresql.Tables;
-using DataStudio.Postgres.Services.Schema;
+using DataStudio.Database.Services.Schema;
 
 namespace DataStudio.Marten.Services.Schema;
 
@@ -101,7 +101,7 @@ internal static class SchemaDeclarationReader
         HashSet<string> ignoredIndexes = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> functions = new(StringComparer.OrdinalIgnoreCase);
         List<DeclaredIndex> indexes = [];
-        Dictionary<string, MartenDeclaredObject> objects = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, StoreDeclaredObject> objects = new(StringComparer.OrdinalIgnoreCase);
 
         void AddSchema(string? name)
         {
@@ -120,13 +120,13 @@ internal static class SchemaDeclarationReader
         foreach (string name in DocumentSchemaFunctions)
         {
             functions.Add(SchemaKey.For(documentSchema, name));
-            Declare(objects, documentSchema, name, MartenObjectKind.Function);
+            Declare(objects, documentSchema, name, StoreObjectKind.Function);
         }
 
         // The HiLo table beside its function. The SequenceFactory that declares it is internal and is only
         // reachable through the migrating feature walk (hard rule 14), so it is named here - an entry for a
         // table that is not there yet classifies nothing and costs nothing.
-        Declare(objects, documentSchema, HiloTable, MartenObjectKind.Infrastructure);
+        Declare(objects, documentSchema, HiloTable, StoreObjectKind.Infrastructure);
 
         foreach (IDocumentType documentType in storeOptions.AllKnownDocumentTypes())
         {
@@ -141,7 +141,7 @@ internal static class SchemaDeclarationReader
 
             bool visible = isDocumentTypeVisible is null || isDocumentTypeVisible(documentType.DocumentType);
 
-            Declare(objects, schema, table, MartenObjectKind.DocumentTable, visible ? documentType.Alias : null, visible);
+            Declare(objects, schema, table, StoreObjectKind.DocumentTable, visible ? documentType.Alias : null, visible);
             string alias = visible ? documentType.Alias : table;
             string typeName = visible ? SchemaTypeName.Of(documentType.DocumentType) : table;
 
@@ -256,7 +256,7 @@ internal static class SchemaDeclarationReader
     /// </remarks>
     private static string? ReadExtendedObjects(
         IReadOnlyStoreOptions storeOptions,
-        Dictionary<string, MartenDeclaredObject> objects,
+        Dictionary<string, StoreDeclaredObject> objects,
         HashSet<string> managedTables,
         List<DeclaredIndex> indexes,
         HashSet<string> ignoredIndexes)
@@ -277,14 +277,14 @@ internal static class SchemaDeclarationReader
                     continue;
                 }
 
-                MartenObjectKind kind = schemaObject switch
+                StoreObjectKind kind = schemaObject switch
                 {
-                    Function => MartenObjectKind.Function,
-                    Weasel.Postgresql.Sequence => MartenObjectKind.Sequence,
+                    Function => StoreObjectKind.Function,
+                    Weasel.Postgresql.Sequence => StoreObjectKind.Sequence,
 
                     // A table, a view, or an ISchemaObject of the host's own: relational, Marten-managed,
                     // and the host's data - the same standing as a flat-table projection's table.
-                    _ => MartenObjectKind.ProjectionOrExtendedTable,
+                    _ => StoreObjectKind.ProjectionOrExtendedTable,
                 };
 
                 DbObjectName identifier = schemaObject.Identifier;
@@ -380,7 +380,7 @@ internal static class SchemaDeclarationReader
         HashSet<string> ignoredIndexes,
         HashSet<string> functions,
         List<DeclaredIndex> indexes,
-        Dictionary<string, MartenDeclaredObject> objects,
+        Dictionary<string, StoreDeclaredObject> objects,
         Action<string?> addSchema)
     {
         if (storeOptions.Events is not IFeatureSchema feature)
@@ -407,7 +407,7 @@ internal static class SchemaDeclarationReader
             if (schemaObject is Function)
             {
                 functions.Add(SchemaKey.For(schemaObject.Identifier.Schema, schemaObject.Identifier.Name));
-                Declare(objects, schemaObject.Identifier.Schema, schemaObject.Identifier.Name, MartenObjectKind.Function);
+                Declare(objects, schemaObject.Identifier.Schema, schemaObject.Identifier.Name, StoreObjectKind.Function);
                 continue;
             }
 
@@ -416,7 +416,7 @@ internal static class SchemaDeclarationReader
                 // mt_events_sequence. Never on the Schema screen's lists, which is why nothing but the kind
                 // map records it. The per-tenant sequences (PerTenantEventSequences) are a wrapper with a
                 // placeholder identifier and are skipped: their real names carry tenant ids.
-                Declare(objects, schemaObject.Identifier.Schema, schemaObject.Identifier.Name, MartenObjectKind.Sequence);
+                Declare(objects, schemaObject.Identifier.Schema, schemaObject.Identifier.Name, StoreObjectKind.Sequence);
                 continue;
             }
 
@@ -425,7 +425,7 @@ internal static class SchemaDeclarationReader
                 if (schemaObject is Weasel.Postgresql.Views.View)
                 {
                     // A projection that declares a view: relational, the host's data, Marten-managed.
-                    Declare(objects, schemaObject.Identifier.Schema, schemaObject.Identifier.Name, MartenObjectKind.ProjectionOrExtendedTable);
+                    Declare(objects, schemaObject.Identifier.Schema, schemaObject.Identifier.Name, StoreObjectKind.ProjectionOrExtendedTable);
                 }
 
                 continue;
@@ -440,8 +440,8 @@ internal static class SchemaDeclarationReader
                 schema,
                 name,
                 table.GetType().Assembly == typeof(StoreOptions).Assembly
-                    ? MartenObjectKind.EventTable
-                    : MartenObjectKind.ProjectionOrExtendedTable);
+                    ? StoreObjectKind.EventTable
+                    : StoreObjectKind.ProjectionOrExtendedTable);
 
             foreach (string ignored in table.IgnoredIndexes)
             {
@@ -466,13 +466,13 @@ internal static class SchemaDeclarationReader
     /// one place an entry is made, so that the two can never disagree. The first declaration of a name wins.
     /// </summary>
     private static void Declare(
-        Dictionary<string, MartenDeclaredObject> objects,
+        Dictionary<string, StoreDeclaredObject> objects,
         string schema,
         string name,
-        MartenObjectKind kind,
+        StoreObjectKind kind,
         string? alias = null,
         bool visible = true) =>
-        objects.TryAdd(SchemaKey.For(schema, name), new MartenDeclaredObject(schema, name, kind, alias, visible));
+        objects.TryAdd(SchemaKey.For(schema, name), new StoreDeclaredObject(schema, name, kind, alias, visible));
 
     private static DeclaredIndex Describe(
         IndexDefinition index,

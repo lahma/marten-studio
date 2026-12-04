@@ -12,7 +12,7 @@
 @*
     Every ordinary and partitioned table in the schemas this store owns, largest first, joined to what the
     statistics collector has recorded - and whose each one is, by the database browser's own rules
-    (DatabaseObjectClassifier, AGENTS.md D27). A document table is linked to its collection and the event
+    (IDatabaseObjectClassifier, AGENTS.md D27). A document table is linked to its collection and the event
     store's tables to Streams, which is the whole reason this screen beats \dt+; somebody else's table in
     the same schema - a Quartz.NET job store in the event schema, say - is "not Marten", with the browser's
     "recognised by name" hint, rather than the "event store" it used to be badged for living there.
@@ -147,37 +147,37 @@ else
                             }
                         </td>
                         <td class="ms-table-cell">
-                            <span class="ms-schema-owner" data-owner="@table.Ownership.Owner">
+                            <span class="ms-schema-owner" data-owner="@OwnerAttribute(table.Ownership.Owner)">
                                 @switch (table.Ownership.Owner)
                                 {
-                                    case DatabaseObjectOwner.MartenDocument when table.CollectionAlias is { Length: > 0 } alias:
+                                    case DatabaseObjectOwner.StoreDocument when table.CollectionAlias is { Length: > 0 } alias:
                                         <a class="ms-collection-link"
                                            href="@CollectionLink(alias)"
                                            title="@DocumentTitle(table)">@alias</a>
                                         break;
 
-                                    case DatabaseObjectOwner.MartenDocument:
+                                    case DatabaseObjectOwner.StoreDocument:
                                         <span class="ms-index-flag ms-index-flag-info"
                                               title="A document collection another registered Marten store declares.">document collection</span>
                                         break;
 
-                                    case DatabaseObjectOwner.MartenEventStore when table.OwnedByThisStore:
+                                    case DatabaseObjectOwner.StoreEventStore when table.OwnedByThisStore:
                                         <a class="ms-index-flag ms-index-flag-info"
                                            href="@StreamsLink"
                                            title="One of the event store's own tables. Its rows are read in Streams, the Feed and Projections.">event store</a>
                                         break;
 
-                                    case DatabaseObjectOwner.MartenEventStore:
+                                    case DatabaseObjectOwner.StoreEventStore:
                                         <span class="ms-index-flag ms-index-flag-info"
                                               title="One of the event store's own tables, in another registered Marten store.">event store</span>
                                         break;
 
-                                    case DatabaseObjectOwner.MartenProjectionOrExtended:
+                                    case DatabaseObjectOwner.StoreProjectionOrExtended:
                                         <span class="ms-index-flag ms-index-flag-info"
                                               title="@ManagedTitle">Marten-managed</span>
                                         break;
 
-                                    case DatabaseObjectOwner.MartenInfrastructure:
+                                    case DatabaseObjectOwner.StoreInfrastructure:
                                         <span class="ms-index-flag"
                                               title="@InfrastructureTitle">Marten infrastructure</span>
                                         break;
@@ -277,6 +277,19 @@ else
         "next apply sets; one set outside Marten is left alone by Marten's delta - unless an apply rebuilds the table, " +
         "as a changed partition scheme does - because Marten manages only the storage parameters a mapping declares. " +
         "A partitioned table has none of its own: its partitions' are shown where they all agree.";
+
+    /// <summary>
+    /// The owner as the attribute has always spelled it, which a style or a test may select on: the page's own words are Marten's, so the values stay the
+    /// ones the enum had before its members stopped naming a store.
+    /// </summary>
+    private static string OwnerAttribute(DatabaseObjectOwner owner) => owner switch
+    {
+        DatabaseObjectOwner.StoreDocument => "MartenDocument",
+        DatabaseObjectOwner.StoreEventStore => "MartenEventStore",
+        DatabaseObjectOwner.StoreProjectionOrExtended => "MartenProjectionOrExtended",
+        DatabaseObjectOwner.StoreInfrastructure => "MartenInfrastructure",
+        _ => owner.ToString(),
+    };
 
     private static string Share(double? share) =>
         share is { } value

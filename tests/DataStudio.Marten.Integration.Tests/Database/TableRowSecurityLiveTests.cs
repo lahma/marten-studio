@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using DataStudio.Marten.Integration.Tests.Logging;
 using DataStudio.Postgres.Services.Database;

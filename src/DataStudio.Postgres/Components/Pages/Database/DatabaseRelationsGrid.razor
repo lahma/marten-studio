@@ -45,7 +45,7 @@
 
             @foreach (DatabaseRelationSummary relation in Sorted())
             {
-                <tr class="@(relation.Ownership.IsMarten ? "ms-db-row-marten" : null)" @key="relation.Schema + '\u001f' + relation.Name">
+                <tr class="@(relation.Ownership.IsStore ? "ms-db-row-marten" : null)" @key="relation.Schema + '\u001f' + relation.Name">
                     <td class="ms-db-cell-name">
                         <a class="ms-db-name ms-db-name-cut" href="@ObjectHref(relation)" title="@DatabaseLinks.QualifiedName(relation.Schema, relation.Name)"><span class="ms-db-schema-prefix">@(ShowSchema ? relation.Schema + "." : null)</span>@relation.Name</a>
                         <DatabaseRelationBadges Model="relation" />
@@ -128,7 +128,7 @@
         IEnumerable<DatabaseRelationSummary> ordered = sortKey switch
         {
             "name" => relations.OrderBy(static x => x.Name, StringComparer.OrdinalIgnoreCase).ThenBy(static x => x.Schema, StringComparer.Ordinal),
-            "owner" => relations.OrderBy(static x => x.Ownership.IsMarten).ThenBy(static x => DatabasePresentation.OwnerLabel(x.Ownership), StringComparer.OrdinalIgnoreCase).ThenBy(static x => x.Name, StringComparer.Ordinal),
+            "owner" => relations.OrderBy(static x => x.Ownership.IsStore).ThenBy(static x => DatabasePresentation.OwnerLabel(x.Ownership), StringComparer.OrdinalIgnoreCase).ThenBy(static x => x.Name, StringComparer.Ordinal),
             "rows" => relations.OrderBy(static x => x.EstimatedRows ?? -1).ThenBy(static x => x.Name, StringComparer.Ordinal),
             "size" => relations.OrderBy(static x => x.SizeBytes).ThenBy(static x => x.Name, StringComparer.Ordinal),
             "fk" => relations.OrderBy(static x => x.ForeignKeysOut + x.ForeignKeysIn).ThenBy(static x => x.Name, StringComparer.Ordinal),

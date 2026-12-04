@@ -1,9 +1,9 @@
 using Marten;
 
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Services.Schema;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -20,25 +20,25 @@ public class SchemaDeclarationKindMapTests
 
         declarations.ObjectsFailure.Should().BeNull();
 
-        Kind(declarations, DocumentSchema, "mt_doc_dbcustomer").Should().Be(new MartenDeclaredObject(
-            DocumentSchema, "mt_doc_dbcustomer", MartenObjectKind.DocumentTable, "dbcustomer", Visible: true));
+        Kind(declarations, DocumentSchema, "mt_doc_dbcustomer").Should().Be(new StoreDeclaredObject(
+            DocumentSchema, "mt_doc_dbcustomer", StoreObjectKind.DocumentTable, "dbcustomer", Visible: true));
 
-        Kind(declarations, DocumentSchema, "mt_doc_dbsecret").Should().Be(new MartenDeclaredObject(
-            DocumentSchema, "mt_doc_dbsecret", MartenObjectKind.DocumentTable, Alias: null, Visible: false),
+        Kind(declarations, DocumentSchema, "mt_doc_dbsecret").Should().Be(new StoreDeclaredObject(
+            DocumentSchema, "mt_doc_dbsecret", StoreObjectKind.DocumentTable, Alias: null, Visible: false),
             "a hidden type's alias is exactly what it must not show");
 
-        Kind(declarations, EventSchema, "mt_events")!.Kind.Should().Be(MartenObjectKind.EventTable);
-        Kind(declarations, EventSchema, "mt_streams")!.Kind.Should().Be(MartenObjectKind.EventTable);
-        Kind(declarations, EventSchema, "mt_event_progression")!.Kind.Should().Be(MartenObjectKind.EventTable);
-        Kind(declarations, EventSchema, "mt_quick_append_events")!.Kind.Should().Be(MartenObjectKind.Function);
+        Kind(declarations, EventSchema, "mt_events")!.Kind.Should().Be(StoreObjectKind.EventTable);
+        Kind(declarations, EventSchema, "mt_streams")!.Kind.Should().Be(StoreObjectKind.EventTable);
+        Kind(declarations, EventSchema, "mt_event_progression")!.Kind.Should().Be(StoreObjectKind.EventTable);
+        Kind(declarations, EventSchema, "mt_quick_append_events")!.Kind.Should().Be(StoreObjectKind.Function);
 
-        Kind(declarations, ReportingSchema, "flat_orders")!.Kind.Should().Be(MartenObjectKind.ProjectionOrExtendedTable);
-        Kind(declarations, ReportingSchema, "ef_things")!.Kind.Should().Be(MartenObjectKind.ProjectionOrExtendedTable);
-        Kind(declarations, ReportingSchema, "ext_touch")!.Kind.Should().Be(MartenObjectKind.Function);
-        Kind(declarations, ReportingSchema, "ext_numbers")!.Kind.Should().Be(MartenObjectKind.Sequence);
+        Kind(declarations, ReportingSchema, "flat_orders")!.Kind.Should().Be(StoreObjectKind.ProjectionOrExtendedTable);
+        Kind(declarations, ReportingSchema, "ef_things")!.Kind.Should().Be(StoreObjectKind.ProjectionOrExtendedTable);
+        Kind(declarations, ReportingSchema, "ext_touch")!.Kind.Should().Be(StoreObjectKind.Function);
+        Kind(declarations, ReportingSchema, "ext_numbers")!.Kind.Should().Be(StoreObjectKind.Sequence);
 
-        Kind(declarations, DocumentSchema, "mt_jsonb_patch")!.Kind.Should().Be(MartenObjectKind.Function);
-        Kind(declarations, DocumentSchema, "mt_hilo")!.Kind.Should().Be(MartenObjectKind.Infrastructure);
+        Kind(declarations, DocumentSchema, "mt_jsonb_patch")!.Kind.Should().Be(StoreObjectKind.Function);
+        Kind(declarations, DocumentSchema, "mt_hilo")!.Kind.Should().Be(StoreObjectKind.Infrastructure);
     }
 
     /// <summary>
@@ -59,7 +59,7 @@ public class SchemaDeclarationKindMapTests
             return;
         }
 
-        Kind(declarations, EventSchema, "mt_event_projection_floors")!.Kind.Should().Be(MartenObjectKind.EventTable);
+        Kind(declarations, EventSchema, "mt_event_projection_floors")!.Kind.Should().Be(StoreObjectKind.EventTable);
         declarations.ManagedTables.Should().Contain(EventSchema + ".mt_event_projection_floors");
     }
 
@@ -72,7 +72,7 @@ public class SchemaDeclarationKindMapTests
     {
         SchemaDeclarations declarations = SchemaDeclarationReader.Read(DefaultStore(), IsVisible);
 
-        Kind(declarations, EventSchema, "mt_events_sequence")!.Kind.Should().Be(MartenObjectKind.Sequence);
+        Kind(declarations, EventSchema, "mt_events_sequence")!.Kind.Should().Be(StoreObjectKind.Sequence);
     }
 
     [Fact]
@@ -116,9 +116,9 @@ public class SchemaDeclarationKindMapTests
         declarations.Objects.Should().NotBeEmpty().And.OnlyContain(static x => x.Key == x.Value.Key && x.Value.Key == x.Value.Schema + "." + x.Value.Name);
 
         declarations.Objects["ext_own.ext_vacuumed"].Should().Be(
-            new MartenDeclaredObject("ext_own", "ext_vacuumed", MartenObjectKind.ProjectionOrExtendedTable));
+            new StoreDeclaredObject("ext_own", "ext_vacuumed", StoreObjectKind.ProjectionOrExtendedTable));
         declarations.Objects[EventSchema + ".mt_events"].Should().Be(
-            new MartenDeclaredObject(EventSchema, "mt_events", MartenObjectKind.EventTable));
+            new StoreDeclaredObject(EventSchema, "mt_events", StoreObjectKind.EventTable));
 
         declarations.Schemas.Should().NotContain("ext_own",
             "Schemas is the store's own schemas (D27): handing Marten a table to manage does not hand every visitor its schema");
@@ -158,6 +158,6 @@ public class SchemaDeclarationKindMapTests
         SchemaDeclarationReader.SchemaNames(options).Should().Contain(DocumentSchema);
     }
 
-    private static MartenDeclaredObject? Kind(SchemaDeclarations declarations, string schema, string name) =>
+    private static StoreDeclaredObject? Kind(SchemaDeclarations declarations, string schema, string name) =>
         declarations.Objects.GetValueOrDefault(SchemaKey.For(schema, name));
 }

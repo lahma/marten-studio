@@ -251,7 +251,7 @@ internal sealed record HealthSweep(
 /// </para>
 /// <para>
 /// <b>Hidden document types never appear.</b> A finding that names a type the studio's document-type filter
-/// (<see cref="IDiagnosticsSettings.IsDocumentTypeVisible" />) hides is dropped here, before it is cached, because the
+/// (<see cref="DataStudio.Database.Services.Settings.IDatabaseCoreSettings.IsDocumentTypeVisible" />) hides is dropped here, before it is cached, because the
 /// option is the process's and the cache is everybody's.
 /// </para>
 /// <para>

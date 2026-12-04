@@ -27,7 +27,7 @@
     // nowhere to open them.
     switch (owner.Owner)
     {
-        case DatabaseObjectOwner.MartenDocument when href is not null:
+        case DatabaseObjectOwner.StoreDocument when href is not null:
             <a class="ms-db-owner ms-db-owner-link ms-db-owner-document" href="@href" title="@title">
                 <CollectionChip Alias="@(owner.Alias ?? "documents")"
                                 Hue="@CollectionColorizer.HueFor(owner.Alias)"
@@ -37,7 +37,7 @@
             </a>
             break;
 
-        case DatabaseObjectOwner.MartenDocument:
+        case DatabaseObjectOwner.StoreDocument:
             <span class="ms-db-owner ms-db-owner-document" title="@title">
                 <CollectionChip Alias="@(owner.Alias ?? "documents")"
                                 Hue="@CollectionColorizer.HueFor(owner.Alias)"
@@ -46,23 +46,23 @@
             </span>
             break;
 
-        case DatabaseObjectOwner.MartenEventStore when href is not null:
+        case DatabaseObjectOwner.StoreEventStore when href is not null:
             <a class="ms-db-owner ms-db-owner-link ms-db-owner-events" href="@href" title="@title">event store</a>
             break;
 
-        case DatabaseObjectOwner.MartenEventStore:
+        case DatabaseObjectOwner.StoreEventStore:
             <span class="ms-db-owner ms-db-owner-events" title="@title">event store</span>
             break;
 
-        case DatabaseObjectOwner.MartenInfrastructure when href is not null:
+        case DatabaseObjectOwner.StoreInfrastructure when href is not null:
             <a class="ms-db-owner ms-db-owner-link ms-db-owner-internal" href="@href" title="@title">Marten internal</a>
             break;
 
-        case DatabaseObjectOwner.MartenInfrastructure:
+        case DatabaseObjectOwner.StoreInfrastructure:
             <span class="ms-db-owner ms-db-owner-internal" title="@title">Marten internal</span>
             break;
 
-        case DatabaseObjectOwner.MartenProjectionOrExtended:
+        case DatabaseObjectOwner.StoreProjectionOrExtended:
             <span class="ms-db-owner ms-db-owner-managed" title="@title">Marten-managed</span>
             break;
 

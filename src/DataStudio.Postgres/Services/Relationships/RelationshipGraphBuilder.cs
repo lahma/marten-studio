@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 
@@ -750,7 +751,7 @@ internal static class RelationshipGraphBuilder
                 return new End(EndKind.Unplaced, schema, name, null, null);
             }
 
-            DatabaseObjectClassifier classifier = database.Gate.Classifier;
+            IDatabaseObjectClassifier classifier = database.Gate.Classifier;
 
             if (classifier.IsHiddenTable(schema, name) || classifier.ClassifyRelation(schema, name) is not { } ownership)
             {
@@ -759,15 +760,15 @@ internal static class RelationshipGraphBuilder
 
             switch (ownership.Owner)
             {
-                case DatabaseObjectOwner.MartenDocument:
+                case DatabaseObjectOwner.StoreDocument:
                     // Another store's collection in a shared database: a Marten table, so never somebody
                     // else's, and not a node of this store's picture either.
                     return new End(EndKind.Unplaced, schema, name, null, null);
 
-                case DatabaseObjectOwner.MartenEventStore:
+                case DatabaseObjectOwner.StoreEventStore:
                     return new End(EndKind.Bookkeeping, schema, name, null, null);
 
-                case DatabaseObjectOwner.MartenInfrastructure:
+                case DatabaseObjectOwner.StoreInfrastructure:
                     // An mt_doc_ table nobody registers is a discovered collection, reportable as it always
                     // was; everything else with Marten's prefix is its bookkeeping.
                     return name.StartsWith(DocumentTablePrefix, StringComparison.OrdinalIgnoreCase)

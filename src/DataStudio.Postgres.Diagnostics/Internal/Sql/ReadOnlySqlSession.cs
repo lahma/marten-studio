@@ -7,31 +7,9 @@ using Npgsql;
 
 using NpgsqlTypes;
 
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Postgres.Internal.Sql;
-
-/// <summary>One column of a SQL console result.</summary>
-/// <param name="Name">The column name as Postgres returned it.</param>
-/// <param name="PostgresType">The Postgres type name, shown in the grid header.</param>
-internal sealed record SqlResultColumn(string Name, string PostgresType)
-{
-    /// <summary>
-    /// The pgvector type the column holds - <c>vector</c>, <c>halfvec</c> or <c>sparsevec</c>, owned by the <c>vector</c>
-    /// extension - or <see langword="null" /> for any other column. Its cells are the text Postgres prints, so the grid can
-    /// collapse them as the database browser does. The dimensions are not known here: a result column carries a type, not
-    /// the declaration of a table's column.
-    /// </summary>
-    public PgVectorColumn? Vector { get; init; }
-}
-
-/// <summary>A Postgres error, as values rather than as an exception.</summary>
-/// <param name="SqlState">The five-character SQLSTATE, for example <c>25006</c> or <c>57014</c>.</param>
-/// <param name="MessageText">Postgres' own message.</param>
-/// <param name="Position">The one-based character position in the statement, or zero.</param>
-/// <param name="Detail">Postgres' detail line, when there is one.</param>
-/// <param name="Hint">Postgres' hint line, when there is one.</param>
-internal sealed record SqlError(string SqlState, string MessageText, int Position, string? Detail, string? Hint);
 
 /// <summary>The result of one SQL console run.</summary>
 /// <param name="Columns">The columns, empty when the statement failed.</param>
@@ -407,7 +385,7 @@ internal sealed class ReadOnlySqlSession
             }
 
             // EXPLAIN (FORMAT JSON)'s one json column: kept whole for the plan view (X1), as well as capped for the grid.
-            bool planShaped = columns.Count == 1 && ExplainStatements.IsPlanColumn(columns[0].Name, columns[0].PostgresType);
+            bool planShaped = columns.Count == 1 && ExplainStatements.IsPlanColumn(columns[0].Name, columns[0].TypeName);
 
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -433,7 +411,7 @@ internal sealed class ReadOnlySqlSession
                         planCharacters = text.Length;
                     }
 
-                    row[0] = formatter.Format(text, columns[0].PostgresType);
+                    row[0] = formatter.Format(text, columns[0].TypeName);
                 }
                 else
                 {
@@ -595,14 +573,14 @@ internal sealed class ReadOnlySqlSession
             // result as a whole has a budget of them.
             return column.Vector is not null && value is string text
                 ? formatter.FormatPgVector(text, ref vectorCharacters)
-                : formatter.Format(value, column.PostgresType);
+                : formatter.Format(value, column.TypeName);
         }
         catch (Exception exception) when (exception is InvalidCastException or NotSupportedException or ArgumentException)
         {
             // A type the driver has no handler for that was not requested as text: only on a connection that prepares
             // statements automatically, where the console asks for no text. ArgumentException is the base of the decoder's
             // fallback exception, which a binary value read as text raises - nothing may escape from here unaudited.
-            return new SqlCell(Unreadable(column.PostgresType), SqlCellKind.Text, false, 0);
+            return new SqlCell(Unreadable(column.TypeName), SqlCellKind.Text, false, 0);
         }
     }
 

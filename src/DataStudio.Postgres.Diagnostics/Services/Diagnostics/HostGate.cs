@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 
@@ -59,7 +60,7 @@ internal sealed class HostGate
     /// </summary>
     /// <param name="classifier">Every registered store's classifier, or <see langword="null" /> when it could not be read.</param>
     /// <param name="hidesDocumentTypes">Whether the studio's document-type filter is set at all.</param>
-    public static StatementScreen ScreenFor(DatabaseObjectClassifier? classifier, bool hidesDocumentTypes) =>
+    public static StatementScreen ScreenFor(IDatabaseObjectClassifier? classifier, bool hidesDocumentTypes) =>
         new(new HashSet<string>(StringComparer.Ordinal), classifier, hidesDocumentTypes, []);
 
     /// <summary>Whether <paramref name="gate" /> passes.</summary>

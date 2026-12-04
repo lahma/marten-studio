@@ -105,6 +105,9 @@ services.AddDataStudio().AddMarten() as well as AddHealthChecks().AddMartenDiagn
 [HorizonDeadRowsLabel]
 Dead rows in the store's tables
 
+[HostRefusedReadLead]
+Postgres refused a read
+
 [IdleTimeoutLeaderClause]
  With the HotCold leadership lock transaction-scoped (Events.UseAdvisoryLockTransaction, the default at Marten 9.39 and 9.40) it can also end the daemon's leadership session: one shorter than the minute or so the leader sits idle in its transaction - after taking the lead at 9.39, between the lock monitor's keepalives from 9.39.1 - or any timeout with Events.UseMonitoredAdvisoryLock off.
 
@@ -158,15 +161,6 @@ CommandTimeout bounds what Marten sends; it does not reach another application's
 [LostCommitsMeaning]
  For an event store that is events an async projection or a subscriber may already have acted on.
 
-[MartenDependencyDenial]
-This view reads one of Marten's own tables - a document or event table, or Marten's bookkeeping - whose rows are never read raw: open them in Documents or Events, where tenancy, soft delete and the store's serializer apply.
-
-[MartenInternalTitle]
-Marten's own bookkeeping. It is described on the Schema screen and never browsed raw.
-
-[MartenStoreNotice]
-(null)
-
 [MartenTablePartitionParameters]
 the Schema screen's Tables tab shows which parameters the partitions differ on
 
@@ -212,11 +206,11 @@ M
 [OwnSchemaFlagTitle]
 Declared by this Marten store. Its structure is shown whether or not Capabilities.BrowseDatabase is on.
 
-[OwnerFilterMartenTitle]
-Only what Marten owns: document tables, the event store, projections and its own bookkeeping
-
 [OwnerFilterOtherTitle]
 Only what Marten does not own: this application's own objects, and other libraries'
+
+[OwnerFilterStoreTitle]
+Only what Marten owns: document tables, the event store, projections and its own bookkeeping
 
 [PageRowsExamples]
 documents, events, index entries
@@ -369,6 +363,15 @@ Your account may not see the statements this database runs. The write policy (Ma
 [StorageStorePolicyDenial]
 Your account may not see this database's storage. The store policy (MartenOptions.StoreAuthorizationPolicy) refused this Marten store and database as a whole, with no tenant selected: a table's size belongs to no tenant.
 
+[StoreDependencyDenial]
+This view reads one of Marten's own tables - a document or event table, or Marten's bookkeeping - whose rows are never read raw: open them in Documents or Events, where tenancy, soft delete and the store's serializer apply.
+
+[StoreInternalTitle]
+Marten's own bookkeeping. It is described on the Schema screen and never browsed raw.
+
+[StoreNotice]
+(null)
+
 [StrongerLockExamples]
 a schema apply, a rebuild's truncate
 
@@ -431,6 +434,9 @@ every capability of the Marten pages
 
 [EveryCapabilityOff("DataStudioOptions.ReadOnly")]
 every capability
+
+[HostRefusedRead("42P01")]
+Postgres refused a read (42P01); its own words are withheld: the schemas they may name could not be checked for you
 
 [OptionName("Example")]
 MartenOptions.Example

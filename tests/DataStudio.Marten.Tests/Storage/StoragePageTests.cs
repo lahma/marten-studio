@@ -1,5 +1,6 @@
 using Bunit;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Database;

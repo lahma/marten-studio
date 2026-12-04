@@ -2,6 +2,8 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
@@ -10,7 +12,6 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Primitives;
 
 using DetailPage = DataStudio.Postgres.Components.Pages.Database.RowDetail;
-using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -110,7 +111,7 @@ public class RowDetailPageTests
                 present,
                 present with { ForeignKey = "fk_missing", State = RowReferenceState.Missing, Validated = false, ParentKey = null },
                 new RowOutboundReference("fk_customer", ["customer_id"], ["6f9619ff-8b86-d011-b42d-00cf4fc964ff"], null, null, [], true,
-                    RowReferenceState.MartenDocument, false, null, null, "customer", "6f9619ff-8b86-d011-b42d-00cf4fc964ff", "default", null),
+                    RowReferenceState.StoreDocument, false, null, null, "customer", "6f9619ff-8b86-d011-b42d-00cf4fc964ff", "default", null),
                 new RowOutboundReference("fk_secret", ["vault_id"], ["7"], null, null, [], true,
                     RowReferenceState.NotVisible, false, null, null, null, null, null, null),
             ],

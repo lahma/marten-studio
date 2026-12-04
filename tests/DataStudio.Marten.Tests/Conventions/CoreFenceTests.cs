@@ -364,7 +364,7 @@ public class CoreFenceTests
     /// No type the shared studio declares is named for the Marten module. The move renamed the five shared types that were
     /// (design Appendix D) - the endpoint guard, marker and tracker, the convention builder and the health check - and a
     /// <c>MartenStudio*</c> name (the 1.x product's) in <c>DataStudio.Postgres.dll</c> would be one a host of the shared studio meets in a stack
-    /// trace and a log category. Types about Marten's own objects (<c>MartenDeclaredObject</c>) are a seam's vocabulary and
+    /// trace and a log category. Types about Marten's own objects (<c>StoreDeclaredObject</c>) are a seam's vocabulary and
     /// keep their names.
     /// </summary>
     [Fact]
@@ -479,7 +479,7 @@ public class CoreFenceTests
     [InlineData("<p>DataStudio.Marten's Query page renders it.</p>", null)]
     [InlineData("<p>MartenDocs renders it.</p>", null)]
     [InlineData("/// <see cref=\"StudioScope\" />\nclass C { }", null)]
-    [InlineData("internal enum Owner { MartenDocument, MartenEventStore }", null)]
+    [InlineData("internal enum Owner { StoreDocument, StoreEventStore }", null)]
     public void The_scanner_finds_each_kind_of_lean_and_ignores_prose(string source, string? expected)
     {
         StayBehindNames stayBehind = StayBehindNames.OfTypes("MartenStoreRegistry", "MartenOptions", "MartenTable");

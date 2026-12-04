@@ -1,4 +1,4 @@
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Services.Schema;
 
 namespace DataStudio.Marten.Tests.Schema;

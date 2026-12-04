@@ -1,8 +1,8 @@
 using System.Globalization;
 
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Services.Schema;
-using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Components.Pages.Database;
 
@@ -154,10 +154,10 @@ internal static class DatabasePresentation
 
         return ownership.Owner switch
         {
-            DatabaseObjectOwner.MartenDocument => ownership.Alias ?? "document table",
-            DatabaseObjectOwner.MartenEventStore => "event store",
-            DatabaseObjectOwner.MartenProjectionOrExtended => "Marten-managed",
-            DatabaseObjectOwner.MartenInfrastructure => "Marten internal",
+            DatabaseObjectOwner.StoreDocument => ownership.Alias ?? "document table",
+            DatabaseObjectOwner.StoreEventStore => "event store",
+            DatabaseObjectOwner.StoreProjectionOrExtended => "Marten-managed",
+            DatabaseObjectOwner.StoreInfrastructure => "Marten internal",
             _ => ownership.RecognisedAs ?? "other",
         };
     }
@@ -165,20 +165,20 @@ internal static class DatabasePresentation
     /// <summary>What an owner means, for the badge's tooltip.</summary>
     /// <param name="ownership">Whose the object is.</param>
     /// <param name="text">The studio's words for what the <c>mt_</c> rule calls Marten's own.</param>
-    public static string OwnerTitle(DatabaseObjectOwnership ownership, StudioText text)
+    public static string OwnerTitle(DatabaseObjectOwnership ownership, DatabaseText text)
     {
         ArgumentNullException.ThrowIfNull(ownership);
         ArgumentNullException.ThrowIfNull(text);
 
         return ownership.Owner switch
         {
-            DatabaseObjectOwner.MartenDocument =>
+            DatabaseObjectOwner.StoreDocument =>
                 "A Marten document table. Its rows are browsed in Documents, where tenancy, soft delete and the serializer apply.",
-            DatabaseObjectOwner.MartenEventStore =>
+            DatabaseObjectOwner.StoreEventStore =>
                 "Part of Marten's event store. Its rows are browsed in Streams, the Feed and Projections.",
-            DatabaseObjectOwner.MartenProjectionOrExtended =>
+            DatabaseObjectOwner.StoreProjectionOrExtended =>
                 "Relational data Marten manages for this application - a flat-table projection or an extended schema object. Its rows are browsable here.",
-            DatabaseObjectOwner.MartenInfrastructure => text.MartenInternalTitle,
+            DatabaseObjectOwner.StoreInfrastructure => text.StoreInternalTitle,
             _ when ownership.RecognisedAs is { } hint =>
                 "Recognised by name as " + hint + ". A guess from the name, not something the database says.",
             _ => "Not Marten's: this application's own, or another library's.",
@@ -192,7 +192,7 @@ internal static class DatabasePresentation
     public static IOrderedEnumerable<T> DefaultOrder<T>(IEnumerable<T> items)
         where T : DatabaseObjectSummary =>
         items
-            .OrderBy(static x => x.Ownership.IsMarten)
+            .OrderBy(static x => x.Ownership.IsStore)
             .ThenBy(static x => x.Schema, StringComparer.Ordinal)
             .ThenBy(static x => x.Name, StringComparer.Ordinal);
 

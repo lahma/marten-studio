@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text;
 
+using DataStudio.Database.Services.Settings;
 using DataStudio.Internal;
 using DataStudio.Services.Settings;
 using DataStudio.Services;

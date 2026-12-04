@@ -222,7 +222,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
 
                 foreach (RowDraft draft in group)
                 {
-                    draft.Problem = "could not be read: " + StudioHostFailure.Words(exception);
+                    draft.Problem = "could not be read: " + StudioHostFailure.Words(exception, MartenText.Instance);
                 }
             }
         }

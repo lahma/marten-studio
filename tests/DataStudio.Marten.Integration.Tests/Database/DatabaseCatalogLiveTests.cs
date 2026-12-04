@@ -1,4 +1,4 @@
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Database.Services.Database;
 
 using Npgsql;
 
@@ -300,15 +300,15 @@ public class DatabaseCatalogLiveTests(DatabaseCatalogLiveTests.Fixture fixture) 
 
         var byName = tables.Items.Cast<DatabaseRelationSummary>().ToDictionary(static x => x.Name);
 
-        byName[fixture.VisibleTable].Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenDocument);
-        byName[fixture.VisibleTable].Rows.Refusal.Should().Be(DatabaseRefusal.MartenOwned);
+        byName[fixture.VisibleTable].Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreDocument);
+        byName[fixture.VisibleTable].Rows.Refusal.Should().Be(DatabaseRefusal.StoreOwned);
         byName["host_settings"].Ownership.Owner.Should().Be(DatabaseObjectOwner.Other);
         byName.Keys.Should().NotContain(fixture.HiddenTable);
 
         DatabaseObjectList events = await host.ObjectsAsync(x => x.ListAsync(
             BrowserHost.Scope, new DatabaseObjectQuery(DatabaseObjectCategory.Tables, fixture.EventSchema)));
 
-        events.Items.Should().Contain(static x => x.Name == "mt_events" && x.Ownership.Owner == DatabaseObjectOwner.MartenEventStore);
+        events.Items.Should().Contain(static x => x.Name == "mt_events" && x.Ownership.Owner == DatabaseObjectOwner.StoreEventStore);
 
         // Marten 10's new bookkeeping tables (migration guide: mt_parked_identities is always created, with mt_event_range_marks beside it) are Marten's own
         // by their mt_ name and declaration: classified as Marten's, and their rows never browsed raw (D27). The studio builds nothing on parked identities yet.
@@ -316,8 +316,8 @@ public class DatabaseCatalogLiveTests(DatabaseCatalogLiveTests.Fixture fixture) 
         {
             DatabaseRelationSummary bookkeeping = events.Items.Cast<DatabaseRelationSummary>().Single(x => x.Name == name);
 
-            bookkeeping.Ownership.Owner.Should().BeOneOf(DatabaseObjectOwner.MartenInfrastructure, DatabaseObjectOwner.MartenEventStore);
-            bookkeeping.Rows.Refusal.Should().Be(DatabaseRefusal.MartenOwned, name + "'s rows are Marten's");
+            bookkeeping.Ownership.Owner.Should().BeOneOf(DatabaseObjectOwner.StoreInfrastructure, DatabaseObjectOwner.StoreEventStore);
+            bookkeeping.Rows.Refusal.Should().Be(DatabaseRefusal.StoreOwned, name + "'s rows are Marten's");
         }
 
         DatabaseObjectDetail hidden = await host.ObjectsAsync(x => x.GetObjectAsync(BrowserHost.Scope, fixture.DocumentSchema, fixture.HiddenTable));
@@ -380,7 +380,7 @@ public class DatabaseCatalogLiveTests(DatabaseCatalogLiveTests.Fixture fixture) 
         DatabaseRoutineSummary martens = functions.Items.Cast<DatabaseRoutineSummary>()
             .First(static x => x.Name == "mt_immutable_timestamp");
 
-        martens.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenInfrastructure);
+        martens.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreInfrastructure);
         martens.DefinitionAvailable.Should().BeTrue();
 
         functions.Items.Cast<DatabaseRoutineSummary>().Single(static x => x.Name == "host_fn")

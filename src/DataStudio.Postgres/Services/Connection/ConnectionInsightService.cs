@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.ConnectionHistory;
 using DataStudio.Services;

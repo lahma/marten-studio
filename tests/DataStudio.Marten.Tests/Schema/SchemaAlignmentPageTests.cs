@@ -1,5 +1,6 @@
 using Bunit;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Components;
@@ -43,9 +44,9 @@ public class SchemaAlignmentPageTests
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Tables = Tables(
-            Table("studio", "mt_hilo", new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure, "default")),
-            Table("reporting", "flat_orders", new DatabaseObjectOwnership(DatabaseObjectOwner.MartenProjectionOrExtended, "default")),
-            Table("studio_events", "mt_events", new DatabaseObjectOwnership(DatabaseObjectOwner.MartenEventStore, "default")));
+            Table("studio", "mt_hilo", new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure, "default")),
+            Table("reporting", "flat_orders", new DatabaseObjectOwnership(DatabaseObjectOwner.StoreProjectionOrExtended, "default")),
+            Table("studio_events", "mt_events", new DatabaseObjectOwnership(DatabaseObjectOwner.StoreEventStore, "default")));
 
         var page = RenderTab(context, "tables");
 
@@ -60,7 +61,7 @@ public class SchemaAlignmentPageTests
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Tables = Tables(Table("studio_events", "mt_events",
-            new DatabaseObjectOwnership(DatabaseObjectOwner.MartenEventStore, "default")));
+            new DatabaseObjectOwnership(DatabaseObjectOwner.StoreEventStore, "default")));
 
         var page = RenderTab(context, "tables");
 
@@ -76,8 +77,8 @@ public class SchemaAlignmentPageTests
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Tables = Tables(
-            Table("other_db", "mt_doc_dbinvoice", new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "IOther", "dbinvoice"), ours: false),
-            Table("other_db", "mt_events", new DatabaseObjectOwnership(DatabaseObjectOwner.MartenEventStore, "IOther"), ours: false));
+            Table("other_db", "mt_doc_dbinvoice", new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "IOther", "dbinvoice"), ours: false),
+            Table("other_db", "mt_events", new DatabaseObjectOwnership(DatabaseObjectOwner.StoreEventStore, "IOther"), ours: false));
 
         var page = RenderTab(context, "tables");
 
@@ -95,7 +96,7 @@ public class SchemaAlignmentPageTests
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Tables = Tables(
-            Table("studio", "mt_doc_customer", new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "default", "customer"), alias: "customer"),
+            Table("studio", "mt_doc_customer", new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "default", "customer"), alias: "customer"),
             Table("studio_events", "qrtz_locks", new DatabaseObjectOwnership(DatabaseObjectOwner.Other, RecognisedAs: "Quartz.NET")));
 
         var page = RenderTab(context, "tables");
@@ -121,7 +122,7 @@ public class SchemaAlignmentPageTests
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Tables = Tables(
-            [Table("studio", TenantPartitioned, new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "default", "invoice"),
+            [Table("studio", TenantPartitioned, new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "default", "invoice"),
                 alias: "invoice", partitioned: true, partitions: null)],
             withheld: SchemaTableAssembler.PartitionCountsWithheld(false, false, null));
 
@@ -139,7 +140,7 @@ public class SchemaAlignmentPageTests
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Tables = Tables(
-            Table("studio", TenantPartitioned, new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "default", "invoice"),
+            Table("studio", TenantPartitioned, new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "default", "invoice"),
                 alias: "invoice", partitioned: true, partitions: 3));
 
         var page = RenderTab(context, "tables");
@@ -166,9 +167,9 @@ public class SchemaAlignmentPageTests
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Tables = Tables(
-            Table("studio", "mt_doc_customer", new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "default", "customer"), alias: "customer"),
+            Table("studio", "mt_doc_customer", new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "default", "customer"), alias: "customer"),
             Table("studio_events", "qrtz_locks", new DatabaseObjectOwnership(DatabaseObjectOwner.Other, RecognisedAs: "Quartz.NET")),
-            Table("studio", TenantPartitioned, new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "default", "invoice"),
+            Table("studio", TenantPartitioned, new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "default", "invoice"),
                 alias: "invoice", partitioned: true, partitions: 12));
 
         RenderTab(context, "tables").ShouldPutEveryTableInALabelledScrollRegion();
@@ -377,7 +378,7 @@ public class SchemaAlignmentPageTests
 
     private static FunctionInfo MartenFunction(string name, string arguments) =>
         new("studio", name, arguments, DatabaseObjectKind.Function, true,
-            new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure), true, null);
+            new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure), true, null);
 
     private static FunctionInfo HostFunction(string name, bool refused) =>
         new("studio", name, string.Empty, DatabaseObjectKind.Function, false,

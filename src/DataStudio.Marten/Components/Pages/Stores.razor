@@ -261,7 +261,7 @@
         }
         catch (Exception exception)
         {
-            loadError = StudioHostFailure.Words(exception);
+            loadError = StudioHostFailure.Words(exception, StudioSettings.Text);
             loading = false;
             await InvokeAsync(StateHasChanged);
         }
@@ -285,7 +285,7 @@
         }
         catch (Exception exception)
         {
-            actionError = StudioHostFailure.Words(exception);
+            actionError = StudioHostFailure.Words(exception, StudioSettings.Text);
         }
     }
 
@@ -307,7 +307,7 @@
         catch (Exception exception)
         {
             // On the page rather than in the log only: a failure the visitor cannot see is a page that silently shows nothing.
-            loadError = StudioHostFailure.Words(exception);
+            loadError = StudioHostFailure.Words(exception, StudioSettings.Text);
         }
         finally
         {
@@ -392,7 +392,7 @@
         }
         catch (Exception exception)
         {
-            actionError = StudioHostFailure.Words(exception);
+            actionError = StudioHostFailure.Words(exception, StudioSettings.Text);
         }
         finally
         {
@@ -453,7 +453,7 @@
         }
         catch (Exception exception)
         {
-            actionError = StudioHostFailure.Words(exception);
+            actionError = StudioHostFailure.Words(exception, StudioSettings.Text);
         }
         finally
         {

@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using Marten;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Connection;
 

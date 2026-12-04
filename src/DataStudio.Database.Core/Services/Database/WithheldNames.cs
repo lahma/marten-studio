@@ -1,9 +1,9 @@
 using System.Text;
 
-namespace DataStudio.Postgres.Services.Database;
+namespace DataStudio.Database.Services.Database;
 
 /// <summary>
-/// Masks the name of every schema a visitor may not see wherever Postgres printed it: in a column's type
+/// Masks the name of every schema a visitor may not see wherever the server printed it: in a column's type
 /// and default, a constraint or an index definition, a view's query, a routine's signature and body, a
 /// trigger's definition, a <c>search_path</c> setting, a comment.
 /// </summary>
@@ -11,14 +11,14 @@ namespace DataStudio.Postgres.Services.Database;
 /// <para>
 /// <b>Why text has to be masked at all.</b> The gate withholds a schema by never listing it and blanking
 /// it wherever a structured field would name it (a foreign key's far end, a trigger's function). But
-/// Postgres hands the studio a great deal of <em>free text</em> - <c>format_type</c>, <c>pg_get_expr</c>,
+/// The server hands the studio a great deal of <em>free text</em> - <c>format_type</c>, <c>pg_get_expr</c>,
 /// <c>pg_get_constraintdef</c>, <c>pg_get_indexdef</c>, <c>pg_get_viewdef</c>, <c>pg_get_functiondef</c>,
 /// <c>pg_get_triggerdef</c>, <c>proconfig</c> - and any of it can say <c>nextval('hr.seq'::regclass)</c>,
 /// <c>CHECK (hr.is_ok(c))</c> or <c>SETOF hr.salaries</c>. Every such <c>schema.</c> qualifier naming a
 /// withheld schema becomes <see cref="Token" />.
 /// </para>
 /// <para>
-/// <b>Why it can be done reliably.</b> Postgres' deparsers qualify a name only when the
+/// <b>Why it can be done reliably.</b> The server's deparsers qualify a name only when the
 /// <c>search_path</c> would not find it, and every catalog transaction pins the path to <c>pg_catalog</c>
 /// first (<c>DatabaseCatalogQueries.PinSearchPathSql</c>) - so everything outside <c>pg_catalog</c> is
 /// printed <em>with</em> its schema, and a withheld name cannot hide as an unqualified one. What is left is
@@ -117,8 +117,8 @@ internal static class WithheldNames
 
     /// <summary>Whether <paramref name="name" /> - as it would be compared - is withheld.</summary>
     /// <remarks>
-    /// A bare identifier is folded to lower case the way Postgres folds it; the fold is tried both the
-    /// ASCII way (Postgres' own, in UTF-8) and the invariant way, and the name as written too, so every
+    /// A bare identifier is folded to lower case the way the server folds it; the fold is tried both the
+    /// ASCII way (the server's own, in UTF-8) and the invariant way, and the name as written too, so every
     /// reading that could name a withheld schema is masked.
     /// </remarks>
     private static bool IsWithheld(string name, bool quoted, IReadOnlySet<string> withheld) =>
@@ -174,7 +174,7 @@ internal static class WithheldNames
 
             if (c == '-' && i + 1 < end && text[i + 1] == '-')
             {
-                // A line comment ends at a line feed or a carriage return, as Postgres' own lexer has it.
+                // A line comment ends at a line feed or a carriage return, as the server's own lexer has it.
                 int stop = i + 2;
                 while (stop < end && text[stop] is not ('\n' or '\r'))
                 {
@@ -211,7 +211,7 @@ internal static class WithheldNames
 
                 output.Append('\'');
 
-                // A literal that is exactly a schema's name is how Postgres prints one on its own: each item
+                // A literal that is exactly a schema's name is how the server prints one on its own: each item
                 // of a routine's SET search_path TO 'hr', 'public', and a regnamespace constant.
                 if (closed && IsWithheld(text[(i + 1)..(stop - 1)].Replace("''", "'", StringComparison.Ordinal), quoted: false, withheld))
                 {
@@ -529,7 +529,7 @@ internal static class WithheldNames
 
     /// <summary>Reads the <c>$tag$</c> that opens a dollar-quoted body at <paramref name="position" />, if one does.</summary>
     /// <remarks>
-    /// Postgres' <c>dolq_start</c> is a letter, an underscore or any high character, and <c>dolq_cont</c> adds
+    /// The server's <c>dolq_start</c> is a letter, an underscore or any high character, and <c>dolq_cont</c> adds
     /// digits - so <c>$€$</c> is a tag. A tag the walk failed to recognise would leave the body to be read as
     /// SQL, where a double quote inside it opens an "identifier" that swallows the qualifier after it.
     /// </remarks>
@@ -575,12 +575,12 @@ internal static class WithheldNames
         return i;
     }
 
-    /// <summary>Postgres' <c>dolq_start</c>: an ASCII letter, an underscore, or a high character.</summary>
+    /// <summary>The server's <c>dolq_start</c>: an ASCII letter, an underscore, or a high character.</summary>
     private static bool IsDollarTagStart(char c) => char.IsAsciiLetter(c) || c == '_' || c >= '\u0080';
 
-    /// <summary>Postgres' <c>ident_start</c>: a letter, an underscore, or a high character.</summary>
+    /// <summary>The server's <c>ident_start</c>: a letter, an underscore, or a high character.</summary>
     private static bool IsIdentifierStart(char c) => char.IsLetter(c) || c == '_' || c >= '\u0080';
 
-    /// <summary>Postgres' <c>ident_cont</c>: <c>ident_start</c>, a digit, or a dollar sign.</summary>
+    /// <summary>The server's <c>ident_cont</c>: <c>ident_start</c>, a digit, or a dollar sign.</summary>
     private static bool IsIdentifierContinuation(char c) => char.IsLetterOrDigit(c) || c is '_' or '$' || c >= '\u0080';
 }

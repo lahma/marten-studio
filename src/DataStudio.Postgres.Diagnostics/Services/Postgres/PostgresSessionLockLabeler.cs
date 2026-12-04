@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Sources;
@@ -30,7 +31,7 @@ internal sealed class PostgresSessionLockLabeler : ISessionLockLabeler
         UndeclaredMartenRelation: "a relation named like Marten's");
 
     /// <inheritdoc />
-    public SessionLockLabels For(ResolvedSource source, DatabaseObjectClassifier? classifier)
+    public SessionLockLabels For(ResolvedSource source, IDatabaseObjectClassifier? classifier)
     {
         ArgumentNullException.ThrowIfNull(source);
         return SessionLockLabels.RelationsOnly(source.Source.Key, classifier, Wording);

@@ -12,6 +12,8 @@ using Marten.Schema;
 using Marten.Services;
 using Marten.Storage;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Database.Services;

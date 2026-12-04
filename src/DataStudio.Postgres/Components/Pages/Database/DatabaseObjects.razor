@@ -68,7 +68,7 @@
 
                 @* A studio that is not the place to read Marten's documents says where that place is, once, when the
                    list holds an object the mt_ rule calls Marten's: its rows are never read here (design R2). *@
-                @if (Settings.Text.MartenStoreNotice is { } martenNotice && list is { Counts.Marten: > 0 })
+                @if (Settings.Text.StoreNotice is { } martenNotice && list is { Counts.Store: > 0 })
                 {
                     <div class="ms-alert ms-alert-info ms-db-marten-notice" role="note">
                         <div class="ms-alert-content">
@@ -176,7 +176,7 @@
 
 @code {
     private static readonly DatabaseOwnerFilter[] OwnerFilters =
-        [DatabaseOwnerFilter.All, DatabaseOwnerFilter.Marten, DatabaseOwnerFilter.Other];
+        [DatabaseOwnerFilter.All, DatabaseOwnerFilter.Store, DatabaseOwnerFilter.Other];
 
     private CancellationTokenSource? cts;
     private DatabaseBrowserOverview? overview;
@@ -245,7 +245,7 @@
     private string EmptyText => Filter is { } filter
         ? "No " + DatabasePresentation.CategoryLabel(Category).ToLowerInvariant() + " match '" + filter + "'."
         : Owner != DatabaseOwnerFilter.All
-            ? "None of these belong to " + (Owner == DatabaseOwnerFilter.Marten ? "Marten." : "anyone but Marten.")
+            ? "None of these belong to " + (Owner == DatabaseOwnerFilter.Store ? "Marten." : "anyone but Marten.")
             : "No " + DatabasePresentation.CategoryLabel(Category).ToLowerInvariant() + (Schema is null ? " in the schemas you can see." : " in " + Schema + ".");
 
     /// <summary>
@@ -458,14 +458,14 @@
 
     private static string OwnerLabel(DatabaseOwnerFilter owner) => owner switch
     {
-        DatabaseOwnerFilter.Marten => "Marten",
+        DatabaseOwnerFilter.Store => "Marten",
         DatabaseOwnerFilter.Other => "Other",
         _ => "All",
     };
 
     private string OwnerTitle(DatabaseOwnerFilter owner) => owner switch
     {
-        DatabaseOwnerFilter.Marten => Settings.Text.OwnerFilterMartenTitle,
+        DatabaseOwnerFilter.Store => Settings.Text.OwnerFilterStoreTitle,
         DatabaseOwnerFilter.Other => Settings.Text.OwnerFilterOtherTitle,
         _ => "Everything",
     };
@@ -476,7 +476,7 @@
     /// "Other" and the filter has nothing to tell apart.
     /// </summary>
     private bool ShowsOwnerFilter =>
-        Settings.Text.ConfigurationDeclaresTables || Owner != DatabaseOwnerFilter.All || list is { Counts.Marten: > 0 };
+        Settings.Text.ConfigurationDeclaresTables || Owner != DatabaseOwnerFilter.All || list is { Counts.Store: > 0 };
 
     private string OwnerCount(DatabaseOwnerFilter owner)
     {
@@ -487,7 +487,7 @@
 
         int count = owner switch
         {
-            DatabaseOwnerFilter.Marten => list.Counts.Marten,
+            DatabaseOwnerFilter.Store => list.Counts.Store,
             DatabaseOwnerFilter.Other => list.Counts.Other,
             _ => list.Counts.All,
         };

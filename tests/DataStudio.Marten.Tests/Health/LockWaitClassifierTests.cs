@@ -1,11 +1,10 @@
 using Marten;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Marten.Tests.Sql;
 
 using Microsoft.AspNetCore.Components.Authorization;
@@ -128,7 +127,7 @@ public class LockWaitClassifierTests
 
         public Task<IReadOnlyDictionary<string, DatabaseStoreAccess>> OtherSourcesAsync(
             ResolvedSource resolved,
-            DatabaseObjectClassifier classifier,
+            IDatabaseObjectClassifier classifier,
             bool capabilityEnabled,
             CancellationToken cancellationToken) => throw new NotSupportedException();
     }

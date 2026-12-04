@@ -3,6 +3,8 @@ using System.Security.Claims;
 using Marten;
 using Marten.Schema;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;

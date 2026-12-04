@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Components.Pages;
 using DataStudio.Postgres.Components.Pages.Query;
 using DataStudio.Postgres.Services.Connection;

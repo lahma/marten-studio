@@ -1,5 +1,6 @@
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Schema;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Schema;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Database;
@@ -117,7 +118,7 @@ internal sealed class DatabaseGate
         bool capabilityEnabled,
         bool readOnly,
         bool? authorized,
-        DatabaseObjectClassifier classifier,
+        IDatabaseObjectClassifier classifier,
         StudioText text,
         string? sqlConsoleRole = null,
         DatabaseRefusal policyRefusal = DatabaseRefusal.WritePolicy,
@@ -341,7 +342,7 @@ internal sealed class DatabaseGate
         "no tenant selected.";
 
     /// <summary>Whose each object is.</summary>
-    public DatabaseObjectClassifier Classifier { get; }
+    public IDatabaseObjectClassifier Classifier { get; }
 
     /// <summary>The per-visitor state, as a page draws it.</summary>
     public DatabaseAccessState State { get; }
@@ -493,9 +494,9 @@ internal sealed class DatabaseGate
                 continue;
             }
 
-            foreach ((string key, MartenDeclaredObject value) in store.Declarations.Objects)
+            foreach ((string key, StoreDeclaredObject value) in store.Declarations.Objects)
             {
-                if (value.Kind != MartenObjectKind.DocumentTable)
+                if (value.Kind != StoreObjectKind.DocumentTable)
                 {
                     continue;
                 }
@@ -554,7 +555,7 @@ internal sealed class DatabaseGate
     {
         ArgumentNullException.ThrowIfNull(ownership);
 
-        if (ExemptsMartensOwnDefinitions && IsStoreSchema(schema) && ownership.IsMarten)
+        if (ExemptsMartensOwnDefinitions && IsStoreSchema(schema) && ownership.IsStore)
         {
             return DatabaseRowAccess.Granted;
         }
@@ -570,9 +571,9 @@ internal sealed class DatabaseGate
         }
 
         // Open by ViewDefinitions alone.
-        if (ownership.IsMarten)
+        if (ownership.IsStore)
         {
-            return DatabaseRowAccess.Refused(DatabaseRefusal.MartenOwned, MartenDefinitionDenial(text));
+            return DatabaseRowAccess.Refused(DatabaseRefusal.StoreOwned, MartenDefinitionDenial(text));
         }
 
         return definitionSchemas.Contains(schema)
@@ -592,7 +593,7 @@ internal sealed class DatabaseGate
     {
         ArgumentNullException.ThrowIfNull(ownership);
 
-        return ExemptsMartensOwnDefinitions && IsStoreSchema(schema) && ownership.IsMarten ? DatabaseRowAccess.Granted : DataAccess(schema);
+        return ExemptsMartensOwnDefinitions && IsStoreSchema(schema) && ownership.IsStore ? DatabaseRowAccess.Granted : DataAccess(schema);
     }
 
     /// <summary>
@@ -669,21 +670,21 @@ internal sealed class DatabaseGate
 
         switch (ownership.Owner)
         {
-            case DatabaseObjectOwner.MartenDocument:
+            case DatabaseObjectOwner.StoreDocument:
                 return DatabaseRowAccess.Refused(
-                    DatabaseRefusal.MartenOwned,
+                    DatabaseRefusal.StoreOwned,
                     "A Marten document table's rows are browsed in Documents, where tenancy, soft delete and " +
                     "the store's serializer apply - never raw.");
 
-            case DatabaseObjectOwner.MartenEventStore:
+            case DatabaseObjectOwner.StoreEventStore:
                 return DatabaseRowAccess.Refused(
-                    DatabaseRefusal.MartenOwned,
+                    DatabaseRefusal.StoreOwned,
                     "The event store's tables are browsed in Streams, the Feed and Projections, where tenancy " +
                     "and archiving apply - never raw.");
 
-            case DatabaseObjectOwner.MartenInfrastructure:
+            case DatabaseObjectOwner.StoreInfrastructure:
                 return DatabaseRowAccess.Refused(
-                    DatabaseRefusal.MartenOwned,
+                    DatabaseRefusal.StoreOwned,
                     "Marten's own bookkeeping (every mt_ object, mt_tenant_databases' connection strings " +
                     "included) is never browsed raw.");
         }
@@ -810,9 +811,9 @@ internal sealed class DatabaseGate
         foreach (CatalogViewDependency read in viewReads)
         {
             if (Classifier.ClassifyRelation(read.Schema, read.Name) is
-                { Owner: DatabaseObjectOwner.MartenDocument or DatabaseObjectOwner.MartenEventStore or DatabaseObjectOwner.MartenInfrastructure })
+                { Owner: DatabaseObjectOwner.StoreDocument or DatabaseObjectOwner.StoreEventStore or DatabaseObjectOwner.StoreInfrastructure })
             {
-                return DatabaseRowAccess.Refused(DatabaseRefusal.MartenOwned, text.MartenDependencyDenial);
+                return DatabaseRowAccess.Refused(DatabaseRefusal.StoreOwned, text.StoreDependencyDenial);
             }
         }
 

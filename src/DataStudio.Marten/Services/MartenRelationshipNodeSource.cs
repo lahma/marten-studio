@@ -1,6 +1,7 @@
 using Marten;
 using Marten.Schema;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
@@ -285,7 +286,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
             logger.LogWarning(
                 exception, "Data Studio could not read what references '{Id}' of '{Alias}'", StudioLogValue.Cap(id), StudioLogValue.Cap(alias));
 
-            return ReferencedBy.Failed(RelationshipReads.Describe(exception, gate));
+            return ReferencedBy.Failed(RelationshipReads.Describe(exception, gate, reads.Text));
         }
     }
 
@@ -414,7 +415,7 @@ internal sealed class MartenRelationshipNodeSource : IRelationshipNodeSource
                 logger.LogDebug(exception, "Data Studio could not count references from '{Alias}'", edge.FromAlias);
             }
 
-            return Entry(error: RelationshipReads.Describe(exception, gate));
+            return Entry(error: RelationshipReads.Describe(exception, gate, reads.Text));
         }
     }
 

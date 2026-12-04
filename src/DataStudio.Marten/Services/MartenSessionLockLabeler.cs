@@ -1,5 +1,6 @@
 using Marten;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Health.Checks;
@@ -20,7 +21,7 @@ internal sealed class MartenSessionLockLabeler : ISessionLockLabeler
 {
     /// <inheritdoc />
     /// <exception cref="ArgumentException"><paramref name="source" /> is not a Marten store's.</exception>
-    public SessionLockLabels For(ResolvedSource source, DatabaseObjectClassifier? classifier)
+    public SessionLockLabels For(ResolvedSource source, IDatabaseObjectClassifier? classifier)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -37,7 +38,7 @@ internal sealed class MartenSessionLockLabeler : ISessionLockLabeler
     /// <see langword="null" /> when they could not all be read - or when only advisory keys are wanted - which names
     /// no relation at all.
     /// </param>
-    internal static SessionLockLabels For(IDocumentStore store, string storeKey, DatabaseObjectClassifier? classifier)
+    internal static SessionLockLabels For(IDocumentStore store, string storeKey, IDatabaseObjectClassifier? classifier)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(storeKey);

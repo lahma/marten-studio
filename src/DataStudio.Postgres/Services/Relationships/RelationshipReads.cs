@@ -3,6 +3,8 @@ using System.Globalization;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
+using DataStudio.Database.Services.Settings;
+using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
@@ -23,7 +25,7 @@ namespace DataStudio.Postgres.Services.Relationships;
 /// <b>One shared read, filtered per visitor.</b> The foreign keys come from one <c>pg_constraint</c> read per
 /// database, cached through <see cref="StudioSnapshotCache" /> under a key built only from the source, the database,
 /// <c>SqlConsoleRole</c> and a schema set that is the same for every visitor: the source's own schemas and whatever
-/// <see cref="IDiagnosticsSettings.BrowsableSchemas" /> admits. Who is asking is never part of it. Each visitor's
+/// <see cref="DataStudio.Database.Services.Settings.IDatabaseCoreSettings.BrowsableSchemas" /> admits. Who is asking is never part of it. Each visitor's
 /// database-browser gate (<see cref="DatabaseAccess.GateAsync" />, D27) is then applied by
 /// <see cref="RelationshipGraphBuilder" /> <em>after</em> the cache, so nothing another visitor may not see is ever
 /// handed to them from it.
@@ -166,7 +168,7 @@ internal sealed class RelationshipReads
 
     /// <summary>
     /// The <c>BrowsableSchemas</c> entries the shared read spans beyond the source's own: all of them when <c>BrowseDatabase</c> is on for the
-    /// process; without it, exactly the schemas the module treats as the source's own (<see cref="StudioText.NamedSchemasAreOwn" />: a plain
+    /// process; without it, exactly the schemas the module treats as the source's own (<see cref="DataStudio.Database.Services.Settings.DatabaseText.NamedSchemasAreOwn" />: a plain
     /// data source's exactly-named schemas, never <c>"*"</c>) and none where the module's configuration declares them.
     /// </summary>
     /// <param name="text">The module's words.</param>
@@ -285,7 +287,7 @@ internal sealed class RelationshipReads
     /// not be read, can carry a schema's name, and with no gate there is nothing to mask it with (D27's rule for the Schema
     /// screen; H1). The studio's own sentences - a refused scope, one that names nothing - are said as they are.
     /// </summary>
-    internal static string Describe(Exception exception, DatabaseGate? gate)
+    internal static string Describe(Exception exception, DatabaseGate? gate, DatabaseText? text = null)
     {
         // 1.0-HARD: the resolver wraps what a host's source threw; it is described as it was thrown (H1b). What was unwrapped is the
         // host's, whatever its type: a host's KeyNotFoundException is its own words, not the studio's refusal (RVH-FIX).
@@ -305,7 +307,7 @@ internal sealed class RelationshipReads
             NpgsqlException => "The database could not be reached: " + exception.Message,
 
             // A host's own exception, unwrapped: escaped and bounded, as DatabaseObjectService.ScopeReadFailure says it.
-            _ when hosts => StudioHostFailure.Words(exception),
+            _ when hosts => StudioHostFailure.Words(exception, text ?? PostgresText.Instance),
 
             // The studio's own sentences, which put whatever they quote through StudioLogValue already.
             KeyNotFoundException or StudioNotAuthorizedException or StudioStoreUnavailableException => exception.Message,

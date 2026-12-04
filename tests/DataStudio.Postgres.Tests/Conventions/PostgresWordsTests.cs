@@ -35,8 +35,8 @@ public partial class PostgresWordsTests
     /// <summary>The members that name Marten deliberately: an object the mt_ rule calls Marten's, and where it is browsed.</summary>
     private static readonly string[] NamesMartenOnPurpose =
     [
-        nameof(StudioText.MartenDependencyDenial), nameof(StudioText.MartenInternalTitle), nameof(StudioText.MartenStoreNotice),
-        nameof(StudioText.OwnerFilterMartenTitle), nameof(StudioText.OwnerFilterOtherTitle),
+        nameof(StudioText.StoreDependencyDenial), nameof(StudioText.StoreInternalTitle), nameof(StudioText.StoreNotice),
+        nameof(StudioText.OwnerFilterStoreTitle), nameof(StudioText.OwnerFilterOtherTitle),
         nameof(StudioText.MartenTablePartitionParameters),
     ];
 

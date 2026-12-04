@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Marten;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 
 using Microsoft.AspNetCore.Components.Authorization;

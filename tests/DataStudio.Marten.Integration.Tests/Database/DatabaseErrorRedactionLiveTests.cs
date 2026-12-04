@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using DataStudio.Marten.Integration.Tests.Logging;
 using DataStudio.Postgres.Services.Database;

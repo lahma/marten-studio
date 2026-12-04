@@ -1,7 +1,8 @@
 using Npgsql;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Database;
 
 using Testcontainers.PostgreSql;
 

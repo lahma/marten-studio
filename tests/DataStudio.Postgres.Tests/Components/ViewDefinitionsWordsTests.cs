@@ -1,5 +1,6 @@
 using Bunit;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Support;
 
 using DataStudio.Postgres.Components.Pages.Database;
@@ -56,7 +57,7 @@ public class ViewDefinitionsWordsTests
             .And.Contain("PostgresOptions.Capabilities.ViewDefinitions");
 
         // An object named like a Marten store's is the Marten tables' rule: its definition is BrowseDatabase's, as it was.
-        DatabaseRowAccess marten = gate.DefinitionAccess("app", new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure));
+        DatabaseRowAccess marten = gate.DefinitionAccess("app", new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure));
         marten.Allowed.Should().BeFalse();
         marten.Reason.Should().Contain("PostgresOptions.Capabilities.BrowseDatabase");
     }

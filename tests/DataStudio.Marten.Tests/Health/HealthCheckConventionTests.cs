@@ -60,7 +60,7 @@ public class HealthCheckConventionTests
         typeof(HealthCheckRegistry).GetConstructors().Should().ContainSingle(
             "a second public constructor is one the container may prefer")
             .Which.GetParameters().Select(static x => x.ParameterType).Should().Equal(
-                [typeof(DataStudio.Postgres.Services.Settings.DiagnosticsDescriptor), typeof(IStudioRuntime), typeof(DataStudio.Postgres.Services.Settings.IDiagnosticsSettings)],
+                [typeof(DataStudio.Database.Services.Settings.DiagnosticsDescriptor), typeof(IStudioRuntime), typeof(DataStudio.Postgres.Services.Settings.IDiagnosticsSettings)],
                 "the descriptor is resolvable only where a studio registered one, and then it is the list to use; the settings carry "
                 + "the studio's words, which title a check its own way (wave 6)");
     }

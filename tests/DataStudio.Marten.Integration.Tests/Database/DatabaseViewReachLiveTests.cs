@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -194,8 +195,8 @@ public class DatabaseViewReachLiveTests(DatabaseViewReachLiveTests.Fixture fixtu
         DatabaseRowAccessResult rows = await host.AccessAsync(x =>
             x.RequireRowAccessAsync(BrowserHost.Scope, fixture.LegacySchema, "zz_docs", cancellationToken: Token));
 
-        rows.Refusal.Should().Be(DatabaseRefusal.MartenOwned);
-        rows.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.MartenDependencyDenial);
+        rows.Refusal.Should().Be(DatabaseRefusal.StoreOwned);
+        rows.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.StoreDependencyDenial);
 
         DatabaseObjectDefinition query = await host.ObjectsAsync(x => x.GetDefinitionAsync(
             BrowserHost.Scope, new DatabaseObjectRef(DatabaseObjectKind.View, fixture.LegacySchema, "zz_docs"), Token));

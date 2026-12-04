@@ -1,5 +1,6 @@
 using Marten;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Marten.Services.Health.Checks;
@@ -107,7 +108,7 @@ public class WholeDatabaseTableSetTests
         using DocumentStore other = OtherStore();
 
         MartenTableSet declared = MartenTables.Read(Context(store, options, services));
-        DatabaseObjectClassifier classifier = Classifier(options, ("default", store), ("billing", other));
+        IDatabaseObjectClassifier classifier = Classifier(options, ("default", store), ("billing", other));
         MartenTableScope scope = MartenTableScope.For(declared, classifier, MartenSettings.Of(options), "default", tableCap);
 
         return (MartenDatabaseTables.Build(declared, rows, scope, classifier, tableCap), scope);
@@ -348,7 +349,7 @@ public class WholeDatabaseTableSetTests
         using DocumentStore second = other();
 
         MartenTableSet declared = MartenTables.Read(Context(store, options, services));
-        DatabaseObjectClassifier classifier = Classifier(options, ("default", store), ("other", second));
+        IDatabaseObjectClassifier classifier = Classifier(options, ("default", store), ("other", second));
         return MartenTableScope.For(declared, classifier, MartenSettings.Of(options), "default", MartenHealthTableSource.TableCap);
     }
 
@@ -480,7 +481,7 @@ public class WholeDatabaseTableSetTests
         public DatabaseDeclarations ReadUncached(ResolvedSource resolved) => throw new InvalidOperationException("will not read");
 
         public Task<IReadOnlyDictionary<string, DatabaseStoreAccess>> OtherSourcesAsync(
-            ResolvedSource resolved, DatabaseObjectClassifier classifier, bool capabilityEnabled, CancellationToken cancellationToken) =>
+            ResolvedSource resolved, IDatabaseObjectClassifier classifier, bool capabilityEnabled, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("will not read");
     }
 

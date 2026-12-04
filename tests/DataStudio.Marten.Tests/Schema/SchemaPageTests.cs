@@ -1,8 +1,8 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using Bunit;
 
 using DataStudio.Marten.Services;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
@@ -303,10 +303,10 @@ public class SchemaPageTests
             [
                 new TableStats("studio", "mt_doc_customer", 98304, 65536, 32768, 1200, 1200, 3, 4, 500,
                     DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, "customer", "Customer",
-                    new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "default", "customer")),
+                    new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "default", "customer")),
                 new TableStats("studio_events", "mt_events", 16384, 8192, 8192, -1, null, null, null, null,
                     null, null, null, null,
-                    new DatabaseObjectOwnership(DatabaseObjectOwner.MartenEventStore, "default")),
+                    new DatabaseObjectOwnership(DatabaseObjectOwner.StoreEventStore, "default")),
             ],
             ["studio", "studio_events"],
             1048576,
@@ -392,7 +392,7 @@ public class SchemaPageTests
         schema.Functions = new SchemaFunctions(
             [
                 new FunctionInfo("studio", "mt_upsert_customer", "jsonb, uuid", DatabaseObjectKind.Function, true,
-                    new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure), true, null),
+                    new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure), true, null),
             ],
             null);
         context.DatabaseObjects.Definition = new DatabaseObjectDefinition(
@@ -608,7 +608,7 @@ public class SchemaPageTests
             [
                 new TableStats("studio", "mt_doc_customer", 98304, 65536, 32768, 1200, 1200, 3, 4, 500,
                     DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, "customer", "Customer",
-                    new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "default", "customer")),
+                    new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "default", "customer")),
             ],
             ["studio"],
             1048576,

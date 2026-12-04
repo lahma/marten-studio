@@ -51,7 +51,7 @@
                 bool available = routine.DefinitionAvailable;
                 string rowKey = Key(routine);
 
-                <tr class="@(routine.Ownership.IsMarten ? "ms-db-row-marten" : null)" @key="rowKey">
+                <tr class="@(routine.Ownership.IsStore ? "ms-db-row-marten" : null)" @key="rowKey">
                     <td class="ms-db-cell-expand">
                         <button type="button"
                                 class="ms-doc-expander ms-db-expander"
@@ -177,7 +177,7 @@
             "name" => routines.OrderBy(static x => x.Name, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(static x => x.Schema, StringComparer.Ordinal)
                 .ThenBy(static x => x.IdentityArguments, StringComparer.Ordinal),
-            "owner" => routines.OrderBy(static x => x.Ownership.IsMarten)
+            "owner" => routines.OrderBy(static x => x.Ownership.IsStore)
                 .ThenBy(static x => DatabasePresentation.OwnerLabel(x.Ownership), StringComparer.OrdinalIgnoreCase)
                 .ThenBy(static x => x.Name, StringComparer.Ordinal),
             _ => DatabasePresentation.DefaultOrder(routines).ThenBy(static x => x.IdentityArguments, StringComparer.Ordinal),

@@ -378,7 +378,7 @@ public class MigrationImpactTests
     public void A_dropped_function_names_the_tables_whose_declared_indexes_use_it_from_the_configuration_alone()
     {
         TableLockStatement[] statements = [.. MigrationRisk.LockStatements("drop function if exists studio.mt_immutable_timestamp(timestamp) cascade;")];
-        DataStudio.Postgres.Services.Schema.DeclaredIndex[] declared =
+        DataStudio.Database.Services.Schema.DeclaredIndex[] declared =
         [
             new("order", "Order", "studio", "mt_doc_order", "mt_doc_order_idx_placed",
                 "CREATE INDEX mt_doc_order_idx_placed ON studio.mt_doc_order USING btree (studio.mt_immutable_timestamp((data ->> 'Placed')::timestamp));"),

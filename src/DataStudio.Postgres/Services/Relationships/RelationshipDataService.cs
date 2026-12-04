@@ -121,14 +121,14 @@ internal sealed class RelationshipDataService : IRelationshipDataService
             // the audit and the resolver's own records say the rest.
             LogUnresolvedScope(scope, exception);
 
-            return RelationshipGraph.Failed(RelationshipReads.Describe(exception, gate), readAt);
+            return RelationshipGraph.Failed(RelationshipReads.Describe(exception, gate, reads.Text), readAt);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(
                 exception, "Data Studio could not read the relationships of {StoreKey}", StudioLogValue.Cap(scope.StoreKey));
 
-            return RelationshipGraph.Failed(RelationshipReads.Describe(exception, gate), readAt);
+            return RelationshipGraph.Failed(RelationshipReads.Describe(exception, gate, reads.Text), readAt);
         }
     }
 

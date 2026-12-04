@@ -127,11 +127,11 @@ internal sealed partial class SchemaDataService
         }
 
         // A function dropped with CASCADE names the tables whose declared indexes use it, from the configuration alone (no connection).
-        IReadOnlyList<DataStudio.Postgres.Services.Schema.DeclaredIndex>? declared = null;
+        IReadOnlyList<DataStudio.Database.Services.Schema.DeclaredIndex>? declared = null;
 
         if (statements.Any(static x => x.IsFunction))
         {
-            DataStudio.Postgres.Services.Schema.SchemaDeclarationRead own = SchemaDeclarationReader.ReadForClassification(resolved.Store.Options, options.Value.IsDocumentTypeVisible);
+            DataStudio.Database.Services.Schema.SchemaDeclarationRead own = SchemaDeclarationReader.ReadForClassification(resolved.Store.Options, options.Value.IsDocumentTypeVisible);
             declared = own.Succeeded ? own.Declarations.Indexes : null;
         }
 

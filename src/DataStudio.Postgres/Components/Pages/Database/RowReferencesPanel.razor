@@ -110,7 +110,7 @@ else
                 <span class="ms-db-none">a table you cannot see</span>
                 break;
 
-            case RowReferenceState.MartenDocument when reference is { DocumentAlias: { } alias, DocumentId: { } id }:
+            case RowReferenceState.StoreDocument when reference is { DocumentAlias: { } alias, DocumentId: { } id }:
                 <CollectionChip Alias="@alias" Hue="@CollectionColorizer.HueFor(alias)" Small="true" />
                 @* Plain text where the studio has no Documents screen (IStudioLinks answers null): never a link to nowhere. *@
                 @if (DocumentHref(reference, alias, id) is { } documentHref)
@@ -196,7 +196,7 @@ else
                 </span>
                 break;
 
-            case RowInboundState.MartenDocument when reference.DocumentAlias is { } alias:
+            case RowInboundState.StoreDocument when reference.DocumentAlias is { } alias:
                 @if (Links.ToCollection(State.ActiveScope, alias) is { } collectionHref)
                 {
                     <a class="ms-row-ref-link" href="@collectionHref" title="A Marten document table: its rows are counted and browsed in Documents">

@@ -8,7 +8,7 @@ namespace DataStudio.Marten.Services;
 /// </summary>
 /// <remarks>
 /// A sentence that is the same in both modules but for the nouns is not here: <see cref="StudioText" /> composes it over
-/// <see cref="StudioText.OptionsTypeName" />, <see cref="StudioText.SourceNoun" /> and the other nouns this instance sets.
+/// <see cref="DataStudio.Database.Services.Settings.DatabaseText.OptionsTypeName" />, <see cref="StudioText.SourceNoun" /> and the other nouns this instance sets.
 /// </remarks>
 internal static class MartenText
 {
@@ -26,6 +26,7 @@ internal static class MartenText
         HealthCheckRegistration = "services.AddDataStudio().AddMarten() as well as AddHealthChecks().AddMartenDiagnostics()",
         ScopeDeniedEntry = "Not authorized for this store, database or tenant.",
         FindHint = "A document or stream id, a natural key, #sequence, an exact table or view name or a queryid",
+        HostRefusedReadLead = "Postgres refused a read",
         NamedSchemasAreOwn = false,
         ConfigurationDeclaresTables = true,
         BrowseCapabilityDenial =
@@ -37,15 +38,15 @@ internal static class MartenText
         DefinitionCapabilityDenial =
             "The definitions of objects Marten does not own need MartenOptions.Capabilities.ViewDefinitions, for the schemas "
             + "MartenOptions.BrowsableSchemas names exactly, or MartenOptions.Capabilities.BrowseDatabase.",
-        MartenDependencyDenial =
+        StoreDependencyDenial =
             "This view reads one of Marten's own tables - a document or event table, or Marten's bookkeeping - whose rows "
             + "are never read raw: open them in Documents or Events, where tenancy, soft delete and the store's serializer "
             + "apply.",
         OwnSchemaFlag = "M",
         OwnSchemaFlagTitle = "Declared by this Marten store. Its structure is shown whether or not Capabilities.BrowseDatabase is on.",
-        MartenInternalTitle = "Marten's own bookkeeping. It is described on the Schema screen and never browsed raw.",
-        MartenStoreNotice = null,
-        OwnerFilterMartenTitle = "Only what Marten owns: document tables, the event store, projections and its own bookkeeping",
+        StoreInternalTitle = "Marten's own bookkeeping. It is described on the Schema screen and never browsed raw.",
+        StoreNotice = null,
+        OwnerFilterStoreTitle = "Only what Marten owns: document tables, the event store, projections and its own bookkeeping",
         OwnerFilterOtherTitle = "Only what Marten does not own: this application's own objects, and other libraries'",
         RunSqlUnavailable = "Running SQL is not available here.",
         PlanUnavailable = "Planning a statement is not available here.",

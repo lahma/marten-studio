@@ -82,7 +82,7 @@ public class ReadOnlySqlSessionLiveTests(PostgresFixture fixture) : PostgresTest
 
         result.Succeeded.Should().BeTrue();
         result.Columns.Select(x => x.Name).Should().Equal("id", "name");
-        result.Columns.Select(x => x.PostgresType).Should().Equal("integer", "text");
+        result.Columns.Select(x => x.TypeName).Should().Equal("integer", "text");
         result.Rows.Should().HaveCount(2);
         result.Rows[0].Select(x => x.Text).Should().Equal("1", "original");
         result.Truncated.Should().BeFalse();

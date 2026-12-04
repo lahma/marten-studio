@@ -953,7 +953,7 @@
         {
             // On the page rather than in the log only: a failure the visitor cannot see is a page that
             // silently shows nothing.
-            loadError = StudioHostFailure.Words(exception);
+            loadError = StudioHostFailure.Words(exception, StudioSettings.Text);
         }
         finally
         {

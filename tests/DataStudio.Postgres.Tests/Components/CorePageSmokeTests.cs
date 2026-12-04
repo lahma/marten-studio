@@ -4,6 +4,7 @@ using Bunit;
 
 using DataStudio.Components.Layout;
 using DataStudio.Components.Pages;
+using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Tests.Support;
 
 using DataStudio.Postgres.Components.Layout;
@@ -11,7 +12,6 @@ using DataStudio.Postgres.Components.Pages;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Components.Pages.Health;
 using DataStudio.Postgres.Components.Pages.Relationships;
-using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 
 using DetailPage = DataStudio.Postgres.Components.Pages.Database.RowDetail;

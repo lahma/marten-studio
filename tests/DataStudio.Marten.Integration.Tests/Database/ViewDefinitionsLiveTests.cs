@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
@@ -174,7 +175,7 @@ public class ViewDefinitionsLiveTests(ViewDefinitionsLiveTests.Fixture fixture) 
             DatabaseObjectDefinition refused = await viewer.ObjectsAsync(x => x.GetDefinitionAsync(BrowserHost.Scope, helper, Token));
 
             refused.Found.Should().BeFalse();
-            refused.Refusal.Should().Be(DatabaseRefusal.MartenOwned, refused.Reason);
+            refused.Refusal.Should().Be(DatabaseRefusal.StoreOwned, refused.Reason);
             refused.Reason.Should().Contain("MartenOptions.Capabilities.BrowseDatabase");
         }
 

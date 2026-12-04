@@ -9,6 +9,7 @@ using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
 
@@ -65,6 +66,9 @@ internal sealed class PostgresSourceProvider : IStudioSourceProvider
     }
 
     private readonly IDiagnosticsSettings? settings;
+
+    /// <summary>The words a failure of a host source is said in: the settings', or the Postgres module's own while the provider has none.</summary>
+    internal DatabaseText Words => settings?.Text ?? PostgresText.Instance;
 
     /// <summary>Issue #44: <paramref name="dataSource" />'s studio share under this provider's settings, or <see langword="null" /> without them.</summary>
     private StudioConnectionPool? PoolFor(NpgsqlDataSource dataSource) =>
@@ -407,7 +411,7 @@ internal sealed class PostgresHostSource : IStudioSource
             // (StudioHostFailure), and the exception travels as the inner exception, which the resolver logs once (1.0-HARD).
             throw new StudioStoreUnavailableException(
                 Registration.Key,
-                "its database '" + StudioLogValue.Cap(database.Identity) + "' could not be opened: " + StudioHostFailure.Words(exception),
+                "its database '" + StudioLogValue.Cap(database.Identity) + "' could not be opened: " + StudioHostFailure.Words(exception, provider.Words),
                 "data source",
                 exception);
         }

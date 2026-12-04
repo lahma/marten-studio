@@ -824,7 +824,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService
         {
             audit.RecordCapabilityDenied(denied, WhatIfAction, target);
             return WhatIfResult.Refused(index,
-                capabilities.ReadOnly ? DataStudio.Postgres.Services.Database.DatabaseRefusal.ReadOnly : DataStudio.Postgres.Services.Database.DatabaseRefusal.CapabilityOff,
+                capabilities.ReadOnly ? DataStudio.Database.Services.Database.DatabaseRefusal.ReadOnly : DataStudio.Database.Services.Database.DatabaseRefusal.CapabilityOff,
                 denied.Message);
         }
 
@@ -833,7 +833,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService
         {
             audit.RecordScopeDenied(planScope, options.Value.WriteAuthorizationPolicy ?? options.Value.StoreAuthorizationPolicy ?? "(none)",
                 WhatIfAction, target, StudioCapability.RunLinqQueries);
-            return WhatIfResult.Refused(index, DataStudio.Postgres.Services.Database.DatabaseRefusal.WritePolicy, LinqQueryService.PlanRefusedMessage);
+            return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy, LinqQueryService.PlanRefusedMessage);
         }
 
         NpgsqlCommand? statement = null;
@@ -856,7 +856,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService
                 {
                     audit.RecordScopeDenied(named, options.Value.WriteAuthorizationPolicy ?? options.Value.StoreAuthorizationPolicy ?? "(none)",
                         WhatIfAction, target, StudioCapability.RunLinqQueries);
-                    return WhatIfResult.Refused(index, DataStudio.Postgres.Services.Database.DatabaseRefusal.WritePolicy, LinqQueryService.PlanRefusedMessage);
+                    return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy, LinqQueryService.PlanRefusedMessage);
                 }
 
                 planScope = named;
@@ -885,11 +885,11 @@ internal sealed partial class DocumentDataService : IDocumentDataService
         catch (StudioNotAuthorizedException)
         {
             audit.RecordScopeDenied(scope, options.Value.StoreAuthorizationPolicy ?? "(none)", WhatIfAction, target);
-            return WhatIfResult.Refused(index, DataStudio.Postgres.Services.Database.DatabaseRefusal.StorePolicy, "You are not authorized for this store, database or tenant.");
+            return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.StorePolicy, "You are not authorized for this store, database or tenant.");
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            return WhatIfResult.Refused(index, DataStudio.Postgres.Services.Database.DatabaseRefusal.Unavailable, exception.Message);
+            return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.Unavailable, exception.Message);
         }
         catch (Exception exception) when (exception is NpgsqlException or System.Net.Sockets.SocketException)
         {

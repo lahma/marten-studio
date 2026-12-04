@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Integration.Tests.Health;
 using DataStudio.Marten.Services.Schema;
 
