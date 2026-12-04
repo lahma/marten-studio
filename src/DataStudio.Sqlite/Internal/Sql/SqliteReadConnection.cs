@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 using Microsoft.Data.Sqlite;
 
@@ -16,12 +17,18 @@ namespace DataStudio.Sqlite.Internal.Sql;
 /// <c>query_only</c> and the authorizer (SPIKE-P0, B3). It also clears the authorizer before it closes, belt and braces.
 /// </para>
 /// <para>
+/// <b>A file gets a cache of its own.</b> Whatever <c>Cache</c> (or a URI's <c>cache=shared</c>) the host wrote, the studio's connection to a file is <c>Private</c>: in the host's shared
+/// cache the locks are table locks that do not wait, and a studio read would fail the host's writer with <c>SQLITE_LOCKED</c>. A named shared-cache memory database is reachable
+/// only through the shared cache, so it keeps it, and layers 2 and 3 guard it; there the transactions that take a write lock fail under <c>query_only</c>, and the ones that do not end with the
+/// call (measured, <c>SqliteHostIsolationTests</c>).
+/// </para>
+/// <para>
 /// <b>It waits for the host's writer for at most two seconds</b> (<c>Default Timeout</c>), not the 30 that Microsoft.Data.Sqlite defaults to, and 0 would mean
 /// wait for ever there (B5). The host's own writer waits for a studio read for as long as the read holds a statement open, which is why no read transaction or
 /// open reader outlives one call of the runner.
 /// </para>
 /// </remarks>
-internal sealed class SqliteReadConnection : SqliteConnection
+internal sealed partial class SqliteReadConnection : SqliteConnection
 {
     /// <summary>The seconds a studio read waits for the host's writer (<c>Default Timeout</c>).</summary>
     internal const int BusyTimeoutSeconds = 2;
@@ -63,8 +70,24 @@ internal sealed class SqliteReadConnection : SqliteConnection
                 + "cannot read it. Use a file, or a named shared-cache memory database (Mode=Memory;Cache=Shared).");
         }
 
-        // A named shared-cache memory database cannot be opened read-only (SPIKE-P0, B6): it stays Mode=Memory, and layers 2 and 3 guard it.
+        // A named shared-cache memory database cannot be opened read-only (SPIKE-P0, B6): it stays Mode=Memory and Cache=Shared (it is only reachable through the shared
+        // cache), and layers 2 and 3 guard it.
         builder.Mode = memory ? SqliteOpenMode.Memory : SqliteOpenMode.ReadOnly;
+
+        if (!memory)
+        {
+            // A file always gets a cache of its own, whatever the host's string says. In the host's shared cache the studio's connection would lock by table, and a
+            // table lock does not wait (SQLITE_LOCKED at once, no busy timeout): a studio read would fail the host's writer, and the host's open transaction would fail
+            // the studio's read. In a private cache the locks are the file's, which wait and which WAL readers never take. A URI's own cache=shared overrides the keyword
+            // (measured), so it is rewritten too.
+            builder.Cache = SqliteCacheMode.Private;
+
+            if (uri)
+            {
+                builder.DataSource = SharedCache().Replace(source, "cache=private");
+            }
+        }
+
         builder.Pooling = false;
         builder.DefaultTimeout = BusyTimeoutSeconds;
 
@@ -148,6 +171,9 @@ internal sealed class SqliteReadConnection : SqliteConnection
         authorizerInstalled = false;
         SqliteAuthorizer.Clear(this);
     }
+
+    [GeneratedRegex("cache=shared", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SharedCache();
 
     private static bool UriSays(string source, string pair) =>
         source.Contains(pair, StringComparison.OrdinalIgnoreCase);

@@ -113,6 +113,30 @@ public class SqliteStatementRunnerTests
     }
 
     [Fact]
+    public async Task A_reader_the_work_hands_back_is_closed_when_the_call_ends_because_the_connection_is_disposed_with_it()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+        SqliteStatementRunner runner = new(TimeSpan.FromSeconds(5));
+
+        // The contract: the work materializes what it reads inside the delegate. A reader that escapes is not usable.
+        SqliteDataReader escaped = await runner.RunAsync(
+            TestDatabase.HostString(path),
+            connection =>
+            {
+                SqliteCommand command = connection.CreateCommand();
+                command.CommandText = "SELECT * FROM t";
+                SqliteDataReader reader = command.ExecuteReader();
+                reader.Read().Should().BeTrue("the reader works inside the delegate");
+                return reader;
+            },
+            CancellationToken.None);
+
+        escaped.IsClosed.Should().BeTrue();
+        Assert.Throws<InvalidOperationException>(() => escaped.Read());
+    }
+
+    [Fact]
     public async Task A_database_whose_connection_is_not_the_guarded_one_is_refused()
     {
         SqliteStatementRunner runner = new(TimeSpan.FromSeconds(5));
