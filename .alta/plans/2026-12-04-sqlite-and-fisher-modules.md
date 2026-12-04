@@ -229,7 +229,7 @@ behaviour, and they land before the modules that need them.
   kit would take, so the browser's model, the words both use (`DatabaseText`, split from `StudioText`), the settings
   seam (`IDatabaseCoreSettings`), the descriptor, the declarations, the host-failure words, the events the kit raises
   (`DatabaseLog`) and the result shapes move to `DataStudio.Database.Core`.
-- [ ] 1.4 `DataStudio.Database` (P104): move the state, authorization, capability guard and `StudioCapability`, the
+- [x] 1.4 `DataStudio.Database` (P104): move the state, authorization, capability guard and `StudioCapability`, the
   audit gate, the scope selector, gate and host, the Find box and `IFindContributor`, the store seams, the shared
   components and the browser, rows, relationships and query pages, compiled at `/database` and served at `/postgres`;
   the few Postgres parts they show (the overview, the plan, the Sessions link, the shortcuts, the health badge) come in
@@ -240,17 +240,22 @@ behaviour, and they land before the modules that need them.
 - [x] 1.6 Write `src/DataStudio.Database/AGENTS.md` and decision D51 (the kits and segments), and update `layout.md` and
   hard rule 16's fence list.
 
+Phase 1 merged to main on 2026-12-04 (PR #130, `45ab97cda`).
+
 ### Phase 2: the SQLite module
 
 - [ ] 2.1 The package, and a budget entry for `Microsoft.Data.Sqlite.Core` at the lowest version that works, measured.
-  The public surface and its baseline, and the version guard.
+  The public surface and its baseline, and the version guard. (Done but packing: `AddSqlite()`, the surface, its baseline
+  and the guard came with P202/P202b; packing waits for the browser.)
 - [x] 2.2 The sources: DI `DbDataSource` registrations that make `SqliteConnection`s, `AddDataSource` and
   `AddDatabaseSource`. The read guard from 0.2, written down as D52.
 - [ ] 2.3 The dialect: the catalog, estimates from `sqlite_stat1`, rows keyed on rowid or the primary key, and foreign
   keys, in `src/DataStudio.Sqlite/Internal/Sql/`. Hard rule 4 gains the folder.
 - [ ] 2.4 The console, and `EXPLAIN QUERY PLAN` drawn as a tree.
-- [ ] 2.5 The SQLite pages: Overview, Connection and Storage.
-- [ ] 2.6 `samples/DataStudio.Sample.Sqlite`: a schema with foreign keys, a view, a trigger and an FTS5 table.
+- [x] 2.5 The SQLite pages: Overview, Connection and Storage (P202, P203, P203b; measuring table sizes is a gated,
+  audited read, REVIEW-2B).
+- [ ] 2.6 `samples/DataStudio.Sample.Sqlite`: a schema with foreign keys, a view, a trigger and an FTS5 table. (The sample
+  and its smoke test are done, P203/P203b; the browser suite's pages, the CHANGELOG and `docs/sqlite.md` remain.)
   `tests/DataStudio.Sqlite.Tests` on real files, with no Docker; the browser suite's pages; the CHANGELOG and
   `docs/sqlite.md`.
 
