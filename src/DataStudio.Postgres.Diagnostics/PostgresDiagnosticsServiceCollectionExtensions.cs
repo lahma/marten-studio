@@ -1,6 +1,9 @@
+using System.Runtime.CompilerServices;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
+using DataStudio.Postgres.Internal;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
 
@@ -49,6 +52,19 @@ public static class PostgresDiagnosticsServiceCollectionExtensions
     public static IServiceCollection AddPostgresDiagnostics(
         this IServiceCollection services,
         Action<PostgresDiagnosticsOptions>? configure = null)
+    {
+        // First, and before anything that names a DataStudio.Database.Core type: the body is in AddPostgresDiagnosticsServices, which is NoInlining
+        // so that it is compiled only once the guard has passed. DatabaseCoreVersionGuardTests scans this method's IL to keep it that way.
+        DatabaseCoreVersionGuard.Ensure();
+
+        return AddPostgresDiagnosticsServices(services, configure);
+    }
+
+    /// <summary>The body of <see cref="AddPostgresDiagnostics" />, once the database core is known to be the right one.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static IServiceCollection AddPostgresDiagnosticsServices(
+        IServiceCollection services,
+        Action<PostgresDiagnosticsOptions>? configure)
     {
         ArgumentNullException.ThrowIfNull(services);
 

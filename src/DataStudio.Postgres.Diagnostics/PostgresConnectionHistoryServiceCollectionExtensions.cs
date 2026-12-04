@@ -1,8 +1,11 @@
+using System.Runtime.CompilerServices;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
+using DataStudio.Postgres.Internal;
 using DataStudio.Postgres.Services.ConnectionHistory;
 
 namespace DataStudio.Postgres;
@@ -24,6 +27,19 @@ public static class PostgresConnectionHistoryServiceCollectionExtensions
     public static IServiceCollection AddPostgresConnectionHistory(
         this IServiceCollection services,
         Action<PostgresConnectionHistoryOptions>? configure = null)
+    {
+        // First, and before anything that names a DataStudio.Database.Core type: the body is in AddConnectionHistoryServices, which is NoInlining
+        // so that it is compiled only once the guard has passed. DatabaseCoreVersionGuardTests scans this method's IL to keep it that way.
+        DatabaseCoreVersionGuard.Ensure();
+
+        return AddConnectionHistoryServices(services, configure);
+    }
+
+    /// <summary>The body of <see cref="AddPostgresConnectionHistory" />, once the database core is known to be the right one.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static IServiceCollection AddConnectionHistoryServices(
+        IServiceCollection services,
+        Action<PostgresConnectionHistoryOptions>? configure)
     {
         ArgumentNullException.ThrowIfNull(services);
         RefuseTheOther(services, readerOnly: false);
@@ -74,6 +90,18 @@ public static class PostgresConnectionHistoryServiceCollectionExtensions
     public static IServiceCollection AddPostgresConnectionHistoryReader(
         this IServiceCollection services,
         Action<PostgresConnectionHistoryOptions>? configure = null)
+    {
+        // First, for the reason in AddPostgresConnectionHistory.
+        DatabaseCoreVersionGuard.Ensure();
+
+        return AddConnectionHistoryReaderServices(services, configure);
+    }
+
+    /// <summary>The body of <see cref="AddPostgresConnectionHistoryReader" />, once the database core is known to be the right one.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static IServiceCollection AddConnectionHistoryReaderServices(
+        IServiceCollection services,
+        Action<PostgresConnectionHistoryOptions>? configure)
     {
         ArgumentNullException.ThrowIfNull(services);
         RefuseTheOther(services, readerOnly: true);
