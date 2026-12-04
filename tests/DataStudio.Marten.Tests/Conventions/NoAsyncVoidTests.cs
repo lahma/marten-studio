@@ -65,10 +65,11 @@ public class NoAsyncVoidTests
             typeof(MartenOptions).Assembly,
             typeof(DataStudio.Postgres.PostgresOptions).Assembly,
             typeof(DataStudio.Postgres.PostgresDiagnosticsOptions).Assembly,
+            typeof(DataStudio.Database.Services.StudioScope).Assembly,
             typeof(DataStudio.Components.Layout.StudioLayout).Assembly,
         ];
 
-        assemblies.Select(static x => x.GetName().Name).Should().OnlyHaveUniqueItems("four different assemblies are scanned");
+        assemblies.Select(static x => x.GetName().Name).Should().OnlyHaveUniqueItems("five different assemblies are scanned");
 
         Type[] types = [.. assemblies.SelectMany(static x => x.GetTypes())];
         types.Should().HaveCountGreaterThan(100, "scanning nothing would pass for the wrong reason");

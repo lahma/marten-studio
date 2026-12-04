@@ -1,7 +1,10 @@
+using System.Runtime.CompilerServices;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
+using DataStudio.Postgres.Internal;
 using DataStudio.Postgres.Services.Health.Export;
 using DataStudio.Postgres.Services.Postgres;
 
@@ -64,6 +67,22 @@ public static class PostgresDiagnosticsHealthChecksBuilderExtensions
         HealthStatus? failureStatus = null,
         IEnumerable<string>? tags = null,
         TimeSpan? timeout = null)
+    {
+        // First, and before anything that names a DataStudio.Database.Core type: the body is in AddPostgresDiagnosticsHealthCheck, which is NoInlining
+        // so that it is compiled only once the guard has passed. DatabaseCoreVersionGuardTests scans this method's IL to keep it that way.
+        DatabaseCoreVersionGuard.Ensure();
+
+        return AddPostgresDiagnosticsHealthCheck(builder, name, failureStatus, tags, timeout);
+    }
+
+    /// <summary>The body of <see cref="AddPostgresDiagnostics" />, once the database core is known to be the right one.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static IHealthChecksBuilder AddPostgresDiagnosticsHealthCheck(
+        IHealthChecksBuilder builder,
+        string name,
+        HealthStatus? failureStatus,
+        IEnumerable<string>? tags,
+        TimeSpan? timeout)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

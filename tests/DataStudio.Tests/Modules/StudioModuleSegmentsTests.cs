@@ -135,11 +135,25 @@ public class StudioModuleSegmentsTests
     }
 
     [Fact]
-    public void A_compile_time_root_the_shell_keeps_is_refused_even_when_it_is_served_elsewhere()
+    public void A_compile_time_root_of_more_than_one_segment_is_refused_even_when_it_is_served_elsewhere()
     {
         Action nested = () => StudioModuleComposition.Compose([new FakeModule("one", new StudioPageAssembly(KitAssembly, "/kit/sub", "one"))]);
 
         nested.Should().Throw<InvalidOperationException>().WithMessage("*'one' are rooted at '/kit/sub'*which is more than one segment*");
+    }
+
+    [Theory]
+    [InlineData("/activity")]
+    [InlineData("/ACTIVITY")]
+    [InlineData("/_blazor")]
+    [InlineData("/_framework")]
+    [InlineData("/_content")]
+    [InlineData("/opaque-redirect")]
+    public void A_compile_time_root_the_shell_keeps_for_itself_is_refused_when_it_is_served_there(string root)
+    {
+        Action compose = () => StudioModuleComposition.Compose([new FakeModule("one", new StudioPageAssembly(KitAssembly, root))]);
+
+        compose.Should().Throw<InvalidOperationException>().WithMessage($"*'one' are rooted at '{root}'*which the shell keeps for itself*");
     }
 
     [Fact]
