@@ -18,12 +18,15 @@ build/                                   The Fallout orchestrator. `build/` is a
   Build.cs                               CHANGELOG-driven version, Clean, test projects, release notes
   Build.CI.GitHubActions.cs              The four [GitHubActions] attributes every workflow comes from
   Build.Browsers.cs                      The Playwright install target, and Test's dependency on it (D19)
-  Build.Publish.cs                       Pack (the nine packages, one version) + the in-build nuget.org OIDC token exchange (D15)
+  Build.Publish.cs                       Pack (the ten packages, one version) + the in-build nuget.org OIDC token exchange (D15)
   Build.Marten.cs                        --marten-version: the floor, the latest-tested Marten or an exact one (D3)
   Build.Npgsql.cs                        --npgsql-version and NpgsqlPass, the Postgres module's latest-Npgsql pass (D30)
   Build.Confluent.cs                     --confluent-version: the Kafka module's floor, latest-tested Confluent.Kafka or an exact one (D36)
 build/Extensions/                        Vendored Cake helpers (StringExtensions) - do not edit
 src/                                     The shipped libraries, and nothing else: the shell, the three modules and the engines
+src/DataStudio.Database.Core/            The database-neutral core under the database modules, with no ASP.NET Core and no driver: the store, database and
+                                         tenant scope, the source seam over ADO.NET and the bounded log values. Its namespace is DataStudio.Database; every
+                                         type is internal, reached through InternalsVisibleTo (DatabaseCoreFenceTests)
 src/DataStudio.Postgres.Diagnostics/          The diagnostics engine, with no ASP.NET Core: the health sweep and its
                                          checks, the facts readers, the sources, the settings seam and IPostgresDiagnostics.
                                          References no Marten, no Marten module and no web stack (PostgresFenceTests,
@@ -61,8 +64,8 @@ src/DataStudio.Postgres/Components/Shared/    small building-block components th
                                          refusal and not-authorized notices (the neutral ones are in src/DataStudio/Components/Shared/)
 src/DataStudio.Postgres/Internal/             the diagnostics and shell version guard (the endpoint mapper and its guard are in src/DataStudio/Internal/)
 src/DataStudio.Postgres.Diagnostics/Internal/  Nothing but the engine's SQL builders, in Internal/Sql/ (hard rule 4)
-src/DataStudio.Postgres.Diagnostics/Services/  The scope types, the log events every database module shares (StudioLog, one template each), the log throttle and the
-                                         capping of a visitor's value in a log line
+src/DataStudio.Postgres.Diagnostics/Services/  The log events every database module shares (StudioLog, one template each) and the Postgres words of a failure
+                                         (the scope types, the log throttle and the capping of a visitor's value in a log line are in src/DataStudio.Database.Core/Services/)
 src/DataStudio.Postgres/Services/             state, authorization, the capability guard, the action log and toasts
 
 src/DataStudio.Marten/                        The Marten Razor Class Library: public API, the store-facing services,
@@ -187,7 +190,9 @@ src/DataStudio.Marten/Components/Shapes/       The shape check's panels and the 
 tests/DataStudio.Marten.Tests/Shapes/          The shape check's classifier, sentences, queries, cache and panels - no database
 src/DataStudio.Marten/Services/Projections/    Projection data service, daemon accessor, operation tracker; the lag history
                                          (M2); the progression-row classifier and the daemon topology (M47)
-src/DataStudio.Postgres.Diagnostics/Services/Live/  The single-flight snapshot cache every reader shares (D10)
+src/DataStudio.Database.Core/Services/         The store, database and tenant scope and its models, the log throttle and the capping of a visitor's value in a log line
+src/DataStudio.Database.Core/Services/Live/    The single-flight snapshot cache every reader shares (D10)
+src/DataStudio.Database.Core/Services/Sources/ The neutral source seam: databases, the source provider, the resolved source
 src/DataStudio.Postgres/Services/Live/         The database's rail, the nav indicators, the per-circuit since-marks and the live loop's log words
                                          (the per-page polling helper, D10, is in Shell/Services/)
 src/DataStudio.Marten/Services/Live/           The tracker observer: the in-process daemon's latest shard state (D10)
@@ -195,7 +200,8 @@ src/DataStudio.Postgres.Diagnostics/Services/Settings/  The engine's settings se
                                          core registration (AddPostgresDiagnostics and every Add*Studio call it)
 src/DataStudio.Postgres/Services/Settings/     The studio's settings seam (it extends the engine's), descriptor, links, registration
                                          marker, option validation and core registration (PS-1a; moved whole in PS-2)
-src/DataStudio.Postgres.Diagnostics/Services/Sources/  The source seam - databases, the source provider, the declarations, the table and lock seams
+src/DataStudio.Postgres.Diagnostics/Services/Sources/  The declarations, the table and lock seams and the statement classifier, and the one way from the neutral
+                                         source seam to Npgsql (the seam itself is in src/DataStudio.Database.Core/Services/Sources/)
 src/DataStudio.Postgres/Services/Sources/      The shared resolver and the seams the Marten module implements for a UI (PS-1a-1d; moved
                                          whole in PS-2)
 src/DataStudio.Marten/Components/Pages/Projections/  The projections screen and its parts

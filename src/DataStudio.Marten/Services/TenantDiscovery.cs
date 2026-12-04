@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 
 using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Services;
 

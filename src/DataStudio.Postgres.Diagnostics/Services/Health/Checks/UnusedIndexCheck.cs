@@ -1,6 +1,7 @@
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Sources;
+using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Sources;
+using DataStudio.Postgres.Services.Server;
 
 using Npgsql;
 
@@ -95,7 +96,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
     {
         try
         {
-            using NpgsqlConnection unopened = context.Target.CreateConnection(StudioConnectionUsage.ReadWrite);
+            using NpgsqlConnection unopened = context.Target.CreateNpgsqlConnection(StudioConnectionUsage.ReadWrite);
             return IsMultiHost(unopened.ConnectionString);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException)

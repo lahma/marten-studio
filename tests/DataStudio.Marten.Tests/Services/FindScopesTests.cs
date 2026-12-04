@@ -6,6 +6,7 @@ using DataStudio.Marten.Services.Find;
 using DataStudio.Marten.Tests.Events;
 using DataStudio.Marten.Tests.Support;
 
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Find;
 

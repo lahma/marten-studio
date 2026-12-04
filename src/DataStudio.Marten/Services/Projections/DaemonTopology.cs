@@ -8,7 +8,7 @@ using Marten.Storage;
 
 using DataStudio.Marten.Services.Health.Checks;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 using MartenCoordinator = Marten.Events.Daemon.Coordination.IProjectionCoordinator;
 

@@ -5,6 +5,7 @@ using DataStudio.Components;
 using JasperFx.Events;
 
 using DataStudio.Marten.Services.Query;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Services.Events;

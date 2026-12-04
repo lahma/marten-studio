@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
@@ -207,7 +209,7 @@ internal sealed class TableRowService : ITableRowService
 
         try
         {
-            await using NpgsqlConnection connection = grant.Resolved.Target.CreateConnection(StudioConnectionUsage.Read);
+            await using NpgsqlConnection connection = grant.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
             await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
             // The version is on the connection already - Postgres sends it at startup - so asking costs
@@ -364,7 +366,7 @@ internal sealed class TableRowService : ITableRowService
 
         try
         {
-            await using NpgsqlConnection connection = grant.Resolved.Target.CreateConnection(StudioConnectionUsage.Read);
+            await using NpgsqlConnection connection = grant.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
             await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
             (List<TableRow> rows, _, bool shortened) = await Session(2)
@@ -459,7 +461,7 @@ internal sealed class TableRowService : ITableRowService
 
         try
         {
-            await using NpgsqlConnection connection = grant.Resolved.Target.CreateConnection(StudioConnectionUsage.Read);
+            await using NpgsqlConnection connection = grant.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
             await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
             TableCellValue value = await Session()
@@ -542,7 +544,7 @@ internal sealed class TableRowService : ITableRowService
 
         try
         {
-            await using NpgsqlConnection connection = grant.Resolved.Target.CreateConnection(StudioConnectionUsage.Read);
+            await using NpgsqlConnection connection = grant.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
             await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
             TableRowCount answer = await Session()
@@ -666,7 +668,7 @@ internal sealed class TableRowService : ITableRowService
 
         try
         {
-            await using NpgsqlConnection connection = grant.Resolved.Target.CreateConnection(StudioConnectionUsage.Read);
+            await using NpgsqlConnection connection = grant.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
             await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
             // One row's references are 1 + N statements, run one after another: each is held to a short

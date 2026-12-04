@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -121,8 +122,8 @@ internal sealed class PoolSaturationCheck : HealthCheck<PoolFacts>
         return Task.FromResult(new PoolFacts(true, settings.MaxPoolSize, mine.Used, mine.Idle, mine.Max, pools.Count, context.Now)
         {
             Instruments = mine.Instruments,
-            Studio = Internal.Sql.StudioConnectionPools.Of(context.Target.DataSource) is { } share ? (share.InUse, share.Max) : null,
-            StudioPoolSize = Internal.Sql.StudioConnectionPools.Of(context.Target.DataSource)?.PoolSize,
+            Studio = Internal.Sql.StudioConnectionPools.Of(context.Target.NpgsqlDataSource()) is { } share ? (share.InUse, share.Max) : null,
+            StudioPoolSize = Internal.Sql.StudioConnectionPools.Of(context.Target.NpgsqlDataSource())?.PoolSize,
         });
     }
 

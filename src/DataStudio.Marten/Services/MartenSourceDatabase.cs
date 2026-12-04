@@ -1,7 +1,9 @@
+using System.Data.Common;
+
 using Marten.Storage;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Sources;
+using DataStudio.Database.Services.Sources;
 
 using Npgsql;
 
@@ -47,6 +49,12 @@ internal sealed record MartenSourceDatabase(IMartenDatabase Database) : IStudioD
     /// </remarks>
     public NpgsqlConnection CreateConnection(StudioConnectionUsage usage) =>
         CreateConnection(Database, usage == StudioConnectionUsage.Read ? ConnectionUsage.Read : ConnectionUsage.ReadWrite);
+
+    /// <inheritdoc />
+    DbConnection IStudioDatabase.CreateConnection(StudioConnectionUsage usage) => CreateConnection(usage);
+
+    /// <inheritdoc />
+    DbDataSource? IStudioDatabase.DataSource => DataSource;
 
     /// <summary>
     /// A new, unopened connection to <paramref name="database" />, metered for the studio's cost line - the one way

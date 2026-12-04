@@ -1,4 +1,4 @@
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Services.Projections;
 

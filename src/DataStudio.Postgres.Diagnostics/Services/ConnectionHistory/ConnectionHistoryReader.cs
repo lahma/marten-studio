@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 
-using DataStudio.Postgres.Services.Live;
+using DataStudio.Database.Services.Live;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Services.ConnectionHistory;

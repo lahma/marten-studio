@@ -1,11 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Live;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Diagnostics;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
-using DataStudio.Postgres.Services.Live;
 using DataStudio.Postgres.Services.Maintenance;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
@@ -23,7 +24,7 @@ namespace DataStudio.Postgres.Services.Settings;
 /// <para>
 /// The engine takes what makes it itself from the caller: its <see cref="DiagnosticsDescriptor" />, its
 /// <see cref="IDiagnosticsSettings" />, and - registered by the caller - its implementations of the seams
-/// (<see cref="Sources.IStudioSourceProvider" />, <see cref="Sources.ISessionLockLabeler" />,
+/// (<see cref="DataStudio.Database.Services.Sources.IStudioSourceProvider" />, <see cref="Sources.ISessionLockLabeler" />,
 /// <see cref="Sources.IDatabaseDeclarationsSource" />, and the optional health-advisor seams).
 /// </para>
 /// <para>

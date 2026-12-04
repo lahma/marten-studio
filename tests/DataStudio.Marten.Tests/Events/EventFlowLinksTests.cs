@@ -93,7 +93,7 @@ public class EventFlowLinksTests
     [Fact]
     public void A_link_to_a_projection_carries_the_scope_and_ends_in_its_anchor()
     {
-        string link = EventLinks.ToProjection(new DataStudio.Postgres.Services.StudioScope("default", "db1", null), "DailySales");
+        string link = EventLinks.ToProjection(new DataStudio.Database.Services.StudioScope("default", "db1", null), "DailySales");
 
         link.Should().Be("marten/projections?store=default&db=db1#projection-DailySales");
     }

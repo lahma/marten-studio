@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.WebUtilities;
 
 using DataStudio.Postgres.Components;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Query;

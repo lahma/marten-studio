@@ -17,6 +17,7 @@
  */
 #endregion
 
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Settings;
 

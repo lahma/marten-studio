@@ -7,7 +7,7 @@ using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Health;
 
 using Microsoft.Extensions.DependencyInjection;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Query;
 

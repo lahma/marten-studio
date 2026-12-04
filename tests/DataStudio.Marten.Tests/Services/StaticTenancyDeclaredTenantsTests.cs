@@ -9,8 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Marten.Tests.Services;
 

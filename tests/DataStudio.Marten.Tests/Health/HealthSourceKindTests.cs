@@ -1,7 +1,7 @@
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Tests.Health;
@@ -62,7 +62,7 @@ public class HealthSourceKindTests
         HealthCheckRegistry registry = HealthCheckRegistry.ForTypes(
             [(typeof(ScriptedDeeperCheck), MartenDescriptor.MartenStoreOnly), (typeof(ScriptedConfigurationCheck), null)]);
 
-        registry.HasTier(HealthCostTier.BoundedData, StudioSourceKind.MartenStore).Should().BeTrue();
+        registry.HasTier(HealthCostTier.BoundedData, StudioSourceKind.Store).Should().BeTrue();
         registry.HasTier(HealthCostTier.BoundedData, StudioSourceKind.DataSource).Should().BeFalse(
             "a Run deeper checks button over a plain source would run nothing");
         registry.HasTier(HealthCostTier.InProcess, StudioSourceKind.DataSource).Should().BeTrue();
@@ -86,7 +86,7 @@ public class HealthSourceKindTests
         // 50; W5-V1's T16 and T24, W5-CAP's C11, W5-R2's R02-R04, W5-S2's ten and W5-B1's five in the shared engine; and
         // W5-S2's K08, W5-B1's T17, 0.6's T18 (X4) and 0.6 M4's D10; and 0.6's C12, shared (X3); and 0.8's C13 and C14, shared (#20); and 1.0.1's C15, shared (#47); and 1.1's E09; and NP2's C16-C18 and S11-S13, shared.
         registry.All.Should().HaveCount(87);
-        registry.All.Should().OnlyContain(static x => x.RunsAgainst(StudioSourceKind.MartenStore));
+        registry.All.Should().OnlyContain(static x => x.RunsAgainst(StudioSourceKind.Store));
         marten.Should().NotBeEmpty().And.OnlyContain(
             static x => !x.RunsAgainst(StudioSourceKind.DataSource) && !x.RunsAgainst(StudioSourceKind.HostProvider));
 

@@ -3,6 +3,8 @@ using Marten;
 using Marten.Schema;
 
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Marten.Tests.Support;

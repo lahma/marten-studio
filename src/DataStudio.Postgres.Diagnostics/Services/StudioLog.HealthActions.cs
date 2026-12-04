@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Services;
 
 // 1.2-H-C's events, 9223 and 9224: a finding's on-demand action on the Health page. In a file of their own so that the 1.2

@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 
 using DataStudio.Postgres.Components.Layout;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Find;
 using DataStudio.Postgres.Tests.Support;
 

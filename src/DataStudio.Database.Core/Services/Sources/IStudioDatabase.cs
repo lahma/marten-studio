@@ -1,6 +1,6 @@
-using Npgsql;
+using System.Data.Common;
 
-namespace DataStudio.Postgres.Services.Sources;
+namespace DataStudio.Database.Services.Sources;
 
 /// <summary>Which pool a connection is taken from, where a source distinguishes read replicas from the primary.</summary>
 internal enum StudioConnectionUsage
@@ -26,19 +26,19 @@ internal enum StudioDatabaseCardinality
 }
 
 /// <summary>
-/// One PostgreSQL database a source can reach: its stable identity, and connections to it.
+/// One database a source can reach: its stable identity, and connections to it.
 /// </summary>
 /// <remarks>
 /// <para>
 /// This is everything the shared studio needs of a database, and deliberately nothing more: every shared read is
 /// <see cref="CreateConnection" /> plus the studio's own SQL (D6), and the pool checks read <see cref="DataSource" />.
-/// The Marten module implements it over <c>IMartenDatabase</c>; a plain data source implements it over the host's own
-/// <see cref="NpgsqlDataSource" />, and a host-supplied database provider (issue #8, G11) over whatever it enumerates.
+/// A store module implements it over the store's own database; a plain data source implements it over the host's own
+/// <see cref="DbDataSource" />, and a host-supplied database provider (issue #8, G11) over whatever it enumerates.
 /// </para>
 /// <para>
 /// <b>What it must not offer.</b> Nothing here may build schema objects, run a migration or open a session: no
-/// <c>AllSchemaNames()</c>, no storage-ensuring call, no Marten session of any kind (AGENTS.md hard rules 14 and 15). A
-/// shared caller that needs a Marten session is not shared code. A connection from here is opened and disposed by its
+/// <c>AllSchemaNames()</c>, no storage-ensuring call, no store session of any kind (AGENTS.md hard rules 14 and 15). A
+/// shared caller that needs a store session is not shared code. A connection from here is opened and disposed by its
 /// caller, used only for the studio's own parameterised SQL, and never handed to anything that would cache it.
 /// </para>
 /// <para>
@@ -48,14 +48,14 @@ internal enum StudioDatabaseCardinality
 /// it, and no shape is normative:
 /// </para>
 /// <list type="bullet">
-/// <item><description>a Marten store: the database's <c>Id.Identity</c> (JasperFx's <c>DatabaseId</c>), unchanged from
+/// <item><description>a store: the database's own identity (a store module's <c>Id.Identity</c>), unchanged from
 /// every earlier release;</description></item>
-/// <item><description>a DI-registered <see cref="NpgsqlDataSource" />: its registration name;</description></item>
+/// <item><description>a DI-registered <see cref="DbDataSource" />: its registration name;</description></item>
 /// <item><description>a host-supplied provider (issue #8, G11): the name the host lists the database under.</description></item>
 /// </list>
 /// <para>
 /// It is compared ignoring case, it is never a connection string and it never carries a credential. Two instances may
-/// share one identity (a Marten master-table tenancy's twins); the first is the one a scope without a tenant resolves to.
+/// share one identity (a store's master-table tenancy's twins); the first is the one a scope without a tenant resolves to.
 /// </para>
 /// </remarks>
 internal interface IStudioDatabase
@@ -63,10 +63,10 @@ internal interface IStudioDatabase
     /// <summary>The database's source-defined stable identity (see the remarks). Compared ignoring case.</summary>
     string Identity { get; }
 
-    /// <summary>The PostgreSQL database name.</summary>
+    /// <summary>The database name.</summary>
     string Name { get; }
 
-    /// <summary>The server, as the connection string names it (Npgsql's comma list for a multi-host string).</summary>
+    /// <summary>The server, as the connection string names it (a comma list for a multi-host string).</summary>
     string Server { get; }
 
     /// <summary>
@@ -74,11 +74,11 @@ internal interface IStudioDatabase
     /// Sessions page's pool settings) - or <see langword="null" /> when the source does not expose one. Never disposed
     /// by the studio: the application owns it.
     /// </summary>
-    NpgsqlDataSource? DataSource { get; }
+    DbDataSource? DataSource { get; }
 
     /// <summary>
     /// A new, unopened connection to this database. The caller opens it, owns it and disposes it.
     /// </summary>
     /// <param name="usage">Which pool, where the source tells them apart.</param>
-    NpgsqlConnection CreateConnection(StudioConnectionUsage usage);
+    DbConnection CreateConnection(StudioConnectionUsage usage);
 }

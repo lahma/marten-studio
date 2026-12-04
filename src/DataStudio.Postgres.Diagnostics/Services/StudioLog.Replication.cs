@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Services;
 
 // W5-R2's events, 9430-9439: the Replication page's reads. In a file of their own so that the wave-5 packets' event blocks

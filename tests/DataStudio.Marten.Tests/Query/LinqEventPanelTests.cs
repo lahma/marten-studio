@@ -12,7 +12,7 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.AspNetCore.Components.Web;
 
 using QueryPage = DataStudio.Marten.Components.Pages.Query.Query;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Query;
 

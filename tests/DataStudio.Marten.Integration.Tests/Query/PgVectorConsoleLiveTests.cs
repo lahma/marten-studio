@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Sources;

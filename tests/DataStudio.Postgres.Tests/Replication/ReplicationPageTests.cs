@@ -4,7 +4,7 @@ using Bunit;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Replication;

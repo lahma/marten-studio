@@ -15,6 +15,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Sources;
@@ -122,7 +123,7 @@ internal sealed class LongestStreamsAction(IOptions<MartenOptions> options, Colu
 
         try
         {
-            await using NpgsqlConnection connection = resolved.Target.CreateConnection(StudioConnectionUsage.Read);
+            await using NpgsqlConnection connection = resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
             await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
             // The column sets before the transaction, as every events read does: the catalog reads information_schema on this

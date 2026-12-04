@@ -1,4 +1,4 @@
-namespace DataStudio.Postgres.Services;
+namespace DataStudio.Database.Services;
 
 /// <summary>
 /// Whether a registered source could be built, and if not, why.
@@ -23,10 +23,10 @@ internal sealed record StoreAvailability(bool IsAvailable, string? Message, Date
 /// <summary>Where a tenant listing came from, which is what the selector says under it.</summary>
 internal enum TenantListSource
 {
-    /// <summary>The host named them in its options (the Marten module's <c>KnownTenantIds</c>).</summary>
+    /// <summary>The host named them in its options (a store module's <c>KnownTenantIds</c>).</summary>
     Configured,
 
-    /// <summary>The source's own configuration carried them (Marten's database descriptors).</summary>
+    /// <summary>The source's own configuration carried them (a store's database descriptors).</summary>
     Descriptor,
 
     /// <summary>They were read out of the tenant columns of the source's own tables, bounded.</summary>

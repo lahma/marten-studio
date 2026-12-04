@@ -1,7 +1,7 @@
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Find;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Find;
 
 namespace DataStudio.Marten.Tests.Support;

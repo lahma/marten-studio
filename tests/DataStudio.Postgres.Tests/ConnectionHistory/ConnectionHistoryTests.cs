@@ -7,11 +7,11 @@ using Microsoft.Extensions.Options;
 
 using Npgsql;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.ConnectionHistory;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Tests.ConnectionHistory;
 
@@ -490,9 +490,9 @@ public class ConnectionHistoryTests
 
         public string Server => "localhost";
 
-        public NpgsqlDataSource? DataSource => null;
+        public System.Data.Common.DbDataSource? DataSource => null;
 
-        public NpgsqlConnection CreateConnection(StudioConnectionUsage usage) =>
+        public System.Data.Common.DbConnection CreateConnection(StudioConnectionUsage usage) =>
             throw new NotSupportedException("The sampler opens only a database that has a data source.");
     }
 

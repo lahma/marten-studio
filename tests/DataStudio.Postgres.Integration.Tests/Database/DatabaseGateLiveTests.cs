@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
 
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;

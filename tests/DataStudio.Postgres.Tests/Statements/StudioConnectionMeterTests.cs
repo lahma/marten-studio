@@ -4,8 +4,8 @@ using System.Diagnostics;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Sources;
 
 using static DataStudio.Postgres.Tests.Statements.StatementsTestFacts;
 

@@ -5,7 +5,7 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Postgres.Components.Pages.Query;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Tests.Statements;
 

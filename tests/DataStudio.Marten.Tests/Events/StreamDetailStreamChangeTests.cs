@@ -6,7 +6,7 @@ using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
 
 using StreamState = DataStudio.Marten.Services.Events.StreamState;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Events;
 

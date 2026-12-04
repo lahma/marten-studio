@@ -4,7 +4,7 @@ using DataStudio.Components;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Health;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;

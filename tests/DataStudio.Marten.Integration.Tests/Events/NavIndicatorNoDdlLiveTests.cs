@@ -6,7 +6,7 @@ using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Projections;
 
 using Microsoft.Extensions.DependencyInjection;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Live;
 
 namespace DataStudio.Marten.Integration.Tests.Events;

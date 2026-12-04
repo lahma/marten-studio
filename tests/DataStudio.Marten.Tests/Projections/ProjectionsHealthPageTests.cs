@@ -11,7 +11,7 @@ using DataStudio.Marten.Tests.Health;
 using Microsoft.Extensions.DependencyInjection;
 
 using Page = DataStudio.Marten.Components.Pages.Projections.Projections;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Tests.Projections;

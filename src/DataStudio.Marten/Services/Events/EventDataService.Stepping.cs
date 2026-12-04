@@ -10,7 +10,7 @@ using DataStudio.Marten.Internal.Sql;
 
 using Npgsql;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Services.Json;
 
 namespace DataStudio.Marten.Services.Events;

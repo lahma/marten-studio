@@ -1,8 +1,8 @@
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Query;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Marten.Tests.Query;

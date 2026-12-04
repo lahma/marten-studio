@@ -2,7 +2,7 @@ using Bunit;
 
 using DataStudio.Postgres.Components.Pages.Server;
 using DataStudio.Postgres.Components.Shared;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Aurora;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Server;

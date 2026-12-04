@@ -8,11 +8,12 @@ using Microsoft.Extensions.Logging;
 
 using Npgsql;
 
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Aurora;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Server;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Aurora;

@@ -39,6 +39,9 @@ public class PostgresFenceTests
 
     private const string Diagnostics = "DataStudio.Postgres.Diagnostics";
 
+    /// <summary>The neutral core the engine is built on: fenced here like the engine, and by <c>DatabaseCoreFenceTests</c> in full.</summary>
+    private const string DatabaseCore = "DataStudio.Database.Core";
+
     /// <summary>The shell (v2 step 3): the one project beside the engine that this one references.</summary>
     private const string Shell = "DataStudio";
 
@@ -62,7 +65,8 @@ public class PostgresFenceTests
     /// </summary>
     public static TheoryData<string, string, string> ProjectFiles => new()
     {
-        { "src", Diagnostics, "Npgsql,Microsoft.Extensions.Logging.Abstractions,Microsoft.Extensions.Options,Microsoft.Extensions.Diagnostics.HealthChecks" },
+        { "src", DatabaseCore, "Microsoft.Extensions.Logging.Abstractions" },
+        { "src", Diagnostics, "Npgsql,Microsoft.Extensions.Logging.Abstractions,Microsoft.Extensions.Options,Microsoft.Extensions.Diagnostics.HealthChecks," + DatabaseCore },
         { "src", Shared, Diagnostics + "," + Shell },
         { "tests", TestProject, Shared + ",bunit" },
     };
@@ -73,9 +77,10 @@ public class PostgresFenceTests
     /// </summary>
     public static TheoryData<string, string, string> RestoreGraphs => new()
     {
-        { "src", Diagnostics, "Npgsql,Microsoft.Extensions.Logging.Abstractions,Microsoft.Extensions.Options,Microsoft.Extensions.Diagnostics.HealthChecks" },
-        { "src", Shared, "Npgsql,Microsoft.AspNetCore.App.Internal.Assets," + Diagnostics + "," + Shell },
-        { "tests", TestProject, "Npgsql,Microsoft.AspNetCore.App.Internal.Assets," + Shared + "," + Diagnostics + "," + Shell },
+        { "src", DatabaseCore, "Microsoft.Extensions.Logging.Abstractions" },
+        { "src", Diagnostics, "Npgsql,Microsoft.Extensions.Logging.Abstractions,Microsoft.Extensions.Options,Microsoft.Extensions.Diagnostics.HealthChecks," + DatabaseCore },
+        { "src", Shared, "Npgsql,Microsoft.AspNetCore.App.Internal.Assets," + Diagnostics + "," + DatabaseCore + "," + Shell },
+        { "tests", TestProject, "Npgsql,Microsoft.AspNetCore.App.Internal.Assets," + Shared + "," + Diagnostics + "," + DatabaseCore + "," + Shell },
     };
 
     [Fact]
@@ -90,6 +95,18 @@ public class PostgresFenceTests
         references.Where(IsMartenFamily).Should().BeEmpty(
             "DataStudio.Postgres.dll must run in a host with no Marten at all, so it may reference no Marten, JasperFx or Weasel "
             + "assembly, the Marten module's included");
+    }
+
+    [Fact]
+    public void The_database_core_assembly_references_no_Marten_JasperFx_or_Weasel_assembly()
+    {
+        string[] references = [.. typeof(DataStudio.Database.Services.StudioScope).Assembly.GetReferencedAssemblies().Select(static x => x.Name!)];
+
+        // Not vacuous: the list is the real one - the Microsoft.Extensions abstractions are on it.
+        references.Should().Contain("Microsoft.Extensions.Logging.Abstractions", "the core logs through the abstractions");
+
+        references.Where(IsMartenFamily).Should().BeEmpty(
+            "DataStudio.Database.Core.dll must run in a host with no Marten at all, so it may reference no Marten, JasperFx or Weasel assembly");
     }
 
     [Fact]
@@ -212,7 +229,7 @@ public class PostgresFenceTests
         string[] assemblies = [.. Directory.EnumerateFiles(AppContext.BaseDirectory, "*.dll").Select(Path.GetFileNameWithoutExtension).OfType<string>()];
 
         // Not vacuous: the folder is the real one - the studio, its engine and Npgsql are in it.
-        assemblies.Should().Contain(Shared).And.Contain(Diagnostics).And.Contain("Npgsql");
+        assemblies.Should().Contain(Shared).And.Contain(Diagnostics).And.Contain(DatabaseCore).And.Contain("Npgsql");
 
         assemblies.Where(IsMartenFamily).Should().BeEmpty(
             "nothing this suite references may bring Marten, JasperFx or Weasel with it: " + string.Join(", ", assemblies.Where(IsMartenFamily)));

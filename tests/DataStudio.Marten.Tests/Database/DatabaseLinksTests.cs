@@ -1,8 +1,8 @@
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Components;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Tests.Database;
 

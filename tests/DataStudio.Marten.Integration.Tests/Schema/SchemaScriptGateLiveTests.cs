@@ -8,6 +8,7 @@ using Marten;
 using Marten.Schema;
 
 using DataStudio.Marten.Integration.Tests.Database;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 

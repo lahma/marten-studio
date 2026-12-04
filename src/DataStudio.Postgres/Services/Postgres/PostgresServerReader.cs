@@ -5,6 +5,8 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
@@ -125,7 +127,7 @@ internal sealed class PostgresServerReader : IPostgresServerReader
         // where a client-side timeout only breaks the connection.
         int commandTimeout = (int) Math.Ceiling(settings.QueryTimeout.TotalSeconds) + 5;
 
-        await using NpgsqlConnection connection = database.CreateConnection(StudioConnectionUsage.Read);
+        await using NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.Read);
         await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
         ServerPlatformRow row = await session

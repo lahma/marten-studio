@@ -4,8 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
 
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Sources;
+using DataStudio.Database.Services.Sources;
+using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Postgres.Services.Connection;
 
@@ -116,7 +117,7 @@ internal static class NamedPoolIdentities
         {
             budget.CancelAfter(context.Settings.QueryTimeout);
 
-            Take(context.Target.DataSource);
+            Take(context.Target.NpgsqlDataSource());
 
             // The provider is scoped, and this read may be over the root provider (the Connection page's is): a scope of its own.
             if (found.Count < wanted.Count && context.Services.GetService<IServiceScopeFactory>() is { } factory)
@@ -127,7 +128,7 @@ internal static class NamedPoolIdentities
                 {
                     int attempts = 0;
 
-                    await foreach (NpgsqlDataSource dataSource in provider.HeldDataSourcesAsync(budget.Token).WithCancellation(budget.Token).ConfigureAwait(false))
+                    await foreach (System.Data.Common.DbDataSource held in provider.HeldDataSourcesAsync(budget.Token).WithCancellation(budget.Token).ConfigureAwait(false))
                     {
                         // Cut off only when a source beyond the cap exists: the cap's last source being the walk's last is no loss.
                         if (attempts++ >= MaxExamined)
@@ -136,7 +137,8 @@ internal static class NamedPoolIdentities
                             break;
                         }
 
-                        Take(dataSource);
+                        // Every source of the Postgres and Marten modules holds Npgsql data sources; another kind is not a pool this reads.
+                        Take(held as NpgsqlDataSource);
 
                         if (found.Count >= wanted.Count)
                         {

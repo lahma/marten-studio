@@ -1,4 +1,5 @@
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
 
@@ -485,7 +486,7 @@ internal sealed class DatabaseCatalog
         // with a message, where a client-side timeout only breaks the connection.
         int commandTimeout = (int) Math.Ceiling(settings.QueryTimeout.TotalSeconds) + 5;
 
-        await using NpgsqlConnection connection = database.CreateConnection(StudioConnectionUsage.Read);
+        await using NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.Read);
         await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
 
         return await session

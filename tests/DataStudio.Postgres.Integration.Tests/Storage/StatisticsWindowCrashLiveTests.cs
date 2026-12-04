@@ -7,7 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Sources;
 
@@ -123,7 +124,7 @@ public class StatisticsWindowCrashLiveTests
             await StorageLive.UntilAsync(
                 async () =>
                 {
-                    await using NpgsqlConnection pooled = resolved.Target.CreateConnection(StudioConnectionUsage.ReadWrite);
+                    await using NpgsqlConnection pooled = resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.ReadWrite);
 
                     try
                     {

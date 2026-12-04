@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Services;
 
 // 1.0-C43's events, 9460-9464: the opt-in connection history's sampler (issue #43). In a file of their own; the class's own

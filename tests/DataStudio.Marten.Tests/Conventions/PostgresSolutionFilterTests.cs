@@ -5,7 +5,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 
 /// <summary>
 /// <c>data-studio-postgres.slnf</c> - the solution filter the latest-Npgsql pass restores, builds and tests - holds exactly
-/// the projects that set <c>DataStudioPostgresPinsNpgsql</c> and the shell they reference (which has no Npgsql to pin), and is
+/// the projects that set <c>DataStudioPostgresPinsNpgsql</c> and the shell and the database core they reference (which have no Npgsql to pin), and is
 /// closed: nothing it builds reaches a project outside it.
 /// </summary>
 /// <remarks>
@@ -28,6 +28,12 @@ public class PostgresSolutionFilterTests
     /// </summary>
     private const string ShellProject = "src/DataStudio/DataStudio.csproj";
 
+    /// <summary>
+    /// The other project the filter holds without its setting the property (3.0): the database core, which the engine references and which references no
+    /// Npgsql at all (DatabaseCoreFenceTests) - so, like the shell, it has nothing for the pass to hand it and is in the filter because the filter is closed.
+    /// </summary>
+    private const string DatabaseCoreProject = "src/DataStudio.Database.Core/DataStudio.Database.Core.csproj";
+
     private static string FilterFile => RepositoryRoot.Combine("data-studio-postgres.slnf");
 
     [Fact]
@@ -38,11 +44,12 @@ public class PostgresSolutionFilterTests
         // Not vacuous: the shared studio and the engine it is built on set the property, and the scan found both.
         pinning.Should().Contain("src/DataStudio.Postgres/DataStudio.Postgres.csproj").And.Contain("src/DataStudio.Postgres.Diagnostics/DataStudio.Postgres.Diagnostics.csproj");
 
-        FilterProjects().Should().BeEquivalentTo([.. pinning, ShellProject],
+        FilterProjects().Should().BeEquivalentTo([.. pinning, ShellProject, DatabaseCoreProject],
             "data-studio-postgres.slnf is what the latest-Npgsql pass builds and tests: a project that sets " +
             $"{PinProperty} and is missing from it is never tested at that Npgsql, and one listed without setting it " +
-            "ignores the version the pass hands it - the shell alone excepted, which has no Npgsql and is referenced from inside the filter");
+            "ignores the version the pass hands it - the shell and the database core alone excepted, which have no Npgsql and are referenced from inside the filter");
         pinning.Should().NotContain(ShellProject, "the shell references no Npgsql, so it pins none");
+        pinning.Should().NotContain(DatabaseCoreProject, "the database core references no Npgsql, so it pins none");
     }
 
     [Fact]

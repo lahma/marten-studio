@@ -5,7 +5,7 @@ using JasperFx.Events.Projections;
 using Marten.Storage;
 
 using Microsoft.Extensions.Logging;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Services.Live;
 

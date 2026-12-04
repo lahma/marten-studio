@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-using DataStudio.Postgres.Services.Live;
+using DataStudio.Database.Services.Live;
 
 namespace DataStudio.Marten.Services.Shapes;
 

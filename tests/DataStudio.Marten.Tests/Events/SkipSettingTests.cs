@@ -4,7 +4,7 @@ using Marten.Storage;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Support;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Services;
 
 using Microsoft.AspNetCore.Components.Authorization;

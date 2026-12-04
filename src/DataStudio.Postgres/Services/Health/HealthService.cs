@@ -1,4 +1,6 @@
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
@@ -308,7 +310,7 @@ internal sealed class HealthService : IHealthService
             Checks = statuses,
             History = history.Read(storeKey, databaseId).Describe(cache.Now),
             Cost = database ? meter.Total(CostKey(resolved.Target)) : null,
-            StudioConnections = database && DataStudio.Postgres.Internal.Sql.StudioConnectionPools.Of(resolved.Target.DataSource) is { } share
+            StudioConnections = database && DataStudio.Postgres.Internal.Sql.StudioConnectionPools.Of(resolved.Target.NpgsqlDataSource()) is { } share
                 ? new StudioConnectionShare(share.Max, share.InUse, share.Configured, share.PoolSize)
                 : null,
             CostWithheld = database ? null : gate.WhyNot(HealthGate.Database),
@@ -426,7 +428,7 @@ internal sealed class HealthService : IHealthService
     /// </summary>
     private static string CostKey(IStudioDatabase database)
     {
-        using Npgsql.NpgsqlConnection connection = database.CreateConnection(StudioConnectionUsage.ReadWrite);
+        using Npgsql.NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.ReadWrite);
         return StudioDatabaseTime.KeyOf(connection);
     }
 

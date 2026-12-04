@@ -10,6 +10,9 @@ using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Marten.Services.Connection;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Live;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Documents;
@@ -394,7 +397,7 @@ public class StudioRegistrationTests
     }
 
     private static readonly Assembly[] StudioAssemblies =
-        [.. new[] { typeof(MartenOptions).Assembly, typeof(StudioCoreRegistration).Assembly, typeof(DiagnosticsCoreRegistration).Assembly, typeof(StudioShellDescriptor).Assembly }.Distinct()];
+        [.. new[] { typeof(MartenOptions).Assembly, typeof(StudioCoreRegistration).Assembly, typeof(DiagnosticsCoreRegistration).Assembly, typeof(StudioShellDescriptor).Assembly, typeof(StudioLogThrottle).Assembly }.Distinct()];
 
     private static (Type Service, ServiceLifetime Lifetime, How How, Type Implementation) Read(ServiceDescriptor descriptor) =>
         descriptor switch

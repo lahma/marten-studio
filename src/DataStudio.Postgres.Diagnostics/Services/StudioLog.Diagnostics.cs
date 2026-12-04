@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Services;
 
 // W5-API's events, 9250-9254: the public diagnostics API (D31). In a file of their own so that no other packet's event block

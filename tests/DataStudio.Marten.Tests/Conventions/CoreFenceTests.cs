@@ -58,7 +58,10 @@ public class CoreFenceTests
     /// <summary>The shell's folder (v2 step 3): an assembly of its own since then, and inside the same fence - it names no Marten, as nothing beneath the modules does.</summary>
     private const string ShellRoot = "src/DataStudio/";
 
-    private static readonly string[] SharedRoots = [SharedRoot, DiagnosticsRoot, ShellRoot];
+    /// <summary>The database core's folder, which the engine is built on (no ASP.NET Core, no driver): inside the same fence, since the scope, the source seam and the log values moved there.</summary>
+    private const string DatabaseCoreRoot = "src/DataStudio.Database.Core/";
+
+    private static readonly string[] SharedRoots = [SharedRoot, DiagnosticsRoot, DatabaseCoreRoot, ShellRoot];
 
     /// <summary>Whether a repository-relative path is a file of the shared studio: the UI's, the shell's or the engine's.</summary>
     private static bool IsShared(string file) => SharedRoots.Any(root => file.StartsWith(root, StringComparison.Ordinal));
@@ -266,9 +269,11 @@ public class CoreFenceTests
 
     private static bool IsShell(string file) => file.StartsWith(ShellFolder, StringComparison.Ordinal);
 
-    /// <summary>The namespace a file of the shared studio declares by its folder: <c>DataStudio.*</c> below <c>Shell/</c>, <c>DataStudio.Postgres.*</c> elsewhere.</summary>
+    /// <summary>The namespace a file of the shared studio declares by its folder: <c>DataStudio.*</c> below <c>Shell/</c>, <c>DataStudio.Database.*</c> below the database core, <c>DataStudio.Postgres.*</c> elsewhere.</summary>
     private static string SharedNamespace(string file) =>
-        IsShell(file) ? FolderNamespace(ShellRootNamespace, file[ShellFolder.Length..]) : FolderNamespace("DataStudio.Postgres", BelowShared(file));
+        IsShell(file) ? FolderNamespace(ShellRootNamespace, file[ShellFolder.Length..])
+        : file.StartsWith(DatabaseCoreRoot, StringComparison.Ordinal) ? FolderNamespace("DataStudio.Database", file[DatabaseCoreRoot.Length..])
+        : FolderNamespace("DataStudio.Postgres", BelowShared(file));
 
     private static readonly Regex RazorNamespaceName = new(@"^\s*@namespace\s+(?<name>[\w.]+)", RegexOptions.Multiline | RegexOptions.CultureInvariant, RegexTimeout);
 
@@ -554,6 +559,7 @@ public class CoreFenceTests
         [
             .. Directory.EnumerateFiles(RepositoryRoot.Combine("src", StudioProjects.Shared), "*.csproj", SearchOption.TopDirectoryOnly),
             .. Directory.EnumerateFiles(RepositoryRoot.Combine("src", StudioProjects.Diagnostics), "*.csproj", SearchOption.TopDirectoryOnly),
+            .. Directory.EnumerateFiles(RepositoryRoot.Combine("src", "DataStudio.Database.Core"), "*.csproj", SearchOption.TopDirectoryOnly),
             .. RepositoryProjectFiles
                 .Select(static x => RepositoryRoot.Combine(x))
                 .Where(File.Exists),
@@ -561,7 +567,8 @@ public class CoreFenceTests
 
         projectFiles.Select(SourceScanner.Relative).Should().Contain(
             "src/DataStudio.Postgres/DataStudio.Postgres.csproj", "scanning no project file would pass for the wrong reason")
-            .And.Contain("src/DataStudio.Postgres.Diagnostics/DataStudio.Postgres.Diagnostics.csproj", "the engine's project is inside the fence too");
+            .And.Contain("src/DataStudio.Postgres.Diagnostics/DataStudio.Postgres.Diagnostics.csproj", "the engine's project is inside the fence too")
+            .And.Contain("src/DataStudio.Database.Core/DataStudio.Database.Core.csproj", "and so is the database core's");
 
         foreach (string file in projectFiles)
         {

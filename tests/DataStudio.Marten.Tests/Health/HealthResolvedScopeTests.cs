@@ -2,6 +2,7 @@ using DataStudio.Services;
 using Marten.Storage;
 
 using Microsoft.Extensions.DependencyInjection;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 

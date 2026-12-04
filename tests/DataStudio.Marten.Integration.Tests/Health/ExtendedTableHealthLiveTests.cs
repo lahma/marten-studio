@@ -1,5 +1,6 @@
 using DataStudio.Marten.Integration.Tests.Database;
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 
@@ -11,7 +12,6 @@ using Weasel.Postgresql.Tables;
 
 using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Schema;

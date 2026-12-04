@@ -8,6 +8,7 @@ using Marten;
 using DataStudio.Sample.Marten.Domain;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 
 using Microsoft.AspNetCore.Components.Authorization;
@@ -16,7 +17,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 using Npgsql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 

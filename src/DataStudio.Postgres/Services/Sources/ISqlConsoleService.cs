@@ -1,3 +1,5 @@
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Postgres.Services.Sources;

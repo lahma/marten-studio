@@ -8,7 +8,7 @@ using JasperFx.Descriptors;
 using DataStudio.Marten.Services;
 
 using Microsoft.AspNetCore.Components;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Components;
 

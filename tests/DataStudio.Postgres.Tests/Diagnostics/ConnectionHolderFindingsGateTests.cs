@@ -41,7 +41,7 @@ public class ConnectionHolderFindingsGateTests
     }
 
     private static (IReadOnlyList<DataStudio.Postgres.PostgresFinding> Findings, IReadOnlyList<DataStudio.Postgres.PostgresCheck> Checks, int Withheld) Build(bool includeActivity) =>
-        DiagnosticsSnapshotBuilder.Findings(Swept().Results, Gate(includeActivity), NoStudioRuntime.Instance, "store", new DataStudio.Postgres.Services.StudioScope("main", "db1", null));
+        DiagnosticsSnapshotBuilder.Findings(Swept().Results, Gate(includeActivity), NoStudioRuntime.Instance, "store", new DataStudio.Database.Services.StudioScope("main", "db1", null));
 
     [Fact]
     public void Both_checks_are_catalogued_as_requiring_activity()

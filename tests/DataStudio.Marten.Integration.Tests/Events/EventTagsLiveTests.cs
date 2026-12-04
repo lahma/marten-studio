@@ -20,7 +20,7 @@ using NpgsqlTypes;
 // JasperFx.Events has an EventTag of its own (what Marten appends); the studio's is what a read returns.
 using EventTag = DataStudio.Marten.Services.Events.EventTag;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Marten.Integration.Tests.Events;

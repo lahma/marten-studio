@@ -1,4 +1,5 @@
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
@@ -653,7 +654,7 @@ internal sealed class HealthConnection : IAsyncDisposable
 
         await ResetAsync().ConfigureAwait(false);
 
-        NpgsqlConnection fresh = database.CreateConnection(StudioConnectionUsage.ReadWrite);
+        NpgsqlConnection fresh = database.CreateNpgsqlConnection(StudioConnectionUsage.ReadWrite);
 
         try
         {

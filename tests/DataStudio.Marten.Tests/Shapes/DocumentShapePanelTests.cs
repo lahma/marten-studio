@@ -9,7 +9,7 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
 

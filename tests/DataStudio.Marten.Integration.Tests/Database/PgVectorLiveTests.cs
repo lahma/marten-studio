@@ -4,6 +4,7 @@ using Marten;
 using Marten.Schema;
 
 using DataStudio.Marten.Internal.Sql;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 
@@ -15,7 +16,6 @@ using Npgsql;
 
 using Testcontainers.PostgreSql;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

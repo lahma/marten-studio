@@ -423,7 +423,7 @@ public class HealthPageTests
 
         // Stamped with the scope they are read for, as the real health service stamps a glance: the toast ignores one
         // read for any other scope.
-        DataStudio.Postgres.Services.StudioScope scope = context.State.ActiveScope!;
+        DataStudio.Database.Services.StudioScope scope = context.State.ActiveScope!;
 
         // The first look at a database only takes note of what is there: a warning, and no Critical.
         context.NavBadges.Health = new HealthGlance(DateTimeOffset.UtcNow, 0, 1, []) { Scope = scope };

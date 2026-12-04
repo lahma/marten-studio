@@ -3,6 +3,7 @@ using System.Globalization;
 
 using Npgsql;
 
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Postgres.Services.Query;

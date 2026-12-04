@@ -994,3 +994,16 @@ No advisory is published against Npgsql 8.0.3 or any later version: the GitHub a
 Exit: the floor rises for a bug, a missing member or an advisory below it (*The rule for floors*). It could go down to 8.0.8 only with a catalogue that models Npgsql 8 (the owner's decision), and never below 8.0.3.
 
 **2026-12-04 - the latest-tested Dekaf moves from 1.32.0 to 1.32.1; the floor stays 1.31.0 (packet 460-L).** Dekaf 1.32.1 (nuget.org, 2026-12-04) changes two consumer paths since 1.32.0: a non-retriable partition fetch error schedules no metadata refresh (thomhurst/Dekaf#4385), and `IncrementalAssign` honours an explicit offset on a partition that is already assigned (#4387). Their nuspecs differ only in their own version. The floor stays: the driver works correctly on 1.31.0, and the classification tripwires and the Dekaf live classes pass at 1.32.1.
+
+**2026-12-04 — `DataStudio.Database.Core` is the tenth package, and takes `Microsoft.Extensions.Logging.Abstractions` (floor `10.0.0`).** The scope (store, database
+and tenant), the source seam over `DbConnection` and `DbDataSource`, and the bounded log values and throttle move out of `DataStudio.Postgres.Diagnostics` into a package
+with no ASP.NET Core and no database driver, so that a SQLite module (and a Fisher module on it) can build on them without referencing Npgsql. It takes one package,
+`Microsoft.Extensions.Logging.Abstractions`, because the log throttle returns a `LogLevel`; nothing already present can supply that enum (the BCL has none), and the
+engine already takes the same package at the same floor. The row is the engine's own conditional one (`DataStudioDiagnosticsPinsExtensions`, `DataStudioExtensionsVersion`):
+the project sets the same switch, so the latest-Npgsql pass, which moves the engine's rows to 11.0.0, moves this one with it, and the engine (which references the core)
+and the core never disagree. No other row changes; the other three engine abstractions, `Npgsql` and the health-check package stay the engine's alone, and the core's nuspec
+names `Microsoft.Extensions.Logging.Abstractions` and, by central transitive pinning, the `Microsoft.Extensions.DependencyInjection.Abstractions` that it depends on itself
+(same group, same floor, measured when the core was first packed), and nothing else (`Pack` asserts both lines). The engine is packed with an exact dependency, `DataStudio.Database.Core [x.y.z]`
+(the pin the Postgres module has on the engine), and `Pack` asserts that line too. The id is new, so it has no release to compare with: its project empties
+`PackageValidationBaselineVersion` until the release after its first, as `DataStudio.Kafka.Dekaf` did in 3.0.0-preview.2. The existing trusted-publishing policy covers every id of
+the repository, so the new id needs no setup on nuget.org.

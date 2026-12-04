@@ -6,7 +6,8 @@ using JasperFx.Descriptors;
 using Marten;
 using Marten.Storage;
 
-using DataStudio.Postgres.Services.Sources;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -180,7 +181,7 @@ internal sealed class MartenSourceProvider : IStudioSourceProvider
     /// one, D27 and hard rule 14), in registration order. A store that will not build, or whose held databases cannot be listed,
     /// contributes none (logged as 9210 or 9213, throttled).
     /// </remarks>
-    public async IAsyncEnumerable<Npgsql.NpgsqlDataSource> HeldDataSourcesAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<System.Data.Common.DbDataSource> HeldDataSourcesAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
         foreach (MartenStoreRegistration registration in registry.Registrations(options))
         {

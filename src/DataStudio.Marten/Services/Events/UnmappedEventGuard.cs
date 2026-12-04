@@ -4,7 +4,7 @@ using Marten.Events;
 
 using DataStudio.Marten.Services.Health.Checks;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Services.Events;
 

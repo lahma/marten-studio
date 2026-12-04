@@ -7,7 +7,7 @@ using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Events;
 

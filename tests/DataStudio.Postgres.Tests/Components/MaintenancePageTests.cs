@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Postgres.Components.Pages.Maintenance;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Maintenance;
 
 namespace DataStudio.Postgres.Tests.Components;

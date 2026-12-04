@@ -4,6 +4,7 @@ using DataStudio.Services;
 using Marten;
 
 using DataStudio.Postgres.Components.Pages.Database;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
@@ -15,7 +16,6 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.Web.HtmlRendering;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Tests.Database;
 

@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Events;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
@@ -11,7 +12,6 @@ using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Postgres.Services.Storage;
 using DataStudio.Services.Settings;
@@ -48,7 +48,7 @@ internal static class MartenDescriptor
 
     /// <summary>The source kinds the Marten module's own health checks run against: a Marten store, and nothing else.</summary>
     internal static IReadOnlySet<StudioSourceKind> MartenStoreOnly { get; } =
-        FrozenSet.Create(StudioSourceKind.MartenStore);
+        FrozenSet.Create(StudioSourceKind.Store);
 
     /// <summary>The descriptor every Marten module service and component reads.</summary>
     public static StudioDescriptor Instance { get; } = Create();

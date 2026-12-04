@@ -1,6 +1,8 @@
 using System.Globalization;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
@@ -1452,7 +1454,7 @@ internal sealed class StatementsService : IStatementsService
 
         ReadOnlySqlSession session = new(new ReadOnlySqlOptions { StatementTimeout = statementTimeout, Role = settings.SqlConsoleRole });
 
-        await using NpgsqlConnection connection = target.CreateConnection(StudioConnectionUsage.Read);
+        await using NpgsqlConnection connection = target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
         await connection.OpenStudioAsync(cancellationToken).ConfigureAwait(false);
 
         return await session.InTransactionAsync(
@@ -1865,7 +1867,7 @@ internal sealed class StatementsService : IStatementsService
     /// <summary>The key the studio's cost meter files this database under - read off an unopened connection, which costs no I/O.</summary>
     private static string CostKey(IStudioDatabase database)
     {
-        using NpgsqlConnection connection = database.CreateConnection(StudioConnectionUsage.ReadWrite);
+        using NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.ReadWrite);
         return StudioDatabaseTime.KeyOf(connection);
     }
 

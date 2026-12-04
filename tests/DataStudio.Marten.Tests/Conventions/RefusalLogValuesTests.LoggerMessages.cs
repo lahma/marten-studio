@@ -5,7 +5,7 @@ using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.Logging;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Conventions;
 

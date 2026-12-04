@@ -18,6 +18,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 using Weasel.Storage;
@@ -65,7 +66,7 @@ internal sealed class EventShapeCheckService : IEventShapeCheck
 
     // What E05's statistics say the log holds, kept half a minute per database by this service (one per circuit - the service is scoped,
     // so this is not shared between visitors): one catalog read, however many names a click asks about. On the host's clock.
-    private readonly DataStudio.Postgres.Services.Live.StudioSnapshotCache statisticsAliases;
+    private readonly DataStudio.Database.Services.Live.StudioSnapshotCache statisticsAliases;
 
     /// <summary>How long a counted listing the caller holds is trusted to confirm a name: the cache's five minutes.</summary>
     private static readonly TimeSpan ListingTrust = ShapeCheckLimits.TimeToLive;
@@ -101,7 +102,7 @@ internal sealed class EventShapeCheckService : IEventShapeCheck
         this.cache = cache;
         this.logger = logger;
         this.timeProvider = timeProvider;
-        statisticsAliases = new DataStudio.Postgres.Services.Live.StudioSnapshotCache(timeProvider, TimeSpan.FromSeconds(30));
+        statisticsAliases = new DataStudio.Database.Services.Live.StudioSnapshotCache(timeProvider, TimeSpan.FromSeconds(30));
     }
 
     /// <summary>The wall budget of one check; a test shortens it to prove the partial result.</summary>

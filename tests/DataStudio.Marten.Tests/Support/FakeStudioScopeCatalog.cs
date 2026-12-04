@@ -1,6 +1,7 @@
 using JasperFx.Descriptors;
 
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Tests.Support;

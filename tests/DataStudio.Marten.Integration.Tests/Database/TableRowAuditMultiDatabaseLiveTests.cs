@@ -6,6 +6,7 @@ using Marten.Storage;
 
 using DataStudio.Marten.Integration.Tests.Browser;
 using DataStudio.Marten.Integration.Tests.Logging;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 
 using Microsoft.AspNetCore.Components.Authorization;

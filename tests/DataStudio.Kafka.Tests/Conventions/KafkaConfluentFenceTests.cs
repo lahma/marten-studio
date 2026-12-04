@@ -16,7 +16,7 @@ public class KafkaConfluentFenceTests
     private static readonly string[] ForbiddenFamilies = ["Marten", "JasperFx", "Weasel", "Npgsql", "Wolverine", "Dekaf", "Microsoft.AspNetCore", "Microsoft.JSInterop"];
 
     /// <summary>The projects it may never reference, exactly or below: the database modules, the Marten module, the Kafka module's adapter and the samples.</summary>
-    private static readonly string[] ForbiddenDotted = ["DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Kafka.Wolverine", "DataStudio.Sample"];
+    private static readonly string[] ForbiddenDotted = ["DataStudio.Postgres", "DataStudio.Database", "DataStudio.Marten", "DataStudio.Kafka.Wolverine", "DataStudio.Sample"];
 
     /// <summary>The projects it may never reference, exactly: the shell, and the Kafka module that sits above the engine and the driver.</summary>
     private static readonly string[] ForbiddenExact = ["DataStudio", "DataStudio.Kafka"];
@@ -34,6 +34,7 @@ public class KafkaConfluentFenceTests
     [InlineData("DataStudio.Marten", true)]
     [InlineData("DataStudio.Postgres", true)]
     [InlineData("DataStudio.Postgres.Diagnostics", true)]
+    [InlineData("DataStudio.Database.Core", true)]
     [InlineData("DataStudio.Sample.Kafka", true)]
     [InlineData("Npgsql", true)]
     [InlineData("WolverineFx.Kafka", true)]

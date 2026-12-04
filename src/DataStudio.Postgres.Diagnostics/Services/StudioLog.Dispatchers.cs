@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Services;
 
 // The dispatchers: one public method per audit and refusal event a shared site writes, in front of the event's private

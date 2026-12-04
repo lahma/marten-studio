@@ -1,8 +1,8 @@
 using Marten;
 using Marten.Storage;
 
-using DataStudio.Postgres.Services.Sources;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Marten.Services;
 
@@ -84,6 +84,6 @@ internal static class MartenScopeResources
     public static StudioSourceRegistration AsSource(this MartenStoreRegistration registration)
     {
         ArgumentNullException.ThrowIfNull(registration);
-        return new StudioSourceRegistration(registration.Key, registration.DisplayName, StudioSourceKind.MartenStore);
+        return new StudioSourceRegistration(registration.Key, registration.DisplayName, StudioSourceKind.Store);
     }
 }

@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using MartenCoordinator = Marten.Events.Daemon.Coordination.IProjectionCoordinator;
 using MartensCoordinator = Marten.Events.Daemon.Coordination.ProjectionCoordinator;
 using MartensExplicitCoordinator = Marten.Events.Daemon.Coordination.ExplicitProjectionCoordinator;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Projections;
 

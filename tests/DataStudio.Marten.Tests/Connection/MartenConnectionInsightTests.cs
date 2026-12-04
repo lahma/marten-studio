@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 using Npgsql;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Database;
 

@@ -2,7 +2,7 @@ using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Tests.Health;

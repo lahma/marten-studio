@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Postgres.Components;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
 using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;

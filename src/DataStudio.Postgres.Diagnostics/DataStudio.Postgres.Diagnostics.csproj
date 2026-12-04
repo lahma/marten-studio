@@ -37,6 +37,11 @@
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
   </ItemGroup>
 
+  <!-- The neutral core the engine is built on (scope, source seam, log values): no ASP.NET Core and no driver. The engine is packed with an exact dependency on its own build of it. -->
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio.Database.Core/DataStudio.Database.Core.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="DataStudio.Postgres" />
     <InternalsVisibleTo Include="DataStudio.Marten" />
@@ -46,6 +51,19 @@
     <InternalsVisibleTo Include="DataStudio.Postgres.Integration.Tests" />
     <InternalsVisibleTo Include="DataStudio.Kafka.Integration.Tests" />
   </ItemGroup>
+
+  <!-- The engine depends on exactly its own DataStudio.Database.Core, by the same mechanism as DataStudioPostgresPinsDiagnosticsExactly in src/DataStudio.Postgres/DataStudio.Postgres.csproj:
+       the core grants the engine its internals, so DataStudio.Database.Core [x.y.z] goes into the nuspec, not NuGet's default >=. A host that ends up with another build
+       anyway is stopped at startup by Internal/PostgresDiagnosticsVersionGuard.cs. -->
+  <Target Name="DataStudioPostgresDiagnosticsPinsDatabaseCoreExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Database.Core'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Database.Core'))' == ''"
+           Text="DataStudio.Postgres.Diagnostics must depend on exactly its own DataStudio.Database.Core build, and pack found no DataStudio.Database.Core project reference to pin." />
+  </Target>
 
   <!--
     The package is packed at the Npgsql floor and nowhere else - the same refusal, for the same reason, as

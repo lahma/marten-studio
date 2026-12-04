@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health.Checks;
@@ -329,9 +331,9 @@ public class StatementPlanServiceTests
 
         public string Server => "nowhere";
 
-        public Npgsql.NpgsqlDataSource? DataSource => null;
+        public System.Data.Common.DbDataSource? DataSource => null;
 
-        public Npgsql.NpgsqlConnection CreateConnection(StudioConnectionUsage usage)
+        public System.Data.Common.DbConnection CreateConnection(StudioConnectionUsage usage)
         {
             Opened++;
             throw new InvalidOperationException("No connection may be opened here.");

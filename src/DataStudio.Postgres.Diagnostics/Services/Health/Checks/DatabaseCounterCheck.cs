@@ -1,8 +1,9 @@
 using System.Globalization;
 
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Sources;
+using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Sources;
+using DataStudio.Postgres.Services.Database;
 
 using Npgsql;
 
@@ -120,7 +121,7 @@ internal sealed class DatabaseCounterCheck : HealthCheck<DatabaseCounterFacts>
         // The studio meters each database under its connection string's host, port and database; an unopened
         // connection says which, with no I/O.
         string meterKey;
-        using (NpgsqlConnection unopened = context.Target.CreateConnection(StudioConnectionUsage.ReadWrite))
+        using (NpgsqlConnection unopened = context.Target.CreateNpgsqlConnection(StudioConnectionUsage.ReadWrite))
         {
             meterKey = StudioDatabaseTime.KeyOf(unopened);
         }

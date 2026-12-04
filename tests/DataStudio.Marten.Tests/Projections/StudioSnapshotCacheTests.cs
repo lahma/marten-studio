@@ -1,5 +1,5 @@
 using DataStudio.Marten.Tests.Support;
-using DataStudio.Postgres.Services.Live;
+using DataStudio.Database.Services.Live;
 
 namespace DataStudio.Marten.Tests.Projections;
 

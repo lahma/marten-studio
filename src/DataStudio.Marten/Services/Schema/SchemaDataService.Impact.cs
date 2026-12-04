@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 
 using Npgsql;
 
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Services.Schema;

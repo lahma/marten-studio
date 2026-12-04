@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Net.Sockets;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
@@ -603,7 +605,7 @@ internal sealed class SqlConsoleService : ISqlConsoleService
 
         int commandTimeout = (int) Math.Ceiling(timeout.TotalSeconds) + 5;
 
-        await using NpgsqlConnection connection = admission.Resolved.Target.CreateConnection(StudioConnectionUsage.Read);
+        await using NpgsqlConnection connection = admission.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
         connection.Notice += OnNotice;
 
         try
@@ -698,7 +700,7 @@ internal sealed class SqlConsoleService : ISqlConsoleService
             Role = settings.SqlConsoleRole,
         });
 
-        await using NpgsqlConnection connection = resolved.Target.CreateConnection(StudioConnectionUsage.Read);
+        await using NpgsqlConnection connection = resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
         connection.Notice += OnNotice;
 
         try

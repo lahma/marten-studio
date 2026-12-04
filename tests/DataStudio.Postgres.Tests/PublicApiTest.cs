@@ -45,6 +45,18 @@ public class PublicApiTest
             .UseFileName("PublicApiTest_DataStudioPostgresDiagnostics");
     }
 
+    /// <summary>
+    /// The database core's baseline (3.0): the package has no public type - everything in it is internal, shared with the packages built on it - so what the generator
+    /// writes for it is nothing at all. That is asserted as text rather than snapshotted: Verify reads an empty <c>.verified.txt</c> as no baseline. A public type
+    /// appearing here is a mistake, not a feature.
+    /// </summary>
+    [Fact]
+    public void The_database_core_public_api_is_empty()
+    {
+        PublicApi(typeof(DataStudio.Database.Services.StudioScope).Assembly).Should().BeNullOrWhiteSpace(
+            "the core's surface is the empty one: a public type here would be an API nobody designed");
+    }
+
     private static string PublicApi(System.Reflection.Assembly assembly)
     {
         var options = new ApiGeneratorOptions
@@ -129,6 +141,12 @@ public class PublicApiTest
             "DataStudio.Postgres.PostgresTableOwnership",
             "DataStudio.Postgres.PostgresTableStorage",
             "DataStudio.Postgres.PostgresWalSection");
+    }
+
+    [Fact]
+    public void The_database_core_has_no_public_type()
+    {
+        Exported(typeof(DataStudio.Database.Services.StudioScope).Assembly).Should().BeEmpty("the core is internal to the packages built on it");
     }
 
     private static string[] Exported(System.Reflection.Assembly assembly) =>

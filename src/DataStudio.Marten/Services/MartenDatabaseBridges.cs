@@ -1,10 +1,10 @@
 using Marten.Storage;
 
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Postgres.Components.Shared;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten;
 
@@ -29,7 +29,7 @@ internal static class MartenDatabaseBridges
     extension(DatabasePoolSettings)
     {
         /// <summary>
-        /// The pool settings of a Marten database (<see cref="DatabasePoolSettings.Of(DataStudio.Postgres.Services.Sources.IStudioDatabase)" />).
+        /// The pool settings of a Marten database (<see cref="DatabasePoolSettings.Of(DataStudio.Database.Services.Sources.IStudioDatabase)" />).
         /// Callers: <c>ConnectionBudgetCheck</c> and <c>DaemonPoolCheck</c>.
         /// </summary>
         /// <param name="database">The Marten database.</param>

@@ -2,6 +2,8 @@ using DataStudio.Services.Settings;
 using Marten;
 
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Marten.Tests.Support;
@@ -195,7 +197,7 @@ public class StudioSpineTests
     {
         await using SourceHarness harness = SourceHarness.Create();
 
-        harness.Sources.Registrations().Should().Equal(new StudioSourceRegistration("default", "Default", StudioSourceKind.MartenStore));
+        harness.Sources.Registrations().Should().Equal(new StudioSourceRegistration("default", "Default", StudioSourceKind.Store));
         harness.Sources.Find("DEFAULT").Should().Be(harness.Sources.Registrations()[0], "keys compare ignoring case");
         harness.Sources.Find("nope").Should().BeNull();
 
@@ -221,7 +223,7 @@ public class StudioSpineTests
         ResolvedScope resolved = await harness.Resolver.ResolveAsync(new StudioScope("default", string.Empty, null), null, Token);
 
         resolved.Store.Should().BeSameAs(harness.Store);
-        resolved.Source.Should().Be(new StudioSourceRegistration("default", "Default", StudioSourceKind.MartenStore));
+        resolved.Source.Should().Be(new StudioSourceRegistration("default", "Default", StudioSourceKind.Store));
         resolved.Target.Identity.Should().Be(resolved.Database.Id.Identity);
         MartenSourceDatabase.Unwrap(resolved.Target).Should().BeSameAs(resolved.Database);
         resolved.Should().Be(new ResolvedScope(resolved.Scope, resolved.Registration, resolved.Store, resolved.Database), "a wrapper of one instance is equal to another of it");

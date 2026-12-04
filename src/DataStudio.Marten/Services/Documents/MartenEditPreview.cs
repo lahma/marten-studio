@@ -2,7 +2,7 @@ using JasperFx.Documents;
 
 using Marten;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Services.Json;
 
 namespace DataStudio.Marten.Services.Documents;

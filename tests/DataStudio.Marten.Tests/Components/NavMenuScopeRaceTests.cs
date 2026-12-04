@@ -5,7 +5,7 @@ using Bunit;
 using DataStudio.Components.Layout;
 using JasperFx.Descriptors;
 
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Live;
 

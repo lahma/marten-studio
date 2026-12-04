@@ -1,6 +1,8 @@
 using System.Globalization;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
 
@@ -238,7 +240,7 @@ internal sealed class HypotheticalIndexReader
         ReadOnlySqlSession session = Session();
         int commandTimeout = CommandTimeoutSeconds();
 
-        await using NpgsqlConnection connection = database.CreateConnection(StudioConnectionUsage.Read);
+        await using NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.Read);
         await connection.OpenStudioAsync(cancellationToken).ConfigureAwait(false);
 
         int processId = connection.ProcessID;
@@ -345,7 +347,7 @@ internal sealed class HypotheticalIndexReader
             return cached;
         }
 
-        await using NpgsqlConnection connection = database.CreateConnection(StudioConnectionUsage.Read);
+        await using NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.Read);
         await connection.OpenStudioAsync(cancellationToken).ConfigureAwait(false);
 
         return await AvailabilityAsync(connection, Session(), key, CommandTimeoutSeconds(), cancellationToken).ConfigureAwait(false);
@@ -392,7 +394,7 @@ internal sealed class HypotheticalIndexReader
         ReadOnlySqlSession session = Session(planner.StatementTimeout);
         int commandTimeout = CommandTimeoutSeconds(planner.StatementTimeout);
 
-        await using NpgsqlConnection connection = database.CreateConnection(StudioConnectionUsage.Read);
+        await using NpgsqlConnection connection = database.CreateNpgsqlConnection(StudioConnectionUsage.Read);
         await connection.OpenStudioAsync(cancellationToken).ConfigureAwait(false);
 
         HypotheticalIndexAvailability usable = await AvailabilityAsync(connection, session, key, commandTimeout, cancellationToken).ConfigureAwait(false);

@@ -2,8 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 using DataStudio.Postgres;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Marten.Tests.Health;
 

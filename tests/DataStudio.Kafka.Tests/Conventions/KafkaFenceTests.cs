@@ -22,7 +22,7 @@ public class KafkaFenceTests
     /// <summary>The assemblies and packages the module must never reference, exactly or as a dotted prefix.</summary>
     private static readonly string[] ForbiddenNames =
     [
-        "DataStudio.Marten", "DataStudio.Postgres", "DataStudio.Postgres.Diagnostics", "DataStudio.Kafka.Wolverine", "DataStudio.Sample",
+        "DataStudio.Marten", "DataStudio.Postgres", "DataStudio.Postgres.Diagnostics", "DataStudio.Database", "DataStudio.Kafka.Wolverine", "DataStudio.Sample",
     ];
 
     /// <summary>The third-party families the module must never reference, by the prefix their packages and assemblies share.</summary>
@@ -81,6 +81,7 @@ public class KafkaFenceTests
     [Theory]
     [InlineData("DataStudio.Postgres", "DataStudio.Postgres.csproj")]
     [InlineData("DataStudio.Postgres.Diagnostics", "DataStudio.Postgres.Diagnostics.csproj")]
+    [InlineData("DataStudio.Database.Core", "DataStudio.Database.Core.csproj")]
     public void No_database_assembly_grants_its_internals_to_this_suite(string project, string file)
     {
         XDocument document = XDocument.Load(RepositoryRoot.Combine("src", project, file));
@@ -119,6 +120,7 @@ public class KafkaFenceTests
     [InlineData("DataStudio.Marten.Tests", true)]
     [InlineData("DataStudio.Postgres", true)]
     [InlineData("DataStudio.Postgres.Diagnostics", true)]
+    [InlineData("DataStudio.Database.Core", true)]
     [InlineData("DataStudio.Kafka.Wolverine", true)]
     [InlineData("DataStudio.Sample.Kafka", true)]
     [InlineData("DataStudio.Sample.Marten.Domain", true)]

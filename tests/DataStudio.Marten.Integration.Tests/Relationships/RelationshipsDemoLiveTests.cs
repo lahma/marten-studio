@@ -10,6 +10,8 @@ using DataStudio.Marten.Integration.Tests.Database;
 using DataStudio.Marten.Integration.Tests.Logging;
 using DataStudio.Sample.Marten.Domain;
 using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Live;
 using DataStudio.Postgres.Services.Database;
 
 using Microsoft.AspNetCore.Authorization;
@@ -20,7 +22,6 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Live;
 using DataStudio.Postgres.Services.Relationships;
 
 namespace DataStudio.Marten.Integration.Tests.Relationships;

@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Services;
 
 // W5-Q1's events, 9450-9459: the Statements page. In a file of their own so that the wave-5 packets' event blocks never

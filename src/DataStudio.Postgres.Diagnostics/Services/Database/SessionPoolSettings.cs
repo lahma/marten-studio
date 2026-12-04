@@ -1,5 +1,6 @@
-using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Sources;
+using DataStudio.Database.Services.Sources;
+using DataStudio.Postgres.Services.Connection;
 
 using Npgsql;
 
@@ -40,7 +41,7 @@ internal sealed record DatabasePoolSettings(bool Pooling, int MaxPoolSize, strin
     {
         ArgumentNullException.ThrowIfNull(database);
 
-        if (database.DataSource is not { } dataSource)
+        if (database.NpgsqlDataSource() is not { } dataSource)
         {
             return null;
         }
@@ -82,7 +83,7 @@ internal sealed record DatabasePoolSettings(bool Pooling, int MaxPoolSize, strin
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(poolName);
 
-        return database.DataSource is { } dataSource
+        return database.NpgsqlDataSource() is { } dataSource
             && string.Equals(NamedPoolIdentities.NameOf(dataSource) ?? dataSource.ConnectionString, poolName, StringComparison.Ordinal);
     }
 }

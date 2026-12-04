@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
@@ -674,7 +676,7 @@ internal sealed class MaintenanceService : IMaintenanceService
             // Who runs the server, for the wording of a refusal - from the sweep's facts, read before any transaction is open.
             PostgresPlatform platform = (await facts.ReadAsync(whole, CancellationToken.None).ConfigureAwait(false)).Platform ?? PostgresPlatform.SelfHosted;
 
-            await using NpgsqlConnection connection = whole.Target.CreateConnection(StudioConnectionUsage.ReadWrite);
+            await using NpgsqlConnection connection = whole.Target.CreateNpgsqlConnection(StudioConnectionUsage.ReadWrite);
             await PostgresFailure.OpenAsync(connection, CancellationToken.None).ConfigureAwait(false);
 
             (BloatMeasureRow? measure, string? refusal) = await session.InTransactionAsync(

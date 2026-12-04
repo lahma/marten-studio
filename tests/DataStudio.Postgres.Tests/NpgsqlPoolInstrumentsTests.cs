@@ -5,12 +5,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Tests;
 
@@ -387,8 +387,8 @@ public sealed class NpgsqlPoolInstrumentsTests
 
         public string Server => "127.0.0.1:1";
 
-        public NpgsqlDataSource? DataSource => dataSource;
+        public System.Data.Common.DbDataSource? DataSource => dataSource;
 
-        public NpgsqlConnection CreateConnection(StudioConnectionUsage usage) => dataSource.CreateConnection();
+        public System.Data.Common.DbConnection CreateConnection(StudioConnectionUsage usage) => dataSource.CreateConnection();
     }
 }

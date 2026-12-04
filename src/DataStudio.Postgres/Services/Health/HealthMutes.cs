@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using DataStudio.Services;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Settings;
 
 using Microsoft.AspNetCore.DataProtection;

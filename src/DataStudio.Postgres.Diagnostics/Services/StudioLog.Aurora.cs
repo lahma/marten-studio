@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
+
 namespace DataStudio.Postgres.Services;
 
 // W5-AUR's events, 9500-9509: the host's capacity source and Aurora's own reads. In a file of their own so that the wave-5

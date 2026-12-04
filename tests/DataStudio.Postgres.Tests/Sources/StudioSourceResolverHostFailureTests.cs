@@ -4,6 +4,8 @@ using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.Logging;
 
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
@@ -164,8 +166,8 @@ public class StudioSourceResolverHostFailureTests
 
         public string Server => "localhost";
 
-        public Npgsql.NpgsqlDataSource? DataSource => null;
+        public System.Data.Common.DbDataSource? DataSource => null;
 
-        public Npgsql.NpgsqlConnection CreateConnection(StudioConnectionUsage usage) => throw new NotSupportedException();
+        public System.Data.Common.DbConnection CreateConnection(StudioConnectionUsage usage) => throw new NotSupportedException();
     }
 }
