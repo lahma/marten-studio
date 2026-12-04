@@ -220,7 +220,7 @@ behaviour, and they land before the modules that need them.
 
 ### Phase 1: the database kit (no behaviour change)
 
-- [ ] 1.1 `DataStudio.Database.Core`: move `StudioScope` and its models, the source seam (`IStudioSource`,
+- [x] 1.1 `DataStudio.Database.Core`: move `StudioScope` and its models, the source seam (`IStudioSource`,
   `IStudioSourceProvider`, `IStudioDatabase` returning `DbConnection`), `StudioLogValue`, `StudioLogThrottle` and
   `StudioSnapshotCache` out of the Postgres engine. Add the fence test.
 - [x] 1.2 The shell: `StudioPageAssembly` gains `Segment`. A module may hold several assemblies under one segment, and
