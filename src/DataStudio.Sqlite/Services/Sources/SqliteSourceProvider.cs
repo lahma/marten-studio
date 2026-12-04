@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Sqlite.Services.Sqlite;
 
 namespace DataStudio.Sqlite.Services.Sources;
 
@@ -65,7 +66,7 @@ internal sealed class SqliteSourceProvider : IStudioSourceProvider
 
         if (registry.Find(registration.Key, options.Value, logger) is not { } known)
         {
-            return StoreAvailability.Unavailable("No data source is registered under '" + registration.Key + "'.", DateTimeOffset.UtcNow);
+            return StoreAvailability.Unavailable(SqliteWords.NoDataSourceRegistered(registration.Key), DateTimeOffset.UtcNow);
         }
 
         if (known.Kind == StudioSourceKind.HostProvider)
@@ -385,7 +386,7 @@ internal sealed class SqliteHostSource : IStudioSource
             // (SqliteHostFailure), and the exception travels as the inner exception, which the resolver logs once (1.0-HARD).
             throw new StudioStoreUnavailableException(
                 Registration.Key,
-                "its database '" + StudioLogValue.Cap(database.Identity) + "' could not be opened: " + SqliteHostFailure.Words(exception),
+                SqliteWords.DatabaseCouldNotBeOpened(StudioLogValue.Cap(database.Identity), SqliteHostFailure.Words(exception)),
                 "data source",
                 exception);
         }
@@ -456,15 +457,12 @@ internal static class SqliteTenancy
     {
         if (scope.TenantId is { } tenant)
         {
-            throw new KeyNotFoundException(
-                "'" + StudioLogValue.Cap(tenant) + "' is not a tenant of data source '" + sourceKey
-                + "': the SQLite module's sources have no tenants.");
+            throw new KeyNotFoundException(SqliteWords.NoTenants(StudioLogValue.Cap(tenant), sourceKey));
         }
 
         if (string.IsNullOrEmpty(scope.DatabaseId))
         {
-            throw new KeyNotFoundException(
-                "The scope names no database of data source '" + sourceKey + "': the SQLite module resolves a database only by its name.");
+            throw new KeyNotFoundException(SqliteWords.ScopeNamesNoDatabase(sourceKey));
         }
     }
 }

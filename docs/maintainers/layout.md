@@ -43,10 +43,10 @@ src/DataStudio.Database/Components/Shared/  Building blocks that name a database
 src/DataStudio.Database/Services/        State, authorization, the capability guard, the audit scope and gate, the action log and the scope catalog
 src/DataStudio.Database/Services/Database/   The browser's links, per-circuit state, row model and filter grammar, and the seams its pages read through
 src/DataStudio.Database/Services/Find/       Find by id: the query, the service and its contributor seam
-src/DataStudio.Database/Services/Live/       The live-update log's database half and the since-mark clock
+src/DataStudio.Database/Services/Live/       The live-update log's database half, the since-mark clock and the rail's scope half (a module's rail derives from it; the plain one badges nothing)
 src/DataStudio.Database/Services/Query/      The console's saved queries, export, caret, modes and error reading
 src/DataStudio.Database/Services/Relationships/  The relationship graph's model, layout and diagram
-src/DataStudio.Database/Services/Settings/  The module as a module of the shell, its descriptor, the kit's settings seam and its one registration
+src/DataStudio.Database/Services/Settings/  The module as a module of the shell, its descriptor, the kit's settings seam, the bounds every module's options share and its one registration
 src/DataStudio.Database/Services/Sources/   The source resolver and the seams a module fills (nav indicators, relationship nodes)
 src/DataStudio.Postgres.Diagnostics/          The diagnostics engine, with no ASP.NET Core: the health sweep and its
                                          checks, the facts readers, the sources, the settings seam and IPostgresDiagnostics.
@@ -89,12 +89,15 @@ src/DataStudio.Postgres.Diagnostics/Services/  The engine's own log events (Stud
                                          (the scope types, the log throttle, the capping of a visitor's value and the events the database kit raises, DatabaseLog, are in src/DataStudio.Database.Core/Services/)
 src/DataStudio.Postgres/Services/             the Postgres module's services, by area below (state, authorization, the capability guard and the action log are the kit's, in src/DataStudio.Database/Services/)
 
-src/DataStudio.Sqlite/                        The SQLite module's Razor Class Library (not packable yet): the read guard and the sources, on the shell and
-                                         DataStudio.Database.Core and Microsoft.Data.Sqlite.Core alone (SqliteFenceTests)
-src/DataStudio.Sqlite/Internal/               Nothing but the SQLite SQL, in Internal/Sql/ (hard rule 4)
-src/DataStudio.Sqlite/Internal/Sql/           D52's guard: the read connection, the authorizer's allowlist and the statement runner
+src/DataStudio.Sqlite/                        The SQLite module's Razor Class Library (not packable yet): the public registration (AddSqlite), its options, capabilities and resource,
+                                         the read guard, the sources and the overview, on the shell, DataStudio.Database.Core, the database kit and Microsoft.Data.Sqlite.Core alone (SqliteFenceTests)
+src/DataStudio.Sqlite/Components/             The module's own Razor imports
+src/DataStudio.Sqlite/Components/Pages/       The module's pages and page bodies: the overview, and the Query body that says the console is not there yet
+src/DataStudio.Sqlite/Internal/               The version guard, and the SQLite SQL in Internal/Sql/ (hard rule 4)
+src/DataStudio.Sqlite/Internal/Sql/           D52's guard: the read connection, the authorizer's allowlist and the statement runner; the overview's reads and the SQL text the kit shows a person
 src/DataStudio.Sqlite/Services/               The module's services
 src/DataStudio.Sqlite/Services/Sources/       The sources: the application's SQLite data sources and host-listed databases, the registry and the provider
+src/DataStudio.Sqlite/Services/Sqlite/        What makes the module itself: its descriptor, settings, words, links, routes, shortcuts, options validation and the overview's reader
 
 src/DataStudio.Marten/                        The Marten Razor Class Library: public API, the store-facing services,
                                          pages and checks, and Internal/; references the Postgres module
@@ -136,10 +139,12 @@ src/DataStudio.Postgres/Services/Postgres/    The Postgres module's own: its set
                                          and the Overview's server read
 tests/DataStudio.Postgres.Tests/              The Postgres module's fast suite: no Docker, and no Marten anywhere in its graph
 tests/DataStudio.Sqlite.Tests/                The SQLite module's fast suite: no Docker; a SQLite file per test in a temporary folder
-tests/DataStudio.Sqlite.Tests/Conventions/    SqliteFenceTests: the module's project file, restore graph and built references hold no bundle, driver, store or other module
-tests/DataStudio.Sqlite.Tests/Guard/          D52's four layers on real files: the authorizer's allowlist, the read connection and the statement runner
+tests/DataStudio.Sqlite.Tests/Conventions/    SqliteFenceTests: the module's project file, restore graph and built references hold no bundle, driver, store or other module; its version guard and its words
+tests/DataStudio.Sqlite.Tests/Guard/          D52's four layers on real files: the authorizer's allowlist, the read connection and the statement runner; the SQL text for display
+tests/DataStudio.Sqlite.Tests/Modules/        AddSqlite: its registration, settings, options, descriptor, rail and overview, in a host with the shell
 tests/DataStudio.Sqlite.Tests/Sources/        The source provider over DI descriptors and a host's own database sources
-tests/DataStudio.Sqlite.Tests/Support/        The SQLite provider's initialization, the temporary folder and the host's test data sources
+tests/DataStudio.Sqlite.Tests/Support/        The SQLite provider's initialization, the temporary folder, the host's test data sources and a host with the module
+tests/DataStudio.Sqlite.Tests/Verify/         The module's reviewed baselines: its public API and its words
 tests/DataStudio.Tests/                       The shell's fast suite: no Docker, no database. It references the DataStudio project and the one module that needs none, DataStudio.Kafka
 tests/DataStudio.Tests/Conventions/           ShellFenceTests: the shell's project file, restore graph and built references hold no driver, Marten or Kafka; this output folder holds none of those but the Kafka module
 tests/DataStudio.Tests/Endpoints/             MapDataStudio and the startup guard, and a host with only the Kafka module (its output folder holds no Npgsql and no DataStudio.Postgres*)

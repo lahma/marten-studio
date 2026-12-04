@@ -21,8 +21,8 @@ namespace DataStudio.Postgres.Services;
 /// event that names an option takes its name as a property from <c>OptionName(...)</c>, as 9202 and 9230 do.
 /// </para>
 /// <para>
-/// <b>9200-9205, 9213, 9219, 9221, 9229 and 9235-9237 are in <c>DatabaseLog</c></b> (<c>DataStudio.Database.Core</c>), where the database kit raises them:
-/// the audit and the SQL console's events, tenant discovery and policy and the browser's row reads. Here: 9210 (a source that will not build),
+/// <b>9200-9205, 9210, 9213, 9219, 9221, 9229 and 9235-9237 are in <c>DatabaseLog</c></b> (<c>DataStudio.Database.Core</c>), where the database kit and the modules raise them:
+/// the audit and the SQL console's events, a source that will not build, tenant discovery and policy and the browser's row reads. Here:
 /// 9214, 9222 (version and health-check anomalies), 9230 (the database browser's configuration notice, which names the console role, a Postgres concept), 9245-9246 (Sessions), 9250-9251 (the diagnostics API: one call, at
 /// Debug, and a snapshot section it could not read; 9252-9254 are held for it), 9270 (the health export), 9280-9281
 /// (the statement checks) and 9290 (platform detection), and, since 1.2, 9223-9224 (a finding's on-demand action on the
@@ -90,17 +90,6 @@ namespace DataStudio.Postgres.Services;
 /// </remarks>
 internal static partial class StudioLog
 {
-    /// <remarks>
-    /// Warning rather than Error: a store that will not build is the application's own configuration
-    /// answering, and the studio goes on serving every other store. It is logged because the studio
-    /// renders it as one disabled row in a picker, which nobody is watching. The level is the caller's:
-    /// the registry caches a failure for ten seconds, and every polling page asks again after that, so
-    /// the same broken store is a Warning once per <see cref="StudioLogThrottle.Window" /> and Debug in
-    /// between.
-    /// </remarks>
-    [LoggerMessage(EventId = 9210, Message = "Data Studio could not resolve source {StoreKey} ({ServiceType}): {Reason}")]
-    public static partial void StoreUnavailable(this ILogger logger, LogLevel level, string storeKey, string serviceType, string reason);
-
     // --------------------------------------------------------------------------------------------------
     // 9212-9229: operational anomalies, each at the level StudioLogThrottle chose (see the remarks above)
     // --------------------------------------------------------------------------------------------------

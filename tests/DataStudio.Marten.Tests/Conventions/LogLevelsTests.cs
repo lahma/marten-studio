@@ -140,7 +140,7 @@ public class LogLevelsTests
             "BrowsableSchemas contains \"*\" and SqlConsoleRole is unset: every table the store's role can read is browsable. Once per host start."),
 
         // ---- StudioLog: the throttled anomalies (level is a parameter) --------------------------------
-        ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9210 StoreUnavailable"] = (Verdict.Throttled,
+        ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9210 StoreUnavailable"] = (Verdict.Throttled,
             "A registered store will not build; the registry's ten-second cache expires under every polling page."),
         ["src/DataStudio.Marten/Services/MartenLog.cs : 9212 DaemonUnreachable"] = (Verdict.Throttled,
             "A registered coordinator answered with neither a daemon nor NotSupported, or would not build other than by Wolverine's unknown-store shape; polled."),
@@ -176,9 +176,7 @@ public class LogLevelsTests
             "The sampler's backlog of samples the history's store refused (#46) outgrew its hour and dropped its oldest; every round that drops says so, so once per throttle window a Warning."),
         ["src/DataStudio.Postgres.Diagnostics/Services/Postgres/PostgresLog.cs : 9301 DatabaseNamesSkipped"] = (Verdict.Throttled,
             "A host's database source listed names the Postgres module left out (invalid, duplicate, another source's, past the cap); the list is read again every minute in every circuit that looks."),
-        // ---- The SQLite module's source events (9750-9799), the same two anomalies as the Postgres module's 9210 and 9301 ----------------
-        ["src/DataStudio.Sqlite/Services/Sources/SqliteLog.cs : 9750 SourceDidNotBuild"] = (Verdict.Throttled,
-            "A registered SQLite source will not build; the registry's ten-second cache expires under every polling page."),
+        // ---- The SQLite module's source events (9751-9799), the same anomaly as the Postgres module's 9301 (a source that will not build is the shared 9210) ----------------
         ["src/DataStudio.Sqlite/Services/Sources/SqliteLog.cs : 9752 NamesLeftOut"] = (Verdict.Throttled,
             "A host's database source listed names the SQLite module left out (invalid, duplicate, another source's, past the cap); the list is read again every minute in every circuit that looks."),
         // ---- StudioLog: the health export ------------------------------------------------------------

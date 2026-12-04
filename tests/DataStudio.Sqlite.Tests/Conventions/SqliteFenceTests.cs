@@ -7,7 +7,7 @@ using DataStudio.Marten.Tests.Conventions;
 namespace DataStudio.Sqlite.Tests.Conventions;
 
 /// <summary>
-/// The fence around <c>DataStudio.Sqlite</c> (hard rule 16, in the shape of <c>DatabaseCoreFenceTests</c>): the module references the shell, <c>DataStudio.Database.Core</c> and
+/// The fence around <c>DataStudio.Sqlite</c> (hard rule 16, in the shape of <c>DatabaseCoreFenceTests</c>): the module references the shell, <c>DataStudio.Database.Core</c>, the database kit <c>DataStudio.Database</c> and
 /// <c>Microsoft.Data.Sqlite.Core</c> (and what that brings, <c>SQLitePCLRaw.core</c>) and nothing else - never the <c>Microsoft.Data.Sqlite</c> meta package or a
 /// <c>SQLitePCLRaw</c> bundle or provider, whose native SQLite would replace the host's own, and no Npgsql, Marten, JasperFx, Weasel, Kafka client, Wolverine or other module - at its
 /// project file, its restore graph and its built references; and its source names no Npgsql, Postgres, Marten or Kafka.
@@ -19,7 +19,7 @@ public class SqliteFenceTests
 {
     private const string Module = "DataStudio.Sqlite";
 
-    private static readonly string[] AllowedProjects = ["DataStudio", "DataStudio.Database.Core"];
+    private static readonly string[] AllowedProjects = ["DataStudio", "DataStudio.Database.Core", "DataStudio.Database"];
 
     /// <summary>What the module may never reference, as a package, a project or an assembly, by prefix.</summary>
     private static readonly string[] Forbidden =
@@ -60,7 +60,7 @@ public class SqliteFenceTests
     ];
 
     [Fact]
-    public void The_project_file_references_the_shell_the_database_core_and_microsoft_data_sqlite_core_and_nothing_else()
+    public void The_project_file_references_the_shell_the_database_core_the_database_kit_and_microsoft_data_sqlite_core_and_nothing_else()
     {
         XDocument document = XDocument.Load(RepositoryRoot.Combine("src", Module, Module + ".csproj"));
 
@@ -79,7 +79,7 @@ public class SqliteFenceTests
         string json = File.ReadAllText(assets);
 
         // Not vacuous: the graph is the real one.
-        Libraries(json).Select(static x => x.Split('/')[0]).Should().Contain(["Microsoft.Data.Sqlite.Core", "SQLitePCLRaw.core", "DataStudio.Database.Core"]);
+        Libraries(json).Select(static x => x.Split('/')[0]).Should().Contain(["Microsoft.Data.Sqlite.Core", "SQLitePCLRaw.core", "DataStudio.Database.Core", "DataStudio.Database"]);
 
         ForbiddenInAssets(json).Should().BeEmpty(string.Join(", ", ForbiddenInAssets(json)));
     }
@@ -89,7 +89,7 @@ public class SqliteFenceTests
     {
         string[] references = [.. typeof(SqliteOptions).Assembly.GetReferencedAssemblies().Select(static x => x.Name!)];
 
-        references.Should().Contain(["Microsoft.Data.Sqlite", "SQLitePCLRaw.core", "DataStudio.Database.Core"], "the module reads through Microsoft.Data.Sqlite.Core and calls SQLitePCL.raw");
+        references.Should().Contain(["Microsoft.Data.Sqlite", "SQLitePCLRaw.core", "DataStudio.Database.Core", "DataStudio.Database"], "the module reads through Microsoft.Data.Sqlite.Core and calls SQLitePCL.raw");
 
         references.Where(IsForbiddenAssembly).Should().BeEmpty(string.Join(", ", references.Where(IsForbiddenAssembly)));
     }

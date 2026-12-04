@@ -7,7 +7,7 @@ using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Postgres.Services.Live;
+using DataStudio.Database.Services.Live;
 using DataStudio.Postgres.Services.Maintenance;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Replication;

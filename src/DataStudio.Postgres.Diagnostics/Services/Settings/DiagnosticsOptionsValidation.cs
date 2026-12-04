@@ -12,7 +12,7 @@ using DataStudio.Postgres.Services.Postgres;
 namespace DataStudio.Postgres.Services.Settings;
 
 /// <summary>
-/// The validation rules for the options the diagnostics engine reads - the query timeout, the console's role, the health
+/// The validation rules for the options the diagnostics engine reads - the console's role, the health
 /// interval, the browsable schemas, the accepted checks and the source names - each as a predicate and the sentence that
 /// refuses it, so that <c>AddPostgresDiagnostics</c>, <c>AddPostgres</c> and <c>AddMarten</c> refuse the same
 /// value in the same words, in their own options type's name.
@@ -24,12 +24,6 @@ namespace DataStudio.Postgres.Services.Settings;
 /// </remarks>
 internal static partial class DiagnosticsOptionsValidation
 {
-    /// <summary>Whether <paramref name="timeout" /> is a statement timeout the studio accepts.</summary>
-    public static bool IsQueryTimeout(TimeSpan timeout) => timeout >= TimeSpan.FromSeconds(1) && timeout <= TimeSpan.FromMinutes(10);
-
-    /// <summary>The refusal of a query timeout out of bounds.</summary>
-    public static string QueryTimeoutMessage(string optionsType) => optionsType + ".QueryTimeout must be between one second and ten minutes";
-
     /// <summary>Issue #44: whether <paramref name="max" /> is a cap on the studio's connections the studio accepts.</summary>
     public static bool IsMaxStudioConnections(int max) => max is >= 1 and <= Internal.Sql.StudioConnectionPools.MaxAllowed;
 

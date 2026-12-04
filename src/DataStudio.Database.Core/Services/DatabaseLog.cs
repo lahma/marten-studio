@@ -8,7 +8,7 @@ namespace DataStudio.Database.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>These are the studio's events 9200-9205, 9213, 9219, 9221, 9229 and 9235-9237</b>, declared here once and written by every module: the id
+/// <b>These are the studio's events 9200-9205, 9210, 9213, 9219, 9221, 9229 and 9235-9237</b>, declared here once and written by every module: the id
 /// space (<c>9200-9299</c> is the shell's studio) is shared with the engine's and the modules' own events, which sit in their own classes beside
 /// this one, and no id is declared twice. An id, a level and a property's name are promises (<c>docs/stability.md</c>); a template's words are not.
 /// </para>
@@ -48,6 +48,17 @@ internal static partial class DatabaseLog
 
     [LoggerMessage(EventId = 9205, Level = LogLevel.Information, Message = "Data Studio refused SQL from user {User} against source {StoreKey}, database {DatabaseId}: {Reason}. Statement: {Sql}")]
     private static partial void SqlRejectedRaw(this ILogger logger, string user, string storeKey, string databaseId, string reason, string sql);
+
+    /// <remarks>
+    /// Warning rather than Error: a store that will not build is the application's own configuration
+    /// answering, and the studio goes on serving every other store. It is logged because the studio
+    /// renders it as one disabled row in a picker, which nobody is watching. The level is the caller's:
+    /// the registry caches a failure for ten seconds, and every polling page asks again after that, so
+    /// the same broken store is a Warning once per <see cref="StudioLogThrottle.Window" /> and Debug in
+    /// between.
+    /// </remarks>
+    [LoggerMessage(EventId = 9210, Message = "Data Studio could not resolve source {StoreKey} ({ServiceType}): {Reason}")]
+    public static partial void StoreUnavailable(this ILogger logger, LogLevel level, string storeKey, string serviceType, string reason);
 
     // --------------------------------------------------------------------------------------------------
     // 9213-9229: operational anomalies, each at the level StudioLogThrottle chose (see the remarks above)

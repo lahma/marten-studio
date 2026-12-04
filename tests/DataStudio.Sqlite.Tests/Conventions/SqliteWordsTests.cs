@@ -1,0 +1,45 @@
+using DataStudio.Marten.Tests.Conventions;
+using DataStudio.Sqlite.Services.Sqlite;
+
+namespace DataStudio.Sqlite.Tests.Conventions;
+
+/// <summary>
+/// Every sentence the SQLite module's words hold, in one baseline (D49), so that a change of wording is read as a diff - the words the shared studio says in this module's name
+/// (<c>SqliteText</c>, a <c>DatabaseText</c>) and the sentences the module says itself (<c>SqliteWords</c>) - and that none of them names another module's product or driver.
+/// </summary>
+public class SqliteWordsTests
+{
+    private static readonly string[] OtherProducts = ["Postgres", "PostgreSQL", "Npgsql", "Marten", "Kafka", "Wolverine", "Fisher", "JasperFx", "Weasel"];
+
+    [Fact]
+    public Task The_SQLite_modules_words_are_pinned() =>
+        Verify(Snapshot(), extension: "txt")
+            .UseDirectory("../Verify")
+            .UseFileName("WordsTests_DataStudioSqlite");
+
+    [Fact]
+    public void No_sentence_names_another_modules_product_or_driver()
+    {
+        string snapshot = Snapshot();
+
+        snapshot.Should().Contain("[OptionsTypeName]", "an empty snapshot would pass for the wrong reason");
+
+        foreach (string product in OtherProducts)
+        {
+            snapshot.Should().NotContainEquivalentOf(product, "the SQLite module's words are its own (D49)");
+        }
+    }
+
+    private static string Snapshot()
+    {
+        string text = WordsSnapshot.OfInstance(SqliteText.Instance, new Dictionary<string, object?[][]>(StringComparer.Ordinal)
+        {
+            ["EveryCapabilityOff"] = [["SqliteOptions.ReadOnly"], ["DataStudioOptions.ReadOnly"]],
+            ["OptionName"] = [["Example"]],
+            ["HostRefusedRead"] = [["14"]],
+            ["HostRefusedReadCode"] = [["14"]],
+        });
+
+        return text + "\n# SqliteWords (what the module says itself)\n\n" + WordsSnapshot.OfStatic(typeof(SqliteWords));
+    }
+}

@@ -6,39 +6,10 @@ using Microsoft.JSInterop;
 
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Database.Components;
+using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Live;
-
-/// <summary>The conditions the database's rail answers for an entry (<see cref="StudioNavItem.ShownWhen" />).</summary>
-internal static class DatabaseRailConditions
-{
-    /// <summary>Drawn while the visitor may see two or more stores or sources: the header's picker's own test (the Marten module's Stores entry).</summary>
-    public const string SeveralSources = "several-sources";
-
-    /// <summary>Drawn where the header draws a tenant picker (the Marten module's Tenants entry).</summary>
-    public const string TenantSelector = "tenant-selector";
-
-    /// <summary>
-    /// What a condition key says for a scope state: <see langword="true" /> for no key, the key's test otherwise, and <see langword="false" /> for a key
-    /// nothing here knows (fail closed). Pure and in-memory: it reads what <see cref="StudioState" /> already holds.
-    /// </summary>
-    /// <param name="key">The entry's <see cref="StudioNavItem.ShownWhen" />.</param>
-    /// <param name="state">The circuit's scope state.</param>
-    public static bool IsShown(string? key, StudioState state)
-    {
-        ArgumentNullException.ThrowIfNull(state);
-
-        return key switch
-        {
-            null => true,
-            SeveralSources => state.KnownStoreCount > 1,
-            TenantSelector => state.ShowTenantSelector,
-            _ => false,
-        };
-    }
-}
 
 /// <summary>
 /// What the shell's rail needs of the database as a module (D34): its links carry the studio's scope, some of its entries are drawn only for some
@@ -57,10 +28,8 @@ internal static class DatabaseRailConditions
 /// a relay that says the read it causes is a mutes change's.
 /// </para>
 /// </remarks>
-internal sealed class DatabaseModuleRail : IStudioModuleRail
+internal sealed class DatabaseModuleRail : DatabaseModuleRailBase
 {
-    private readonly StudioState state;
-    private readonly StudioDescriptor descriptor;
     private readonly INavIndicatorService indicators;
     private readonly HealthMutes healthMutes;
     private readonly HealthAlerts healthAlerts;
@@ -88,16 +57,13 @@ internal sealed class DatabaseModuleRail : IStudioModuleRail
         HealthMutes healthMutes,
         HealthAlerts healthAlerts,
         StudioPreferences preferences)
+        : base(state, descriptor)
     {
-        ArgumentNullException.ThrowIfNull(state);
-        ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(indicators);
         ArgumentNullException.ThrowIfNull(healthMutes);
         ArgumentNullException.ThrowIfNull(healthAlerts);
         ArgumentNullException.ThrowIfNull(preferences);
 
-        this.state = state;
-        this.descriptor = descriptor;
         this.indicators = indicators;
         this.healthMutes = healthMutes;
         this.healthAlerts = healthAlerts;
@@ -105,42 +71,8 @@ internal sealed class DatabaseModuleRail : IStudioModuleRail
     }
 
     /// <inheritdoc />
-    public string ModuleKey => descriptor.Key;
-
-    /// <summary>
-    /// The rail's href for a page: the page, carrying the scope the studio is about (1.2). A rail click is a client-side navigation, and
-    /// an address without <c>store=&amp;db=</c> would show the previous scope's page under no scope until the shell rewrote it. Read at
-    /// render, and the rail renders again on every location change and, synchronously, whenever the scope its links carry moves
-    /// (<see cref="StudioState.LinkScopeChanged" />), so it is never older than the address. The scope is
-    /// <see cref="StudioState.LinkScope" />: the one being applied while the catalog is read (a pasted address, a picker just
-    /// moved), else the active one.
-    /// </summary>
-    /// <param name="href">The entry's href below the mount.</param>
-    public string Decorate(string href) => StudioScopeQuery.Append(href, state.LinkScope, descriptor.SourceQueryParameter);
-
-    /// <summary>
-    /// Whether an entry is drawn for the visitor's scope state: every one with no condition, and otherwise what its key says (1.2). Pure and
-    /// in-memory: the sidebar asks it on every render and redraws on every scope change, so it reads what <see cref="StudioState" /> already
-    /// holds and does no I/O. A key this rail does not know is not shown, failing closed.
-    /// </summary>
-    /// <param name="item">The entry.</param>
-    public bool IsShown(StudioNavItem item)
-    {
-        ArgumentNullException.ThrowIfNull(item);
-
-        return DatabaseRailConditions.IsShown(item.ShownWhen, state);
-    }
-
-    /// <inheritdoc />
-    /// <remarks>The scope's own synchronous event, forwarded: the host's handler is the one <see cref="StudioState" /> raises.</remarks>
-    public event Action? LinksChanged
-    {
-        add => state.LinkScopeChanged += value;
-        remove => state.LinkScopeChanged -= value;
-    }
-
-    /// <inheritdoc />
-    public event Func<Task>? Changed
+    /// <remarks>The scope's own event is the base's; the mutes change and the first-read bookkeeping are this rail's.</remarks>
+    public override event Func<Task>? Changed
     {
         add
         {
@@ -179,7 +111,7 @@ internal sealed class DatabaseModuleRail : IStudioModuleRail
                 Volatile.Write(ref lastGlance, null);
             }
 
-            state.ScopeChanged += value;
+            base.Changed += value;
             healthMutes.Changed += onMutes;
         }
 
@@ -202,7 +134,7 @@ internal sealed class DatabaseModuleRail : IStudioModuleRail
                 }
             }
 
-            state.ScopeChanged -= value;
+            base.Changed -= value;
 
             if (onMutes is not null)
             {
@@ -212,7 +144,7 @@ internal sealed class DatabaseModuleRail : IStudioModuleRail
     }
 
     /// <inheritdoc />
-    public async ValueTask StartAsync(IJSRuntime js, CancellationToken cancellationToken)
+    public override async ValueTask StartAsync(IJSRuntime js, CancellationToken cancellationToken)
     {
         Volatile.Write(ref started, 1);
 
@@ -222,7 +154,7 @@ internal sealed class DatabaseModuleRail : IStudioModuleRail
 
         // The first interactive look at the health glance only takes note of what is already Critical: those
         // are on screen already, and a toast saying they just appeared would be false.
-        await healthAlerts.ObserveAsync(state.ActiveScope, Volatile.Read(ref lastGlance));
+        await healthAlerts.ObserveAsync(State.ActiveScope, Volatile.Read(ref lastGlance));
     }
 
     /// <inheritdoc />
@@ -232,7 +164,7 @@ internal sealed class DatabaseModuleRail : IStudioModuleRail
     /// glance stamped with any other scope, so a read that the scope outran is not a first look. The host's first read, and one a mutes change
     /// causes, take note of nothing; the poll and a scope change after the start do.
     /// </remarks>
-    public async ValueTask<IReadOnlyDictionary<string, StudioNavBadge>?> ReadBadgesAsync(CancellationToken cancellationToken)
+    public override async ValueTask<IReadOnlyDictionary<string, StudioNavBadge>?> ReadBadgesAsync(CancellationToken cancellationToken)
     {
         // Said before the read starts: which read this is, never which one landed first.
         bool first = Interlocked.Exchange(ref firstReadPending, 0) == 1;
@@ -245,7 +177,7 @@ internal sealed class DatabaseModuleRail : IStudioModuleRail
 
         if (!first && !forMutes && Volatile.Read(ref started) == 1)
         {
-            await healthAlerts.ObserveAsync(state.ActiveScope, read.Health);
+            await healthAlerts.ObserveAsync(State.ActiveScope, read.Health);
         }
 
         return Badges(read);
@@ -267,7 +199,7 @@ internal sealed class DatabaseModuleRail : IStudioModuleRail
     /// </remarks>
     private async Task<NavIndicators?> RefreshIndicatorsAsync(CancellationToken cancellationToken)
     {
-        StudioScope? readFor = state.ActiveScope;
+        StudioScope? readFor = State.ActiveScope;
         NavIndicators read;
 
         try
@@ -283,7 +215,7 @@ internal sealed class DatabaseModuleRail : IStudioModuleRail
             read = NavIndicators.None;
         }
 
-        if (state.ActiveScope != readFor)
+        if (State.ActiveScope != readFor)
         {
             return null;
         }

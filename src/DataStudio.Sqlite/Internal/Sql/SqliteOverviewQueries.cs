@@ -1,0 +1,106 @@
+using System.Globalization;
+
+using Microsoft.Data.Sqlite;
+
+namespace DataStudio.Sqlite.Internal.Sql;
+
+/// <summary>What the overview reads inside the database: the pragmas that describe its storage, the library's version and the count of each kind of object.</summary>
+/// <param name="PageSize">The page size in bytes (<c>PRAGMA page_size</c>).</param>
+/// <param name="PageCount">The pages in the file (<c>PRAGMA page_count</c>).</param>
+/// <param name="FreelistCount">The pages on the freelist (<c>PRAGMA freelist_count</c>): free space the file keeps.</param>
+/// <param name="JournalMode">The journal mode, as SQLite says it (<c>wal</c>, <c>delete</c>).</param>
+/// <param name="AutoVacuum">The auto-vacuum mode as a word: <c>none</c>, <c>full</c> or <c>incremental</c>.</param>
+/// <param name="UserVersion">The application's own schema number (<c>PRAGMA user_version</c>).</param>
+/// <param name="SqliteVersion">The version of the SQLite library the application loaded (<c>sqlite_version()</c>).</param>
+/// <param name="Tables">The tables the host made (not SQLite's own <c>sqlite_</c> ones).</param>
+/// <param name="Views">The views.</param>
+/// <param name="Indexes">The indexes the host made (not SQLite's own automatic ones).</param>
+/// <param name="Triggers">The triggers.</param>
+internal sealed record SqliteOverviewFacts(
+    long PageSize,
+    long PageCount,
+    long FreelistCount,
+    string JournalMode,
+    string AutoVacuum,
+    long UserVersion,
+    string SqliteVersion,
+    int Tables,
+    int Views,
+    int Indexes,
+    int Triggers);
+
+/// <summary>
+/// The overview's reads (AGENTS.md hard rule 4): a handful of pragmas and one count over <c>sqlite_schema</c>, all through the guarded connection
+/// (<see cref="SqliteStatementRunner" />) and none of them reading a row of the host's own tables.
+/// </summary>
+internal static class SqliteOverviewQueries
+{
+    /// <summary>
+    /// Reads the overview's facts on <paramref name="connection" />, which is open and guarded. Synchronous, and everything it reads is materialized before it returns:
+    /// the runner disposes the connection when the work ends.
+    /// </summary>
+    /// <param name="connection">The runner's connection.</param>
+    public static SqliteOverviewFacts Read(SqliteConnection connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+
+        long pageSize = Pragma(connection, "page_size");
+        long pageCount = Pragma(connection, "page_count");
+        long freelist = Pragma(connection, "freelist_count");
+        string journal = Convert.ToString(Scalar(connection, "PRAGMA journal_mode"), CultureInfo.InvariantCulture) ?? string.Empty;
+        string autoVacuum = Pragma(connection, "auto_vacuum") switch
+        {
+            0 => "none",
+            1 => "full",
+            2 => "incremental",
+            long other => other.ToString(CultureInfo.InvariantCulture),
+        };
+        long userVersion = Pragma(connection, "user_version");
+        string version = Convert.ToString(Scalar(connection, "SELECT sqlite_version()"), CultureInfo.InvariantCulture) ?? string.Empty;
+
+        int tables = 0, views = 0, indexes = 0, triggers = 0;
+
+        using (SqliteCommand command = connection.CreateCommand())
+        {
+            // SQLite's own objects (sqlite_sequence, sqlite_stat1, the automatic indexes of a unique constraint) are not the host's; the underscore is escaped with !, because _ is a wildcard.
+            command.CommandText =
+                "SELECT type, count(*) FROM sqlite_schema WHERE name NOT LIKE 'sqlite!_%' ESCAPE '!' AND type IN ('table', 'view', 'index', 'trigger') GROUP BY type";
+
+            using SqliteDataReader reader = command.ExecuteReader();
+
+            while (reader.Read())
+            {
+                int count = (int) reader.GetInt64(1);
+
+                switch (reader.GetString(0))
+                {
+                    case "table":
+                        tables = count;
+                        break;
+                    case "view":
+                        views = count;
+                        break;
+                    case "index":
+                        indexes = count;
+                        break;
+                    case "trigger":
+                        triggers = count;
+                        break;
+                }
+            }
+        }
+
+        return new SqliteOverviewFacts(pageSize, pageCount, freelist, journal, autoVacuum, userVersion, version, tables, views, indexes, triggers);
+    }
+
+    /// <summary>A setting pragma read with no argument - the one form the guard's allowlist admits for a setting.</summary>
+    private static long Pragma(SqliteConnection connection, string name) =>
+        Convert.ToInt64(Scalar(connection, "PRAGMA " + name), CultureInfo.InvariantCulture);
+
+    private static object? Scalar(SqliteConnection connection, string statement)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = statement;
+        return command.ExecuteScalar();
+    }
+}

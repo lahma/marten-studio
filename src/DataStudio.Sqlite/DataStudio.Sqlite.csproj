@@ -32,10 +32,16 @@
     <PackageReference Include="Microsoft.Data.Sqlite.Core" />
   </ItemGroup>
 
-  <!-- The shell this module joins, and the database core under every database module (scope, the source seam, log values). -->
+  <!-- The shell this module joins, the database core under every database module (scope, the source seam, log values) and the database kit over it (the state, authorization,
+       audit, capability and scope services and the pages every database module shows). -->
   <ItemGroup>
     <ProjectReference Include="../DataStudio/DataStudio.csproj" />
     <ProjectReference Include="../DataStudio.Database.Core/DataStudio.Database.Core.csproj" />
+    <ProjectReference Include="../DataStudio.Database/DataStudio.Database.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
   </ItemGroup>
 
   <ItemGroup>

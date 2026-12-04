@@ -5,7 +5,7 @@ using DataStudio.Services.Settings;
 using DataStudio.Marten.Services;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Live;
+using DataStudio.Database.Services.Live;
 
 namespace DataStudio.Marten.Tests.Components;
 
