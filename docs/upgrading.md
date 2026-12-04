@@ -45,6 +45,13 @@ reach the cluster. They run when the cluster list is built and again for each sc
 Data Studio checks what each built and leaves the cluster unlisted, with a note on the Settings page, if it is something its read-only clients
 never carry or cannot be checked. A SOCKS5 proxy a callback sets (`WithProxy`) is carried by the built client and works. The Confluent driver still ignores these callbacks.
 
+**Two new packages under the database modules** (from `3.0.0-preview.6`). `DataStudio.Postgres` brings `DataStudio.Database` and
+`DataStudio.Database.Core` at exactly its own version; reference neither yourself, and pin neither elsewhere in a central `PackageVersion`
+(the modules and `AddPostgresDiagnostics()` refuse to start beside another build, and say so). The services that moved log under
+`DataStudio.Database.*` (for example `DataStudio.Database.Services.StudioState`): a `Logging:LogLevel` entry for a `DataStudio.Postgres.*`
+category of one of them needs one for `DataStudio.Database` beside it, or one for `DataStudio`. Match on the event id where you can: no id,
+level or template moved.
+
 # Upgrading to 2.0.2
 
 ## 2.0.1 → 2.0.2: Marten 10, Wolverine 7 and Confluent.Kafka 4 are refused, with a sentence
