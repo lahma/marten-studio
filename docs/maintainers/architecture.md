@@ -371,8 +371,14 @@ its assembly, so a kit serves **one module per process**, and **a host adds one 
 *What only one module does* reaches a kit page through the module's descriptor, never through a reference: `HomeComponent` (the body of the front page),
 `Shortcuts`, `SessionsLink`, `SqlText` (the words of its console) and `IsSystemSchema`, or through its words. The kit names no driver, store or module
 (`DatabaseFenceTests`, `DatabaseCoreFenceTests`, hard rule 16). A service that reads one engine's catalog stays in the module that reads it until a second module
-needs the same service; then its shared half moves to the kit, shaped by both, and the module keeps the reading.
+needs the same service; then its shared half moves to the kit, shaped by both, and the module keeps the reading. The browser was the first: its catalog,
+its gate and its object service are the kit's (`DatabaseCatalog`, `DatabaseAccess`, `DatabaseGate`, `DatabaseObjectService`), over two seams a module answers,
+`IDatabaseCatalogSource` (the catalog's facts, in the core's neutral `Catalog*` records, which no engine's catalog letter reaches) and `IDatabaseEngine` (its
+failures, its system schemas, its row locator). A module registers both and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
+only what resolves from the kit, the shell and the core, so a module with no browser yet still builds in Development.
 
 *What did not move.* The kits change no address, sentence, log event id or audit entry of the modules they came from. The public-API baselines are as they were; the
 `WordsTests` baselines (the modules' and the engine's) gained members, because the words the modules share moved to `DatabaseText` in the core, with identical values. Two exceptions were recorded in the phase: the **log categories** of the services that moved are now `DataStudio.Database.*` (an event's id, level and template
-are unchanged, D49), and the browser's `data-refusal` attribute, which says `StoreOwned` where it said `MartenOwned`, because the refusal is any store's.
+are unchanged, D49), and the browser's `data-refusal` attribute, which says `StoreOwned` where it said `MartenOwned`, because the refusal is any store's. One sentence was corrected
+with the catalog seam (P204A): a Postgres-only host refused a sequence's value says "The data source's Postgres role has neither SELECT nor USAGE on it." where
+it said "The store's…", a Marten word that had reached a host with no store.
