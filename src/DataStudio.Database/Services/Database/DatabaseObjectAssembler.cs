@@ -290,19 +290,14 @@ internal static class DatabaseObjectAssembler
             gate.Redact(column.Type) ?? column.Type,
             !column.NotNull,
             gate.Redact(column.Default),
-            column.Identity switch
-            {
-                "a" => DatabaseIdentityKind.Always,
-                "d" => DatabaseIdentityKind.ByDefault,
-                _ => DatabaseIdentityKind.None,
-            },
-            !string.IsNullOrEmpty(column.Generated),
+            column.Identity,
+            column.Generated != CatalogGeneratedKind.None,
             column.Sortable,
             gate.RedactText(column.Comment),
             gate.Engine.IsQuotable(column.Name),
             PgVector.Column(column.TypeExtension, column.BaseTypeName, column.TypeModifier))
         {
-            GeneratedVirtual = column.Generated == "v",
+            GeneratedVirtual = column.Generated == CatalogGeneratedKind.Virtual,
         })];
 
         return new DatabaseObjectDetail(
@@ -622,8 +617,8 @@ internal static class DatabaseObjectAssembler
                 routine.Language,
                 routine.Volatility switch
                 {
-                    "i" => "immutable",
-                    "s" => "stable",
+                    CatalogVolatility.Immutable => "immutable",
+                    CatalogVolatility.Stable => "stable",
                     _ => "volatile",
                 },
                 routine.SecurityDefiner,
@@ -662,7 +657,7 @@ internal static class DatabaseObjectAssembler
                 trigger.Timing,
                 trigger.Events,
                 trigger.ForEachRow,
-                trigger.Enabled is "O" or "A",
+                trigger.Enabled is DatabaseTriggerState.Enabled or DatabaseTriggerState.Always,
                 trigger.Enabled,
                 functionVisible ? trigger.FunctionSchema : null,
                 functionVisible ? trigger.FunctionName : null,

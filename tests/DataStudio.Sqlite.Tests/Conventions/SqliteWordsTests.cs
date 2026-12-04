@@ -43,6 +43,7 @@ public class SqliteWordsTests
             ["NoSelectPrivilegeForRole"] = [["example_role"]],
             ["SequenceNoPrivilegeForRole"] = [["example_role"]],
             ["ScopeReadRefused"] = [["14"]],
+            ["RelationshipsReadRefusedWithheld"] = [["14"]],
             ["OptionName"] = [["Example"]],
             ["HostRefusedRead"] = [["14"]],
             ["HostRefusedReadCode"] = [["14"]],

@@ -117,6 +117,9 @@ internal static class WordsSnapshot
             ["NoSelectPrivilegeForRole"] = [["example_role"]],
             ["SequenceNoPrivilegeForRole"] = [["example_role"]],
             ["ScopeReadRefused"] = [["42501"]],
+            ["RelationshipsReadRefusedWithheld"] = [["42501"]],
+            ["ForeignTableRowsDenial"] = [["fdw_server"], [null]],
+            ["PartitionedPagingNote"] = [["ctid"]],
             ["CheckTitle"] = [["S02", "Title of the check"], ["T01", "Title of the check"]],
         });
     }

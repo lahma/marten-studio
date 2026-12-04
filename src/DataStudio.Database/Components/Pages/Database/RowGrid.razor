@@ -12,6 +12,7 @@
 @inject StudioPreferences Preferences
 @inject NavigationManager Navigation
 @inject IDatabaseSettings Settings
+@inject IDatabaseEngine Engine
 @inject StudioDescriptor Descriptor
 
 @*
@@ -490,11 +491,11 @@
             ? "Row " + RowPresentation.KeyTuple(RowPresentation.KeyPairs(key, page.RowKey))
             : "Row " + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>What reads this row's cells again: its key, its ctid, or nothing for a keyless view.</summary>
-    private static IReadOnlyDictionary<string, string>? CellKey(TableRow row) =>
+    /// <summary>What reads this row's cells again: its key, its locator, or nothing for a keyless view.</summary>
+    private IReadOnlyDictionary<string, string>? CellKey(TableRow row) =>
         row.Key is { Count: > 0 } key
             ? key
-            : row.Locator is { } locator ? new Dictionary<string, string>(StringComparer.Ordinal) { ["ctid"] = locator } : null;
+            : row.Locator is { } locator ? new Dictionary<string, string>(StringComparer.Ordinal) { [Engine.LocatorName] = locator } : null;
 
     /// <summary>
     /// Where an FK cell leads: the parent row when the key references the parent's row key and every value is

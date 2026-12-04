@@ -18,6 +18,12 @@ internal static class DatabaseBrowserLimits
     /// <summary>How far into a relation an offset-paged Rows tab may page.</summary>
     public const int MaxOffset = 10_000;
 
+    /// <summary>
+    /// One more than the largest page a read asks for, whatever the options say - the same ceiling the documents list has, so a page of rows is never a
+    /// bigger read than a page of documents.
+    /// </summary>
+    public const int MaxPageSize = 500;
+
     /// <summary>How many foreign keys a read of a database's keys takes before it stops and says so.</summary>
     public const int ForeignKeyCap = 20_000;
 }

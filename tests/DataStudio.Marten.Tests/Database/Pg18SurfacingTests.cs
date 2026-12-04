@@ -3,7 +3,7 @@ using Bunit;
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Support;
 
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Services.Relationships;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Database.Components.Pages.Database;
 

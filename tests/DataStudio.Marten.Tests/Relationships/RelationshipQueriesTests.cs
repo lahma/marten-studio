@@ -3,7 +3,7 @@ using DataStudio.Marten.Tests.Sql;
 
 using NpgsqlTypes;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Postgres.Services.Database;
 
 namespace DataStudio.Marten.Tests.Relationships;
 
@@ -198,7 +198,7 @@ public class RelationshipQueriesTests
         string[] columns = ["customer_id", "tenant_id"];
         string[] values = ["6f9619ff-8b86-d011-b42d-00cf4fc964ff", "acme"];
 
-        TableRowStatement statement = RelationshipDataService.TableInboundCount("legacy", "Customer Credit", columns, values);
+        TableRowStatement statement = PostgresRowSource.TableInboundCount("legacy", "Customer Credit", columns, values);
         TableRowStatement browsers = TableRowQueryBuilder.BuildInboundCount("legacy", "Customer Credit", columns, values);
 
         statement.Should().BeEquivalentTo(browsers, "one statement, so the two screens can never count differently");
@@ -216,7 +216,7 @@ public class RelationshipQueriesTests
     [Fact]
     public void The_table_count_refuses_a_column_without_a_value()
     {
-        Action build = () => RelationshipDataService.TableInboundCount("legacy", "t", ["a", "b"], ["1"]);
+        Action build = () => PostgresRowSource.TableInboundCount("legacy", "t", ["a", "b"], ["1"]);
 
         build.Should().Throw<ArgumentException>();
     }

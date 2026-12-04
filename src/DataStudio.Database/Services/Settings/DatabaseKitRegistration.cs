@@ -1,6 +1,7 @@
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Find;
 using DataStudio.Database.Services.Live;
+using DataStudio.Database.Services.Relationships;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Services;
 using DataStudio.Services.Settings;
@@ -79,6 +80,16 @@ internal static class DatabaseKitRegistration
         services.TryAddSingleton<DatabaseCatalog>();
         services.TryAddScoped<DatabaseAccess>();
         services.TryAddScoped<IDatabaseObjectService, DatabaseObjectService>();
+
+        // DB-3: table rows. Scoped, like the gate it stands behind: it remembers, for this circuit only, which first page of a relation it has already
+        // audited, so a refresh is not a second opening. It reads through the module's row source.
+        services.TryAddScoped<ITableRowService, TableRowService>();
+
+        // Relationships: the foreign-key graph and its reads, over the module's catalog source. What only a store's own tables change in the graph is the module's
+        // rules; a module that registers none gets the kit's no-op default, in which a table is a table.
+        services.TryAddSingleton<IRelationshipGraphRules>(RelationshipGraphRules.None);
+        services.TryAddScoped<RelationshipReads>();
+        services.TryAddScoped<IRelationshipDataService, RelationshipDataService>();
 
         // 1.2-SCOPE-3: Find by id, the relation kind: the kit's contributor, which asks the object service registered just above (REVIEW-2A: a host whose module
         // registers no object service must still build in Development, where every registration is validated).

@@ -94,6 +94,22 @@ internal static class PostgresText
         OtherStoreWritePolicyDenial =
             "It belongs to another data source, and the write policy (PostgresOptions.WriteAuthorizationPolicy, " +
             "or SourceAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that data source.",
+        StoreDocumentRowsDenial = "A document table that a store owns is read through that store's own screens, never raw.",
+        StoreEventStoreRowsDenial =
+            "The event store's tables are browsed in Streams, the Feed and Projections, where tenancy " +
+            "and archiving apply - never raw.",
+        StoreInfrastructureRowsDenial = "A store's own bookkeeping tables are never browsed raw.",
+        HiddenTableNamedDenial = "Its definition names a table the host hides from the studio, so it is not shown.",
+        ForeignKeyUncoveredTitle =
+            "No valid, unconditional index on the pointing table leads with the key's columns, so every delete from the table it "
+            + "references - and every update of that table's key - reads the whole pointing table to find the rows that point at "
+            + "it. Postgres indexes a primary key and a unique constraint by itself, never a foreign key. Health's T15 says so once "
+            + "the table is 8 MiB.",
+        OutboundStoreDocumentReason = "A document of another store: open it in that store's own screens.",
+        InboundStoreDocumentReason = "A document table of another store: its rows are read through that store's own screens.",
+        RowNamedByUnvalidatedKeyMissing =
+            "The row it names does not exist: this foreign key is NOT VALID, so rows older than it were never checked.",
+        UnsortableColumnClause = "which has no ordering (no default btree operator class)",
         AggregateHasNoBody = "An aggregate has no body Postgres will print: pg_get_functiondef refuses aggregates (42809).",
         StoreOwnObjects = "Marten's own objects",
         StoreName = "Marten",

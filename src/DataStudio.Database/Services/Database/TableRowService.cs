@@ -1,23 +1,17 @@
 using System.Globalization;
 using System.Text;
 
-using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
 
-using Npgsql;
-
-namespace DataStudio.Postgres.Services.Database;
+namespace DataStudio.Database.Services.Database;
 
 /// <summary>
-/// The database browser's row reads, over <see cref="TableRowQueryBuilder" />, behind
+/// The database browser's row reads, over the module's <see cref="IDatabaseRowSource" />, behind
 /// <see cref="DatabaseAccess.RequireRowAccessAsync" />.
 /// </summary>
 /// <remarks>
@@ -26,9 +20,9 @@ namespace DataStudio.Postgres.Services.Database;
 /// capability named, <c>BrowsableSchemas</c>, the catalog's judgement of the relation - and nothing is
 /// built, opened or read until it has said yes; its refusals are audited there. Then the request is
 /// checked against what the catalog said (the filter's columns, the sort column, the cursor, the key), and
-/// a request that cannot be used is a value, not an exception. Only then is a connection opened, and every
-/// statement runs inside <see cref="ReadOnlySqlSession.InTransactionAsync{T}" /> as
-/// the studio's <c>SqlConsoleRole</c> option, under the studio's <c>QueryTimeout</c> option.
+/// a request that cannot be used is a value, not an exception. Only then is the engine's session opened
+/// (<see cref="IDatabaseRowSource.BeginReadAsync" />), and every statement runs inside its read-only guard under the studio's
+/// <c>QueryTimeout</c> option.
 /// </para>
 /// <para>
 /// <b>Only the grant's names reach SQL.</b> The schema and name a page passes are compared by the gate and
@@ -36,19 +30,15 @@ namespace DataStudio.Postgres.Services.Database;
 /// filter's column is resolved to the catalog's spelling before it is.
 /// </para>
 /// <para>
-/// <b>Postgres' answers are values.</b> A statement timeout, an unrefreshed materialized view, a privilege
-/// the role lacks, a row-level security policy that needs a setting the studio does not set, a filter
-/// value that does not fit its column - each is a <see cref="TableRowError" /> with the SQLSTATE and a
+/// <b>The engine's answers are values.</b> A statement timeout, a privilege the role lacks, a filter
+/// value that does not fit its column - each is a <see cref="TableRowError" /> with the engine's code and a
 /// sentence, logged at Debug (event 9237). Anything else is an anomaly, logged through
 /// <see cref="StudioLogThrottle" />.
 /// </para>
 /// <para>
-/// <b>What Postgres said is masked like everything else it prints.</b> Its message can name a withheld
-/// schema - <c>invalid input value for enum hr.grade</c> for a filter on a column of that type - so it is
-/// masked through the gate the grant carries (<see cref="PostgresErrorText" />) before a page sees it, with
-/// the values the statement bound left as the visitor typed them. The <c>search_path</c> is deliberately not
-/// pinned here, as the catalog reads pin it: a bare <c>=</c> has to find <c>citext</c>'s own operator in the
-/// schema the extension lives in (<see cref="PostgresErrorText" /> says why that is safe).
+/// <b>What the engine said is masked like everything else it prints.</b> Its message can name a withheld
+/// schema, so it is masked through the gate the grant carries (<see cref="IDatabaseRowSource.RedactMessage" />) before a page
+/// sees it, with the values the statement bound left as the visitor typed them.
 /// </para>
 /// </remarks>
 internal sealed class TableRowService : ITableRowService
@@ -82,12 +72,12 @@ internal sealed class TableRowService : ITableRowService
 
     private const char Separator = '\u001f';
 
-    private static readonly SqlValueFormatter Formatter = new();
-
     private readonly DatabaseAccess access;
     private readonly DatabaseCatalog catalog;
+    private readonly IDatabaseRowSource rowSource;
+    private readonly IDatabaseEngine engine;
     private readonly StudioActionLog audit;
-    private readonly IStudioSettings settings;
+    private readonly IDatabaseSettings settings;
     private readonly ILogger<TableRowService> logger;
     private readonly StudioLogThrottle throttle;
     private readonly AuthenticationStateProvider authentication;
@@ -101,23 +91,24 @@ internal sealed class TableRowService : ITableRowService
     public TableRowService(
         DatabaseAccess access,
         DatabaseCatalog catalog,
+        IDatabaseRowSource rowSource,
+        IDatabaseEngine engine,
         StudioActionLog audit,
-        IStudioSettings settings,
+        IDatabaseSettings settings,
         ILogger<TableRowService> logger,
         StudioLogThrottle throttle,
         AuthenticationStateProvider authentication)
     {
         this.access = access;
         this.catalog = catalog;
+        this.rowSource = rowSource;
+        this.engine = engine;
         this.audit = audit;
         this.settings = settings;
         this.logger = logger;
         this.throttle = throttle;
         this.authentication = authentication;
     }
-
-    /// <summary>A little past the server-side <c>statement_timeout</c>, which is what should fire.</summary>
-    private int CommandTimeoutSeconds => (int) Math.Ceiling(settings.QueryTimeout.TotalSeconds) + 5;
 
     // ---------------------------------------------------------------------------------------------------
     // Pages
@@ -173,7 +164,7 @@ internal sealed class TableRowService : ITableRowService
             {
                 State = TableRowPageState.Invalid,
                 Reason = sortProblem,
-                Verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, null, TableRowPagingMode.Key),
+                Verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, null, TableRowPagingMode.Key, settings.Text),
             };
         }
 
@@ -183,39 +174,38 @@ internal sealed class TableRowService : ITableRowService
             {
                 State = TableRowPageState.Invalid,
                 Reason = "The filter cannot be used as it is; the marked terms say why.",
-                Verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, sortColumn, TableRowPagingMode.Key),
+                Verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, sortColumn, TableRowPagingMode.Key, settings.Text),
             };
         }
 
         // Checked whatever paging was asked for: a keyset request against a view still pages by offset.
-        if (request.Offset is < 0 or > TableRowQueryBuilder.MaxOffset)
+        if (request.Offset is < 0 or > DatabaseBrowserLimits.MaxOffset)
         {
             return page with
             {
                 State = TableRowPageState.Invalid,
                 Reason = "An offset of " + request.Offset.ToString("N0", CultureInfo.InvariantCulture) + " is outside the " +
-                         TableRowQueryBuilder.MaxOffset.ToString("N0", CultureInfo.InvariantCulture) +
+                         DatabaseBrowserLimits.MaxOffset.ToString("N0", CultureInfo.InvariantCulture) +
                          " rows the studio will page to by offset. Filter the rows, or page by key.",
-                Verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, sortColumn, TableRowPagingMode.Offset),
+                Verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, sortColumn, TableRowPagingMode.Offset, settings.Text),
             };
         }
 
-        IStudioSettings value = settings;
+        IDatabaseSettings value = settings;
         int pageSize = Math.Clamp(
             request.PageSize <= 0 ? value.DefaultPageSize : request.PageSize,
             1,
-            Math.Max(1, Math.Min(value.MaxPageSize, TableRowQueryBuilder.MaxPageSize - 1)));
+            Math.Max(1, Math.Min(value.MaxPageSize, DatabaseBrowserLimits.MaxPageSize - 1)));
 
-        TableRowStatement? statement = null;
+        IRowStatement? statement = null;
 
         try
         {
-            await using NpgsqlConnection connection = grant.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
-            await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
+            await using IDatabaseRowSession session = await rowSource.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
 
-            // The version is on the connection already - Postgres sends it at startup - so asking costs
-            // nothing and needs no statement.
-            TableRowPlan plan = Plan(relation, grant.Columns, grant.RowKey, request.Paging, sortColumn, descending, SupportsTidRange(connection));
+            // What the engine can walk by is learned from the connection the read is already on, after the gate, so asking costs nothing
+            // and needs no statement.
+            TableRowPlan plan = Plan(relation, grant.Columns, grant.RowKey, request.Paging, sortColumn, descending, session.WalkCapabilities, engine, settings.Text);
 
             if (!plan.Accepts(request.Cursor))
             {
@@ -223,7 +213,7 @@ internal sealed class TableRowService : ITableRowService
                 {
                     State = TableRowPageState.Invalid,
                     Reason = "This page's cursor belongs to a different sort or order of this relation. Go back to the first page.",
-                    Verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, plan.SortColumn, plan.Mode),
+                    Verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, plan.SortColumn, plan.Mode, settings.Text),
                     Paging = plan.Describe(request.Offset),
                 };
             }
@@ -246,9 +236,9 @@ internal sealed class TableRowService : ITableRowService
                 Caps = TableRowCaps.List,
             };
 
-            statement = TableRowQueryBuilder.BuildList(spec);
-            TableRowStatement read = statement;
-            RowFilterVerdict verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, plan.SortColumn, plan.Mode);
+            statement = rowSource.BuildList(spec);
+            IRowStatement read = statement;
+            RowFilterVerdict verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, plan.SortColumn, plan.Mode, settings.Text);
 
             page = page with
             {
@@ -258,17 +248,21 @@ internal sealed class TableRowService : ITableRowService
                 Verdict = verdict,
             };
 
-            if (!request.RunAnyway && ShouldWithhold(relation, verdict, value.ExactCountThreshold, value.Text) is { } withheld)
+            if (!request.RunAnyway
+                && await ShouldWithholdAsync(grant, verdict, value.ExactCountThreshold, cancellationToken).ConfigureAwait(false) is { } withheld)
             {
                 return page with { State = TableRowPageState.Withheld, Reason = withheld };
             }
 
-            ReadOnlySqlSession session = Session(pageSize + 1);
-
             (List<TableRow> rows, List<string?> sortValues, bool shortened) = await session
                 .InTransactionAsync(
-                    connection,
-                    (transaction, token) => ReadPageAsync(connection, transaction, read, token),
+                    pageSize + 1,
+                    null,
+                    async (transaction, token) =>
+                    {
+                        RowPageRead batch = await transaction.ReadRowsAsync(read, TableRowCaps.List, token).ConfigureAwait(false);
+                        return (batch.Rows, batch.SortValues, batch.Shortened);
+                    },
                     cancellationToken)
                 .ConfigureAwait(false);
 
@@ -288,7 +282,7 @@ internal sealed class TableRowService : ITableRowService
                 Rows = rows,
                 HasMore = hasMore,
                 NextCursor = hasMore && plan.Mode != TableRowPagingMode.Offset ? plan.CursorAfter(rows[^1], sortValues[^1], descending) : null,
-                NextOffset = hasMore && plan.Mode == TableRowPagingMode.Offset && spec.Offset + pageSize <= TableRowQueryBuilder.MaxOffset
+                NextOffset = hasMore && plan.Mode == TableRowPagingMode.Offset && spec.Offset + pageSize <= DatabaseBrowserLimits.MaxOffset
                     ? spec.Offset + pageSize
                     : null,
                 Shortened = shortened,
@@ -300,7 +294,7 @@ internal sealed class TableRowService : ITableRowService
 
             return page;
         }
-        catch (Exception exception) when (IsReadFailure(exception))
+        catch (Exception exception) when (rowSource.IsReadFailure(exception))
         {
             return page with
             {
@@ -337,14 +331,14 @@ internal sealed class TableRowService : ITableRowService
         DatabaseRowGrant grant = result.Grant;
         CatalogRelation relation = grant.Relation.Relation;
 
-        if (KeyOf(grant.RowKey, relation.Kind, key, allowLocator: false) is not { } matched)
+        if (KeyOf(grant.RowKey, engine.LocatorFor(relation), key, allowLocator: false, engine.IsQuotable) is not { } matched)
         {
-            return TableRowDetail.Refused(DatabaseRefusal.NotApplicable, KeyProblem(grant, allowLocator: false));
+            return TableRowDetail.Refused(DatabaseRefusal.NotApplicable, KeyProblem(grant, allowLocator: false, engine));
         }
 
         List<TableRowColumn> columns = [.. Columns(grant, Detail(grant).ForeignKeysOut).Where(static x => x.Shown)];
 
-        TableRowStatement statement = TableRowQueryBuilder.BuildRow(
+        IRowStatement statement = rowSource.BuildRow(
             relation.Schema,
             relation.Name,
             [.. columns.Select(static x => new TableRowColumnRead(x.Name, x.Type))],
@@ -367,15 +361,14 @@ internal sealed class TableRowService : ITableRowService
 
         try
         {
-            await using NpgsqlConnection connection = grant.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
-            await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
+            await using IDatabaseRowSession session = await rowSource.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
 
-            (List<TableRow> rows, _, bool shortened) = await Session(2)
-                .InTransactionAsync(
-                    connection,
-                    (transaction, token) => ReadRowsAsync(connection, transaction, statement, TableRowCaps.Detail, token),
-                    cancellationToken)
+            RowPageRead read = await session
+                .InTransactionAsync(2, null, (transaction, token) => transaction.ReadRowsAsync(statement, TableRowCaps.Detail, token), cancellationToken)
                 .ConfigureAwait(false);
+
+            List<TableRow> rows = read.Rows;
+            bool shortened = read.Shortened;
 
             string target = Target(relation);
             audit.Record(RowAction, target, succeeded: true, rows.Count == 0 ? "No row with that key." : "Row opened.",
@@ -386,7 +379,7 @@ internal sealed class TableRowService : ITableRowService
                 ? shell with { Found = false, Reason = "There is no row with that key - it may have been deleted or changed." }
                 : shell with { Found = true, Key = rows[0].Key, Cells = rows[0].Cells, Shortened = shortened };
         }
-        catch (Exception exception) when (IsReadFailure(exception))
+        catch (Exception exception) when (rowSource.IsReadFailure(exception))
         {
             return shell with { Error = Fail(exception, grant, RowAction, statement) };
         }
@@ -420,9 +413,9 @@ internal sealed class TableRowService : ITableRowService
         DatabaseRowGrant grant = result.Grant;
         CatalogRelation relation = grant.Relation.Relation;
 
-        if (KeyOf(grant.RowKey, relation.Kind, key, allowLocator: true) is not { } matched)
+        if (KeyOf(grant.RowKey, engine.LocatorFor(relation), key, allowLocator: true, engine.IsQuotable) is not { } matched)
         {
-            return TableCellValue.Refused(DatabaseRefusal.NotApplicable, KeyProblem(grant, allowLocator: true));
+            return TableCellValue.Refused(DatabaseRefusal.NotApplicable, KeyProblem(grant, allowLocator: true, engine));
         }
 
         DatabaseColumnInfo? info = ResolveColumn(grant.Columns, column);
@@ -443,7 +436,7 @@ internal sealed class TableRowService : ITableRowService
         // cap leaves room for it.
         int cap = Math.Clamp(settings.MaxInlineValueBytes, 1, int.MaxValue - 1);
 
-        TableRowStatement statement = TableRowQueryBuilder.BuildCell(
+        IRowStatement statement = rowSource.BuildCell(
             relation.Schema,
             relation.Name,
             new TableRowColumnRead(info.Name, info.Type),
@@ -462,13 +455,13 @@ internal sealed class TableRowService : ITableRowService
 
         try
         {
-            await using NpgsqlConnection connection = grant.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
-            await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
+            await using IDatabaseRowSession session = await rowSource.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
 
-            TableCellValue value = await Session()
+            TableCellValue value = await session
                 .InTransactionAsync(
-                    connection,
-                    (transaction, token) => ReadCellAsync(connection, transaction, statement, shell, cap, token),
+                    500,
+                    null,
+                    (transaction, token) => transaction.ReadCellAsync(statement, shell, cap, token),
                     cancellationToken)
                 .ConfigureAwait(false);
 
@@ -476,7 +469,7 @@ internal sealed class TableRowService : ITableRowService
 
             return value;
         }
-        catch (Exception exception) when (IsReadFailure(exception))
+        catch (Exception exception) when (rowSource.IsReadFailure(exception))
         {
             return shell with { Error = Fail(exception, grant, CellAction, statement) };
         }
@@ -516,7 +509,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         RowFilterParse parse = RowFilterGrammar.Parse(filter, grant.Columns);
-        RowFilterVerdict verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, null, TableRowPagingMode.Key);
+        RowFilterVerdict verdict = BuildVerdict(grant.Relation, grant.RowKey, parse, null, TableRowPagingMode.Key, settings.Text);
 
         if (parse.HasErrors)
         {
@@ -527,13 +520,13 @@ internal sealed class TableRowService : ITableRowService
             };
         }
 
-        IStudioSettings value = settings;
+        IDatabaseSettings value = settings;
         long threshold = Math.Max(value.ExactCountThreshold, 0);
 
         // One past the threshold, so "more than" is a fact - and a threshold at long.MaxValue is its own cap.
         long cap = threshold == long.MaxValue ? threshold : threshold + 1;
 
-        TableRowStatement statement = TableRowQueryBuilder.BuildCount(relation.Schema, relation.Name, parse.Terms, cap);
+        IRowStatement statement = rowSource.BuildCount(relation.Schema, relation.Name, parse.Terms, cap);
 
         var shell = new TableRowCount
         {
@@ -545,12 +538,12 @@ internal sealed class TableRowService : ITableRowService
 
         try
         {
-            await using NpgsqlConnection connection = grant.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
-            await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
+            await using IDatabaseRowSession session = await rowSource.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
 
-            TableRowCount answer = await Session()
+            TableRowCount answer = await session
                 .InTransactionAsync(
-                    connection,
+                    500,
+                    null,
                     async (transaction, token) =>
                     {
                         if (parse.Terms.Count == 0)
@@ -562,14 +555,11 @@ internal sealed class TableRowService : ITableRowService
                                 ? DocumentCount.Estimate(rows)
                                 : DocumentCount.Unknown;
 
-                            var estimator = new CountEstimator
-                            {
-                                ExactCountThreshold = threshold,
-                                CommandTimeoutSeconds = CommandTimeoutSeconds,
-                            };
-
-                            if (!await estimator
-                                    .MayCountExactlyAsync(connection, relation.Schema, relation.Name, estimate, token)
+                            if (!await DatabaseCountPolicy
+                                    .MayCountExactlyAsync(
+                                        estimate,
+                                        threshold,
+                                        () => transaction.IsAboveThresholdAsync(relation.Schema, relation.Name, threshold, token))
                                     .ConfigureAwait(false))
                             {
                                 return shell with
@@ -580,7 +570,7 @@ internal sealed class TableRowService : ITableRowService
                             }
                         }
 
-                        long counted = await ScalarAsync<long>(connection, transaction, statement, token).ConfigureAwait(false);
+                        long counted = await transaction.ScalarAsync<long>(statement, token).ConfigureAwait(false);
 
                         return parse.Terms.Count > 0 && counted >= cap
                             ? shell with { Count = DocumentCount.Exact(threshold), Bounded = true }
@@ -598,7 +588,7 @@ internal sealed class TableRowService : ITableRowService
 
             return answer;
         }
-        catch (Exception exception) when (IsReadFailure(exception))
+        catch (Exception exception) when (rowSource.IsReadFailure(exception))
         {
             return shell with { Error = Fail(exception, grant, CountAction, statement) };
         }
@@ -631,9 +621,9 @@ internal sealed class TableRowService : ITableRowService
         DatabaseRowGrant grant = result.Grant;
         CatalogRelation relation = grant.Relation.Relation;
 
-        if (KeyOf(grant.RowKey, relation.Kind, key, allowLocator: false) is not { } matched)
+        if (KeyOf(grant.RowKey, engine.LocatorFor(relation), key, allowLocator: false, engine.IsQuotable) is not { } matched)
         {
-            return TableRowReferences.Refused(DatabaseRefusal.NotApplicable, KeyProblem(grant, allowLocator: false));
+            return TableRowReferences.Refused(DatabaseRefusal.NotApplicable, KeyProblem(grant, allowLocator: false, engine));
         }
 
         // The gate the grant was decided by: the far ends of the keys are judged by the same answer, and read
@@ -658,32 +648,33 @@ internal sealed class TableRowService : ITableRowService
         List<string> wanted = [];
         foreach (string column in outbound.SelectMany(static x => x.Key.Columns).Concat(inbound.SelectMany(static x => x.Key.LinkedColumns)))
         {
-            if (!wanted.Contains(column, StringComparer.Ordinal) && DatabaseCatalogQueries.IsQuotable(column))
+            if (!wanted.Contains(column, StringComparer.Ordinal) && engine.IsQuotable(column))
             {
                 wanted.Add(column);
             }
         }
 
-        TableRowStatement keyRead = TableRowQueryBuilder.BuildKeyRead(relation.Schema, relation.Name, matched.Columns, matched.Values, wanted);
+        IRowStatement keyRead = rowSource.BuildKeyRead(relation.Schema, relation.Name, matched.Columns, matched.Values, wanted);
         List<string> statements = [keyRead.Sql];
 
         try
         {
-            await using NpgsqlConnection connection = grant.Resolved.Target.CreateNpgsqlConnection(StudioConnectionUsage.Read);
-            await PostgresFailure.OpenAsync(connection, cancellationToken).ConfigureAwait(false);
+            await using IDatabaseRowSession session = await rowSource.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false);
 
             // One row's references are 1 + N statements, run one after another: each is held to a short
-            // statement_timeout of its own, and all of them to one budget, past which the rest are left
+            // statement timeout of its own, and all of them to one budget, past which the rest are left
             // unchecked rather than queued - a row with forty inbound keys is not forty QueryTimeouts.
             var budget = new ReferenceBudget(
                 ReferenceStatementTimeout(settings.QueryTimeout),
                 ReferenceBudgetFor(settings.QueryTimeout),
-                settings.OptionName("QueryTimeout"));
+                settings.Text.OptionName("QueryTimeout"),
+                settings.Text);
 
-            TableRowReferences references = await Session(statementTimeout: budget.PerStatement)
+            TableRowReferences references = await session
                 .InTransactionAsync(
-                    connection,
-                    (transaction, token) => ReadReferencesAsync(connection, transaction, grant, keyRead, wanted, outbound, inbound, statements, budget, token),
+                    500,
+                    budget.PerStatement,
+                    (transaction, token) => ReadReferencesAsync(transaction, grant, keyRead, wanted, outbound, inbound, statements, budget, token),
                     cancellationToken)
                 .ConfigureAwait(false);
 
@@ -691,17 +682,16 @@ internal sealed class TableRowService : ITableRowService
 
             return references;
         }
-        catch (Exception exception) when (IsReadFailure(exception))
+        catch (Exception exception) when (rowSource.IsReadFailure(exception))
         {
             return new TableRowReferences { Error = Fail(exception, grant, ReferencesAction, keyRead), Statements = statements };
         }
     }
 
     private async Task<TableRowReferences> ReadReferencesAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
+        IDatabaseRowTransaction transaction,
         DatabaseRowGrant grant,
-        TableRowStatement keyRead,
+        IRowStatement keyRead,
         List<string> wanted,
         List<OutboundCheck> outbound,
         List<InboundCheck> inbound,
@@ -711,25 +701,9 @@ internal sealed class TableRowService : ITableRowService
     {
         budget.Start();
 
-        Dictionary<string, string?> values = new(StringComparer.Ordinal);
-        bool found = false;
+        IReadOnlyDictionary<string, string?>? values = await transaction.ReadKeyAsync(keyRead, wanted, cancellationToken).ConfigureAwait(false);
 
-        await using (NpgsqlCommand command = keyRead.CreateCommand(connection, transaction, CommandTimeoutSeconds))
-        await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-        {
-            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                found = true;
-
-                for (int i = 0; i < wanted.Count; i++)
-                {
-                    int ordinal = keyRead.Layout.ValueOrdinals[i];
-                    values[wanted[i]] = reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
-                }
-            }
-        }
-
-        if (!found)
+        if (values is null)
         {
             return new TableRowReferences { Found = false, Reason = "There is no row with that key.", Statements = statements };
         }
@@ -742,7 +716,7 @@ internal sealed class TableRowService : ITableRowService
         {
             IReadOnlyList<string?> own = [.. check.Key.Columns.Select(column => values.GetValueOrDefault(column))];
             bool read = check.Key.Columns.All(values.ContainsKey);
-            resolvedOut.Add(await ResolveOutboundAsync(connection, transaction, grant.Gate, check, own, read, statements, budget, cancellationToken).ConfigureAwait(false));
+            resolvedOut.Add(await ResolveOutboundAsync(transaction, grant.Gate, check, own, read, statements, budget, cancellationToken).ConfigureAwait(false));
         }
 
         List<RowInboundReference> resolvedIn = [];
@@ -751,7 +725,7 @@ internal sealed class TableRowService : ITableRowService
         {
             IReadOnlyList<string?> own = [.. check.Key.LinkedColumns.Select(column => values.GetValueOrDefault(column))];
             bool read = check.Key.LinkedColumns.All(values.ContainsKey);
-            resolvedIn.Add(await ResolveInboundAsync(connection, transaction, grant.Gate, check, own, read, statements, budget, cancellationToken).ConfigureAwait(false));
+            resolvedIn.Add(await ResolveInboundAsync(transaction, grant.Gate, check, own, read, statements, budget, cancellationToken).ConfigureAwait(false));
         }
 
         return new TableRowReferences
@@ -778,10 +752,10 @@ internal sealed class TableRowService : ITableRowService
         if (key.OtherEndOwnership is { Owner: DatabaseObjectOwner.StoreDocument } document)
         {
             return new OutboundCheck(key, RowReferenceState.StoreDocument, null, document,
-                "A Marten document: open it in Documents, where tenancy and soft delete apply.");
+                settings.Text.OutboundStoreDocumentReason);
         }
 
-        if (!key.Columns.All(DatabaseCatalogQueries.IsQuotable) || !key.LinkedColumns.All(DatabaseCatalogQueries.IsQuotable))
+        if (!key.Columns.All(engine.IsQuotable) || !key.LinkedColumns.All(engine.IsQuotable))
         {
             return new OutboundCheck(key, RowReferenceState.NotChecked, null, null, "Its column names cannot be put into SQL safely.");
         }
@@ -818,10 +792,10 @@ internal sealed class TableRowService : ITableRowService
         if (key.OtherEndOwnership is { Owner: DatabaseObjectOwner.StoreDocument } document)
         {
             return new InboundCheck(key, RowInboundState.StoreDocument, document,
-                "A Marten document table: its rows are browsed in Documents, where tenancy and soft delete apply.");
+                settings.Text.InboundStoreDocumentReason);
         }
 
-        if (!key.Columns.All(DatabaseCatalogQueries.IsQuotable) || !key.LinkedColumns.All(DatabaseCatalogQueries.IsQuotable))
+        if (!key.Columns.All(engine.IsQuotable) || !key.LinkedColumns.All(engine.IsQuotable))
         {
             return new InboundCheck(key, RowInboundState.NotChecked, null, "Its column names cannot be put into SQL safely.");
         }
@@ -846,7 +820,7 @@ internal sealed class TableRowService : ITableRowService
 
             // A bounded count still reads every row of a large table when no index finds the pointing rows:
             // "limit 1000" stops at the thousandth match, and a table with none scans to the end.
-            return UnindexedInboundCount(child, key.Columns, settings.ExactCountThreshold, settings.Text) is { } unindexed
+            return await UnindexedInboundCountAsync(grant, child, key.Columns, settings.ExactCountThreshold, cancellationToken).ConfigureAwait(false) is { } unindexed
                 ? new InboundCheck(key, RowInboundState.NotChecked, ownership, unindexed)
                 : new InboundCheck(key, RowInboundState.Counted, ownership, null);
         }
@@ -857,8 +831,7 @@ internal sealed class TableRowService : ITableRowService
     }
 
     private async Task<RowOutboundReference> ResolveOutboundAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
+        IDatabaseRowTransaction transaction,
         DatabaseGate gate,
         OutboundCheck check,
         IReadOnlyList<string?> own,
@@ -935,10 +908,10 @@ internal sealed class TableRowService : ITableRowService
             return reference with { State = RowReferenceState.NotChecked, Reason = budget.Sentence };
         }
 
-        TableRowStatement exists = TableRowQueryBuilder.BuildExists(key.LinkedSchema!, key.LinkedTable!, key.LinkedColumns, values);
+        IRowStatement exists = rowSource.BuildExists(key.LinkedSchema!, key.LinkedTable!, key.LinkedColumns, values);
         statements.Add(exists.Sql);
 
-        (bool ok, bool present, TableRowError? error) = await TryScalarAsync<bool>(connection, transaction, gate, exists, budget, cancellationToken)
+        (bool ok, bool present, TableRowError? error) = await transaction.TryScalarAsync<bool>(exists, gate, budget, cancellationToken)
             .ConfigureAwait(false);
 
         return ok
@@ -949,14 +922,13 @@ internal sealed class TableRowService : ITableRowService
                     ? null
                     : key.Validated
                         ? "The row it names does not exist."
-                        : "The row it names does not exist: this foreign key is NOT VALID, so rows older than it were never checked.",
+                        : settings.Text.RowNamedByUnvalidatedKeyMissing,
             }
             : reference with { State = RowReferenceState.Failed, Reason = error!.Sentence };
     }
 
     private async Task<RowInboundReference> ResolveInboundAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
+        IDatabaseRowTransaction transaction,
         DatabaseGate gate,
         InboundCheck check,
         IReadOnlyList<string?> own,
@@ -993,11 +965,11 @@ internal sealed class TableRowService : ITableRowService
             return reference with { State = RowInboundState.NotChecked, Reason = budget.Sentence };
         }
 
-        TableRowStatement count = TableRowQueryBuilder.BuildInboundCount(
-            key.Schema, key.Table, key.Columns, [.. own.Select(static x => x!)], TableRowQueryBuilder.InboundCap);
+        IRowStatement count = rowSource.BuildInboundCount(
+            key.Schema, key.Table, key.Columns, [.. own.Select(static x => x!)]);
         statements.Add(count.Sql);
 
-        (bool ok, long counted, TableRowError? error) = await TryScalarAsync<long>(connection, transaction, gate, count, budget, cancellationToken)
+        (bool ok, long counted, TableRowError? error) = await transaction.TryScalarAsync<long>(count, gate, budget, cancellationToken)
             .ConfigureAwait(false);
 
         if (!ok)
@@ -1005,209 +977,9 @@ internal sealed class TableRowService : ITableRowService
             return reference with { State = RowInboundState.Failed, Reason = error!.Sentence };
         }
 
-        bool more = counted >= TableRowQueryBuilder.InboundCap;
+        bool more = counted >= DatabaseBrowserLimits.InboundCap;
 
-        return reference with { Count = more ? TableRowQueryBuilder.InboundCap - 1 : counted, More = more };
-    }
-
-    /// <summary>
-    /// One scalar statement inside a savepoint, so that a reference check Postgres refuses - a column
-    /// privilege the role lacks, a timeout - fails alone rather than aborting the transaction for the rest.
-    /// </summary>
-    private async Task<(bool Ok, T Value, TableRowError? Error)> TryScalarAsync<T>(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
-        DatabaseGate gate,
-        TableRowStatement statement,
-        ReferenceBudget budget,
-        CancellationToken cancellationToken)
-    {
-        const string savepoint = "ms_reference";
-
-        await transaction.SaveAsync(savepoint, cancellationToken).ConfigureAwait(false);
-
-        try
-        {
-            T value = await ScalarAsync<T>(connection, transaction, statement, cancellationToken).ConfigureAwait(false);
-            await transaction.ReleaseAsync(savepoint, cancellationToken).ConfigureAwait(false);
-            return (true, value, null);
-        }
-        catch (PostgresException exception)
-        {
-            await transaction.RollbackAsync(savepoint, cancellationToken).ConfigureAwait(false);
-
-            TableRowError error = Redact(Describe(exception, null, settings), gate, statement);
-
-            if (exception.SqlState != "57014")
-            {
-                return (false, default!, error);
-            }
-
-            // The per-check limit fired, not QueryTimeout: the sentence names the limit that did, and the
-            // check is charged its whole limit - Postgres' timer can fire a hair before this process's
-            // clock agrees that the time is up.
-            budget.ChargeTimeout();
-            return (false, default!, error with { Sentence = budget.TimeoutSentence });
-        }
-    }
-
-    private async Task<T> ScalarAsync<T>(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
-        TableRowStatement statement,
-        CancellationToken cancellationToken)
-    {
-        await using NpgsqlCommand command = statement.CreateCommand(connection, transaction, CommandTimeoutSeconds);
-        object? value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-
-        return (T) Convert.ChangeType(value!, typeof(T), CultureInfo.InvariantCulture);
-    }
-
-    // ---------------------------------------------------------------------------------------------------
-    // Reading
-    // ---------------------------------------------------------------------------------------------------
-
-    private Task<(List<TableRow> Rows, List<string?> SortValues, bool Shortened)> ReadPageAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
-        TableRowStatement statement,
-        CancellationToken cancellationToken) =>
-        ReadRowsAsync(connection, transaction, statement, TableRowCaps.List, cancellationToken);
-
-    /// <summary>
-    /// The rows, and each row's raw sort value beside it - one per row, so the page can take the one that
-    /// belongs to the last row it keeps - and whether the read's byte budget cut any cell short.
-    /// </summary>
-    private async Task<(List<TableRow> Rows, List<string?> SortValues, bool Shortened)> ReadRowsAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
-        TableRowStatement statement,
-        TableRowCaps caps,
-        CancellationToken cancellationToken)
-    {
-        List<TableRow> rows = [];
-        List<string?> sortValues = [];
-        TableRowLayout layout = statement.Layout;
-        IReadOnlyList<string> keyColumns = layout.KeyColumns;
-        var budget = new CellBudget(caps);
-
-        await using NpgsqlCommand command = statement.CreateCommand(connection, transaction, CommandTimeoutSeconds);
-        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            Dictionary<string, string>? key = null;
-
-            if (layout.KeyOrdinals.Count > 0)
-            {
-                key = new Dictionary<string, string>(StringComparer.Ordinal);
-
-                for (int i = 0; i < layout.KeyOrdinals.Count; i++)
-                {
-                    key[keyColumns[i]] = reader.GetString(layout.KeyOrdinals[i]);
-                }
-            }
-
-            string? locator = layout.LocatorOrdinal >= 0 ? reader.GetString(layout.LocatorOrdinal) : null;
-            sortValues.Add(layout.SortOrdinal >= 0 && !reader.IsDBNull(layout.SortOrdinal) ? reader.GetString(layout.SortOrdinal) : null);
-
-            var cells = new SqlCell[layout.Cells.Count];
-
-            for (int i = 0; i < cells.Length; i++)
-            {
-                cells[i] = budget.Keep(ReadCell(reader, layout.Cells[i], caps, budget.OverBudget));
-            }
-
-            rows.Add(new TableRow(key, locator, cells));
-        }
-
-        return (rows, sortValues, budget.Shortened);
-    }
-
-    private async Task<TableCellValue> ReadCellAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
-        TableRowStatement statement,
-        TableCellValue shell,
-        int cap,
-        CancellationToken cancellationToken)
-    {
-        TableRowCellLayout cell = statement.Layout.Cells[0];
-
-        await using NpgsqlCommand command = statement.CreateCommand(connection, transaction, CommandTimeoutSeconds);
-        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-
-        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            return shell with { Found = false, Reason = "There is no row with that key - it may have been deleted or changed." };
-        }
-
-        if (reader.IsDBNull(cell.ValueOrdinal))
-        {
-            return shell with { Found = true, IsNull = true };
-        }
-
-        long length = reader.GetInt32(cell.LengthOrdinal);
-
-        if (cell.Shape == TableRowCellShape.Binary)
-        {
-            byte[] bytes = reader.GetFieldValue<byte[]>(cell.ValueOrdinal);
-            return shell with { Found = true, Bytes = bytes, Truncated = length > bytes.Length, FullLength = length };
-        }
-
-        string probe = reader.GetString(cell.ValueOrdinal);
-        (string text, bool truncated) = CutToUtf8Bytes(probe, cap);
-
-        return shell with { Found = true, Text = text, Truncated = truncated, FullLength = length };
-    }
-
-    /// <summary>One cell of a row, from the columns its layout names.</summary>
-    /// <param name="reader">The reader, on the row.</param>
-    /// <param name="layout">Where the cell's expressions are.</param>
-    /// <param name="caps">The caps.</param>
-    /// <param name="overBudget">
-    /// Whether the read's byte budget is spent, so the cell keeps only <see cref="TableRowCaps.OverBudget" />
-    /// bytes.
-    /// </param>
-    internal static SqlCell ReadCell(NpgsqlDataReader reader, TableRowCellLayout layout, TableRowCaps caps, bool overBudget = false)
-    {
-        ArgumentNullException.ThrowIfNull(reader);
-        ArgumentNullException.ThrowIfNull(layout);
-        ArgumentNullException.ThrowIfNull(caps);
-
-        if (reader.IsDBNull(layout.ValueOrdinal))
-        {
-            return SqlCell.Null;
-        }
-
-        switch (layout.Shape)
-        {
-            case TableRowCellShape.Native:
-                try
-                {
-                    return Formatter.Format(reader.GetValue(layout.ValueOrdinal), layout.Type);
-                }
-                catch (Exception exception) when (exception is InvalidCastException or NotSupportedException or OverflowException)
-                {
-                    // A timestamp outside .NET's range, say: the page says so rather than losing the row.
-                    return new SqlCell("(cannot read " + layout.Type + ")", SqlCellKind.Text, false, 0);
-                }
-
-            case TableRowCellShape.Binary:
-                return BinaryCell(
-                    reader.GetFieldValue<byte[]>(layout.ValueOrdinal),
-                    reader.GetInt32(layout.LengthOrdinal),
-                    overBudget ? Math.Min(caps.Binary, Math.Max(caps.OverBudget / 2, 1)) : caps.Binary);
-
-            default:
-                int cap = layout.Shape == TableRowCellShape.Json ? caps.Json : caps.Text;
-
-                return TextCell(
-                    reader.GetString(layout.ValueOrdinal),
-                    reader.GetInt32(layout.LengthOrdinal),
-                    overBudget ? Math.Min(cap, caps.OverBudget) : cap,
-                    TableRowQueryBuilder.KindOf(layout.Type));
-        }
+        return reference with { Count = more ? DatabaseBrowserLimits.InboundCap - 1 : counted, More = more };
     }
 
     /// <summary>
@@ -1223,14 +995,19 @@ internal sealed class TableRowService : ITableRowService
         return new SqlCell(truncated ? text + "…" : text, kind, truncated, fullBytes);
     }
 
-    /// <summary>A <c>bytea</c> cell: the first bytes as <c>\x…</c> hex, and the octet length.</summary>
-    internal static SqlCell BinaryCell(byte[] prefix, int fullBytes, int cap)
+    /// <summary>A binary cell: the first bytes as hex after the engine's own prefix (Postgres: <c>\x</c>), and the length.</summary>
+    /// <param name="prefix">The bytes kept.</param>
+    /// <param name="fullBytes">The value's whole length.</param>
+    /// <param name="cap">The most bytes shown.</param>
+    /// <param name="hexPrefix">What the engine writes before a binary value's hex digits.</param>
+    internal static SqlCell BinaryCell(byte[] prefix, int fullBytes, int cap, string hexPrefix)
     {
         ArgumentNullException.ThrowIfNull(prefix);
+        ArgumentNullException.ThrowIfNull(hexPrefix);
 
         int shown = Math.Min(prefix.Length, cap);
         bool truncated = fullBytes > shown;
-        var text = new StringBuilder(2 + (shown * 2) + 24).Append("\\x");
+        var text = new StringBuilder(hexPrefix.Length + (shown * 2) + 24).Append(hexPrefix);
 
         for (int i = 0; i < shown; i++)
         {
@@ -1313,8 +1090,8 @@ internal sealed class TableRowService : ITableRowService
     // ---------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// How a page of <paramref name="relation" /> is walked: keyset on the row key; keyset on <c>ctid</c> for
-    /// a heap relation with no key on PG 14+; offset otherwise.
+    /// How a page of <paramref name="relation" /> is walked: keyset on the row key; keyset on the engine's locator for a relation with no
+    /// key where the engine can range-scan by it; offset otherwise.
     /// </summary>
     /// <param name="relation">The relation, as the catalog has it.</param>
     /// <param name="columns">Its columns.</param>
@@ -1322,7 +1099,9 @@ internal sealed class TableRowService : ITableRowService
     /// <param name="preference">What the page asked for.</param>
     /// <param name="sortColumn">The resolved sort column, or <see langword="null" />.</param>
     /// <param name="descending">The direction.</param>
-    /// <param name="tidRange">Whether the server can range-scan by ctid (PG 14+).</param>
+    /// <param name="walk">What the engine says about walking the relation, learned from the connection the read is on.</param>
+    /// <param name="engine">The engine, for the relation's locator.</param>
+    /// <param name="text">The module's words.</param>
     internal static TableRowPlan Plan(
         CatalogRelation relation,
         IReadOnlyList<DatabaseColumnInfo> columns,
@@ -1330,10 +1109,15 @@ internal sealed class TableRowService : ITableRowService
         TableRowPagingPreference preference,
         string? sortColumn,
         bool descending,
-        bool tidRange)
+        RowWalkCapabilities walk,
+        IDatabaseEngine engine,
+        DatabaseText text)
     {
         ArgumentNullException.ThrowIfNull(relation);
         ArgumentNullException.ThrowIfNull(columns);
+        ArgumentNullException.ThrowIfNull(walk);
+        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(text);
 
         Dictionary<string, DatabaseColumnInfo> byName = columns.ToDictionary(static x => x.Name, StringComparer.Ordinal);
 
@@ -1342,8 +1126,8 @@ internal sealed class TableRowService : ITableRowService
             ? rowKey.Columns
             : [];
 
-        bool heap = relation.Kind is DatabaseObjectKind.Table or DatabaseObjectKind.MaterializedView;
-        bool locator = key.Count == 0 && heap;
+        RowLocator? rowLocator = engine.LocatorFor(relation);
+        bool locator = key.Count == 0 && rowLocator is not null;
 
         // The key alone, in either direction, is a plain row-value walk: a sort by the one key column is the
         // same walk, written the simple way.
@@ -1363,10 +1147,11 @@ internal sealed class TableRowService : ITableRowService
         {
             mode = TableRowPagingMode.Key;
         }
-        else if (locator && tidRange)
+        else if (locator && walk.KeysetOnLocator)
         {
             mode = TableRowPagingMode.Locator;
-            note = "No key, so it pages by physical position (ctid). A row that is updated can move and appear again.";
+            note = "No key, so it pages by physical position (" + rowLocator!.Name + ")." +
+                   (string.IsNullOrEmpty(rowLocator.Note) ? string.Empty : " " + rowLocator.Note);
         }
         else
         {
@@ -1374,9 +1159,9 @@ internal sealed class TableRowService : ITableRowService
             note = relation.Kind switch
             {
                 DatabaseObjectKind.View => "A view has no key, so it pages by offset - each page runs the view's query - up to " +
-                       TableRowQueryBuilder.MaxOffset.ToString("N0", CultureInfo.InvariantCulture) + " rows in.",
-                DatabaseObjectKind.PartitionedTable => "A partitioned table with no key pages by offset: a ctid repeats from one partition to the next.",
-                _ => "Postgres before 14 cannot range-scan by ctid, so a table with no key pages by offset.",
+                       DatabaseBrowserLimits.MaxOffset.ToString("N0", CultureInfo.InvariantCulture) + " rows in.",
+                DatabaseObjectKind.PartitionedTable => DatabaseText.PartitionedPagingNote(engine.LocatorName),
+                _ => walk.NoLocatorNote ?? text.NoLocatorPagingNote,
             };
         }
 
@@ -1390,13 +1175,10 @@ internal sealed class TableRowService : ITableRowService
                    "None of its columns can be ordered, so pages may repeat or skip rows.";
         }
 
-        return new TableRowPlan(mode, key, locator, tieBreak, sortColumn, descending, note);
+        return new TableRowPlan(mode, key, locator, tieBreak, sortColumn, descending, note, engine.LocatorName);
     }
 
-    /// <summary>Whether Postgres can range-scan by <c>ctid</c> (PG 14 and later).</summary>
-    private static bool SupportsTidRange(NpgsqlConnection connection) => connection.PostgreSqlVersion.Major >= 14;
-
-    private static (string? Column, string? Problem) ResolveSort(DatabaseRowGrant grant, string? requested)
+    private (string? Column, string? Problem) ResolveSort(DatabaseRowGrant grant, string? requested)
     {
         if (string.IsNullOrWhiteSpace(requested))
         {
@@ -1417,7 +1199,7 @@ internal sealed class TableRowService : ITableRowService
 
         return column.Sortable
             ? (column.Name, null)
-            : (null, "'" + column.Name + "' is " + column.Type + ", which has no ordering (no default btree operator class), so it cannot be sorted by.");
+            : (null, "'" + column.Name + "' is " + column.Type + ", " + settings.Text.UnsortableColumnClause + ", so it cannot be sorted by.");
     }
 
     /// <summary>A column by name: exactly, or case-insensitively when that is unambiguous.</summary>
@@ -1449,15 +1231,18 @@ internal sealed class TableRowService : ITableRowService
     /// <param name="parse">The filter.</param>
     /// <param name="sortColumn">The sort column, or <see langword="null" /> for the key order.</param>
     /// <param name="mode">How the page is walked.</param>
+    /// <param name="text">The module's words.</param>
     internal static RowFilterVerdict BuildVerdict(
         CatalogRelationDetail detail,
         DatabaseRowKey? rowKey,
         RowFilterParse parse,
         string? sortColumn,
-        TableRowPagingMode mode)
+        TableRowPagingMode mode,
+        DatabaseText text)
     {
         ArgumentNullException.ThrowIfNull(detail);
         ArgumentNullException.ThrowIfNull(parse);
+        ArgumentNullException.ThrowIfNull(text);
 
         List<SearchChip> chips = [];
         IndexVerdictLevel filterLevel = IndexVerdictLevel.Green;
@@ -1466,7 +1251,7 @@ internal sealed class TableRowService : ITableRowService
         {
             (IndexVerdictLevel level, string reason) = term.Operator == RowFilterOperator.Contains
                 ? (IndexVerdictLevel.Red, "A substring match reads the text of every row; no index serves it.")
-                : IndexVerdict(detail, term.Column);
+                : IndexVerdict(detail, term.Column, text);
 
             chips.Add(new SearchChip(SearchChipKind.Predicate, RowFilterGrammar.Describe(term), level, reason, null));
             filterLevel = level > filterLevel ? level : filterLevel;
@@ -1478,7 +1263,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         (IndexVerdictLevel sortLevel, string sortReason) = sortColumn is { } sorted
-            ? IndexVerdict(detail, sorted)
+            ? IndexVerdict(detail, sorted, text)
             : mode switch
             {
                 TableRowPagingMode.Key => (IndexVerdictLevel.Green, "The row key's index serves this order."),
@@ -1501,13 +1286,14 @@ internal sealed class TableRowService : ITableRowService
     }
 
     /// <summary>Whether a valid index leads with <paramref name="column" />, and the sentence.</summary>
-    internal static (IndexVerdictLevel Level, string Reason) IndexVerdict(CatalogRelationDetail detail, string column)
+    internal static (IndexVerdictLevel Level, string Reason) IndexVerdict(CatalogRelationDetail detail, string column, DatabaseText text)
     {
         ArgumentNullException.ThrowIfNull(detail);
+        ArgumentNullException.ThrowIfNull(text);
 
         if (detail.Relation.Kind == DatabaseObjectKind.View)
         {
-            return (IndexVerdictLevel.Amber, "A view has no indexes of its own; whether its query can use one is up to Postgres.");
+            return (IndexVerdictLevel.Amber, "A view has no indexes of its own; whether its query can use one is up to " + text.EngineName + ".");
         }
 
         CatalogIndex? leading = detail.Indexes.FirstOrDefault(index => index.IsValid && !index.HasPredicate
@@ -1535,11 +1321,67 @@ internal sealed class TableRowService : ITableRowService
     }
 
     /// <summary>
-    /// Why a read is withheld until "Run anyway", or <see langword="null" />: the relation is above
-    /// the studio's <c>ExactCountThreshold</c> option (or, never analysed, above the heap size a
-    /// speculative count would scan) and a filter or sort column is one no index serves.
+    /// Why a read is withheld until "Run anyway", or <see langword="null" />: the relation is above the studio's <c>ExactCountThreshold</c>
+    /// option (or, with no estimate, is judged large) and a filter or sort column is one no index serves.
     /// </summary>
-    internal static string? ShouldWithhold(CatalogRelation relation, RowFilterVerdict verdict, long threshold, StudioText text)
+    /// <param name="grant">The grant the read runs under.</param>
+    /// <param name="verdict">The filter's and sort's verdict.</param>
+    /// <param name="threshold">The studio's <c>ExactCountThreshold</c> option.</param>
+    /// <param name="cancellationToken">Cancels the probe, when one is needed.</param>
+    private async Task<string?> ShouldWithholdAsync(DatabaseRowGrant grant, RowFilterVerdict verdict, long threshold, CancellationToken cancellationToken)
+    {
+        CatalogRelation relation = grant.Relation.Relation;
+
+        if (verdict.FilterLevel != IndexVerdictLevel.Red && verdict.SortLevel != IndexVerdictLevel.Red)
+        {
+            return null;
+        }
+
+        if (relation.Kind is not (DatabaseObjectKind.Table or DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.MaterializedView))
+        {
+            return null;
+        }
+
+        bool large = relation.EstimatedRows is not null
+            || await NoEstimateIsLargeAsync(rowSource, grant, relation, threshold, cancellationToken).ConfigureAwait(false);
+
+        return ShouldWithhold(relation, verdict, threshold, settings.Text, large);
+    }
+
+    /// <summary>
+    /// Whether a relation with no row estimate is large: what the engine judges from the catalog facts in hand, or - only where it says
+    /// <see cref="RowSizeJudgement.Probe" /> - the bounded probe.
+    /// </summary>
+    /// <param name="rowSource">The module's row source.</param>
+    /// <param name="grant">The grant the read runs under.</param>
+    /// <param name="relation">The relation.</param>
+    /// <param name="threshold">The studio's <c>ExactCountThreshold</c>.</param>
+    /// <param name="cancellationToken">Cancels the probe.</param>
+    internal static async Task<bool> NoEstimateIsLargeAsync(
+        IDatabaseRowSource rowSource,
+        DatabaseRowGrant grant,
+        CatalogRelation relation,
+        long threshold,
+        CancellationToken cancellationToken) =>
+        rowSource.JudgeSize(relation) switch
+        {
+            RowSizeJudgement.Large => true,
+            RowSizeJudgement.Small => false,
+            _ => await rowSource
+                .IsAboveThresholdAsync(grant, relation.Schema, relation.Name, Math.Max(threshold, 0), cancellationToken)
+                .ConfigureAwait(false),
+        };
+
+    /// <summary>
+    /// The withheld sentence for a relation, or <see langword="null" />: a filter or sort column no index serves over a relation that is above
+    /// <paramref name="threshold" /> rows or - with no estimate - was judged large.
+    /// </summary>
+    /// <param name="relation">The relation.</param>
+    /// <param name="verdict">The filter's and sort's verdict.</param>
+    /// <param name="threshold">The studio's <c>ExactCountThreshold</c> option.</param>
+    /// <param name="text">The module's words.</param>
+    /// <param name="largeWithoutEstimate">What the engine judged of a relation with no estimate; ignored when it has one.</param>
+    internal static string? ShouldWithhold(CatalogRelation relation, RowFilterVerdict verdict, long threshold, DatabaseText text, bool largeWithoutEstimate)
     {
         ArgumentNullException.ThrowIfNull(relation);
         ArgumentNullException.ThrowIfNull(verdict);
@@ -1553,7 +1395,7 @@ internal sealed class TableRowService : ITableRowService
         bool large = relation.Kind is DatabaseObjectKind.Table or DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.MaterializedView
             && (relation.EstimatedRows is { } rows
                 ? rows > Math.Max(threshold, 0)
-                : relation.SizeBytes > CountEstimator.MaxSpeculativePages * 8192L);
+                : largeWithoutEstimate);
 
         if (!large)
         {
@@ -1562,7 +1404,7 @@ internal sealed class TableRowService : ITableRowService
 
         string size = relation.EstimatedRows is { } estimate
             ? "about " + estimate.ToString("N0", CultureInfo.InvariantCulture) + " rows"
-            : "a large table Postgres has never analysed";
+            : "a large table " + text.EngineName + " has never analysed";
 
         string what = verdict.FilterLevel == IndexVerdictLevel.Red ? "a filter" : "the sort";
 
@@ -1575,14 +1417,14 @@ internal sealed class TableRowService : ITableRowService
     // Columns and keys
     // ---------------------------------------------------------------------------------------------------
 
-    private static List<TableRowColumn> Columns(DatabaseRowGrant grant, IReadOnlyList<DatabaseForeignKeyInfo> outbound)
+    private List<TableRowColumn> Columns(DatabaseRowGrant grant, IReadOnlyList<DatabaseForeignKeyInfo> outbound)
     {
         List<TableRowColumn> columns = [];
 
         foreach (DatabaseColumnInfo column in grant.Columns.OrderBy(static x => x.Position))
         {
             int keyIndex = grant.RowKey is { } key ? IndexOf(key.Columns, column.Name, StringComparison.Ordinal) : -1;
-            (IndexVerdictLevel level, string reason) = IndexVerdict(grant.Relation, column.Name);
+            (IndexVerdictLevel level, string reason) = IndexVerdict(grant.Relation, column.Name, settings.Text);
 
             columns.Add(new TableRowColumn(
                 column.Name,
@@ -1591,7 +1433,7 @@ internal sealed class TableRowService : ITableRowService
                 column.Nullable,
                 column.Sortable,
                 column.Quotable,
-                TableRowQueryBuilder.KindOf(column.Type),
+                rowSource.KindOf(column.Type),
                 keyIndex >= 0 ? keyIndex + 1 : null,
                 [
                     .. outbound
@@ -1640,7 +1482,7 @@ internal sealed class TableRowService : ITableRowService
     }
 
     /// <summary>
-    /// The key a caller passed, matched to the row key's columns in key order - or a <c>ctid</c> for a heap
+    /// The key a caller passed, matched to the row key's columns in key order - or the engine's locator for a
     /// relation with no key, where <paramref name="allowLocator" /> says a cell may be read that way - or
     /// <see langword="null" /> when it does not name exactly one row key.
     /// </summary>
@@ -1651,16 +1493,19 @@ internal sealed class TableRowService : ITableRowService
     /// one is a refusal the page can say, never an exception.
     /// </remarks>
     /// <param name="rowKey">The relation's row key, or <see langword="null" />.</param>
-    /// <param name="relationKind">What the relation is.</param>
+    /// <param name="relationLocator">The locator the engine walks the relation by when it has no key, or <see langword="null" /> when it has none.</param>
     /// <param name="key">What the caller passed.</param>
-    /// <param name="allowLocator">Whether a <c>ctid</c> may stand in for a key.</param>
+    /// <param name="allowLocator">Whether the locator may stand in for a key.</param>
+    /// <param name="isQuotable">The engine's test of a name it can put into SQL.</param>
     internal static MatchedKey? KeyOf(
         DatabaseRowKey? rowKey,
-        DatabaseObjectKind relationKind,
+        RowLocator? relationLocator,
         IReadOnlyDictionary<string, string> key,
-        bool allowLocator)
+        bool allowLocator,
+        Func<string?, bool> isQuotable)
     {
         ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(isQuotable);
 
         if (rowKey is not null && key.Count == rowKey.Columns.Count)
         {
@@ -1669,7 +1514,7 @@ internal sealed class TableRowService : ITableRowService
 
             foreach (string column in rowKey.Columns)
             {
-                if (!DatabaseCatalogQueries.IsQuotable(column))
+                if (!isQuotable(column))
                 {
                     return null;
                 }
@@ -1687,8 +1532,8 @@ internal sealed class TableRowService : ITableRowService
             return new MatchedKey(rowKey.Columns, values, null);
         }
 
-        if (allowLocator && rowKey is null && relationKind is DatabaseObjectKind.Table or DatabaseObjectKind.MaterializedView
-            && key.Count == 1 && key.TryGetValue("ctid", out string? locator) && !string.IsNullOrEmpty(locator))
+        if (allowLocator && rowKey is null && relationLocator is not null
+            && key.Count == 1 && key.TryGetValue(relationLocator.Name, out string? locator) && !string.IsNullOrEmpty(locator))
         {
             return new MatchedKey([], [], locator);
         }
@@ -1719,7 +1564,7 @@ internal sealed class TableRowService : ITableRowService
         return found;
     }
 
-    private static string KeyProblem(DatabaseRowGrant grant, bool allowLocator)
+    private static string KeyProblem(DatabaseRowGrant grant, bool allowLocator, IDatabaseEngine engine)
     {
         if (grant.RowKey is { } key)
         {
@@ -1727,8 +1572,8 @@ internal sealed class TableRowService : ITableRowService
                    string.Join(", ", key.Columns) + ".";
         }
 
-        return allowLocator && grant.Relation.Relation.Kind is DatabaseObjectKind.Table or DatabaseObjectKind.MaterializedView
-            ? Target(grant.Relation.Relation) + " has no key; a cell of one of its rows is read by that row's ctid."
+        return allowLocator && engine.LocatorFor(grant.Relation.Relation) is not null
+            ? Target(grant.Relation.Relation) + " has no key; a cell of one of its rows is read by that row's " + engine.LocatorName + "."
             : Target(grant.Relation.Relation) + " has no key, so a row of it cannot be opened on its own; its rows are shown inline.";
     }
 
@@ -1862,7 +1707,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         string text = key.Locator is { } locator
-            ? "ctid=" + locator
+            ? engine.LocatorName + "=" + locator
             : string.Join(", ", key.Columns.Select((column, i) => column + "=" + key.Values[i]));
 
         logger.TableRowOpened(
@@ -1882,11 +1727,11 @@ internal sealed class TableRowService : ITableRowService
     /// <param name="grant">The grant the read ran under; its gate is the visitor's.</param>
     /// <param name="action">What the read was, for the log.</param>
     /// <param name="statement">The statement that failed, when it had been built: the values it bound are the visitor's own and stay as typed.</param>
-    private TableRowError Fail(Exception exception, DatabaseRowGrant grant, string action, TableRowStatement? statement)
+    private TableRowError Fail(Exception exception, DatabaseRowGrant grant, string action, IRowStatement? statement)
     {
-        TableRowError error = Redact(Describe(exception, grant.Relation.Relation, settings), grant.Gate, statement);
+        TableRowError error = Redact(rowSource, rowSource.Describe(exception, grant.Relation.Relation), grant.Gate, statement);
 
-        LogLevel level = IsExpected(error.SqlState, exception)
+        LogLevel level = rowSource.IsExpected(error, exception)
             ? LogLevel.Debug
             : throttle.WarningOrDebug(
                 "TableRowService.Read",
@@ -1910,98 +1755,25 @@ internal sealed class TableRowService : ITableRowService
     }
 
     /// <summary>
-    /// Whether a failure is one the page explains in words and nothing is wrong with the studio or the
-    /// database: the visitor's own timeout, a view never refreshed, a privilege the role was not given,
-    /// row-level security, a lock somebody else holds, a relation changed under the page, a value that does
-    /// not fit its column.
+    /// <paramref name="error" /> with the engine's message masked through <paramref name="gate" />'s withheld schemas - every value
+    /// <paramref name="statement" /> bound left as the visitor typed it, so a masked echo cannot answer whether a name they guessed is a
+    /// schema being withheld.
     /// </summary>
-    /// <remarks>
-    /// A statement that ran past its command timeout is the visitor's own budget, in either of the spellings
-    /// Npgsql gives it (<see cref="PostgresFailure.IsTimeout" />); a connection that timed out while opening
-    /// - a pool run dry, a server that did not answer - is not, because the open is marked
-    /// (<see cref="PostgresFailure.OpenAsync" />).
-    /// </remarks>
-    internal static bool IsExpected(string sqlState, Exception exception) =>
-        sqlState is "57014" or "55000" or "42501" or "42704" or "55P03" or "42P01" or "42703"
-        || sqlState.StartsWith("22", StringComparison.Ordinal)
-        || PostgresFailure.IsTimeout(exception);
-
-    /// <summary>
-    /// <paramref name="error" /> with Postgres' message masked through <paramref name="gate" />'s withheld schemas
-    /// (<see cref="PostgresErrorText" />) - every value <paramref name="statement" /> bound left as the visitor
-    /// typed it, so a masked echo cannot answer whether a name they guessed is a schema being withheld.
-    /// </summary>
-    internal static TableRowError Redact(TableRowError error, DatabaseGate gate, TableRowStatement? statement)
+    /// <param name="rowSource">The engine's row source, which knows how it phrases a schema in a message.</param>
+    /// <param name="error">The failure as the engine said it.</param>
+    /// <param name="gate">The visitor's gate.</param>
+    /// <param name="statement">The statement that failed, when it had been built.</param>
+    internal static TableRowError Redact(IDatabaseRowSource rowSource, TableRowError error, DatabaseGate gate, IRowStatement? statement)
     {
+        ArgumentNullException.ThrowIfNull(rowSource);
         ArgumentNullException.ThrowIfNull(error);
         ArgumentNullException.ThrowIfNull(gate);
 
         return error with
         {
-            PostgresMessage = PostgresErrorText.Redact(error.PostgresMessage, gate.WithheldSchemas, BoundText(statement)),
+            EngineMessage = rowSource.RedactMessage(error.EngineMessage, gate.WithheldSchemas, statement?.BoundText ?? []),
         };
     }
-
-    /// <summary>Every value a statement bound as text - what Postgres can echo back in a message.</summary>
-    private static IEnumerable<string?> BoundText(TableRowStatement? statement) =>
-        statement is null
-            ? []
-            : statement.Parameters.Select(static x => x.Value as string);
-
-    /// <summary>A failed read as a value: the SQLSTATE and a sentence that names what governs it.</summary>
-    internal static TableRowError Describe(Exception exception, CatalogRelation? relation, IStudioSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(exception);
-        ArgumentNullException.ThrowIfNull(settings);
-
-        if (exception is PostgresException postgres)
-        {
-            string timeout = settings.QueryTimeout.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture) + " s";
-
-            string sentence = postgres.SqlState switch
-            {
-                "55000" when relation?.Kind == DatabaseObjectKind.MaterializedView => "This materialized view has never been refreshed.",
-                "42501" => settings.SqlConsoleRole is { } role
-                    ? "The role '" + role + "' (" + settings.OptionName("SqlConsoleRole") + ") has no privilege to read this."
-                    : "The store's Postgres role has no privilege to read this.",
-                "57014" => "The read took longer than " + settings.OptionName("QueryTimeout") + " (" + timeout + ") and Postgres cancelled it." +
-                           (relation?.Kind == DatabaseObjectKind.View
-                               ? " A view runs its whole query for every page."
-                               : " Filter on an indexed column, or raise QueryTimeout."),
-                "42704" when relation?.RowSecurity == true =>
-                    "Row-level security is on for this table, and one of its policies needs something this session does " +
-                    "not have - often a setting the application sets for itself and the studio does not.",
-                "42704" => "Postgres could not find an object the read needs.",
-                "55P03" => "The read waited more than three seconds for a lock - somebody is changing this relation - and gave up.",
-                "42P01" => "The relation no longer exists.",
-                "42703" => "A column no longer exists: the relation changed since the page was opened.",
-                _ when postgres.SqlState.StartsWith("22", StringComparison.Ordinal) =>
-                    "A filter or key value does not fit its column's type.",
-                _ => "Postgres refused the read.",
-            };
-
-            return new TableRowError(postgres.SqlState, sentence, postgres.MessageText);
-        }
-
-        return exception switch
-        {
-            _ when PostgresFailure.IsTimeout(exception) =>
-                new TableRowError(string.Empty, "The read timed out before Postgres answered.", exception.Message),
-            NpgsqlException => new TableRowError(string.Empty, "The database could not be reached.", exception.Message),
-            _ => new TableRowError(string.Empty, "The read failed.", exception.Message),
-        };
-    }
-
-    private static bool IsReadFailure(Exception exception) =>
-        exception is NpgsqlException or InvalidOperationException or TimeoutException or InvalidCastException
-        && exception is not OperationCanceledException;
-
-    private ReadOnlySqlSession Session(int maxRows = 500, TimeSpan? statementTimeout = null) => new(new ReadOnlySqlOptions
-    {
-        StatementTimeout = statementTimeout ?? settings.QueryTimeout,
-        Role = settings.SqlConsoleRole,
-        MaxRows = Math.Max(maxRows, 1),
-    });
 
     /// <summary>
     /// The <c>statement_timeout</c> each of one row's reference checks runs under: the lesser of
@@ -2018,16 +1790,39 @@ internal sealed class TableRowService : ITableRowService
         queryTimeout > TimeSpan.Zero && queryTimeout < ReferenceBudgetCap ? queryTimeout : ReferenceBudgetCap;
 
     /// <summary>
+    /// <see cref="UnindexedInboundCount" /> for a child relation: asks the engine how big it is only when it has no row estimate and the
+    /// engine's judgement says it must probe.
+    /// </summary>
+    private async Task<string?> UnindexedInboundCountAsync(
+        DatabaseRowGrant grant,
+        CatalogRelationDetail child,
+        IReadOnlyList<string> columns,
+        long threshold,
+        CancellationToken cancellationToken)
+    {
+        CatalogRelation relation = child.Relation;
+        bool large = relation.EstimatedRows is not null
+            || await NoEstimateIsLargeAsync(rowSource, grant, relation, threshold, cancellationToken).ConfigureAwait(false);
+
+        return UnindexedInboundCount(child, columns, threshold, settings.Text, large);
+    }
+
+    /// <summary>
     /// Why the rows of <paramref name="child" /> that point at a row are not counted - it is larger than
-    /// <paramref name="threshold" /> (or, never analysed, larger than a speculative count would scan) and no
-    /// valid, unconditional index leads with one of <paramref name="columns" /> - or <see langword="null" />
-    /// when counting them is cheap enough to do.
+    /// <paramref name="threshold" /> (or, with no estimate, was judged large) and no valid, unconditional index leads with one of
+    /// <paramref name="columns" /> - or <see langword="null" /> when counting them is cheap enough to do.
     /// </summary>
     /// <param name="child">The pointing table's catalog detail, indexes included.</param>
     /// <param name="columns">Its foreign key's columns.</param>
     /// <param name="threshold">The studio's <c>ExactCountThreshold</c> option.</param>
-    /// <param name="text">The studio's words, for the option's name.</param>
-    internal static string? UnindexedInboundCount(CatalogRelationDetail child, IReadOnlyList<string> columns, long threshold, StudioText text)
+    /// <param name="text">The module's words, for the option's name.</param>
+    /// <param name="largeWithoutEstimate">What the engine judged of a relation with no estimate; ignored when it has one.</param>
+    internal static string? UnindexedInboundCount(
+        CatalogRelationDetail child,
+        IReadOnlyList<string> columns,
+        long threshold,
+        DatabaseText text,
+        bool largeWithoutEstimate)
     {
         ArgumentNullException.ThrowIfNull(child);
         ArgumentNullException.ThrowIfNull(columns);
@@ -2038,7 +1833,7 @@ internal sealed class TableRowService : ITableRowService
 
         bool large = relation.EstimatedRows is { } rows
             ? rows > limit
-            : relation.SizeBytes > CountEstimator.MaxSpeculativePages * 8192L;
+            : largeWithoutEstimate;
 
         if (!large)
         {
@@ -2058,7 +1853,7 @@ internal sealed class TableRowService : ITableRowService
 
         string size = relation.EstimatedRows is { } estimate
             ? "about " + estimate.ToString("N0", CultureInfo.InvariantCulture) + " rows"
-            : "a large table Postgres has never analysed";
+            : "a large table " + text.EngineName + " has never analysed";
 
         return "Not counted: " + Target(relation) + " holds " + size + " (more than " + text.OptionName("ExactCountThreshold") + ", " +
                limit.ToString("N0", CultureInfo.InvariantCulture) + ") and no index leads with " + string.Join(", ", columns) +
@@ -2106,57 +1901,6 @@ internal sealed class TableRowService : ITableRowService
     internal sealed record MatchedKey(IReadOnlyList<string> Columns, IReadOnlyList<string> Values, string? Locator);
 
     /// <summary>
-    /// The time one row's reference checks are given: a <c>statement_timeout</c> for each, and a budget for
-    /// all of them, measured from the first.
-    /// </summary>
-    /// <param name="perStatement">Each check's <c>statement_timeout</c>.</param>
-    /// <param name="total">All of them together.</param>
-    /// <param name="timeoutOption">The query-timeout option as the host's registration spells it.</param>
-    private sealed class ReferenceBudget(TimeSpan perStatement, TimeSpan total, string timeoutOption)
-    {
-        private readonly System.Diagnostics.Stopwatch clock = new();
-
-        /// <summary>Each check's <c>statement_timeout</c>.</summary>
-        public TimeSpan PerStatement { get; } = perStatement;
-
-        /// <summary>All of them together.</summary>
-        public TimeSpan Total { get; } = total;
-
-        private TimeSpan charged;
-
-        /// <summary>
-        /// Whether the budget is gone, so no further check starts: the time the checks took, or the time
-        /// their timeouts are charged, whichever is more.
-        /// </summary>
-        public bool Spent => clock.IsRunning && (clock.Elapsed >= Total || charged >= Total);
-
-        /// <summary>Charges a check Postgres cancelled on its <c>statement_timeout</c> its whole limit.</summary>
-        public void ChargeTimeout() => charged += PerStatement;
-
-        /// <summary>What a check left unchecked for want of time says.</summary>
-        public string Sentence =>
-            "Not checked: this row's reference checks had " + Seconds(Total) + " between them (the lesser of " +
-            timeoutOption + " and " + Seconds(ReferenceBudgetCap) + "), and the checks before this one used it.";
-
-        /// <summary>What a check its own <c>statement_timeout</c> stopped says.</summary>
-        public string TimeoutSentence =>
-            "The check took longer than the " + Seconds(PerStatement) + " each reference check is given (the lesser of " +
-            timeoutOption + " and " + Seconds(ReferenceStatementCap) + "), and Postgres cancelled it.";
-
-        /// <summary>Starts the clock, once.</summary>
-        public void Start()
-        {
-            if (!clock.IsRunning)
-            {
-                clock.Start();
-            }
-        }
-
-        private static string Seconds(TimeSpan value) =>
-            value.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture) + " s";
-    }
-
-    /// <summary>
     /// The bytes of cell text one read has kept so far, against <see cref="TableRowCaps.Budget" />, and
     /// whether the budget cut any cell short.
     /// </summary>
@@ -2199,14 +1943,67 @@ internal sealed class TableRowService : ITableRowService
         string? Reason);
 }
 
+/// <summary>
+/// The time one row's reference checks are given: a statement timeout for each, and a budget for
+/// all of them, measured from the first.
+/// </summary>
+/// <param name="perStatement">Each check's statement timeout.</param>
+/// <param name="total">All of them together.</param>
+/// <param name="timeoutOption">The query-timeout option as the host's registration spells it.</param>
+/// <param name="text">The module's words, for the engine's name.</param>
+internal sealed class ReferenceBudget(TimeSpan perStatement, TimeSpan total, string timeoutOption, DatabaseText text)
+{
+    private readonly System.Diagnostics.Stopwatch clock = new();
+
+    /// <summary>Each check's statement timeout.</summary>
+    public TimeSpan PerStatement { get; } = perStatement;
+
+    /// <summary>All of them together.</summary>
+    public TimeSpan Total { get; } = total;
+
+    private TimeSpan charged;
+
+    /// <summary>
+    /// Whether the budget is gone, so no further check starts: the time the checks took, or the time
+    /// their timeouts are charged, whichever is more.
+    /// </summary>
+    public bool Spent => clock.IsRunning && (clock.Elapsed >= Total || charged >= Total);
+
+    /// <summary>Charges a check the engine cancelled on its statement timeout its whole limit.</summary>
+    public void ChargeTimeout() => charged += PerStatement;
+
+    /// <summary>What a check left unchecked for want of time says.</summary>
+    public string Sentence =>
+        "Not checked: this row's reference checks had " + Seconds(Total) + " between them (the lesser of " +
+        timeoutOption + " and " + Seconds(TableRowService.ReferenceBudgetCap) + "), and the checks before this one used it.";
+
+    /// <summary>What a check its own statement timeout stopped says.</summary>
+    public string TimeoutSentence =>
+        "The check took longer than the " + Seconds(PerStatement) + " each reference check is given (the lesser of " +
+        timeoutOption + " and " + Seconds(TableRowService.ReferenceStatementCap) + "), and " + text.EngineName + " cancelled it.";
+
+    /// <summary>Starts the clock, once.</summary>
+    public void Start()
+    {
+        if (!clock.IsRunning)
+        {
+            clock.Start();
+        }
+    }
+
+    private static string Seconds(TimeSpan value) =>
+        value.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture) + " s";
+}
+
 /// <summary>How one page is walked, as decided from the relation and the request.</summary>
-/// <param name="Mode">Keyset on the key, keyset on ctid, or offset.</param>
+/// <param name="Mode">Keyset on the key, keyset on the engine's locator, or offset.</param>
 /// <param name="KeyColumns">The row key, when it can be quoted.</param>
-/// <param name="SelectLocator">Whether each row's ctid is read - a heap relation with no key.</param>
+/// <param name="SelectLocator">Whether each row's locator is read - a relation with no key that has one.</param>
 /// <param name="TieBreakColumns">The deterministic order after the sort, for a relation with neither.</param>
 /// <param name="SortColumn">The sort column, or <see langword="null" /> for the key order.</param>
 /// <param name="Descending">The direction.</param>
 /// <param name="Note">Why this mode, when it is not the obvious one.</param>
+/// <param name="LocatorName">The engine's name for its locator, as the paging note and a cell's key spell it.</param>
 internal sealed record TableRowPlan(
     TableRowPagingMode Mode,
     IReadOnlyList<string> KeyColumns,
@@ -2214,7 +2011,8 @@ internal sealed record TableRowPlan(
     IReadOnlyList<string> TieBreakColumns,
     string? SortColumn,
     bool Descending,
-    string? Note)
+    string? Note,
+    string LocatorName)
 {
     /// <summary>Whether <paramref name="cursor" /> is a position in this walk (or there is none).</summary>
     public bool Accepts(TableRowCursor? cursor)
@@ -2224,10 +2022,10 @@ internal sealed record TableRowPlan(
             return true;
         }
 
-        bool ctid = Mode == TableRowPagingMode.Locator;
+        bool locator = Mode == TableRowPagingMode.Locator;
 
-        return cursor.IsLocator == ctid
-            && cursor.Key.Count == (ctid ? 1 : KeyColumns.Count)
+        return cursor.IsLocator == locator
+            && cursor.Key.Count == (locator ? 1 : KeyColumns.Count)
             && string.Equals(cursor.SortColumn, SortColumn, StringComparison.Ordinal)
             && cursor.Descending == Descending;
     }
@@ -2248,7 +2046,7 @@ internal sealed record TableRowPlan(
     public TableRowPaging Describe(int offset) => new(
         Mode,
         Mode == TableRowPagingMode.Locator || (Mode == TableRowPagingMode.Offset && KeyColumns.Count == 0 && SelectLocator)
-            ? ["ctid"]
+            ? [LocatorName]
             : KeyColumns.Count > 0 ? KeyColumns : TieBreakColumns,
         SortColumn,
         Descending ? SortDirection.Descending : SortDirection.Ascending,

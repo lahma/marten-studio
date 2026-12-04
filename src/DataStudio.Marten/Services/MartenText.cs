@@ -65,6 +65,28 @@ internal static class MartenText
             "It belongs to another Marten store, and the write policy (MartenOptions.WriteAuthorizationPolicy, " +
             "or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that store, with " +
             "no tenant selected.",
+        StoreDocumentRowsDenial =
+            "A Marten document table's rows are browsed in Documents, where tenancy, soft delete and " +
+            "the store's serializer apply - never raw.",
+        StoreEventStoreRowsDenial =
+            "The event store's tables are browsed in Streams, the Feed and Projections, where tenancy " +
+            "and archiving apply - never raw.",
+        StoreInfrastructureRowsDenial =
+            "Marten's own bookkeeping (every mt_ object, mt_tenant_databases' connection strings " +
+            "included) is never browsed raw.",
+        HiddenTableNamedDenial =
+            "Its definition names a table whose document type the host hides from the studio " +
+            "(MartenOptions.IsDocumentTypeVisible), so it is not shown.",
+        ForeignKeyUncoveredTitle =
+            "No valid, unconditional index on the pointing table leads with the key's columns, so every delete from the table it "
+            + "references - and every update of that table's key - reads the whole pointing table to find the rows that point at "
+            + "it. Postgres indexes a primary key and a unique constraint by itself, never a foreign key. Health's T15 says so once "
+            + "the table is 8 MiB.",
+        OutboundStoreDocumentReason = "A Marten document: open it in Documents, where tenancy and soft delete apply.",
+        InboundStoreDocumentReason = "A Marten document table: its rows are browsed in Documents, where tenancy and soft delete apply.",
+        RowNamedByUnvalidatedKeyMissing =
+            "The row it names does not exist: this foreign key is NOT VALID, so rows older than it were never checked.",
+        UnsortableColumnClause = "which has no ordering (no default btree operator class)",
         AggregateHasNoBody = "An aggregate has no body Postgres will print: pg_get_functiondef refuses aggregates (42809).",
         StoreOwnObjects = "Marten's own objects",
         StoreName = "Marten",

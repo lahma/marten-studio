@@ -24,7 +24,7 @@ public class TableRowServiceTests
     {
         TableRowPlan plan = TableRowService.Plan(
             TableRowTestData.Relation(), TableRowTestData.QuartzColumns, TableRowTestData.QuartzKey,
-            TableRowPagingPreference.Keyset, "next_fire_time", descending: false, tidRange: true);
+            TableRowPagingPreference.Keyset, "next_fire_time", descending: false, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text);
 
         plan.Mode.Should().Be(TableRowPagingMode.Key);
         plan.KeyColumns.Should().Equal("sched_name", "trigger_name", "trigger_group");
@@ -39,21 +39,21 @@ public class TableRowServiceTests
         IReadOnlyList<DatabaseColumnInfo> columns = [TableRowTestData.Column("actor"), TableRowTestData.Column("logged_at", "timestamp with time zone", 2)];
 
         TableRowPlan current = TableRowService.Plan(
-            TableRowTestData.Relation(), columns, null, TableRowPagingPreference.Keyset, null, false, tidRange: true);
+            TableRowTestData.Relation(), columns, null, TableRowPagingPreference.Keyset, null, false, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text);
 
         current.Mode.Should().Be(TableRowPagingMode.Locator);
         current.SelectLocator.Should().BeTrue();
         current.Describe(0).OrderColumns.Should().Equal("ctid");
 
         TableRowPlan thirteen = TableRowService.Plan(
-            TableRowTestData.Relation(), columns, null, TableRowPagingPreference.Keyset, null, false, tidRange: false);
+            TableRowTestData.Relation(), columns, null, TableRowPagingPreference.Keyset, null, false, TableRowTestData.Walk(false), TableRowTestData.Engine, TableRowTestData.Text);
 
         thirteen.Mode.Should().Be(TableRowPagingMode.Offset);
         thirteen.SelectLocator.Should().BeTrue("the rows still carry their ctid, for expanding a cell");
         thirteen.Note.Should().Contain("before 14");
         thirteen.Describe(0).OrderColumns.Should().Equal("ctid");
 
-        TableRowService.Plan(TableRowTestData.Relation("m"), columns, null, TableRowPagingPreference.Keyset, null, false, tidRange: true)
+        TableRowService.Plan(TableRowTestData.Relation("m"), columns, null, TableRowPagingPreference.Keyset, null, false, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text)
             .Mode.Should().Be(TableRowPagingMode.Locator, "a materialized view is a heap too");
     }
 
@@ -68,7 +68,7 @@ public class TableRowServiceTests
         ];
 
         TableRowPlan view = TableRowService.Plan(
-            TableRowTestData.Relation("v", estimatedRows: null), columns, null, TableRowPagingPreference.Keyset, null, false, tidRange: true);
+            TableRowTestData.Relation("v", estimatedRows: null), columns, null, TableRowPagingPreference.Keyset, null, false, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text);
 
         view.Mode.Should().Be(TableRowPagingMode.Offset);
         view.SelectLocator.Should().BeFalse("a view has no ctid of its own");
@@ -76,13 +76,13 @@ public class TableRowServiceTests
         view.Note.Should().Contain("view");
 
         TableRowPlan partitioned = TableRowService.Plan(
-            TableRowTestData.Relation("p"), columns, null, TableRowPagingPreference.Keyset, null, false, tidRange: true);
+            TableRowTestData.Relation("p"), columns, null, TableRowPagingPreference.Keyset, null, false, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text);
 
         partitioned.Mode.Should().Be(TableRowPagingMode.Offset);
         partitioned.Note.Should().Contain("partition");
 
         TableRowService.Plan(
-                TableRowTestData.Relation("v", estimatedRows: null), [columns[0]], null, TableRowPagingPreference.Keyset, null, false, tidRange: true)
+                TableRowTestData.Relation("v", estimatedRows: null), [columns[0]], null, TableRowPagingPreference.Keyset, null, false, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text)
             .Note.Should().Contain("may repeat or skip");
     }
 
@@ -91,14 +91,14 @@ public class TableRowServiceTests
     {
         TableRowService.Plan(
                 TableRowTestData.Relation(), TableRowTestData.QuartzColumns, TableRowTestData.QuartzKey,
-                TableRowPagingPreference.Offset, null, false, tidRange: true)
+                TableRowPagingPreference.Offset, null, false, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text)
             .Mode.Should().Be(TableRowPagingMode.Offset);
 
         var key = new DatabaseRowKey(DatabaseRowKeySource.PrimaryKey, "pk", ["id"]);
 
         TableRowPlan plan = TableRowService.Plan(
             TableRowTestData.Relation(), [TableRowTestData.Column("id", "integer")], key,
-            TableRowPagingPreference.Keyset, "id", descending: true, tidRange: true);
+            TableRowPagingPreference.Keyset, "id", descending: true, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text);
 
         plan.Mode.Should().Be(TableRowPagingMode.Key);
         plan.SortColumn.Should().BeNull();
@@ -112,7 +112,7 @@ public class TableRowServiceTests
 
         TableRowService.Plan(
                 TableRowTestData.Relation(), [TableRowTestData.Column("bad\"id", quotable: false)], key,
-                TableRowPagingPreference.Keyset, null, false, tidRange: true)
+                TableRowPagingPreference.Keyset, null, false, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text)
             .Mode.Should().Be(TableRowPagingMode.Locator);
     }
 
@@ -121,7 +121,7 @@ public class TableRowServiceTests
     {
         TableRowPlan plan = TableRowService.Plan(
             TableRowTestData.Relation(), TableRowTestData.QuartzColumns, TableRowTestData.QuartzKey,
-            TableRowPagingPreference.Keyset, "next_fire_time", descending: false, tidRange: true);
+            TableRowPagingPreference.Keyset, "next_fire_time", descending: false, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text);
 
         plan.Accepts(null).Should().BeTrue();
         plan.Accepts(new TableRowCursor("next_fire_time", false, "1", ["a", "b", "c"])).Should().BeTrue();
@@ -137,7 +137,7 @@ public class TableRowServiceTests
     {
         TableRowPlan plan = TableRowService.Plan(
             TableRowTestData.Relation(), TableRowTestData.QuartzColumns, TableRowTestData.QuartzKey,
-            TableRowPagingPreference.Keyset, "next_fire_time", descending: true, tidRange: true);
+            TableRowPagingPreference.Keyset, "next_fire_time", descending: true, TableRowTestData.Walk(true), TableRowTestData.Engine, TableRowTestData.Text);
 
         var last = new TableRow(
             new Dictionary<string, string> { ["sched_name"] = "s", ["trigger_name"] = "t", ["trigger_group"] = "g" },
@@ -186,14 +186,14 @@ public class TableRowServiceTests
     {
         byte[] prefix = [.. Enumerable.Range(0, 64).Select(static x => (byte) x)];
 
-        SqlCell cut = TableRowService.BinaryCell(prefix, 920, 64);
+        SqlCell cut = TableRowService.BinaryCell(prefix, 920, 64, "\\x");
 
         cut.Kind.Should().Be(SqlCellKind.Binary);
         cut.IsTruncated.Should().BeTrue();
         cut.FullLength.Should().Be(920);
         cut.Text.Should().StartWith("\\x000102").And.EndWith("3f… (920 bytes)");
 
-        TableRowService.BinaryCell([0x7b, 0x7d], 2, 64).Should().Be(new SqlCell("\\x7b7d (2 bytes)", SqlCellKind.Binary, false, 2));
+        TableRowService.BinaryCell([0x7b, 0x7d], 2, 64, "\\x").Should().Be(new SqlCell("\\x7b7d (2 bytes)", SqlCellKind.Binary, false, 2));
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -203,16 +203,16 @@ public class TableRowServiceTests
     [Fact]
     public void An_unpopulated_materialized_view_says_it_has_never_been_refreshed()
     {
-        TableRowError error = TableRowService.Describe(
+        TableRowError error = PostgresRowSource.Describe(
             Postgres("55000", "materialized view \"monthly_order_totals\" has not been populated"),
             TableRowTestData.Relation("m"),
             MartenSettings.Of(new MartenOptions()));
 
         error.SqlState.Should().Be("55000");
         error.Sentence.Should().Be("This materialized view has never been refreshed.");
-        error.PostgresMessage.Should().Contain("has not been populated");
+        error.EngineMessage.Should().Contain("has not been populated");
 
-        TableRowService.Describe(Postgres("55000", "x"), TableRowTestData.Relation("r"), MartenSettings.Of(new MartenOptions()))
+        PostgresRowSource.Describe(Postgres("55000", "x"), TableRowTestData.Relation("r"), MartenSettings.Of(new MartenOptions()))
             .Sentence.Should().NotContain("materialized view");
     }
 
@@ -221,10 +221,10 @@ public class TableRowServiceTests
     {
         var options = new MartenOptions { SqlConsoleRole = "studio_reader" };
 
-        TableRowService.Describe(Postgres("42501", "permission denied for table departments"), TableRowTestData.Relation(), MartenSettings.Of(options))
+        PostgresRowSource.Describe(Postgres("42501", "permission denied for table departments"), TableRowTestData.Relation(), MartenSettings.Of(options))
             .Sentence.Should().Contain("'studio_reader'").And.Contain("MartenOptions.SqlConsoleRole");
 
-        TableRowService.Describe(Postgres("42501", "permission denied"), TableRowTestData.Relation(), MartenSettings.Of(new MartenOptions()))
+        PostgresRowSource.Describe(Postgres("42501", "permission denied"), TableRowTestData.Relation(), MartenSettings.Of(new MartenOptions()))
             .Sentence.Should().Contain("store's Postgres role").And.NotContain("SqlConsoleRole");
     }
 
@@ -233,33 +233,33 @@ public class TableRowServiceTests
     {
         var options = new MartenOptions { QueryTimeout = TimeSpan.FromSeconds(12) };
 
-        TableRowService.Describe(Postgres("57014", "canceling statement due to statement timeout"), TableRowTestData.Relation(), MartenSettings.Of(options))
+        PostgresRowSource.Describe(Postgres("57014", "canceling statement due to statement timeout"), TableRowTestData.Relation(), MartenSettings.Of(options))
             .Sentence.Should().Contain("MartenOptions.QueryTimeout (12 s)");
 
-        TableRowService.Describe(Postgres("57014", "canceling"), TableRowTestData.Relation("v"), MartenSettings.Of(options))
+        PostgresRowSource.Describe(Postgres("57014", "canceling"), TableRowTestData.Relation("v"), MartenSettings.Of(options))
             .Sentence.Should().Contain("A view runs its whole query for every page.");
     }
 
     [Fact]
     public void An_undefined_object_on_a_table_with_row_level_security_says_so()
     {
-        TableRowService.Describe(
+        PostgresRowSource.Describe(
                 Postgres("42704", "unrecognized configuration parameter \"app.tenant\""),
                 TableRowTestData.Relation(rowSecurity: true),
                 MartenSettings.Of(new MartenOptions()))
             .Sentence.Should().Contain("Row-level security is on");
 
-        TableRowService.Describe(Postgres("42704", "x"), TableRowTestData.Relation(), MartenSettings.Of(new MartenOptions()))
+        PostgresRowSource.Describe(Postgres("42704", "x"), TableRowTestData.Relation(), MartenSettings.Of(new MartenOptions()))
             .Sentence.Should().NotContain("Row-level security");
     }
 
     [Fact]
     public void A_value_that_does_not_fit_and_a_lost_connection_are_values_too()
     {
-        TableRowService.Describe(Postgres("22P02", "invalid input syntax for type integer: \"abc\""), TableRowTestData.Relation(), MartenSettings.Of(new MartenOptions()))
+        PostgresRowSource.Describe(Postgres("22P02", "invalid input syntax for type integer: \"abc\""), TableRowTestData.Relation(), MartenSettings.Of(new MartenOptions()))
             .Sentence.Should().Be("A filter or key value does not fit its column's type.", "the sentence never repeats the value");
 
-        TableRowError lost = TableRowService.Describe(new NpgsqlException("Exception while reading from stream"), null, MartenSettings.Of(new MartenOptions()));
+        TableRowError lost = PostgresRowSource.Describe(new NpgsqlException("Exception while reading from stream"), null, MartenSettings.Of(new MartenOptions()));
         lost.SqlState.Should().BeEmpty();
         lost.Sentence.Should().Be("The database could not be reached.");
     }
@@ -274,16 +274,16 @@ public class TableRowServiceTests
     {
         var statement = new NpgsqlException("Exception while reading from stream", new TimeoutException());
 
-        TableRowService.Describe(statement, TableRowTestData.Relation(), MartenSettings.Of(new MartenOptions()))
+        PostgresRowSource.Describe(statement, TableRowTestData.Relation(), MartenSettings.Of(new MartenOptions()))
             .Sentence.Should().Be("The read timed out before Postgres answered.");
-        TableRowService.IsExpected(string.Empty, statement).Should().BeTrue();
+        PostgresRowSource.IsExpected(string.Empty, statement).Should().BeTrue();
 
         var exhausted = new NpgsqlException("The connection pool has been exhausted", new TimeoutException());
         DataStudio.Postgres.Services.PostgresFailure.MarkAsConnectionFailure(exhausted);
 
-        TableRowService.Describe(exhausted, TableRowTestData.Relation(), MartenSettings.Of(new MartenOptions()))
+        PostgresRowSource.Describe(exhausted, TableRowTestData.Relation(), MartenSettings.Of(new MartenOptions()))
             .Sentence.Should().Be("The database could not be reached.");
-        TableRowService.IsExpected(string.Empty, exhausted).Should().BeFalse("an operator needs to see a pool that ran dry");
+        PostgresRowSource.IsExpected(string.Empty, exhausted).Should().BeFalse("an operator needs to see a pool that ran dry");
     }
 
     [Theory]
@@ -298,7 +298,7 @@ public class TableRowServiceTests
     [InlineData("53300", false)]
     [InlineData("", false)]
     public void Only_the_states_the_page_explains_are_expected(string sqlState, bool expected) =>
-        TableRowService.IsExpected(sqlState, new InvalidOperationException()).Should().Be(expected);
+        PostgresRowSource.IsExpected(sqlState, new InvalidOperationException()).Should().Be(expected);
 
     // ---------------------------------------------------------------------------------------------------
     // Verdicts and "Run anyway"
@@ -314,14 +314,14 @@ public class TableRowServiceTests
             new CatalogIndex("idx_partial", "create index idx_partial", false, false, true, true, false, ["priority"]),
             new CatalogIndex("idx_broken", "create index idx_broken", false, false, false, false, false, ["calendar_name"]));
 
-        TableRowService.IndexVerdict(detail, "next_fire_time").Level.Should().Be(IndexVerdictLevel.Green);
-        TableRowService.IndexVerdict(detail, "sched_name").Level.Should().Be(IndexVerdictLevel.Green);
-        TableRowService.IndexVerdict(detail, "trigger_state").Should().Be(
+        TableRowService.IndexVerdict(detail, "next_fire_time", TableRowTestData.Text).Level.Should().Be(IndexVerdictLevel.Green);
+        TableRowService.IndexVerdict(detail, "sched_name", TableRowTestData.Text).Level.Should().Be(IndexVerdictLevel.Green);
+        TableRowService.IndexVerdict(detail, "trigger_state", TableRowTestData.Text).Should().Be(
             (IndexVerdictLevel.Amber, "trigger_state is in the index idx_state, but does not lead it."));
-        TableRowService.IndexVerdict(detail, "priority").Level.Should().Be(IndexVerdictLevel.Amber);
-        TableRowService.IndexVerdict(detail, "calendar_name").Level.Should().Be(IndexVerdictLevel.Red, "an invalid index serves nothing");
-        TableRowService.IndexVerdict(detail, "description").Level.Should().Be(IndexVerdictLevel.Red);
-        TableRowService.IndexVerdict(TableRowTestData.Detail(TableRowTestData.Relation("v")), "anything").Level
+        TableRowService.IndexVerdict(detail, "priority", TableRowTestData.Text).Level.Should().Be(IndexVerdictLevel.Amber);
+        TableRowService.IndexVerdict(detail, "calendar_name", TableRowTestData.Text).Level.Should().Be(IndexVerdictLevel.Red, "an invalid index serves nothing");
+        TableRowService.IndexVerdict(detail, "description", TableRowTestData.Text).Level.Should().Be(IndexVerdictLevel.Red);
+        TableRowService.IndexVerdict(TableRowTestData.Detail(TableRowTestData.Relation("v")), "anything", TableRowTestData.Text).Level
             .Should().Be(IndexVerdictLevel.Amber);
     }
 
@@ -334,7 +334,7 @@ public class TableRowServiceTests
             "next_fire_time > 5 sched_name ~ nightly nope = 1",
             TableRowTestData.QuartzColumns);
 
-        RowFilterVerdict verdict = TableRowService.BuildVerdict(detail, TableRowTestData.QuartzKey, parse, null, TableRowPagingMode.Key);
+        RowFilterVerdict verdict = TableRowService.BuildVerdict(detail, TableRowTestData.QuartzKey, parse, null, TableRowPagingMode.Key, TableRowTestData.Text);
 
         verdict.Chips.Select(static x => (x.Kind, x.Level)).Should().Equal(
             (SearchChipKind.Predicate, IndexVerdictLevel.Green),
@@ -354,19 +354,19 @@ public class TableRowServiceTests
         RowFilterVerdict redSort = new() { SortLevel = IndexVerdictLevel.Red };
         RowFilterVerdict green = new();
 
-        string? withheld = TableRowService.ShouldWithhold(TableRowTestData.Relation(estimatedRows: 2_000_000), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance);
+        string? withheld = TableRowService.ShouldWithhold(TableRowTestData.Relation(estimatedRows: 2_000_000), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large(TableRowTestData.Relation(estimatedRows: 2_000_000)));
 
         withheld.Should().Contain("MartenOptions.ExactCountThreshold").And.Contain("2,000,000").And.Contain("Run anyway");
-        TableRowService.ShouldWithhold(TableRowTestData.Relation(estimatedRows: 2_000_000), redSort, 100_000, DataStudio.Marten.Services.MartenText.Instance).Should().Contain("the sort");
-        TableRowService.ShouldWithhold(TableRowTestData.Relation(estimatedRows: 2_000_000), green, 100_000, DataStudio.Marten.Services.MartenText.Instance).Should().BeNull();
-        TableRowService.ShouldWithhold(TableRowTestData.Relation(estimatedRows: 99_999), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance).Should().BeNull();
+        TableRowService.ShouldWithhold(TableRowTestData.Relation(estimatedRows: 2_000_000), redSort, 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large(TableRowTestData.Relation(estimatedRows: 2_000_000))).Should().Contain("the sort");
+        TableRowService.ShouldWithhold(TableRowTestData.Relation(estimatedRows: 2_000_000), green, 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large(TableRowTestData.Relation(estimatedRows: 2_000_000))).Should().BeNull();
+        TableRowService.ShouldWithhold(TableRowTestData.Relation(estimatedRows: 99_999), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large(TableRowTestData.Relation(estimatedRows: 99_999))).Should().BeNull();
 
         TableRowService.ShouldWithhold(
-                TableRowTestData.Relation(estimatedRows: null, sizeBytes: (CountEstimator.MaxSpeculativePages + 1) * 8192L), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance)
+                TableRowTestData.Relation(estimatedRows: null, sizeBytes: (CountEstimator.MaxSpeculativePages + 1) * 8192L), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large(TableRowTestData.Relation(estimatedRows: null, sizeBytes: (CountEstimator.MaxSpeculativePages + 1) * 8192L)))
             .Should().Contain("never analysed");
-        TableRowService.ShouldWithhold(TableRowTestData.Relation(estimatedRows: null, sizeBytes: 8192), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance)
+        TableRowService.ShouldWithhold(TableRowTestData.Relation(estimatedRows: null, sizeBytes: 8192), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large(TableRowTestData.Relation(estimatedRows: null, sizeBytes: 8192)))
             .Should().BeNull();
-        TableRowService.ShouldWithhold(TableRowTestData.Relation("v", estimatedRows: null, sizeBytes: 0), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance)
+        TableRowService.ShouldWithhold(TableRowTestData.Relation("v", estimatedRows: null, sizeBytes: 0), redFilter, 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large(TableRowTestData.Relation("v", estimatedRows: null, sizeBytes: 0)))
             .Should().BeNull("a view has no estimate, and each of its pages is bounded by the timeout");
     }
 
@@ -409,12 +409,12 @@ public class TableRowServiceTests
     [Fact]
     public void A_key_is_matched_by_name_or_by_its_only_case_variant()
     {
-        TableRowService.MatchedKey? exact = TableRowService.KeyOf(StockKey, DatabaseObjectKind.Table, new Dictionary<string, string> { ["sku"] = "S", ["region_code"] = "SE", ["warehouse_no"] = "1" }, allowLocator: false);
+        TableRowService.MatchedKey? exact = TableRowService.KeyOf(StockKey, TableRowTestData.LocatorFor(DatabaseObjectKind.Table), new Dictionary<string, string> { ["sku"] = "S", ["region_code"] = "SE", ["warehouse_no"] = "1" }, allowLocator: false, TableRowTestData.Engine.IsQuotable);
 
         exact!.Columns.Should().Equal("region_code", "warehouse_no", "sku");
         exact.Values.Should().Equal("SE", "1", "S");
 
-        TableRowService.KeyOf(StockKey, DatabaseObjectKind.Table, new Dictionary<string, string> { ["REGION_CODE"] = "SE", ["warehouse_no"] = "1", ["Sku"] = "S" }, allowLocator: false)!
+        TableRowService.KeyOf(StockKey, TableRowTestData.LocatorFor(DatabaseObjectKind.Table), new Dictionary<string, string> { ["REGION_CODE"] = "SE", ["warehouse_no"] = "1", ["Sku"] = "S" }, allowLocator: false, TableRowTestData.Engine.IsQuotable)!
             .Values.Should().Equal("SE", "1", "S");
     }
 
@@ -424,10 +424,10 @@ public class TableRowServiceTests
         // ?key.REGION_CODE=SE&key.Region_Code=SE&key.sku=SKU-002 - three entries for a three-column key.
         var twoVariants = new Dictionary<string, string> { ["REGION_CODE"] = "SE", ["Region_Code"] = "SE", ["sku"] = "SKU-002" };
 
-        Action keyOf = () => TableRowService.KeyOf(StockKey, DatabaseObjectKind.Table, twoVariants, allowLocator: false);
+        Action keyOf = () => TableRowService.KeyOf(StockKey, TableRowTestData.LocatorFor(DatabaseObjectKind.Table), twoVariants, allowLocator: false, TableRowTestData.Engine.IsQuotable);
 
         keyOf.Should().NotThrow("a URL is not allowed to turn a refusal into an exception");
-        TableRowService.KeyOf(StockKey, DatabaseObjectKind.Table, twoVariants, allowLocator: true).Should().BeNull();
+        TableRowService.KeyOf(StockKey, TableRowTestData.LocatorFor(DatabaseObjectKind.Table), twoVariants, allowLocator: true, TableRowTestData.Engine.IsQuotable).Should().BeNull();
     }
 
     [Fact]
@@ -435,10 +435,10 @@ public class TableRowServiceTests
     {
         var key = new DatabaseRowKey(DatabaseRowKeySource.PrimaryKey, "pk", ["A", "a"]);
 
-        TableRowService.KeyOf(key, DatabaseObjectKind.Table, new Dictionary<string, string> { ["A"] = "1", ["a"] = "2" }, allowLocator: false)!
+        TableRowService.KeyOf(key, TableRowTestData.LocatorFor(DatabaseObjectKind.Table), new Dictionary<string, string> { ["A"] = "1", ["a"] = "2" }, allowLocator: false, TableRowTestData.Engine.IsQuotable)!
             .Values.Should().Equal(["1", "2"], "two quoted names that differ in case are two columns");
 
-        TableRowService.KeyOf(key, DatabaseObjectKind.Table, new Dictionary<string, string> { ["x"] = "1", ["A"] = "2" }, allowLocator: false)
+        TableRowService.KeyOf(key, TableRowTestData.LocatorFor(DatabaseObjectKind.Table), new Dictionary<string, string> { ["x"] = "1", ["A"] = "2" }, allowLocator: false, TableRowTestData.Engine.IsQuotable)
             .Should().BeNull("'a' has no entry of its own, and 'A''s value is not also its");
     }
 
@@ -447,11 +447,11 @@ public class TableRowServiceTests
     {
         var ctid = new Dictionary<string, string> { ["ctid"] = "(0,1)" };
 
-        TableRowService.KeyOf(null, DatabaseObjectKind.Table, ctid, allowLocator: true)!.Locator.Should().Be("(0,1)");
-        TableRowService.KeyOf(null, DatabaseObjectKind.MaterializedView, ctid, allowLocator: true)!.Locator.Should().Be("(0,1)");
-        TableRowService.KeyOf(null, DatabaseObjectKind.View, ctid, allowLocator: true).Should().BeNull("a view has no ctid of its own");
-        TableRowService.KeyOf(null, DatabaseObjectKind.Table, ctid, allowLocator: false).Should().BeNull();
-        TableRowService.KeyOf(StockKey, DatabaseObjectKind.Table, ctid, allowLocator: true).Should().BeNull("a keyed table is read by its key");
+        TableRowService.KeyOf(null, TableRowTestData.LocatorFor(DatabaseObjectKind.Table), ctid, allowLocator: true, TableRowTestData.Engine.IsQuotable)!.Locator.Should().Be("(0,1)");
+        TableRowService.KeyOf(null, TableRowTestData.LocatorFor(DatabaseObjectKind.MaterializedView), ctid, allowLocator: true, TableRowTestData.Engine.IsQuotable)!.Locator.Should().Be("(0,1)");
+        TableRowService.KeyOf(null, TableRowTestData.LocatorFor(DatabaseObjectKind.View), ctid, allowLocator: true, TableRowTestData.Engine.IsQuotable).Should().BeNull("a view has no ctid of its own");
+        TableRowService.KeyOf(null, TableRowTestData.LocatorFor(DatabaseObjectKind.Table), ctid, allowLocator: false, TableRowTestData.Engine.IsQuotable).Should().BeNull();
+        TableRowService.KeyOf(StockKey, TableRowTestData.LocatorFor(DatabaseObjectKind.Table), ctid, allowLocator: true, TableRowTestData.Engine.IsQuotable).Should().BeNull("a keyed table is read by its key");
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -465,18 +465,18 @@ public class TableRowServiceTests
             TableRowTestData.Relation(estimatedRows: 5_000_000, schema: "legacy", name: "events"),
             TableRowTestData.Index("events_other", "created_on"));
 
-        string? reason = TableRowService.UnindexedInboundCount(large, ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance);
+        string? reason = TableRowService.UnindexedInboundCount(large, ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large((large).Relation));
 
         reason.Should().Contain("legacy.events").And.Contain("5,000,000").And.Contain("ExactCountThreshold").And.Contain("order_id");
 
         TableRowService.UnindexedInboundCount(
                 TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: 5_000_000), TableRowTestData.Index("by_order", "order_id", "line")),
-                ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance)
+                ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large((TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: 5_000_000), TableRowTestData.Index("by_order", "order_id", "line"))).Relation))
             .Should().BeNull("an index leading with the key finds the pointing rows");
 
         TableRowService.UnindexedInboundCount(
                 TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: 5_000_000), TableRowTestData.Index("by_line", "line", "order_id")),
-                ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance)
+                ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large((TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: 5_000_000), TableRowTestData.Index("by_line", "line", "order_id"))).Relation))
             .Should().NotBeNull("an index the key is only inside does not lead with it");
 
         TableRowService.UnindexedInboundCount(
@@ -484,15 +484,18 @@ public class TableRowServiceTests
                     TableRowTestData.Relation(estimatedRows: 5_000_000),
                     new CatalogIndex("partial", "create index partial", false, false, true, true, false, ["order_id"]),
                     new CatalogIndex("broken", "create index broken", false, false, false, false, false, ["order_id"])),
-                ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance)
+                ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large((TableRowTestData.Detail(
+                    TableRowTestData.Relation(estimatedRows: 5_000_000),
+                    new CatalogIndex("partial", "create index partial", false, false, true, true, false, ["order_id"]),
+                    new CatalogIndex("broken", "create index broken", false, false, false, false, false, ["order_id"]))).Relation))
             .Should().NotBeNull("a partial index serves some rows and an invalid one none");
 
-        TableRowService.UnindexedInboundCount(TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: 99_999)), ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance)
+        TableRowService.UnindexedInboundCount(TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: 99_999)), ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large((TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: 99_999))).Relation))
             .Should().BeNull("a small table is counted, index or not");
 
         TableRowService.UnindexedInboundCount(
                 TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: null, sizeBytes: (CountEstimator.MaxSpeculativePages + 1) * 8192L)),
-                ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance)
+                ["order_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance, TableRowTestData.Large((TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: null, sizeBytes: (CountEstimator.MaxSpeculativePages + 1) * 8192L))).Relation))
             .Should().Contain("never analysed");
     }
 

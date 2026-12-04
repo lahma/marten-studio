@@ -137,6 +137,9 @@ internal static class MartenRelationshipGraph
         return declared;
     }
 
+    /// <summary>The Postgres module's rules for the relationships graph, which a Marten host runs under.</summary>
+    internal static IRelationshipGraphRules Rules { get; } = new PostgresRelationshipGraphRules();
+
     /// <summary>
     /// The graph one visitor sees, from the store's configuration - what the service builds, in one call, for a test
     /// with no database.
@@ -160,6 +163,7 @@ internal static class MartenRelationshipGraph
             physicalKeys,
             readAt,
             MartenText.Instance,
+            Rules,
             database);
 
     /// <summary>

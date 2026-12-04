@@ -73,6 +73,18 @@ internal interface IDatabaseEngine
     /// <param name="withheldSchemas">The schemas the visitor may not see, or <see langword="null" /> when no gate has been read.</param>
     string DescribeCatalogFailure(Exception exception, IReadOnlySet<string>? withheldSchemas);
 
+    /// <summary>
+    /// The engine's own sentence for an exception that is its own - its error with its code and message, or that it could not be reached - or
+    /// <see langword="null" /> for any other exception.
+    /// </summary>
+    /// <param name="exception">The exception, unwrapped.</param>
+    string? DescribeEngineFailure(Exception exception);
+
+    /// <summary>A message with every schema in <paramref name="withheldSchemas" /> masked wherever the engine's own spelling would print it.</summary>
+    /// <param name="message">The message.</param>
+    /// <param name="withheldSchemas">The schemas the visitor may not see.</param>
+    string? RedactMessage(string? message, IReadOnlySet<string> withheldSchemas);
+
     /// <summary>What kind of failure of the engine's own an exception is, when the scope itself could not be resolved.</summary>
     /// <param name="exception">The exception, unwrapped.</param>
     DatabaseEngineFailureInfo ClassifyScopeFailure(Exception exception);

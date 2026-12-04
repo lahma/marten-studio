@@ -557,13 +557,13 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                     return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, notFound);
                 }
 
-                if (routine.RoutineKind == "a" || routine.Sql is null)
+                if (routine.Aggregate || routine.Sql is null)
                 {
                     return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotApplicable, settings.Text.AggregateHasNoBody);
                 }
 
                 return gate.Classifier.MentionsHiddenTable(routine.Sql)
-                    ? DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.HiddenDependency, HiddenTableNamedDenial)
+                    ? DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.HiddenDependency, settings.Text.HiddenTableNamedDenial)
                     : new DatabaseObjectDefinition(reference, gate.Redact(routine.Sql), null, DatabaseRefusal.None, null);
             }
 
@@ -590,7 +590,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
                 // A WHEN clause or an argument can name a hidden type's table as well as a body can.
                 return gate.Classifier.MentionsHiddenTable(sql)
-                    ? DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.HiddenDependency, HiddenTableNamedDenial)
+                    ? DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.HiddenDependency, settings.Text.HiddenTableNamedDenial)
                     : new DatabaseObjectDefinition(reference, gate.Redact(sql), null, DatabaseRefusal.None, null);
             }
 
@@ -652,11 +652,6 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
         return matching.Length == 1 ? matching[0] : null;
     }
-
-    /// <summary>What a routine's or trigger's definition says when its text names a hidden type's table.</summary>
-    internal const string HiddenTableNamedDenial =
-        "Its definition names a table whose document type the host hides from the studio " +
-        "(MartenOptions.IsDocumentTypeVisible), so it is not shown.";
 
     /// <summary>Why a kind has no definition here, or <see langword="null" /> when it has one.</summary>
     internal static string? NotApplicable(DatabaseObjectKind kind, DatabaseText text) => kind switch

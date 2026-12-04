@@ -200,26 +200,26 @@
         return descending ? ordered.Reverse() : ordered;
     }
 
-    private static string StateLabel(string mode) => mode switch
+    private static string StateLabel(DatabaseTriggerState mode) => mode switch
     {
-        "D" => "disabled",
-        "R" => "replica only",
-        "A" => "always",
+        DatabaseTriggerState.Disabled => "disabled",
+        DatabaseTriggerState.ReplicaOnly => "replica only",
+        DatabaseTriggerState.Always => "always",
         _ => "enabled",
     };
 
-    private static string StateToken(string mode) => mode switch
+    private static string StateToken(DatabaseTriggerState mode) => mode switch
     {
-        "D" => "disabled",
-        "R" => "replica",
+        DatabaseTriggerState.Disabled => "disabled",
+        DatabaseTriggerState.ReplicaOnly => "replica",
         _ => "enabled",
     };
 
-    private static string StateTitle(string mode) => mode switch
+    private static string StateTitle(DatabaseTriggerState mode) => mode switch
     {
-        "D" => "Disabled (ALTER TABLE ... DISABLE TRIGGER): it does not fire",
-        "R" => "ENABLE REPLICA: it fires only when session_replication_role is replica, so not in an ordinary session",
-        "A" => "ENABLE ALWAYS: it fires whatever session_replication_role is",
+        DatabaseTriggerState.Disabled => "Disabled (ALTER TABLE ... DISABLE TRIGGER): it does not fire",
+        DatabaseTriggerState.ReplicaOnly => "ENABLE REPLICA: it fires only when session_replication_role is replica, so not in an ordinary session",
+        DatabaseTriggerState.Always => "ENABLE ALWAYS: it fires whatever session_replication_role is",
         _ => "Enabled: it fires in an ordinary session",
     };
 

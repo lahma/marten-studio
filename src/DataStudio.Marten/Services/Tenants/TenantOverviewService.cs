@@ -17,7 +17,7 @@ using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Server;
 
 namespace DataStudio.Marten.Services.Tenants;

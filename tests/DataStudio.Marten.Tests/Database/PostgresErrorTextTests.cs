@@ -156,12 +156,12 @@ public class PostgresErrorTextTests
         TableRowError failed = new("22P02", "A filter or key value does not fit its column's type.",
             "invalid input value for enum hr.grade: \"hr.nope\"");
 
-        TableRowService.Redact(failed, gate, statement).Should().Be(failed with
+        TableRowRedaction.Redact(failed, gate, statement).Should().Be(failed with
         {
-            PostgresMessage = "invalid input value for enum " + Mask + ".grade: \"hr.nope\"",
+            EngineMessage = "invalid input value for enum " + Mask + ".grade: \"hr.nope\"",
         });
 
-        TableRowService.Redact(failed, gate, statement: null).PostgresMessage
+        TableRowRedaction.Redact(failed, gate, statement: null).EngineMessage
             .Should().Be("invalid input value for enum " + Mask + ".grade: \"" + Mask + ".nope\"", "with no statement, nothing is known to be the visitor's");
     }
 

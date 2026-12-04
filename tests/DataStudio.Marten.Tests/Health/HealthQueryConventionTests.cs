@@ -207,7 +207,7 @@ public class HealthQueryConventionTests
     [InlineData(Runner, "private static HealthQuery Probe() => new(\"select 1\");", true)]
     [InlineData(Runner, "var copy = query with { Sql = query.Sql + suffix };", true)]
     // The with rule is the health files' only: the database browser's page record has a Sql of its own.
-    [InlineData("src/DataStudio.Postgres/Services/Database/TableRowService.cs", "page = page with { Sql = statement.Sql };", false)]
+    [InlineData("src/DataStudio.Database/Services/Database/TableRowService.cs", "page = page with { Sql = statement.Sql };", false)]
     public void The_exemptions_are_exactly_the_builders_and_the_runners_parameter_types(string path, string source, bool offends)
     {
         Offends(path, source).Should().Be(offends);

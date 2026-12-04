@@ -34,7 +34,6 @@ using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Live;
 using DataStudio.Postgres.Services.Query;
-using DataStudio.Postgres.Services.Relationships;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Database.Services.Database;
@@ -128,6 +127,9 @@ public class StudioRegistrationTests
         (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Database.Services.Find.RelationFindContributor)),
         (typeof(IDatabaseCatalogSource), ServiceLifetime.Singleton, How.Type, typeof(PostgresCatalogSource)),
         (typeof(IDatabaseEngine), ServiceLifetime.Singleton, How.Type, typeof(PostgresEngine)),
+        (typeof(IDatabaseRowSource), ServiceLifetime.Scoped, How.Type, typeof(PostgresRowSource)),
+        (typeof(DataStudio.Database.Services.Relationships.IRelationshipGraphRules), ServiceLifetime.Singleton, How.Type, typeof(DataStudio.Postgres.Services.Relationships.PostgresRelationshipGraphRules)),
+        (typeof(DataStudio.Postgres.Services.Relationships.PostgresRelationshipSession), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Postgres.Services.Relationships.PostgresRelationshipSession)),
         (typeof(IHostedService), ServiceLifetime.Singleton, How.Type, typeof(DatabaseBrowserConfigurationNotice)),
         (typeof(ITableRowService), ServiceLifetime.Scoped, How.Type, typeof(TableRowService)),
         (typeof(DatabaseBrowserState), ServiceLifetime.Scoped, How.Type, typeof(DatabaseBrowserState)),

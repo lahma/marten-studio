@@ -64,8 +64,8 @@ public class Pg18SurfacingLiveTests(PostgresVersionMatrix matrix)
         detail.Should().NotBeNull();
         detail!.Columns.Select(static x => (x.Name, x.Generated)).Should().Equal(
             virtualColumns
-                ? [("a", string.Empty), ("stored_col", "s"), ("virtual_col", "v")]
-                : [("a", string.Empty), ("stored_col", "s")]);
+                ? [("a", CatalogGeneratedKind.None), ("stored_col", CatalogGeneratedKind.Stored), ("virtual_col", CatalogGeneratedKind.Virtual)]
+                : [("a", CatalogGeneratedKind.None), ("stored_col", CatalogGeneratedKind.Stored)]);
     }
 
     /// <summary>

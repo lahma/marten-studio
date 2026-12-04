@@ -42,9 +42,9 @@ public class DatabaseGateRedactionTests
         CatalogRelationDetail detail = new(
             Relation("quartz", "refs"),
             [
-                new("id", 1, "integer", true, "nextval('hr.refs_seq'::regclass)", string.Empty, string.Empty, true, "copied from hr.salaries"),
-                new("grade", 2, "hr.grade", false, null, string.Empty, string.Empty, true, null),
-                new("tag", 3, "\"Legal\".tag", false, null, string.Empty, string.Empty, true, null),
+                new("id", 1, "integer", true, "nextval('hr.refs_seq'::regclass)", DatabaseIdentityKind.None, CatalogGeneratedKind.None, true, "copied from hr.salaries"),
+                new("grade", 2, "hr.grade", false, null, DatabaseIdentityKind.None, CatalogGeneratedKind.None, true, null),
+                new("tag", 3, "\"Legal\".tag", false, null, DatabaseIdentityKind.None, CatalogGeneratedKind.None, true, null),
             ],
             [CatalogTestFacts.Constraint("refs_check", "c", "CHECK (hr.is_ok(id))")],
             [new("refs_idx", "CREATE INDEX refs_idx ON quartz.refs USING btree (hr.norm(id))", false, false, true, false, true, [null])],
@@ -71,7 +71,7 @@ public class DatabaseGateRedactionTests
 
         CatalogSnapshot snapshot = Snapshot(routines:
         [
-            new("quartz", "leak", "g hr.grade", DatabaseObjectKind.Function, "SETOF hr.salaries", "sql", "s", true, ["search_path=hr, quartz"], "see hr.salaries"),
+            new("quartz", "leak", "g hr.grade", DatabaseObjectKind.Function, "SETOF hr.salaries", "sql", CatalogVolatility.Stable, true, ["search_path=hr, quartz"], "see hr.salaries"),
         ]);
 
         DatabaseRoutineSummary routine = DatabaseObjectAssembler.Summaries(gate, snapshot, DatabaseObjectCategory.Functions)
@@ -171,7 +171,7 @@ public class DatabaseGateRedactionTests
 
         CatalogRelationDetail detail = new(
             Relation(DocumentSchema, "mt_peek", kind: "v"),
-            [new("id", 1, "uuid", true, null, string.Empty, string.Empty, true, null)],
+            [new("id", 1, "uuid", true, null, DatabaseIdentityKind.None, CatalogGeneratedKind.None, true, null)],
             [],
             [],
             [],

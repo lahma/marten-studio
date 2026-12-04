@@ -1,5 +1,6 @@
 using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
 
 using Npgsql;
@@ -47,7 +48,7 @@ internal sealed class PostgresEngine : IDatabaseEngine
     public string LocatorName => "ctid";
 
     /// <inheritdoc />
-    public bool IsSystemSchema(string schema) => BrowsableSchemaMatcher.IsSystemSchema(schema);
+    public bool IsSystemSchema(string schema) => PostgresDescriptor.Instance.IsSystemSchema(schema);
 
     /// <inheritdoc />
     public bool IsValidSchemaEntry(string? entry) => BrowsableSchemaMatcher.IsValidEntry(entry);
@@ -70,6 +71,27 @@ internal sealed class PostgresEngine : IDatabaseEngine
             : exception.Message;
 
         return withheldSchemas is null ? message : PostgresErrorText.Redact(message, withheldSchemas) ?? message;
+    }
+
+    /// <inheritdoc />
+    public string? DescribeEngineFailure(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        return exception switch
+        {
+            PostgresException postgres => postgres.SqlState + ": " + postgres.MessageText,
+            NpgsqlException => "The database could not be reached: " + exception.Message,
+            _ => null,
+        };
+    }
+
+    /// <inheritdoc />
+    public string? RedactMessage(string? message, IReadOnlySet<string> withheldSchemas)
+    {
+        ArgumentNullException.ThrowIfNull(withheldSchemas);
+
+        return PostgresErrorText.Redact(message, withheldSchemas);
     }
 
     /// <inheritdoc />

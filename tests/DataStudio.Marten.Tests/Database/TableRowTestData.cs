@@ -6,6 +6,30 @@ namespace DataStudio.Marten.Tests.Database;
 /// <summary>Catalog rows for the row reader's unit tests, built the way the catalog reader builds them.</summary>
 internal static class TableRowTestData
 {
+    /// <summary>What Postgres says of walking a relation: it can range-scan by ctid from PG 14.</summary>
+    public static RowWalkCapabilities Walk(bool tidRange) =>
+        new(tidRange, "Postgres before 14 cannot range-scan by ctid, so a table with no key pages by offset.");
+
+    /// <summary>The Postgres module's engine.</summary>
+    public static DataStudio.Postgres.Services.Database.PostgresEngine Engine { get; } = DataStudio.Postgres.Services.Database.PostgresEngine.ForRole();
+
+    /// <summary>The words the row reads speak in.</summary>
+    public static DataStudio.Database.Services.Settings.DatabaseText Text => DataStudio.Marten.Services.MartenText.Instance;
+
+    /// <summary>Whether Postgres judges a relation with no estimate large.</summary>
+    public static bool Large(CatalogRelation relation) =>
+        DataStudio.Postgres.Services.Database.PostgresRowSource.Judge(relation) == RowSizeJudgement.Large;
+
+    /// <summary>The locator Postgres walks a relation of this kind by, or <see langword="null" />.</summary>
+    public static RowLocator? LocatorFor(DatabaseObjectKind kind) =>
+        Engine.LocatorFor(Relation(kind switch
+        {
+            DatabaseObjectKind.MaterializedView => "m",
+            DatabaseObjectKind.View => "v",
+            DatabaseObjectKind.PartitionedTable => "p",
+            _ => "r",
+        }));
+
     /// <summary>One column, as the gate hands it to a row reader.</summary>
     public static DatabaseColumnInfo Column(
         string name,

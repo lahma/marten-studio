@@ -11,7 +11,6 @@ using Npgsql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Relationships;
 using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Postgres.Tests.Sources;
@@ -56,11 +55,11 @@ public class ScopeFailureWordsTests
     [Fact]
     public void The_studios_own_sentences_are_said_as_they_are_and_Postgres_words_only_past_a_gate()
     {
-        RelationshipReads.Describe(new KeyNotFoundException("No data source is registered under 'x'."), gate: null)
+        RelationshipReads.Describe(new KeyNotFoundException("No data source is registered under 'x'."), gate: null, PostgresText.Instance, PostgresEngine.ForRole())
             .Should().Be("No data source is registered under 'x'.");
 
         DatabaseObjectService.ScopeReadFailure(Named(), PostgresEngine.ForRole(), PostgresText.Instance).Should().Contain("42P01").And.NotContain(Withheld);
-        RelationshipReads.Describe(Named(), gate: null).Should().Contain("42P01").And.NotContain(Withheld);
+        RelationshipReads.Describe(Named(), gate: null, PostgresText.Instance, PostgresEngine.ForRole()).Should().Contain("42P01").And.NotContain(Withheld);
     }
 
     /// <summary>
@@ -107,13 +106,13 @@ public class ScopeFailureWordsTests
         KeyNotFoundException host = new(HostWords);
         StudioStoreUnavailableException wrapped = new("tenants", "its databases could not be listed: " + StudioHostFailure.Words(host, PostgresText.Instance), "data source", host);
 
-        string said = RelationshipReads.Describe(wrapped, gate: null);
+        string said = RelationshipReads.Describe(wrapped, gate: null, PostgresText.Instance, PostgresEngine.ForRole());
 
         said.Should().Be(StudioLogValue.CapText(HostWords));
         ShouldBeEscapedAndBounded(said);
 
         // The studio's own refusal, unwrapped, is still said as it is.
-        RelationshipReads.Describe(new KeyNotFoundException("No data source is registered under 'x'."), gate: null)
+        RelationshipReads.Describe(new KeyNotFoundException("No data source is registered under 'x'."), gate: null, PostgresText.Instance, PostgresEngine.ForRole())
             .Should().Be("No data source is registered under 'x'.");
     }
 

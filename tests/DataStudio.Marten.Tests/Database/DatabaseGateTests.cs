@@ -463,13 +463,13 @@ public class DatabaseGateTests
             .ToDictionary(static x => x.Name, StringComparer.Ordinal);
 
     private static CatalogRoutine Routine(string schema, string name, string kind = "f") =>
-        new(schema, name, string.Empty, CatalogTestFacts.Prokind(kind), "integer", "sql", "v", false, [], null);
+        new(schema, name, string.Empty, CatalogTestFacts.Prokind(kind), "integer", "sql", CatalogVolatility.Volatile, false, [], null);
 
     private static CatalogForeignKey Key(string schema, string table, string linkedSchema, string linkedTable) =>
         CatalogTestFacts.ForeignKey(schema, table, ["ref_id"], linkedSchema, linkedTable, ["id"], table + "_" + linkedTable + "_fkey", true, "a", "a");
 
     private static CatalogColumn Column(string name, bool notNull = true) =>
-        new(name, 1, "text", notNull, null, string.Empty, string.Empty, true, null);
+        new(name, 1, "text", notNull, null, DatabaseIdentityKind.None, CatalogGeneratedKind.None, true, null);
 
     private static CatalogRelationDetail Detail(
         CatalogRelation relation,

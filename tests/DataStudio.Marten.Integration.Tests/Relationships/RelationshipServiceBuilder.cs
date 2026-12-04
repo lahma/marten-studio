@@ -9,6 +9,7 @@ using DataStudio.Postgres.Services.Relationships;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Integration.Tests.Relationships;
 
@@ -39,13 +40,17 @@ internal static class RelationshipServiceBuilder
             logger,
             services.GetRequiredService<DatabaseAccess>(),
             services.GetRequiredService<DatabaseCatalog>(),
-            services.GetRequiredService<StudioCapabilityGuard>());
+            services.GetRequiredService<StudioCapabilityGuard>(),
+            services.GetRequiredService<IDatabaseCatalogSource>(),
+            services.GetRequiredService<IDatabaseEngine>(),
+            services.GetRequiredService<IRelationshipGraphRules>());
 
         var nodes = new MartenRelationshipNodeSource(
             settings,
             services.GetRequiredService<StudioScopeResolver>(),
             services.GetRequiredService<ColumnCatalog>(),
             reads,
+            new PostgresRelationshipSession(settings),
             services.GetRequiredService<DatabaseAccess>(),
             logger);
 

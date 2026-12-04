@@ -147,13 +147,10 @@ internal sealed class CountEstimator
         DocumentCount estimate,
         CancellationToken cancellationToken = default)
     {
-        if (estimate.IsUnknown)
-        {
-            return !await IsAboveThresholdAsync(connection, schema, table, cancellationToken).ConfigureAwait(false);
-        }
-
-        // A table that could not be reached at all is not counted either; there is nothing to count.
-        return !estimate.IsUnavailable && estimate.Value <= ExactCountThreshold;
+        // D8's rule, which the database kit owns for every engine; the probe below is this engine's statement.
+        return await DatabaseCountPolicy
+            .MayCountExactlyAsync(estimate, ExactCountThreshold, () => IsAboveThresholdAsync(connection, schema, table, cancellationToken))
+            .ConfigureAwait(false);
     }
 
     /// <summary>Whether the table holds more than <see cref="ExactCountThreshold"/> rows.</summary>

@@ -172,6 +172,19 @@ internal sealed class PostgresCatalogSource : IDatabaseCatalogSource
             cancellationToken);
 
     /// <inheritdoc />
+    public Task<PhysicalForeignKeyRead> ReadForeignKeysAsync(
+        IStudioDatabase database,
+        IReadOnlyList<string> schemas,
+        int cap,
+        CancellationToken cancellationToken) =>
+        RunAsync(
+            database,
+            (connection, transaction, timeout, token) =>
+                RelationshipQueries.ReadForeignKeysTouchingAsync(connection, transaction, schemas, cap, timeout, token),
+            cancellationToken,
+            pinSearchPath: false);
+
+    /// <inheritdoc />
     public Task<CatalogDefinition?> ReadRoutineDefinitionAsync(
         IStudioDatabase database,
         string schema,
@@ -201,7 +214,8 @@ internal sealed class PostgresCatalogSource : IDatabaseCatalogSource
     private async Task<T> RunAsync<T>(
         IStudioDatabase database,
         Func<NpgsqlConnection, NpgsqlTransaction, int, CancellationToken, Task<T>> read,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool pinSearchPath = true)
     {
         ArgumentNullException.ThrowIfNull(database);
 
@@ -223,9 +237,13 @@ internal sealed class PostgresCatalogSource : IDatabaseCatalogSource
                 connection,
                 async (transaction, token) =>
                 {
-                    // First, always: every deparsed name after this is printed with its schema.
-                    await DatabaseCatalogQueries.PinSearchPathAsync(connection, transaction, commandTimeout, token)
-                        .ConfigureAwait(false);
+                    // First, always: every deparsed name after this is printed with its schema. The foreign-key read deparses nothing, and never
+                    // pinned it.
+                    if (pinSearchPath)
+                    {
+                        await DatabaseCatalogQueries.PinSearchPathAsync(connection, transaction, commandTimeout, token)
+                            .ConfigureAwait(false);
+                    }
 
                     return await read(connection, transaction, commandTimeout, token).ConfigureAwait(false);
                 },

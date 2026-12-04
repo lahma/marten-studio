@@ -82,7 +82,7 @@ internal sealed record RelationStorage(bool HasRowId, bool Strict, string? Virtu
 /// <param name="Kind">What it is: a function, procedure, aggregate or window function.</param>
 /// <param name="Result"><c>pg_get_function_result</c>, or <see langword="null" /> for a procedure.</param>
 /// <param name="Language">The language name.</param>
-/// <param name="Volatility"><c>provolatile</c>: <c>i</c>, <c>s</c> or <c>v</c>.</param>
+/// <param name="Volatility">Whether it can change what it returns for the same arguments.</param>
 /// <param name="SecurityDefiner"><c>prosecdef</c>.</param>
 /// <param name="Config"><c>proconfig</c>: the <c>SET</c> clauses, as <c>name=value</c>.</param>
 /// <param name="Comment">The object comment.</param>
@@ -93,7 +93,7 @@ internal sealed record CatalogRoutine(
     DatabaseObjectKind Kind,
     string? Result,
     string Language,
-    string Volatility,
+    CatalogVolatility Volatility,
     bool SecurityDefiner,
     IReadOnlyList<string> Config,
     string? Comment);
@@ -105,7 +105,7 @@ internal sealed record CatalogRoutine(
 /// <param name="Timing">When it fires, as the browser says it: <c>BEFORE</c>, <c>AFTER</c> or <c>INSTEAD OF</c>.</param>
 /// <param name="Events">What fires it, in the browser's order: <c>INSERT</c>, <c>DELETE</c>, <c>UPDATE</c>, <c>TRUNCATE</c>.</param>
 /// <param name="ForEachRow">Whether it fires per row rather than per statement.</param>
-/// <param name="Enabled">The engine's own state letter, kept for the page's detail (<c>tgenabled</c> where there is one).</param>
+/// <param name="Enabled">Whether and when it fires; an engine with one state says <see cref="DatabaseTriggerState.Enabled" />.</param>
 /// <param name="FunctionSchema">The trigger function's schema.</param>
 /// <param name="FunctionName">The trigger function's name.</param>
 /// <param name="IsConstraintTrigger">Whether it is a <c>CONSTRAINT TRIGGER</c>.</param>
@@ -116,7 +116,7 @@ internal sealed record CatalogTrigger(
     string Timing,
     IReadOnlyList<string> Events,
     bool ForEachRow,
-    string Enabled,
+    DatabaseTriggerState Enabled,
     string FunctionSchema,
     string FunctionName,
     bool IsConstraintTrigger);
@@ -360,8 +360,8 @@ internal sealed record CatalogSequenceValue(bool CanReadValue, long? LastValue)
 /// <param name="Type">Its type, as <c>format_type</c> spells it (<c>character varying(200)</c>).</param>
 /// <param name="NotNull"><c>attnotnull</c>.</param>
 /// <param name="Default">The default expression, or a generated column's expression.</param>
-/// <param name="Identity"><c>attidentity</c>: empty, <c>a</c> (always) or <c>d</c> (by default).</param>
-/// <param name="Generated"><c>attgenerated</c>: empty, <c>s</c> (stored) or, from server version 18, <c>v</c> (virtual: computed when read).</param>
+/// <param name="Identity">Whether it is an identity column, and whether the engine always assigns it or only by default.</param>
+/// <param name="Generated">Whether it is generated, stored or - where the engine has them - virtual: computed when read.</param>
 /// <param name="Sortable">Whether its type, or a domain's base type, has a default btree operator class.</param>
 /// <param name="Comment">The column comment.</param>
 /// <param name="TypeExtension">The extension that owns its type, or its domain's base type, from <c>pg_depend</c>.</param>
@@ -373,8 +373,8 @@ internal sealed record CatalogColumn(
     string Type,
     bool NotNull,
     string? Default,
-    string Identity,
-    string Generated,
+    DatabaseIdentityKind Identity,
+    CatalogGeneratedKind Generated,
     bool Sortable,
     string? Comment,
     string? TypeExtension = null,
@@ -463,9 +463,51 @@ internal sealed record CatalogRelationDetail(
 
 /// <summary>A definition, as the engine reconstructs it.</summary>
 /// <param name="Sql">The text, or <see langword="null" /> when there is none to show (an aggregate).</param>
-/// <param name="RoutineKind">For a routine, its <c>prokind</c>.</param>
+/// <param name="Aggregate">For a routine, whether it is an aggregate, which has no body to show.</param>
 /// <param name="FunctionSchema">For a trigger, the schema of the function it executes.</param>
-internal sealed record CatalogDefinition(string? Sql, string? RoutineKind, string? FunctionSchema = null);
+internal sealed record CatalogDefinition(string? Sql, bool Aggregate = false, string? FunctionSchema = null);
+
+/// <summary>Whether a column is generated, and how.</summary>
+internal enum CatalogGeneratedKind
+{
+    /// <summary>An ordinary column.</summary>
+    None,
+
+    /// <summary>Computed when written and stored.</summary>
+    Stored,
+
+    /// <summary>Computed when read.</summary>
+    Virtual,
+}
+
+/// <summary>Whether a routine can change what it returns for the same arguments.</summary>
+internal enum CatalogVolatility
+{
+    /// <summary>It always returns the same for the same arguments.</summary>
+    Immutable,
+
+    /// <summary>It returns the same within one statement.</summary>
+    Stable,
+
+    /// <summary>It may return something else on every call.</summary>
+    Volatile,
+}
+
+/// <summary>Whether and when a trigger fires.</summary>
+internal enum DatabaseTriggerState
+{
+    /// <summary>It fires in an ordinary session.</summary>
+    Enabled,
+
+    /// <summary>It does not fire.</summary>
+    Disabled,
+
+    /// <summary>It fires only where the session replicates.</summary>
+    ReplicaOnly,
+
+    /// <summary>It fires whatever the session's replication role is.</summary>
+    Always,
+}
 /// <summary>Which parts of the catalog a read wants.</summary>
 [Flags]
 internal enum CatalogParts

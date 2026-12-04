@@ -73,6 +73,7 @@ internal sealed class PostgresComponentContext : BunitContext
         Services.AddSingleton<IStudioSettings>(static provider =>
             new PostgresSettings(provider.GetRequiredService<IOptions<PostgresOptions>>(), provider.GetRequiredService<IShellSettings>()));
         Services.AddSingleton<IDatabaseSettings>(static provider => provider.GetRequiredService<IStudioSettings>());
+        Services.AddSingleton<DataStudio.Database.Services.Database.IDatabaseEngine>(DataStudio.Postgres.Services.Database.PostgresEngine.ForRole());
         Services.AddSingleton(PostgresDescriptor.Instance);
         Services.AddSingleton<IStudioLinks, PostgresLinks>();
         Services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());

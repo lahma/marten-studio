@@ -111,6 +111,9 @@ false
 [ForeignDescendantDenial]
 One of its partitions (or inheritance children) is a foreign table: reading its rows would reach the remote server, so they are never read.
 
+[ForeignKeyUncoveredTitle]
+No valid, unconditional index on the pointing table leads with the key's columns, so every delete from the table it references - and every update of that table's key - reads the whole pointing table to find the rows that point at it. Postgres indexes a primary key and a unique constraint by itself, never a foreign key. Health's T15 says so once the table is 8 MiB.
+
 [ForeignViewDenial]
 This view reads a foreign table - directly, or through a partition or an inheritance child of a table it reads - so reading its rows would reach the remote server, and they are never read.
 
@@ -126,6 +129,9 @@ services.AddDataStudio().AddMarten() as well as AddHealthChecks().AddMartenDiagn
 [HiddenDependencyDenial]
 This view reads a table whose document type the host hides from the studio (MartenOptions.IsDocumentTypeVisible), so its rows and its query are not shown.
 
+[HiddenTableNamedDenial]
+Its definition names a table whose document type the host hides from the studio (MartenOptions.IsDocumentTypeVisible), so it is not shown.
+
 [HorizonDeadRowsLabel]
 Dead rows in the store's tables
 
@@ -137,6 +143,9 @@ Postgres refused a read
 
 [IdleTransactionIdCost]
  that Marten's high-water detection can wait behind, so async projections stop moving (D01)
+
+[InboundStoreDocumentReason]
+A Marten document table: its rows are browsed in Documents, where tenancy and soft delete apply.
 
 [IndexStatisticsNote]
 Sizes are estimates as of the last VACUUM, ANALYZE or build. Scans count since the database's statistics were last reset; Storage says when. Last scan needs PostgreSQL 16.
@@ -206,6 +215,9 @@ a pool that wants to grow, a deployment's new instance, the async daemon's next 
 [NoJudgedTable]
 No table the studio judges exists yet.
 
+[NoLocatorPagingNote]
+A table with no key pages by offset.
+
 [NoSelectPrivilege]
 The store's Postgres role has no SELECT privilege on it.
 
@@ -235,6 +247,9 @@ It belongs to another Marten store, and the store policy (MartenOptions.StoreAut
 
 [OtherStoreWritePolicyDenial]
 It belongs to another Marten store, and the write policy (MartenOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that store, with no tenant selected.
+
+[OutboundStoreDocumentReason]
+A Marten document: open it in Documents, where tenancy and soft delete apply.
 
 [OwnRoleOnTables]
 the store's own role on its tables
@@ -324,6 +339,9 @@ It points at a table no document type of this store maps.
 
 [RetriedFailures]
 optimistic concurrency on documents, an expected version on an event stream, unique violations
+
+[RowNamedByUnvalidatedKeyMissing]
+The row it names does not exist: this foreign key is NOT VALID, so rows older than it were never checked.
 
 [RunSqlUnavailable]
 Running SQL is not available here.
@@ -420,6 +438,15 @@ The definitions of Marten's own objects here need MartenOptions.Capabilities.Bro
 [StoreDependencyDenial]
 This view reads one of Marten's own tables - a document or event table, or Marten's bookkeeping - whose rows are never read raw: open them in Documents or Events, where tenancy, soft delete and the store's serializer apply.
 
+[StoreDocumentRowsDenial]
+A Marten document table's rows are browsed in Documents, where tenancy, soft delete and the store's serializer apply - never raw.
+
+[StoreEventStoreRowsDenial]
+The event store's tables are browsed in Streams, the Feed and Projections, where tenancy and archiving apply - never raw.
+
+[StoreInfrastructureRowsDenial]
+Marten's own bookkeeping (every mt_ object, mt_tenant_databases' connection strings included) is never browsed raw.
+
 [StoreInternalTitle]
 Marten's own bookkeeping. It is described on the Schema screen and never browsed raw.
 
@@ -464,6 +491,12 @@ This view reads a Marten document table that no registered store declares yet, a
 
 [UnnamedPlanScans]
  of a partition, or of a table this store does not declare or the studio does not show, not named here
+
+[UnquotableRowsDenial]
+Its name cannot be put into SQL safely (it contains a double quote), so the studio lists it and never reads it.
+
+[UnsortableColumnClause]
+which has no ordering (no default btree operator class)
 
 [VirtualGeneratedColumnTitle]
 A virtual generated column (PostgreSQL 18): computed from the others when it is read, and not stored
@@ -524,6 +557,9 @@ The role 'example_role' (MartenOptions.SqlConsoleRole) has no SELECT privilege o
 
 [OptionName("Example")]
 MartenOptions.Example
+
+[RelationshipsReadRefusedWithheld("42501")]
+42501: Postgres refused a read. Its own words are withheld: the schemas they may name could not be checked for you.
 
 [ScopePolicyRefused(null)]
 The store policy (MartenOptions.StoreAuthorizationPolicy) refused this Marten store and database as a whole, with no tenant selected.

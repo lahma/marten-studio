@@ -110,6 +110,9 @@ true
 [ForeignDescendantDenial]
 One of its partitions (or inheritance children) is a foreign table: reading its rows would reach the remote server, so they are never read.
 
+[ForeignKeyUncoveredTitle]
+No valid, unconditional index on the pointing table leads with the key's columns, so every delete from the table it references - and every update of that table's key - reads the whole pointing table to find the rows that point at it. Postgres indexes a primary key and a unique constraint by itself, never a foreign key. Health's T15 says so once the table is 8 MiB.
+
 [ForeignViewDenial]
 This view reads a foreign table - directly, or through a partition or an inheritance child of a table it reads - so reading its rows would reach the remote server, and they are never read.
 
@@ -125,6 +128,9 @@ services.AddPostgresDiagnostics() or services.AddDataStudio().AddPostgres() as w
 [HiddenDependencyDenial]
 This view reads a table the host hides from the studio, so its rows and its query are not shown.
 
+[HiddenTableNamedDenial]
+Its definition names a table the host hides from the studio, so it is not shown.
+
 [HorizonDeadRowsLabel]
 Dead rows in the tables the studio judges
 
@@ -136,6 +142,9 @@ Postgres refused a read
 
 [IdleTransactionIdCost]
 , which holds vacuum back as well, snapshot or not
+
+[InboundStoreDocumentReason]
+A document table of another store: its rows are read through that store's own screens.
 
 [IndexStatisticsNote]
 Sizes are estimates as of the last VACUUM, ANALYZE or build. Scans count since the database's statistics were last reset; Storage says when. Last scan needs PostgreSQL 16.
@@ -203,6 +212,9 @@ a pool that wants to grow, a deployment's new instance, a scheduled job's next c
 [NoJudgedTable]
 No table exists in the browsable schemas yet.
 
+[NoLocatorPagingNote]
+A table with no key pages by offset.
+
 [NoSelectPrivilege]
 The data source's Postgres role has no SELECT privilege on it.
 
@@ -232,6 +244,9 @@ It belongs to another data source, and the source policy (PostgresOptions.Source
 
 [OtherStoreWritePolicyDenial]
 It belongs to another data source, and the write policy (PostgresOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that data source.
+
+[OutboundStoreDocumentReason]
+A document of another store: open it in that store's own screens.
 
 [OwnRoleOnTables]
 the data source's own role on the tables the studio judges
@@ -320,6 +335,9 @@ It points at a table this studio does not draw.
 
 [RetriedFailures]
 serialization failures, optimistic-concurrency conflicts, unique violations
+
+[RowNamedByUnvalidatedKeyMissing]
+The row it names does not exist: this foreign key is NOT VALID, so rows older than it were never checked.
 
 [RunSqlUnavailable]
 Running SQL is not available here.
@@ -414,6 +432,15 @@ The definitions of Marten's own objects here need PostgresOptions.Capabilities.B
 [StoreDependencyDenial]
 This view reads one of Marten's own tables - a document or event table, or Marten's bookkeeping - whose rows are never read here: browse them on the Marten pages, where the store's tenancy and visibility rules apply.
 
+[StoreDocumentRowsDenial]
+A document table that a store owns is read through that store's own screens, never raw.
+
+[StoreEventStoreRowsDenial]
+The event store's tables are browsed in Streams, the Feed and Projections, where tenancy and archiving apply - never raw.
+
+[StoreInfrastructureRowsDenial]
+A store's own bookkeeping tables are never browsed raw.
+
 [StoreInternalTitle]
 Named like Marten's own (mt_): a Marten store's document, event or bookkeeping object. Its rows are never read here; browse them on the Marten pages.
 
@@ -458,6 +485,12 @@ This view reads a table the studio cannot place yet, and the host hides some tab
 
 [UnnamedPlanScans]
  of a partition, or of a table the studio does not judge or does not show, not named here
+
+[UnquotableRowsDenial]
+Its name cannot be put into SQL safely (it contains a double quote), so the studio lists it and never reads it.
+
+[UnsortableColumnClause]
+which has no ordering (no default btree operator class)
 
 [VirtualGeneratedColumnTitle]
 A virtual generated column (PostgreSQL 18): computed from the others when it is read, and not stored
@@ -518,6 +551,9 @@ The role 'example_role' (PostgresOptions.SqlConsoleRole) has no SELECT privilege
 
 [OptionName("Example")]
 PostgresOptions.Example
+
+[RelationshipsReadRefusedWithheld("42501")]
+42501: Postgres refused a read. Its own words are withheld: the schemas they may name could not be checked for you.
 
 [ScopePolicyRefused(null)]
 The source policy (PostgresOptions.SourceAuthorizationPolicy) refused this data source and database.

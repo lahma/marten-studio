@@ -1,12 +1,9 @@
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 
 using Microsoft.Extensions.Logging;
-using DataStudio.Database.Services.Relationships;
-using DataStudio.Database.Services.Database;
 
-namespace DataStudio.Postgres.Services.Relationships;
+namespace DataStudio.Database.Services.Relationships;
 
 /// <summary>
 /// Reads the foreign-key graph around one source - its own nodes and the tables beside them the visitor may see -
@@ -106,7 +103,7 @@ internal sealed class RelationshipDataService : IRelationshipDataService
 
             PhysicalForeignKeyRead keys = await reads.ForeignKeysAsync(resolved, own.OwnSchemas, cancellationToken).ConfigureAwait(false);
 
-            RelationshipGraph graph = RelationshipGraphBuilder.Build(own, declared, keys.Keys, readAt, reads.Text, view);
+            RelationshipGraph graph = RelationshipGraphBuilder.Build(own, declared, keys.Keys, readAt, reads.Text, reads.Rules, view);
 
             return graph with
             {
@@ -121,14 +118,14 @@ internal sealed class RelationshipDataService : IRelationshipDataService
             // the audit and the resolver's own records say the rest.
             LogUnresolvedScope(scope, exception);
 
-            return RelationshipGraph.Failed(RelationshipReads.Describe(exception, gate, reads.Text), readAt);
+            return RelationshipGraph.Failed(reads.Describe(exception, gate), readAt);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(
                 exception, "Data Studio could not read the relationships of {StoreKey}", StudioLogValue.Cap(scope.StoreKey));
 
-            return RelationshipGraph.Failed(RelationshipReads.Describe(exception, gate, reads.Text), readAt);
+            return RelationshipGraph.Failed(reads.Describe(exception, gate), readAt);
         }
     }
 
@@ -150,22 +147,6 @@ internal sealed class RelationshipDataService : IRelationshipDataService
             ? Task.FromResult(ReferencedBy.None)
             : nodes.GetReferencedByAsync(scope, alias, id, cancellationToken);
     }
-
-    /// <summary>
-    /// The bounded count of a pointing table's rows that carry these values in these columns - the database browser's
-    /// own statement (DB-3), capped where every inbound count is.
-    /// </summary>
-    /// <remarks>
-    /// Names from the catalog, quoted by the builder; values bound untyped, so Postgres applies the column's own input
-    /// function and a uuid, a bigint or a domain compares correctly with no type name written into the text;
-    /// <c>pg_catalog.count</c>, so a <c>count</c> of somebody else's on the path cannot answer.
-    /// </remarks>
-    internal static TableRowStatement TableInboundCount(
-        string schema,
-        string table,
-        IReadOnlyList<string> columns,
-        IReadOnlyList<string> values) =>
-        TableRowQueryBuilder.BuildInboundCount(schema, table, columns, values, RelationshipQueries.DefaultInboundCap);
 
     /// <summary>A scope the resolver refused or could not find, at Debug: see <see cref="GetGraphAsync" />.</summary>
     private void LogUnresolvedScope(StudioScope scope, Exception exception)

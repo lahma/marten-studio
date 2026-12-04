@@ -1,8 +1,48 @@
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Services.Settings;
-using DataStudio.Database.Services.Relationships;
+using DataStudio.Database.Services.Settings;
 
-namespace DataStudio.Postgres.Services.Relationships;
+namespace DataStudio.Database.Services.Relationships;
+
+/// <summary>
+/// What only a store's own tables change in the Relationships graph: which tables are the store's bookkeeping, which column of a key is the
+/// relationship's own, and which of its tables are collections nobody registered. The kit's default (<see cref="RelationshipGraphRules.None" />) says
+/// none of them is anything: a table is a table. A module whose database can hold a store's own tables registers its rules.
+/// </summary>
+internal interface IRelationshipGraphRules
+{
+    /// <summary>Whether a table is the store's own bookkeeping rather than one of this application's collections: dropped from the graph.</summary>
+    /// <param name="table">The unqualified table name.</param>
+    bool IsBookkeeping(string table);
+
+    /// <summary>The column a key between two of the source's own nodes is really about: the first that is not the store's scope column.</summary>
+    /// <param name="columns">The key's columns.</param>
+    string PrimaryColumn(IReadOnlyList<string> columns);
+
+    /// <summary>Whether a table of the store's infrastructure is a collection no mapping claims, which stays reportable.</summary>
+    /// <param name="table">The unqualified table name.</param>
+    bool IsDiscoveredCollection(string table);
+}
+
+/// <summary>The kit's default rules: no table is a store's bookkeeping, and a key's column is its first.</summary>
+internal sealed class RelationshipGraphRules : IRelationshipGraphRules
+{
+    /// <summary>The default.</summary>
+    public static RelationshipGraphRules None { get; } = new();
+
+    /// <inheritdoc />
+    public bool IsBookkeeping(string table) => false;
+
+    /// <inheritdoc />
+    public string PrimaryColumn(IReadOnlyList<string> columns)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+
+        return columns.Count > 0 ? columns[0] : string.Empty;
+    }
+
+    /// <inheritdoc />
+    public bool IsDiscoveredCollection(string table) => false;
+}
 
 /// <summary>
 /// What one visitor may see of the database around the source: the database browser's gate, and the
@@ -61,9 +101,6 @@ internal sealed record RelationshipDatabaseView(
 /// </remarks>
 internal static class RelationshipGraphBuilder
 {
-    /// <summary>Marten's tenant column, which a conjoined-to-conjoined key carries as its second half.</summary>
-    private const string TenantColumn = "tenant_id";
-
     /// <summary>
     /// What separates the three parts of an <see cref="EdgeKey" />.
     /// </summary>
@@ -73,9 +110,6 @@ internal static class RelationshipGraphBuilder
     /// separator inside one of their own parts.
     /// </remarks>
     private const char KeySeparator = (char) 0;
-
-    /// <summary>The prefix of a Marten document table, which the <c>mt_</c> bookkeeping rule leaves reportable.</summary>
-    private const string DocumentTablePrefix = "mt_doc_";
 
     /// <summary>Builds the graph one visitor sees.</summary>
     /// <param name="nodes">The source's nodes, the tables it hides and its own schemas.</param>
@@ -92,12 +126,14 @@ internal static class RelationshipGraphBuilder
     /// The words of the module the page belongs to, for a key it cannot draw: the Marten module's name document types, the Postgres
     /// module's do not.
     /// </param>
+    /// <param name="rules">What only a store's own tables change: the module's, or <see langword="null" /> for the kit's default, in which a table is a table.</param>
     public static RelationshipGraph Build(
         RelationshipNodeSet nodes,
         IReadOnlyList<RelationshipDeclaredKey> declared,
         IReadOnlyList<PhysicalForeignKey> physicalKeys,
         DateTimeOffset readAt,
-        StudioText text,
+        DatabaseText text,
+        IRelationshipGraphRules? rules = null,
         RelationshipDatabaseView? database = null)
     {
         ArgumentNullException.ThrowIfNull(nodes);
@@ -105,7 +141,7 @@ internal static class RelationshipGraphBuilder
         ArgumentNullException.ThrowIfNull(physicalKeys);
         ArgumentNullException.ThrowIfNull(text);
 
-        var builder = new Builder(nodes, database, text);
+        var builder = new Builder(nodes, database, text, rules ?? RelationshipGraphRules.None);
 
         builder.RegisterTables(physicalKeys);
         builder.AddDeclared(declared);
@@ -138,43 +174,6 @@ internal static class RelationshipGraphBuilder
             Key(fromSchema, fromTable).ToLowerInvariant(),
             string.Join(',', sorted).ToLowerInvariant(),
             Key(toSchema, toTable).ToLowerInvariant());
-    }
-
-    /// <summary>
-    /// Whether a table is Marten's own bookkeeping rather than one of this application's collections.
-    /// </summary>
-    /// <remarks>
-    /// The <c>mt_</c> prefix minus the <c>mt_doc_</c> one: <c>mt_events</c>, <c>mt_streams</c>,
-    /// <c>mt_event_progression</c>, <c>mt_hilo</c> and the rest. A document table that no mapping claims
-    /// is a different thing entirely and stays reportable, because a discovered collection with a foreign
-    /// key on it is exactly the kind of thing somebody wants to be told about.
-    /// </remarks>
-    /// <param name="table">The unqualified table name.</param>
-    internal static bool IsMartenBookkeeping(string table) =>
-        table.StartsWith("mt_", StringComparison.OrdinalIgnoreCase) &&
-        !table.StartsWith(DocumentTablePrefix, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// The column the relationship is really about, for a key between two document types.
-    /// </summary>
-    /// <remarks>
-    /// A conjoined-to-conjoined key is <c>(column, tenant_id)</c>: the tenant half is the scope, not the
-    /// relationship, and drawing an edge labelled <c>tenant_id</c> would describe every such key
-    /// identically.
-    /// </remarks>
-    internal static string PrimaryColumn(IReadOnlyList<string> columns)
-    {
-        ArgumentNullException.ThrowIfNull(columns);
-
-        foreach (var column in columns)
-        {
-            if (!string.Equals(column, TenantColumn, StringComparison.OrdinalIgnoreCase))
-            {
-                return column;
-            }
-        }
-
-        return columns.Count > 0 ? columns[0] : string.Empty;
     }
 
     /// <summary>
@@ -330,7 +329,8 @@ internal static class RelationshipGraphBuilder
     {
         private readonly RelationshipNodeSet nodes;
         private readonly RelationshipDatabaseView? database;
-        private readonly StudioText text;
+        private readonly DatabaseText text;
+        private readonly IRelationshipGraphRules rules;
         private readonly Func<string, bool> canSee;
         private readonly IReadOnlyList<string> visibleSchemas;
 
@@ -345,8 +345,9 @@ internal static class RelationshipGraphBuilder
         private readonly List<UnmatchedForeignKey> unmatched = [];
         private readonly List<WithheldForeignKey> withheld = [];
 
-        public Builder(RelationshipNodeSet nodes, RelationshipDatabaseView? database, StudioText text)
+        public Builder(RelationshipNodeSet nodes, RelationshipDatabaseView? database, DatabaseText text, IRelationshipGraphRules rules)
         {
+            this.rules = rules;
             this.nodes = nodes;
             this.database = database;
             this.text = text;
@@ -431,7 +432,7 @@ internal static class RelationshipGraphBuilder
 
                 if (key.ToAlias is { } toAlias && byAlias.TryGetValue(toAlias, out RelationshipNode? target))
                 {
-                    var column = PrimaryColumn(columns);
+                    var column = rules.PrimaryColumn(columns);
 
                     edges[EdgeKey(SchemaOf(source), TableOf(source), columns, SchemaOf(target), TableOf(target))] =
                         new RelationshipEdge(
@@ -503,7 +504,7 @@ internal static class RelationshipGraphBuilder
                             source.Alias,
                             table.Key,
                             LabelFor(columns, key.LinkedColumns, null, null),
-                            nodes.MemberFor(source.Alias, PrimaryColumn(columns)),
+                            nodes.MemberFor(source.Alias, rules.PrimaryColumn(columns)),
                             Declared: true,
                             Physical: false,
                             key.OnDelete,
@@ -544,7 +545,7 @@ internal static class RelationshipGraphBuilder
                 // types. mt_events really does carry a foreign key to mt_streams (EventsTable, Marten 9.35),
                 // and the event schema is one of the store's own, so without this every store with an event
                 // store would open this screen on a list of constraints it did not write and cannot act on.
-                if (IsMartenBookkeeping(key.Table) || IsMartenBookkeeping(key.LinkedTable))
+                if (rules.IsBookkeeping(key.Table) || rules.IsBookkeeping(key.LinkedTable))
                 {
                     continue;
                 }
@@ -668,7 +669,7 @@ internal static class RelationshipGraphBuilder
                 }
             }
 
-            var primary = PrimaryColumn(key.Columns);
+            var primary = rules.PrimaryColumn(key.Columns);
             var label = toIsTable
                 ? LabelFor(key.Columns, key.LinkedColumns, key.PrimaryKey, key.LinkedPrimaryKey, key.Period)
                 : primary;
@@ -739,7 +740,7 @@ internal static class RelationshipGraphBuilder
                 return new End(EndKind.Hidden, schema, name, null, null);
             }
 
-            if (IsMartenBookkeeping(name))
+            if (rules.IsBookkeeping(name))
             {
                 return new End(EndKind.Bookkeeping, schema, name, null, null);
             }
@@ -769,7 +770,7 @@ internal static class RelationshipGraphBuilder
                 case DatabaseObjectOwner.StoreInfrastructure:
                     // An mt_doc_ table nobody registers is a discovered collection, reportable as it always
                     // was; everything else with Marten's prefix is its bookkeeping.
-                    return name.StartsWith(DocumentTablePrefix, StringComparison.OrdinalIgnoreCase)
+                    return rules.IsDiscoveredCollection(name)
                         ? new End(EndKind.Unplaced, schema, name, null, null)
                         : new End(EndKind.Bookkeeping, schema, name, null, null);
             }

@@ -171,6 +171,10 @@ public class CatalogSeamTests
 
         public string DescribeCatalogFailure(Exception exception, IReadOnlySet<string>? withheldSchemas) => exception.Message;
 
+        public string? DescribeEngineFailure(Exception exception) => null;
+
+        public string? RedactMessage(string? message, IReadOnlySet<string> withheldSchemas) => message;
+
         public DatabaseEngineFailureInfo ClassifyScopeFailure(Exception exception) => DatabaseEngineFailureInfo.Other;
 
         public RowLocator? LocatorFor(CatalogRelation relation) => null;
