@@ -176,6 +176,11 @@ public class LogLevelsTests
             "The sampler's backlog of samples the history's store refused (#46) outgrew its hour and dropped its oldest; every round that drops says so, so once per throttle window a Warning."),
         ["src/DataStudio.Postgres.Diagnostics/Services/Postgres/PostgresLog.cs : 9301 DatabaseNamesSkipped"] = (Verdict.Throttled,
             "A host's database source listed names the Postgres module left out (invalid, duplicate, another source's, past the cap); the list is read again every minute in every circuit that looks."),
+        // ---- The SQLite module's source events (9750-9799), the same two anomalies as the Postgres module's 9210 and 9301 ----------------
+        ["src/DataStudio.Sqlite/Services/Sources/SqliteLog.cs : 9750 SourceDidNotBuild"] = (Verdict.Throttled,
+            "A registered SQLite source will not build; the registry's ten-second cache expires under every polling page."),
+        ["src/DataStudio.Sqlite/Services/Sources/SqliteLog.cs : 9752 NamesLeftOut"] = (Verdict.Throttled,
+            "A host's database source listed names the SQLite module left out (invalid, duplicate, another source's, past the cap); the list is read again every minute in every circuit that looks."),
         // ---- StudioLog: the health export ------------------------------------------------------------
         ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.Export.cs : 9270 HealthExportFailed"] = (Verdict.Throttled,
             "The opt-in health export failed in the studio itself and reports Degraded; an orchestrator probes the health endpoint every few seconds, and the run repeats every HealthInterval."),
@@ -539,8 +544,8 @@ public class LogLevelsTests
     }
 
     /// <summary>
-    /// <see cref="EventFiles" /> is every file that declares a part of <c>StudioLog</c>, <c>DatabaseLog</c>, <c>MartenLog</c> or
-    /// <c>ShellLiveLog</c> - so a partial named otherwise, or put in another folder, fails here rather than going unscanned.
+    /// <see cref="EventFiles" /> is every file that declares a part of <c>StudioLog</c>, <c>DatabaseLog</c>, <c>MartenLog</c>, <c>ShellLiveLog</c> or
+    /// <c>SqliteLog</c> - so a partial named otherwise, or put in another folder, fails here rather than going unscanned.
     /// </summary>
     [Fact]
     public void The_event_files_are_every_partial_of_every_declaring_class()
@@ -673,6 +678,7 @@ public class LogLevelsTests
         ("src/DataStudio.Database.Core/Services", "DatabaseLog"),
         ("src/DataStudio.Marten/Services", "MartenLog"),
         ("src/DataStudio/Services", "ShellLiveLog"),
+        ("src/DataStudio.Sqlite/Services/Sources", "SqliteLog"),
     ];
 
     /// <summary>

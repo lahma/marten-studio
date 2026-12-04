@@ -1008,7 +1008,7 @@ names `Microsoft.Extensions.Logging.Abstractions` and, by central transitive pin
 `PackageValidationBaselineVersion` until the release after its first, as `DataStudio.Kafka.Dekaf` did in 3.0.0-preview.2. The existing trusted-publishing policy covers every id of
 the repository, so the new id needs no setup on nuget.org.
 
-**2026-12-04 — `DataStudio.Sqlite` takes `Microsoft.Data.Sqlite.Core` (floor `8.0.0`), and its test project a native SQLite (`SQLitePCLRaw.bundle_e_sqlite3` `2.1.12`).** The SQLite module
+**2026-12-04 â€” `DataStudio.Sqlite` takes `Microsoft.Data.Sqlite.Core` (floor `8.0.0`), and its test project a native SQLite (`SQLitePCLRaw.bundle_e_sqlite3` `2.1.12`).** The SQLite module
 reads a host's SQLite databases through a read connection of its own (D52: the connection is the guard), so it needs a SQLite driver: `Microsoft.Data.Sqlite.Core`, the
 driver without a bundled native library. **Never `Microsoft.Data.Sqlite`**: its meta package brings `SQLitePCLRaw.bundle_e_sqlite3`, whose native SQLite would replace the
 host's own (SQLCipher, the operating system's library). The module calls `SQLitePCL.raw` (`sqlite3_set_authorizer`, `sqlite3_interrupt`), which `Microsoft.Data.Sqlite.Core` brings as
