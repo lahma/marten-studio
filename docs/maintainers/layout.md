@@ -97,7 +97,8 @@ src/DataStudio.Sqlite/Internal/               The version guard, and the SQLite 
 src/DataStudio.Sqlite/Internal/Sql/           D52's guard: the read connection, the authorizer's allowlist and the statement runner; the overview's reads and the SQL text the kit shows a person
 src/DataStudio.Sqlite/Services/               The module's services
 src/DataStudio.Sqlite/Services/Sources/       The sources: the application's SQLite data sources and host-listed databases, the registry and the provider
-src/DataStudio.Sqlite/Services/Sqlite/        What makes the module itself: its descriptor, settings, words, links, routes, shortcuts, options validation and the overview's reader
+src/DataStudio.Sqlite/Services/Sqlite/        What makes the module itself: its descriptor, settings, words, links, routes, shortcuts, options validation, the overview's reader and the Connection and Storage pages'
+                                         readers (the connection string described keyword by keyword, the library, the table sizes' fold)
 
 src/DataStudio.Marten/                        The Marten Razor Class Library: public API, the store-facing services,
                                          pages and checks, and Internal/; references the Postgres module
@@ -122,6 +123,11 @@ samples/DataStudio.Sample.Postgres/           The Postgres sample host (D18), no
                                          tenant databases through its own IPostgresDatabaseSource - README snippet regions
 samples/DataStudio.Sample.Postgres/Auth/      Cookie auth, the three demo users, the studio policy and the per-capability one
 samples/DataStudio.Sample.Postgres/Properties/  launchSettings.json, fixed at http://localhost:5211
+samples/DataStudio.Sample.Sqlite/             The SQLite sample host (D18's spirit): the demo database as the unkeyed DbDataSource, three tenant files through its own
+                                         ISqliteDatabaseSource and a shared memory database; zero config writes its demo files into a throwaway folder it removes
+                                         and with a configured connection string it never writes. Brings its own native SQLite (the test bundle's row)
+samples/DataStudio.Sample.Sqlite/Auth/        Cookie auth, the three demo users, the studio policy and the per-capability one
+samples/DataStudio.Sample.Sqlite/Properties/  launchSettings.json, fixed at http://localhost:5213
 samples/DataStudio.Sample.Postgres.Worker/           The diagnostics worker: a generic host that references
                                          src/DataStudio.Postgres.Diagnostics alone - no ASP.NET Core, no studio - and logs a
                                          summary of every database's findings at start and every Summary:Interval (D18)
@@ -141,7 +147,8 @@ tests/DataStudio.Postgres.Tests/              The Postgres module's fast suite: 
 tests/DataStudio.Sqlite.Tests/                The SQLite module's fast suite: no Docker; a SQLite file per test in a temporary folder
 tests/DataStudio.Sqlite.Tests/Conventions/    SqliteFenceTests: the module's project file, restore graph and built references hold no bundle, driver, store or other module; its version guard and its words
 tests/DataStudio.Sqlite.Tests/Guard/          D52's four layers on real files: the authorizer's allowlist, the read connection and the statement runner; the SQL text for display
-tests/DataStudio.Sqlite.Tests/Modules/        AddSqlite: its registration, settings, options, descriptor, rail and overview, in a host with the shell
+tests/DataStudio.Sqlite.Tests/Modules/        AddSqlite: its registration, settings, options, descriptor, rail and overview, the page readers and their pure parts, in a host with the shell
+tests/DataStudio.Sqlite.Tests/Pages/          The Connection and Storage pages rendered in bUnit over the real module: every section, a refused visitor, an unresolved source
 tests/DataStudio.Sqlite.Tests/Sources/        The source provider over DI descriptors and a host's own database sources
 tests/DataStudio.Sqlite.Tests/Support/        The SQLite provider's initialization, the temporary folder, the host's test data sources and a host with the module
 tests/DataStudio.Sqlite.Tests/Verify/         The module's reviewed baselines: its public API and its words

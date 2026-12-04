@@ -142,6 +142,122 @@ internal static class SqliteWords
     /// <summary>What the Query page says while the module has no SQL console.</summary>
     public static string QueryUnavailable => "Running SQL is not available here yet.";
 
+    // ---------------------------------------------------------------------------------------------------------------
+    // The Connection page.
+
+    /// <summary>What the Connection page says to a visitor the scope policy refused.</summary>
+    public static string ConnectionNotAuthorized =>
+        "Your account may not see how this database is connected to. The source policy refused it, and the connection of a database belongs to no tenant.";
+
+    /// <summary>The lead of the Connection page.</summary>
+    public static string ConnectionLead =>
+        "How this application connects to this database: the settings of its connection string one by one, how Data Studio opens the file, what the file itself stores and what the SQLite library says of itself. "
+        + "A password is only ever shown as set or not set, and the connection string is never shown. It changes nothing.";
+
+    /// <summary>What the page says when the application's connection string is not one SQLite's provider can read.</summary>
+    public static string ConnectionStringUnreadable =>
+        "The application's connection string is not one the SQLite provider can read, so its settings are not listed.";
+
+    /// <summary>The "at a glance" label for a database that is a shared-cache memory database.</summary>
+    /// <param name="name">The memory database's name.</param>
+    public static string SharedMemoryDatabase(string name) => "shared memory database " + name;
+
+    /// <summary>The notice of a library older than 3.50.2.</summary>
+    /// <param name="version">What <c>sqlite_version()</c> said.</param>
+    public static string OldLibraryNotice(string version) =>
+        "SQLite " + version + " is older than 3.50.2, which fixes CVE-2025-6965 (memory corruption through a query with more aggregate terms than the columns available). "
+        + "The application's SQLite comes from its SQLitePCLRaw bundle, an encryption build or the operating system, and is updated there.";
+
+    /// <summary>The notice of a shared-cache memory database.</summary>
+    /// <param name="seconds">The module's <c>QueryTimeout</c>, in seconds.</param>
+    public static string SharedMemoryNotice(string seconds) =>
+        "Data Studio reads this memory database through the application's shared cache, where a read takes table locks for the duration of the call, so an application write to a table being read fails with "
+        + "SQLITE_LOCKED instead of waiting. Each read of the studio is bounded by QueryTimeout (" + seconds + " s).";
+
+    /// <summary>First line of "How Data Studio opens it".</summary>
+    public static string OpensOwnConnection => "Its own connection, built from the application's connection string and never taken from the application's pool or data source.";
+
+    /// <summary>Second line of "How Data Studio opens it" for a file.</summary>
+    public static string OpensReadOnly => "Mode=ReadOnly for a file; a shared memory database cannot be opened read-only, so the next two lines guard it.";
+
+    /// <summary>Third line of "How Data Studio opens it".</summary>
+    public static string OpensNotPooled => "Pooling=False, and a private cache for a file, whatever Cache the application wrote.";
+
+    /// <summary>Fourth line of "How Data Studio opens it".</summary>
+    public static string OpensBusyTimeout => "A busy timeout of 2 seconds, so a read waits for the application's writer for at most that long.";
+
+    /// <summary>Fifth line of "How Data Studio opens it".</summary>
+    public static string OpensQueryOnly => "PRAGMA query_only = 1, and an authorizer that allows only reads, the catalog and setting pragmas, and no ATTACH.";
+
+    /// <summary>Sixth line of "How Data Studio opens it".</summary>
+    public static string OpensValueLimit => "A limit of 64 MiB on any one value.";
+
+    /// <summary>Seventh line of "How Data Studio opens it".</summary>
+    /// <param name="seconds">The module's <c>QueryTimeout</c>, in seconds.</param>
+    public static string OpensWithinTimeout(string seconds) => "Each statement runs inside QueryTimeout (" + seconds + " s) and is interrupted when it runs out.";
+
+    /// <summary>What a database in the rollback journal modes says of its journal.</summary>
+    public static string RollbackJournalSentence =>
+        "A rollback journal: each application connection chooses delete, truncate, persist, memory or off for itself, so the file does not say which one the application uses.";
+
+    /// <summary>What the Connection page says of the settings that belong to each connection.</summary>
+    public static string PerConnectionSettings =>
+        "synchronous, foreign_keys, busy_timeout, cache_size, temp_store and recursive_triggers belong to each connection, and Data Studio's connection is its own, so what it would read is its values, not the "
+        + "application's. The connection string's Foreign Keys, Recursive Triggers and Default Timeout above are what the application asks for; a pragma it runs on its own connections (as Entity Framework Core "
+        + "does for foreign_keys) is not visible here.";
+
+    /// <summary>The note under a URI data source's parameters.</summary>
+    public static string UriParametersNote =>
+        "The values of the parameters SQLite documents (vfs, mode, cache, psow, nolock, immutable, modeof) are shown; any other parameter, which may carry a key, is listed by name and its value withheld.";
+
+    /// <summary>The value of a parameter that is withheld.</summary>
+    public static string Withheld => "withheld";
+
+    /// <summary>The note above the library's compile options.</summary>
+    public static string CompileOptionsNote => "The library is one per process, the same for every source.";
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The Storage page.
+
+    /// <summary>What the Storage page says to a visitor the scope policy refused.</summary>
+    public static string StorageNotAuthorized =>
+        "Your account may not see this database's storage. The source policy refused it, and the size of a database belongs to no tenant.";
+
+    /// <summary>The lead of the Storage page.</summary>
+    public static string StorageLead =>
+        "How big this database is and how full: the sizes of its files from the file system and its pages from the file's own header. Nothing here reads a table, and the page offers no action: Data Studio does not write.";
+
+    /// <summary>The sentence about free pages.</summary>
+    public static string FreePagesSentence =>
+        "Free pages are reused by later writes, and only VACUUM (or incremental_vacuum when auto_vacuum is incremental) gives them back to the file system.";
+
+    /// <summary>What a memory database says of its file.</summary>
+    public static string MemoryHasNoFile => "A memory database has no file: its size is its page count times its page size.";
+
+    /// <summary>What the page says when the library has no <c>dbstat</c> table.</summary>
+    public static string NoDbstat =>
+        "Per-table sizes need a SQLite built with the dbstat table (SQLITE_ENABLE_DBSTAT_VTAB), and this application's SQLite was built without it.";
+
+    /// <summary>What the page says about measuring tables.</summary>
+    public static string MeasureNote =>
+        "Measuring reads every page of the file, so it runs only when you ask, one run at a time, and is not repeated by Refresh.";
+
+    /// <summary>What the page says when the measurement ran out of time.</summary>
+    /// <param name="seconds">The module's <c>QueryTimeout</c>, in seconds.</param>
+    /// <param name="optionsName">The options type's name.</param>
+    public static string MeasurementStopped(string seconds, string optionsName) =>
+        "The measurement stopped after the time allowed (" + seconds + " s). A larger " + optionsName + ".QueryTimeout lets it run longer.";
+
+    /// <summary>The caption of the per-table sizes.</summary>
+    public static string TableSizesCaption =>
+        "Every table of the main schema, largest first: its own pages, its indexes' pages, the two together and their share of the file. SQLite's own tables and shadow tables are named and flagged.";
+
+    /// <summary>The flag on a table SQLite keeps for itself.</summary>
+    public static string SqliteOwnFlagTitle => "SQLite keeps this table for itself.";
+
+    /// <summary>The flag on a shadow table.</summary>
+    public static string ShadowFlagTitle => "A shadow table: the storage of a virtual table such as a full-text index.";
+
     /// <summary>The refusal of a source name that is not a key.</summary>
     public static string SourceNameNotAKey =>
         SqliteText.OptionsName + ".AddDataSource and AddDatabaseSource names must each be a letter or digit followed by at most 63 letters, digits, '.', '_' or '-': the name travels in the URL and keys every cache";

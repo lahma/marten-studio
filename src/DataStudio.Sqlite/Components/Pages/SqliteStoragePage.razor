@@ -1,0 +1,366 @@
+@page "/sqlite/storage"
+@using System.Globalization
+@using DataStudio.Sqlite.Internal.Sql
+@implements IAsyncDisposable
+@inject ISqliteStorageReader Reader
+@inject StudioState State
+
+@*
+    Storage: how big this database is and how full - the sizes of its files from the file system (FileInfo; no byte of the file is read), its pages from the file's own header, and, only when a
+    visitor asks and only where the library has the dbstat table, the size of every table.
+
+    Behind the scope policy alone: it reads no row of the host's own tables, so no capability is asked and nothing is audited. It offers no action: Data Studio does not write, and free pages
+    are given back to the file system only by VACUUM.
+
+    Refresh re-reads the files and the pages, never the table sizes: dbstat reads every page of the file, so a measurement is one the visitor asks for, one at a time, inside QueryTimeout.
+    Nothing is read during the static prerender.
+*@
+
+<PageTitle>Storage</PageTitle>
+
+<div class="ms-page ms-storage ms-sqlite-storage">
+    <div class="ms-page-header">
+        <h1 class="ms-page-title">Storage</h1>
+        <div class="ms-storage-actions">
+            <button type="button" class="ms-button" @onclick="RefreshAsync" disabled="@(!started || busy)">Refresh</button>
+        </div>
+    </div>
+
+    <p class="ms-storage-lead">@SqliteWords.StorageLead</p>
+
+    @if (!started || (busy && read is null))
+    {
+        <LoadingSpinner />
+    }
+    else if (error is { Length: > 0 } problem)
+    {
+        <ErrorAlert Message="@problem" OnRetry="RefreshAsync" />
+    }
+    else if (State.ActiveScope is null || read is null)
+    {
+        <div class="ms-empty">
+            <p class="ms-empty-title">No database selected</p>
+            <p class="ms-empty-description">Pick a database in the header to see its storage.</p>
+        </div>
+    }
+    else if (read.Refusal is { Length: > 0 } refusal)
+    {
+        <div class="ms-alert ms-alert-warning ms-storage-refusal" role="status">
+            <div class="ms-alert-content">
+                <p>@refusal</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        SqliteStorageFacts? facts = read.Facts;
+
+        <section class="ms-storage-section" aria-labelledby="ms-sqlite-files">
+            <h2 class="ms-storage-heading" id="ms-sqlite-files">The files</h2>
+
+            <dl class="ms-storage-tiles">
+                @if (read.InMemory)
+                {
+                    <div class="ms-storage-tile" data-tile="database">
+                        <dt>Database</dt>
+                        <dd class="ms-storage-tile-value">@(facts is null ? "not read" : SqlCellFormat.Bytes(facts.PageBytes))</dd>
+                        <dd class="ms-storage-tile-note">@SqliteWords.MemoryHasNoFile</dd>
+                    </div>
+                }
+                else
+                {
+                    <div class="ms-storage-tile" data-tile="database">
+                        <dt>Database file</dt>
+                        <dd class="ms-storage-tile-value">@(read.FileBytes is { } file ? SqlCellFormat.Bytes(file) : read.Facts is null ? "not read" : "not found")</dd>
+                        <dd class="ms-storage-tile-note ms-mono">@(read.DataSource.Length == 0 ? "not named" : read.DataSource)</dd>
+                    </div>
+                    <div class="ms-storage-tile" data-tile="wal">
+                        <dt>Write-ahead log</dt>
+                        <dd class="ms-storage-tile-value">@(read.WalBytes is { } wal ? SqlCellFormat.Bytes(wal) : "none")</dd>
+                        <dd class="ms-storage-tile-note">the -wal file beside the database</dd>
+                    </div>
+                    <div class="ms-storage-tile" data-tile="shm">
+                        <dt>Shared memory</dt>
+                        <dd class="ms-storage-tile-value">@(read.ShmBytes is { } shm ? SqlCellFormat.Bytes(shm) : "none")</dd>
+                        <dd class="ms-storage-tile-note">the -shm file beside the database</dd>
+                    </div>
+                }
+            </dl>
+        </section>
+
+        @if (read.Failure is { Length: > 0 } failure)
+        {
+            <p class="ms-muted ms-storage-unreadable">@failure</p>
+        }
+        else if (facts is not null)
+        {
+            <section class="ms-storage-section" aria-labelledby="ms-sqlite-pages">
+                <h2 class="ms-storage-heading" id="ms-sqlite-pages">Pages</h2>
+
+                <dl class="ms-storage-tiles">
+                    <div class="ms-storage-tile" data-tile="in-use">
+                        <dt>In use</dt>
+                        <dd class="ms-storage-tile-value">@SqlCellFormat.Bytes(facts.PageBytes - facts.FreeBytes)</dd>
+                        <dd class="ms-storage-tile-note">@Percent(1 - FreeShare(facts)) of the pages (@Number(facts.PageCount - facts.FreelistCount) of @Number(facts.PageCount))</dd>
+                    </div>
+                    <div class="ms-storage-tile" data-tile="free">
+                        <dt>Free</dt>
+                        <dd class="ms-storage-tile-value">@SqlCellFormat.Bytes(facts.FreeBytes)</dd>
+                        <dd class="ms-storage-tile-note">@Percent(FreeShare(facts)) of the pages (@Number(facts.FreelistCount) on the freelist)</dd>
+                    </div>
+                    <div class="ms-storage-tile" data-tile="page-size">
+                        <dt>Page size</dt>
+                        <dd class="ms-storage-tile-value">@Number(facts.PageSize) bytes</dd>
+                        <dd class="ms-storage-tile-note">@Number(facts.PageCount) pages</dd>
+                    </div>
+                    <div class="ms-storage-tile" data-tile="auto-vacuum">
+                        <dt>auto_vacuum</dt>
+                        <dd class="ms-storage-tile-value">@facts.AutoVacuum</dd>
+                        <dd class="ms-storage-tile-note">SQLite @facts.SqliteVersion</dd>
+                    </div>
+                </dl>
+
+                <p class="ms-storage-estimates">@SqliteWords.FreePagesSentence</p>
+            </section>
+
+            <section class="ms-storage-section" aria-labelledby="ms-sqlite-tables">
+                <h2 class="ms-storage-heading" id="ms-sqlite-tables">Tables</h2>
+
+                @if (!facts.HasDbstat)
+                {
+                    <p class="ms-storage-withheld" role="note" data-note="no-dbstat">@SqliteWords.NoDbstat</p>
+                }
+                else
+                {
+                    <p class="ms-muted">@SqliteWords.MeasureNote</p>
+                    <div class="ms-storage-actions">
+                        <button type="button" class="ms-button" @onclick="MeasureAsync" disabled="@measuring" data-action="measure">@(measuring ? "Measuring..." : "Measure tables")</button>
+                    </div>
+
+                    @if (sizes?.Refusal is { Length: > 0 } sizesRefusal)
+                    {
+                        <p class="ms-storage-withheld" role="note">@sizesRefusal</p>
+                    }
+                    else if (sizes?.Failure is { Length: > 0 } sizesFailure)
+                    {
+                        <p class="ms-storage-withheld" role="note" data-note="measurement-failed">@sizesFailure</p>
+                    }
+                    else if (sizes?.Tables is { } tables)
+                    {
+                        <p class="ms-muted">@SqliteWords.TableSizesCaption</p>
+
+                        <TableScroll Label="The tables of this database">
+                            <table class="ms-table ms-storage-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Table</th>
+                                        <th scope="col" class="ms-storage-number">Own</th>
+                                        <th scope="col" class="ms-storage-number">Indexes</th>
+                                        <th scope="col" class="ms-storage-number">Total</th>
+                                        <th scope="col">Share of the file</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (SqliteTableSize table in tables)
+                                    {
+                                        double share = facts.PageBytes > 0 ? (double) table.TotalBytes / facts.PageBytes : 0;
+
+                                        <tr @key="table.Name" class="@(table.IsSqliteOwn || table.IsShadow ? "ms-storage-withheld-row" : null)">
+                                            <th scope="row">
+                                                <span class="ms-mono">@table.Name</span>
+                                                @if (table.IsSqliteOwn)
+                                                {
+                                                    <span class="ms-muted" title="@SqliteWords.SqliteOwnFlagTitle"> · SQLite's own</span>
+                                                }
+                                                @if (table.IsShadow)
+                                                {
+                                                    <span class="ms-muted" title="@SqliteWords.ShadowFlagTitle"> · shadow table</span>
+                                                }
+                                                @if (table.IsVirtual)
+                                                {
+                                                    <span class="ms-muted"> · virtual</span>
+                                                }
+                                            </th>
+                                            <td class="ms-storage-number">@SqlCellFormat.Bytes(table.OwnBytes)</td>
+                                            <td class="ms-storage-number" title="@(table.Indexes + (table.Indexes == 1 ? " index" : " indexes"))">@SqlCellFormat.Bytes(table.IndexBytes)</td>
+                                            <td class="ms-storage-number">@SqlCellFormat.Bytes(table.TotalBytes)</td>
+                                            <td class="ms-storage-share">
+                                                <span class="ms-storage-bar" style="--ms-storage-share: @Width(share)" aria-hidden="true"></span>
+                                                <span class="ms-storage-share-value">@Percent(share)</span>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </TableScroll>
+                    }
+                }
+            </section>
+        }
+
+        <p class="ms-storage-measured">Read <TimeAgo Timestamp="read.MeasuredAt" />, for this database only.</p>
+    }
+</div>
+
+@code {
+    private readonly CancellationTokenSource pageCancellation = new();
+
+    private bool started;
+    private bool busy;
+    private bool measuring;
+    private bool disposed;
+    private SqliteStorageRead? read;
+    private SqliteTableSizesRead? sizes;
+    private string? error;
+
+    protected override void OnInitialized() => State.ScopeChanged += OnScopeChangedAsync;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || started || disposed)
+        {
+            return;
+        }
+
+        started = true;
+        await State.EnsureInitializedAsync(pageCancellation.Token);
+        await LoadAsync();
+    }
+
+    /// <summary>Re-reads the files and the pages. The table sizes stay as they were measured: a refresh never repeats a measurement.</summary>
+    private async Task RefreshAsync()
+    {
+        if (started)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task OnScopeChangedAsync()
+    {
+        read = null;
+        sizes = null;
+        error = null;
+
+        if (started)
+        {
+            await LoadAsync();
+        }
+        else
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        StudioScope? scope = State.ActiveScope;
+
+        if (disposed)
+        {
+            return;
+        }
+
+        busy = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            SqliteStorageRead? answer = scope is null ? null : await Reader.ReadAsync(scope, pageCancellation.Token);
+
+            if (State.ActiveScope == scope)
+            {
+                read = answer;
+                error = null;
+            }
+        }
+        catch (OperationCanceledException) when (pageCancellation.IsCancellationRequested)
+        {
+            // The page went away while it was reading.
+        }
+        catch (Exception exception)
+        {
+            if (State.ActiveScope == scope)
+            {
+                error = exception.Message;
+            }
+        }
+        finally
+        {
+            busy = false;
+
+            if (!disposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    /// <summary>One measurement at a time: a second click while one runs does nothing.</summary>
+    private async Task MeasureAsync()
+    {
+        StudioScope? scope = State.ActiveScope;
+
+        if (measuring || scope is null || disposed)
+        {
+            return;
+        }
+
+        measuring = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            SqliteTableSizesRead answer = await Reader.MeasureTablesAsync(scope, pageCancellation.Token);
+
+            if (State.ActiveScope == scope)
+            {
+                sizes = answer;
+            }
+        }
+        catch (OperationCanceledException) when (pageCancellation.IsCancellationRequested)
+        {
+            // The page went away while it was measuring.
+        }
+        catch (Exception exception)
+        {
+            if (State.ActiveScope == scope)
+            {
+                error = exception.Message;
+            }
+        }
+        finally
+        {
+            measuring = false;
+
+            if (!disposed)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private static double FreeShare(SqliteStorageFacts facts) => facts.PageCount > 0 ? (double) facts.FreelistCount / facts.PageCount : 0;
+
+    private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    private static string Percent(double share) =>
+        (share * 100).ToString(share < 0.1 ? "0.0" : "0", CultureInfo.InvariantCulture) + "%";
+
+    private static string Width(double share) =>
+        Math.Clamp(share * 100, 0, 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+    public ValueTask DisposeAsync()
+    {
+        if (disposed)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        disposed = true;
+        State.ScopeChanged -= OnScopeChangedAsync;
+        pageCancellation.Cancel();
+
+        return ValueTask.CompletedTask;
+    }
+}

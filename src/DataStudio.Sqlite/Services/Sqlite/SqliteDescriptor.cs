@@ -71,7 +71,7 @@ internal static class SqliteDescriptor
         new("Database",
         [
             new("Connection", SqliteRoutes.Page("database/connection"), "plug", Title: "How the application connects: its connection string's settings, where the file is and what the library says of it"),
-            new("Storage", SqliteRoutes.Page("database/storage"), "storage", Title: "The file's size, its pages, its free space and its largest tables"),
+            new("Storage", SqliteRoutes.Page("storage"), "storage", Title: "The file's size, its pages, its free space and its largest tables"),
         ]),
     ];
 }

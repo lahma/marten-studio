@@ -48,13 +48,7 @@ internal static class SqliteOverviewQueries
         long pageCount = Pragma(connection, "page_count");
         long freelist = Pragma(connection, "freelist_count");
         string journal = Convert.ToString(Scalar(connection, "PRAGMA journal_mode"), CultureInfo.InvariantCulture) ?? string.Empty;
-        string autoVacuum = Pragma(connection, "auto_vacuum") switch
-        {
-            0 => "none",
-            1 => "full",
-            2 => "incremental",
-            long other => other.ToString(CultureInfo.InvariantCulture),
-        };
+        string autoVacuum = AutoVacuumWord(Pragma(connection, "auto_vacuum"));
         long userVersion = Pragma(connection, "user_version");
         string version = Convert.ToString(Scalar(connection, "SELECT sqlite_version()"), CultureInfo.InvariantCulture) ?? string.Empty;
 
@@ -94,10 +88,19 @@ internal static class SqliteOverviewQueries
     }
 
     /// <summary>A setting pragma read with no argument - the one form the guard's allowlist admits for a setting.</summary>
-    private static long Pragma(SqliteConnection connection, string name) =>
+    internal static long Pragma(SqliteConnection connection, string name) =>
         Convert.ToInt64(Scalar(connection, "PRAGMA " + name), CultureInfo.InvariantCulture);
 
-    private static object? Scalar(SqliteConnection connection, string statement)
+    /// <summary>The auto-vacuum mode <c>PRAGMA auto_vacuum</c> answers, as a word.</summary>
+    internal static string AutoVacuumWord(long mode) => mode switch
+    {
+        0 => "none",
+        1 => "full",
+        2 => "incremental",
+        _ => mode.ToString(CultureInfo.InvariantCulture),
+    };
+
+    internal static object? Scalar(SqliteConnection connection, string statement)
     {
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = statement;

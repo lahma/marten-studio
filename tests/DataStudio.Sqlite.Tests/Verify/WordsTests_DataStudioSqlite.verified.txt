@@ -102,20 +102,65 @@ SqliteOptions.Example
 
 # SqliteWords (what the module says itself)
 
+[CompileOptionsNote]
+The library is one per process, the same for every source.
+
+[ConnectionLead]
+How this application connects to this database: the settings of its connection string one by one, how Data Studio opens the file, what the file itself stores and what the SQLite library says of itself. A password is only ever shown as set or not set, and the connection string is never shown. It changes nothing.
+
+[ConnectionNotAuthorized]
+Your account may not see how this database is connected to. The source policy refused it, and the connection of a database belongs to no tenant.
+
+[ConnectionStringUnreadable]
+The application's connection string is not one the SQLite provider can read, so its settings are not listed.
+
 [FactoryReturnedNoDataSource]
 The factory returned no data source.
 
 [FactoryReturnedNoDatabaseSource]
 The factory returned no database source.
 
+[FreePagesSentence]
+Free pages are reused by later writes, and only VACUUM (or incremental_vacuum when auto_vacuum is incremental) gives them back to the file system.
+
+[MeasureNote]
+Measuring reads every page of the file, so it runs only when you ask, one run at a time, and is not repeated by Refresh.
+
+[MemoryHasNoFile]
+A memory database has no file: its size is its page count times its page size.
+
 [NeverWrites]
 The SQLite module never writes.
+
+[NoDbstat]
+Per-table sizes need a SQLite built with the dbstat table (SQLITE_ENABLE_DBSTAT_VTAB), and this application's SQLite was built without it.
 
 [NoKeyedServices]
 The application's service provider does not support keyed services.
 
 [NotASqliteDataSource]
 The data source does not create SQLite connections.
+
+[OpensBusyTimeout]
+A busy timeout of 2 seconds, so a read waits for the application's writer for at most that long.
+
+[OpensNotPooled]
+Pooling=False, and a private cache for a file, whatever Cache the application wrote.
+
+[OpensOwnConnection]
+Its own connection, built from the application's connection string and never taken from the application's pool or data source.
+
+[OpensQueryOnly]
+PRAGMA query_only = 1, and an authorizer that allows only reads, the catalog and setting pragmas, and no ATTACH.
+
+[OpensReadOnly]
+Mode=ReadOnly for a file; a shared memory database cannot be opened read-only, so the next two lines guard it.
+
+[OpensValueLimit]
+A limit of 64 MiB on any one value.
+
+[PerConnectionSettings]
+synchronous, foreign_keys, busy_timeout, cache_size, temp_store and recursive_triggers belong to each connection, and Data Studio's connection is its own, so what it would read is its values, not the application's. The connection string's Foreign Keys, Recursive Triggers and Default Timeout above are what the application asks for; a pragma it runs on its own connections (as Entity Framework Core does for foreign_keys) is not visible here.
 
 [PrivateMemoryRefusal]
 This SQLite database is a private in-memory database. It belongs to the connection that made it and no other connection can reach it, so the studio cannot read it. Use a file, or a named shared-cache memory database (Mode=Memory;Cache=Shared).
@@ -126,6 +171,12 @@ Running SQL is not available here yet.
 [ReadsOnlyItsOwnDatabases]
 The SQLite module reads only the SQLite databases of its own sources.
 
+[RollbackJournalSentence]
+A rollback journal: each application connection chooses delete, truncate, persist, memory or off for itself, so the file does not say which one the application uses.
+
+[ShadowFlagTitle]
+A shadow table: the storage of a virtual table such as a full-text index.
+
 [SourceNameNotAKey]
 SqliteOptions.AddDataSource and AddDatabaseSource names must each be a letter or digit followed by at most 63 letters, digits, '.', '_' or '-': the name travels in the URL and keys every cache
 
@@ -135,11 +186,32 @@ SqliteOptions.AddDataSource and AddDatabaseSource cannot name a source 'default'
 [SourceNamesNotUnique]
 SqliteOptions.AddDataSource and AddDatabaseSource names must be unique, ignoring case, across both
 
+[SqliteOwnFlagTitle]
+SQLite keeps this table for itself.
+
+[StorageLead]
+How big this database is and how full: the sizes of its files from the file system and its pages from the file's own header. Nothing here reads a table, and the page offers no action: Data Studio does not write.
+
+[StorageNotAuthorized]
+Your account may not see this database's storage. The source policy refused it, and the size of a database belongs to no tenant.
+
+[TableSizesCaption]
+Every table of the main schema, largest first: its own pages, its indexes' pages, the two together and their share of the file. SQLite's own tables and shadow tables are named and flagged.
+
+[UriParametersNote]
+The values of the parameters SQLite documents (vfs, mode, cache, psow, nolock, immutable, modeof) are shown; any other parameter, which may carry a key, is listed by name and its value withheld.
+
+[Withheld]
+withheld
+
 [DatabaseCouldNotBeOpened("<identity>", "<reason>")]
 its database '<identity>' could not be opened: <reason>
 
 [ListedNotOpened("<identity>", "<sourceKey>")]
 The database '<identity>' of source '<sourceKey>' has been listed, not opened: resolve the scope first.
+
+[MeasurementStopped("<seconds>", "<optionsName>")]
+The measurement stopped after the time allowed (<seconds> s). A larger <optionsName>.QueryTimeout lets it run longer.
 
 [NoDataSourceRegistered("<key>")]
 No data source is registered under '<key>'.
@@ -147,11 +219,23 @@ No data source is registered under '<key>'.
 [NoTenants("<tenant>", "<sourceKey>")]
 '<tenant>' is not a tenant of data source '<sourceKey>': the SQLite module's sources have no tenants.
 
+[OldLibraryNotice("<version>")]
+SQLite <version> is older than 3.50.2, which fixes CVE-2025-6965 (memory corruption through a query with more aggregate terms than the columns available). The application's SQLite comes from its SQLitePCLRaw bundle, an encryption build or the operating system, and is updated there.
+
+[OpensWithinTimeout("<seconds>")]
+Each statement runs inside QueryTimeout (<seconds> s) and is interrupted when it runs out.
+
 [OverviewUnreadable("<reason>")]
 The database could not be read: <reason>
 
 [ScopeNamesNoDatabase("<sourceKey>")]
 The scope names no database of data source '<sourceKey>': the SQLite module resolves a database only by its name.
+
+[SharedMemoryDatabase("<name>")]
+shared memory database <name>
+
+[SharedMemoryNotice("<seconds>")]
+Data Studio reads this memory database through the application's shared cache, where a read takes table locks for the duration of the call, so an application write to a table being read fails with SQLITE_LOCKED instead of waiting. Each read of the studio is bounded by QueryTimeout (<seconds> s).
 
 [SingletonRequired("<typeName>", "<registration>", "<lifetime>")]
 <typeName><registration> is registered as <lifetime>, and Data Studio keeps what a source's factory answers for the life of the process: register it as a singleton, or the studio would hold one scope's instance for every visitor.

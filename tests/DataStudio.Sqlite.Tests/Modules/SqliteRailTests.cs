@@ -38,7 +38,7 @@ public class SqliteRailTests
         (IServiceScope scope, IStudioModuleRail rail, _) = Create(host);
         using IServiceScope owner = scope;
 
-        rail.Decorate("sqlite/database/storage").Should().Be("sqlite/database/storage");
+        rail.Decorate("sqlite/storage").Should().Be("sqlite/storage");
     }
 
     [Fact]

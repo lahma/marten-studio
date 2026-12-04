@@ -50,6 +50,13 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
     /// <summary>Whether the host named a memory database, which has no file.</summary>
     public bool IsInMemory => inMemory;
 
+    /// <summary>
+    /// The host's connection string, parsed, for the Connection page to describe keyword by keyword (D33's rule: the page shows the settings, never the string, and a password only as set).
+    /// The builder is the caller's own copy; the string itself never leaves this class.
+    /// </summary>
+    /// <exception cref="ArgumentException">The string is not a connection string.</exception>
+    internal Microsoft.Data.Sqlite.SqliteConnectionStringBuilder ParseSettings() => new(connectionString);
+
     /// <inheritdoc />
     public string Identity { get; }
 

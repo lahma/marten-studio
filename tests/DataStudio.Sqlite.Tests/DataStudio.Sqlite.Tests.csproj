@@ -23,6 +23,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="GitHubActionsTestLogger" />
     <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="bunit" />
     <PackageReference Include="Verify.XunitV3" />
     <PackageReference Include="PublicApiGenerator" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
