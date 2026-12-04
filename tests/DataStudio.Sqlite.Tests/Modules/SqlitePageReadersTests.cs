@@ -371,6 +371,23 @@ public class SqlitePageReadersTests
     }
 
     [Fact]
+    public async Task A_cancelled_measurement_is_audited_once_as_not_succeeded_and_rethrows()
+    {
+        using TempFolder folder = new();
+        using ServiceProvider services = Host(TestDatabase.HostString(TestDatabase.Create(folder)), Browse);
+        using CancellationTokenSource cancelled = new();
+        await cancelled.CancelAsync();
+
+        Func<Task> measure = () => With(services, scope => scope.GetRequiredService<ISqliteStorageReader>().MeasureTablesAsync(Db(), cancelled.Token));
+
+        await measure.Should().ThrowAsync<OperationCanceledException>("the page ignores a cancellation of its own");
+
+        StudioActionLogEntry entry = Audit(services).Should().ContainSingle("the visitor had already begun to read the file").Subject;
+        (entry.Action, entry.Succeeded, entry.Message, entry.Capability).Should().Be((SqliteWords.MeasureAction, false, "cancelled", "BrowseDatabase"));
+        entry.Target.Should().Be("db");
+    }
+
+    [Fact]
     public async Task A_measurement_of_a_source_that_is_not_there_is_an_audited_failure()
     {
         using TempFolder folder = new();

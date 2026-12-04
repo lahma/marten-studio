@@ -230,6 +230,13 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
             audit.Record(SqliteWords.MeasureAction, target, succeeded: true, SqliteWords.MeasuredTables(tables.Count), StudioCapability.BrowseDatabase, tenantless);
             return new SqliteTableSizesRead(null, tables, null, timeProvider.GetUtcNow());
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The visitor left mid-measurement and part of the file has been read: audited like any other outcome (hard rule 5), then rethrown for the page to ignore. The text is the
+            // consoles' own literal.
+            audit.Record(SqliteWords.MeasureAction, target, succeeded: false, "cancelled", StudioCapability.BrowseDatabase, tenantless);
+            throw;
+        }
         catch (StudioSourceTimeoutException exception)
         {
             Debug(exception, "table sizes", database);
@@ -239,7 +246,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
 
             return new SqliteTableSizesRead(null, null, sentence, timeProvider.GetUtcNow());
         }
-        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch (Exception exception)
         {
             Debug(exception, "table sizes", database);
 
