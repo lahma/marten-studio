@@ -1,7 +1,6 @@
 using Bunit;
 
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Components;
 
@@ -294,7 +293,7 @@ public class SchemaAlignmentPageTests
     {
         using var context = NewContext(out FakeSchemaDataService schema);
         schema.Functions = Functions(new FunctionInfo("studio", "host_sum", "integer", DatabaseObjectKind.Aggregate, false,
-            new DatabaseObjectOwnership(DatabaseObjectOwner.Other), false, DatabaseObjectService.AggregateHasNoBody));
+            new DatabaseObjectOwnership(DatabaseObjectOwner.Other), false, DataStudio.Marten.Services.MartenText.Instance.AggregateHasNoBody));
 
         var page = RenderTab(context, "functions");
 

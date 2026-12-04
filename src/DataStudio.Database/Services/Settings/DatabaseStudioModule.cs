@@ -7,7 +7,7 @@ namespace DataStudio.Database.Services.Settings;
 /// <summary>
 /// The database as a module of the shell (D34): the Postgres module's pages or the Marten module's, built from the module's own
 /// <see cref="StudioDescriptor" />, <see cref="IDatabaseSettings" /> and <see cref="StudioCapabilityGuard" />, and registered by
-/// <c>StudioCoreRegistration</c>. Its pages sit below its own segment under the mount (<c>postgres</c> or <c>marten</c>), like every module's.
+/// <c>DatabaseKitRegistration.AddDatabaseKit</c>. Its pages sit below its own segment under the mount (<c>postgres</c> or <c>marten</c>), like every module's.
 /// </summary>
 /// <remarks>
 /// Pure, like every module: the rail is built once from the descriptor's factory (an entry whose condition needs the studio's settings closes

@@ -36,7 +36,30 @@ public class MartenRailRoutesTests
             shell,
             typeof(MartenRoutes).Assembly,
             typeof(PostgresRoutes).Assembly,
+            typeof(DataStudio.Postgres.Services.Postgres.PostgresDescriptor).Assembly,
             typeof(DataStudio.Database.Components.Pages.StudioHome).Assembly);
+    }
+
+    [Fact]
+    public void Every_page_the_database_kit_serves_is_a_page_of_the_composed_route_table()
+    {
+        using ServiceProvider host = Host();
+        StudioShellDescriptor shell = host.GetRequiredService<StudioShellDescriptor>();
+
+        DataStudio.Database.Services.Settings.StudioDescriptor descriptor = MartenDescriptor.Instance;
+        (string Name, string Route)[] routes =
+        [
+            (nameof(DataStudio.Database.Services.Database.DatabaseLinks.BrowserRoute), DataStudio.Database.Services.Database.DatabaseLinks.BrowserRoute(descriptor)),
+            (nameof(DataStudio.Database.Services.Database.DatabaseLinks.ObjectRoute), DataStudio.Database.Services.Database.DatabaseLinks.ObjectRoute(descriptor)),
+            (nameof(DataStudio.Database.Services.Database.DatabaseLinks.RowRoute), DataStudio.Database.Services.Database.DatabaseLinks.RowRoute(descriptor)),
+            (nameof(DataStudio.Database.Services.Database.DatabaseLinks.RelationshipsRoute), DataStudio.Database.Services.Database.DatabaseLinks.RelationshipsRoute(descriptor)),
+            (nameof(DataStudio.Database.Services.Database.DatabaseLinks.QueryRoute), DataStudio.Database.Services.Database.DatabaseLinks.QueryRoute(descriptor)),
+        ];
+
+        foreach ((string name, string route) in routes)
+        {
+            shell.Routes.Match(route).Should().NotBeNull("{0} = '{1}' opens a page of the composed route table", name, route);
+        }
     }
 
     [Fact]

@@ -55,7 +55,7 @@ public class NoAsyncVoidTests
     /// <c>async</c> local function that returns <c>void</c> or one added to an <c>EventHandler</c> - each is an <c>async void</c>
     /// with different spelling. The compiler turns every one of them into a method that returns <c>void</c> and carries
     /// <c>[AsyncStateMachine]</c> (closure classes and local functions included), so the compiled assemblies are scanned for exactly that.
-    /// <c>StudioState.LinkScopeChanged</c> is an <c>Action</c> event, which is only safe while this stays green.
+    /// <c>StudioState.LinkScopeChanged</c> and <c>DatabaseScopeAccess.Changed</c>, both in the database kit's assembly, are <c>Action</c> events, which is only safe while this stays green.
     /// </summary>
     [Fact]
     public void No_compiled_method_in_a_shipped_assembly_is_an_async_void()
@@ -66,10 +66,11 @@ public class NoAsyncVoidTests
             typeof(DataStudio.Postgres.PostgresOptions).Assembly,
             typeof(DataStudio.Postgres.PostgresDiagnosticsOptions).Assembly,
             typeof(DataStudio.Database.Services.StudioScope).Assembly,
+            typeof(DataStudio.Database.Services.StudioState).Assembly,
             typeof(DataStudio.Components.Layout.StudioLayout).Assembly,
         ];
 
-        assemblies.Select(static x => x.GetName().Name).Should().OnlyHaveUniqueItems("five different assemblies are scanned");
+        assemblies.Select(static x => x.GetName().Name).Should().OnlyHaveUniqueItems("six different assemblies are scanned");
 
         Type[] types = [.. assemblies.SelectMany(static x => x.GetTypes())];
         types.Should().HaveCountGreaterThan(100, "scanning nothing would pass for the wrong reason");

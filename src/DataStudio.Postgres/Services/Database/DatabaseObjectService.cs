@@ -264,7 +264,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
             return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, DatabaseObjectAssembler.NotFound(schema, name));
         }
 
-        if (NotApplicable(reference.Kind) is { } notApplicable)
+        if (NotApplicable(reference.Kind, settings.Text) is { } notApplicable)
         {
             return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotApplicable, notApplicable);
         }
@@ -575,7 +575,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
 
                 if (routine.RoutineKind == "a" || routine.Sql is null)
                 {
-                    return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotApplicable, AggregateHasNoBody);
+                    return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotApplicable, settings.Text.AggregateHasNoBody);
                 }
 
                 return gate.Classifier.MentionsHiddenTable(routine.Sql)
@@ -674,17 +674,13 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
         "Its definition names a table whose document type the host hides from the studio " +
         "(MartenOptions.IsDocumentTypeVisible), so it is not shown.";
 
-    /// <summary>What an aggregate's definition says.</summary>
-    internal const string AggregateHasNoBody =
-        "An aggregate has no body Postgres will print: pg_get_functiondef refuses aggregates (42809).";
-
     /// <summary>Why a kind has no definition here, or <see langword="null" /> when it has one.</summary>
-    internal static string? NotApplicable(DatabaseObjectKind kind) => kind switch
+    internal static string? NotApplicable(DatabaseObjectKind kind, StudioText text) => kind switch
     {
         DatabaseObjectKind.Table or DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.ForeignTable =>
             "A table has no definition beyond its columns, keys and indexes, which its detail shows.",
         DatabaseObjectKind.Sequence => "A sequence has no definition beyond the settings its row shows.",
-        DatabaseObjectKind.Aggregate => AggregateHasNoBody,
+        DatabaseObjectKind.Aggregate => text.AggregateHasNoBody,
         _ => null,
     };
 

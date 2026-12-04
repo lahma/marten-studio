@@ -907,7 +907,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
                 DatabaseRowAccess access;
                 if (kind == DatabaseObjectKind.Aggregate)
                 {
-                    access = DatabaseRowAccess.Refused(DatabaseRefusal.NotApplicable, DatabaseObjectService.AggregateHasNoBody);
+                    access = DatabaseRowAccess.Refused(DatabaseRefusal.NotApplicable, settings.Text.AggregateHasNoBody);
                 }
                 else if (gate is not null)
                 {
