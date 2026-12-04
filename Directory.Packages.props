@@ -218,7 +218,7 @@
     It is the Dekaf WolverineFx.Kafka 7.0.0-rc.5 pins (and its Dekaf.Compression.* packages), so a Wolverine 7 host that adds the driver is not raised: both resolve 1.31.0, which the live Wolverine 7 test runs beside the driver. The four rows are one floor, as NuGet reads a bare version: the codec packages are versioned with Dekaf, so they move together, and only to a
     release read here. The driver is packed, at this floor only (KafkaDekafPackOnlyAtTheDekafFloor in its project).
     DataStudioDekafFloor is what the driver depends on and is packed at. DataStudioDekafLatest is the newest release the suites are also run at, so that a setting a later Dekaf adds fails the
-    classification tripwire tests in CI (equal to the floor until the next Dekaf release is read). DataStudioDekafVersion is what is restored; empty means the floor. Unlike the Confluent.Kafka row, the rows below are conditional, so the property may be passed to the
+    classification tripwire tests in CI (1.32.0, read 2026-12-04; the floor is moved only for a reason of its own). DataStudioDekafVersion is what is restored; empty means the floor. Unlike the Confluent.Kafka row, the rows below are conditional, so the property may be passed to the
     whole solution and only the driver project reads it.
 
     Conditional, like the Microsoft.Extensions rows below: a central PackageVersion that names Dekaf would, through CentralPackageTransitivePinningEnabled, write Dekaf into the nuspec of every packed project that
@@ -227,7 +227,7 @@
   -->
   <PropertyGroup Label="Kafka Dekaf version">
     <DataStudioDekafFloor>1.31.0</DataStudioDekafFloor>
-    <DataStudioDekafLatest>1.31.0</DataStudioDekafLatest>
+    <DataStudioDekafLatest>1.32.0</DataStudioDekafLatest>
     <DataStudioDekafVersion Condition="'$(DataStudioDekafVersion)' == ''">$(DataStudioDekafFloor)</DataStudioDekafVersion>
     <!-- Dekaf 1.31.0's net10.0 asset (the same dependencies as 1.30.0's) asks for Microsoft.Extensions.Logging.Abstractions and Options 10.0.15 (and Options 10.0.15 for DependencyInjection.Abstractions 10.0.15): the driver's own rows, below,
          which the rule for floors makes its floor, as a dependency raises it. The adapter's rows (DataStudioKafkaWolverineExtensionsVersion, below) are at 10.0.15 for the same Dekaf, which WolverineFx.Kafka 7.0.0-rc.5 brings;

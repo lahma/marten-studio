@@ -1,5 +1,7 @@
 using Confluent.Kafka;
 
+using DataStudio.Kafka.Core.Clusters;
+using DataStudio.Kafka.Core.Logging;
 using DataStudio.Kafka.Core.Wire;
 using DataStudio.Kafka.Dekaf.Wire;
 using DataStudio.Kafka.Integration.Tests.Support;
@@ -8,6 +10,8 @@ using DataStudio.Kafka.Tests.Support;
 
 using Dekaf.Compression;
 using Dekaf.Compression.Zstd;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 using DekafCompressionType = Dekaf.Protocol.Records.CompressionType;
 
@@ -117,6 +121,83 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
         Records(outcomes).Single(x => x.Topic == create).Should().Match<WireRecord>(static x => x.TimestampType == WireTimestampType.CreateTime && x.TimestampMs == LiveScanEngine.T0.ToUnixTimeMilliseconds());
     }
 
+    private DekafConsumerSettings ConsumerSettings()
+    {
+        KafkaEngineOptions options = new();
+        options.UseDekaf();
+        options.AddCluster("live", fixture.Connection("admin"));
+        KafkaClusterDefinition definition = new KafkaClusterRegistry(options).Get("live");
+
+        return DekafClientSettings.Consumer(definition, new WireReaderOptions(Guid.NewGuid(), WireIsolation.ReadCommitted, new KafkaScanLimits()), TimeSpan.FromSeconds(10));
+    }
+
+    /// <summary>Reads for a bounded window and says whether any read reported a failure; the window is the time the consumer needs to ask about a topic that is gone, which no condition marks.</summary>
+    private static bool ReadFor(DekafScanReader reader, TimeSpan window)
+    {
+        bool failed = false;
+        DateTime end = DateTime.UtcNow + window;
+
+        while (DateTime.UtcNow < end)
+        {
+            failed |= reader.Read(TimeSpan.FromMilliseconds(200)) is WireReadOutcome.Failure;
+        }
+
+        return failed;
+    }
+
+    [Fact]
+    public async Task A_scan_assigned_to_a_topic_that_is_not_there_or_is_deleted_while_it_reads_creates_nothing_on_a_broker_that_auto_creates_topics()
+    {
+        // D37 on Dekaf 1.32.0 (thomhurst/Dekaf#4309): a consumer names its topics in its metadata requests, and by default asks the broker to create a missing one; Wolverine's own consumer created a topic that way.
+        // The scan reader's consumer is built with WithAllowAutoCreateTopics(false), set last. This broker auto-creates topics (KAFKA_AUTO_CREATE_TOPICS_ENABLE), and the control is the same consumer built with it on.
+        await using LiveContractCluster cluster = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
+        string missing = cluster.NewTopic("dekaf-gone-never");
+        string deleted = cluster.NewTopic("dekaf-gone-mid-scan");
+        string control = cluster.NewTopic("dekaf-gone-control");
+        await cluster.CreateTopicAsync(deleted, 1);
+        await cluster.ProduceAsync(deleted, 0, [.. Enumerable.Range(0, 50).Select(static i => LiveRecords.At(i, "k" + i, "v" + i))]);
+
+        using (DekafScanReader reader = Open(cluster))
+        {
+            reader.Assign([new WirePartitionOffset(deleted, 0, 0), new WirePartitionOffset(missing, 0, 0)]);
+
+            ReadUntil(reader, static x => Records(x).Count() >= 50).Where(static x => x is WireReadOutcome.Record).Should().HaveCount(50, "the topic that exists was read before it was deleted");
+
+            using (IAdminClient admin = new AdminClientBuilder(fixture.Client("admin")).Build())
+            {
+                await admin.DeleteTopicsAsync([deleted]);
+            }
+
+            reader.Assign([new WirePartitionOffset(deleted, 0, 50)]);
+            ReadFor(reader, TimeSpan.FromSeconds(20));
+        }
+
+        LiveContractCluster.TopicExists(fixture, missing).Should().BeFalse("a consumer assigned to a topic that never existed creates nothing");
+        LiveContractCluster.TopicExists(fixture, deleted).Should().BeFalse("a consumer that was reading a topic when it was deleted does not bring it back");
+
+        // The control: the same consumer, built the way Dekaf builds one by default. Dekaf scoped a consumer's metadata to its topics in 1.32.0, which is when it first asks for one by name, so the control is asked only there.
+        if (LoadedDekaf.IsAtLeast(1, 32, 0))
+        {
+            DekafConsumerSettings settings = ConsumerSettings();
+            DekafClientLoggers loggers = new(new KafkaEngineLoggers(NullLoggerFactory.Instance));
+
+            using DekafScanReader plain = new(settings, "live", loggers, () =>
+            {
+                global::Dekaf.Consumer.IKafkaConsumer<string, byte[]> consumer = settings.CreateBuilder(NullLoggerFactory.Instance).WithAllowAutoCreateTopics(true).Build();
+                consumer.InitializeAsync().AsTask().GetAwaiter().GetResult();
+                return consumer;
+            });
+
+            plain.Assign([new WirePartitionOffset(control, 0, 0)]);
+            ReadFor(plain, TimeSpan.FromSeconds(20));
+
+            LiveContractCluster.TopicExists(fixture, control).Should().BeTrue("with auto-creation on, Dekaf 1.32.0's consumer creates the topic it names: the assertions above mean something");
+
+            using IAdminClient cleanup = new AdminClientBuilder(fixture.Client("admin")).Build();
+            await cleanup.DeleteTopicsAsync([control]);
+        }
+    }
+
     [Fact]
     public async Task A_deleted_offset_kills_the_consumer_and_the_reader_rebuilds_it_at_its_own_offsets_with_no_gap_and_no_duplicate()
     {
@@ -216,7 +297,12 @@ public sealed class DekafScanReaderLiveTests(Kafka4Fixture fixture)
             }
         }
 
-        reader.EarlyEnds.Should().BeGreaterThan(0, "Dekaf raised an end ahead of the records at least once, so the hold was exercised and not merely never needed");
+        // Dekaf 1.32.0 delivers a partition's end after its prefetched records (thomhurst/Dekaf#4279, #4281), so from there the hold is never needed and EarlyEnds is 0: the assertions below still say the end came after every record.
+        if (!LoadedDekaf.IsAtLeast(1, 32, 0))
+        {
+            reader.EarlyEnds.Should().BeGreaterThan(0, "Dekaf raised an end ahead of the records at least once, so the hold was exercised and not merely never needed");
+        }
+
         deliveredAtEnd.Should().HaveCount(2, "both partitions ended");
         deliveredAtEnd[0].Should().Be(Count, "the end of partition 0 came after all its records");
         deliveredAtEnd[1].Should().Be(Count, "the end of partition 1 came after all its records");
