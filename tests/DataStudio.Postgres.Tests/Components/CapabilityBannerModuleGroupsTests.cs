@@ -14,13 +14,14 @@ namespace DataStudio.Postgres.Tests.Components;
 /// </summary>
 public class CapabilityBannerModuleGroupsTests
 {
+    // A page assembly belongs to one module, so the second of two modules lists another assembly than this test assembly.
     private sealed class FakeModule(string key, string root) : IStudioModule
     {
         public string Key => key;
 
         public string ProductName => "Fake " + key;
 
-        public IReadOnlyList<StudioPageAssembly> PageAssemblies => [new(typeof(FakeModule).Assembly, root)];
+        public IReadOnlyList<StudioPageAssembly> PageAssemblies => [new(key == "b" ? typeof(object).Assembly : typeof(FakeModule).Assembly, root)];
 
         public IReadOnlyList<StudioNavSection> Navigation => [];
 
