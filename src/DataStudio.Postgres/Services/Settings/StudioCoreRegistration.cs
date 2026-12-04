@@ -68,7 +68,7 @@ internal static class StudioCoreRegistration
 
         // The engine's own marker first: a module added beside AddPostgresDiagnostics() is refused before any marker or service of
         // the module is registered.
-        DiagnosticsRegistrationMarker.Claim(services, marker.RegisteredBy, byStudio: true);
+        DiagnosticsSeamClaim.Claim(services, marker.RegisteredBy, byStudio: true);
         StudioRegistrationMarker.Claim(services, marker);
 
         // The diagnostics engine, which a database module registers as part of itself: refused beside AddPostgresDiagnostics(), in
@@ -110,6 +110,9 @@ internal static class StudioCoreRegistration
         services.TryAddSingleton<DatabaseCatalog>();
         services.TryAddScoped<DatabaseAccess>();
         services.TryAddScoped<IDatabaseObjectService, DatabaseObjectService>();
+
+        // 1.2-SCOPE-3: Find by id, the relation kind: the kit's contributor, which asks the object service registered just above and so is registered with it.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, RelationFindContributor>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, DatabaseBrowserConfigurationNotice>());
 
         // DB-3: table rows. Scoped, like the gate it stands behind: it remembers, for this circuit only,

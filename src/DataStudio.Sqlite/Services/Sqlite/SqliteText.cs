@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Sqlite.Services.Sqlite;
@@ -135,6 +137,52 @@ internal static class SqliteWords
     /// <summary>What a page says when the overview could not read a database.</summary>
     /// <param name="reason">What a page may say of the failure (<c>SqliteHostFailure.Words</c>).</param>
     public static string OverviewUnreadable(string reason) => "The database could not be read: " + reason;
+
+    /// <summary>A data source the registry holds but could not build, as an unattended caller is told.</summary>
+    /// <param name="key">The source's key.</param>
+    public static string DataSourceCouldNotBeBuilt(string key) => "Data source '" + key + "' could not be built; the server log says why.";
+
+    /// <summary>A data source of one database, asked for another.</summary>
+    /// <param name="key">The source's key.</param>
+    /// <param name="identity">The one database's name.</param>
+    /// <param name="asked">The name that was asked for.</param>
+    public static string DataSourceIsOneDatabase(string key, string identity, string asked) =>
+        "Data source '" + key + "' is one database, named '" + identity + "', not '" + asked + "'.";
+
+    /// <summary>A host's source whose database list could not be read, as an unattended caller is told.</summary>
+    /// <param name="key">The source's key.</param>
+    public static string DatabasesCouldNotBeListed(string key) => "The databases of data source '" + key + "' could not be listed; the server log says why.";
+
+    /// <summary>A host's source that lists no database of the name asked for.</summary>
+    /// <param name="key">The source's key.</param>
+    /// <param name="asked">The name that was asked for.</param>
+    public static string DataSourceListsNoDatabase(string key, string asked) => "Data source '" + key + "' lists no database named '" + asked + "'.";
+
+    /// <summary>A host's database source that did not hand over a database's connection string in time.</summary>
+    /// <param name="key">The source's key.</param>
+    /// <param name="database">The database's name, escaped and bounded.</param>
+    /// <param name="timeout">The budget that ran out.</param>
+    public static string SourceDidNotHandOver(string key, string database, TimeSpan timeout) =>
+        "The database source '" + key + "' did not hand over database '" + database + "' within " + Seconds(timeout) + " s.";
+
+    /// <summary>A host's database source that did not list its databases in time.</summary>
+    /// <param name="key">The source's key.</param>
+    /// <param name="timeout">The budget that ran out.</param>
+    public static string SourceDidNotList(string key, TimeSpan timeout) =>
+        "The database source '" + key + "' did not list its databases within " + Seconds(timeout) + " s.";
+
+    /// <summary>
+    /// The refusal when the engine alone is added beside this module, in either order: both register the source seam, and one container has one owner of it.
+    /// </summary>
+    /// <param name="module">The module's registration, as the host called it: <c>AddSqlite()</c>.</param>
+    /// <param name="engine">The engine's registration, as the host called it.</param>
+    /// <param name="engineLast">Whether the engine's was the later call.</param>
+    public static string EngineBesideModule(string module, string engine, bool engineLast) =>
+        (engineLast ? engine : module) + " was called in an application that already called " + (engineLast ? module : engine) + ". "
+        + module + " registers the database source seam with a source provider of its own, so " + engine + " would register it a second time, with sources of its own. "
+        + "A host adds one database module, and the engine alone is not a second one: remove " + engine + ", or remove " + module + ".";
+
+    private static string Seconds(TimeSpan timeout) => timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>A scope resolved to a database that is not one of this module's.</summary>
     public static string ReadsOnlyItsOwnDatabases => "The SQLite module reads only the SQLite databases of its own sources.";

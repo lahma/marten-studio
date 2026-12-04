@@ -58,9 +58,9 @@ internal static class DatabaseKitRegistration
         services.TryAddScoped<DatabaseBrowserState>();
 
         // 1.2-SCOPE-3: Find by id, the header's box. The service is the circuit's (one Find at a time, a newer one cancelling the one
-        // in flight); each kind is a contributor that asks the service of the page its hit opens, under that page's gates. The relation kind is the kit's own;
-        // a module adds its kinds beside it with TryAddEnumerable, and a module with none draws no box.
+        // in flight); each kind is a contributor that asks the service of the page its hit opens, under that page's gates. A module adds its kinds with
+        // TryAddEnumerable, and a module with none draws no box. The relation kind is the kit's own class but needs the module's IDatabaseObjectService, which the kit
+        // does not register, so the module that has one registers the kind beside it.
         services.TryAddScoped<FindService>();
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, RelationFindContributor>());
     }
 }

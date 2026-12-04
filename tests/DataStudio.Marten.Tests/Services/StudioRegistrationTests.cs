@@ -74,9 +74,9 @@ public class StudioRegistrationTests
     [
         (typeof(StudioRegistrationMarker), ServiceLifetime.Singleton, How.Instance, typeof(StudioRegistrationMarker)),
 
-        // 0.11-C: the diagnostics engine, registered by the studio as part of itself (DiagnosticsCoreRegistration): its marker,
+        // 0.11-C: the diagnostics engine, registered by the studio as part of itself (DiagnosticsCoreRegistration): the source seam claim (the core's),
         // and the same descriptor and settings the studio's own services read, under the engine's own interfaces.
-        (typeof(DiagnosticsRegistrationMarker), ServiceLifetime.Singleton, How.Instance, typeof(DiagnosticsRegistrationMarker)),
+        (typeof(StudioSourceSeamClaim), ServiceLifetime.Singleton, How.Instance, typeof(StudioSourceSeamClaim)),
         (typeof(DiagnosticsDescriptor), ServiceLifetime.Singleton, How.Instance, typeof(StudioDescriptor)),
         (typeof(IDiagnosticsSettings), ServiceLifetime.Singleton, How.Factory, typeof(IDiagnosticsSettings)),
 
@@ -123,6 +123,9 @@ public class StudioRegistrationTests
         (typeof(DatabaseCatalog), ServiceLifetime.Singleton, How.Type, typeof(DatabaseCatalog)),
         (typeof(DatabaseAccess), ServiceLifetime.Scoped, How.Type, typeof(DatabaseAccess)),
         (typeof(IDatabaseObjectService), ServiceLifetime.Scoped, How.Type, typeof(DatabaseObjectService)),
+
+        // REVIEW-2A: the kit's relation kind of Find is registered with the object service it asks, which only the Postgres module and the Marten module have.
+        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Database.Services.Find.RelationFindContributor)),
         (typeof(IHostedService), ServiceLifetime.Singleton, How.Type, typeof(DatabaseBrowserConfigurationNotice)),
         (typeof(ITableRowService), ServiceLifetime.Scoped, How.Type, typeof(TableRowService)),
         (typeof(DatabaseBrowserState), ServiceLifetime.Scoped, How.Type, typeof(DatabaseBrowserState)),
@@ -147,9 +150,8 @@ public class StudioRegistrationTests
         (typeof(IHealthFindingAction), ServiceLifetime.Scoped, How.Type, typeof(ForeignKeyWhatIfAction)),
         (typeof(IHealthFindingAction), ServiceLifetime.Scoped, How.Type, typeof(SequentialScanWhatIfAction)),
 
-        // 1.2-SCOPE-3: Find by id - the circuit's service and the Postgres module's own two kinds.
+        // 1.2-SCOPE-3: Find by id - the circuit's service and the Postgres module's own kind (the relation kind is registered with the object service above).
         (typeof(DataStudio.Database.Services.Find.FindService), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Database.Services.Find.FindService)),
-        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Database.Services.Find.RelationFindContributor)),
         (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Postgres.Services.Find.StatementFindContributor)),
         (typeof(DataStudio.Postgres.Services.Maintenance.IMaintenanceFacts), ServiceLifetime.Singleton, How.Type, typeof(DataStudio.Postgres.Services.Maintenance.MaintenanceFactsReader)),
         (typeof(DataStudio.Postgres.Services.Maintenance.BloatMeasureFlights), ServiceLifetime.Singleton, How.Type, typeof(DataStudio.Postgres.Services.Maintenance.BloatMeasureFlights)),

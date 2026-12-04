@@ -16,6 +16,7 @@ namespace DataStudio.Sqlite.Internal.Sql;
 /// <param name="Views">The views.</param>
 /// <param name="Indexes">The indexes the host made (not SQLite's own automatic ones).</param>
 /// <param name="Triggers">The triggers.</param>
+/// <param name="MainFile">The absolute path of the file SQLite opened for <c>main</c> (<c>PRAGMA database_list</c>), or empty for a memory or temporary database, which has none.</param>
 internal sealed record SqliteOverviewFacts(
     long PageSize,
     long PageCount,
@@ -27,12 +28,17 @@ internal sealed record SqliteOverviewFacts(
     int Tables,
     int Views,
     int Indexes,
-    int Triggers);
+    int Triggers,
+    string MainFile);
 
 /// <summary>
-/// The overview's reads (AGENTS.md hard rule 4): a handful of pragmas and one count over <c>sqlite_schema</c>, all through the guarded connection
+/// The overview's reads (AGENTS.md hard rule 4): a handful of pragmas and one count over <c>sqlite_master</c>, all through the guarded connection
 /// (<see cref="SqliteStatementRunner" />) and none of them reading a row of the host's own tables.
 /// </summary>
+/// <remarks>
+/// <b>The catalog table is <c>sqlite_master</c>, never <c>sqlite_schema</c>:</b> the second name needs SQLite 3.33 and the module brings no native SQLite of its own, so the
+/// library a host loads may be older (a system <c>libsqlite3</c>); the first works on every version. Every statement of this module's SQL says so.
+/// </remarks>
 internal static class SqliteOverviewQueries
 {
     /// <summary>
@@ -58,7 +64,7 @@ internal static class SqliteOverviewQueries
         {
             // SQLite's own objects (sqlite_sequence, sqlite_stat1, the automatic indexes of a unique constraint) are not the host's; the underscore is escaped with !, because _ is a wildcard.
             command.CommandText =
-                "SELECT type, count(*) FROM sqlite_schema WHERE name NOT LIKE 'sqlite!_%' ESCAPE '!' AND type IN ('table', 'view', 'index', 'trigger') GROUP BY type";
+                "SELECT type, count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite!_%' ESCAPE '!' AND type IN ('table', 'view', 'index', 'trigger') GROUP BY type";
 
             using SqliteDataReader reader = command.ExecuteReader();
 
@@ -84,7 +90,29 @@ internal static class SqliteOverviewQueries
             }
         }
 
-        return new SqliteOverviewFacts(pageSize, pageCount, freelist, journal, autoVacuum, userVersion, version, tables, views, indexes, triggers);
+        return new SqliteOverviewFacts(pageSize, pageCount, freelist, journal, autoVacuum, userVersion, version, tables, views, indexes, triggers, MainFile(connection));
+    }
+
+    /// <summary>
+    /// The file SQLite itself opened for <c>main</c>: its absolute path, whatever the host's <c>Data Source</c> said (a relative path, <c>|DataDirectory|</c>, a <c>file:</c> URI),
+    /// or empty for a memory database.
+    /// </summary>
+    private static string MainFile(SqliteConnection connection)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "PRAGMA database_list";
+
+        using SqliteDataReader reader = command.ExecuteReader();
+
+        while (reader.Read())
+        {
+            if (string.Equals(reader.GetString(1), "main", StringComparison.Ordinal))
+            {
+                return reader.IsDBNull(2) ? string.Empty : reader.GetString(2);
+            }
+        }
+
+        return string.Empty;
     }
 
     /// <summary>A setting pragma read with no argument - the one form the guard's allowlist admits for a setting.</summary>

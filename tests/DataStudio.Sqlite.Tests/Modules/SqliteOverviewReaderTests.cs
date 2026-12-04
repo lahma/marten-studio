@@ -99,6 +99,26 @@ public class SqliteOverviewReaderTests
         read.WalBytes.Should().Be(new FileInfo(path + "-wal").Length).And.BeGreaterThan(0);
     }
 
+    /// <summary>
+    /// REVIEW-2A, finding 8: the size is the file SQLite opened, at the path it reports, not the host's <c>Data Source</c> resolved against this process's directory - a
+    /// <c>file:</c> URI (percent-encoded, with a space in the folder's name) names the file the library resolves, not a path <c>FileInfo</c> can read.
+    /// </summary>
+    [Fact]
+    public async Task The_size_is_that_of_the_file_sqlite_opened_whatever_the_host_wrote_for_its_data_source()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder, name: "a host file.db");
+        string uri = new Uri(path).AbsoluteUri;
+        uri.Should().Contain("%20", "the premise: the host's text is not a path");
+        using ServiceProvider host = SqliteHost.Build(options => options.AddDataSource("db", _ => new SqliteTestDataSource("Data Source=" + uri + ";Pooling=False")));
+
+        SqliteOverviewRead read = await ReadAsync(host);
+
+        read.Failure.Should().BeNull();
+        read.Facts!.MainFile.Should().Be(path, "SQLite reports the absolute path it opened");
+        read.FileBytes.Should().Be(new FileInfo(path).Length).And.BeGreaterThan(0);
+    }
+
     [Fact]
     public async Task A_file_the_host_named_that_is_not_there_is_a_failure_on_the_page_and_nothing_is_created()
     {
@@ -211,6 +231,7 @@ public class SqliteOverviewReaderTests
         SqliteOverviewRead read = await ReadAsync(host);
 
         read.InMemory.Should().BeTrue();
+        read.Facts!.MainFile.Should().BeEmpty("a memory database reports an empty path");
         read.FileBytes.Should().BeNull();
         read.WalBytes.Should().BeNull();
         read.Facts!.Tables.Should().Be(1);

@@ -197,6 +197,49 @@ public class AddPostgresDiagnosticsTests
             .Which.Message.Should().Contain("already registers the diagnostics engine").And.Contain("Remove AddPostgresDiagnostics()");
     }
 
+    /// <summary>REVIEW-2A, finding 2: the claim is the core's now; the sentences the Postgres module gave before it moved are byte for byte the same, in both orders.</summary>
+    [Fact]
+    public void The_refusals_say_what_they_said_before_the_claim_moved_to_the_core()
+    {
+        const string Tail = "The database module (AddPostgres()) already registers the diagnostics engine, so AddPostgresDiagnostics() would register it twice "
+            + "with a configuration of its own. Remove AddPostgresDiagnostics() and configure the engine's options on the module's.";
+
+        ServiceCollection engineFirst = Engine();
+        Action studio = () => engineFirst.AddDataStudio().AddPostgres();
+        studio.Should().Throw<InvalidOperationException>().Which.Message
+            .Should().Be("AddPostgres() was called in an application that already called AddPostgresDiagnostics(). " + Tail);
+
+        ServiceCollection studioFirst = new();
+        studioFirst.AddLogging();
+        studioFirst.AddAuthorization();
+        studioFirst.AddSingleton<AuthenticationStateProvider, Nobody>();
+        studioFirst.AddSingleton(NpgsqlDataSource.Create(Unreachable));
+        studioFirst.AddDataStudio().AddPostgres();
+        Action engine = () => studioFirst.AddPostgresDiagnostics();
+        engine.Should().Throw<InvalidOperationException>().Which.Message
+            .Should().Be("AddPostgresDiagnostics() was called in an application that already called AddPostgres(). " + Tail);
+    }
+
+    /// <summary>
+    /// REVIEW-2A, finding 2: the engine alone registers the core's source seam, so it is refused beside any database module that claims it, not only the two this assembly knows. The module here is
+    /// the claim a module makes (the SQLite module's own, in <c>DataStudio.Sqlite.Tests</c>), made with words of its own; both orders.
+    /// </summary>
+    [Fact]
+    public void The_engine_is_refused_beside_a_database_module_that_claimed_the_source_seam_in_both_orders()
+    {
+        Func<string, string, bool, string> words = static (module, engine, engineLast) => $"{module} and {engine}: {engineLast}";
+
+        ServiceCollection moduleFirst = new();
+        DataStudio.Database.Services.Sources.StudioSourceSeamClaim.Claim(moduleFirst, "AddOther()", byModule: true, words);
+        Action engineAfter = () => moduleFirst.AddPostgresDiagnostics();
+        engineAfter.Should().Throw<InvalidOperationException>().Which.Message.Should().Be("AddOther() and AddPostgresDiagnostics(): True");
+        moduleFirst.Where(static x => x.ServiceType == typeof(IPostgresDiagnostics)).Should().BeEmpty("refused before anything of the engine is registered");
+
+        ServiceCollection engineFirst = Engine();
+        Action moduleAfter = () => DataStudio.Database.Services.Sources.StudioSourceSeamClaim.Claim(engineFirst, "AddOther()", byModule: true, words);
+        moduleAfter.Should().Throw<InvalidOperationException>().Which.Message.Should().Be("AddOther() and AddPostgresDiagnostics(): False");
+    }
+
     [Fact]
     public async Task A_studio_registers_the_engine_over_the_options_it_configured()
     {

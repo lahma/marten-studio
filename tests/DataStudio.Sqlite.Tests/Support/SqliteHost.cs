@@ -1,11 +1,19 @@
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Sqlite.Tests.Support;
 
-/// <summary>A container as a host with the SQLite module builds it: the shell, the module, a visitor who is signed in, and the host's own authorization policies.</summary>
+/// <summary>
+/// A container as a host with the SQLite module builds it: the shell, the module, a visitor who is signed in, and the host's own authorization policies - and what a web host brings that
+/// ASP.NET Core's own services take (its configuration, its environment, its lifetime), so that the container is built with every service validated, as a Development host's is
+/// (REVIEW-2A, finding 1).
+/// </summary>
 internal static class SqliteHost
 {
     /// <summary>The visitor of every scoped service this host resolves.</summary>
@@ -20,10 +28,31 @@ internal static class SqliteHost
         ServiceCollection services = new();
         services.AddLogging();
         services.AddAuthorization();
+
+        // What WebApplication.CreateBuilder() registers and the framework's Blazor and connection services ask for.
+        WebApplicationBuilder web = WebApplication.CreateBuilder();
+        services.AddSingleton<IConfiguration>(web.Configuration);
+        services.AddSingleton<IWebHostEnvironment>(web.Environment);
+        services.AddSingleton<IHostEnvironment>(web.Environment);
+        services.AddSingleton<IHostApplicationLifetime, NoLifetime>();
         services.AddScoped<AuthenticationStateProvider>(static _ => new TestAuthenticationStateProvider());
         register?.Invoke(services);
         services.AddDataStudio(shell).AddSqlite(configure);
 
-        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = false });
+        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+    }
+
+    /// <summary>A host's lifetime that is never started or stopped.</summary>
+    private sealed class NoLifetime : IHostApplicationLifetime
+    {
+        public CancellationToken ApplicationStarted => CancellationToken.None;
+
+        public CancellationToken ApplicationStopping => CancellationToken.None;
+
+        public CancellationToken ApplicationStopped => CancellationToken.None;
+
+        public void StopApplication()
+        {
+        }
     }
 }

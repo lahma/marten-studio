@@ -316,9 +316,7 @@ internal sealed class SqliteSourceRegistry
         {
             // The host's listing ran out of time: a failure of the source, said as one - never a cancellation, which
             // every caller would read as its own page going away.
-            throw new StudioSourceTimeoutException(
-                "The database source '" + key + "' did not list its databases within " + timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s.",
-                exception);
+            throw new StudioSourceTimeoutException(SqliteWords.SourceDidNotList(key, timeout), exception);
         }
 
         Report(logger, throttle, key, invalid, "they do not match ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$");
