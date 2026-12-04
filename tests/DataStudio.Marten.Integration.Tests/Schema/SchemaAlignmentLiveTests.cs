@@ -11,7 +11,6 @@ using Marten.Schema;
 
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 
 using Microsoft.AspNetCore.Components.Authorization;
@@ -469,7 +468,7 @@ public class SchemaAlignmentLiveTests(PostgresFixture fixture)
         FunctionInfo aggregate = functions.Functions.Single(x => x.Name == "host_sum");
         aggregate.Kind.Should().Be(DatabaseObjectKind.Aggregate);
         aggregate.DefinitionAvailable.Should().BeFalse();
-        aggregate.DefinitionRefusal.Should().Be(DatabaseObjectService.AggregateHasNoBody);
+        aggregate.DefinitionRefusal.Should().Be(DataStudio.Marten.Services.MartenText.Instance.AggregateHasNoBody);
 
         FunctionInfo append = functions.Functions.Single(x => x.Name == "mt_quick_append_events");
         append.DefinitionAvailable.Should().BeTrue("Marten's own bodies in the store's own schemas need no capability");

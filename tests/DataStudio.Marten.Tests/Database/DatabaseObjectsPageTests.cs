@@ -483,7 +483,7 @@ public class DatabaseObjectsPageTests
 
         await Expander(page, "sum_amounts").ClickAsync(new MouseEventArgs());
 
-        page.Find(".ms-db-definition-row .ms-db-refusal").TextContent.Trim().Should().Be(DatabaseObjectService.AggregateHasNoBody);
+        page.Find(".ms-db-definition-row .ms-db-refusal").TextContent.Trim().Should().Be(DataStudio.Marten.Services.MartenText.Instance.AggregateHasNoBody);
         context.DatabaseObjects.DefinitionsAsked.Should().BeEmpty("the list already says an aggregate has none");
     }
 
