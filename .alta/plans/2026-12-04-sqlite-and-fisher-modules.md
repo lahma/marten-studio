@@ -225,13 +225,16 @@ behaviour, and they land before the modules that need them.
   `StudioSnapshotCache` out of the Postgres engine. Add the fence test.
 - [x] 1.2 The shell: `StudioPageAssembly` gains `Segment`. A module may hold several assemblies under one segment, and
   an assembly belongs to one module (from 0.3).
-- [ ] 1.3 `DataStudio.Database`: move the state, authorization, capability guard and `StudioCapability`, the audit gate,
-  the scope selector, gate and host, the Find box and `IFindContributor`, the store seams, and the shared components
-  (`SqlText`, `SqlDisclosure`, `SqlCellView`, `CapabilityDisabled`, `WriteRefusal`, and the like).
-- [ ] 1.4 Split the browser, rows, relationships and console services into the kit's half (gates, audit, models,
-  paging, filter grammar, graph layout) and a dialect half that the Postgres module implements (catalog SQL, row SQL, the
-  console's transaction). Move their pages into the kit, compiled at `/database` and served at `/postgres`. The object
-  kinds become the union of both engines', and each dialect says which it has.
+- [ ] 1.3 Shared types first (P103): a dry run (`MAP-P103.md`) found that the engine needs back eleven of the types the
+  kit would take, so the browser's model, the words both use (`DatabaseText`, split from `StudioText`), the settings
+  seam (`IDatabaseCoreSettings`), the descriptor, the declarations, the host-failure words, the events the kit raises
+  (`DatabaseLog`) and the result shapes move to `DataStudio.Database.Core`.
+- [ ] 1.4 `DataStudio.Database` (P104): move the state, authorization, capability guard and `StudioCapability`, the
+  audit gate, the scope selector, gate and host, the Find box and `IFindContributor`, the store seams, the shared
+  components and the browser, rows, relationships and query pages, compiled at `/database` and served at `/postgres`;
+  the few Postgres parts they show (the overview, the plan, the Sessions link, the shortcuts, the health badge) come in
+  through slots of the descriptor. The services that read `pg_catalog` stay in the Postgres module for now: their
+  shared halves are lifted in phase 2, with the SQLite implementation as the second case that shapes them.
 - [ ] 1.5 Neutral names: `DatabaseObjectOwner.Marten*` becomes `Store*` and `StudioSourceKind.MartenStore` becomes
   `Store`, with the words from the store module.
 - [ ] 1.6 Write `src/DataStudio.Database/AGENTS.md` and decision D51 (the kits and segments), and update `layout.md` and
