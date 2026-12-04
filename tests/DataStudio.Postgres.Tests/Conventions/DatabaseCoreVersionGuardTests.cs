@@ -136,6 +136,71 @@ public class DatabaseCoreVersionGuardTests
             .Should().Throw<BadImageFormatException>().Which.Should().BeSameAs(corrupt);
     }
 
+    /// <summary>
+    /// REVIEW-1B, finding 2: a core of another build whose <c>StudioVersionGuard.Ensure</c> moved or changed shape fails the call into it with the loader's
+    /// <c>MissingMethodException</c> or <c>TypeLoadException</c>; the guard turns that into the version refusal, naming the core it found.
+    /// </summary>
+    private static Exception Uncallable(string kind) => kind switch
+    {
+        "method" => new MissingMethodException("Method not found: 'Void DataStudio.Database.Services.StudioVersionGuard.Ensure(...)'."),
+        "field" => new MissingFieldException("Field not found."),
+        "member" => new MissingMemberException("Member not found."),
+        _ => new TypeLoadException("Could not load type 'DataStudio.Database.Services.StudioVersionGuard'."),
+    };
+
+    [Theory]
+    [InlineData("method")]
+    [InlineData("field")]
+    [InlineData("member")]
+    [InlineData("type")]
+    public void A_core_whose_check_cannot_be_called_is_refused_as_another_version_and_the_core_found_is_named(string kind)
+    {
+        Exception loaderFailure = Uncallable(kind);
+        AssemblyBuilder engine = WithVersion("3.0.0+5f1c2a9d");
+
+        InvalidOperationException refusal = FluentActions
+            .Invoking(() => DatabaseCoreVersionGuard.Ensure(engine, _ => throw loaderFailure, () => WithVersion("3.1.0+0b7e3c41")))
+            .Should().Throw<InvalidOperationException>().Which;
+
+        refusal.InnerException.Should().BeSameAs(loaderFailure);
+        refusal.Message.Should()
+            .Contain("DataStudio.Postgres.Diagnostics 3.0.0 needs DataStudio.Database.Core 3.0.0 exactly, and found DataStudio.Database.Core 3.1.0+0b7e3c41")
+            .And.Contain("cannot call")
+            .And.Contain("upgraded together")
+            .And.Contain("must say 3.0.0")
+            .And.Contain("let DataStudio.Postgres.Diagnostics bring it");
+        refusal.Message.Should().Be(DatabaseCoreVersionGuard.SkewWording("3.0.0", "3.1.0+0b7e3c41"));
+    }
+
+    [Fact]
+    public void A_core_that_cannot_even_be_read_is_still_refused_without_a_version()
+    {
+        FluentActions
+            .Invoking(() => DatabaseCoreVersionGuard.Ensure(
+                WithVersion("3.0.0"),
+                _ => throw new MissingMethodException("moved"),
+                () => throw new FileNotFoundException("gone", "DataStudio.Database.Core")))
+            .Should().Throw<InvalidOperationException>().Which.Message.Should()
+            .Contain("found DataStudio.Database.Core of another build")
+            .And.NotContain("bare");
+    }
+
+    [Fact]
+    public void The_guard_still_words_a_missing_core_and_passes_every_other_failure_through()
+    {
+        var missing = new FileNotFoundException("Could not load file or assembly 'DataStudio.Database.Core'.", "DataStudio.Database.Core, Version=3.0.0.0");
+        FluentActions.Invoking(() => DatabaseCoreVersionGuard.Ensure(WithVersion("3.0.0"), _ => throw missing, () => WithVersion("3.0.0")))
+            .Should().Throw<InvalidOperationException>().Which.Message.Should().Be(DatabaseCoreVersionGuard.MissingWording("3.0.0"));
+
+        var another = new FileNotFoundException("Could not load file or assembly 'Microsoft.Extensions.Logging'.", "Microsoft.Extensions.Logging");
+        FluentActions.Invoking(() => DatabaseCoreVersionGuard.Ensure(WithVersion("3.0.0"), _ => throw another, () => WithVersion("3.0.0")))
+            .Should().Throw<FileNotFoundException>().Which.Should().BeSameAs(another);
+
+        var refusal = new InvalidOperationException("the core's own refusal");
+        FluentActions.Invoking(() => DatabaseCoreVersionGuard.Ensure(WithVersion("3.0.0"), _ => throw refusal, () => WithVersion("3.0.0")))
+            .Should().Throw<InvalidOperationException>().Which.Should().BeSameAs(refusal);
+    }
+
     /// <summary>The engine's guard names no database core type or member, so the JIT can compile it, and it can explain, when the core is missing.</summary>
     [Fact]
     public void The_engines_guard_names_no_core_member_outside_the_one_method_that_must()

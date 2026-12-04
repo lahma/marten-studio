@@ -211,7 +211,8 @@ internal sealed class SqliteSourceRegistry
     /// <param name="key">The source's key.</param>
     /// <param name="source">The host's source.</param>
     /// <param name="timeout">How long the host's listing may take: the studio's <c>QueryTimeout</c>.</param>
-    /// <param name="logger">Where names left out are counted.</param>
+    /// <param name="logger">Where names left out are counted (9752).</param>
+    /// <param name="throttle">The studio's throttle, or <see langword="null" /> for a Warning every time.</param>
     /// <param name="cancellationToken">Cancels this caller's wait, never a listing other callers share.</param>
     /// <exception cref="Exception">Whatever the host's listing threw, or a <see cref="TimeoutException" />; nothing is remembered then.</exception>
     public async ValueTask<IReadOnlyList<string>> ListAsync(
@@ -219,6 +220,7 @@ internal sealed class SqliteSourceRegistry
         ISqliteDatabaseSource source,
         TimeSpan timeout,
         ILogger logger,
+        StudioLogThrottle? throttle,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(key);
@@ -237,7 +239,7 @@ internal sealed class SqliteSourceRegistry
                 || cached.Pending.IsCanceled
                 || (cached.Pending.IsCompletedSuccessfully && now - cached.ReadAt >= ListCacheWindow))
             {
-                cached = new HostList(ReadListAsync(key, source, timeout, logger), now, generation);
+                cached = new HostList(ReadListAsync(key, source, timeout, logger, throttle), now, generation);
                 lists[key] = cached;
             }
 
@@ -261,7 +263,8 @@ internal sealed class SqliteSourceRegistry
         string key,
         ISqliteDatabaseSource source,
         TimeSpan timeout,
-        ILogger logger)
+        ILogger logger,
+        StudioLogThrottle? throttle)
     {
         // Off the caller's context and never on its token: the listing is shared, and one caller going away must not
         // cancel it for the others.
@@ -317,28 +320,29 @@ internal sealed class SqliteSourceRegistry
                 exception);
         }
 
-        Report(logger, key, invalid, "they do not match ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$");
-        Report(logger, key, duplicate, "they repeat another name of the source, ignoring case");
-        Report(logger, key, another, "another source already names a database the same, ignoring case");
+        Report(logger, throttle, key, invalid, "they do not match ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$");
+        Report(logger, throttle, key, duplicate, "they repeat another name of the source, ignoring case");
+        Report(logger, throttle, key, another, "another source already names a database the same, ignoring case");
 
         if (capped)
         {
             // The list is not read past the cap - that is the cap's point - so how many more there were is not known: the
             // count is the first name left out.
-            Report(logger, key, 1, "the source listed more than " + MaxListedDatabases.ToString(CultureInfo.InvariantCulture) + " databases, and the list was not read past the cap, so any more are not counted");
+            Report(logger, throttle, key, 1, "the source listed more than " + MaxListedDatabases.ToString(CultureInfo.InvariantCulture) + " databases, and the list was not read past the cap, so any more are not counted");
         }
 
         return names;
     }
 
-    private static void Report(ILogger logger, string key, int count, string reason)
+    private static void Report(ILogger logger, StudioLogThrottle? throttle, string key, int count, string reason)
     {
         if (count == 0)
         {
             return;
         }
 
-        logger.NamesLeftOut(count, key, reason);
+        LogLevel level = StudioLogThrottle.LevelOrWarning(throttle, "Sqlite.ListedNames", key, null, reason);
+        logger.NamesLeftOut(level, count, key, reason);
     }
 
     /// <summary>
@@ -398,10 +402,18 @@ internal sealed class SqliteSourceRegistry
                     failures[key] = unavailable;
                 }
 
-                // The failure cache expires every ten seconds and every polling page asks again, so the line is Debug: the page says it.
+                // The failure cache expires every ten seconds and every polling page asks again after that, so the Warning is throttled across them, as every
+                // studio module throttles the same event (9210).
+                LogLevel level = StudioLogThrottle.LevelOrWarning(
+                    root.GetService<StudioLogThrottle>(),
+                    "Store.Resolve",
+                    key,
+                    null,
+                    StudioLogThrottle.KindOf(exception));
+
                 root.GetService<ILoggerFactory>()?
                     .CreateLogger<SqliteSourceRegistry>()
-                    .SourceDidNotBuild(key, serviceType.FullName ?? serviceType.Name, exception.Message);
+                    .SourceDidNotBuild(level, key, serviceType.FullName ?? serviceType.Name, exception.Message);
 
                 return unavailable;
             }
@@ -443,7 +455,7 @@ internal sealed class SqliteSourceRegistry
             {
                 hasDefault = TryFindDefault();
             }
-            else if (last is { } skipped && logger is not null)
+            else if (last is { } skipped && logger?.IsEnabled(LogLevel.Information) == true)
             {
                 logger.DefaultNotListed(skipped.Lifetime.ToString());
             }
@@ -474,9 +486,16 @@ internal sealed class SqliteSourceRegistry
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            LogLevel level = StudioLogThrottle.LevelOrWarning(
+                root.GetService<StudioLogThrottle>(),
+                "Store.Resolve",
+                SqliteSourceNames.Default,
+                null,
+                StudioLogThrottle.KindOf(exception));
+
             root.GetService<ILoggerFactory>()?
                 .CreateLogger<SqliteSourceRegistry>()
-                .SourceDidNotBuild(SqliteSourceNames.Default, typeof(DbDataSource).FullName ?? nameof(DbDataSource), exception.Message);
+                .SourceDidNotBuild(level, SqliteSourceNames.Default, typeof(DbDataSource).FullName ?? nameof(DbDataSource), exception.Message);
 
             return false;
         }

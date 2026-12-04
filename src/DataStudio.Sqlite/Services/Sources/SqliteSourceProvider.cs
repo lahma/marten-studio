@@ -32,19 +32,22 @@ internal sealed class SqliteSourceProvider : IStudioSourceProvider
     private readonly IOptions<SqliteOptions> options;
     private readonly SqliteSourceRegistry registry;
     private readonly ILogger<SqliteSourceProvider> logger;
+    private readonly StudioLogThrottle? throttle;
     private long generation;
 
     /// <remarks>
-    /// Nothing is resolved from the circuit's own scope: the registry builds every source from the root container, once.
+    /// <paramref name="throttle" /> is optional so that a test can build a provider by hand; the container always supplies it. Nothing is resolved from the circuit's own scope: the registry builds every source from the root container, once.
     /// </remarks>
     public SqliteSourceProvider(
         IOptions<SqliteOptions> options,
         SqliteSourceRegistry registry,
-        ILogger<SqliteSourceProvider> logger)
+        ILogger<SqliteSourceProvider> logger,
+        StudioLogThrottle? throttle = null)
     {
         this.options = options;
         this.registry = registry;
         this.logger = logger;
+        this.throttle = throttle;
     }
 
     /// <inheritdoc />
@@ -229,7 +232,7 @@ internal sealed class SqliteSourceProvider : IStudioSourceProvider
 
     /// <summary>The host's list, through the registry's minute-long cache.</summary>
     internal ValueTask<IReadOnlyList<string>> ListAsync(string key, ISqliteDatabaseSource host, CancellationToken cancellationToken) =>
-        registry.ListAsync(key, host, options.Value.QueryTimeout, logger, cancellationToken);
+        registry.ListAsync(key, host, options.Value.QueryTimeout, logger, throttle, cancellationToken);
 
     /// <summary>
     /// The application's connection string for <paramref name="name" />, asked of the host for this operation and never
@@ -255,10 +258,11 @@ internal sealed class SqliteSourceProvider : IStudioSourceProvider
         }
     }
 
-    /// <summary>Logs a host list that could not be read, at Debug: the page says it.</summary>
+    /// <summary>Logs a host list that could not be read, as the scope selector's own listing does (9213, throttled).</summary>
     internal void ListFailed(string key, Exception exception)
     {
-        logger.DatabaseListUnreadable(exception, key);
+        LogLevel level = StudioLogThrottle.LevelOrWarning(throttle, "Store.Databases", key, null, StudioLogThrottle.KindOf(exception));
+        logger.StoreDatabasesUnreadable(level, exception, key);
     }
 
     /// <summary>Logs a host-listed database that could not be opened during a sweep, at Debug: the sweep counts it.</summary>

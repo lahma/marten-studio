@@ -3,6 +3,8 @@ using System.Text.RegularExpressions;
 
 using Microsoft.Data.Sqlite;
 
+using SQLitePCL;
+
 namespace DataStudio.Sqlite.Internal.Sql;
 
 /// <summary>
@@ -33,6 +35,18 @@ internal sealed partial class SqliteReadConnection : SqliteConnection
     /// <summary>The seconds a studio read waits for the host's writer (<c>Default Timeout</c>).</summary>
     internal const int BusyTimeoutSeconds = 2;
 
+    /// <summary>
+    /// The longest value, in bytes, one value of a statement of this connection may be (<c>SQLITE_LIMIT_LENGTH</c>): 64 MiB. SQLite's own default is a billion bytes, and one
+    /// <c>randomblob(900000000)</c> makes it allocate about a gigabyte inside the host's process, which an interrupt cannot stop (REVIEW-1B, finding 3). A statement that would
+    /// build a longer value fails with <c>SQLITE_TOOBIG</c> (18) at once, and the connection stays usable. The limit is per connection and touches no connection of the host's.
+    /// </summary>
+    /// <remarks>
+    /// <b>The price:</b> the limit is on every value the connection builds <em>or reads</em>. A value a host stored that is longer than this cannot be selected (the statement fails
+    /// with <c>SQLITE_TOOBIG</c>, "string or blob too big"), although <c>length()</c> of it and every other column of its row can; the module never shows a value that size.
+    /// <c>SqliteReadGuardTests</c> measures it.
+    /// </remarks>
+    internal const int MaxValueBytes = 64 * 1024 * 1024;
+
     private bool authorizerInstalled;
 
     private SqliteReadConnection(string connectionString)
@@ -57,12 +71,14 @@ internal sealed partial class SqliteReadConnection : SqliteConnection
         string source = builder.DataSource ?? string.Empty;
 
         bool uri = source.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
-        bool memory = builder.Mode == SqliteOpenMode.Memory || (uri && UriSays(source, "mode=memory"));
+        // "file::memory:" is the unnamed memory database. Private, it belongs to the connection that made it; with cache=shared it is the one shared-cache memory database every
+        // connection of the process that opens the same URI reaches (REVIEW-1B, finding 4), so it is kept like a named one and guarded by layers 2 and 3.
+        bool memory = builder.Mode == SqliteOpenMode.Memory
+            || (uri && (UriSays(source, "mode=memory") || source.StartsWith("file::memory:", StringComparison.OrdinalIgnoreCase)));
         bool shared = builder.Cache == SqliteCacheMode.Shared || (uri && UriSays(source, "cache=shared"));
 
         if (source.Length == 0
             || string.Equals(source, ":memory:", StringComparison.OrdinalIgnoreCase)
-            || source.StartsWith("file::memory:", StringComparison.OrdinalIgnoreCase)
             || (memory && !shared))
         {
             throw new InvalidOperationException(
@@ -109,6 +125,9 @@ internal sealed partial class SqliteReadConnection : SqliteConnection
                 command.CommandText = "PRAGMA query_only = 1";
                 command.ExecuteNonQuery();
             }
+
+            // Right after query_only and before the authorizer: a value longer than MaxValueBytes is refused whatever the statement.
+            raw.sqlite3_limit(Handle, raw.SQLITE_LIMIT_LENGTH, MaxValueBytes);
 
             SqliteAuthorizer.Install(this);
             authorizerInstalled = true;

@@ -32,6 +32,8 @@
 
   <ItemGroup>
     <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+    <!-- The fast suites run in fi-FI (testing.md): its module initializer makes that culture the process's default. -->
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
   </ItemGroup>
 
 </Project>
