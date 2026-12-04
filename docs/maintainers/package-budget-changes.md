@@ -1045,3 +1045,4 @@ Exit: the floor rises for a bug, a missing member or an advisory below it (*The 
 the SQLite module, which references no native SQLite (`SqliteFenceTests`), so the sample is the host that brings one, as any host does. Its project sets `DataStudioSqlitePinsSqlite` (the module's own
 `Microsoft.Data.Sqlite.Core` row, at the floor) and `DataStudioSqliteTestBundle`, the switch that selects the bundle's row (named for the test project that introduced it; the row is `2.1.12`, advisory-free). The "used by"
 column of both rows in `build/AGENTS.md` names the sample. The sample is not packed, so nothing a host takes changes.
+The switch was renamed `DataStudioSqliteBundle` on 2026-12-05, since the sample sets it as well as the tests (REVIEW-2B F6).
