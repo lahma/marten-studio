@@ -1,3 +1,6 @@
+[CustomEnvelopeMapper]
+ · custom envelope mapper: header names may differ, and its records may be placed by the mapper, so no partitioner is claimed
+
 [TenantClustersListedAfterStart]
 Tenant clusters are listed once the application has started.
 

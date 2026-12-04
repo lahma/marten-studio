@@ -373,8 +373,9 @@ builder.Services.AddDataStudio().AddKafka(k => k.UseConfluent().UseWolverineKafk
 Kafka transport becomes a cluster (`wolverine`, or `wolverine-{broker}` for a named broker), and each broker-per-tenant
 registration becomes a cluster of its own, `wolverine/{tenant}`, which your policies see as `Cluster = "wolverine"`
 with `TenantId` set. Listener and sender endpoints become topics with their direction, message types, serializer and
-consumer group, and the native dead-letter topic is listed. A topic Wolverine serializes as CloudEvents is decoded as
-CloudEvents.
+consumer group, and the native dead-letter topic is listed. A tenant that sets a consumer group of its own
+(`ConfigureConsumers(c => c.GroupId = …)`) runs its listeners in that group, so its cluster's topics show the tenant's group wherever the group is the application's default one; a retry tier's group and one a topic sets itself are shown as they are.
+A topic Wolverine serializes as CloudEvents is decoded as CloudEvents.
 
 **A serializer of your own.** A custom `IMessageSerializer` that writes structured CloudEvents (with the content type
 `application/json`, say) is not recognised by what it writes: the Kafka module guesses nothing from a value, because that would
@@ -421,7 +422,7 @@ topics are never pruned and a key search reads every partition.
 
 **A producer for each partitioner.** Wolverine 7.0.0-rc.4 gives each distinct set of producer options its own producer, the partitioner included ([JasperFx/wolverine#6091](https://github.com/JasperFx/wolverine/issues/6091)), so a topic that sets only
 `ConfigureProducer(p => p.Partitioner = …)` has a producer of its own, and the module claims that partitioner for it: its key searches read the one partition the partitioner maps the key to, and a topic with no options of its own keeps the transport's claim. Two kinds of topic on the application's own clusters get no claim: one that Wolverine's topic routing writes to with another hash than the topic's own (where the application routes messages with `ToKafkaTopics()`; a topic that only receives `BroadcastToTopicAsync` writes keeps its claim, and the check against the window's records below covers them), and a dead-letter topic, which is written with the options of whichever listener failed. A tenant's topics, its dead-letter topic included, take the tenant's claim, because every producer into a tenant's cluster uses the tenant's options. The module never reads your producer builder callbacks, so a partitioner chosen there is not seen; the module checks its claim against
-the records of the window before it trusts it, and a mismatch turns pruning off for that topic and says so. A host that wants pruning for such a topic declares it itself, with `o.Topic("…", t => t.Partitioner(…))`.
+the records of the window before it trusts it, and a mismatch turns pruning off for that topic and says so. A topic with a custom envelope mapper (`IKafkaEnvelopeMapper`) gets no claim either, on the application's own cluster and on a tenant's, because Wolverine 7's mapper can choose the partition of a record (`OutgoingKafkaRecord.Partition`); its description says so, and its key searches read every partition. A host that wants pruning for such a topic declares it itself, with `o.Topic("…", t => t.Partitioner(…))`.
 
 **What Wolverine 7's options carry, and what they do not.** The cluster's connection is read from the options Wolverine keeps in plain properties - the bootstrap
 servers, the client id, TLS, and a SASL mechanism with its user name and password (PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512) - and Wolverine's other settings (custom

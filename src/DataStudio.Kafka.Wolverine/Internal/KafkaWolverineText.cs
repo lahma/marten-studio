@@ -14,6 +14,9 @@ internal static class KafkaWolverineText
     /// <summary>The Settings page's sentence while the tenants are not read yet.</summary>
     public const string TenantClustersListedAfterStart = "Tenant clusters are listed once the application has started.";
 
+    /// <summary>What a topic's description adds when an endpoint writing to or reading from it has a custom envelope mapper: its headers may be named otherwise, and it may choose the partition of a record, so no partitioner is claimed.</summary>
+    public const string CustomEnvelopeMapper = " · custom envelope mapper: header names may differ, and its records may be placed by the mapper, so no partitioner is claimed";
+
     /// <summary>The refusal of an application deployed without the engine the adapter needs.</summary>
     /// <param name="required">The version the adapter needs.</param>
     /// <param name="engine">The engine's assembly name.</param>

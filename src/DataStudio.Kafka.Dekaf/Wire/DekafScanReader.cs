@@ -178,6 +178,8 @@ internal sealed class DekafScanReader : IWireScanReader
             return;
         }
 
+        // Unassign first, then assign: Dekaf's IncrementalAssign on a partition that is already assigned reports the new offset but goes on fetching from the old position
+        // (measured on Dekaf main, 2026-12-03; round three's D2), so the partition is released before it is given the new one.
         Mapped(() =>
         {
             consumer.Partitions.IncrementalUnassign([new DekafTopicPartition(partition.Topic, partition.Partition)]);

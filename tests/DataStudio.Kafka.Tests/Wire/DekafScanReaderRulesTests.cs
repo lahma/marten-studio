@@ -31,6 +31,7 @@ public class DekafScanReaderRulesTests
     [InlineData("Fetch failed for orders-0: TopicAuthorizationFailed", "orders", 0)]
     [InlineData("Fetch failed for spk.ro-0: TopicAuthorizationFailed", "spk.ro", 0)]
     [InlineData("No committed offset for a-1-12 and auto.offset.reset is 'none'", "a-1", 12)]
+    [InlineData("Fetch position 10 is out of range for orders-3 and auto.offset.reset is 'none'", "orders", 3)] // Dekaf 1.32.0's message for a position the broker no longer has
     public void A_failure_names_the_assigned_partition_it_is_about(string message, string topic, int partition)
     {
         WirePartition[] assigned = [new("orders", 3), new("orders", 0), new("spk.ro", 0), new("a-1", 12), new("a", 1), new("b", 12)];
