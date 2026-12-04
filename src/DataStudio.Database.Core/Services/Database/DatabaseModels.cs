@@ -1132,32 +1132,4 @@ internal static class DatabaseObjectKinds
 
     /// <summary>Whether the kind is a routine.</summary>
     public static bool IsRoutine(DatabaseObjectKind kind) => CategoryOf(kind) == DatabaseObjectCategory.Functions;
-
-    /// <summary>A relation's kind from its <c>relkind</c>.</summary>
-    public static DatabaseObjectKind FromRelkind(string relkind) => relkind switch
-    {
-        "p" => DatabaseObjectKind.PartitionedTable,
-        "v" => DatabaseObjectKind.View,
-        "m" => DatabaseObjectKind.MaterializedView,
-        "f" => DatabaseObjectKind.ForeignTable,
-        _ => DatabaseObjectKind.Table,
-    };
-
-    /// <summary>A routine's kind from its <c>prokind</c>.</summary>
-    public static DatabaseObjectKind FromProkind(string prokind) => prokind switch
-    {
-        "p" => DatabaseObjectKind.Procedure,
-        "a" => DatabaseObjectKind.Aggregate,
-        "w" => DatabaseObjectKind.WindowFunction,
-        _ => DatabaseObjectKind.Function,
-    };
-
-    /// <summary>A type's kind from its <c>typtype</c>.</summary>
-    public static DatabaseObjectKind FromTyptype(string typtype) => typtype switch
-    {
-        "e" => DatabaseObjectKind.EnumType,
-        "d" => DatabaseObjectKind.DomainType,
-        "r" => DatabaseObjectKind.RangeType,
-        _ => DatabaseObjectKind.CompositeType,
-    };
 }

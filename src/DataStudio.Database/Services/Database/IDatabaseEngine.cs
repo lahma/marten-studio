@@ -1,0 +1,85 @@
+namespace DataStudio.Database.Services.Database;
+
+/// <summary>What a failure of the engine's own was, for the sentence a page says about it.</summary>
+internal enum DatabaseEngineFailure
+{
+    /// <summary>Not the engine's own: the kit says what the exception says, escaped and bounded.</summary>
+    None,
+
+    /// <summary>The engine refused a read; <see cref="DatabaseEngineFailureInfo.Code" /> says which, and its own words are withheld.</summary>
+    Refused,
+
+    /// <summary>The engine could not be reached.</summary>
+    Unreachable,
+}
+
+/// <summary>An exception's engine-specific class, and the engine's code for it.</summary>
+/// <param name="Kind">What it was.</param>
+/// <param name="Code">The engine's code for a refusal (Postgres: the SQLSTATE); empty otherwise.</param>
+internal sealed record DatabaseEngineFailureInfo(DatabaseEngineFailure Kind, string Code)
+{
+    /// <summary>Not the engine's own.</summary>
+    public static DatabaseEngineFailureInfo Other { get; } = new(DatabaseEngineFailure.None, string.Empty);
+}
+
+/// <summary>
+/// How a row of a relation is told from the others when it has no key of its own - the locator a keyset walk is ordered by and a cell is read by.
+/// </summary>
+/// <param name="Name">The locator's name, as a page prints it and a cell is read by: <c>ctid</c>.</param>
+/// <param name="Stable">Whether a row keeps it for as long as it exists.</param>
+/// <param name="Note">What the page says of its limits, or <see langword="null" /> for nothing.</param>
+internal sealed record RowLocator(string Name, bool Stable, string? Note);
+
+/// <summary>
+/// What one engine says about itself to the database kit's services: how its exceptions read, which schemas are its own, and how a row is
+/// located. Registered by the module (one per process, D51); the engine's catalog is <see cref="IDatabaseCatalogSource" />, its words
+/// are <see cref="DataStudio.Database.Services.Settings.DatabaseText" />'s, and the kit reads nothing of a driver, a character of a catalog
+/// or an engine's message but through this.
+/// </summary>
+internal interface IDatabaseEngine
+{
+    /// <summary>
+    /// What the reading guard is, in a cache key: the role a read ran as (Postgres: <c>SqlConsoleRole</c>), or empty. Two reads under different
+    /// guards are different facts.
+    /// </summary>
+    string ReadIdentity { get; }
+
+    /// <summary>The locator's name, as a page prints it: <c>ctid</c>.</summary>
+    string LocatorName { get; }
+
+    /// <summary>Whether <paramref name="schema" /> is the engine's own, which is never browsable.</summary>
+    /// <param name="schema">The schema.</param>
+    bool IsSystemSchema(string schema);
+
+    /// <summary>Whether <paramref name="entry" /> is one <c>BrowsableSchemas</c> accepts.</summary>
+    /// <param name="entry">The entry.</param>
+    bool IsValidSchemaEntry(string? entry);
+
+    /// <summary>
+    /// Whether <paramref name="name" /> can be put into this engine's SQL as an identifier: an object whose name cannot is listed and never read.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    bool IsQuotable(string? name);
+
+    /// <summary>Whether an exception is a catalog read going wrong, which a page renders rather than throws.</summary>
+    /// <param name="exception">The exception.</param>
+    bool IsCatalogFailure(Exception exception);
+
+    /// <summary>
+    /// The engine's own words for a failed catalog read, masked through <paramref name="withheldSchemas" /> when there are any: what follows
+    /// "The catalog could not be read: ".
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    /// <param name="withheldSchemas">The schemas the visitor may not see, or <see langword="null" /> when no gate has been read.</param>
+    string DescribeCatalogFailure(Exception exception, IReadOnlySet<string>? withheldSchemas);
+
+    /// <summary>What kind of failure of the engine's own an exception is, when the scope itself could not be resolved.</summary>
+    /// <param name="exception">The exception, unwrapped.</param>
+    DatabaseEngineFailureInfo ClassifyScopeFailure(Exception exception);
+
+    /// <summary>
+    /// The locator a relation is walked by when it has no key, or <see langword="null" /> when it has none (a view, a partitioned table).
+    /// </summary>
+    /// <param name="relation">The relation.</param>
+    RowLocator? LocatorFor(CatalogRelation relation);
+}

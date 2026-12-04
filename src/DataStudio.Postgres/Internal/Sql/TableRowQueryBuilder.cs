@@ -330,7 +330,7 @@ internal static class TableRowQueryBuilder
             throw new ArgumentException("Keyset paging needs a key.", nameof(spec));
         }
 
-        if (spec.Paging == TableRowPagingMode.Ctid && !spec.SelectLocator)
+        if (spec.Paging == TableRowPagingMode.Locator && !spec.SelectLocator)
         {
             throw new ArgumentException("ctid paging reads the ctid.", nameof(spec));
         }
@@ -643,9 +643,9 @@ internal static class TableRowQueryBuilder
 
     private static string Keyset(TableRowListSpec spec, TableRowCursor cursor, Parameters parameters)
     {
-        bool ctid = spec.Paging == TableRowPagingMode.Ctid;
+        bool ctid = spec.Paging == TableRowPagingMode.Locator;
 
-        if (cursor.IsCtid != ctid)
+        if (cursor.IsLocator != ctid)
         {
             throw new ArgumentException("The cursor walks a different order.", nameof(spec));
         }
@@ -719,7 +719,7 @@ internal static class TableRowQueryBuilder
         // tiebreak, always ascending - which is what the keyset predicate assumes.
         string tail = spec.SortColumn is null && spec.Descending ? " desc" : string.Empty;
 
-        if (spec.Paging == TableRowPagingMode.Ctid || (spec.KeyColumns.Count == 0 && spec.SelectLocator))
+        if (spec.Paging == TableRowPagingMode.Locator || (spec.KeyColumns.Count == 0 && spec.SelectLocator))
         {
             order.Add(Alias + ".ctid" + tail);
         }

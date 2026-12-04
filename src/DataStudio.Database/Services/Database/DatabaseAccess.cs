@@ -1,14 +1,8 @@
-using DataStudio.Database.Services.Database;
-using DataStudio.Services;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
-using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Settings;
-
-using Npgsql;
 using DataStudio.Database.Services.Settings;
+using DataStudio.Database.Services.Sources;
+using DataStudio.Services;
 
-namespace DataStudio.Postgres.Services.Database;
+namespace DataStudio.Database.Services.Database;
 
 /// <summary>
 /// The source a visitor's scope names, found without resolving the scope - so without asking which
@@ -80,8 +74,8 @@ internal sealed record DatabaseBrowseGrant(ResolvedSource? Resolved, DatabaseRef
 /// <param name="RowKey">Its row key, or <see langword="null" /> when it has none.</param>
 /// <param name="Gate">
 /// The visitor's gate the grant was decided by - what judges the far ends of the relation's keys, and whose
-/// <see cref="DatabaseGate.WithheldSchemas" /> masks whatever Postgres says about a read of it
-/// (<see cref="PostgresErrorText" />), so nothing a page shows names a schema the visitor may not see.
+/// <see cref="DatabaseGate.WithheldSchemas" /> masks whatever the engine says about a read of it
+/// (<see cref="IDatabaseEngine.DescribeCatalogFailure" />), so nothing a page shows names a schema the visitor may not see.
 /// </param>
 internal sealed record DatabaseRowGrant(
     ResolvedSource Resolved,
@@ -148,7 +142,8 @@ internal sealed class DatabaseAccess
     /// <summary>What the audit ring calls reading a relation's rows.</summary>
     internal const string RowsAction = "Browse database rows";
 
-    private readonly IStudioSettings settings;
+    private readonly IDatabaseSettings settings;
+    private readonly IDatabaseEngine engine;
     private readonly StudioDescriptor descriptor;
     private readonly StudioCapabilityGuard capabilities;
     private readonly StudioAuthorization authorization;
@@ -159,7 +154,8 @@ internal sealed class DatabaseAccess
     private readonly IDatabaseDeclarationsSource declarations;
 
     public DatabaseAccess(
-        IStudioSettings settings,
+        IDatabaseSettings settings,
+        IDatabaseEngine engine,
         StudioDescriptor descriptor,
         StudioCapabilityGuard capabilities,
         StudioAuthorization authorization,
@@ -170,6 +166,7 @@ internal sealed class DatabaseAccess
         IDatabaseDeclarationsSource declarations)
     {
         this.settings = settings;
+        this.engine = engine;
         this.descriptor = descriptor;
         this.capabilities = capabilities;
         this.authorization = authorization;
@@ -506,7 +503,8 @@ internal sealed class DatabaseAccess
                 answer.Authorized,
                 declared.Classifier,
                 settings.Text,
-                settings.SqlConsoleRole,
+                engine,
+                engine.ReadIdentity.Length == 0 ? null : engine.ReadIdentity,
                 answer.Refusal == DatabaseRefusal.StorePolicy ? DatabaseRefusal.StorePolicy : DatabaseRefusal.WritePolicy,
                 resolved.Source.Key,
                 others,
@@ -783,9 +781,9 @@ internal sealed class DatabaseAccess
         //    is refused before the database is asked anything.
         IReadOnlyList<string> entries = [.. settings.BrowsableSchemas];
 
-        if (!BrowsableSchemaMatcher.MightMatch(entries, schema))
+        if (!BrowsableSchemaEntries.MightMatch(entries, schema, engine.IsSystemSchema))
         {
-            return Refuse(DatabaseRefusal.SchemaNotBrowsable, DatabaseGate.SchemaDenial(schema, entries, settings.Text));
+            return Refuse(DatabaseRefusal.SchemaNotBrowsable, DatabaseGate.SchemaDenial(schema, entries, settings.Text, engine.IsSystemSchema));
         }
 
         DatabaseGate? known = null;
@@ -845,43 +843,37 @@ internal sealed class DatabaseAccess
     internal static string Target(string? schema, string? name) => (schema ?? string.Empty) + "." + (name ?? string.Empty);
 
     /// <summary>Whether an exception is a catalog read going wrong, which a page renders rather than throws.</summary>
-    internal static bool IsCatalogFailure(Exception exception) =>
-        exception is NpgsqlException or InvalidOperationException or TimeoutException
-        && exception is not OperationCanceledException;
+    /// <param name="exception">The exception.</param>
+    internal bool IsCatalogFailure(Exception exception) => engine.IsCatalogFailure(exception);
 
     /// <summary>The sentence for a catalog read that failed.</summary>
     /// <remarks>
-    /// Postgres' message is the visitor's to read only with every withheld schema masked; a caller that holds
+    /// The engine's message is the visitor's to read only with every withheld schema masked; a caller that holds
     /// the visitor's gate passes it to <see cref="CatalogFailure(Exception, DatabaseGate?)" />. With none - the
     /// gate itself was being read - what failed was the schema list, whose failures name no schema.
     /// </remarks>
-    internal static string CatalogFailure(Exception exception) => CatalogFailure(exception, gate: null);
+    internal string CatalogFailure(Exception exception) => CatalogFailure(exception, gate: null);
 
     /// <summary>
-    /// The sentence for a catalog read that failed, with Postgres' own words masked through
-    /// <paramref name="gate" />'s withheld schemas (<see cref="PostgresErrorText" />) when there is one.
+    /// The sentence for a catalog read that failed, with the engine's own words masked through
+    /// <paramref name="gate" />'s withheld schemas when there is one.
     /// </summary>
-    internal static string CatalogFailure(Exception exception, DatabaseGate? gate)
+    internal string CatalogFailure(Exception exception, DatabaseGate? gate)
     {
         ArgumentNullException.ThrowIfNull(exception);
 
-        string message = exception is PostgresException postgres
-            ? postgres.SqlState + " " + postgres.MessageText
-            : exception.Message;
-
-        return "The catalog could not be read: " +
-               (gate is null ? message : PostgresErrorText.Redact(message, gate.WithheldSchemas) ?? message);
+        return DatabaseText.CatalogReadFailed(engine.DescribeCatalogFailure(exception, gate?.WithheldSchemas));
     }
 
     /// <summary>The policy a write-policy refusal names in event 9203.</summary>
-    internal static string WritePolicyName(IStudioSettings settings)
+    internal static string WritePolicyName(IDatabaseSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         return settings.WritePolicy ?? settings.ScopePolicy ?? "(none)";
     }
 
     /// <summary>The policy a store-policy refusal names in event 9203.</summary>
-    internal static string StorePolicyName(IStudioSettings settings)
+    internal static string StorePolicyName(IDatabaseSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         return settings.ScopePolicy ?? "(none)";

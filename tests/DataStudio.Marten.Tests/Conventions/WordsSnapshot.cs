@@ -114,6 +114,9 @@ internal static class WordsSnapshot
             ["OptionName"] = [["Example"]],
             ["HostRefusedRead"] = [["42P01"]],
             ["CapabilityOption"] = [["Example"]],
+            ["NoSelectPrivilegeForRole"] = [["example_role"]],
+            ["SequenceNoPrivilegeForRole"] = [["example_role"]],
+            ["ScopeReadRefused"] = [["42501"]],
             ["CheckTitle"] = [["S02", "Title of the check"], ["T01", "Title of the check"]],
         });
     }

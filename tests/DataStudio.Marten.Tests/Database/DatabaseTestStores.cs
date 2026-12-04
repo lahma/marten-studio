@@ -12,7 +12,6 @@ using DataStudio.Marten.Tests.Sql;
 using Weasel.Postgresql;
 using Weasel.Postgresql.Functions;
 using Weasel.Postgresql.Tables;
-using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -150,7 +149,7 @@ internal static class DatabaseTestStores
             Oid: (uint) Math.Abs(HashCode.Combine(schema, name)),
             Schema: schema,
             Name: name,
-            Kind: kind,
+            Kind: DataStudio.Marten.Tests.Support.CatalogTestFacts.Relkind(kind),
             EstimatedRows: 10,
             SizeBytes: 8192,
             RowSecurity: false,

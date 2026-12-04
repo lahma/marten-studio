@@ -8,6 +8,7 @@ using DataStudio.Postgres.Services.Sources;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using DataStudio.Database.Services.Settings;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Postgres.Services.Health;
 

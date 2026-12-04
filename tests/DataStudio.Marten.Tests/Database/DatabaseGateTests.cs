@@ -1,8 +1,7 @@
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Services.Database;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
-using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -45,9 +44,9 @@ public class DatabaseGateTests
             false),
         new CatalogList<CatalogTrigger>(
         [
-            new(DocumentSchema, "mt_doc_dbsecret", "secret_audit", 17, "O", "public", "audit", false),
-            new("quartz", "qrtz_triggers", "qrtz_touch", 23, "D", "quartz", "touch", false),
-            new("quartz", "qrtz_triggers", "qrtz_external", 5, "O", "secrets", "leak", false),
+            CatalogTestFacts.Trigger(DocumentSchema, "mt_doc_dbsecret", "secret_audit", 17, "O", "public", "audit", false),
+            CatalogTestFacts.Trigger("quartz", "qrtz_triggers", "qrtz_touch", 23, "D", "quartz", "touch", false),
+            CatalogTestFacts.Trigger("quartz", "qrtz_triggers", "qrtz_external", 5, "O", "secrets", "leak", false),
         ],
             false),
         new CatalogList<CatalogSequence>(
@@ -60,8 +59,8 @@ public class DatabaseGateTests
             false),
         new CatalogList<CatalogType>(
         [
-            new("quartz", "job_state", "e", null, false, null, ["waiting", "running"], [], [], null, 1, null),
-            new(DocumentSchema, "host_status", "e", null, false, null, ["on", "off"], [], [], null, 0, null),
+            new("quartz", "job_state", CatalogTestFacts.Typtype("e"), null, false, null, ["waiting", "running"], [], [], null, 1, null),
+            new(DocumentSchema, "host_status", CatalogTestFacts.Typtype("e"), null, false, null, ["on", "off"], [], [], null, 0, null),
         ],
             false),
         new CatalogList<CatalogForeignKey>(
@@ -74,8 +73,8 @@ public class DatabaseGateTests
             false),
         new CatalogList<CatalogViewDependency>(
         [
-            new("quartz", "secret_view", DocumentSchema, "mt_doc_dbsecret", "r", 2),
-            new("quartz", "secret_view", "quartz", "qrtz_triggers", "r", 1),
+            CatalogTestFacts.Dependency("quartz", "secret_view", DocumentSchema, "mt_doc_dbsecret", "r", 2),
+            CatalogTestFacts.Dependency("quartz", "secret_view", "quartz", "qrtz_triggers", "r", 1),
         ],
             false));
 
@@ -453,7 +452,7 @@ public class DatabaseGateTests
         IReadOnlyList<string> entries,
         bool readOnly = false,
         string? role = null) =>
-        new(StoreSchemas(), LiveSchemas(), entries, capability, readOnly, authorized, Classifier(), DataStudio.Marten.Services.MartenText.Instance, role, readOnlyOption: "MartenOptions.ReadOnly");
+        new(StoreSchemas(), LiveSchemas(), entries, capability, readOnly, authorized, Classifier(), DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole(role), role, readOnlyOption: "MartenOptions.ReadOnly");
 
     private static List<string> Names(DatabaseGate gate, DatabaseObjectCategory category) =>
         [.. DatabaseObjectAssembler.Summaries(gate, Snapshot, category).Select(static x => x.Schema + "." + x.Name)];
@@ -464,10 +463,10 @@ public class DatabaseGateTests
             .ToDictionary(static x => x.Name, StringComparer.Ordinal);
 
     private static CatalogRoutine Routine(string schema, string name, string kind = "f") =>
-        new(schema, name, string.Empty, kind, "integer", "sql", "v", false, [], null);
+        new(schema, name, string.Empty, CatalogTestFacts.Prokind(kind), "integer", "sql", "v", false, [], null);
 
     private static CatalogForeignKey Key(string schema, string table, string linkedSchema, string linkedTable) =>
-        new(schema, table, ["ref_id"], linkedSchema, linkedTable, ["id"], table + "_" + linkedTable + "_fkey", true, "a", "a");
+        CatalogTestFacts.ForeignKey(schema, table, ["ref_id"], linkedSchema, linkedTable, ["id"], table + "_" + linkedTable + "_fkey", true, "a", "a");
 
     private static CatalogColumn Column(string name, bool notNull = true) =>
         new(name, 1, "text", notNull, null, string.Empty, string.Empty, true, null);

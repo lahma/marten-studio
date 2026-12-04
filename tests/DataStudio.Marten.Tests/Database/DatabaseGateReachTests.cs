@@ -1,8 +1,7 @@
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Services.Database;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
-using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -46,7 +45,7 @@ public class DatabaseGateReachTests
             Relation("legacy", "mixed_parts", "p") with { ForeignDescendant = true, DescendantSchemas = ["legacy"] }, other, viewRefusal: null);
 
         partitioned.Refusal.Should().Be(DatabaseRefusal.ForeignTable);
-        partitioned.Reason.Should().Be(DatabaseGate.ForeignDescendantDenial);
+        partitioned.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.ForeignDescendantDenial);
 
         gate.RowsFor(Relation("legacy", "legacy_parent") with { ForeignDescendant = true }, other, viewRefusal: null)
             .Refusal.Should().Be(DatabaseRefusal.ForeignTable, "SELECT from a parent reads its inheritance children");
@@ -75,7 +74,7 @@ public class DatabaseGateReachTests
             DatabaseObjectDetail detail = DatabaseObjectAssembler.Detail(gate, View("remote_peek", [read]));
 
             detail.Relation!.Rows.Refusal.Should().Be(DatabaseRefusal.ForeignTable, read.Name);
-            detail.Relation.Rows.Reason.Should().Be(DatabaseGate.ForeignViewDenial);
+            detail.Relation.Rows.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.ForeignViewDenial);
             detail.Relation.DefinitionAvailable.Should().BeTrue("the query names what the list shows anyway: " + read.Name);
         }
     }
@@ -92,14 +91,14 @@ public class DatabaseGateReachTests
                 new CatalogColumn("virtual_col", 3, "integer", true, "id * 3", string.Empty, "v", true, null),
             ],
             [
-                new CatalogConstraint("bookings_pkey", "p", "PRIMARY KEY (id, valid_at WITHOUT OVERLAPS)", Temporal: true),
-                new CatalogConstraint("bookings_code_key", "u", "UNIQUE (code)"),
+                CatalogTestFacts.Constraint("bookings_pkey", "p", "PRIMARY KEY (id, valid_at WITHOUT OVERLAPS)", temporal: true),
+                CatalogTestFacts.Constraint("bookings_code_key", "u", "UNIQUE (code)"),
             ],
             [],
             [],
             new CatalogList<CatalogForeignKey>(
                 [
-                    new CatalogForeignKey("legacy", "bookings", ["id", "valid_at"], "legacy", "rooms", ["id", "valid_at"], "bookings_room_fkey", true, "a", "a")
+                    CatalogTestFacts.ForeignKey("legacy", "bookings", ["id", "valid_at"], "legacy", "rooms", ["id", "valid_at"], "bookings_room_fkey", true, "a", "a") with
                     {
                         Period = true,
                     },
@@ -145,7 +144,7 @@ public class DatabaseGateReachTests
             Relation("legacy", "readings", "p") with { DescendantSchemas = ["legacy", "secrets"] }, other, viewRefusal: null);
 
         withheld.Refusal.Should().Be(DatabaseRefusal.WithheldDependency);
-        withheld.Reason.Should().Be(DatabaseGate.WithheldDescendantDenial);
+        withheld.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.WithheldDescendantDenial);
 
         gate.RowsFor(Relation("legacy", "hypertable", "r") with { DescendantSchemas = ["cron"] }, other, viewRefusal: null)
             .Allowed.Should().BeTrue("an extension's schema - a hypertable's chunks - is never withheld for this");
@@ -154,7 +153,7 @@ public class DatabaseGateReachTests
             gate, View("readings_view", [Reads("readings_view", "legacy", "readings", "p", descendantSchemas: ["legacy", "secrets"])]));
 
         view.Relation!.Rows.Refusal.Should().Be(DatabaseRefusal.WithheldDependency);
-        view.Relation.Rows.Reason.Should().Be(DatabaseGate.WithheldDescendantViewDenial);
+        view.Relation.Rows.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.WithheldDescendantViewDenial);
         view.Relation.DefinitionAvailable.Should().BeTrue("the view's query names the parent, which is visible");
     }
 
@@ -194,7 +193,7 @@ public class DatabaseGateReachTests
             .Relation!.Rows.Allowed.Should().BeTrue("that store's policies allow it");
 
         DatabaseRowAccess refused = DatabaseObjectAssembler.Detail(
-                Gate(otherStores: OtherStore(new DatabaseStoreAccess(false, DatabaseRowAccess.Refused(DatabaseRefusal.StorePolicy, DatabaseGate.OtherStorePolicyDenial)))),
+                Gate(otherStores: OtherStore(new DatabaseStoreAccess(false, DatabaseRowAccess.Refused(DatabaseRefusal.StorePolicy, DataStudio.Marten.Services.MartenText.Instance.OtherStorePolicyDenial)))),
                 view)
             .Relation!.Rows;
 
@@ -241,7 +240,7 @@ public class DatabaseGateReachTests
         DatabaseObjectDetail detail = DatabaseObjectAssembler.Detail(gate, view);
 
         detail.Relation!.Rows.Refusal.Should().Be(DatabaseRefusal.WithheldDependency);
-        detail.Relation.Rows.Reason.Should().Be(DatabaseGate.OpaqueWithheldDenial);
+        detail.Relation.Rows.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.OpaqueWithheldDenial);
         detail.Relation.DefinitionAvailable.Should().BeTrue("the query names the function, not what the function reads");
 
         DatabaseObjectAssembler.Detail(gate, View("atomic", [], [Refers("atomic", "f", "legacy", "atomic", userCode: false)]))
@@ -310,7 +309,7 @@ public class DatabaseGateReachTests
         IReadOnlyDictionary<string, DatabaseStoreAccess>? otherStores = null,
         bool capability = true) =>
         new(StoreSchemas(), live ?? Live, ["quartz", "legacy", OtherSchema], capability, false, capability ? true : null,
-            classifier ?? Classifier(), DataStudio.Marten.Services.MartenText.Instance, null, DatabaseRefusal.WritePolicy, "default", otherStores);
+            classifier ?? Classifier(), DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole(), null, DatabaseRefusal.WritePolicy, "default", otherStores);
 
     private static Dictionary<string, DatabaseStoreAccess> OtherStore(DatabaseStoreAccess access) =>
         new(StringComparer.OrdinalIgnoreCase) { [OtherStoreKey] = access };
@@ -324,10 +323,10 @@ public class DatabaseGateReachTests
         bool foreignDescendant = false,
         IReadOnlyList<string>? descendantSchemas = null,
         bool throughMaterializedView = false) =>
-        new("legacy", view, schema, name, kind, depth, foreignDescendant, descendantSchemas, throughMaterializedView);
+        CatalogTestFacts.Dependency("legacy", view, schema, name, kind, depth, foreignDescendant, descendantSchemas, throughMaterializedView);
 
     private static CatalogViewReference Refers(string view, string kind, string schema, string name, bool userCode = false, bool definer = false) =>
-        new("legacy", view, kind, schema, name, userCode, 1, definer);
+        CatalogTestFacts.Reference("legacy", view, kind, schema, name, userCode, 1, definer);
 
     private static CatalogRelationDetail View(
         string name,
@@ -347,7 +346,7 @@ public class DatabaseGateReachTests
         };
 
     private static CatalogRoutine Routine(string schema, string name) =>
-        new(schema, name, string.Empty, "f", "void", "plpgsql", "v", false, [], null);
+        new(schema, name, string.Empty, DatabaseObjectKind.Function, "void", "plpgsql", "v", false, [], null);
 
     private static CatalogSnapshot Snapshot(
         IReadOnlyList<CatalogRelation>? relations = null,

@@ -1,6 +1,5 @@
 using DataStudio.Marten.Services;
 using DataStudio.Database.Services.Live;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -9,6 +8,7 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Relationships;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Integration.Tests.Relationships;
 

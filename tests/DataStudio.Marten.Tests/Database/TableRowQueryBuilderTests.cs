@@ -141,7 +141,7 @@ public class TableRowQueryBuilderTests
 
         Action shortKey = () => TableRowQueryBuilder.BuildList(Triggers(cursor: new TableRowCursor(null, false, null, ["s"])));
 
-        Action ctidOnKey = () => TableRowQueryBuilder.BuildList(Triggers(cursor: new TableRowCursor(null, false, null, ["(0,1)"], IsCtid: true)));
+        Action ctidOnKey = () => TableRowQueryBuilder.BuildList(Triggers(cursor: new TableRowCursor(null, false, null, ["(0,1)"], IsLocator: true)));
 
         otherSort.Should().Throw<ArgumentException>();
         otherDirection.Should().Throw<ArgumentException>();
@@ -161,9 +161,9 @@ public class TableRowQueryBuilderTests
             Schema = "legacy",
             Name = "audit_log",
             Columns = [new TableRowColumnRead("actor", "text")],
-            Paging = TableRowPagingMode.Ctid,
+            Paging = TableRowPagingMode.Locator,
             SelectLocator = true,
-            Cursor = new TableRowCursor(null, false, null, ["(3,17)"], IsCtid: true),
+            Cursor = new TableRowCursor(null, false, null, ["(3,17)"], IsLocator: true),
             PageSize = 50,
         });
 
@@ -186,10 +186,10 @@ public class TableRowQueryBuilderTests
             Schema = "legacy",
             Name = "audit_log",
             Columns = [new TableRowColumnRead("actor", "text")],
-            Paging = TableRowPagingMode.Ctid,
+            Paging = TableRowPagingMode.Locator,
             SelectLocator = true,
             SortColumn = "entity_key",
-            Cursor = new TableRowCursor("entity_key", false, "7", ["(3,17)"], IsCtid: true),
+            Cursor = new TableRowCursor("entity_key", false, "7", ["(3,17)"], IsLocator: true),
             PageSize = 50,
         });
 
@@ -574,9 +574,9 @@ public class TableRowQueryBuilderTests
             Schema = "legacy",
             Name = "audit_log",
             Columns = columns,
-            Paging = TableRowPagingMode.Ctid,
+            Paging = TableRowPagingMode.Locator,
             SelectLocator = true,
-            Cursor = new TableRowCursor(null, false, null, [value], IsCtid: true),
+            Cursor = new TableRowCursor(null, false, null, [value], IsLocator: true),
             PageSize = 5,
             Filter = filter,
         });

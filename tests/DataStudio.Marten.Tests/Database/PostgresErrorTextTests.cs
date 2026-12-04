@@ -143,7 +143,7 @@ public class PostgresErrorTextTests
         ];
 
         DatabaseGate gate = new(
-            DatabaseTestStores.StoreSchemas(), live, ["quartz"], true, false, true, DatabaseTestStores.Classifier(), DataStudio.Marten.Services.MartenText.Instance);
+            DatabaseTestStores.StoreSchemas(), live, ["quartz"], true, false, true, DatabaseTestStores.Classifier(), DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole());
 
         gate.WithheldSchemas.Should().Contain("hr", "the premise");
 

@@ -357,7 +357,8 @@ public sealed class MaintenanceServiceTests : IAsyncDisposable
                 readOnly: false,
                 authorized: open ? true : null,
                 new DatabaseObjectClassifier([]),
-                DataStudio.Postgres.Services.Postgres.PostgresText.Instance);
+                DataStudio.Postgres.Services.Postgres.PostgresText.Instance,
+                PostgresEngine.ForRole());
 
             return Task.FromResult(new DatabaseGateRead(built, DatabaseRefusal.None, null));
         }

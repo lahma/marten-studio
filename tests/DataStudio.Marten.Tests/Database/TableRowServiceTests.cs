@@ -41,7 +41,7 @@ public class TableRowServiceTests
         TableRowPlan current = TableRowService.Plan(
             TableRowTestData.Relation(), columns, null, TableRowPagingPreference.Keyset, null, false, tidRange: true);
 
-        current.Mode.Should().Be(TableRowPagingMode.Ctid);
+        current.Mode.Should().Be(TableRowPagingMode.Locator);
         current.SelectLocator.Should().BeTrue();
         current.Describe(0).OrderColumns.Should().Equal("ctid");
 
@@ -54,7 +54,7 @@ public class TableRowServiceTests
         thirteen.Describe(0).OrderColumns.Should().Equal("ctid");
 
         TableRowService.Plan(TableRowTestData.Relation("m"), columns, null, TableRowPagingPreference.Keyset, null, false, tidRange: true)
-            .Mode.Should().Be(TableRowPagingMode.Ctid, "a materialized view is a heap too");
+            .Mode.Should().Be(TableRowPagingMode.Locator, "a materialized view is a heap too");
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public class TableRowServiceTests
         TableRowService.Plan(
                 TableRowTestData.Relation(), [TableRowTestData.Column("bad\"id", quotable: false)], key,
                 TableRowPagingPreference.Keyset, null, false, tidRange: true)
-            .Mode.Should().Be(TableRowPagingMode.Ctid);
+            .Mode.Should().Be(TableRowPagingMode.Locator);
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class TableRowServiceTests
         plan.Accepts(new TableRowCursor("next_fire_time", true, "1", ["a", "b", "c"])).Should().BeFalse();
         plan.Accepts(new TableRowCursor(null, false, null, ["a", "b", "c"])).Should().BeFalse();
         plan.Accepts(new TableRowCursor("next_fire_time", false, "1", ["a", "b"])).Should().BeFalse();
-        plan.Accepts(new TableRowCursor("next_fire_time", false, "1", ["(0,1)"], IsCtid: true)).Should().BeFalse();
+        plan.Accepts(new TableRowCursor("next_fire_time", false, "1", ["(0,1)"], IsLocator: true)).Should().BeFalse();
     }
 
     [Fact]
@@ -409,14 +409,12 @@ public class TableRowServiceTests
     [Fact]
     public void A_key_is_matched_by_name_or_by_its_only_case_variant()
     {
-        TableRowService.MatchedKey? exact = TableRowService.KeyOf(
-            StockKey, "r", new Dictionary<string, string> { ["sku"] = "S", ["region_code"] = "SE", ["warehouse_no"] = "1" }, allowLocator: false);
+        TableRowService.MatchedKey? exact = TableRowService.KeyOf(StockKey, DatabaseObjectKind.Table, new Dictionary<string, string> { ["sku"] = "S", ["region_code"] = "SE", ["warehouse_no"] = "1" }, allowLocator: false);
 
         exact!.Columns.Should().Equal("region_code", "warehouse_no", "sku");
         exact.Values.Should().Equal("SE", "1", "S");
 
-        TableRowService.KeyOf(
-                StockKey, "r", new Dictionary<string, string> { ["REGION_CODE"] = "SE", ["warehouse_no"] = "1", ["Sku"] = "S" }, allowLocator: false)!
+        TableRowService.KeyOf(StockKey, DatabaseObjectKind.Table, new Dictionary<string, string> { ["REGION_CODE"] = "SE", ["warehouse_no"] = "1", ["Sku"] = "S" }, allowLocator: false)!
             .Values.Should().Equal("SE", "1", "S");
     }
 
@@ -426,10 +424,10 @@ public class TableRowServiceTests
         // ?key.REGION_CODE=SE&key.Region_Code=SE&key.sku=SKU-002 - three entries for a three-column key.
         var twoVariants = new Dictionary<string, string> { ["REGION_CODE"] = "SE", ["Region_Code"] = "SE", ["sku"] = "SKU-002" };
 
-        Action keyOf = () => TableRowService.KeyOf(StockKey, "r", twoVariants, allowLocator: false);
+        Action keyOf = () => TableRowService.KeyOf(StockKey, DatabaseObjectKind.Table, twoVariants, allowLocator: false);
 
         keyOf.Should().NotThrow("a URL is not allowed to turn a refusal into an exception");
-        TableRowService.KeyOf(StockKey, "r", twoVariants, allowLocator: true).Should().BeNull();
+        TableRowService.KeyOf(StockKey, DatabaseObjectKind.Table, twoVariants, allowLocator: true).Should().BeNull();
     }
 
     [Fact]
@@ -437,10 +435,10 @@ public class TableRowServiceTests
     {
         var key = new DatabaseRowKey(DatabaseRowKeySource.PrimaryKey, "pk", ["A", "a"]);
 
-        TableRowService.KeyOf(key, "r", new Dictionary<string, string> { ["A"] = "1", ["a"] = "2" }, allowLocator: false)!
+        TableRowService.KeyOf(key, DatabaseObjectKind.Table, new Dictionary<string, string> { ["A"] = "1", ["a"] = "2" }, allowLocator: false)!
             .Values.Should().Equal(["1", "2"], "two quoted names that differ in case are two columns");
 
-        TableRowService.KeyOf(key, "r", new Dictionary<string, string> { ["x"] = "1", ["A"] = "2" }, allowLocator: false)
+        TableRowService.KeyOf(key, DatabaseObjectKind.Table, new Dictionary<string, string> { ["x"] = "1", ["A"] = "2" }, allowLocator: false)
             .Should().BeNull("'a' has no entry of its own, and 'A''s value is not also its");
     }
 
@@ -449,11 +447,11 @@ public class TableRowServiceTests
     {
         var ctid = new Dictionary<string, string> { ["ctid"] = "(0,1)" };
 
-        TableRowService.KeyOf(null, "r", ctid, allowLocator: true)!.Locator.Should().Be("(0,1)");
-        TableRowService.KeyOf(null, "m", ctid, allowLocator: true)!.Locator.Should().Be("(0,1)");
-        TableRowService.KeyOf(null, "v", ctid, allowLocator: true).Should().BeNull("a view has no ctid of its own");
-        TableRowService.KeyOf(null, "r", ctid, allowLocator: false).Should().BeNull();
-        TableRowService.KeyOf(StockKey, "r", ctid, allowLocator: true).Should().BeNull("a keyed table is read by its key");
+        TableRowService.KeyOf(null, DatabaseObjectKind.Table, ctid, allowLocator: true)!.Locator.Should().Be("(0,1)");
+        TableRowService.KeyOf(null, DatabaseObjectKind.MaterializedView, ctid, allowLocator: true)!.Locator.Should().Be("(0,1)");
+        TableRowService.KeyOf(null, DatabaseObjectKind.View, ctid, allowLocator: true).Should().BeNull("a view has no ctid of its own");
+        TableRowService.KeyOf(null, DatabaseObjectKind.Table, ctid, allowLocator: false).Should().BeNull();
+        TableRowService.KeyOf(StockKey, DatabaseObjectKind.Table, ctid, allowLocator: true).Should().BeNull("a keyed table is read by its key");
     }
 
     // ---------------------------------------------------------------------------------------------------

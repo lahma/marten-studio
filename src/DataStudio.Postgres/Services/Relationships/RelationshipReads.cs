@@ -13,6 +13,7 @@ using DataStudio.Postgres.Services.Sources;
 using Microsoft.Extensions.Logging;
 
 using Npgsql;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Postgres.Services.Relationships;
 
@@ -122,7 +123,7 @@ internal sealed class RelationshipReads
 
             return (new RelationshipDatabaseView(read.Gate, snapshot.Relations.Items, snapshot.Relations.Truncated), null);
         }
-        catch (Exception exception) when (DatabaseAccess.IsCatalogFailure(exception))
+        catch (Exception exception) when (access.IsCatalogFailure(exception))
         {
             // The screen says so beside a picture of the source's own nodes; the database's own trouble is what the
             // catalog read reports, and it is not a studio fault worth a Warning of its own.
@@ -131,7 +132,7 @@ internal sealed class RelationshipReads
                 logger.LogDebug(exception, "Data Studio drew the relationships of {StoreKey} without tables", StudioLogValue.Cap(scope.StoreKey));
             }
 
-            return (null, DatabaseAccess.CatalogFailure(exception, known));
+            return (null, access.CatalogFailure(exception, known));
         }
     }
 
@@ -212,7 +213,7 @@ internal sealed class RelationshipReads
 
                 set.UnionWith(BrowsableSchemaMatcher.Match(entries, live));
             }
-            catch (Exception exception) when (DatabaseAccess.IsCatalogFailure(exception))
+            catch (Exception exception) when (access.IsCatalogFailure(exception))
             {
                 // The source's own schemas still draw; the gate read beside this one fails the same way and says so
                 // on the screen.

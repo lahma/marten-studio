@@ -3,7 +3,6 @@ using AngleSharp.Dom;
 using Bunit;
 
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 
@@ -292,8 +291,8 @@ public class ObjectDetailPageTests
                 // The query is a definition, so what the tab says is the definitions' sentence, which names both ways in.
                 DataStudio.Marten.Services.MartenText.Instance.DefinitionCapabilityDenial)
             : (FakeDatabaseObjects.Access(),
-                DatabaseRowAccess.Refused(DatabaseRefusal.HiddenDependency, DatabaseGate.HiddenDependencyDenial),
-                DatabaseGate.HiddenDependencyDenial);
+                DatabaseRowAccess.Refused(DatabaseRefusal.HiddenDependency, DataStudio.Marten.Services.MartenText.Instance.HiddenDependencyDenial),
+                DataStudio.Marten.Services.MartenText.Instance.HiddenDependencyDenial);
 
         context.DatabaseObjects.Detail = detail with
         {
@@ -517,7 +516,7 @@ public class ObjectDetailPageTests
     public void A_link_outside_the_gate_gets_the_same_neutral_panel_and_leaks_nothing()
     {
         using var context = DatabasePageData.Context();
-        string sentence = DatabaseGate.SchemaDenial("secret", ["quartz", "legacy"], DataStudio.Marten.Services.MartenText.Instance);
+        string sentence = DatabaseGate.SchemaDenial("secret", ["quartz", "legacy"], DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole().IsSystemSchema);
         context.DatabaseObjects.Detail = DatabaseObjectDetail.Unavailable(DatabaseRefusal.SchemaNotBrowsable, sentence);
 
         var page = DatabasePageData.RenderObject(context, "secret", "payroll");
@@ -549,7 +548,7 @@ public class ObjectDetailPageTests
         context.DatabaseObjects.Detail = why switch
         {
             "policy" => DatabaseObjectDetail.Unavailable(DatabaseRefusal.WritePolicy, "Your account may not browse the database here."),
-            "withheld schema" => DatabaseObjectDetail.Unavailable(DatabaseRefusal.SchemaNotBrowsable, DatabaseGate.SchemaDenial("secret", ["quartz", "legacy"], DataStudio.Marten.Services.MartenText.Instance)),
+            "withheld schema" => DatabaseObjectDetail.Unavailable(DatabaseRefusal.SchemaNotBrowsable, DatabaseGate.SchemaDenial("secret", ["quartz", "legacy"], DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole().IsSystemSchema)),
             _ => null,
         };
 
@@ -614,7 +613,7 @@ public class ObjectDetailPageTests
     {
         using var context = DatabasePageData.Context();
         context.DatabaseObjects.Detail = DatabaseObjectDetail.Unavailable(
-            DatabaseRefusal.SchemaNotBrowsable, DatabaseGate.SchemaDenial("secret", ["quartz", "legacy"], DataStudio.Marten.Services.MartenText.Instance));
+            DatabaseRefusal.SchemaNotBrowsable, DatabaseGate.SchemaDenial("secret", ["quartz", "legacy"], DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole().IsSystemSchema));
 
         var page = DatabasePageData.RenderObject(context, "secret", "payroll");
 

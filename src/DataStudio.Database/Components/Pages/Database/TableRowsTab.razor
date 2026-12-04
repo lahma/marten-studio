@@ -479,7 +479,7 @@
     private RenderFragment RenderPagingNote(TableRowPage shown) => __builder =>
     {
         <div class="ms-row-paging-note">
-            <span class="ms-row-paging-parts" title="@(shown.EstimatedRows is null ? null : "Estimated from pg_class.reltuples, not counted (D8)")">@string.Join(" · ", RowPresentation.PagingNote(shown))</span>
+            <span class="ms-row-paging-parts" title="@(shown.EstimatedRows is null ? null : Settings.Text.EstimatedRowsTitle)">@string.Join(" · ", RowPresentation.PagingNote(shown))</span>
 
             @if (shown.Kind != DatabaseObjectKind.View)
             {

@@ -1,10 +1,7 @@
-using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Schema;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Settings;
-using DataStudio.Database.Services;
 
-namespace DataStudio.Postgres.Services.Database;
+namespace DataStudio.Database.Services.Database;
 
 /// <summary>
 /// One visitor's database-browser gate for one resolved scope: which schemas they may see, and whose
@@ -78,7 +75,7 @@ internal sealed class DatabaseGate
     private readonly string? sqlConsoleRole;
     private readonly string? storeKey;
     private readonly IReadOnlyDictionary<string, DatabaseStoreAccess> otherStores;
-    private readonly StudioText text;
+    private readonly DatabaseText text;
 
     /// <summary>Builds the gate from what the service has established.</summary>
     /// <param name="storeSchemas">The store's own schemas, declaration order.</param>
@@ -89,9 +86,10 @@ internal sealed class DatabaseGate
     /// <param name="authorized">The policies' answer; <see langword="null" /> when not asked.</param>
     /// <param name="classifier">Whose each object is.</param>
     /// <param name="text">
-    /// The module's own words for each refusal (<see cref="IDiagnosticsSettings.Text" />): <c>DatabaseAccess</c>, the gate's one
+    /// The module's own words for each refusal (<c>IDatabaseCoreSettings.Text</c>): <c>DatabaseAccess</c>, the gate's one
     /// builder, hands the settings' over, and a test says whose it is building for.
     /// </param>
+    /// <param name="engine">The engine behind the database: whose system schemas are never browsable, and which names can be put into SQL.</param>
     /// <param name="sqlConsoleRole">The role reads run as, for the privilege sentence.</param>
     /// <param name="policyRefusal">
     /// When <paramref name="authorized" /> is <see langword="false" />, which policy said no:
@@ -120,7 +118,8 @@ internal sealed class DatabaseGate
         bool readOnly,
         bool? authorized,
         IDatabaseObjectClassifier classifier,
-        StudioText text,
+        DatabaseText text,
+        IDatabaseEngine engine,
         string? sqlConsoleRole = null,
         DatabaseRefusal policyRefusal = DatabaseRefusal.WritePolicy,
         string? storeKey = null,
@@ -133,10 +132,12 @@ internal sealed class DatabaseGate
         ArgumentNullException.ThrowIfNull(configuredEntries);
         ArgumentNullException.ThrowIfNull(classifier);
         ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(engine);
 
         readOnlyOption ??= text.OptionName("ReadOnly");
 
         Classifier = classifier;
+        Engine = engine;
         this.text = text;
         this.configuredEntries = configuredEntries;
         this.sqlConsoleRole = sqlConsoleRole;
@@ -155,7 +156,7 @@ internal sealed class DatabaseGate
                     : (DatabaseRefusal.None, null);
 
         browsable = closedBy == DatabaseRefusal.None
-            ? new HashSet<string>(BrowsableSchemaMatcher.Match(configuredEntries, liveSchemas), StringComparer.Ordinal)
+            ? new HashSet<string>(BrowsableSchemaEntries.Match(configuredEntries, liveSchemas, engine.IsSystemSchema), StringComparer.Ordinal)
             : new HashSet<string>(StringComparer.Ordinal);
 
         // The second way in to a definition. BrowseDatabase implies it, so an open browse gate leaves nothing for it to
@@ -172,7 +173,7 @@ internal sealed class DatabaseGate
             ? browsable
             : definitionsPass
                 ? new HashSet<string>(
-                    BrowsableSchemaMatcher.Match(configuredEntries.Where(static x => x != BrowsableSchemaMatcher.Everything), liveSchemas),
+                    BrowsableSchemaEntries.Match(configuredEntries.Where(static x => x != BrowsableSchemaEntries.Everything), liveSchemas, engine.IsSystemSchema),
                     StringComparer.Ordinal)
                 : new HashSet<string>(StringComparer.Ordinal);
 
@@ -187,7 +188,7 @@ internal sealed class DatabaseGate
 
         HashSet<string> shown = new(visible, StringComparer.Ordinal);
         withheld = new HashSet<string>(
-            liveSchemas.Where(x => !BrowsableSchemaMatcher.IsSystemSchema(x.Name) && !shown.Contains(x.Name)).Select(static x => x.Name),
+            liveSchemas.Where(x => !engine.IsSystemSchema(x.Name) && !shown.Contains(x.Name)).Select(static x => x.Name),
             StringComparer.Ordinal);
         WithheldSchemaCount = withheld.Count;
 
@@ -243,7 +244,7 @@ internal sealed class DatabaseGate
     /// that is off was never asked.
     /// </remarks>
     private static (DatabaseRefusal Refusal, string Denial) DefinitionsClosure(
-        StudioText text,
+        DatabaseText text,
         string readOnlyOption,
         bool readOnly,
         bool browseEnabled,
@@ -283,67 +284,14 @@ internal sealed class DatabaseGate
                 ? nameof(StudioCapability.ViewDefinitions)
                 : nameof(StudioCapability.BrowseDatabase);
 
-    /// <summary>What a view that reaches into a withheld schema says.</summary>
-    public const string WithheldDependencyDenial = "It reads from a schema you cannot see.";
-
-    /// <summary>What a view that calls a function says, while any document type may be hidden.</summary>
-    public const string OpaqueDependencyDenial =
-        "It calls a function; the studio cannot tell what that function reads.";
-
-    /// <summary>What a view over a hidden type's table says.</summary>
-    public const string HiddenDependencyDenial =
-        "This view reads a table whose document type the host hides from the studio " +
-        "(MartenOptions.IsDocumentTypeVisible), so its rows and its query are not shown.";
-
-    /// <summary>What a partitioned table with a foreign partition, or a table with a foreign child, says.</summary>
-    public const string ForeignDescendantDenial =
-        "One of its partitions (or inheritance children) is a foreign table: reading its rows would reach the " +
-        "remote server, so they are never read.";
-
-    /// <summary>What a view whose rows would be read from a foreign table says.</summary>
-    public const string ForeignViewDenial =
-        "This view reads a foreign table - directly, or through a partition or an inheritance child of a table " +
-        "it reads - so reading its rows would reach the remote server, and they are never read.";
-
-    /// <summary>What a relation whose partitions or children sit in a withheld schema says about its rows.</summary>
-    public const string WithheldDescendantDenial =
-        "Some of its rows are stored in a partition or child table in a schema you cannot see, so they are " +
-        "not shown.";
-
-    /// <summary>What a view over such a relation says about its rows.</summary>
-    public const string WithheldDescendantViewDenial =
-        "This view reads a table some of whose rows are stored in a partition or child table in a schema you " +
-        "cannot see, so its rows are not shown.";
-
-    /// <summary>
-    /// What a view that calls a function the studio cannot see into says about its rows, while some schema
-    /// the reading role may read is withheld from this visitor.
-    /// </summary>
-    public const string OpaqueWithheldDenial =
-        "This view calls a function whose body the studio cannot follow (PL/pgSQL, or SQL in a string), and " +
-        "there are schemas the studio's Postgres role can read that you cannot see here: the function could " +
-        "read them, so its rows are not shown. A function with a SQL-standard body (BEGIN ATOMIC or RETURN) " +
-        "is followed instead.";
-
-    /// <summary>What a view over a document table no store declares says, while hiding is configured.</summary>
-    public const string UndeclaredDocumentDenial =
-        "This view reads a Marten document table that no registered store declares yet, and the host hides " +
-        "some document types from the studio (MartenOptions.IsDocumentTypeVisible), so the studio " +
-        "cannot tell whether this one is hidden.";
-
-    /// <summary>What another store's refused store policy says about that store's rows.</summary>
-    public const string OtherStorePolicyDenial =
-        "It belongs to another Marten store, and the store policy (MartenOptions.StoreAuthorizationPolicy) " +
-        "refused your account that store, with no tenant selected.";
-
-    /// <summary>What another store's refused write policy says about that store's rows.</summary>
-    public const string OtherStoreWritePolicyDenial =
-        "It belongs to another Marten store, and the write policy (MartenOptions.WriteAuthorizationPolicy, " +
-        "or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that store, with " +
-        "no tenant selected.";
-
     /// <summary>Whose each object is.</summary>
     public IDatabaseObjectClassifier Classifier { get; }
+
+    /// <summary>The engine behind the database.</summary>
+    public IDatabaseEngine Engine { get; }
+
+    /// <summary>The module's own words for each refusal.</summary>
+    public DatabaseText Text => text;
 
     /// <summary>The per-visitor state, as a page draws it.</summary>
     public DatabaseAccessState State { get; }
@@ -379,7 +327,7 @@ internal sealed class DatabaseGate
     public bool IsWithheld(string schema)
     {
         ArgumentNullException.ThrowIfNull(schema);
-        return !BrowsableSchemaMatcher.IsSystemSchema(schema) && !CanSeeStructure(schema);
+        return !Engine.IsSystemSchema(schema) && !CanSeeStructure(schema);
     }
 
     /// <summary>
@@ -451,27 +399,27 @@ internal sealed class DatabaseGate
         foreach (CatalogViewReference reference in references)
         {
             reachesWithheld |= IsWithheldDependency(reference.Schema);
-            callsCode |= reference.Kind == "f" && reference.UserCode;
+            callsCode |= reference.Kind == CatalogReferenceKind.Function && reference.UserCode;
         }
 
         if (hidden)
         {
-            return DatabaseRowAccess.Refused(DatabaseRefusal.HiddenDependency, HiddenDependencyDenial);
+            return DatabaseRowAccess.Refused(DatabaseRefusal.HiddenDependency, text.HiddenDependencyDenial);
         }
 
         if (undeclared)
         {
-            return DatabaseRowAccess.Refused(DatabaseRefusal.HiddenDependency, UndeclaredDocumentDenial);
+            return DatabaseRowAccess.Refused(DatabaseRefusal.HiddenDependency, text.UndeclaredDocumentDenial);
         }
 
         if (reachesWithheld)
         {
-            return DatabaseRowAccess.Refused(DatabaseRefusal.WithheldDependency, WithheldDependencyDenial);
+            return DatabaseRowAccess.Refused(DatabaseRefusal.WithheldDependency, text.WithheldDependencyDenial);
         }
 
         if (callsCode && Classifier.MayHideDocumentTypes)
         {
-            return DatabaseRowAccess.Refused(DatabaseRefusal.HiddenDependency, OpaqueDependencyDenial);
+            return DatabaseRowAccess.Refused(DatabaseRefusal.HiddenDependency, text.OpaqueDependencyDenial);
         }
 
         return null;
@@ -534,7 +482,7 @@ internal sealed class DatabaseGate
             return DatabaseRowAccess.Granted;
         }
 
-        return DatabaseRowAccess.Refused(DatabaseRefusal.SchemaNotBrowsable, SchemaDenial(schema, configuredEntries, text));
+        return DatabaseRowAccess.Refused(DatabaseRefusal.SchemaNotBrowsable, SchemaDenial(schema, configuredEntries, text, Engine.IsSystemSchema));
     }
 
     /// <summary>Whether this visitor may read the definition of an object in <paramref name="schema" />.</summary>
@@ -579,7 +527,7 @@ internal sealed class DatabaseGate
 
         return definitionSchemas.Contains(schema)
             ? DatabaseRowAccess.Granted
-            : DatabaseRowAccess.Refused(DatabaseRefusal.SchemaNotBrowsable, DefinitionSchemaDenial(schema, configuredEntries, text));
+            : DatabaseRowAccess.Refused(DatabaseRefusal.SchemaNotBrowsable, DefinitionSchemaDenial(schema, configuredEntries, text, Engine.IsSystemSchema));
     }
 
     /// <summary>Whether this visitor may read the current value of a sequence in <paramref name="schema" />.</summary>
@@ -617,7 +565,7 @@ internal sealed class DatabaseGate
         RowsFor(
             relation,
             ownership,
-            dependsOnHidden ? DatabaseRowAccess.Refused(DatabaseRefusal.HiddenDependency, HiddenDependencyDenial) : null);
+            dependsOnHidden ? DatabaseRowAccess.Refused(DatabaseRefusal.HiddenDependency, text.HiddenDependencyDenial) : null);
 
     /// <summary>Whether this visitor may read <paramref name="relation" />'s rows, and the sentence when not.</summary>
     /// <param name="relation">The relation, as the catalog has it.</param>
@@ -690,7 +638,7 @@ internal sealed class DatabaseGate
                     "included) is never browsed raw.");
         }
 
-        if (relation.Kind == "f")
+        if (relation.Kind == DatabaseObjectKind.ForeignTable)
         {
             return DatabaseRowAccess.Refused(
                 DatabaseRefusal.ForeignTable,
@@ -708,7 +656,7 @@ internal sealed class DatabaseGate
             return marten;
         }
 
-        if (!DatabaseCatalogQueries.IsQuotable(relation.Schema) || !DatabaseCatalogQueries.IsQuotable(relation.Name))
+        if (!Engine.IsQuotable(relation.Schema) || !Engine.IsQuotable(relation.Name))
         {
             return DatabaseRowAccess.Refused(
                 DatabaseRefusal.Unquotable,
@@ -730,7 +678,7 @@ internal sealed class DatabaseGate
             return otherStore;
         }
 
-        if (relation.Kind is "v" or "m" && viewReads is not null)
+        if (relation.Kind is DatabaseObjectKind.View or DatabaseObjectKind.MaterializedView && viewReads is not null)
         {
             foreach (CatalogViewDependency read in viewReads)
             {
@@ -757,8 +705,7 @@ internal sealed class DatabaseGate
                 DatabaseRefusal.NoPrivilege,
                 sqlConsoleRole is null
                     ? text.NoSelectPrivilege
-                    : "The role '" + sqlConsoleRole + "' (" + text.OptionName("SqlConsoleRole") + ") has no SELECT " +
-                      "privilege on it.");
+                    : text.NoSelectPrivilegeForRole(sqlConsoleRole));
         }
 
         return DatabaseRowAccess.Granted;
@@ -772,25 +719,25 @@ internal sealed class DatabaseGate
     /// </summary>
     /// <param name="relation">The relation, as the catalog has it.</param>
     /// <param name="viewReads">For a view, what it reads; ignored for anything else.</param>
-    internal static DatabaseRowAccess? ForeignReach(CatalogRelation relation, IEnumerable<CatalogViewDependency>? viewReads)
+    internal DatabaseRowAccess? ForeignReach(CatalogRelation relation, IEnumerable<CatalogViewDependency>? viewReads)
     {
         ArgumentNullException.ThrowIfNull(relation);
 
-        if (relation.Kind is "p" or "r" && relation.ForeignDescendant)
+        if (relation.Kind is DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.Table && relation.ForeignDescendant)
         {
-            return DatabaseRowAccess.Refused(DatabaseRefusal.ForeignTable, ForeignDescendantDenial);
+            return DatabaseRowAccess.Refused(DatabaseRefusal.ForeignTable, text.ForeignDescendantDenial);
         }
 
-        if (relation.Kind != "v" || viewReads is null)
+        if (relation.Kind != DatabaseObjectKind.View || viewReads is null)
         {
             return null;
         }
 
         foreach (CatalogViewDependency read in viewReads)
         {
-            if (!read.ThroughMaterializedView && (read.Kind == "f" || (read.Kind is "p" or "r" && read.ForeignDescendant)))
+            if (!read.ThroughMaterializedView && (read.Kind == DatabaseObjectKind.ForeignTable || (read.Kind is DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.Table && read.ForeignDescendant)))
             {
-                return DatabaseRowAccess.Refused(DatabaseRefusal.ForeignTable, ForeignViewDenial);
+                return DatabaseRowAccess.Refused(DatabaseRefusal.ForeignTable, text.ForeignViewDenial);
             }
         }
 
@@ -804,7 +751,7 @@ internal sealed class DatabaseGate
     /// </summary>
     private DatabaseRowAccess? MartenReach(CatalogRelation relation, IReadOnlyList<CatalogViewDependency>? viewReads)
     {
-        if (relation.Kind is not ("v" or "m") || viewReads is null)
+        if (relation.Kind is not (DatabaseObjectKind.View or DatabaseObjectKind.MaterializedView) || viewReads is null)
         {
             return null;
         }
@@ -834,7 +781,7 @@ internal sealed class DatabaseGate
 
         DatabaseRowAccess other = otherStores.TryGetValue(key, out DatabaseStoreAccess? access)
             ? access.Rows
-            : DatabaseRowAccess.Refused(DatabaseRefusal.StorePolicy, OtherStorePolicyDenial);
+            : DatabaseRowAccess.Refused(DatabaseRefusal.StorePolicy, text.OtherStorePolicyDenial);
 
         return other.Allowed ? null : other;
     }
@@ -846,21 +793,21 @@ internal sealed class DatabaseGate
     /// </summary>
     private DatabaseRowAccess? WithheldReach(CatalogRelation relation, IReadOnlyList<CatalogViewDependency>? viewReads)
     {
-        if (relation.Kind is "p" or "r" && relation.DescendantSchemas is { } own && own.Any(IsWithheldDependency))
+        if (relation.Kind is DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.Table && relation.DescendantSchemas is { } own && own.Any(IsWithheldDependency))
         {
-            return DatabaseRowAccess.Refused(DatabaseRefusal.WithheldDependency, WithheldDescendantDenial);
+            return DatabaseRowAccess.Refused(DatabaseRefusal.WithheldDependency, text.WithheldDescendantDenial);
         }
 
-        if (relation.Kind is not ("v" or "m") || viewReads is null)
+        if (relation.Kind is not (DatabaseObjectKind.View or DatabaseObjectKind.MaterializedView) || viewReads is null)
         {
             return null;
         }
 
         foreach (CatalogViewDependency read in viewReads)
         {
-            if (read.Kind is "p" or "r" && read.DescendantSchemas is { } schemas && schemas.Any(IsWithheldDependency))
+            if (read.Kind is DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.Table && read.DescendantSchemas is { } schemas && schemas.Any(IsWithheldDependency))
             {
-                return DatabaseRowAccess.Refused(DatabaseRefusal.WithheldDependency, WithheldDescendantViewDenial);
+                return DatabaseRowAccess.Refused(DatabaseRefusal.WithheldDependency, text.WithheldDescendantViewDenial);
             }
         }
 
@@ -882,16 +829,16 @@ internal sealed class DatabaseGate
     /// </remarks>
     private DatabaseRowAccess? OpaqueReach(CatalogRelation relation, IReadOnlyList<CatalogViewReference>? viewReferences)
     {
-        if (relation.Kind is not ("v" or "m") || viewReferences is null || (!readableWithheld && !anyWithheld))
+        if (relation.Kind is not (DatabaseObjectKind.View or DatabaseObjectKind.MaterializedView) || viewReferences is null || (!readableWithheld && !anyWithheld))
         {
             return null;
         }
 
         foreach (CatalogViewReference reference in viewReferences)
         {
-            if (reference.Kind == "f" && reference.UserCode && (readableWithheld || (reference.SecurityDefiner && anyWithheld)))
+            if (reference.Kind == CatalogReferenceKind.Function && reference.UserCode && (readableWithheld || (reference.SecurityDefiner && anyWithheld)))
             {
-                return DatabaseRowAccess.Refused(DatabaseRefusal.WithheldDependency, OpaqueWithheldDenial);
+                return DatabaseRowAccess.Refused(DatabaseRefusal.WithheldDependency, text.OpaqueWithheldDenial);
             }
         }
 
@@ -902,17 +849,17 @@ internal sealed class DatabaseGate
     /// What a schema <c>ViewDefinitions</c> alone does not admit says about a definition in it - the kit's sentence
     /// (<see cref="DatabaseDenials.DefinitionSchemaDenial" />) with Postgres' system schemas.
     /// </summary>
-    internal static string DefinitionSchemaDenial(string schema, IReadOnlyList<string> configuredEntries, StudioText text) =>
-        DatabaseDenials.DefinitionSchemaDenial(schema, configuredEntries, text, BrowsableSchemaMatcher.IsSystemSchema);
+    internal static string DefinitionSchemaDenial(string schema, IReadOnlyList<string> configuredEntries, DatabaseText text, Func<string, bool> isSystemSchema) =>
+        DatabaseDenials.DefinitionSchemaDenial(schema, configuredEntries, text, isSystemSchema);
 
     /// <summary>What a definition of an object Marten owns says to a visitor <c>ViewDefinitions</c> alone admits.</summary>
-    internal static string MartenDefinitionDenial(StudioText text)
+    internal static string MartenDefinitionDenial(DatabaseText text)
     {
         ArgumentNullException.ThrowIfNull(text);
         return text.StoreDefinitionDenial;
     }
 
     /// <summary>What a schema outside <c>BrowsableSchemas</c> says - the kit's sentence (<see cref="DatabaseDenials.SchemaDenial" />) with Postgres' system schemas.</summary>
-    internal static string SchemaDenial(string schema, IReadOnlyList<string> configuredEntries, StudioText text) =>
-        DatabaseDenials.SchemaDenial(schema, configuredEntries, text, BrowsableSchemaMatcher.IsSystemSchema);
+    internal static string SchemaDenial(string schema, IReadOnlyList<string> configuredEntries, DatabaseText text, Func<string, bool> isSystemSchema) =>
+        DatabaseDenials.SchemaDenial(schema, configuredEntries, text, isSystemSchema);
 }

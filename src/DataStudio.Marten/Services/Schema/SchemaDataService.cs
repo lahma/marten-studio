@@ -886,7 +886,7 @@ internal sealed partial class SchemaDataService : ISchemaDataService
                 }
 
                 bool declaredHere = declarations.Functions.Contains(SchemaKey.For(row.Schema, row.Name));
-                DatabaseObjectKind kind = DatabaseObjectKinds.FromProkind(row.Kind);
+                DatabaseObjectKind kind = CatalogDecoders.RoutineKind(row.Kind);
 
                 DatabaseObjectOwnership ownership = classifier?.ClassifyRoutine(row.Schema, row.Name)
                     ?? (declaredHere || DatabaseObjectClassifier.IsMartenName(row.Name)
@@ -1631,9 +1631,9 @@ internal sealed partial class SchemaDataService : ISchemaDataService
                 ? (read.Gate, null)
                 : (null, read.Reason ?? "The database browser's gate could not be read.");
         }
-        catch (Exception exception) when (DatabaseAccess.IsCatalogFailure(exception))
+        catch (Exception exception) when (databaseAccess.IsCatalogFailure(exception))
         {
-            return (null, DatabaseAccess.CatalogFailure(exception));
+            return (null, databaseAccess.CatalogFailure(exception));
         }
     }
 

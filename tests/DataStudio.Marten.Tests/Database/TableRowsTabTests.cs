@@ -201,7 +201,7 @@ public class TableRowsTabTests
                 new TableRow(null, "(0,4)", [Bytes(png, 30)]),
             ],
             key: null,
-            mode: TableRowPagingMode.Ctid,
+            mode: TableRowPagingMode.Locator,
             name: "integration_messages");
         context.TableRows.Cell = new TableCellValue { Found = true, Bytes = longNote, FullLength = longNote.Length, Cap = 512 * 1024 };
 

@@ -48,7 +48,7 @@
         @* A studio over plain data sources declares no key of its own: what is drawn is what Postgres has. *@
         <p class="ms-schema-note">
             Every foreign key between the tables of this database that you may see, as @Settings.Text.EngineName has them. Counts
-            are <code>pg_class</code> estimates; nothing on this screen writes anything.
+            are <code>@Settings.Text.RelationshipCountSource</code> estimates; nothing on this screen writes anything.
         </p>
     }
     else if (graph.Tables.Count > 0)
@@ -56,14 +56,14 @@
         <p class="ms-schema-note">
             Every foreign key between this store's document types, as <code>StoreOptions</code> declares them
             and as @Settings.Text.EngineName actually has them, and between them and the other tables of this database that you
-            may see. Counts are <code>pg_class</code> estimates; nothing on this screen writes anything.
+            may see. Counts are <code>@Settings.Text.RelationshipCountSource</code> estimates; nothing on this screen writes anything.
         </p>
     }
     else
     {
         <p class="ms-schema-note">
             Every foreign key between this store's document types, as <code>StoreOptions</code> declares them
-            and as @Settings.Text.EngineName actually has them. Counts are <code>pg_class</code> estimates; nothing on this
+            and as @Settings.Text.EngineName actually has them. Counts are <code>@Settings.Text.RelationshipCountSource</code> estimates; nothing on this
             screen writes anything.
         </p>
     }

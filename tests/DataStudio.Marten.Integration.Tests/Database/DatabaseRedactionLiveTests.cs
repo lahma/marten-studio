@@ -3,7 +3,6 @@ using System.Text.Json;
 using Marten;
 
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Services.Database;
 
 using Microsoft.Extensions.DependencyInjection;
 using DataStudio.Postgres.Internal.Sql;
@@ -233,7 +232,7 @@ public class DatabaseRedactionLiveTests(DatabaseRedactionLiveTests.Fixture fixtu
             x.RequireRowAccessAsync(BrowserHost.Scope, fixture.LegacySchema, "fn_peek", cancellationToken: Token));
 
         withheld.Refusal.Should().Be(DatabaseRefusal.WithheldDependency, "the role can read a schema this visitor may not see");
-        withheld.Reason.Should().Be(DatabaseGate.OpaqueWithheldDenial);
+        withheld.Reason.Should().Be(DataStudio.Marten.Services.MartenText.Instance.OpaqueWithheldDenial);
 
         DatabaseObjectDefinition query = await nothingHidden.ObjectsAsync(x => x.GetDefinitionAsync(
             BrowserHost.Scope, new DatabaseObjectRef(DatabaseObjectKind.View, fixture.LegacySchema, "fn_peek"), Token));

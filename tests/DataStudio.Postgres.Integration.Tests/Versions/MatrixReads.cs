@@ -9,6 +9,7 @@ using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Storage;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Postgres.Integration.Tests.Versions;
 

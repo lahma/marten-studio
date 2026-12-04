@@ -100,7 +100,7 @@ public class TableRowLiveTests(TableRowLiveTests.Fixture fixture) : IClassFixtur
 
         List<TableRowPage> pages = await host.WalkAsync("legacy", "audit_log", new TableRowRequest { PageSize = 40 });
 
-        pages.Should().OnlyContain(static x => x.State == TableRowPageState.Loaded && x.Paging!.Mode == TableRowPagingMode.Ctid);
+        pages.Should().OnlyContain(static x => x.State == TableRowPageState.Loaded && x.Paging!.Mode == TableRowPagingMode.Locator);
 
         List<TableRow> rows = [.. pages.SelectMany(static x => x.Rows)];
 
@@ -222,7 +222,7 @@ public class TableRowLiveTests(TableRowLiveTests.Fixture fixture) : IClassFixtur
         TableRowPage populated = await host.RowsAsync(x => x.ListRowsAsync(RowsHost.Scope, "legacy", "stock_by_region", new TableRowRequest(), Token));
 
         populated.State.Should().Be(TableRowPageState.Loaded, populated.Error?.Sentence);
-        populated.Paging!.Mode.Should().Be(TableRowPagingMode.Ctid, "a populated materialized view is a heap with no key");
+        populated.Paging!.Mode.Should().Be(TableRowPagingMode.Locator, "a populated materialized view is a heap with no key");
         populated.Rows.Should().NotBeEmpty();
     }
 

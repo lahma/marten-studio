@@ -107,12 +107,11 @@ internal static class StudioCoreRegistration
         // caches is a fact about the database, the same for every circuit, and the per-visitor gate is
         // applied after the cache. The gate and the service are about one circuit's visitor, so scoped.
         // The notice logs event 9230 once at host start and changes nothing else about startup.
-        services.TryAddSingleton<DatabaseCatalog>();
-        services.TryAddScoped<DatabaseAccess>();
-        services.TryAddScoped<IDatabaseObjectService, DatabaseObjectService>();
-
-        // 1.2-SCOPE-3: Find by id, the relation kind: the kit's contributor, which asks the object service registered just above and so is registered with it.
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, RelationFindContributor>());
+        // The kit's DatabaseCatalog, DatabaseAccess, object service and Find's relation kind read through the two this module brings: its catalog source and
+        // its engine (D51).
+        services.TryAddSingleton<IDatabaseCatalogSource, PostgresCatalogSource>();
+        services.TryAddSingleton<IDatabaseEngine, PostgresEngine>();
+        DatabaseKitRegistration.AddDatabaseBrowser(services);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, DatabaseBrowserConfigurationNotice>());
 
         // DB-3: table rows. Scoped, like the gate it stands behind: it remembers, for this circuit only,

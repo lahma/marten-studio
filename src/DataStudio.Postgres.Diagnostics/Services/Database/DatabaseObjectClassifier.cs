@@ -369,6 +369,15 @@ internal sealed class DatabaseObjectClassifier : IDatabaseObjectClassifier
         name.Length > EventSequence.Length + 1
         && name.StartsWith(EventSequence + "_", StringComparison.OrdinalIgnoreCase);
 
+    /// <inheritdoc />
+    DatabaseObjectOwnership IDatabaseObjectClassifier.ClassifyType(string schema, string name) => ClassifyType(schema, name);
+
+    /// <inheritdoc />
+    bool IDatabaseObjectClassifier.IsPerTenantEventSequence(string name) => IsPerTenantEventSequence(name);
+
+    /// <inheritdoc />
+    bool IDatabaseObjectClassifier.IsEventSequence(string name) => string.Equals(name, EventSequence, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Whether a name carries Marten's prefix.</summary>
     public static bool IsMartenName(string name) => name.StartsWith(MartenPrefix, StringComparison.OrdinalIgnoreCase);
 

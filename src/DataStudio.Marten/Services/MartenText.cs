@@ -8,7 +8,7 @@ namespace DataStudio.Marten.Services;
 /// </summary>
 /// <remarks>
 /// A sentence that is the same in both modules but for the nouns is not here: <see cref="StudioText" /> composes it over
-/// <see cref="DataStudio.Database.Services.Settings.DatabaseText.OptionsTypeName" />, <see cref="StudioText.SourceNoun" /> and the other nouns this instance sets.
+/// <see cref="DataStudio.Database.Services.Settings.DatabaseText.OptionsTypeName" />, <see cref="DataStudio.Database.Services.Settings.DatabaseText.SourceNoun" /> and the other nouns this instance sets.
 /// </remarks>
 internal static class MartenText
 {
@@ -27,6 +27,44 @@ internal static class MartenText
         ScopeDeniedEntry = "Not authorized for this store, database or tenant.",
         FindHint = "A document or stream id, a natural key, #sequence, an exact table or view name or a queryid",
         HostRefusedReadLead = "Postgres refused a read",
+        EstimatedRowsTitle = "Estimated from pg_class.reltuples, not counted (D8)",
+        EstimatedRowsBadgeTitle = "Estimated from pg_class.reltuples",
+        EstimatedSizeTitle = "Estimated from pg_class.relpages",
+        RelationshipCountSource = "pg_class",
+        VirtualGeneratedColumnTitle = "A virtual generated column (PostgreSQL 18): computed from the others when it is read, and not stored",
+        IndexStatisticsNote =
+            "Sizes are estimates as of the last VACUUM, ANALYZE or build. Scans count since the database's statistics were last reset; Storage says when. Last scan needs PostgreSQL 16.",
+        TemporalKeyTitle =
+            "WITHOUT OVERLAPS (PostgreSQL 18): a temporal key. Its last column is a range, and two rows with the same other "
+            + "columns may not have overlapping ranges. Postgres backs it with a GiST index.",
+        TemporalForeignKeyTitle =
+            "PERIOD (PostgreSQL 18): a temporal foreign key. Its last column is a range, and the referenced table must cover that "
+            + "whole range, by one row or several, for the same other columns.",
+        HiddenDependencyDenial =
+            "This view reads a table whose document type the host hides from the studio " +
+            "(MartenOptions.IsDocumentTypeVisible), so its rows and its query are not shown.",
+        ForeignDescendantDenial =
+            "One of its partitions (or inheritance children) is a foreign table: reading its rows would reach the " +
+            "remote server, so they are never read.",
+        ForeignViewDenial =
+            "This view reads a foreign table - directly, or through a partition or an inheritance child of a table " +
+            "it reads - so reading its rows would reach the remote server, and they are never read.",
+        OpaqueWithheldDenial =
+            "This view calls a function whose body the studio cannot follow (PL/pgSQL, or SQL in a string), and " +
+            "there are schemas the studio's Postgres role can read that you cannot see here: the function could " +
+            "read them, so its rows are not shown. A function with a SQL-standard body (BEGIN ATOMIC or RETURN) " +
+            "is followed instead.",
+        UndeclaredDocumentDenial =
+            "This view reads a Marten document table that no registered store declares yet, and the host hides " +
+            "some document types from the studio (MartenOptions.IsDocumentTypeVisible), so the studio " +
+            "cannot tell whether this one is hidden.",
+        OtherStorePolicyDenial =
+            "It belongs to another Marten store, and the store policy (MartenOptions.StoreAuthorizationPolicy) " +
+            "refused your account that store, with no tenant selected.",
+        OtherStoreWritePolicyDenial =
+            "It belongs to another Marten store, and the write policy (MartenOptions.WriteAuthorizationPolicy, " +
+            "or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that store, with " +
+            "no tenant selected.",
         AggregateHasNoBody = "An aggregate has no body Postgres will print: pg_get_functiondef refuses aggregates (42809).",
         StoreOwnObjects = "Marten's own objects",
         StoreName = "Marten",

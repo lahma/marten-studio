@@ -14,6 +14,7 @@ using DataStudio.Marten.Services.Health.Checks;
 using Microsoft.Extensions.Logging;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Services.Projections;
 

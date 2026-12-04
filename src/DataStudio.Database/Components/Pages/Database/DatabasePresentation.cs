@@ -128,7 +128,7 @@ internal static class DatabasePresentation
 
         if (relation.EstimatedRows is not null)
         {
-            return "Estimated from pg_class.reltuples, not counted (D8)";
+            return text.EstimatedRowsTitle;
         }
 
         return relation.Kind switch

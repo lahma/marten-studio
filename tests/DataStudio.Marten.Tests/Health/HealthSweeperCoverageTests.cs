@@ -105,7 +105,8 @@ public class HealthSweeperCoverageTests
             readOnly: false,
             authorized: open,
             new DatabaseObjectClassifier([]),
-            MartenText.Instance),
+            MartenText.Instance,
+            PostgresEngine.ForRole()),
         DatabaseRefusal.None,
         null);
 

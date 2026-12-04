@@ -53,6 +53,37 @@ internal enum ForeignKeyCover
 
 internal static class ForeignKeyCoverage
 {
+    /// <summary>The indexes the foreign-key read aggregates as <c>jsonb</c>: <c>k</c> keys, <c>v</c> valid, <c>p</c> partial, <c>m</c> method.</summary>
+    /// <param name="json">The aggregate.</param>
+    internal static IReadOnlyList<CoveringIndexCandidate> ParseIndexes(string json)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(json);
+
+        using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(json);
+        List<CoveringIndexCandidate> indexes = [];
+
+        foreach (System.Text.Json.JsonElement index in document.RootElement.EnumerateArray())
+        {
+            List<short> keys = [];
+
+            if (index.TryGetProperty("k", out System.Text.Json.JsonElement k) && k.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (System.Text.Json.JsonElement key in k.EnumerateArray())
+                {
+                    keys.Add(key.GetInt16());
+                }
+            }
+
+            indexes.Add(new CoveringIndexCandidate(
+                keys,
+                index.TryGetProperty("v", out System.Text.Json.JsonElement valid) && valid.ValueKind == System.Text.Json.JsonValueKind.True,
+                !index.TryGetProperty("p", out System.Text.Json.JsonElement partial) || partial.ValueKind != System.Text.Json.JsonValueKind.False,
+                index.TryGetProperty("m", out System.Text.Json.JsonElement method) ? method.GetString() ?? string.Empty : string.Empty));
+        }
+
+        return indexes;
+    }
+
     /// <summary>
     /// How far <paramref name="indexes" /> serve a foreign key on <paramref name="keyAttributes" />: covered, partly, or not
     /// at all.

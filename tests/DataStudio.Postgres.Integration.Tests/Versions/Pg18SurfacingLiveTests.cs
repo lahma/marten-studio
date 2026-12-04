@@ -5,6 +5,7 @@ using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Server;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Postgres.Integration.Tests.Versions;
 
@@ -120,8 +121,8 @@ public class Pg18SurfacingLiveTests(PostgresVersionMatrix matrix)
 
         failure.Should().BeNull(failure?.Message);
 
-        room!.Constraints.Should().ContainSingle(static x => x.Kind == "p").Which.Temporal.Should().Be(temporal);
-        room.Constraints.Should().NotContain(static x => x.Temporal && x.Kind != "p", "nothing but the key was declared WITHOUT OVERLAPS");
+        room!.Constraints.Should().ContainSingle(static x => x.Kind == DatabaseConstraintKind.PrimaryKey).Which.Temporal.Should().Be(temporal);
+        room.Constraints.Should().NotContain(static x => x.Temporal && x.Kind != DatabaseConstraintKind.PrimaryKey, "nothing but the key was declared WITHOUT OVERLAPS");
 
         keys!.Items.Where(static x => x.Table == "booking" && x.LinkedTable == "room").Should().ContainSingle().Which.Period.Should().Be(temporal);
         keys.Items.Where(static x => x.LinkedTable == "guest").Should().ContainSingle().Which.Period.Should().BeFalse("an ordinary foreign key is no period");

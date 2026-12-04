@@ -1,7 +1,5 @@
-using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Internal.Sql;
 
-namespace DataStudio.Postgres.Services.Database;
+namespace DataStudio.Database.Services.Database;
 
 /// <summary>
 /// Turns catalog rows into what a page is shown, through one visitor's <see cref="DatabaseGate" />.
@@ -253,7 +251,7 @@ internal static class DatabaseObjectAssembler
             if (gate.Classifier.IsHiddenTable(dependency.Schema, dependency.Name))
             {
                 dependencies.Add(new DatabaseViewDependency(
-                    null, null, DatabaseObjectKinds.FromRelkind(dependency.Kind), dependency.Depth, false, null));
+                    null, null, dependency.Kind, dependency.Depth, false, null));
                 continue;
             }
 
@@ -262,7 +260,7 @@ internal static class DatabaseObjectAssembler
             dependencies.Add(new DatabaseViewDependency(
                 visible ? dependency.Schema : null,
                 visible ? dependency.Name : null,
-                DatabaseObjectKinds.FromRelkind(dependency.Kind),
+                dependency.Kind,
                 dependency.Depth,
                 visible,
                 visible && gate.Classifier.ClassifyRelation(dependency.Schema, dependency.Name) is { } owner
@@ -301,7 +299,7 @@ internal static class DatabaseObjectAssembler
             !string.IsNullOrEmpty(column.Generated),
             column.Sortable,
             gate.RedactText(column.Comment),
-            DatabaseCatalogQueries.IsQuotable(column.Name),
+            gate.Engine.IsQuotable(column.Name),
             PgVector.Column(column.TypeExtension, column.BaseTypeName, column.TypeModifier))
         {
             GeneratedVirtual = column.Generated == "v",
@@ -312,7 +310,7 @@ internal static class DatabaseObjectAssembler
             columns,
             RowKey(detail),
             [.. detail.Constraints.Select(x => new DatabaseConstraintInfo(
-                x.Name, ConstraintKind(x.Kind), gate.Redact(x.Definition) ?? x.Definition, x.Temporal))],
+                x.Name, x.Kind, gate.Redact(x.Definition) ?? x.Definition, x.Temporal))],
             [.. detail.Indexes.Select(x => new DatabaseIndexInfo(
                 x.Name,
                 gate.Redact(x.Definition) ?? x.Definition,
@@ -432,7 +430,7 @@ internal static class DatabaseObjectAssembler
             foreignKeysOut,
             foreignKeysIn,
             dependsOnHidden
-                ? DatabaseRowAccess.Refused(DatabaseRefusal.HiddenDependency, DatabaseGate.HiddenDependencyDenial)
+                ? DatabaseRowAccess.Refused(DatabaseRefusal.HiddenDependency, gate.Text.HiddenDependencyDenial)
                 : null,
             dependenciesUnknown);
 
@@ -464,7 +462,7 @@ internal static class DatabaseObjectAssembler
         ArgumentNullException.ThrowIfNull(relation);
         ArgumentNullException.ThrowIfNull(ownership);
 
-        DatabaseObjectKind kind = DatabaseObjectKinds.FromRelkind(relation.Kind);
+        DatabaseObjectKind kind = relation.Kind;
         bool isView = kind is DatabaseObjectKind.View or DatabaseObjectKind.MaterializedView;
 
         DatabaseRowAccess? refusal = isView ? viewRefusal : null;
@@ -489,7 +487,7 @@ internal static class DatabaseObjectAssembler
             relation.Name,
             gate.Present(ownership),
             gate.RedactText(relation.Comment),
-            DatabaseCatalogQueries.IsQuotable(relation.Schema) && DatabaseCatalogQueries.IsQuotable(relation.Name),
+            gate.Engine.IsQuotable(relation.Schema) && gate.Engine.IsQuotable(relation.Name),
             relation.EstimatedRows,
             relation.SizeBytes,
             relation.HasPrimaryKey,
@@ -549,7 +547,7 @@ internal static class DatabaseObjectAssembler
 
         foreach (CatalogRelation relation in snapshot.Relations.Items)
         {
-            DatabaseObjectKind kind = DatabaseObjectKinds.FromRelkind(relation.Kind);
+            DatabaseObjectKind kind = relation.Kind;
 
             if (DatabaseObjectKinds.CategoryOf(kind) != category || !gate.CanSeeStructure(relation.Schema))
             {
@@ -607,7 +605,7 @@ internal static class DatabaseObjectAssembler
                 continue;
             }
 
-            DatabaseObjectKind kind = DatabaseObjectKinds.FromProkind(routine.Kind);
+            DatabaseObjectKind kind = routine.Kind;
 
             yield return new DatabaseRoutineSummary(
                 kind,
@@ -615,7 +613,7 @@ internal static class DatabaseObjectAssembler
                 routine.Name,
                 gate.Present(ownership),
                 gate.RedactText(routine.Comment),
-                DatabaseCatalogQueries.IsQuotable(routine.Schema) && DatabaseCatalogQueries.IsQuotable(routine.Name),
+                gate.Engine.IsQuotable(routine.Schema) && gate.Engine.IsQuotable(routine.Name),
                 // The identity arguments are what a definition is asked for by (DatabaseObjectRef.Arguments),
                 // so the service matches a masked signature back to its overload rather than trusting text a
                 // page could have typed.
@@ -656,14 +654,14 @@ internal static class DatabaseObjectAssembler
                 trigger.Name,
                 gate.Present(ownership),
                 null,
-                DatabaseCatalogQueries.IsQuotable(trigger.Schema)
-                    && DatabaseCatalogQueries.IsQuotable(trigger.Table)
-                    && DatabaseCatalogQueries.IsQuotable(trigger.Name),
+                gate.Engine.IsQuotable(trigger.Schema)
+                    && gate.Engine.IsQuotable(trigger.Table)
+                    && gate.Engine.IsQuotable(trigger.Name),
                 trigger.Table,
                 gate.Present(tableOwnership),
-                TriggerTiming(trigger.Type),
-                TriggerEvents(trigger.Type),
-                (trigger.Type & RowBit) != 0,
+                trigger.Timing,
+                trigger.Events,
+                trigger.ForEachRow,
                 trigger.Enabled is "O" or "A",
                 trigger.Enabled,
                 functionVisible ? trigger.FunctionSchema : null,
@@ -680,7 +678,7 @@ internal static class DatabaseObjectAssembler
 
         foreach (CatalogSequence sequence in sequences)
         {
-            if (DatabaseObjectClassifier.IsPerTenantEventSequence(sequence.Name))
+            if (gate.Classifier.IsPerTenantEventSequence(sequence.Name))
             {
                 perTenant[sequence.Schema] = perTenant.GetValueOrDefault(sequence.Schema) + 1;
             }
@@ -709,7 +707,7 @@ internal static class DatabaseObjectAssembler
                 sequence.Name,
                 gate.Present(ownership),
                 gate.RedactText(sequence.Comment),
-                DatabaseCatalogQueries.IsQuotable(sequence.Schema) && DatabaseCatalogQueries.IsQuotable(sequence.Name),
+                gate.Engine.IsQuotable(sequence.Schema) && gate.Engine.IsQuotable(sequence.Name),
                 sequence.DataType,
                 sequence.Start,
                 sequence.Increment,
@@ -724,7 +722,7 @@ internal static class DatabaseObjectAssembler
                 owned && !ownerVisible,
                 !gate.IsOpen
                     ? null // F9: how many per-tenant sequences there are is how many tenants there are.
-                    : string.Equals(sequence.Name, DatabaseObjectClassifier.EventSequence, StringComparison.OrdinalIgnoreCase)
+                    : gate.Classifier.IsEventSequence(sequence.Name)
                         ? perTenant.GetValueOrDefault(sequence.Schema)
                         : 0);
         }
@@ -749,16 +747,16 @@ internal static class DatabaseObjectAssembler
         ArgumentNullException.ThrowIfNull(gate);
         ArgumentNullException.ThrowIfNull(type);
 
-        DatabaseObjectOwnership ownership = DatabaseObjectClassifier.ClassifyType(type.Schema, type.Name);
+        DatabaseObjectOwnership ownership = gate.Classifier.ClassifyType(type.Schema, type.Name);
         bool described = gate.DefinitionAccess(type.Schema, ownership).Allowed;
 
         return new DatabaseTypeSummary(
-            DatabaseObjectKinds.FromTyptype(type.Kind),
+            type.Kind,
             type.Schema,
             type.Name,
             ownership,
             gate.RedactText(type.Comment),
-            DatabaseCatalogQueries.IsQuotable(type.Schema) && DatabaseCatalogQueries.IsQuotable(type.Name),
+            gate.Engine.IsQuotable(type.Schema) && gate.Engine.IsQuotable(type.Name),
             described ? gate.Redact(type.BaseType) : null,
             described && type.NotNull,
             described ? gate.Redact(type.Default) : null,
@@ -806,8 +804,8 @@ internal static class DatabaseObjectAssembler
             visible,
             visible && gate.Classifier.ClassifyRelation(key.LinkedSchema, key.LinkedTable) is { } far ? gate.Present(far) : null,
             key.Validated,
-            Action(key.OnDelete),
-            Action(key.OnUpdate))
+            key.OnDelete,
+            key.OnUpdate)
         {
             Covered = key.Covered,
             Period = key.Period,
@@ -839,8 +837,8 @@ internal static class DatabaseObjectAssembler
             true,
             gate.Classifier.ClassifyRelation(key.Schema, key.Table) is { } near ? gate.Present(near) : null,
             key.Validated,
-            Action(key.OnDelete),
-            Action(key.OnUpdate))
+            key.OnDelete,
+            key.OnUpdate)
         {
             Covered = key.Covered,
             Period = key.Period,
@@ -853,64 +851,4 @@ internal static class DatabaseObjectAssembler
 
     private static void Increment(Dictionary<(string, string), int> counts, (string, string) key) =>
         counts[key] = counts.GetValueOrDefault(key) + 1;
-
-    private const int RowBit = 1;
-    private const int BeforeBit = 2;
-    private const int InsertBit = 4;
-    private const int DeleteBit = 8;
-    private const int UpdateBit = 16;
-    private const int TruncateBit = 32;
-    private const int InsteadBit = 64;
-
-    /// <summary><c>tgtype</c>'s timing bits, in SQL words.</summary>
-    internal static string TriggerTiming(int type) =>
-        (type & BeforeBit) != 0 ? "BEFORE" : (type & InsteadBit) != 0 ? "INSTEAD OF" : "AFTER";
-
-    /// <summary><c>tgtype</c>'s event bits, in SQL words and SQL's order.</summary>
-    internal static IReadOnlyList<string> TriggerEvents(int type)
-    {
-        List<string> events = [];
-
-        if ((type & InsertBit) != 0)
-        {
-            events.Add("INSERT");
-        }
-
-        if ((type & UpdateBit) != 0)
-        {
-            events.Add("UPDATE");
-        }
-
-        if ((type & DeleteBit) != 0)
-        {
-            events.Add("DELETE");
-        }
-
-        if ((type & TruncateBit) != 0)
-        {
-            events.Add("TRUNCATE");
-        }
-
-        return events;
-    }
-
-    /// <summary>A foreign key action code, in SQL words.</summary>
-    internal static string Action(string code) => code switch
-    {
-        "r" => "restrict",
-        "c" => "cascade",
-        "n" => "set null",
-        "d" => "set default",
-        _ => "no action",
-    };
-
-    private static DatabaseConstraintKind ConstraintKind(string code) => code switch
-    {
-        "p" => DatabaseConstraintKind.PrimaryKey,
-        "u" => DatabaseConstraintKind.Unique,
-        "c" => DatabaseConstraintKind.Check,
-        "x" => DatabaseConstraintKind.Exclusion,
-        "t" => DatabaseConstraintKind.ConstraintTrigger,
-        _ => DatabaseConstraintKind.Other,
-    };
 }

@@ -1,7 +1,4 @@
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Database;
-
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Database.Services.Relationships;
 
@@ -398,7 +395,7 @@ internal static class RelationshipGraphBuilder
 
             foreach (CatalogRelation relation in database.Relations)
             {
-                if (relation.Kind is not ("r" or "p") || !canSee(relation.Schema))
+                if (relation.Kind is not (DatabaseObjectKind.Table or DatabaseObjectKind.PartitionedTable) || !canSee(relation.Schema))
                 {
                     continue;
                 }

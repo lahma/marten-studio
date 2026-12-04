@@ -87,7 +87,7 @@ internal static class RowUiData
             Columns = columns,
             AvailableColumns = columns,
             Rows = rows,
-            Paging = new TableRowPaging(mode, key?.Columns ?? (mode == TableRowPagingMode.Ctid ? ["ctid"] : []), null, SortDirection.Ascending, 0, null),
+            Paging = new TableRowPaging(mode, key?.Columns ?? (mode == TableRowPagingMode.Locator ? ["ctid"] : []), null, SortDirection.Ascending, 0, null),
             Sql = "select 1",
         };
 
@@ -127,7 +127,7 @@ internal static class RowUiData
             ]),
         ],
         key: null,
-        mode: TableRowPagingMode.Ctid,
+        mode: TableRowPagingMode.Locator,
         schema: "legacy",
         name: "audit_log");
 }

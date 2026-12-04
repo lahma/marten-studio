@@ -6,7 +6,6 @@ using JasperFx;
 using Marten;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;

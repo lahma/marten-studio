@@ -107,7 +107,7 @@ public class StoragePageTests
         readOnly: false,
         authorized: true,
         new DatabaseObjectClassifier([]),
-        DataStudio.Marten.Services.MartenText.Instance);
+        DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole());
 
     private static StorageService Service(MartenOptions options) => new(
         MartenSettings.Of(options),
@@ -430,7 +430,7 @@ public class StoragePageTests
         readOnly: false,
         authorized: false,
         new DatabaseObjectClassifier([]),
-        DataStudio.Marten.Services.MartenText.Instance);
+        DataStudio.Marten.Services.MartenText.Instance, DataStudio.Postgres.Services.Database.PostgresEngine.ForRole());
 
     [Fact]
     public void The_facts_keep_both_readings_of_the_tables_tile()
