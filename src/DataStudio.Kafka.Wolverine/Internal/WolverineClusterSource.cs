@@ -246,7 +246,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
             }
 
             // A tenant shares its parent's topology: the topics and groups found on the parent are the tenant's too (KafkaTenant.Compile).
-            clusters.Add(Build(key, tenant.TenantId, broker, tenantConnection, WolverineTopicReader.ForTenant(read, tenant.Transport, wolverine.V6DefaultsRestored), notes));
+            clusters.Add(Build(key, tenant.TenantId, broker, tenantConnection, WolverineTopicReader.ForTenant(read, transport, tenant.Transport, wolverine.ServiceName, wolverine.V6DefaultsRestored), notes));
         }
     }
 

@@ -277,6 +277,34 @@ public class WolverinePartitionerTests
         ClaimOf(options, "orders.dlq", cluster: "wolverine-besteffort", tenant: "initech").Should().BeSameAs(KafkaPartitioner.Crc32, "every producer into a tenant's cluster uses the tenant's options");
     }
 
+    /// <summary>Wolverine 7's <c>OutgoingKafkaRecord.Partition</c> is public, so a custom mapper can place records by something no claim describes (round three's U2).</summary>
+    [Fact]
+    public void A_topic_with_a_custom_envelope_mapper_makes_no_claim_and_a_default_mapper_keeps_its_claim_on_the_parent_and_on_a_tenant()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport transport = WolverineRig.Default(options);
+        WolverineRig.Send<OrderPlaced>(transport, "plain.v1");
+        WolverineRig.Send<OrderPlaced>(transport, "custom.v1").EnvelopeMapper = new PinningMapper();
+        options.UseKafka("broker:9092").AddTenant("acme", "tenant:9092");
+        WolverineRig.ConnectTenants(options, transport);
+
+        ClaimOf(options, "plain.v1").Should().BeSameAs(WolverineTopicReader.StickyMurmur2);
+        ClaimOf(options, "custom.v1").Should().BeNull("a mapper may place records by something no claim describes");
+        ClaimOf(options, "plain.v1", tenant: "acme").Should().BeSameAs(WolverineTopicReader.StickyMurmur2);
+        ClaimOf(options, "custom.v1", tenant: "acme").Should().BeNull("the tenant's topic is the same endpoint, with the same mapper");
+        WolverineRig.Contribute(options).Clusters.Single(static x => x.TenantId is null).Topics.Single(static x => x.Name == "custom.v1").Description
+            .Should().Be("Wolverine sender" + KafkaWolverineText.CustomEnvelopeMapper);
+    }
+
+    private sealed class PinningMapper : IKafkaEnvelopeMapper
+    {
+        public void MapIncomingToEnvelope(global::Wolverine.Envelope envelope, global::Dekaf.Consumer.ConsumeResult<string, byte[]> incoming)
+        {
+        }
+
+        public void MapEnvelopeToOutgoing(global::Wolverine.Envelope envelope, OutgoingKafkaRecord outgoing) => outgoing.Partition = 1;
+    }
+
     /// <summary>The mapping, spelled out, and every value Dekaf has: a value Dekaf adds fails here until someone classifies it (D43).</summary>
     [Fact]
     public void Every_Dekaf_partitioner_type_is_classified_and_a_new_one_fails_until_it_is()

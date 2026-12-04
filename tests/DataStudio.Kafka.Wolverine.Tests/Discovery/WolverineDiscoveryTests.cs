@@ -368,6 +368,33 @@ public class WolverineDiscoveryTests
         note.Reason.Should().NotContain("elsewhere");
     }
 
+    /// <summary>Since 7.0.0-rc.5 (GH-6100) a tenant's listeners run in the tenant's own group when it sets one, for every topic that has no group of its own or whose group is the default cluster's (<c>KafkaTopic.GetTenantConsumerConfig</c>).</summary>
+    [Fact]
+    public void A_tenant_that_sets_a_consumer_group_lists_it_for_the_topics_that_have_the_parents_and_for_no_other()
+    {
+        WolverineOptions options = WolverineRig.Options("orders-app");
+        KafkaTransport transport = WolverineRig.Default(options);
+        WolverineRig.Listen(transport, "a.v1");
+        WolverineRig.OwnConsumerConfig(WolverineRig.Listen(transport, "b.v1"), new KafkaConsumerOptions { GroupId = "topic-group" });
+        WolverineRig.OwnConsumerConfig(WolverineRig.Listen(transport, "a.v1.retry.5s"), new KafkaConsumerOptions { GroupId = "orders-app-retry" });
+        options.UseKafka("broker:9092")
+            .AddTenant("acme", "tenant-a:9092")
+            .AddTenant("tenant-b", t => t.ConfigureClient(static c => c.BootstrapServers = "tenant-b:9092").ConfigureConsumers(static c => c.GroupId = "tenant-b-group"));
+        WolverineRig.ConnectTenants(options, transport);
+
+        KafkaClusterContribution contribution = WolverineRig.Contribute(options);
+
+        KafkaContributedCluster parent = contribution.Clusters.Single(static x => x.TenantId is null);
+        KafkaContributedCluster plain = contribution.Clusters.Single(static x => x.TenantId == "acme");
+        KafkaContributedCluster own = contribution.Clusters.Single(static x => x.TenantId == "tenant-b");
+
+        Topic(parent, "a.v1").ConsumerGroup.Should().Be("orders-app");
+        Topic(plain, "a.v1").ConsumerGroup.Should().Be("orders-app", "a tenant that sets no group runs in the parent's");
+        Topic(own, "a.v1").ConsumerGroup.Should().Be("tenant-b-group", "a topic with no group of its own takes the tenant's");
+        Topic(own, "b.v1").ConsumerGroup.Should().Be("topic-group", "a topic's own group stays");
+        Topic(own, "a.v1.retry.5s").ConsumerGroup.Should().Be("orders-app-retry", "a retry tier's group stays");
+    }
+
     [Fact]
     public void The_consumer_group_is_the_topics_own_then_the_transports_then_the_service_name()
     {
@@ -547,7 +574,7 @@ public class WolverineDiscoveryTests
         custom.EnvelopeMapper = new CustomMapper();
 
         WolverineRig.Contribute(options).Clusters.Single().Topics.Single().Description.Should().Be(
-            "Wolverine listener · custom envelope mapper: header names may differ");
+            "Wolverine listener" + KafkaWolverineText.CustomEnvelopeMapper);
     }
 
     [Fact]

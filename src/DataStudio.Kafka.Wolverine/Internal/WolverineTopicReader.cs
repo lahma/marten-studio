@@ -14,10 +14,12 @@ namespace DataStudio.Kafka.Internal;
 /// <param name="Topics">The topics, ordinal by name.</param>
 /// <param name="ConsumerGroups">The distinct consumer groups of its listeners, ordinal.</param>
 /// <param name="Notes">What was not listed and why.</param>
+/// <param name="CustomMapperTopics">The topics an endpoint with a custom envelope mapper writes to, which make no partitioner claim on any cluster.</param>
 internal sealed record WolverineTopicRead(
     IReadOnlyList<KafkaDiscoveredTopic> Topics,
     IReadOnlyList<string> ConsumerGroups,
-    IReadOnlyList<KafkaSourceNote> Notes);
+    IReadOnlyList<KafkaSourceNote> Notes,
+    IReadOnlySet<string> CustomMapperTopics);
 
 /// <summary>
 /// Reads one Kafka transport's topics (D43, decision 5.5). It enumerates <c>Topics</c> and never indexes it - the indexer creates an endpoint - and
@@ -118,7 +120,9 @@ internal static class WolverineTopicReader
                 .Order(StringComparer.Ordinal),
         ];
 
-        return new WolverineTopicRead(topics, groups, notes);
+        HashSet<string> customMapper = new(byName.Values.Where(static x => x.CustomMapper).Select(static x => x.Name), StringComparer.Ordinal);
+
+        return new WolverineTopicRead(topics, groups, notes, customMapper);
     }
 
     private static void Add(
@@ -178,6 +182,7 @@ internal static class WolverineTopicReader
         if (!accumulator.PartitionerRead)
         {
             // The first endpoint of a name decides, claim or none: a later endpoint of the same name must not claim what the first would not.
+            // Whether a custom mapper is on any endpoint of the name is decided in ToTopic, which drops the claim.
             accumulator.Partitioner = routing.Apply(ClaimOf(transport, endpoint, v6DefaultsRestored));
             accumulator.PartitionerRead = true;
         }
@@ -253,17 +258,44 @@ internal static class WolverineTopicReader
     /// at <c>V7.0.0-rc.4</c>: a transport other than the topic's parent uses its own <c>ProducerConfig</c>), and those options are the parent's, cloned when Wolverine connected
     /// the tenant (<c>KafkaTenant.Compile</c>) and then changed by the tenant's own <c>Configure</c>: so they are read, never assumed to be the parent's.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A tenant's listeners run in the tenant's own consumer group when it sets one: <c>KafkaTopic.GetTenantConsumerConfig</c> at <c>V7.0.0-rc.5</c> (GH-6100) blanks a topic's group that equals the default
+    /// cluster's, and the tenant's own consumer options then fill it in (<c>KafkaTenant.Compile</c> gives the tenant's transport the parent's, which the tenant's <c>Configure</c> may change). So a topic
+    /// whose listed group is the parent's effective one takes the tenant's, and a retry tier's group, or a topic's own, stays.
+    /// </para>
+    /// <para>A topic an endpoint with a custom envelope mapper writes to makes no claim here either: the mapper is the endpoint's, and a tenant's topic is the same endpoint.</para>
+    /// </remarks>
     /// <param name="read">What the parent's topology gave.</param>
+    /// <param name="parentTransport">The parent's transport.</param>
     /// <param name="tenantTransport">The tenant's child transport.</param>
+    /// <param name="serviceName">The application's Wolverine service name, the last resort for the parent's consumer group.</param>
     /// <param name="v6DefaultsRestored"><c>WolverineOptions.V6DefaultsRestored</c>.</param>
-    public static WolverineTopicRead ForTenant(WolverineTopicRead read, KafkaTransport tenantTransport, bool v6DefaultsRestored)
+    public static WolverineTopicRead ForTenant(WolverineTopicRead read, KafkaTransport parentTransport, KafkaTransport tenantTransport, string? serviceName, bool v6DefaultsRestored)
     {
         ArgumentNullException.ThrowIfNull(read);
+        ArgumentNullException.ThrowIfNull(parentTransport);
         ArgumentNullException.ThrowIfNull(tenantTransport);
 
         KafkaPartitioner? claim = Claim(ChosenBy(tenantTransport.ProducerConfig, v6DefaultsRestored));
+        string? parentGroup = FirstSet(parentTransport.ConsumerConfig.GroupId, serviceName);
+        string? tenantGroup = FirstSet(tenantTransport.ConsumerConfig.GroupId);
 
-        return read with { Topics = [.. read.Topics.Select(x => x with { Partitioner = claim })] };
+        string? GroupOf(string? group) =>
+            tenantGroup is not null && parentGroup is not null && string.Equals(group, parentGroup, StringComparison.Ordinal) ? tenantGroup : group;
+
+        return read with
+        {
+            Topics =
+            [
+                .. read.Topics.Select(x => x with
+                {
+                    Partitioner = read.CustomMapperTopics.Contains(x.Name) ? null : claim,
+                    ConsumerGroup = GroupOf(x.ConsumerGroup),
+                }),
+            ],
+            ConsumerGroups = [.. read.ConsumerGroups.Select(GroupOf).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+        };
     }
 
     /// <summary>
@@ -376,6 +408,8 @@ internal static class WolverineTopicReader
     {
         private readonly List<string> messageTypes = [];
 
+        public string Name => name;
+
         public bool Listener { get; set; }
 
         public bool Sender { get; set; }
@@ -421,7 +455,7 @@ internal static class WolverineTopicReader
 
             if (CustomMapper)
             {
-                description += " · custom envelope mapper: header names may differ";
+                description += KafkaWolverineText.CustomEnvelopeMapper;
             }
 
             // A dead letter is produced with the options of the listener that failed, whichever it is (KafkaListener.cs:724 at V7.0.0-rc.4), so no one partitioner places the records of this topic,
@@ -433,7 +467,7 @@ internal static class WolverineTopicReader
                 Serializer,
                 Listener && !DeadLetter ? ConsumerGroup : null,
                 CloudEvents,
-                DeadLetter ? null : Partitioner,
+                DeadLetter || CustomMapper ? null : Partitioner,
                 WolverineClusterSource.SourceName,
                 description);
         }
