@@ -134,17 +134,10 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
             foreach (KafkaTransport transport in wolverine.Transports.OfType<KafkaTransport>().ToArray())
             {
-                // A transport whose servers Wolverine sets when it starts (UseKafkaUsingNamedConnection) has none yet: it is listed by the second read, whatever IncludeTenants says.
-                if (!started && !HasBootstrapServers(transport) && !IsExcluded(transport))
-                {
-                    serversPending = true;
-                    continue;
-                }
-
-                AddTransport(clusters, notes, usedKeys, wolverine, transport, listTenants: settings.IncludeTenants && started);
+                serversPending |= AddTransport(clusters, notes, usedKeys, wolverine, transport, started);
             }
 
-            incomplete |= serversPending && !started;
+            incomplete |= serversPending;
 
             if (clusters.Count == 0 && notes.Count == 0 && !serversPending)
             {
@@ -167,10 +160,6 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
     /// <summary>The Settings page's sentence while a transport's servers are not set yet (with or without tenants pending).</summary>
     internal const string ClustersNote = KafkaWolverineText.ClustersListedAfterStart;
-
-    /// <summary>Whether a broker is left out of discovery: no cluster, topics, groups, tenants or note.</summary>
-    private bool IsExcluded(KafkaTransport transport) =>
-        !string.Equals(transport.Protocol, DefaultProtocol, StringComparison.Ordinal) && settings.ExcludedBrokers.Contains(transport.Protocol);
 
     /// <summary>Whether a transport has bootstrap servers on either client: the test <see cref="TryConnection" /> makes.</summary>
     private static bool HasBootstrapServers(KafkaTransport transport) =>
@@ -203,21 +192,29 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
             ? null
             : KafkaWolverineText.ShapeRefused(wolverineVersion, ownVersion);
 
+    /// <summary>Lists one transport, and its tenants once the application has started.</summary>
+    /// <returns>
+    /// <see langword="true" /> when the transport has no bootstrap servers yet and the application has not started: Wolverine sets some when it starts
+    /// (<c>UseKafkaUsingNamedConnection</c>), so the transport is neither listed nor noted now and the second read lists it, whatever <c>IncludeTenants</c> says.
+    /// It has taken its cluster key by then, so the two reads agree which of two brokers with one slug owns it.
+    /// </returns>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void AddTransport(
+    private bool AddTransport(
         List<KafkaContributedCluster> clusters,
         List<KafkaSourceNote> notes,
         HashSet<string> usedKeys,
         WolverineOptions wolverine,
         KafkaTransport transport,
-        bool listTenants)
+        bool started)
     {
+        bool listTenants = settings.IncludeTenants && started;
+
         string? broker = string.Equals(transport.Protocol, DefaultProtocol, StringComparison.Ordinal) ? null : transport.Protocol;
 
         // A broker the host left out is not discovered at all (#72): no cluster, topics, groups or tenants, and no note.
         if (broker is not null && settings.ExcludedBrokers.Contains(broker))
         {
-            return;
+            return false;
         }
 
         string? key = KeyFor(broker);
@@ -226,19 +223,24 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
         if (key is null)
         {
             notes.Add(KafkaWolverineText.BrokerNameMakesNoKey(broker!));
-            return;
+            return false;
         }
 
         // Two named brokers whose names make one slug: the second is not listed, and neither are its tenants, which would otherwise stand under the first's cluster.
         if (!usedKeys.Add(key))
         {
             notes.Add(KafkaWolverineText.BrokerKeyAlreadyUsed(broker!, key));
-            return;
+            return false;
+        }
+
+        if (!started && !HasBootstrapServers(transport))
+        {
+            return true;
         }
 
         if (!TryConnection(transport, label, notes, out KafkaNeutralConnection? connection))
         {
-            return;
+            return false;
         }
 
         WolverineTopicRead read = WolverineTopicReader.Read(transport, wolverine.ServiceName, wolverine.V6DefaultsRestored, settings.CloudEventsSerializers);
@@ -253,7 +255,7 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
 
         if (!listTenants)
         {
-            return;
+            return false;
         }
 
         WolverineTenantProbeResult tenants = WolverineTenantProbe.Probe(transport);
@@ -269,6 +271,8 @@ internal sealed class WolverineClusterSource(IServiceProvider services, Wolverin
             // A tenant shares its parent's topology: the topics and groups found on the parent are the tenant's too (KafkaTenant.Compile).
             clusters.Add(Build(key, tenant.TenantId, broker, tenantConnection, WolverineTopicReader.ForTenant(read, transport, tenant.Transport, wolverine.ServiceName, wolverine.V6DefaultsRestored), notes));
         }
+
+        return false;
     }
 
     private KafkaContributedCluster Build(

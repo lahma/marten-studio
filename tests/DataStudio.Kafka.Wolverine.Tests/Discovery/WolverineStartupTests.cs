@@ -235,6 +235,102 @@ public class WolverineStartupTests
     }
 
     [Fact]
+    public void After_start_a_transport_that_still_has_no_servers_is_noted_once_and_the_pending_sentence_goes()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        ServersComeAtStart(options);
+        using FakeLifetime lifetime = new();
+
+        KafkaClusterRegistry registry = WolverineRig.Registry(options, configure: static o => o.IncludeTenants = false, lifetime: lifetime);
+
+        registry.Notes.Should().ContainSingle().Which.Text.Should().Be("Wolverine's clusters are listed once the application has started.", "the registry says what it waits for");
+
+        // Wolverine's runtime started, and no named connection reached the transport.
+        lifetime.Start();
+
+        registry.Clusters.Should().BeEmpty();
+        registry.Notes.Should().ContainSingle().Which.Text.Should().Contain("has no bootstrap servers");
+    }
+
+    [Fact]
+    public void A_refusal_the_first_read_noted_is_not_noted_again_by_the_second_and_a_tenant_of_it_is_noted_once()
+    {
+        (WolverineOptions options, KafkaTransport parent) = Application();
+        WolverineRig.ConnectTenants(options, parent);
+        using FakeLifetime lifetime = new();
+
+        KafkaClusterRegistry registry = WolverineRig.Registry(
+            options,
+            static host => host.AddRegistration("wolverine", new KafkaNeutralConnection(new KafkaNeutralEndpoint("host:9092")), null),
+            lifetime: lifetime);
+
+        lifetime.Start();
+
+        registry.Clusters.Select(static x => x.Key).Should().Equal("wolverine");
+        registry.Get("wolverine").Source.Should().BeNull("the host's own cluster keeps the key");
+        registry.Notes.Select(static x => x.Text).Should().Equal(
+            "A cluster keyed 'wolverine' is already registered, so the one found was not listed.",
+            "Tenant clusters of 'wolverine' were not listed because that cluster was not.");
+    }
+
+    [Fact]
+    public void Two_named_brokers_with_one_slug_list_the_first_whether_the_registry_is_built_before_start_or_after_and_note_the_second_once()
+    {
+        static (WolverineOptions Options, KafkaTransport First) Brokers()
+        {
+            WolverineOptions options = WolverineRig.Options();
+            KafkaTransport first = WolverineRig.Named(options, "Payments EU", "first:9092");
+            WolverineRig.Named(options, "payments-eu", "second:9092");
+            first.ConsumerConfig.BootstrapServers = null;
+            first.AdminClientConfig.BootstrapServers = null;
+            return (options, first);
+        }
+
+        static void ApplyFirst(KafkaTransport first)
+        {
+            first.ConsumerConfig.BootstrapServers = "first:9092";
+            first.AdminClientConfig.BootstrapServers = "first:9092";
+        }
+
+        // Built before start: the first broker has no servers yet, and the second must not take its key in the meantime.
+        (WolverineOptions beforeOptions, KafkaTransport beforeFirst) = Brokers();
+        using FakeLifetime beforeLifetime = new();
+        KafkaClusterRegistry before = WolverineRig.Registry(beforeOptions, configure: static o => o.IncludeTenants = false, lifetime: beforeLifetime);
+        before.Clusters.Should().BeEmpty();
+        ApplyFirst(beforeFirst);
+        beforeLifetime.Start();
+
+        // Built after start.
+        (WolverineOptions afterOptions, KafkaTransport afterFirst) = Brokers();
+        ApplyFirst(afterFirst);
+        using FakeLifetime afterLifetime = new();
+        afterLifetime.Start();
+        KafkaClusterRegistry after = WolverineRig.Registry(afterOptions, configure: static o => o.IncludeTenants = false, lifetime: afterLifetime);
+
+        foreach (KafkaClusterRegistry registry in new[] { before, after })
+        {
+            registry.Clusters.Select(static x => x.Key).Should().Equal("wolverine-payments-eu");
+            ((KafkaNeutralConnection)registry.Get("wolverine-payments-eu").Connection).Consumer.BootstrapServers.Should().Be("first:9092");
+            registry.Notes.Should().ContainSingle().Which.Text.Should().Contain("payments-eu").And.Contain("another transport");
+        }
+    }
+
+    [Fact]
+    public void A_broker_whose_name_makes_no_key_is_noted_before_start_and_does_not_make_the_source_incomplete()
+    {
+        WolverineOptions options = WolverineRig.Options();
+        KafkaTransport named = WolverineRig.Named(options, "!!!");
+        named.ConsumerConfig.BootstrapServers = null;
+        named.AdminClientConfig.BootstrapServers = null;
+        using FakeLifetime lifetime = new();
+
+        KafkaClusterContribution contribution = WolverineRig.Contribute(options, static o => o.IncludeTenants = false, lifetime);
+
+        contribution.Incomplete.Should().BeFalse();
+        contribution.Notes.Should().ContainSingle().Which.Text.Should().Contain("makes no cluster key");
+    }
+
+    [Fact]
     public void Two_named_brokers_whose_names_make_one_slug_list_only_the_first_and_its_tenants()
     {
         WolverineOptions options = WolverineRig.Options();

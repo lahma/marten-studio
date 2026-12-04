@@ -133,7 +133,7 @@ public class ClusterSourceTests
     }
 
     [Fact]
-    public void An_incomplete_source_is_asked_again_after_its_token_fires_and_only_tenants_are_added()
+    public void An_incomplete_source_is_asked_again_after_its_token_fires_and_what_it_adds_is_listed()
     {
         using CancellationTokenSource started = new();
         int calls = 0;
