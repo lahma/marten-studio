@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Database;
 

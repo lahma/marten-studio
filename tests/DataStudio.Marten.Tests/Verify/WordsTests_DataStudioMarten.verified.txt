@@ -4,6 +4,9 @@ shown only with MartenOptions.Capabilities.ViewDatabaseActivity
 [ActivityShownWith]
 shown with MartenOptions.Capabilities.ViewDatabaseActivity
 
+[AggregateHasNoBody]
+An aggregate has no body Postgres will print: pg_get_functiondef refuses aggregates (42809).
+
 [AmbiguousPoolNotChecked]
 More than one Npgsql pool in this process reports under the name of Marten's pool - its connection string, or on Npgsql 11 its Application Name. They are the host's own AddNpgsqlDataSource beside Marten's, NpgsqlConnections opened with Marten's connection string, or on Npgsql 11 a data source of another database with the same Application Name, and Npgsql reports each under that same name. Their numbers differ, so which pool is Marten's cannot be told, and the pool is not judged; naming the host's data source (NpgsqlDataSourceBuilder.Name), or giving its connections an Application Name of their own, tells them apart.
 
@@ -64,6 +67,9 @@ The definitions of objects Marten does not own need MartenOptions.Capabilities.V
 await using var session = store.LightweightSession();
 // ... work ...
 await session.SaveChangesAsync(cancellationToken);
+
+[EngineName]
+Postgres
 
 [EveryDatabasesConnections]
 this store's and everybody else's
@@ -363,14 +369,23 @@ Your account may not see the statements this database runs. The write policy (Ma
 [StorageStorePolicyDenial]
 Your account may not see this database's storage. The store policy (MartenOptions.StoreAuthorizationPolicy) refused this Marten store and database as a whole, with no tenant selected: a table's size belongs to no tenant.
 
+[StoreDefinitionDenial]
+The definitions of Marten's own objects here need MartenOptions.Capabilities.BrowseDatabase: MartenOptions.Capabilities.ViewDefinitions covers the host's own objects only.
+
 [StoreDependencyDenial]
 This view reads one of Marten's own tables - a document or event table, or Marten's bookkeeping - whose rows are never read raw: open them in Documents or Events, where tenancy, soft delete and the store's serializer apply.
 
 [StoreInternalTitle]
 Marten's own bookkeeping. It is described on the Schema screen and never browsed raw.
 
+[StoreName]
+Marten
+
 [StoreNotice]
 (null)
+
+[StoreOwnObjects]
+Marten's own objects
 
 [StrongerLockExamples]
 a schema apply, a rebuild's truncate

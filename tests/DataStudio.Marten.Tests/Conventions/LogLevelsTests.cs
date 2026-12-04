@@ -341,9 +341,9 @@ public class LogLevelsTests
         ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.StatementsPage.cs : 9451 StatementsReadFailed"] = (Verdict.Throttled,
             "The Statements page could not take the statement sweep for a reason nobody chose; an expected state is the page's sentence, a check that failed is the sweep's 9222, and the page re-reads every HealthInterval."),
         // ---- Faults ---------------------------------------------------------------------------------
-        ["src/DataStudio.Postgres/Services/StudioState.cs : A Data Studio page failed to handle a scope change"] = (Verdict.Fault,
+        ["src/DataStudio.Database/Services/StudioState.cs : A Data Studio page failed to handle a scope change"] = (Verdict.Fault,
             "A page's scope-change handler threw: a studio bug, and a page that missed the switch can show another scope's data."),
-        ["src/DataStudio.Postgres/Services/StudioState.cs : A Data Studio page failed to handle a change of the scope its links carry"] = (Verdict.Fault,
+        ["src/DataStudio.Database/Services/StudioState.cs : A Data Studio page failed to handle a change of the scope its links carry"] = (Verdict.Fault,
             "1.2-HEADER-FU: a page's synchronous link-scope handler threw: a studio bug, and the rail's links can carry the wrong scope until the next render."),
         ["src/DataStudio.Postgres/Services/Query/HypotheticalIndexReader.cs : A what-if on database {Database} could neither reset hypopg nor end its own session; backend {ProcessId} may still hold a hypothetical index, which every later user of that pooled connection's planner sees until it is reset or the backend ends"] = (Verdict.Fault,
             "X2: a what-if ended half-done - neither the reset nor ending its own session worked - so a pooled backend may plan with an index that does not exist."),

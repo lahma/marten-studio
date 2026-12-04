@@ -1,10 +1,9 @@
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Settings;
 
 using static DataStudio.Postgres.Tests.Server.ServerTestFacts;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Postgres.Tests.Server;
 
@@ -236,7 +235,7 @@ public class StudioLintCheckTests
             info.Area.Should().Be(HealthArea.Configuration);
             info.Tier.Should().Be(HealthCostTier.InProcess);
             info.Gate.Should().Be(HealthGate.None);
-            check.Assembly.Should().BeSameAs(typeof(StudioDescriptor).Assembly, "the shared studio's, so both studios run it: every descriptor lists this assembly beside the engine's");
+            check.Assembly.Should().BeSameAs(typeof(DataStudio.Postgres.Services.Postgres.PostgresDescriptor).Assembly, "the Postgres module's, so both studios run it: every descriptor lists this assembly beside the engine's");
         }
     }
 }

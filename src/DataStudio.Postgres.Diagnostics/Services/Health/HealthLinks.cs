@@ -86,8 +86,8 @@ internal static class HealthLinks
         if (scope is not null)
         {
             Append(builder, ref first, sourceParameter, scope.StoreKey);
-            Append(builder, ref first, StudioPageRoutes.DatabaseIdParameter, scope.DatabaseId);
-            Append(builder, ref first, StudioPageRoutes.TenantIdParameter, scope.TenantId);
+            Append(builder, ref first, DatabasePageRoutes.DatabaseIdParameter, scope.DatabaseId);
+            Append(builder, ref first, DatabasePageRoutes.TenantIdParameter, scope.TenantId);
         }
     }
 

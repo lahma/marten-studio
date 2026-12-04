@@ -2,7 +2,6 @@ using Marten.Storage;
 
 using Microsoft.Extensions.Logging;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Services;
 

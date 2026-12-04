@@ -1,9 +1,9 @@
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Support;
 
-using GraphModel = DataStudio.Postgres.Services.Relationships.RelationshipGraph;
+using GraphModel = DataStudio.Database.Services.Relationships.RelationshipGraph;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;
 
@@ -171,7 +171,7 @@ public class RelationshipViewTests
     public void The_default_view_is_left_out_of_the_url()
     {
         RelationshipViews.Token(RelationshipViewMode.Both).Should().BeNull();
-        DataStudio.Postgres.Services.Database.DatabaseLinks.ToRelationships(
+        DataStudio.Database.Services.Database.DatabaseLinks.ToRelationships(
                 MartenDescriptor.Instance, new StudioScope("default", "db1", null), RelationshipViewMode.Tables, "quartz")
             .Should().Be("postgres/relationships?store=default&db=db1&view=tables&schema=quartz");
     }

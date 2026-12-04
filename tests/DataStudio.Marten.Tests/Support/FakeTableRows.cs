@@ -3,9 +3,7 @@ using System.Text;
 
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Marten.Tests.Support;
 

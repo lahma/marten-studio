@@ -9,11 +9,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 using DataStudio.Postgres.Components.Pages.Query;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Tests.Statements;
+using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Postgres.Tests.Components;
 

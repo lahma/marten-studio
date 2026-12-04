@@ -3,7 +3,7 @@ using Bunit;
 using DataStudio.Marten.Components.Pages.Events;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Tests.Events;
 

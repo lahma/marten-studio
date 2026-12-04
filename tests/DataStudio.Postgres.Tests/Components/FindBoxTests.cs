@@ -6,10 +6,10 @@ using DataStudio.Components.Layout;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 
-using DataStudio.Postgres.Components.Layout;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Find;
 using DataStudio.Postgres.Tests.Support;
+using DataStudio.Database.Components.Layout;
+using DataStudio.Database.Services.Find;
 
 namespace DataStudio.Postgres.Tests.Components;
 

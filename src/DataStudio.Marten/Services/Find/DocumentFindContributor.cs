@@ -3,7 +3,7 @@ using System.Globalization;
 using DataStudio.Marten.Services.Documents;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Find;
+using DataStudio.Database.Services.Find;
 
 namespace DataStudio.Marten.Services.Find;
 

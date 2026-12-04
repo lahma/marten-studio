@@ -3,13 +3,13 @@ using System.Security.Claims;
 using DataStudio.Kafka.Services;
 using DataStudio.Marten.Tests.Support;
 using DataStudio.Postgres;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Services;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Kafka.Integration.Tests.Composition;
 

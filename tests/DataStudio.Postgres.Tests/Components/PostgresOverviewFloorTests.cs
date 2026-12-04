@@ -2,10 +2,10 @@ using Bunit;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Components.Pages;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Tests.Support;
+using DataStudio.Database.Components.Pages;
 
 namespace DataStudio.Postgres.Tests.Components;
 

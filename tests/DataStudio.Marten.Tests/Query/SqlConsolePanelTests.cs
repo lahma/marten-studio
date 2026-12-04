@@ -10,8 +10,9 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 
 using MartenQueryBody = DataStudio.Marten.Components.Pages.Query.Query;
-using DataStudio.Postgres.Components.Pages;
 using DataStudio.Postgres.Components.Pages.Query;
+using DataStudio.Database.Components.Pages;
+using DataStudio.Database.Components.Pages.Query;
 
 namespace DataStudio.Marten.Tests.Query;
 

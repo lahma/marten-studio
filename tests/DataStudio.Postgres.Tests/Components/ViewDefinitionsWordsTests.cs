@@ -3,11 +3,11 @@ using Bunit;
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Support;
 
-using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Components.Pages.Database;
 
 namespace DataStudio.Postgres.Tests.Components;
 

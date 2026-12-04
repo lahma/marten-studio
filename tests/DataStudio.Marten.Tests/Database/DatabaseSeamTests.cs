@@ -1,7 +1,6 @@
 using Bunit;
 
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
 using DataStudio.Database.Services;
@@ -12,7 +11,9 @@ using DataStudio.Marten.Tests.Components;
 
 using Microsoft.Extensions.DependencyInjection;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Components.Pages.Database;
+using DataStudio.Database.Services.Relationships;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -176,6 +177,12 @@ public class DatabaseSeamTests
             SourceLabel = "Source",
             ExposedContent = marten.ExposedContent,
             CreateResource = marten.CreateResource,
+            PagesSegment = marten.PagesSegment,
+            HomeComponent = marten.HomeComponent,
+            Shortcuts = marten.Shortcuts,
+            SessionsLink = marten.SessionsLink,
+            SqlText = marten.SqlText,
+            IsSystemSchema = marten.IsSystemSchema,
         };
     }
 

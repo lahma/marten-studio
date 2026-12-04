@@ -86,6 +86,26 @@ internal class DatabaseText
     /// <summary>What a view reading one of the store's own tables says about its rows.</summary>
     public required string StoreDependencyDenial { get; init; }
 
+    /// <summary>What an empty <c>BrowsableSchemas</c> says.</summary>
+    public required string BrowseEmptyListDenial { get; init; }
+
+    /// <summary>The store's product name, as a sentence names it.</summary>
+    public required string StoreName { get; init; }
+
+    /// <summary>The database engine's name, as a sentence names it.</summary>
+    public required string EngineName { get; init; }
+
+    /// <summary>What an aggregate's definition says: that the database prints no body for one.</summary>
+    public required string AggregateHasNoBody { get; init; }
+
+    /// <summary>The store's own objects, as a sentence names them: <c>the store's own objects</c>.</summary>
+    public required string StoreOwnObjects { get; init; }
+
+    /// <summary>What a definition of an object the store owns says to a visitor <c>ViewDefinitions</c> alone admits.</summary>
+    public string StoreDefinitionDenial =>
+        "The definitions of " + StoreOwnObjects + " here need " + OptionName("Capabilities.BrowseDatabase") + ": " +
+        OptionName("Capabilities.ViewDefinitions") + " covers the host's own objects only.";
+
     /// <summary>The examples panel's lead.</summary>
     public required string ExamplesIntro { get; init; }
 

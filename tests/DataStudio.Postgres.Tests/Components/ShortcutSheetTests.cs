@@ -6,9 +6,9 @@ using DataStudio.Components.Shared;
 using DataStudio.Services.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 // ShortcutSheet reads StudioShellDescriptor; the Marten half is DataStudio.Marten.Tests' (ShortcutSheetMartenTests).
 
 namespace DataStudio.Postgres.Tests.Components;

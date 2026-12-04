@@ -4,7 +4,7 @@ using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Query;
 

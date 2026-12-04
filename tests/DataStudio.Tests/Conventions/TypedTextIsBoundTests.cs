@@ -26,7 +26,7 @@ public class TypedTextIsBoundTests
     /// </summary>
     private static readonly (string File, string Marker)[] CommittedByAChord =
     [
-        ("src/DataStudio.Postgres/Components/Pages/Query/QueryEditor.razor", "ms-query-editor-input"),
+        ("src/DataStudio.Database/Components/Pages/Query/QueryEditor.razor", "ms-query-editor-input"),
         ("src/DataStudio.Marten/Components/Pages/Query/LinqQueryPanel.razor", "ms-query-linq-orderby"),
         ("src/DataStudio/Components/Json/JsonEditor.razor", "ms-editor-input"),
     ];

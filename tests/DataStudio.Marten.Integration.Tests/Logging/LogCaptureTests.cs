@@ -1,9 +1,9 @@
 using DataStudio.Marten.Services;
 
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Logging;
 

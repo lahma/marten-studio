@@ -3,8 +3,8 @@ using System.Security.Claims;
 using DataStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Tests.Components;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Postgres.Tests.Modules;
 

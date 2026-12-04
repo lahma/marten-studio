@@ -4,10 +4,10 @@ using DataStudio.Services.Settings;
 using DataStudio.Services;
 using Microsoft.JSInterop;
 
-using DataStudio.Postgres.Components;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Components;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Live;
 

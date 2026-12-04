@@ -9,7 +9,7 @@ using DataStudio.Marten.Tests.Health;
 using Microsoft.Extensions.DependencyInjection;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Tests.Events;
 

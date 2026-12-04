@@ -33,7 +33,7 @@ public class DisplayVersionConventionTests
     private static readonly string[] CodeThatSpellsATime =
     [
         "src/DataStudio.Postgres/Services/Live/DatabaseModuleRail.cs",
-        "src/DataStudio.Postgres/Services/Live/SinceMarkTime.cs",
+        "src/DataStudio.Database/Services/Live/SinceMarkTime.cs",
     ];
 
     /// <summary>

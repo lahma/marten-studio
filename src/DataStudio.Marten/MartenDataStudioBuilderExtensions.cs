@@ -20,7 +20,6 @@ using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Services.Shapes;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Connection;
-using DataStudio.Postgres.Services.Find;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
@@ -30,6 +29,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
+using DataStudio.Database.Services.Find;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio;
 

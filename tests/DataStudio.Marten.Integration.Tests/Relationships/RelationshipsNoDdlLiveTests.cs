@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 using Npgsql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Integration.Tests.Relationships;
 

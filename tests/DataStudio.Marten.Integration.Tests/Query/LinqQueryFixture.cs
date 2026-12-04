@@ -16,7 +16,6 @@ using Microsoft.Extensions.Logging;
 
 using Weasel.Core;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Query;
 

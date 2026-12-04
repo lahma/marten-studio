@@ -1,5 +1,6 @@
-using DataStudio.Database.Services.Settings;
+using DataStudio.Database.Components.Pages;
 using DataStudio.Postgres.Components.Pages;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Components.Pages.Query;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Database;
@@ -8,7 +9,6 @@ using DataStudio.Postgres.Services.Maintenance;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
-using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Postgres.Services.Storage;
 using DataStudio.Services.Settings;
@@ -49,15 +49,23 @@ internal static class PostgresDescriptor
         ProductName = "Postgres",
         PageAssemblies =
         [
-            new StudioPageAssembly(typeof(StudioHome).Assembly, PageRoot),
+            // The database kit's pages (the browser, rows, the console's page, Relationships, the home), served at this module's segment: every address as it was.
+            new StudioPageAssembly(typeof(StudioHome).Assembly, "/database", ServedAt: PostgresRoutes.Root),
+            new StudioPageAssembly(typeof(PostgresOverview).Assembly, PageRoot),
         ],
+        PagesSegment = PostgresRoutes.Root,
+        HomeComponent = typeof(PostgresOverview),
+        Shortcuts = PostgresShortcuts.Groups,
+        SessionsLink = static (descriptor, scope) => SessionLinks.ToSessions(descriptor, scope),
+        SqlText = PostgresSqlText.Instance,
+        IsSystemSchema = BrowsableSchemaMatcher.IsSystemSchema,
 
         // The shared checks, which read nothing but Postgres, run against every kind of source this studio has: the engine's
         // (the diagnostics assembly) and the ones that judge this studio's own exposure (this assembly).
         HealthCheckAssemblies =
         [
             new StudioHealthCheckAssembly(typeof(PostgresDiagnosticsDescriptor).Assembly),
-            new StudioHealthCheckAssembly(typeof(StudioHome).Assembly),
+            new StudioHealthCheckAssembly(typeof(PostgresOverview).Assembly),
         ],
         Navigation = Navigation,
         Summary = "The health, storage and structure of the application's PostgreSQL databases.",
@@ -70,7 +78,7 @@ internal static class PostgresDescriptor
     };
 
     /// <summary>The sidebar: Overview and Query, the database section, Health, Replication and Server. Activity is the shell's own.</summary>
-    private static IReadOnlyList<StudioNavSection> Navigation(IStudioSettings studio) =>
+    private static IReadOnlyList<StudioNavSection> Navigation(IDatabaseSettings studio) =>
     [
         new("Data",
         [
@@ -94,7 +102,7 @@ internal static class PostgresDescriptor
 
             // 1.1-NP3: how the application connects - its Npgsql settings and where each came from, what the server saw, and what to change.
             new("Connection", ConnectionLinks.Route, "plug", Title: "How the application connects: its Npgsql settings, where each came from, what the server saw and what to change"),
-            new("Relationships", DatabaseLinks.RelationshipsRoute, "graph"),
+            new("Relationships", PostgresRoutes.Page("relationships"), "graph"),
         ]),
         new("Operations",
         [

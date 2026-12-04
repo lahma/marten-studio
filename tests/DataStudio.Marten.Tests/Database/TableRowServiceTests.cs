@@ -5,7 +5,6 @@ using DataStudio.Postgres.Services.Database;
 
 using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Marten.Tests.Database;
 

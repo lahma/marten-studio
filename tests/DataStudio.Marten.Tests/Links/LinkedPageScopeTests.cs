@@ -8,7 +8,6 @@ using DataStudio.Marten.Tests.Documents;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 
 using DocumentPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
 using StreamPage = DataStudio.Marten.Components.Pages.Events.StreamDetail;

@@ -17,7 +17,6 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 
@@ -122,7 +121,7 @@ public abstract class DocumentWriteFixture(PostgresFixture postgres) : IAsyncLif
         var sources = new MartenSourceProvider(
             wrapped, stores, tenants, RequireProvider(), NullLogger<MartenSourceProvider>.Instance);
         var resolver = new StudioScopeResolver(
-            new DataStudio.Postgres.Services.Sources.StudioSourceResolver(sources, authorization, MartenDescriptor.Instance));
+            new DataStudio.Database.Services.Sources.StudioSourceResolver(sources, authorization, MartenDescriptor.Instance, MartenSettings.Of(new MartenOptions())));
 
         var catalog = new StudioScopeCatalog(sources, authorization, NullLogger<StudioScopeCatalog>.Instance);
 

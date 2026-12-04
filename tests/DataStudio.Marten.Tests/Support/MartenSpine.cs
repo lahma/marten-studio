@@ -3,15 +3,14 @@ using DataStudio.Marten.Services;
 using DataStudio.Services;
 using DataStudio.Services.Settings;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services.Settings;
+using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Marten.Tests.Support;
 
@@ -77,7 +76,7 @@ internal static class MartenSpine
             throttle);
 
         StudioScopeCatalog catalog = new(sources, authorization, loggers.CreateLogger<StudioScopeCatalog>(), throttle);
-        StudioScopeResolver resolver = new(new StudioSourceResolver(sources, authorization, Descriptor));
+        StudioScopeResolver resolver = new(new StudioSourceResolver(sources, authorization, Descriptor, Settings(options)));
 
         return (sources, catalog, resolver);
     }

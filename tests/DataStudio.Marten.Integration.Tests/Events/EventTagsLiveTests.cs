@@ -21,7 +21,7 @@ using NpgsqlTypes;
 using EventTag = DataStudio.Marten.Services.Events.EventTag;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 

@@ -10,6 +10,7 @@ using DataStudio.Postgres.Services.Sources;
 using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
+using DataStudio.Database.Services.Schema;
 
 namespace DataStudio.Postgres.Services.Health.Checks;
 

@@ -10,7 +10,7 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 
 using SchemaPage = DataStudio.Marten.Components.Pages.Schema.Schema;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Schema;
 

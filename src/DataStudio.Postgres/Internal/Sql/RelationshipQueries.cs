@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using Npgsql;
 
 using NpgsqlTypes;
@@ -84,7 +85,7 @@ internal static class RelationshipQueries
     /// How many matching rows the inbound count looks at before it stops. One more than the number it
     /// will report, so that "there are more" is distinguishable from "there are exactly this many".
     /// </summary>
-    public const int DefaultInboundCap = 1001;
+    public const int DefaultInboundCap = DatabaseBrowserLimits.InboundCap;
 
     /// <summary>
     /// Every foreign key declared on a table in the store's schemas, with both ends resolved to names.
@@ -206,7 +207,7 @@ internal static class RelationshipQueries
         """;
 
     /// <summary>How many keys <see cref="ReadForeignKeysTouchingAsync" /> keeps before it says there were more.</summary>
-    public const int DefaultForeignKeyCap = 20_000;
+    public const int DefaultForeignKeyCap = DatabaseBrowserLimits.ForeignKeyCap;
 
     /// <summary>Reads every physical foreign key in the store's schemas.</summary>
     /// <param name="connection">An open connection to the database in scope.</param>

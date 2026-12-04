@@ -6,9 +6,9 @@ using DataStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Marten.Tests.Settings;
 
@@ -74,6 +74,14 @@ public class MartenModuleCompositionTests
                 foreach (Microsoft.AspNetCore.Components.RouteAttribute route in type.GetCustomAttributes<Microsoft.AspNetCore.Components.RouteAttribute>())
                 {
                     string relative = route.Template.TrimStart('/');
+
+                    // A page assembly served at another segment than its compile-time root (the kit's /database, served at postgres) is reached at the served address.
+                    string root = pageAssembly.CompileTimeRoot.Trim('/');
+                    if (pageAssembly.Segment != root && (relative == root || relative.StartsWith(root + "/", StringComparison.Ordinal)))
+                    {
+                        relative = pageAssembly.Segment + relative[root.Length..];
+                    }
+
                     paths.Add(string.Join('/', relative.Length == 0 ? [] : relative.Split('/').Select(static x => x.StartsWith('{') ? "value" : x)));
                 }
             }

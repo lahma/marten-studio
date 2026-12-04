@@ -36,7 +36,7 @@ public class MartenRailRoutesTests
             shell,
             typeof(MartenRoutes).Assembly,
             typeof(PostgresRoutes).Assembly,
-            typeof(DataStudio.Postgres.Components.Pages.StudioHome).Assembly);
+            typeof(DataStudio.Database.Components.Pages.StudioHome).Assembly);
     }
 
     [Fact]

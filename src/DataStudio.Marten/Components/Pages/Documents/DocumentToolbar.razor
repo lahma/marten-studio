@@ -1,3 +1,4 @@
+@using DataStudio.Database.Services.Query
 @using DataStudio.Marten.Services.Documents
 @using DataStudio.Marten.Services.Query
 
@@ -265,7 +266,7 @@
     private DocumentOrderPreset? CurrentPreset => DocumentOrderPresets.Current(
         OrderPresets,
         SortKey,
-        SortDescending ? DataStudio.Postgres.Services.Query.SortDirection.Descending : DataStudio.Postgres.Services.Query.SortDirection.Ascending);
+        SortDescending ? DataStudio.Database.Services.Query.SortDirection.Descending : DataStudio.Database.Services.Query.SortDirection.Ascending);
 
     private string Placeholder => $"Search {Alias} — id:… · field = value · @> {{\"k\":\"v\"}} · is:deleted";
 

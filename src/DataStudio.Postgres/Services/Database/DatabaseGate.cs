@@ -2,6 +2,7 @@ using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Schema;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Postgres.Services.Database;
 
@@ -898,51 +899,20 @@ internal sealed class DatabaseGate
     }
 
     /// <summary>
-    /// What a schema <c>ViewDefinitions</c> alone does not admit says about a definition in it: one only <c>"*"</c> admits
-    /// needs <c>BrowseDatabase</c>; any other is the entry list's refusal (<see cref="SchemaDenial" />).
+    /// What a schema <c>ViewDefinitions</c> alone does not admit says about a definition in it - the kit's sentence
+    /// (<see cref="DatabaseDenials.DefinitionSchemaDenial" />) with Postgres' system schemas.
     /// </summary>
-    /// <remarks>
-    /// Said the same way whether or not the schema exists, as <see cref="SchemaDenial" /> is.
-    /// </remarks>
-    internal static string DefinitionSchemaDenial(string schema, IReadOnlyList<string> configuredEntries, StudioText text)
-    {
-        ArgumentNullException.ThrowIfNull(configuredEntries);
-        ArgumentNullException.ThrowIfNull(text);
-
-        return !BrowsableSchemaMatcher.IsSystemSchema(schema)
-            && BrowsableSchemaMatcher.IncludesEverything(configuredEntries)
-            && !BrowsableSchemaMatcher.IsNamed(configuredEntries, schema)
-                ? "Schema '" + schema + "' is admitted only through \"*\" in " + text.OptionName("BrowsableSchemas") + ", so its " +
-                  "definitions need " + text.OptionName("Capabilities.BrowseDatabase") + ": " +
-                  text.OptionName("Capabilities.ViewDefinitions") + " covers only the schemas that list names exactly."
-                : SchemaDenial(schema, configuredEntries, text);
-    }
+    internal static string DefinitionSchemaDenial(string schema, IReadOnlyList<string> configuredEntries, StudioText text) =>
+        DatabaseDenials.DefinitionSchemaDenial(schema, configuredEntries, text, BrowsableSchemaMatcher.IsSystemSchema);
 
     /// <summary>What a definition of an object Marten owns says to a visitor <c>ViewDefinitions</c> alone admits.</summary>
     internal static string MartenDefinitionDenial(StudioText text)
     {
         ArgumentNullException.ThrowIfNull(text);
-
-        return "The definitions of Marten's own objects here need " + text.OptionName("Capabilities.BrowseDatabase") + ": " +
-               text.OptionName("Capabilities.ViewDefinitions") + " covers the host's own objects only.";
+        return text.StoreDefinitionDenial;
     }
 
-    /// <summary>What a schema outside <c>BrowsableSchemas</c> says.</summary>
-    /// <remarks>
-    /// Said the same way whether or not the schema exists, so the sentence tells nobody what is there.
-    /// </remarks>
-    internal static string SchemaDenial(string schema, IReadOnlyList<string> configuredEntries, StudioText text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-
-        if (BrowsableSchemaMatcher.IsSystemSchema(schema))
-        {
-            return "'" + schema + "' is a system schema, which the database browser never reads.";
-        }
-
-        return configuredEntries.Count == 0
-            ? text.BrowseEmptyListDenial
-            : "Schema '" + schema + "' is not one " + text.OptionName("BrowsableSchemas") + " admits (it must be " +
-              "listed by exact name, or \"*\" must be listed and the studio's role must have USAGE on it).";
-    }
+    /// <summary>What a schema outside <c>BrowsableSchemas</c> says - the kit's sentence (<see cref="DatabaseDenials.SchemaDenial" />) with Postgres' system schemas.</summary>
+    internal static string SchemaDenial(string schema, IReadOnlyList<string> configuredEntries, StudioText text) =>
+        DatabaseDenials.SchemaDenial(schema, configuredEntries, text, BrowsableSchemaMatcher.IsSystemSchema);
 }

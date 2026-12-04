@@ -2,7 +2,6 @@ using System.Text.Json;
 
 using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Services.Query;
-using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Marten.Tests.Query;
 

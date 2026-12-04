@@ -4,9 +4,9 @@ using Bunit;
 
 using DataStudio.Components.Layout;
 using DataStudio.Marten.Services;
-using DataStudio.Postgres.Services;
 
 using Microsoft.Extensions.DependencyInjection;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Components;
 

@@ -13,7 +13,6 @@ using DataStudio.Marten.Services.Health.Checks;
 
 using Microsoft.Extensions.Logging;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Services.Projections;

@@ -1,5 +1,4 @@
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Services.Database;
 
 namespace DataStudio.Marten.Services.Schema;
 

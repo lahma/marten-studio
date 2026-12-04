@@ -10,7 +10,7 @@ using Npgsql;
 
 using DataStudio.Postgres.Services.Health.Export;
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Postgres.Tests.Endpoints;
 

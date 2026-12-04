@@ -267,7 +267,7 @@ public class StoragePageTests
         }
 
         DataStudio.Postgres.Services.Settings.IStudioSettings settings = MartenSettings.Of(new MartenOptions());
-        DataStudio.Postgres.Services.Settings.StudioDescriptor marten = MartenDescriptor.Instance;
+        DataStudio.Database.Services.Settings.StudioDescriptor marten = MartenDescriptor.Instance;
 
         MaintenanceLinks.ToMaintenance(settings, marten, scope).Should().NotBeNull();
         MaintenanceLinks.ToMaintenance(settings, Without(marten, hide: false), scope)
@@ -275,7 +275,7 @@ public class StoragePageTests
         MaintenanceLinks.ToMaintenance(settings, Without(marten, hide: true), scope)
             .Should().BeNull("an entry the sidebar does not draw is not offered either");
 
-        static DataStudio.Postgres.Services.Settings.StudioDescriptor Without(DataStudio.Postgres.Services.Settings.StudioDescriptor descriptor, bool hide) => new()
+        static DataStudio.Database.Services.Settings.StudioDescriptor Without(DataStudio.Database.Services.Settings.StudioDescriptor descriptor, bool hide) => new()
         {
             Key = descriptor.Key,
             ProductName = descriptor.ProductName,
@@ -298,6 +298,12 @@ public class StoragePageTests
             SourceQueryParameter = descriptor.SourceQueryParameter,
             SourceNoun = descriptor.SourceNoun,
             SourceLabel = descriptor.SourceLabel,
+            PagesSegment = descriptor.PagesSegment,
+            HomeComponent = descriptor.HomeComponent,
+            Shortcuts = descriptor.Shortcuts,
+            SessionsLink = descriptor.SessionsLink,
+            SqlText = descriptor.SqlText,
+            IsSystemSchema = descriptor.IsSystemSchema,
             ExposedContent = descriptor.ExposedContent,
             CreateResource = descriptor.CreateResource,
         };

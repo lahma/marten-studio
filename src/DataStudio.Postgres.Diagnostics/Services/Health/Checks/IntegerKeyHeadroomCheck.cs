@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Server;
@@ -269,9 +270,9 @@ internal sealed class IntegerKeyHeadroomCheck : HealthCheck<IntegerKeyFacts>
                 "Read the sequence's value in the database browser",
                 StudioPageRoutes.DatabaseBrowser,
                 [
-                    new KeyValuePair<string, string?>(StudioPageRoutes.DatabaseSchemaParameter, key.SequenceSchema),
-                    new KeyValuePair<string, string?>(StudioPageRoutes.DatabaseKindParameter, StudioPageRoutes.KindToken(DatabaseObjectCategory.Sequences)),
-                    new KeyValuePair<string, string?>(StudioPageRoutes.DatabaseFilterParameter, key.Sequence),
+                    new KeyValuePair<string, string?>(DatabasePageRoutes.DatabaseSchemaParameter, key.SequenceSchema),
+                    new KeyValuePair<string, string?>(DatabasePageRoutes.DatabaseKindParameter, DatabasePageRoutes.KindToken(DatabaseObjectCategory.Sequences)),
+                    new KeyValuePair<string, string?>(DatabasePageRoutes.DatabaseFilterParameter, key.Sequence),
                 ]),
         };
     }

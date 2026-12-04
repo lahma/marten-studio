@@ -7,7 +7,6 @@ using DataStudio.Marten.Services.Query;
 using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Marten.Integration.Tests.Query;

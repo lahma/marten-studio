@@ -1,3 +1,4 @@
+using DataStudio.Database.Services;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Sources;
@@ -57,7 +58,7 @@ internal sealed class PostgresStatementClassifier : IStatementClassifier
         ArgumentException.ThrowIfNullOrWhiteSpace(verb);
         ArgumentNullException.ThrowIfNull(table);
 
-        return new StatementGroup(verb + "|" + table.Key, verb + " · " + StudioPageRoutes.QualifiedName(table.Schema, table.Table))
+        return new StatementGroup(verb + "|" + table.Key, verb + " · " + DatabasePageRoutes.QualifiedName(table.Schema, table.Table))
         {
             Table = table,
             Verb = verb,

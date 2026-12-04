@@ -4,10 +4,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Tests.Components;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Postgres.Tests.Shell;
 

@@ -12,7 +12,6 @@ using DataStudio.Postgres.Services.Maintenance;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
-using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Postgres.Services.Storage;
 using DataStudio.Services.Settings;
@@ -67,15 +66,23 @@ internal static class MartenDescriptor
         PageAssemblies =
         [
             new StudioPageAssembly(typeof(Components.Pages.Overview).Assembly, PageRoot),
-            new StudioPageAssembly(typeof(DataStudio.Postgres.Components.Pages.StudioHome).Assembly, "/" + PostgresRoutes.Root),
+            // The database kit's pages, served at the segment the Postgres module serves them at (unchanged addresses), and the Postgres module's own.
+            new StudioPageAssembly(typeof(DataStudio.Database.Components.Pages.StudioHome).Assembly, "/database", ServedAt: PostgresRoutes.Root),
+            new StudioPageAssembly(typeof(DataStudio.Postgres.Components.Pages.PostgresOverview).Assembly, "/" + PostgresRoutes.Root),
         ],
+        PagesSegment = PostgresRoutes.Root,
+        HomeComponent = typeof(DataStudio.Postgres.Components.Pages.PostgresOverview),
+        Shortcuts = DataStudio.Postgres.Services.Postgres.PostgresShortcuts.Groups,
+        SessionsLink = static (descriptor, scope) => SessionLinks.ToSessions(descriptor, scope),
+        SqlText = DataStudio.Postgres.Services.Postgres.PostgresSqlText.Instance,
+        IsSystemSchema = BrowsableSchemaMatcher.IsSystemSchema,
         // The shared checks, the diagnostics engine's and the Postgres module's own (the studio-posture ones), run against any source;
         // The Marten module's own read the store and only ever run against one. Every source the Marten module has is a Marten store, so
         // here every set runs against all of them.
         HealthCheckAssemblies =
         [
             new StudioHealthCheckAssembly(typeof(HealthCheckRegistry).Assembly),
-            new StudioHealthCheckAssembly(typeof(StudioDescriptor).Assembly),
+            new StudioHealthCheckAssembly(typeof(DataStudio.Postgres.Components.Pages.PostgresOverview).Assembly),
             new StudioHealthCheckAssembly(typeof(Components.Pages.Overview).Assembly, MartenStoreOnly),
         ],
         Navigation = Navigation,
@@ -91,7 +98,7 @@ internal static class MartenDescriptor
     };
 
     /// <summary>The sidebar, as it has been since 0.3.0's database section.</summary>
-    private static IReadOnlyList<StudioNavSection> Navigation(IStudioSettings studio) =>
+    private static IReadOnlyList<StudioNavSection> Navigation(IDatabaseSettings studio) =>
     [
         new("Data",
         [
@@ -131,7 +138,7 @@ internal static class MartenDescriptor
 
             // 1.1-NP3: the Postgres module's Connection page, re-rooted under /marten like every shared page: how the store connects.
             new("Connection", DataStudio.Postgres.Services.Connection.ConnectionLinks.Route, "plug", Title: "How the store connects: its Npgsql settings, where each came from, what the server saw and what to change"),
-            new("Relationships", DatabaseLinks.RelationshipsRoute, "graph"),
+            new("Relationships", PostgresRoutes.Page("relationships"), "graph"),
         ]),
         new("Events",
         [

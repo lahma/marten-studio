@@ -12,13 +12,13 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Components;
 using DataStudio.Database.Services;
 
 using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
 using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
 using StreamDetail = DataStudio.Marten.Components.Pages.Events.StreamDetail;
 using StreamState = DataStudio.Marten.Services.Events.StreamState;
+using DataStudio.Database.Components;
 
 namespace DataStudio.Marten.Tests.Components;
 

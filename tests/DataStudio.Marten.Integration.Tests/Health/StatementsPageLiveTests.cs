@@ -12,6 +12,7 @@ using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Statements;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

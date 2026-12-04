@@ -9,7 +9,6 @@ using Marten;
 using DataStudio.Marten.Integration.Tests.Browser;
 using DataStudio.Sample.Marten.Domain;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -18,6 +17,7 @@ using Microsoft.Extensions.Logging;
 
 using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

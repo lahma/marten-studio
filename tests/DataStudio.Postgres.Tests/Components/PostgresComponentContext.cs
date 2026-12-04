@@ -18,16 +18,18 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Live;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Query;
-using DataStudio.Postgres.Services.Relationships;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Tests.Support;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Relationships;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -70,6 +72,7 @@ internal sealed class PostgresComponentContext : BunitContext
         Services.AddSingleton<IShellSettings, ShellSettings>();
         Services.AddSingleton<IStudioSettings>(static provider =>
             new PostgresSettings(provider.GetRequiredService<IOptions<PostgresOptions>>(), provider.GetRequiredService<IShellSettings>()));
+        Services.AddSingleton<IDatabaseSettings>(static provider => provider.GetRequiredService<IStudioSettings>());
         Services.AddSingleton(PostgresDescriptor.Instance);
         Services.AddSingleton<IStudioLinks, PostgresLinks>();
         Services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor());
@@ -94,7 +97,7 @@ internal sealed class PostgresComponentContext : BunitContext
         Services.AddSingleton(new DatabaseBrowserState());
         Services.AddSingleton(new SessionPoolObserver("DataStudio.Postgres.Tests." + Guid.NewGuid().ToString("N")));
 
-        Services.AddSingleton(DataStudio.Postgres.Services.Live.DatabaseLiveLogs.For());
+        Services.AddSingleton(DataStudio.Database.Services.Live.DatabaseLiveLogs.For());
         Services.AddScoped<StudioLiveUpdatesFactory>();
 
         // 1.2-H-A: Mark on Statements, Storage and Maintenance - the circuit's, so the context's one root is the one circuit.
@@ -117,7 +120,7 @@ internal sealed class PostgresComponentContext : BunitContext
         Services.AddSingleton<StudioAuthorization>();
 
         // 1.2-SCOPE-3: the header's Find box. No contributor is registered, so the box is not drawn; a test that wants it adds its own.
-        Services.AddSingleton<DataStudio.Postgres.Services.Find.FindService>();
+        Services.AddSingleton<DataStudio.Database.Services.Find.FindService>();
 
         Services.AddSingleton(static provider =>
         {

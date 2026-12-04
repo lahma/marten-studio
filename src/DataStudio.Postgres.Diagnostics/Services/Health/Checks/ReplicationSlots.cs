@@ -246,7 +246,7 @@ internal sealed record ReplicationSlotSnapshot(
 internal static class WalText
 {
     /// <summary>A byte count as a size a person reads, in the units <c>\dt+</c> uses.</summary>
-    public static string Bytes(long bytes) => DataStudio.Postgres.Services.Schema.SchemaFormat.Bytes(bytes);
+    public static string Bytes(long bytes) => DataStudio.Database.Services.Schema.SchemaFormat.Bytes(bytes);
 
     /// <summary>A size setting: "64 MiB", "unlimited (-1)", or "not on this server" before PostgreSQL 13.</summary>
     public static string Setting(long? bytes) => bytes switch

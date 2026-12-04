@@ -10,7 +10,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Live;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Live;
 
 namespace DataStudio.Marten.Tests.Projections;
@@ -501,7 +500,7 @@ public class NavIndicatorServiceTests
     }
 
     /// <summary>A contributor that answers what it is told to.</summary>
-    private sealed class StubContributor(params (string Key, string Text)[] badges) : DataStudio.Postgres.Services.Sources.INavIndicatorContributor
+    private sealed class StubContributor(params (string Key, string Text)[] badges) : DataStudio.Database.Services.Sources.INavIndicatorContributor
     {
         public Exception? Failure { get; init; }
 
@@ -556,7 +555,7 @@ public class NavIndicatorServiceTests
         }
 
         /// <summary>The same service - same circuit, policy and cache - over other contributors.</summary>
-        public NavIndicatorService With(params DataStudio.Postgres.Services.Sources.INavIndicatorContributor[] contributors)
+        public NavIndicatorService With(params DataStudio.Database.Services.Sources.INavIndicatorContributor[] contributors)
         {
             StudioAuthorization authorization = MartenSpine.Authorization(Options.Create(options), Authorization, AuthenticationState);
 

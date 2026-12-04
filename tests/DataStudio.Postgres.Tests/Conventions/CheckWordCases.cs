@@ -1,5 +1,4 @@
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Aurora;
 using DataStudio.Postgres.Services.ConnectionHistory;
 using DataStudio.Postgres.Services.Database;
@@ -15,6 +14,7 @@ using DataStudio.Postgres.Tests.Connection;
 using DataStudio.Postgres.Tests.Replication;
 
 using static DataStudio.Postgres.Tests.Server.ServerTestFacts;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Postgres.Tests.Conventions;
 

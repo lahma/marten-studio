@@ -11,6 +11,7 @@ using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Postgres.Services.Storage;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Diagnostics;
 

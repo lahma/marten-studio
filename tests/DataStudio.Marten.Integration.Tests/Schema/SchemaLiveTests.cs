@@ -1,12 +1,10 @@
 using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 
 using Microsoft.Extensions.DependencyInjection;
-using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Schema;
+using DataStudio.Database.Services.Schema;
 
 namespace DataStudio.Marten.Integration.Tests.Schema;
 

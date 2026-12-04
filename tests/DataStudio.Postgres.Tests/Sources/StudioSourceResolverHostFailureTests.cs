@@ -6,10 +6,8 @@ using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Sources;
@@ -96,6 +94,7 @@ public class StudioSourceResolverHostFailureTests
             new ThrowingProvider(source),
             authorization,
             PostgresDescriptor.Instance,
+            settings,
             factory?.CreateLogger<StudioSourceResolver>(),
             new StudioLogThrottle());
     }

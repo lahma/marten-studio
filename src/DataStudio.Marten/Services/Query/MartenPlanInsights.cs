@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Services.Query;
 

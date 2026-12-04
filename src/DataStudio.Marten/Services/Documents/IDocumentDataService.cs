@@ -1,8 +1,9 @@
 using DataStudio.Marten.Services.Query;
-using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Marten.Services.Find;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Services.Documents;
 

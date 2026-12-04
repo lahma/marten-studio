@@ -14,6 +14,7 @@ using DataStudio.Postgres.Services.Storage;
 using MaintenancePage = DataStudio.Postgres.Components.Pages.Maintenance.Maintenance;
 using StatementsPage = DataStudio.Postgres.Components.Pages.Statements.Statements;
 using StoragePage = DataStudio.Postgres.Components.Pages.Storage.Storage;
+using DataStudio.Database.Services.Live;
 
 namespace DataStudio.Postgres.Tests.Components;
 

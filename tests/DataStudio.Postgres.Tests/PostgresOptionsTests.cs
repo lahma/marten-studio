@@ -4,9 +4,10 @@ using Microsoft.Extensions.Options;
 
 using Npgsql;
 
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Postgres.Tests;
 

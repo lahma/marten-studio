@@ -6,7 +6,6 @@ using DataStudio.Marten.Components.Pages;
 using DataStudio.Marten.Services;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Tests.Components;
 

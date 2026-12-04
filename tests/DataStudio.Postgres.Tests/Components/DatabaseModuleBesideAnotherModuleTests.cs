@@ -5,7 +5,6 @@ using DataStudio.Components.Layout;
 using DataStudio.Components.Pages;
 using DataStudio.Marten.Tests.Support;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Tests.Support;
 using DataStudio.Services;

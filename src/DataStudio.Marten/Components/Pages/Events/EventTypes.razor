@@ -1,3 +1,5 @@
+@using DataStudio.Database.Services
+@using DataStudio.Database.Services.Query
 @page "/marten/events/types"
 @using System.Globalization
 @using Microsoft.Extensions.Logging
@@ -310,8 +312,8 @@
     private static string VerdictText(EventTagTypeInfo tag) =>
         tag.FilterLevel switch
         {
-            DataStudio.Postgres.Services.Query.IndexVerdictLevel.Green => "indexed",
-            DataStudio.Postgres.Services.Query.IndexVerdictLevel.Amber => "partly indexed",
+            DataStudio.Database.Services.Query.IndexVerdictLevel.Green => "indexed",
+            DataStudio.Database.Services.Query.IndexVerdictLevel.Amber => "partly indexed",
             _ => "full scan",
         };
 

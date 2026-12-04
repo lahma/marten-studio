@@ -101,9 +101,6 @@ internal sealed class StudioText : DatabaseText
     /// <summary>What the scope policy's refusal of the database as a whole says.</summary>
     public string BrowseStorePolicyDenial => "Your account may not browse the database here. " + ScopePolicyRefused(null);
 
-    /// <summary>What an empty <c>BrowsableSchemas</c> says.</summary>
-    public required string BrowseEmptyListDenial { get; init; }
-
     /// <summary>
     /// What <c>ReadOnly</c> says about a definition: it turns both ways in - <c>ViewDefinitions</c> and <c>BrowseDatabase</c> - off.
     /// </summary>

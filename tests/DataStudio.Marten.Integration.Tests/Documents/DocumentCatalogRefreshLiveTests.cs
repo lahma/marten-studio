@@ -4,7 +4,7 @@ using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Schema;
 
 using Npgsql;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 

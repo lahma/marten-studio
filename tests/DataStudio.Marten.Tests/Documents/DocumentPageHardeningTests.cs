@@ -10,8 +10,8 @@ using DataStudio.Marten.Tests.Support;
 using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
 using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
 using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
-using DataStudio.Postgres.Components.Shared;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Components.Shared;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Tests.Documents;
 

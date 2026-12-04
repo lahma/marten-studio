@@ -19,6 +19,7 @@ using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Sources;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Services.Health;
 

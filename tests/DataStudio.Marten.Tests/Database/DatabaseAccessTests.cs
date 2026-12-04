@@ -13,8 +13,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using DataStudio.Postgres.Components.Pages.Database;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Components.Pages.Database;
 
 namespace DataStudio.Marten.Tests.Database;
 

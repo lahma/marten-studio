@@ -30,7 +30,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Live;
@@ -38,6 +37,8 @@ using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Relationships;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Services;
 
@@ -84,6 +85,9 @@ public class StudioRegistrationTests
         (typeof(StudioDescriptor), ServiceLifetime.Singleton, How.Instance, typeof(StudioDescriptor)),
         (typeof(StudioShellDescriptor), ServiceLifetime.Singleton, How.Factory, typeof(StudioShellDescriptor)),
         (typeof(IStudioSettings), ServiceLifetime.Singleton, How.Factory, typeof(IStudioSettings)),
+
+        // P104: the database kit reads the same settings object through its own interface.
+        (typeof(IDatabaseSettings), ServiceLifetime.Singleton, How.Factory, typeof(IDatabaseSettings)),
         (typeof(IStudioModule), ServiceLifetime.Singleton, How.Type, typeof(DatabaseStudioModule)),
 
         // v2 step 4: the shell's own settings, over the shell's options, registered by AddDataStudio() - never a module's object - with its validator
@@ -144,9 +148,9 @@ public class StudioRegistrationTests
         (typeof(IHealthFindingAction), ServiceLifetime.Scoped, How.Type, typeof(SequentialScanWhatIfAction)),
 
         // 1.2-SCOPE-3: Find by id - the circuit's service and the Postgres module's own two kinds.
-        (typeof(DataStudio.Postgres.Services.Find.FindService), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Postgres.Services.Find.FindService)),
-        (typeof(DataStudio.Postgres.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Postgres.Services.Find.RelationFindContributor)),
-        (typeof(DataStudio.Postgres.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Postgres.Services.Find.StatementFindContributor)),
+        (typeof(DataStudio.Database.Services.Find.FindService), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Database.Services.Find.FindService)),
+        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Database.Services.Find.RelationFindContributor)),
+        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Postgres.Services.Find.StatementFindContributor)),
         (typeof(DataStudio.Postgres.Services.Maintenance.IMaintenanceFacts), ServiceLifetime.Singleton, How.Type, typeof(DataStudio.Postgres.Services.Maintenance.MaintenanceFactsReader)),
         (typeof(DataStudio.Postgres.Services.Maintenance.BloatMeasureFlights), ServiceLifetime.Singleton, How.Type, typeof(DataStudio.Postgres.Services.Maintenance.BloatMeasureFlights)),
         (typeof(DataStudio.Postgres.Services.Maintenance.IMaintenanceNameGate), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Postgres.Services.Maintenance.DatabaseAccessNameGate)),
@@ -208,9 +212,9 @@ public class StudioRegistrationTests
 
         // 1.2-SCOPE-3: Find by id, in Marten's terms - three kinds and the helper they share.
         (typeof(DataStudio.Marten.Services.Find.IFindScopes), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Find.FindScopes)),
-        (typeof(DataStudio.Postgres.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Find.DocumentFindContributor)),
-        (typeof(DataStudio.Postgres.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Find.StreamFindContributor)),
-        (typeof(DataStudio.Postgres.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Find.EventSequenceFindContributor)),
+        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Find.DocumentFindContributor)),
+        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Find.StreamFindContributor)),
+        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Find.EventSequenceFindContributor)),
 
         // 1.1-NP4: "How Marten uses this connection" - the data-source registry, the deeper checks' average sizes and the contributor.
         (typeof(MartenDataSourceRegistry), ServiceLifetime.Singleton, How.Instance, typeof(MartenDataSourceRegistry)),
@@ -321,6 +325,7 @@ public class StudioRegistrationTests
     {
         [typeof(IDiagnosticsSettings)] = typeof(MartenSettings),
         [typeof(IStudioSettings)] = typeof(MartenSettings),
+        [typeof(IDatabaseSettings)] = typeof(MartenSettings),
         [typeof(StudioLogThrottle)] = typeof(StudioLogThrottle),
         [typeof(IStudioRuntime)] = typeof(MartenHealthRuntime),
 
@@ -398,7 +403,7 @@ public class StudioRegistrationTests
     }
 
     private static readonly Assembly[] StudioAssemblies =
-        [.. new[] { typeof(MartenOptions).Assembly, typeof(StudioCoreRegistration).Assembly, typeof(DiagnosticsCoreRegistration).Assembly, typeof(StudioShellDescriptor).Assembly, typeof(StudioLogThrottle).Assembly }.Distinct()];
+        [.. new[] { typeof(MartenOptions).Assembly, typeof(StudioCoreRegistration).Assembly, typeof(DatabaseKitRegistration).Assembly, typeof(DiagnosticsCoreRegistration).Assembly, typeof(StudioShellDescriptor).Assembly, typeof(StudioLogThrottle).Assembly }.Distinct()];
 
     private static (Type Service, ServiceLifetime Lifetime, How How, Type Implementation) Read(ServiceDescriptor descriptor) =>
         descriptor switch

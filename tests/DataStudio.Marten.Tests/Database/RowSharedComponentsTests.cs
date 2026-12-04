@@ -1,16 +1,16 @@
 using Bunit;
 
 using DataStudio.Components.Shared;
-using DataStudio.Postgres.Components.Pages.Relationships;
-using DataStudio.Postgres.Components.Shared;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using ReferencedByModel = DataStudio.Postgres.Services.Relationships.ReferencedBy;
+using ReferencedByModel = DataStudio.Database.Services.Relationships.ReferencedBy;
 using ReferencedByPanel = DataStudio.Marten.Components.Pages.Documents.ReferencedBy;
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Components.Pages.Relationships;
+using DataStudio.Database.Components.Shared;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Database;
 

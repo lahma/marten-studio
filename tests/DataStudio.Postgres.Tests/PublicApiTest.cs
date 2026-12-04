@@ -57,6 +57,17 @@ public class PublicApiTest
             "the core's surface is the empty one: a public type here would be an API nobody designed");
     }
 
+    /// <summary>
+    /// The database kit's baseline (3.0): the package has no public type either - its pages and services are internal, shared with the modules built on it, and its
+    /// Razor components are the studio's UI, which the baseline leaves out (D20) - so the generator writes nothing at all, asserted as text for the reason the core's is.
+    /// </summary>
+    [Fact]
+    public void The_database_kit_public_api_is_empty()
+    {
+        PublicApi(typeof(DataStudio.Database.Services.Settings.DatabaseKitRegistration).Assembly).Should().BeNullOrWhiteSpace(
+            "the kit's surface is the empty one: a public type here would be an API nobody designed");
+    }
+
     private static string PublicApi(System.Reflection.Assembly assembly)
     {
         var options = new ApiGeneratorOptions

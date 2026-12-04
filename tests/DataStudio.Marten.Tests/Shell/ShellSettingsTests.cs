@@ -4,8 +4,9 @@ using DataStudio.Marten.Tests.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Marten.Tests.Shell;
 

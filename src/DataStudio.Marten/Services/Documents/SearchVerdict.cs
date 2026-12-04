@@ -1,5 +1,5 @@
 using DataStudio.Marten.Services.Query;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Services.Documents;
 

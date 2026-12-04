@@ -16,7 +16,6 @@ using Microsoft.Extensions.Options;
 
 using Npgsql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Tests.Services;
 

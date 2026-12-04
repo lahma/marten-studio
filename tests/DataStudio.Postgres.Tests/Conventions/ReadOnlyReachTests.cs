@@ -1,8 +1,8 @@
 using DataStudio.Postgres.Services.Postgres;
-using DataStudio.Postgres.Services;
 using DataStudio.Services.Settings;
 
 using Microsoft.Extensions.Options;
+using DataStudio.Database.Services;
 
 namespace DataStudio.Postgres.Tests.Conventions;
 

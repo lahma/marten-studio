@@ -32,7 +32,7 @@ namespace DataStudio.Postgres.Services.Relationships;
 /// </para>
 /// <para>
 /// <b>Nothing here migrates.</b> The schema set comes from the source's own declarations (a node source's
-/// <see cref="RelationshipNodeSet.OwnSchemas" />, read from configuration) and the catalog - never
+/// <c>OwnSchemas</c>, read from configuration) and the catalog - never
 /// <c>AllSchemaNames()</c>, which is <c>AllObjects()</c> and applies Marten's HiLo migration on the way through
 /// (AGENTS.md hard rule 14). The key read runs in the read-only session, as every read of objects Marten does not own
 /// does; <c>RelationshipsNoDdlLiveTests</c> is what holds this file to it.

@@ -6,7 +6,7 @@ using DataStudio.Postgres.Services.Settings;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Components;
-using DataStudio.Postgres.Components.Pages;
+using DataStudio.Database.Components.Pages;
 
 namespace DataStudio.Marten.Tests.Components;
 
@@ -51,7 +51,8 @@ public class StudioRouteTableTests
     {
         MartenSpine.Descriptor.PageAssemblies.Should().Equal(
             new StudioPageAssembly(typeof(DataStudio.Marten.Components.Pages.Overview).Assembly, "/marten"),
-            new StudioPageAssembly(typeof(StudioHome).Assembly, "/postgres"));
+            new StudioPageAssembly(typeof(StudioHome).Assembly, "/database", ServedAt: "postgres"),
+            new StudioPageAssembly(typeof(DataStudio.Postgres.Components.Pages.PostgresOverview).Assembly, "/postgres"));
 
         typeof(StudioHome).Assembly.Should().NotBeSameAs(typeof(DataStudio.Marten.Components.Pages.Overview).Assembly, "the shared pages are an assembly of their own");
         StudioShellDescriptor.ShellPages.Should().Be(new StudioPageAssembly(typeof(Activity).Assembly, "/"), "the shell's pages are the shell's");

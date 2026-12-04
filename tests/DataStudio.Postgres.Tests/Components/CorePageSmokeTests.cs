@@ -7,14 +7,15 @@ using DataStudio.Components.Pages;
 using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Tests.Support;
 
-using DataStudio.Postgres.Components.Layout;
-using DataStudio.Postgres.Components.Pages;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Components.Pages.Health;
-using DataStudio.Postgres.Components.Pages.Relationships;
-using DataStudio.Postgres.Services.Database;
 
-using DetailPage = DataStudio.Postgres.Components.Pages.Database.RowDetail;
+using DetailPage = DataStudio.Database.Components.Pages.Database.RowDetail;
+using DataStudio.Database.Components.Layout;
+using DataStudio.Database.Components.Pages;
+using DataStudio.Database.Components.Pages.Database;
+using DataStudio.Database.Components.Pages.Relationships;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -121,7 +122,7 @@ public class CorePageSmokeTests
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
 
         page.WaitForAssertion(() => context.CurrentUri.Should().Contain("sql=select%201"));
-        (string? source, string? database, _) = DataStudio.Postgres.Components.StudioScopeQuery.Read(
+        (string? source, string? database, _) = DataStudio.Database.Components.StudioScopeQuery.Read(
             context.CurrentUri, DataStudio.Postgres.Services.Postgres.PostgresDescriptor.Instance.SourceQueryParameter);
         source.Should().Be(context.State.ActiveScope!.StoreKey);
         database.Should().Be(context.State.ActiveScope!.DatabaseId);

@@ -18,7 +18,7 @@ build/                                   The Fallout orchestrator. `build/` is a
   Build.cs                               CHANGELOG-driven version, Clean, test projects, release notes
   Build.CI.GitHubActions.cs              The four [GitHubActions] attributes every workflow comes from
   Build.Browsers.cs                      The Playwright install target, and Test's dependency on it (D19)
-  Build.Publish.cs                       Pack (the ten packages, one version) + the in-build nuget.org OIDC token exchange (D15)
+  Build.Publish.cs                       Pack (the eleven packages, one version) + the in-build nuget.org OIDC token exchange (D15)
   Build.Marten.cs                        --marten-version: the floor, the latest-tested Marten or an exact one (D3)
   Build.Npgsql.cs                        --npgsql-version and NpgsqlPass, the Postgres module's latest-Npgsql pass (D30)
   Build.Confluent.cs                     --confluent-version: the Kafka module's floor, latest-tested Confluent.Kafka or an exact one (D36)
@@ -28,6 +28,26 @@ src/DataStudio.Database.Core/            The database-neutral core under the dat
                                          tenant scope, the source seam over ADO.NET, the bounded log values, the database browser's model, the settings and words
                                          the database kit and the engines share, and the events the kit raises. Its namespace is DataStudio.Database; every
                                          type is internal, reached through InternalsVisibleTo (DatabaseCoreFenceTests)
+src/DataStudio.Database/                 The database kit, a Razor Class Library under every database module: the pages and services they share - the scope
+                                         selector and Find in the header, the module's rail, the database browser and its rows, the SQL console's page,
+                                         Relationships - with no database driver and no store library. Built on the shell and DataStudio.Database.Core alone
+                                         (DatabaseFenceTests); its namespace is DataStudio.Database. Its pages are served at the segment the module says
+                                         (the descriptor's PagesSegment), so every address is as it was; every type is internal
+src/DataStudio.Database/Components/      The scope query and the kit's component imports (the shell's components are in src/DataStudio/Components/)
+src/DataStudio.Database/Components/Layout/  The scope selector, the scope host and gate and the header's Find box
+src/DataStudio.Database/Components/Pages/   The kit's front page and the Query page, which renders the module's own body
+src/DataStudio.Database/Components/Pages/Database/  The database browser: the object lists, the object and row detail, and the rows' grid, filter and columns
+src/DataStudio.Database/Components/Pages/Query/     The SQL console's editor, examples, result grid and saved queries
+src/DataStudio.Database/Components/Pages/Relationships/  The relationship graph, its table, legend and neighbourhood
+src/DataStudio.Database/Components/Shared/  Building blocks that name a database type: the SQL views and disclosure, chips, the refusal and not-authorized notices
+src/DataStudio.Database/Services/        State, authorization, the capability guard, the audit scope and gate, the action log and the scope catalog
+src/DataStudio.Database/Services/Database/   The browser's links, per-circuit state, row model and filter grammar, and the seams its pages read through
+src/DataStudio.Database/Services/Find/       Find by id: the query, the service and its contributor seam
+src/DataStudio.Database/Services/Live/       The live-update log's database half and the since-mark clock
+src/DataStudio.Database/Services/Query/      The console's saved queries, export, caret, modes and error reading
+src/DataStudio.Database/Services/Relationships/  The relationship graph's model, layout and diagram
+src/DataStudio.Database/Services/Settings/  The module as a module of the shell, its descriptor, the kit's settings seam and its one registration
+src/DataStudio.Database/Services/Sources/   The source resolver and the seams a module fills (nav indicators, relationship nodes)
 src/DataStudio.Postgres.Diagnostics/          The diagnostics engine, with no ASP.NET Core: the health sweep and its
                                          checks, the facts readers, the sources, the settings seam and IPostgresDiagnostics.
                                          References no Marten, no Marten module and no web stack (PostgresFenceTests,
@@ -60,14 +80,14 @@ src/DataStudio.Postgres/                      The Postgres module's Razor Class 
                                          authorization, audit, the database browser, Sessions, the Health page, the SQL
                                          console and Relationships. Built on the shell and the diagnostics
                                          engine; references no Marten and no Marten module (PostgresFenceTests, CoreFenceTests)
-src/DataStudio.Postgres/Components/           the root component and the scope query (the shell's components are in src/DataStudio/Components/)
+src/DataStudio.Postgres/Components/           the root component (the shell's components are in src/DataStudio/Components/, the kit's in src/DataStudio.Database/Components/)
 src/DataStudio.Postgres/Components/Shared/    small building-block components that name a database type: the SQL views and disclosure, chips, the
                                          refusal and not-authorized notices (the neutral ones are in src/DataStudio/Components/Shared/)
 src/DataStudio.Postgres/Internal/             the diagnostics and shell version guard (the endpoint mapper and its guard are in src/DataStudio/Internal/)
 src/DataStudio.Postgres.Diagnostics/Internal/  Nothing but the engine's SQL builders, in Internal/Sql/ (hard rule 4)
 src/DataStudio.Postgres.Diagnostics/Services/  The engine's own log events (StudioLog, one template each) and the Postgres words of a failure
                                          (the scope types, the log throttle, the capping of a visitor's value and the events the database kit raises, DatabaseLog, are in src/DataStudio.Database.Core/Services/)
-src/DataStudio.Postgres/Services/             state, authorization, the capability guard, the action log and toasts
+src/DataStudio.Postgres/Services/             the Postgres module's services, by area below (state, authorization, the capability guard and the action log are the kit's, in src/DataStudio.Database/Services/)
 
 src/DataStudio.Sqlite/                        The SQLite module's Razor Class Library (not packable yet): the read guard and the sources, on the shell and
                                          DataStudio.Database.Core and Microsoft.Data.Sqlite.Core alone (SqliteFenceTests)
@@ -161,7 +181,6 @@ src/DataStudio.Postgres/Internal/Sql/         The Postgres module's own builders
 src/DataStudio.Marten/Internal/Sql/           The Marten builders - documents, events, the daemon, projections: the
                                          third (hard rule 4); Marten's own DDL for a what-if (X2); the dead-letter
                                          groups (M3)
-src/DataStudio.Postgres/Components/Layout/    The database's part of the chrome: scope selector, find box, the circuit host and the scope gate
                                          (the layout, rail and chip are in src/DataStudio/Components/Layout/)
 src/DataStudio.Postgres/Components/Pages/     The shared routed pages; each @page must be rooted at /postgres
 src/DataStudio.Marten/Components/Pages/       The Marten routed pages; each @page must be rooted at /marten
@@ -207,22 +226,21 @@ src/DataStudio.Database.Core/Services/         The store, database and tenant sc
                                          the events the database kit raises (DatabaseLog) and the failure of a host's source in words (StudioHostFailure)
 src/DataStudio.Database.Core/Services/Database/ The database browser's model (objects, owners, refusals, columns, keys, indexes), the pgvector shapes and parser, the withheld-names
                                          masker, the classifier seam and the declarations a browser reads
-src/DataStudio.Database.Core/Services/Schema/  What a store's configuration declares, as the browser reads it
+src/DataStudio.Database.Core/Services/Schema/  What a store's configuration declares, as the browser reads it, and the number formatting and SQL tokenizer the screens and the engine's checks share
 src/DataStudio.Database.Core/Services/Settings/ What the kit and the engines read of a module's options: the core settings seam, the module's words (DatabaseText) and the descriptor
 src/DataStudio.Database.Core/Services/Query/   The shapes of a console result: cells, columns and errors
 src/DataStudio.Database.Core/Services/Live/    The single-flight snapshot cache every reader shares (D10)
 src/DataStudio.Database.Core/Services/Sources/ The neutral source seam: databases, the source provider, the resolved source
-src/DataStudio.Postgres/Services/Live/         The database's rail, the nav indicators, the per-circuit since-marks and the live loop's log words
+src/DataStudio.Postgres/Services/Live/         The database's rail, the nav indicators and the per-circuit since-marks (the live loop's log words are the kit's)
                                          (the per-page polling helper, D10, is in Shell/Services/)
 src/DataStudio.Marten/Services/Live/           The tracker observer: the in-process daemon's latest shard state (D10)
 src/DataStudio.Postgres.Diagnostics/Services/Settings/  The engine's settings seam (it extends the core's), the engine's words (they extend the core's), mount path, registration marker, option validation and
                                          core registration (AddPostgresDiagnostics and every Add*Studio call it)
-src/DataStudio.Postgres/Services/Settings/     The studio's settings seam (it extends the engine's), descriptor, links, registration
-                                         marker, option validation and core registration (PS-1a; moved whole in PS-2)
+src/DataStudio.Postgres/Services/Settings/     The studio's settings seam (it extends the kit's and the engine's), option validation and the core registration
+                                         (the kit's seam, descriptor, links and registration are in src/DataStudio.Database/Services/Settings/)
 src/DataStudio.Postgres.Diagnostics/Services/Sources/  The table and lock seams and the statement classifier, and the one way from the neutral
                                          source seam to Npgsql (the seam itself is in src/DataStudio.Database.Core/Services/Sources/)
-src/DataStudio.Postgres/Services/Sources/      The shared resolver and the seams the Marten module implements for a UI (PS-1a-1d; moved
-                                         whole in PS-2)
+src/DataStudio.Postgres/Services/Sources/      The SQL console's seam and the Postgres module's own source seams (the resolver is the kit's)
 src/DataStudio.Marten/Components/Pages/Projections/  The projections screen and its parts
 samples/DataStudio.Sample.Marten.Domain/Events/ The demo events and the three projections
 tests/DataStudio.Marten.Tests/Projections/     Daemon accessor, snapshot cache, live updates, operation tracker, page
@@ -253,8 +271,8 @@ tests/DataStudio.Marten.Integration.Tests/Connection/  Live Postgres: UseNpgsqlD
 src/DataStudio.Marten/Components/Shared/       The Marten module's building blocks: RecordSearchLinkButton (D-CORR 8), the module's search from a record screen
 src/DataStudio.Marten/Components/Pages/Documents/  The documents browser: collections rail, list, detail
 src/DataStudio.Marten/Components/Pages/Query/  The Marten query body: the mode switch and LINQ mode
-src/DataStudio.Postgres/Components/Pages/Query/  The shared query parts: editor, result grid, stats, saved queries,
-                                         examples, the SQL console panel and the plan view, and the What if? panel
+src/DataStudio.Postgres/Components/Pages/Query/  The query parts that read plans: stats, the SQL console panel, the plan view and the What if? panel
+                                         (the editor, result grid, saved queries and examples are the kit's)
 tests/DataStudio.Marten.Tests/Query/            Composer, guard, export, saved queries, the page - no database
 tests/DataStudio.Marten.Integration.Tests/Query/  Live Postgres: Marten where-clause mode and the SQL console; LINQ's and
                                          Documents' what-if on a hypopg server
@@ -274,19 +292,16 @@ docs/maintainers/                        Maintainer reference moved out of AGENT
                                          authorization.md, health-engine.md, ui.md, plan-analyzer.md,
                                          testing.md and build-and-release.md, and v2-public-api.md, the
                                          record of the 2.0 renames; never packed
-src/DataStudio.Postgres/Services/Relationships/    The relationship graph service, its DTOs and the SVG layout
+src/DataStudio.Postgres/Services/Relationships/    The relationship graph's reads and builder over pg_catalog (its DTOs, layout and diagram are the kit's)
 src/DataStudio.Marten/Services/Relationships/      The Marten half of the graph: what StoreOptions says of the document types
-src/DataStudio.Postgres/Components/Pages/Relationships/  The relationships screen: the diagram, the table, the legend
 tests/DataStudio.Marten.Tests/Relationships/       Layout, graph builder, SQL shape, page and panel - no database
 tests/DataStudio.Marten.Integration.Tests/Relationships/  Live Postgres: drift both ways, visibility, bounded counts
 tests/DataStudio.Marten.Integration.Tests/Browser/  Playwright over the sample host on real Kestrel: thirteen scenarios, the D19 gate, the large-data passes
 src/DataStudio.Postgres.Diagnostics/Services/Database/  What the engine reads of a database: the schema matcher, the ownership classifier (the store's naming rules), the lock graph (X3),
                                          the sessions' reader, models and pool observer, and the statement screen
-src/DataStudio.Postgres/Services/Database/     The database browser: the per-visitor gate, the catalog cache and the object
-                                         service; Sessions' per-visitor service; the visitor's links
-src/DataStudio.Postgres/Components/Pages/Database/  The database browser's screens: the rail, the kind tabs and grids,
-                                         object detail and its tabs, the Rows and Relationships slots; Sessions and
-                                         its Blocking tab (X3)
+src/DataStudio.Postgres/Services/Database/     The database browser's reads over pg_catalog: the per-visitor gate, the catalog cache and the object
+                                         service; Sessions' per-visitor service (the browser's links, state and row model are the kit's)
+src/DataStudio.Postgres/Components/Pages/Database/  Sessions and its Blocking tab (X3), and Connection (the browser's own screens are the kit's)
 tests/DataStudio.Marten.Tests/Database/        Gate, matcher, classifier, catalog SQL shape, options - no database
 tests/DataStudio.Marten.Integration.Tests/Database/  Live Postgres: catalog reads, the gate and its audit, no DDL,
                                          and the relational demo schemas' idempotency and demo-data flows
@@ -365,9 +380,8 @@ tests/DataStudio.Postgres.Integration.Tests/Aurora/  Live on VERS's Aurora shim:
                                          failover, the not-applicable checks, C03's remedy and the spoof-proof markers
 src/DataStudio.Postgres.Diagnostics/Services/Statements/  The Statements page's facts (the statement sweep's own read and history), the plain classifier,
                                          the page's route and the words for pg_stat_statements' state (W5-Q1)
-src/DataStudio.Postgres/Services/Find/         Find by id: the typed value's parser (FindQuery), the seam (IFindContributor), the
-                                         circuit's service (FindService: one Find at a time, a 10 s budget) and the Postgres module's own
-                                         kinds, tables and views and statement queryids
+src/DataStudio.Postgres/Services/Find/         The Postgres module's own Find kind, statement queryids (the typed value's parser, the seam and the circuit's
+                                         service, one Find at a time with a 10 s budget, are the kit's, with the tables and views kind)
 src/DataStudio.Postgres/Services/Statements/   The Statements page's per-visitor view behind the activity gate, and the drill-in's planner
 src/DataStudio.Postgres/Components/Pages/Statements/  Operations › Statements: the top statements by total time, and by group,
                                          and one statement's drill-in

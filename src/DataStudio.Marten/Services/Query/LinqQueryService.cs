@@ -31,7 +31,7 @@ using Weasel.Core;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
-using DataStudio.Postgres.Services.Sources;
+using DataStudio.Database.Services.Sources;
 
 namespace DataStudio.Marten.Services.Query;
 

@@ -2,9 +2,9 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Postgres.Services.Sources;
 
 using Microsoft.Extensions.Logging;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Postgres.Services.Relationships;
 

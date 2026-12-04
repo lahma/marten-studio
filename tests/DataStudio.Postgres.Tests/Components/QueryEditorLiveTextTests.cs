@@ -1,9 +1,8 @@
 using Bunit;
 
-using DataStudio.Postgres.Components.Pages.Query;
-
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using DataStudio.Database.Components.Pages.Query;
 
 namespace DataStudio.Postgres.Tests.Components;
 

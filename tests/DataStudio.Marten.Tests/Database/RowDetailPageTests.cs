@@ -4,14 +4,13 @@ using Bunit;
 
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Primitives;
 
-using DetailPage = DataStudio.Postgres.Components.Pages.Database.RowDetail;
+using DetailPage = DataStudio.Database.Components.Pages.Database.RowDetail;
 
 namespace DataStudio.Marten.Tests.Database;
 

@@ -1,10 +1,10 @@
 using System.Text.RegularExpressions;
 
 using DataStudio.Database.Services.Query;
-using DataStudio.Postgres.Services.Database;
 
 using NpgsqlTypes;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Tests.Database;
 

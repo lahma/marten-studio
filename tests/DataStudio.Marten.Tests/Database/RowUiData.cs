@@ -2,12 +2,10 @@ using Bunit;
 
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
-using DataStudio.Postgres.Components.Pages.Database;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Components.Pages.Database;
 
 namespace DataStudio.Marten.Tests.Database;
 

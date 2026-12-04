@@ -7,11 +7,9 @@ using Npgsql;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Sources;
@@ -42,7 +40,7 @@ public class PostgresServerReaderTests
                 settings, PostgresDescriptor.Instance, new TestSourceAuthorizationService(), new TestAuthenticationStateProvider());
 
             Reader = new PostgresServerReader(
-                new StudioSourceResolver(provider, authorization, PostgresDescriptor.Instance),
+                new StudioSourceResolver(provider, authorization, PostgresDescriptor.Instance, settings),
                 settings,
                 NullLogger<PostgresServerReader>.Instance,
                 throttle: null,

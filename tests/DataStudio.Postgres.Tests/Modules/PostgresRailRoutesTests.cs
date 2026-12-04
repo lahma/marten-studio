@@ -1,9 +1,9 @@
 using DataStudio.Marten.Tests.Support;
-using DataStudio.Postgres.Components.Pages;
 using DataStudio.Postgres.Services;
 using DataStudio.Services.Settings;
 
 using Microsoft.Extensions.DependencyInjection;
+using DataStudio.Database.Components.Pages;
 
 namespace DataStudio.Postgres.Tests.Modules;
 

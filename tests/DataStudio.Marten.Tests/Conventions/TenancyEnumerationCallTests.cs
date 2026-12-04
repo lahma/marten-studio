@@ -82,14 +82,14 @@ public class TenancyEnumerationCallTests
         new("src/DataStudio.Marten/Services/MartenSourceProvider.cs", "AllDatabases", 1,
             "the implementation of IStudioSource.DatabasesAsync for a Marten store, and nothing else: every caller of "
             + "the seam is counted at its own call below"),
-        new("src/DataStudio.Postgres/Services/Sources/StudioSourceResolver.cs", "DatabasesAsync", 1,
+        new("src/DataStudio.Database/Services/Sources/StudioSourceResolver.cs", "DatabasesAsync", 1,
             "the instance: every resolution matches the URL's database by identity against what the source lists, "
             + "never FindOrCreateDatabase, which would create the database a URL named"),
-        new("src/DataStudio.Postgres/Services/StudioScopeCatalog.cs", "DatabasesAsync", 2,
+        new("src/DataStudio.Database/Services/StudioScopeCatalog.cs", "DatabasesAsync", 2,
             "names, for the database picker; and the instance tenant discovery reads, for the header. A Find under a store policy with no "
             + "tenant selected also calls catalog.DescribeAsync (once per Find, for the tenants the header lists), which reads the second"),
         // 1.2-SCOPE-3-FU: Find's "Search in" another store.
-        new("src/DataStudio.Postgres/Components/Layout/FindBox.razor", "TryListDatabasesAsync", 1,
+        new("src/DataStudio.Database/Components/Layout/FindBox.razor", "TryListDatabasesAsync", 1,
             "names, to search the first database the catalog lists for this visitor in another store: asked only when the visitor "
             + "presses that store's button, once, and it is the listing the header's picker makes when that store is selected - "
             + "never on a render, a poll or a keystroke. The store may be the active one (the button is offered for every other store "

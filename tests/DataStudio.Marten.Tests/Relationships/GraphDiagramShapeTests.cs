@@ -2,8 +2,8 @@ using Bunit;
 
 using DataStudio.Marten.Tests.Components;
 
-using DataStudio.Postgres.Components.Pages.Relationships;
-using DataStudio.Postgres.Services.Relationships;
+using DataStudio.Database.Components.Pages.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;
 

@@ -15,7 +15,6 @@ using Microsoft.Extensions.Logging;
 
 using Npgsql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Live;
 
 namespace DataStudio.Marten.Integration.Tests;
@@ -154,7 +153,7 @@ internal sealed class EmptySchemaStudio : IAsyncDisposable
         await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
 
         MartenNavIndicatorContributor contributor = scope.ServiceProvider
-            .GetServices<DataStudio.Postgres.Services.Sources.INavIndicatorContributor>()
+            .GetServices<DataStudio.Database.Services.Sources.INavIndicatorContributor>()
             .OfType<MartenNavIndicatorContributor>()
             .Single();
 

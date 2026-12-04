@@ -6,6 +6,7 @@ using Npgsql;
 
 using NpgsqlTypes;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Internal.Sql;
 

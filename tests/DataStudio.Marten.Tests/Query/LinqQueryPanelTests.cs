@@ -12,8 +12,8 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 
 using QueryPage = DataStudio.Marten.Components.Pages.Query.Query;
-using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Tests.Query;
 

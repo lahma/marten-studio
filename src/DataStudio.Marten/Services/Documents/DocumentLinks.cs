@@ -8,7 +8,7 @@ using DataStudio.Marten.Services.Query;
 
 using Microsoft.AspNetCore.WebUtilities;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Services.Documents;
 

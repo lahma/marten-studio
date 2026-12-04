@@ -2,11 +2,11 @@ using System.Globalization;
 using System.Text;
 
 using DataStudio.Database.Services.Query;
-using DataStudio.Postgres.Services.Database;
 
 using Npgsql;
 
 using NpgsqlTypes;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Postgres.Internal.Sql;
 
@@ -240,7 +240,7 @@ internal static class TableRowQueryBuilder
     /// The largest offset a page may start at: past it Postgres counts rows only to discard them. The same ceiling
     /// the documents list pages to.
     /// </summary>
-    public const int MaxOffset = 10_000;
+    public const int MaxOffset = DatabaseBrowserLimits.MaxOffset;
 
     /// <summary>
     /// One more than the largest page a read asks for, whatever the options say - the same ceiling the documents

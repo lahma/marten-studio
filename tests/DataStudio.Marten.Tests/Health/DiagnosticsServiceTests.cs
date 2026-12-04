@@ -4,11 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using DataStudio.Postgres;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Diagnostics;
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Postgres.Services.Settings;
 using DataStudio.Services.Settings;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Marten.Tests.Health;
 

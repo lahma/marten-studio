@@ -6,7 +6,7 @@ using Marten.Events;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Marten.Tests.Sql;
-using DataStudio.Postgres.Services.Query;
+using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Tests.Events;
 

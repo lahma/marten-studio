@@ -18,7 +18,6 @@ using Npgsql;
 using DataStudio.Postgres;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.ConnectionHistory;
 using DataStudio.Postgres.Services.Connection;
 using DataStudio.Postgres.Services.Health;

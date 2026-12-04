@@ -7,10 +7,9 @@ using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Components.Pages.Relationships;
-using DataStudio.Postgres.Services.Relationships;
-
-using RelationshipsPage = DataStudio.Postgres.Components.Pages.Relationships.Relationships;
+using RelationshipsPage = DataStudio.Database.Components.Pages.Relationships.Relationships;
+using DataStudio.Database.Components.Pages.Relationships;
+using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;
 

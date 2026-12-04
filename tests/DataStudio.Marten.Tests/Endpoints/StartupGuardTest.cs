@@ -1,11 +1,11 @@
 using DataStudio.Services.Settings;
 using DataStudio.Marten.Services;
-using DataStudio.Postgres.Services.Settings;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Marten.Tests.Endpoints;
 
@@ -104,6 +104,12 @@ public class StartupGuardTest
         SourceLabel = source.SourceLabel,
         ExposedContent = source.ExposedContent,
         CreateResource = source.CreateResource,
+        PagesSegment = source.PagesSegment,
+        HomeComponent = source.HomeComponent,
+        Shortcuts = source.Shortcuts,
+        SessionsLink = source.SessionsLink,
+        SqlText = source.SqlText,
+        IsSystemSchema = source.IsSystemSchema,
     };
 
     [Fact]

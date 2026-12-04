@@ -6,14 +6,13 @@ using DataStudio.Components.Layout;
 using DataStudio.Services;
 using JasperFx.Descriptors;
 
-using DataStudio.Postgres.Components.Layout;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
+using DataStudio.Database.Components.Layout;
 
 namespace DataStudio.Marten.Tests.Components;
 

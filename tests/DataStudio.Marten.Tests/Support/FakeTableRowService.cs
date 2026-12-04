@@ -1,5 +1,5 @@
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Tests.Support;
 

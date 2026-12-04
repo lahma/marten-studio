@@ -11,8 +11,8 @@ using DataStudio.Marten.Tests.Health.Ambiguous.Left;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
+using DataStudio.Database.Services;
 
 #pragma warning disable CA1716, CA1720 // The names are the point: two types of one name in two namespaces.
 #pragma warning disable IDE0130
