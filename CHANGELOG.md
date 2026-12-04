@@ -1,3 +1,15 @@
+# 3.0.0-preview.6
+
+The sixth preview of 3.0.
+
+- The Wolverine adapter lists a broker-per-tenant tenant's own consumer group (`ConfigureConsumers(c => c.GroupId = …)`) for its topics whose group
+  is the application's, as Wolverine 7.0.0-rc.5 runs the tenant's listeners in it; before, those topics showed the application's group, which does
+  not exist on the tenant's cluster. Retry-tier groups and a topic's own group are unchanged.
+- The Wolverine adapter makes no partitioner claim for a topic with an envelope mapper of your own (any but Wolverine's default and raw-JSON ones,
+  `PublishRawJson()` and `ReceiveRawJson<T>()`), because Wolverine 7's mapper can choose a record's partition: a key search on such a topic reads
+  every partition, and its description says why. Such a mapper on the topic-routing endpoint (`ToKafkaTopics().UseInterop(...)`) takes every
+  topic's claim away, with or without a subscription.
+
 # 3.0.0-preview.5
 
 The fifth preview of 3.0, on WolverineFx.Kafka 7.0.0-rc.5.
