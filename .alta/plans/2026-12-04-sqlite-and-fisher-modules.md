@@ -1,0 +1,361 @@
+---
+title: A SQLite module and a Fisher module, on two kits lifted out of the Postgres and Marten modules
+status: in-progress
+created: 2026-12-04
+summary: Add a SQLite module (database browsing, like the Postgres module) and a Fisher module (a document and event store built on it, like the Marten module). First lift the code that depends on no driver out of the Postgres and Marten modules into two shared kits, with no change in behaviour, so that each new module writes only what SQLite or Fisher does differently.
+---
+
+# A SQLite module and a Fisher module, on two kits
+
+[Fisher](https://github.com/JasperFx/fisher) is JasperFx's SQLite-backed document and event store: Marten's API on a
+database file, on the same JasperFx 3.20 line as Marten 10. So the request is one pair that mirrors the pair we have: a
+**SQLite module**, like the Postgres module, and a **Fisher module** built on it, like the Marten module on Postgres.
+
+The Postgres and Marten modules are about 160,000 lines, and most of those lines depend on no driver: the scope
+selector, authorization, audit, the browser's grids, the console, the relationships graph, and the document, stream and
+projection pages. This plan lifts that code into two shared kits first, without changing any behaviour. The two new
+modules then write only what is their own: SQLite's catalog reads and read-only guard, and SQL over Fisher's `fi_`
+tables.
+
+When the work is done:
+
+- a host that uses SQLite adds `AddSqlite()` and browses its files: tables, views, indexes, triggers, rows,
+  relationships, a guarded SQL console with query plans, and Connection and Storage pages;
+- a Fisher host adds `AddFisher()` and gets the Marten module's screens over Fisher: documents, streams, events, dead
+  letters, projections and daemon controls, tenants and configuration, plus the SQLite pages for its files;
+- the Postgres and Marten modules behave as before, at the same addresses, with the same public API.
+
+## What changes
+
+### The packages
+
+```mermaid
+flowchart TD
+  shell["DataStudio<br/>the shell"]
+  dbcore["DataStudio.Database.Core (new)<br/>scope, sources over DbConnection, log values<br/>no ASP.NET Core, no driver"]
+  db["DataStudio.Database (new)<br/>the database kit: state, authorization, audit,<br/>browser, rows, console, relationships"]
+  pgdiag["DataStudio.Postgres.Diagnostics<br/>Npgsql"]
+  pg["DataStudio.Postgres"]
+  sqlite["DataStudio.Sqlite (new)<br/>Microsoft.Data.Sqlite.Core"]
+  jfx["DataStudio.JasperFx (new)<br/>the store kit: documents, events,<br/>projections, tenants; JasperFx.Events"]
+  marten["DataStudio.Marten<br/>Marten"]
+  fisher["DataStudio.Fisher (new)<br/>Fisher"]
+  db --> shell
+  db --> dbcore
+  pgdiag --> dbcore
+  pg --> db
+  pg --> pgdiag
+  sqlite --> db
+  jfx --> db
+  marten --> pg
+  marten --> jfx
+  fisher --> sqlite
+  fisher --> jfx
+```
+
+The fences (hard rule 16) grow the same way. `Database.Core` has no ASP.NET Core and no driver, because the Postgres
+engine references it. `Database` has no driver. `Sqlite` has no Npgsql, Marten, JasperFx or Kafka. `JasperFx` has no
+Marten, Fisher or driver. `Fisher` has no Npgsql or Marten. Each module is packed with exact pins on the kits and the
+module under it, as the Marten module is on the Postgres module today (D30).
+
+### Two kits, lifted out of the modules that have them
+
+The seam already exists. The pages talk to internal service interfaces keyed on `StudioScope`: `IDatabaseObjectService`,
+`ITableRowService`, `IRelationshipDataService` and `ISqlConsoleService` in the Postgres module; `IDocumentDataService`,
+`IEventDataService` and `IProjectionDataService` in the Marten module. Their results name no driver, and the Marten
+ones use JasperFx types that Fisher shares. The kits take the pages, the interfaces, their models and everything that
+gates, audits and lays out; the modules keep the implementations.
+
+| Moves to the database kit | Stays in the Postgres module |
+| --- | --- |
+| `StudioState`, `StudioAuthorization`, `StudioCapabilityGuard`, the audit gate, the scope selector, gate and host, the Find box | Health, Sessions, Statements, Maintenance, Replication, Server, Storage, Connection |
+| The browser, rows, relationships and console pages, and their models, paging, filter grammar and graph layout | The catalog SQL, row SQL, the console's read-only transaction, and the Plan page (D32) |
+| The seams a store module implements: nav indicators, relationship nodes, find contributors, object ownership | `IPostgresDiagnostics` and the health engine, in the Postgres engine |
+
+| Moves to the store kit | Stays in the Marten module |
+| --- | --- |
+| Overview, Stores, Tenants, Documents (list, detail, edit), Streams, stream detail and stepper, Feed, Event types, Dead letters, Event flow, Projections, Configuration | The SQL builders and the services that run them, the store registry and tenancy discovery |
+| The service interfaces and their models; dead-letter grouping, lag history, the operation tracker, the shape-check core, the daemon accessor over JasperFx's `IProjectionCoordinator` | The Query body (search and LINQ mode), the Schema page, the health checks, the configuration describer |
+
+Two names say Marten where they should say store: `DatabaseObjectOwner.MartenDocument` and its siblings, and
+`StudioSourceKind.MartenStore`. They become `Store…`, and the words come from the store module (D49). The kits' own
+words get a `WordsTests` baseline each.
+
+The scope and source seam moves out of the Postgres engine into `Database.Core`. Its one driver-specific member,
+`IStudioDatabase.CreateConnection`, returns `DbConnection`; the Postgres code that needs an `NpgsqlConnection` gets it
+from one helper in the engine.
+
+### One kit page, served at each module's segment
+
+The shell serves each page assembly at its compile-time root (`/postgres`, `/marten`). A kit's pages are compiled at a
+root of the kit's own and served at the segment of the module that brings them:
+
+```csharp
+// Today: an assembly is served where it was compiled.
+new StudioPageAssembly(typeof(StudioHome).Assembly, "/postgres");
+
+// After: the database kit is compiled at /database and served under the module's segment, beside the module's own pages.
+new StudioPageAssembly(typeof(DatabaseObjects).Assembly, CompileTimeRoot: "/database", Segment: "postgres");
+new StudioPageAssembly(typeof(PostgresOverview).Assembly, CompileTimeRoot: "/postgres", Segment: "postgres");
+```
+
+So the same page types serve `{mount}/postgres/database` and `{mount}/sqlite/database`, `{mount}/marten/documents` and
+`{mount}/fisher/documents`. A module may hold several assemblies under one segment, an assembly belongs to one module,
+and the route table still refuses a route that two pages claim. Link builders read the segment from the module, not
+from a constant.
+
+Because a kit's services are one per process, a kit serves one module at a time. So a host runs **one database module**:
+Postgres, Marten, SQLite or Fisher, just as `AddMarten()` beside `AddPostgres()` is refused today. Kafka still joins
+any of them.
+
+### The SQLite module
+
+```csharp
+// The host's own registration: a DbDataSource that makes SqliteConnections.
+builder.Services.AddSingleton<DbDataSource>(SqliteFactory.Instance.CreateDataSource("Data Source=app.db"));
+
+builder.Services.AddDataStudio().AddSqlite(sqlite =>
+{
+    sqlite.Capabilities.BrowseDatabase = true;                                         // off by default (D4)
+    sqlite.AddDatabaseSource("tenants", sp => sp.GetRequiredService<TenantFiles>());   // an ISqliteDatabaseSource
+});
+
+app.MapDataStudio().RequireAuthorization("ops");
+```
+
+The public surface mirrors the Postgres module's: `AddSqlite`, `SqliteOptions` (policies, `ReadOnly`, `Capabilities`,
+page sizes, `AddDataSource`, `AddDatabaseSource`), `SqliteCapabilities` (`RunSql`, `BrowseDatabase`, `ViewDefinitions`),
+`SqliteResource` and `ISqliteDatabaseSource`. The data layer stays keyed on the application's own registrations
+(`DbDataSource` instances in DI, or a source the host writes), never on a connection string in the studio's options.
+
+SQLite has no read-only transaction and no `statement_timeout`, and one writer per file. So the read guard, a new
+decision beside D13, is four layers, every one on every studio connection:
+
+1. The connection is opened from the host's connection string with `Mode=ReadOnly`: nothing can write, and a missing
+   file is never created. A named shared-cache memory database may not open read-only (0.2 checks); if it cannot, it
+   relies on the next two layers. A private `:memory:` database cannot be reached at all, and the page says so.
+2. `PRAGMA query_only = 1`.
+3. An authorizer, set with `sqlite3_set_authorizer` through `SqliteConnection.Handle`, refuses `ATTACH`, `DETACH`,
+   every write and every pragma assignment.
+4. A time budget. Cancellation interrupts the statement (`sqlite3_interrupt`), and no read transaction outlives one
+   call. In rollback-journal mode a reader stops the host's writer from committing; in WAL mode a long reader stops
+   checkpoints and the WAL file grows.
+
+The module references `Microsoft.Data.Sqlite.Core`, never `Microsoft.Data.Sqlite`. The latter brings a native SQLite
+bundle that would replace the host's own: SQLCipher, or the operating system's library.
+
+| Page | How |
+| --- | --- |
+| Database browser: tables (rowid, `WITHOUT ROWID`, `STRICT`, virtual), views, indexes, triggers; columns, keys, definitions | Kit pages. The catalog comes from `sqlite_schema` and the `pragma_table_list`, `pragma_table_xinfo`, `pragma_index_list` and `pragma_foreign_key_list` functions |
+| Rows: filter, row detail, references, an exact count on demand | Kit pages. Keyset on rowid or the primary key. Estimates come from `sqlite_stat1` once `ANALYZE` has run (D8's `~`); without it there is no estimate |
+| Relationships | The kit's graph over `pragma_foreign_key_list` |
+| Query: SQL console, export, saved queries, and `EXPLAIN QUERY PLAN` drawn as a tree | The kit's console; the SQLite runner and plan tree are the module's own |
+| Connection: the connection string keyword by keyword (D33: `Password` shows only set or not set), the journal mode, `synchronous`, foreign keys, busy timeout, page size, compile options, the SQLite version | A SQLite page |
+| Storage: file size, page count, free pages, WAL size, and per-table sizes where `dbstat` is compiled in | A SQLite page |
+
+### The Fisher module
+
+```csharp
+builder.Services.AddFisher(opts => opts.Connection("Data Source=app.db")).AddAsyncDaemon(DaemonMode.Solo);
+
+builder.Services.AddDataStudio().AddFisher(fisher => fisher.Capabilities = FisherCapabilities.All());
+```
+
+The public surface mirrors the Marten module's: `AddFisher`, `FisherOptions`, `FisherCapabilities` (the same names as
+`MartenCapabilities`, where Fisher has the feature) and `FisherStoreResource`.
+
+How it reads is D6's and hard rule 14's counterpart, decided by what Fisher does:
+
+- **A read never goes through Fisher's own connection or session.** Fisher migrates a runtime tenant's file the first
+  time it opens a connection to it (`FisherDatabase.MigratesOnFirstUse`), and a query session creates a missing document
+  table on first read (fisher#74). The studio takes each file's `ConnectionString` (public on Weasel's `SqliteDatabase`)
+  and reads it through the SQLite module's read-only connection, with its own SQL over `fi_events`, `fi_streams`,
+  `fi_doc_<alias>`, `fi_event_progression`, `fi_dead_letters` and the tag and natural-key tables. Column sets come
+  from Fisher's mappings, so a column the file lacks is never named.
+- **Writes go through Fisher.** Documents are saved, deleted, undeleted and previewed (D7) through JasperFx's
+  `IDocumentStoreDiagnosticsWriter`, which Fisher implements. The daemon is reached through the DI-registered JasperFx
+  `IProjectionCoordinator`, never `BuildProjectionDaemonAsync()` (hard rule 11 holds for Fisher too). Rebuild, rewind,
+  skip and compaction go through `IEventStore`. Each is capability-gated and audited (hard rule 5).
+- **Databases and tenants come from `IDocumentStore.Tenancy`:** one file; a file per tenant, shared files included
+  (`SharedFiles()`); and tenants that appear at runtime (`DynamicTenancy`), listed without registering or migrating
+  them.
+
+Fisher's own pages are Configuration (its `StoreOptions` described) and Schema (check, preview, and apply under
+`ApplySchemaChanges`). The SQLite pages come with it under `{mount}/sqlite`. There, Fisher's `fi_` tables are shown as
+owned by the store, and their rows are never read raw (D27).
+
+## Steps
+
+Each step is a packet (D21). The orchestrator writes it with every design decision in it; `studio-implementer` (Sonnet)
+builds it, or `studio-grunt` when it is a move with a full rename table; `studio-reviewer` (Opus) reviews every packet
+that touches `src/`; and the orchestrator checks the diff and the suites before it merges. Phases 1 and 3 change no
+behaviour, and they land before the modules that need them.
+
+### Phase 0: prove the three unknowns (no change to `src/`)
+
+- [ ] 0.1 Fisher read access, on Fisher 2.0.0-rc.4. A `Mode=ReadOnly` connection built from a `FisherDatabase`'s
+  `ConnectionString` reads while Fisher writes in WAL mode. Listing `Tenancy.AllDatabases()`, `SharedFiles()` and a
+  `DynamicTenancy`'s source creates no file and no table. Record which Fisher and JasperFx calls create or migrate
+  storage: sessions, `IDocumentStoreDiagnostics`, `CreateMigrationAsync`, `AssertDatabaseMatchesConfigurationAsync`,
+  `ITenantSource.AllAsync`. Before asking Fisher for anything, search its open issues and pull requests.
+- [ ] 0.2 The SQLite read guard. Prove that `Mode=ReadOnly`, `query_only` and an authorizer set through
+  `SqliteConnection.Handle` refuse `ATTACH`, writes and pragma assignments, and that cancellation interrupts a long
+  statement. Measure how long a studio read can hold off a writer in rollback-journal mode, and how it delays
+  checkpoints in WAL mode.
+- [ ] 0.3 The shell. On a throwaway branch, serve one page assembly at a segment other than its compile-time root:
+  route table, endpoint mapper and one link.
+
+### Phase 1: the database kit (no behaviour change)
+
+- [ ] 1.1 `DataStudio.Database.Core`: move `StudioScope` and its models, the source seam (`IStudioSource`,
+  `IStudioSourceProvider`, `IStudioDatabase` returning `DbConnection`), `StudioLogValue`, `StudioLogThrottle` and
+  `StudioSnapshotCache` out of the Postgres engine. Add the fence test.
+- [ ] 1.2 The shell: `StudioPageAssembly` gains `Segment`. A module may hold several assemblies under one segment, and
+  an assembly belongs to one module (from 0.3).
+- [ ] 1.3 `DataStudio.Database`: move the state, authorization, capability guard and `StudioCapability`, the audit gate,
+  the scope selector, gate and host, the Find box and `IFindContributor`, the store seams, and the shared components
+  (`SqlText`, `SqlDisclosure`, `SqlCellView`, `CapabilityDisabled`, `WriteRefusal`, and the like).
+- [ ] 1.4 Split the browser, rows, relationships and console services into the kit's half (gates, audit, models,
+  paging, filter grammar, graph layout) and a dialect half that the Postgres module implements (catalog SQL, row SQL, the
+  console's transaction). Move their pages into the kit, compiled at `/database` and served at `/postgres`. The object
+  kinds become the union of both engines', and each dialect says which it has.
+- [ ] 1.5 Neutral names: `DatabaseObjectOwner.Marten*` becomes `Store*` and `StudioSourceKind.MartenStore` becomes
+  `Store`, with the words from the store module.
+- [ ] 1.6 Write `src/DataStudio.Database/AGENTS.md` and decision D51 (the kits and segments), and update `layout.md` and
+  hard rule 16's fence list.
+
+### Phase 2: the SQLite module
+
+- [ ] 2.1 The package, and a budget entry for `Microsoft.Data.Sqlite.Core` at the lowest version that works, measured.
+  The public surface and its baseline, and the version guard.
+- [ ] 2.2 The sources: DI `DbDataSource` registrations that make `SqliteConnection`s, `AddDataSource` and
+  `AddDatabaseSource`. The read guard from 0.2, written down as D52.
+- [ ] 2.3 The dialect: the catalog, estimates from `sqlite_stat1`, rows keyed on rowid or the primary key, and foreign
+  keys, in `src/DataStudio.Sqlite/Internal/Sql/`. Hard rule 4 gains the folder.
+- [ ] 2.4 The console, and `EXPLAIN QUERY PLAN` drawn as a tree.
+- [ ] 2.5 The SQLite pages: Overview, Connection and Storage.
+- [ ] 2.6 `samples/DataStudio.Sample.Sqlite`: a schema with foreign keys, a view, a trigger and an FTS5 table.
+  `tests/DataStudio.Sqlite.Tests` on real files, with no Docker; the browser suite's pages; the CHANGELOG and
+  `docs/sqlite.md`.
+
+### Phase 3: the store kit (no behaviour change)
+
+- [ ] 3.1 `DataStudio.JasperFx`: move the service interfaces and models of documents, events, projections, tenants,
+  stores, shapes and configuration. The pages read the store module's settings through a kit seam instead of
+  `IOptions<MartenOptions>` (21 pages inject it today).
+- [ ] 3.2 Move the pages and components, compiled at `/store` and served at `/marten`. Marten's Query body and Schema
+  page stay in the Marten module.
+- [ ] 3.3 Move the logic that depends on no store: the daemon accessor over `IProjectionCoordinator`, lag history,
+  dead-letter grouping, the operation tracker, the shape-check core and the route links.
+- [ ] 3.4 Write decision D53 and the kit's `AGENTS.md`.
+
+### Phase 4: the Fisher module
+
+- [ ] 4.1 The package, and a budget entry for `Fisher` at `[2.0.0-rc.4, 3.0.0)`, raised to 2.0.0 at Fisher's GA. The
+  public surface and its baseline, the version guards, and `AddFisher()` refused beside `AddSqlite()`.
+- [ ] 4.2 The store registry (the `IDocumentStore` and every `AddFisherStore<T>` store) and the source provider over
+  `ITenancy`. Tenant discovery for conjoined tenancy, from `fi_streams` and the document tables.
+- [ ] 4.3 The reads, in `src/DataStudio.Fisher/Internal/Sql/`: documents, streams, events, event types, tags, natural
+  keys, dead letters and progression. D54 records 0.1's rule, and `FisherStorageEnsuringCallTests` holds it.
+- [ ] 4.4 The writes and operations, through Fisher and JasperFx, each one gated and audited.
+- [ ] 4.5 Fisher's Configuration and Schema pages.
+- [ ] 4.6 The SQLite module's seams: ownership of the `fi_` tables, relationship nodes, find by document id, stream id
+  and sequence, and nav indicators.
+- [ ] 4.7 `samples/DataStudio.Sample.Fisher`, reusing the Marten sample's events and aggregates where they name no
+  store. `tests/DataStudio.Fisher.Tests` on real files; the browser suite; the CHANGELOG and `docs/fisher.md`.
+
+## How it is verified
+
+- [ ] After phases 1 and 3: every suite (fast, live, browser) is green, no `.verified.txt` of an existing package
+  changes, and every Postgres and Marten address answers as before (`FirstNavigationLiveTests`).
+- [ ] Each new package has a fence test, and the existing fences pass unchanged.
+- [ ] SQLite, a read never writes: after every page has been visited, each file's bytes, its `-wal` size and
+  `PRAGMA data_version` are unchanged, and a missing file has not been created.
+- [ ] The console's guard refuses `ATTACH`, `INSERT`, `PRAGMA journal_mode = DELETE` and `load_extension`, and stops a
+  runaway `WITH RECURSIVE` within its budget.
+- [ ] Fisher, a read never provisions: under `AutoCreate.None`, a document type whose table was never created is shown
+  as not created; visiting a runtime tenant's pages does not migrate its file.
+- [ ] `Pack` builds every package and asserts the exact pins, and `studio-ui-verifier` checks both samples in a real
+  browser.
+
+## Decisions
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| How to reuse | Two kits lifted from the existing modules, behind the service interfaces the pages already use | The seam exists; copying would mean two copies of about 160,000 lines |
+| Kit pages | Compiled once, served at each module's segment | One page type serves `/postgres` and `/sqlite`; no wrapper pages; D34's one segment per module holds |
+| Database modules per host | One: Postgres, Marten, SQLite or Fisher, plus Kafka | A kit's services are one per process. Owner, at review. Side by side can come later, with module-keyed services and a scope per module, without undoing this plan |
+| Fisher's reads | The module's own SQL on a read-only connection, never Fisher's connection or session | Fisher migrates and provisions storage on first use, the reason behind D6 and hard rule 14 |
+| SQLite's guard | `Mode=ReadOnly`, `query_only`, an authorizer and an interrupt, with short reads | SQLite has no read-only transaction or statement timeout, and a long reader holds off the host's writer |
+| Native SQLite | `Microsoft.Data.Sqlite.Core` only | Never replace the host's native SQLite |
+| The store kit's dependency | `JasperFx.Events`, floor 3.20.0 | Marten 10 and Fisher 2 both use JasperFx 3.20, and the models already use its types |
+| Health for SQLite and Fisher | A later plan | It needs the health framework out of the Postgres engine; browsing is the first value |
+| Names | `DataStudio.Database.Core`, `DataStudio.Database`, `DataStudio.JasperFx`, `DataStudio.Sqlite`, `DataStudio.Fisher`; the kits compiled at `/database` and `/store` | Owner, at review |
+| Release | The kits land in any 3.0 preview; the SQLite and Fisher packages ship in 3.0 if they are ready before Marten 10 GA, otherwise in 3.1 | Owner, at review |
+| Delivery | Efficient models build each packet; the orchestrator steers, reviews and validates before anything merges | Owner, at review: "use suitable efficient models to deliver, you steer and validate" |
+
+## Risks
+
+- **Phases 1 and 3 touch most of the Postgres and Marten modules.** What limits it: each packet moves code without
+  changing it; the baselines and addresses must stay as they are; all suites, live and browser included, run per
+  packet; and every packet is reviewed.
+- **A studio read can hold off the host's writer.** What limits it: the time budget and interrupt, no read transaction
+  across calls, and the Connection page naming the journal mode. A SQLite health check can warn later.
+- **Fisher is a 2.0 release candidate on a fast cadence, and its tables may change.** What limits it: column sets come
+  from Fisher's mappings, a `fisher-latest` CI pass runs beside the floor, and the floor moves at GA.
+- **The plan adds five packages to the nine** (three kits and two modules), plus two samples and two test projects
+  (D16's count changes). Each package is one fence, so a host still takes only what it uses.
+
+## Out of scope
+
+- A SQLite health advisor (a new code letter, `L` is free) and Fisher's health checks. They come with a later plan
+  that moves the health framework into `Database.Core`, where the pure evaluators of Marten's daemon checks can serve
+  Fisher too.
+- A diagnostics API for SQLite, like `IPostgresDiagnostics`.
+- Fisher's LINQ mode (D28 needs a statement built without ensuring storage, which Fisher has not been checked for).
+- Polecat (SQL Server). The store kit makes it a module like Fisher, later.
+- Finding SQLite databases through EF Core `DbContext` registrations, and keys for SQLCipher beyond the host's own
+  connection string.
+
+<details>
+<summary>The evidence behind the plan</summary>
+
+**Fisher** (`D:\Work\fisher`, cloned for this plan, `main` at 09d1113; NuGet's newest is 2.0.0-rc.4):
+
+- "Marten and Polecat for SQLite": documents, events, projections, the async daemon, subscriptions, conjoined and
+  database-per-tenant tenancy, `AddFisher(...)` in DI. It is on JasperFx 3.20.1, Weasel.Sqlite 10.0.0 and
+  Microsoft.Data.Sqlite 10.0.15, and it targets net10.0 and net11.0.
+- `DocumentStore` implements `IEventStore`, `IDocumentStoreDiagnostics`, `IDocumentStoreDiagnosticsWriter` and
+  `IDocumentStoreUsageSource`, the same JasperFx surface Marten implements for CritterWatch.
+- `AddAsyncDaemon` accepts `Solo`, `Disabled` and `ExternallyManaged` and refuses `HotCold`; `Solo` registers an
+  `IProjectionCoordinator` in DI.
+- `ITenancy` has `DefaultTenancy`, `SeparateDatabaseTenancy` (one `FisherDatabase` per file; shared files report no
+  tenant) and `DynamicTenancy` (runtime tenants with `MigratesOnFirstUse = true`).
+- `FisherDatabase.OpenConnectionAsync` (internal) migrates a runtime tenant's file on first use, and
+  `FisherSession` reads provision a missing table (fisher#74). `SqliteDatabase.ConnectionString` is public in Weasel
+  10.0.0.
+
+**Data Studio** (`main` at fe3248e0a):
+
+- The core services `StudioState`, `StudioAuthorization`, `StudioCapabilityGuard`, `DatabaseAuditGate` and
+  `StudioScopeCatalog` name no Npgsql type. `IStudioDatabase` returns `NpgsqlConnection` and lives in the Postgres
+  engine, beside `StudioScope` and the source seam.
+- Npgsql appears in eight Postgres component files: the Connection, Plan and Server pages, and `SqlConsolePanel`.
+- Marten pages inject the scope-keyed services plus `IOptions<MartenOptions>`. The Marten models use JasperFx types,
+  and only `ProjectionModels.cs` uses a Marten namespace.
+- Each module already composes page assemblies (`MartenDescriptor` lists the Marten and the Postgres ones), and a
+  module supplies its own Query body to a shared page (`StudioDescriptor.QueryComponent`).
+- Size, counting comments: Postgres module about 69,000 lines, the Postgres engine 61,000, the Marten module 94,000.
+  Roughly 25,000 of these lines move to the database kit and 30,000 to the store kit.
+
+**Ruled out:**
+
+- *Thin wrapper pages per module* (each module declares its own `@page` around a kit component). That is one wrapper
+  per routed page, about 20 files across the two new modules, each tracking its kit page's parameters by hand: the
+  copy that serving kit pages at a module's segment removes.
+- *A Fisher module built only on JasperFx's diagnostics interfaces.* They go through Fisher's sessions and connections,
+  which provision storage; 0.1 checks them one by one, and any that are proved safe may be used.
+- *Module-keyed services now.* They would let two database modules run side by side, at the price of changing every
+  kit component's injection and the URL scope. The owner chose one database module per host at review.
+
+</details>
