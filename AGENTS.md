@@ -312,7 +312,7 @@ sources, `IPostgresDiagnostics`, the health-check export, `PostgresDiagnosticsOp
 ASP.NET Core in it and the same exact-pin discipline one level down: the Postgres module is packed with
 `DataStudio.Postgres.Diagnostics [x.y.z]`, `DataStudio.Database [x.y.z]` and `DataStudio [x.y.z]`, the engine and the kit with `DataStudio.Database.Core [x.y.z]`,
 and `AddPostgres()` first runs `PostgresDiagnosticsVersionGuard`, which `AddMarten()`'s guard repeats for the engine and the shell; the guards check the core and the kit too. The modules register the engine
-themselves: one registration per container, `AddPostgresDiagnostics()` refused beside `AddPostgres()` or `AddMarten()`. **One shell per
+themselves: one registration per container, `AddPostgresDiagnostics()` refused beside `AddPostgres()`, `AddMarten()` or `AddSqlite()` (the core's source seam has one owner, `StudioSourceSeamClaim`). **One shell per
 application**, and `AddDataStudio()` and each `Add…()` are idempotent; `AddMarten()` brings the Postgres module's pages as part of the Marten module and is refused
 beside `AddPostgres()`. Settings split in seams: `IShellSettings` (the shell's, which a module's settings answer), `IDiagnosticsSettings`
 for the engine and `IStudioSettings` for the Postgres module; a module's one options object answers the ones it is. The public

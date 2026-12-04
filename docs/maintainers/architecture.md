@@ -143,7 +143,8 @@ and every `Add…()` are idempotent: called twice they configure the options twi
 application:** `AddMarten()` brings the Postgres module's pages over the Marten stores' databases as part of the Marten module (it needs
 `DataStudio.Postgres`),
 and `AddMarten()` beside `AddPostgres()` is refused, in either order; `AddPostgresDiagnostics()` is refused in a container that holds
-either, in either order. A module (D34) is an internal `IStudioModule` that the shell composes into its descriptor at first
+either, or the SQLite module, in either order: the core's source seam (`IStudioSourceProvider`) has one owner per container, which
+`StudioSourceSeamClaim` records, and the engine alone is not a second database module beside one. A module (D34) is an internal `IStudioModule` that the shell composes into its descriptor at first
 resolution, so registration is order-independent for what is refused and order-*dependent* for what is shown: the rail, the banner, the
 chip, the credit and the front page's tiles list the modules in the order the host's `Add…()` calls were written. The settings split in
 three seams: `IShellSettings` (the shell's options, which every module's settings answer), `IDiagnosticsSettings` (the engine's) and
