@@ -104,7 +104,7 @@ The rules that hold in every directory are whole here. The others are in their a
 
 5. **Every mutating operation, and every read authorized like a write, is capability-gated in the service layer, and
    audited.** (The Postgres module has only the latter: `RunSql`, `BrowseDatabase`, `ViewDefinitions` and
-   `ViewDatabaseActivity`.) Hiding a button is a UI convenience; the refusal has to live where the operation does.
+   `ViewDatabaseActivity`; so does the SQLite module, whose one so far is measuring table sizes under `BrowseDatabase`.) Hiding a button is a UI convenience; the refusal has to live where the operation does.
    `StudioCapabilityGuard.Require(…)` → scope resolution (with `WriteAuthorizationPolicy`) → the operation →
    `audit.Record`, written on failure as well as on success. A value a visitor could shape reaches the log only through
    `StudioLogValue`: escaped, a backslash doubled, a name bounded at 256 characters and other text at 4,000. The one
