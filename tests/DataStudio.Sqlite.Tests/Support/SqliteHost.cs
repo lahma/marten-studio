@@ -29,17 +29,32 @@ internal static class SqliteHost
         services.AddLogging();
         services.AddAuthorization();
 
-        // What WebApplication.CreateBuilder() registers and the framework's Blazor and connection services ask for.
+        // What WebApplication.CreateBuilder() registers and the framework's Blazor and connection services ask for. Its configuration holds file watchers (appsettings.json is reloaded on
+        // change), so it is handed to the container as a factory: the container owns the one it creates, and disposes it with the provider.
         WebApplicationBuilder web = WebApplication.CreateBuilder();
-        services.AddSingleton<IConfiguration>(web.Configuration);
-        services.AddSingleton<IWebHostEnvironment>(web.Environment);
-        services.AddSingleton<IHostEnvironment>(web.Environment);
-        services.AddSingleton<IHostApplicationLifetime, NoLifetime>();
-        services.AddScoped<AuthenticationStateProvider>(static _ => new TestAuthenticationStateProvider());
-        register?.Invoke(services);
-        services.AddDataStudio(shell).AddSqlite(configure);
 
-        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+        try
+        {
+            services.AddSingleton<IConfiguration>(_ => web.Configuration);
+            services.AddSingleton<IWebHostEnvironment>(web.Environment);
+            services.AddSingleton<IHostEnvironment>(web.Environment);
+            services.AddSingleton<IHostApplicationLifetime, NoLifetime>();
+            services.AddScoped<AuthenticationStateProvider>(static _ => new TestAuthenticationStateProvider());
+            register?.Invoke(services);
+            services.AddDataStudio(shell).AddSqlite(configure);
+
+            ServiceProvider provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+
+            // Created now, so that the provider owns it from here on, whatever the test resolves.
+            _ = provider.GetRequiredService<IConfiguration>();
+
+            return provider;
+        }
+        catch
+        {
+            ((IDisposable) web.Configuration).Dispose();
+            throw;
+        }
     }
 
     /// <summary>A host's lifetime that is never started or stopped.</summary>

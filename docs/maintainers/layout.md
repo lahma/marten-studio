@@ -150,6 +150,7 @@ tests/DataStudio.Sqlite.Tests/Conventions/    SqliteFenceTests: the module's pro
 tests/DataStudio.Sqlite.Tests/Guard/          D52's four layers on real files: the authorizer's allowlist, the read connection and the statement runner; the SQL text for display
 tests/DataStudio.Sqlite.Tests/Modules/        AddSqlite: its registration, settings, options, descriptor, rail and overview, the page readers and their pure parts, in a host with the shell
 tests/DataStudio.Sqlite.Tests/Pages/          The Connection and Storage pages rendered in bUnit over the real module: every section, a refused visitor, an unresolved source
+tests/DataStudio.Sqlite.Tests/Sample/         The SQLite sample host started as a child process (no Docker): zero-config and configured, the pages for a signed-in admin, its throwaway folder gone once it stops
 tests/DataStudio.Sqlite.Tests/Sources/        The source provider over DI descriptors and a host's own database sources
 tests/DataStudio.Sqlite.Tests/Support/        The SQLite provider's initialization, the temporary folder, the host's test data sources and a host with the module
 tests/DataStudio.Sqlite.Tests/Verify/         The module's reviewed baselines: its public API and its words

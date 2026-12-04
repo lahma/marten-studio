@@ -7,7 +7,7 @@ namespace DataStudio.Sqlite.Services.Sqlite;
 
 /// <summary>One keyword of the application's connection string: what the host set, or that it set nothing and what the default is.</summary>
 /// <param name="Keyword">The keyword, as <see cref="SqliteConnectionStringBuilder" /> spells it.</param>
-/// <param name="Value">What the host set, as text; <c>set</c> for a password (the page never shows one), or <c>not set</c>.</param>
+/// <param name="Value">What the host set, as text; <c>set</c> for a password (the page never shows one), <c>withheld</c> for a keyword this module does not know to be harmless, or <c>not set</c>.</param>
 /// <param name="IsSet">Whether the host's connection string names the keyword.</param>
 /// <param name="Default">What SQLite's provider does when the keyword is not set.</param>
 internal sealed record SqliteKeywordRow(string Keyword, string Value, bool IsSet, string Default);
@@ -38,13 +38,31 @@ internal sealed record SqliteConnectionDescription(
     private static readonly string[] DocumentedParameters = ["vfs", "mode", "cache", "psow", "nolock", "immutable", "modeof"];
 
     /// <summary>
-    /// Describes <paramref name="settings" />, the host's connection string parsed. Enumerates the provider's own keywords rather than a list of ours, so a keyword a later provider adds
-    /// is shown without a change here.
+    /// The keywords whose values are shown, each known to carry no secret (D33 by allowlist: the connection string is never shown, and a keyword this module has not judged is listed by
+    /// name and its value withheld, as a URI's undocumented parameters are). <c>SqliteConnectionStringBuilderKeywordsTests</c> pins the provider's own list, so a provider that adds a
+    /// keyword fails a test and gets a reviewed decision.
+    /// </summary>
+    /// <remarks>
+    /// <c>Data Source</c> is a path (shown without a URI's query, whose parameters follow the rule above); <c>Mode</c> and <c>Cache</c> are enums; <c>Foreign Keys</c>,
+    /// <c>Recursive Triggers</c> and <c>Pooling</c> are booleans; <c>Default Timeout</c> is a number of seconds; <c>Vfs</c> is the name of a VFS module. <c>Password</c> is not here: it is shown
+    /// only as set or not set.
+    /// </remarks>
+    internal static IReadOnlyList<string> ShownKeywords { get; } = ["Data Source", "Mode", "Cache", "Foreign Keys", "Recursive Triggers", "Default Timeout", "Pooling", "Vfs"];
+
+    /// <summary>
+    /// Describes <paramref name="settings" />, the host's connection string parsed. Enumerates the provider's own keywords, so a keyword a later provider adds is listed without a change
+    /// here - by name, its value withheld until <see cref="ShownKeywords" /> says it is harmless.
     /// </summary>
     /// <param name="settings">The parsed connection string.</param>
-    public static SqliteConnectionDescription Describe(SqliteConnectionStringBuilder settings)
+    public static SqliteConnectionDescription Describe(SqliteConnectionStringBuilder settings) => Describe(settings, ShownKeywords);
+
+    /// <summary><see cref="Describe(SqliteConnectionStringBuilder)" /> with the keywords whose values are shown named by the caller: what a test uses to stand for a keyword a later provider adds.</summary>
+    /// <param name="settings">The parsed connection string.</param>
+    /// <param name="shownKeywords">The keywords whose values are shown, each known to carry no secret.</param>
+    internal static SqliteConnectionDescription Describe(SqliteConnectionStringBuilder settings, IReadOnlyList<string> shownKeywords)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(shownKeywords);
 
         string source = settings.DataSource ?? string.Empty;
         bool uri = source.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
@@ -81,12 +99,13 @@ internal sealed record SqliteConnectionDescription(
             bool isSet = stored.ContainsKey(keyword);
             bool password = string.Equals(keyword, "Password", StringComparison.OrdinalIgnoreCase);
             bool dataSource = string.Equals(keyword, "Data Source", StringComparison.OrdinalIgnoreCase);
+            bool shown = shownKeywords.Contains(keyword, StringComparer.OrdinalIgnoreCase);
 
             string value = password
                 ? (isSet ? "set" : "not set")
-                : !isSet ? "not set" : dataSource ? path : Display(settings[keyword]);
+                : !isSet ? "not set" : dataSource ? path : shown ? Display(settings[keyword]) : SqliteWords.Withheld;
 
-            string fallback = password || dataSource ? "not set" : Display(defaults[keyword]);
+            string fallback = password || dataSource ? "not set" : shown ? Display(defaults[keyword]) : SqliteWords.Withheld;
             keywords.Add(new SqliteKeywordRow(keyword, value, isSet, fallback));
         }
 

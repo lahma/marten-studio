@@ -8,7 +8,7 @@
          the one the module is pinned to and nothing else decides it. -->
     <DataStudioSqlitePinsSqlite>true</DataStudioSqlitePinsSqlite>
     <!-- Selects the SQLitePCLRaw.bundle_e_sqlite3 row: a native SQLite to run against, in this test project alone (no shipped package references a bundle). -->
-    <DataStudioSqliteTestBundle>true</DataStudioSqliteTestBundle>
+    <DataStudioSqliteBundle>true</DataStudioSqliteBundle>
   </PropertyGroup>
 
   <!-- Global usings, as in DataStudio.Postgres.Tests: `Xunit` comes from Verify.XunitV3's build props. -->
@@ -32,6 +32,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/DataStudio.Sqlite/DataStudio.Sqlite.csproj" />
+    <!-- Only for SqliteSampleHostTests: the sample is built, and started from its own build output as a child process (it needs no Docker), as the Kafka and Postgres
+         integration suites start theirs. -->
+    <ProjectReference Include="../../samples/DataStudio.Sample.Sqlite/DataStudio.Sample.Sqlite.csproj" />
   </ItemGroup>
 
   <ItemGroup>

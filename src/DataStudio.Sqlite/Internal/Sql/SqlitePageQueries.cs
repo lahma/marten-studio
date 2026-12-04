@@ -108,7 +108,7 @@ internal static class SqlitePageQueries
         string version = Text(SqliteOverviewQueries.Scalar(connection, "SELECT sqlite_version()"));
         bool dbstat = CompileOptions(connection).Any(static option => string.Equals(option, DbstatCompileOption, StringComparison.OrdinalIgnoreCase));
 
-        return new SqliteStorageFacts(pageSize, pageCount, freelist, autoVacuum, version, dbstat, MainFile(connection));
+        return new SqliteStorageFacts(pageSize, pageCount, freelist, autoVacuum, version, dbstat, SqliteOverviewQueries.MainFile(connection));
     }
 
     /// <summary>
@@ -184,28 +184,6 @@ internal static class SqlitePageQueries
         }
 
         return kinds;
-    }
-
-    /// <summary>
-    /// The file SQLite reports for <c>main</c>: <c>PRAGMA database_list</c> answers <c>seq</c>, <c>name</c> and <c>file</c>, and the file is an absolute path SQLite resolved itself (the
-    /// host's <c>Data Source</c> may be relative to a directory the studio does not share, or a URI with escapes), empty for a memory database.
-    /// </summary>
-    private static string MainFile(SqliteConnection connection)
-    {
-        using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = "PRAGMA database_list";
-
-        using SqliteDataReader reader = command.ExecuteReader();
-
-        while (reader.Read())
-        {
-            if (string.Equals(reader.GetString(1), "main", StringComparison.OrdinalIgnoreCase))
-            {
-                return reader.IsDBNull(2) ? string.Empty : reader.GetString(2);
-            }
-        }
-
-        return string.Empty;
     }
 
     private static List<string> CompileOptions(SqliteConnection connection)

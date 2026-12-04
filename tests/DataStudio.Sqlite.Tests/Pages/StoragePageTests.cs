@@ -22,7 +22,11 @@ public class StoragePageTests
         string path = TestDatabase.Create(folder);
 
         SqliteComponentContext context = await new SqliteComponentContext(
-            options => options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(path))),
+            options =>
+            {
+                options.Capabilities = new SqliteCapabilities { BrowseDatabase = true };
+                options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(path)));
+            },
             services => services.AddScoped(_ => reader)).ReadyAsync();
 
         return (context, context.Render<SqliteStoragePage>());
@@ -100,6 +104,27 @@ public class StoragePageTests
         page.WaitForAssertion(() => reader.Reads.Should().Be(2), Wait);
         reader.Measurements.Should().Be(1, "Refresh re-reads the files and the pages, never the per-table sizes");
         page.FindAll(".ms-storage-table").Should().NotBeEmpty("the measurement stays on screen");
+    }
+
+    [Fact]
+    public async Task Without_the_capability_the_button_is_disabled_names_the_property_and_says_what_measuring_costs()
+    {
+        FakeStorageReader reader = new(PageFacts.StorageRead(), Sizes());
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+
+        await using SqliteComponentContext context = await new SqliteComponentContext(
+            options => options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(path))),
+            services => services.AddScoped<ISqliteStorageReader>(_ => reader)).ReadyAsync();
+
+        IRenderedComponent<SqliteStoragePage> page = context.Render<SqliteStoragePage>();
+        page.WaitForElement("[data-action='measure']", Wait);
+
+        page.Find("[data-action='measure']").HasAttribute("disabled").Should().BeTrue();
+        page.Find("[data-note='measure-off']").TextContent.Should().Be(SqliteWords.MeasureNeedsCapability("SqliteOptions.Capabilities.BrowseDatabase"));
+        page.Markup.Should().Contain(SqliteWords.MeasureNote, "the section still says what measuring would do");
+        SqliteWords.MeasureNote.Should().Contain("QueryTimeout").And.Contain("rollback-journal").And.Contain("-wal").And.Contain("Activity");
+        reader.Measurements.Should().Be(0);
     }
 
     [Fact]

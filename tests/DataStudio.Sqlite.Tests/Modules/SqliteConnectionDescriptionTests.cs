@@ -21,6 +21,29 @@ public class SqliteConnectionDescriptionTests
     }
 
     [Fact]
+    public void The_providers_keywords_are_pinned_so_one_it_adds_gets_a_reviewed_decision()
+    {
+        // D33 by allowlist: a keyword this module has not judged has its value withheld. A provider that adds one fails here, and someone decides whether it may be shown
+        // (add it to SqliteConnectionDescription.ShownKeywords) or stays withheld (add it here).
+        string[] judged = [.. SqliteConnectionDescription.ShownKeywords, "Password"];
+
+        // A subset, because the floor's provider (8.0.0) has no Vfs: what must never happen is a keyword of the provider that nobody judged.
+        new SqliteConnectionStringBuilder().Keys.Cast<string>().Should().BeSubsetOf(judged, "a keyword the provider added since this list was made must be judged before its value is shown");
+    }
+
+    [Fact]
+    public void A_keyword_nobody_has_judged_is_listed_by_name_with_its_value_and_default_withheld()
+    {
+        // Foreign Keys stands for a keyword a later provider adds: it is not on the allowlist handed in.
+        SqliteConnectionDescription description = SqliteConnectionDescription.Describe(
+            new SqliteConnectionStringBuilder("Data Source=host.db;Foreign Keys=True"),
+            [.. SqliteConnectionDescription.ShownKeywords.Where(static x => x != "Foreign Keys")]);
+
+        description.Keywords.Single(static x => x.Keyword == "Foreign Keys").Should().Be(new SqliteKeywordRow("Foreign Keys", SqliteWords.Withheld, true, SqliteWords.Withheld));
+        description.Keywords.Single(static x => x.Keyword == "Mode").Value.Should().Be("not set", "a keyword the host did not set says so, judged or not");
+    }
+
+    [Fact]
     public void A_set_keyword_shows_its_value_and_an_unset_one_says_so_with_the_default()
     {
         SqliteConnectionDescription description = Describe("Data Source=host.db;Mode=ReadWrite;Foreign Keys=True;Default Timeout=7");

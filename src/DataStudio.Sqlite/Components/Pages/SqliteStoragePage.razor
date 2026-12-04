@@ -4,13 +4,17 @@
 @implements IAsyncDisposable
 @inject ISqliteStorageReader Reader
 @inject StudioState State
+@inject StudioCapabilityGuard Capabilities
+@inject IDatabaseSettings Settings
 
 @*
     Storage: how big this database is and how full - the sizes of its files from the file system (FileInfo; no byte of the file is read), its pages from the file's own header, and, only when a
     visitor asks and only where the library has the dbstat table, the size of every table.
 
-    Behind the scope policy alone: it reads no row of the host's own tables, so no capability is asked and nothing is audited. It offers no action: Data Studio does not write, and free pages
-    are given back to the file system only by VACUUM.
+    Behind the scope policy alone, but for the measurement: it reads no row of the host's own tables, so no capability is asked and nothing is audited. The measurement reads every page of the
+    file (a rollback-journal file's writers wait meanwhile, a WAL file's -wal grows), so it is a read authorized like a write: BrowseDatabase, the write policy and an audit entry, all in the
+    service; the button is disabled and names the property when the capability is off. The page offers no other action: Data Studio does not write, and free pages are given back to the file
+    system only by VACUUM.
 
     Refresh re-reads the files and the pages, never the table sizes: dbstat reads every page of the file, so a measurement is one the visitor asks for, one at a time, inside QueryTimeout.
     Nothing is read during the static prerender.
@@ -134,8 +138,13 @@
                 {
                     <p class="ms-muted">@SqliteWords.MeasureNote</p>
                     <div class="ms-storage-actions">
-                        <button type="button" class="ms-button" @onclick="MeasureAsync" disabled="@measuring" data-action="measure">@(measuring ? "Measuring..." : "Measure tables")</button>
+                        <button type="button" class="ms-button" @onclick="MeasureAsync" disabled="@(measuring || !MeasureAllowed)" data-action="measure">@(measuring ? "Measuring..." : "Measure tables")</button>
                     </div>
+
+                    @if (!MeasureAllowed)
+                    {
+                        <p class="ms-storage-withheld" role="note" data-note="measure-off">@MeasureOffSentence</p>
+                    }
 
                     @if (sizes?.Refusal is { Length: > 0 } sizesRefusal)
                     {
@@ -339,6 +348,13 @@
             }
         }
     }
+
+    /// <summary>Whether the measurement is on for the process (the button's state; the service refuses regardless).</summary>
+    private bool MeasureAllowed => Capabilities.IsEnabled(StudioCapability.BrowseDatabase);
+
+    private string MeasureOffSentence => Capabilities.ReadOnly
+        ? SqliteWords.MeasureReadOnly(Settings.ReadOnlyOption(), Capabilities.EveryCapabilityOff)
+        : SqliteWords.MeasureNeedsCapability(Settings.CapabilityOption(StudioCapability.BrowseDatabase));
 
     private static double FreeShare(SqliteStorageFacts facts) => facts.PageCount > 0 ? (double) facts.FreelistCount / facts.PageCount : 0;
 

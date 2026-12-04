@@ -1,6 +1,6 @@
-using System.Diagnostics;
-
 using Microsoft.Data.Sqlite;
+
+using SQLitePCL;
 
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.Sqlite.Tests.Support;
@@ -133,20 +133,20 @@ public class SqliteHostIsolationTests
         using SqliteConnection hostConnection = new(host);
         hostConnection.Open();
 
-        (int? code, TimeSpan hostWrote) = await Runner.RunAsync(
+        // No time bound: the host's connection waits at most its 1 s Default Timeout, so a lock left behind makes its INSERT throw SQLITE_BUSY, and that is the assertion.
+        (int? code, int autocommit) = await Runner.RunAsync(
             host,
             studio =>
             {
                 SqliteException? refused = Attempt(() => TestDatabase.Execute(studio, begin));
 
-                Stopwatch watch = Stopwatch.StartNew();
                 TestDatabase.Execute(hostConnection, "INSERT INTO t (x) VALUES ('host, during the call')");
-                return (refused?.SqliteErrorCode, watch.Elapsed);
+                return (refused?.SqliteErrorCode, raw.sqlite3_get_autocommit(studio.Handle));
             },
             CancellationToken.None);
 
         code.Should().Be(ReadOnly, "the file is open read-only (and query_only is set): " + begin + " cannot take the write lock");
-        hostWrote.Should().BeLessThan(TimeSpan.FromMilliseconds(500), "the refused statement left no lock behind");
+        autocommit.Should().Be(1, "the refused statement left no transaction open on the studio's connection");
     }
 
     [Theory]
@@ -160,20 +160,20 @@ public class SqliteHostIsolationTests
         hostConnection.Open();
         TestDatabase.Execute(hostConnection, "CREATE TABLE t (id INTEGER PRIMARY KEY, x TEXT)");
 
-        (int? code, TimeSpan hostWrote) = await Runner.RunAsync(
+        // No time bound: the host's connection waits at most its 1 s Default Timeout, so a lock left behind makes its INSERT throw SQLITE_BUSY, and that is the assertion.
+        (int? code, int autocommit) = await Runner.RunAsync(
             host,
             studio =>
             {
                 SqliteException? refused = Attempt(() => TestDatabase.Execute(studio, begin));
 
-                Stopwatch watch = Stopwatch.StartNew();
                 TestDatabase.Execute(hostConnection, "INSERT INTO t (x) VALUES ('host, during the call')");
-                return (refused?.SqliteErrorCode, watch.Elapsed);
+                return (refused?.SqliteErrorCode, raw.sqlite3_get_autocommit(studio.Handle));
             },
             CancellationToken.None);
 
         code.Should().Be(ReadOnly, "query_only refuses the write lock where the open mode cannot");
-        hostWrote.Should().BeLessThan(TimeSpan.FromMilliseconds(500));
+        autocommit.Should().Be(1, "the refused statement left no transaction open on the studio's connection");
     }
 
     /// <summary>
@@ -215,11 +215,9 @@ public class SqliteHostIsolationTests
 
         during.Should().NotBeNull("the open transaction's read lock is held until the call ends");
 
-        Stopwatch watch = Stopwatch.StartNew();
-        TestDatabase.Execute(hostConnection, "INSERT INTO t (x) VALUES ('host, after the call')");
-        watch.Stop();
-
-        watch.Elapsed.Should().BeLessThan(TimeSpan.FromMilliseconds(500), "the runner closed the connection, and the lock went with it");
+        // No time bound: the runner closed the connection and the lock went with it, so the host's writer (1 s Default Timeout) writes without an exception.
+        Action write = () => TestDatabase.Execute(hostConnection, "INSERT INTO t (x) VALUES ('host, after the call')");
+        write.Should().NotThrow("the runner closed the connection, and the lock went with it");
     }
 
     private static string HostSharingItsCache(string path, bool uri) =>

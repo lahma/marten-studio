@@ -12,16 +12,23 @@ namespace DataStudio.Sqlite.Tests.Modules;
 /// <summary>What the Connection and Storage pages read of a real database: its files from the file system, its settings and pages through the guarded connection, behind the scope policy alone.</summary>
 public class SqlitePageReadersTests
 {
-    private static ServiceProvider Host(string connectionString, Action<SqliteOptions>? configure = null, Action<IServiceCollection>? register = null, SqliteTestDataSource? source = null) =>
+    private static ServiceProvider Host(
+        string connectionString,
+        Action<SqliteOptions>? configure = null,
+        Action<IServiceCollection>? register = null,
+        SqliteTestDataSource? source = null,
+        Func<SqliteTestDataSource>? factory = null) =>
         SqliteHost.Build(
             options =>
             {
-                options.AddDataSource("db", _ => source ?? new SqliteTestDataSource(connectionString));
+                options.AddDataSource("db", _ => factory?.Invoke() ?? source ?? new SqliteTestDataSource(connectionString));
                 configure?.Invoke(options);
             },
             register);
 
     private static StudioScope Db(string key = "db") => new(key, key, null);
+
+    private static readonly Action<SqliteOptions> Browse = static options => options.Capabilities = new SqliteCapabilities { BrowseDatabase = true };
 
     private static async Task<T> With<T>(ServiceProvider host, Func<IServiceProvider, Task<T>> read)
     {
@@ -164,6 +171,7 @@ public class SqlitePageReadersTests
         using ServiceProvider services = SqliteHost.Build(
             options =>
             {
+                Browse(options);
                 options.SourceAuthorizationPolicy = "no";
                 options.AddDataSource("db", _ =>
                 {
@@ -188,7 +196,7 @@ public class SqlitePageReadersTests
     public async Task A_source_that_is_not_registered_is_a_sentence_and_not_an_exception()
     {
         using TempFolder folder = new();
-        using ServiceProvider services = Host(TestDatabase.HostString(TestDatabase.Create(folder)));
+        using ServiceProvider services = Host(TestDatabase.HostString(TestDatabase.Create(folder)), Browse);
 
         (await Connection(services, "elsewhere")).Refusal.Should().NotBeNullOrWhiteSpace();
         (await Storage(services, "elsewhere")).Refusal.Should().NotBeNullOrWhiteSpace();
@@ -196,7 +204,7 @@ public class SqlitePageReadersTests
     }
 
     [Fact]
-    public async Task A_write_policy_that_refuses_everything_changes_nothing_because_neither_page_asks_it()
+    public async Task A_write_policy_that_refuses_everything_changes_nothing_because_neither_read_asks_it()
     {
         using TempFolder folder = new();
         string path = TestDatabase.Create(folder);
@@ -217,7 +225,7 @@ public class SqlitePageReadersTests
     }
 
     [Fact]
-    public async Task Neither_page_writes_an_audit_entry()
+    public async Task Neither_page_read_writes_an_audit_entry()
     {
         using TempFolder folder = new();
         string path = TestDatabase.Create(folder);
@@ -226,9 +234,151 @@ public class SqlitePageReadersTests
         using IServiceScope scope = services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ISqliteConnectionReader>().ReadAsync(Db(), TestContext.Current.CancellationToken);
         await scope.ServiceProvider.GetRequiredService<ISqliteStorageReader>().ReadAsync(Db(), TestContext.Current.CancellationToken);
-        await scope.ServiceProvider.GetRequiredService<ISqliteStorageReader>().MeasureTablesAsync(Db(), TestContext.Current.CancellationToken);
 
-        scope.ServiceProvider.GetRequiredService<StudioActivity>().GetLatest().Should().BeEmpty("neither page is a read authorized like a write (hard rule 5)");
+        scope.ServiceProvider.GetRequiredService<StudioActivity>().GetLatest().Should().BeEmpty("neither page's own read is a read authorized like a write (hard rule 5)");
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Measuring the tables: a read authorized like a write (hard rule 5).
+
+    private static IReadOnlyList<StudioActionLogEntry> Audit(ServiceProvider host) => host.GetRequiredService<StudioActionLogService>().GetLatest();
+
+    [Fact]
+    public async Task Measuring_without_the_capability_is_refused_in_the_service_names_the_option_and_is_audited_before_the_source_is_touched()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+        int factoryCalls = 0;
+
+        using ServiceProvider services = Host(
+            string.Empty,
+            source: null,
+            configure: null,
+            register: null,
+            factory: () =>
+            {
+                Interlocked.Increment(ref factoryCalls);
+                return new SqliteTestDataSource(TestDatabase.HostString(path));
+            });
+
+        SqliteTableSizesRead sizes = await Measure(services);
+
+        sizes.Tables.Should().BeNull();
+        sizes.Refusal.Should().Be(SqliteWords.MeasureCapabilityOff("SqliteOptions.Capabilities.BrowseDatabase")).And.Contain("SqliteOptions.Capabilities.BrowseDatabase");
+        factoryCalls.Should().Be(0, "the capability is asked before anything of the source is looked up");
+
+        StudioActionLogEntry entry = Audit(services).Should().ContainSingle().Subject;
+        (entry.Action, entry.Succeeded, entry.Capability).Should().Be((SqliteWords.MeasureAction, false, "BrowseDatabase"));
+    }
+
+    [Fact]
+    public async Task Measuring_while_a_read_only_switch_is_on_is_refused_and_audited_even_with_the_capability()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+        using ServiceProvider services = Host(TestDatabase.HostString(path), options =>
+        {
+            options.Capabilities = SqliteCapabilities.All();
+            options.ReadOnly = true;
+        });
+
+        SqliteTableSizesRead sizes = await Measure(services);
+
+        sizes.Tables.Should().BeNull();
+        sizes.Refusal.Should().Contain("SqliteOptions.ReadOnly");
+        Audit(services).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_measurement_is_audited_as_a_BrowseDatabase_read_and_the_entry_names_the_database_and_never_the_connection_string()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+        using ServiceProvider services = Host(TestDatabase.HostString(path) + ";Password=hunter2", Browse);
+
+        SqliteTableSizesRead sizes = await Measure(services);
+
+        if (sizes.Tables is null)
+        {
+            sizes.Failure.Should().NotBeNull("a library without dbstat says so");
+        }
+
+        StudioActionLogEntry entry = Audit(services).Should().ContainSingle().Subject;
+        entry.Action.Should().Be(SqliteWords.MeasureAction);
+        entry.Capability.Should().Be("BrowseDatabase");
+        entry.Target.Should().Be("db");
+        entry.Succeeded.Should().Be(sizes.Tables is not null);
+
+        string everything = entry.Action + entry.Target + entry.Message + entry.Scope.Title + string.Join(' ', entry.Scope.Label);
+        everything.Should().NotContain("hunter2").And.NotContain(path).And.NotContain("Password");
+    }
+
+    [Fact]
+    public async Task A_measurement_the_source_policy_refuses_is_audited_and_the_write_policy_is_never_asked()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+        int writePolicyAsked = 0;
+
+        using ServiceProvider services = SqliteHost.Build(
+            options =>
+            {
+                Browse(options);
+                options.SourceAuthorizationPolicy = "no";
+                options.WriteAuthorizationPolicy = "write";
+                options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(path)));
+            },
+            register => register.AddAuthorizationBuilder()
+                .AddPolicy("no", static policy => policy.RequireAssertion(static _ => false))
+                .AddPolicy("write", policy => policy.RequireAssertion(_ =>
+                {
+                    Interlocked.Increment(ref writePolicyAsked);
+                    return true;
+                })));
+
+        SqliteTableSizesRead sizes = await Measure(services);
+
+        sizes.Refusal.Should().Be(SqliteWords.StorageNotAuthorized).And.Contain("SqliteOptions.SourceAuthorizationPolicy");
+        writePolicyAsked.Should().Be(0);
+        Audit(services).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => !x.Succeeded && x.Capability == "BrowseDatabase" && x.Action == SqliteWords.MeasureAction);
+    }
+
+    [Fact]
+    public async Task A_measurement_the_write_policy_refuses_is_audited_while_the_pages_own_reads_still_pass()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+
+        using ServiceProvider services = Host(
+            TestDatabase.HostString(path),
+            options =>
+            {
+                Browse(options);
+                options.SourceAuthorizationPolicy = "yes";
+                options.WriteAuthorizationPolicy = "no";
+            },
+            register => register.AddAuthorizationBuilder()
+                .AddPolicy("yes", static policy => policy.RequireAssertion(static _ => true))
+                .AddPolicy("no", static policy => policy.RequireAssertion(static _ => false)));
+
+        (await Storage(services)).Facts.Should().NotBeNull("the page's own reads are behind the source policy alone");
+
+        SqliteTableSizesRead sizes = await Measure(services);
+
+        sizes.Tables.Should().BeNull();
+        sizes.Refusal.Should().Be(SqliteWords.MeasureNotAuthorized).And.Contain("SqliteOptions.WriteAuthorizationPolicy");
+        Audit(services).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => !x.Succeeded && x.Capability == "BrowseDatabase");
+    }
+
+    [Fact]
+    public async Task A_measurement_of_a_source_that_is_not_there_is_an_audited_failure()
+    {
+        using TempFolder folder = new();
+        using ServiceProvider services = Host(TestDatabase.HostString(TestDatabase.Create(folder)), Browse);
+
+        (await Measure(services, "elsewhere")).Refusal.Should().NotBeNullOrWhiteSpace();
+
+        Audit(services).Should().ContainSingle().Which.Should().Match<StudioActionLogEntry>(x => !x.Succeeded && x.Capability == "BrowseDatabase");
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -386,7 +536,7 @@ public class SqlitePageReadersTests
     {
         using TempFolder folder = new();
         string path = TestDatabase.Create(folder);
-        using ServiceProvider services = Host(TestDatabase.HostString(path));
+        using ServiceProvider services = Host(TestDatabase.HostString(path), Browse);
 
         bool compiledIn;
         using (SqliteConnection connection = new(TestDatabase.HostString(path)))
