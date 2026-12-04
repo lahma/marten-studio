@@ -75,6 +75,18 @@ public class DekafCallbackClassificationTests
         (DekafPropertyClass.Shown, "Interceptors"),
         (DekafPropertyClass.Harmless, "AdditionalRebalanceListeners DnsResolver IsAutoTuned IsReconnectBackoffMsConfigured IsReconnectBackoffMaxMsConfigured IsConnectionTimeoutMaxConfigured"));
 
+    /// <summary>
+    /// <c>ConsumerOptions</c>' internal settings that Dekaf 1.32.0 added (absent at the 1.31.0 floor, so <see cref="A_name_in_a_class_is_a_setting_dekaf_still_has" /> does not ask for them): three flags that say whether
+    /// <c>FetchBufferMemoryBytes</c>, <c>MaxConnectionsPerBroker</c> and <c>QueuedMaxMessagesKbytes</c> were set, which only Dekaf's dependency-injection registration reads (the two builders never do). The three settings are classified
+    /// above as neutralized (the driver sets their values itself), and a flag changes no setting and is read by no builder, so each is harmless.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> ConsumerInternalClassesSince132 = Table(
+        (DekafPropertyClass.Harmless, "IsFetchBufferMemoryConfigured IsMaxConnectionsPerBrokerConfigured IsQueuedMaxMessagesKbytesConfigured"));
+
+    /// <summary>Every internal setting of <c>ConsumerOptions</c> that is classified, at any Dekaf the suites run on.</summary>
+    internal static IReadOnlyDictionary<string, DekafPropertyClass> ConsumerInternalAllClasses { get; } =
+        ConsumerInternalClasses.Concat(ConsumerInternalClassesSince132).ToDictionary(static x => x.Key, static x => x.Value, StringComparer.Ordinal);
+
     /// <summary><c>AdminClientOptions</c>' public settings at Dekaf 1.31.0 (37). The admin client has no group at all, and its auto-creation is a setting of the metadata layer, neutralized by the builder's last word.</summary>
     internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> AdminClasses = Table(
         (DekafPropertyClass.Connection, "UseTls TlsConfig RemoteCertificateValidationCallback SaslMechanism SaslUsername SaslPassword SaslCredentialProvider SaslScramTokenAuth SaslScramMaxIterations GssapiConfig OAuthBearerConfig OAuthBearerTokenProvider OAuthBearerToken AwsMskIamConfig"),
@@ -121,7 +133,7 @@ public class DekafCallbackClassificationTests
     [Fact]
     public void Every_internal_setting_of_the_consumer_options_is_classified()
     {
-        string[] unclassified = [.. Names(typeof(ConsumerOptions), Internal).Except(ConsumerInternalClasses.Keys, StringComparer.Ordinal)];
+        string[] unclassified = [.. Names(typeof(ConsumerOptions), Internal).Except(ConsumerInternalAllClasses.Keys, StringComparer.Ordinal)];
 
         unclassified.Should().BeEmpty("the internal members of ConsumerOptions are what a builder can reach beyond its public surface (Interceptors is one): classify each. Unclassified: " + string.Join(", ", unclassified));
     }

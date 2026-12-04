@@ -179,7 +179,7 @@ public sealed class WolverineCallbackProxyLiveTests(Kafka4Fixture fixture)
         DockerAvailability.ThrowIfMissingOnContinuousIntegration();
 
         await using LiveContractCluster seed = LiveContractCluster.Open(fixture, driver: KafkaDriverKind.Dekaf);
-        string topic = seed.NewTopic("proxy-secret");
+        string topic = seed.NewTopic("proxy-relay");
         await seed.CreateTopicAsync(topic, 1);
         await seed.ProduceAsync(topic, 0, [LiveRecords.At(0, "k", "v")]);
 

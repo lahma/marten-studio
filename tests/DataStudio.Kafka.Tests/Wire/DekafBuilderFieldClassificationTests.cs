@@ -59,8 +59,6 @@ public class DekafBuilderFieldClassificationTests
         ("_topicsToSubscribe", DekafBuilderFieldClass.Shown, "IKafkaConsumer.Subscription"),
         ("_topicPatternToSubscribe", DekafBuilderFieldClass.Shown, "IKafkaConsumer.SubscriptionPattern"),
         ("_metadataMaxAge", DekafBuilderFieldClass.Overridden, "WithMetadataMaxAge"),
-        ("_isMaxConnectionsPerBrokerConfigured", DekafBuilderFieldClass.Option, "MaxConnectionsPerBroker"),
-        ("_isFetchBufferMemoryConfigured", DekafBuilderFieldClass.Option, "FetchBufferMemoryBytes"),
         ("_reconnectBackoffConfigured", DekafBuilderFieldClass.Option, "IsReconnectBackoffMsConfigured"),
         ("_reconnectBackoffMaxConfigured", DekafBuilderFieldClass.Option, "IsReconnectBackoffMaxMsConfigured"),
         ("_usesHighThroughputAdaptiveDefaults", DekafBuilderFieldClass.Overridden, "WithAdaptiveFetchSizing"));
@@ -94,7 +92,7 @@ public class DekafBuilderFieldClassificationTests
     private static string[] Unclassified(Type builder, IReadOnlyDictionary<string, DekafBuilderField> table, IEnumerable<string> options) =>
         [.. FieldNames(builder).Where(x => !table.ContainsKey(x) && OptionOf(x, options) is null)];
 
-    private static IEnumerable<string> ConsumerOptionNames => DekafCallbackClassificationTests.ConsumerClasses.Keys.Concat(DekafCallbackClassificationTests.ConsumerInternalClasses.Keys);
+    private static IEnumerable<string> ConsumerOptionNames => DekafCallbackClassificationTests.ConsumerClasses.Keys.Concat(DekafCallbackClassificationTests.ConsumerInternalAllClasses.Keys);
 
     private static IEnumerable<string> AdminOptionNames => DekafCallbackClassificationTests.AdminClasses.Keys.Concat(DekafCallbackClassificationTests.AdminInternalClasses.Keys);
 

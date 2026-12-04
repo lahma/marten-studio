@@ -53,11 +53,12 @@ public sealed class DekafReadNeverWritesLiveTests(Kafka4Fixture fixture)
             SaslPassword = KafkaFixture.Password("admin"),
         }))
         {
-            await plain.DescribeTopicsAsync([topic], Token);
+            // Dekaf 1.32.0 describes read-only by default (#4336), where 1.31.0 created the topic under its defaults: the request asks for auto-creation itself, so the control holds at both and still proves what this broker does.
+            await plain.DescribeTopicsAsync([topic], new global::Dekaf.Admin.DescribeTopicsOptions { AllowAutoTopicCreation = true }, Token);
         }
 
         // The broker creates the topic as it answers, and lists it a moment later: a wait on that condition, bounded.
-        SpinWait.SpinUntil(() => Exists(fixture, topic), TimeSpan.FromSeconds(15)).Should().BeTrue("Dekaf's DescribeTopicsAsync creates the topic under its defaults here: the tests below mean something");
+        SpinWait.SpinUntil(() => Exists(fixture, topic), TimeSpan.FromSeconds(15)).Should().BeTrue("Dekaf's DescribeTopicsAsync creates the topic when it is allowed to here: the tests below mean something");
 
         using IAdminClient delete = new AdminClientBuilder(fixture.Client("admin")).Build();
         await delete.DeleteTopicsAsync([topic]);
