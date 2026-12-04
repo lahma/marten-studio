@@ -244,7 +244,7 @@ behaviour, and they land before the modules that need them.
 
 - [ ] 2.1 The package, and a budget entry for `Microsoft.Data.Sqlite.Core` at the lowest version that works, measured.
   The public surface and its baseline, and the version guard.
-- [ ] 2.2 The sources: DI `DbDataSource` registrations that make `SqliteConnection`s, `AddDataSource` and
+- [x] 2.2 The sources: DI `DbDataSource` registrations that make `SqliteConnection`s, `AddDataSource` and
   `AddDatabaseSource`. The read guard from 0.2, written down as D52.
 - [ ] 2.3 The dialect: the catalog, estimates from `sqlite_stat1`, rows keyed on rowid or the primary key, and foreign
   keys, in `src/DataStudio.Sqlite/Internal/Sql/`. Hard rule 4 gains the folder.
