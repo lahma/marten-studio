@@ -1,5 +1,5 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Database;
 
 namespace DataStudio.Postgres.Services.Relationships;
 
@@ -134,7 +134,7 @@ internal sealed record RelationshipDeclaredKey(
 /// <param name="Name">The table, as the catalog has it.</param>
 /// <param name="Hue">A stable colour for the <em>schema</em>, so the tables of one schema read as one group.</param>
 /// <param name="Count">The <c>reltuples</c> estimate, or unavailable when the catalog read did not reach it.</param>
-/// <param name="Owner">Whose it is: <c>Other</c>, or <c>MartenProjectionOrExtended</c>.</param>
+/// <param name="Owner">Whose it is: <c>Other</c>, or <c>StoreProjectionOrExtended</c>.</param>
 /// <param name="RecognisedAs">A neutral "recognised by name" hint - Quartz.NET, Wolverine - or <see langword="null" />.</param>
 /// <param name="InStoreSchema">Whether it sits in one of the store's own schemas.</param>
 internal sealed record RelationshipTableNode(
@@ -164,7 +164,7 @@ internal sealed record RelationshipTableNode(
     public static int SchemaHue(string schema) => CollectionColorizer.HueFor("schema:" + schema);
 
     /// <summary>What the node's third line says about its owner.</summary>
-    public string? OwnerHint => Owner == DatabaseObjectOwner.MartenProjectionOrExtended ? "Marten-managed" : RecognisedAs;
+    public string? OwnerHint => Owner == DatabaseObjectOwner.StoreProjectionOrExtended ? "Marten-managed" : RecognisedAs;
 }
 
 /// <summary>

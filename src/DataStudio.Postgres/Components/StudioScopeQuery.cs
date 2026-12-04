@@ -19,7 +19,6 @@
 
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Settings;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
@@ -38,7 +37,7 @@ namespace DataStudio.Postgres.Components;
 /// values arrive from a URL and a URL is something anyone can type.
 /// </para>
 /// <para>
-/// The source key's parameter is the studio's own (<see cref="DiagnosticsDescriptor.SourceQueryParameter" />:
+/// The source key's parameter is the studio's own (<see cref="DataStudio.Database.Services.Settings.DiagnosticsDescriptor.SourceQueryParameter" />:
 /// <c>store</c> in the Marten module); the database and the tenant are spelled the same in every studio.
 /// </para>
 /// </remarks>
@@ -55,7 +54,7 @@ internal static class StudioScopeQuery
     /// it is absent or blank.
     /// </summary>
     /// <param name="uri">The URI to read.</param>
-    /// <param name="sourceParameter">The studio's source parameter (<see cref="DiagnosticsDescriptor.SourceQueryParameter" />).</param>
+    /// <param name="sourceParameter">The studio's source parameter (<see cref="DataStudio.Database.Services.Settings.DiagnosticsDescriptor.SourceQueryParameter" />).</param>
     internal static (string? StoreKey, string? DatabaseId, string? TenantId) Read(string uri, string sourceParameter)
     {
         ArgumentNullException.ThrowIfNull(uri);
@@ -80,7 +79,7 @@ internal static class StudioScopeQuery
     /// </summary>
     /// <param name="navigation">The circuit's navigation manager.</param>
     /// <param name="scope">The scope to write, or <see langword="null" /> to remove all three.</param>
-    /// <param name="sourceParameter">The studio's source parameter (<see cref="DiagnosticsDescriptor.SourceQueryParameter" />).</param>
+    /// <param name="sourceParameter">The studio's source parameter (<see cref="DataStudio.Database.Services.Settings.DiagnosticsDescriptor.SourceQueryParameter" />).</param>
     internal static string WithScope(NavigationManager navigation, StudioScope? scope, string sourceParameter)
     {
         ArgumentNullException.ThrowIfNull(navigation);
@@ -98,7 +97,7 @@ internal static class StudioScopeQuery
     /// </summary>
     /// <param name="parameters">The page's query parameters, to which the three scope entries are added or replaced.</param>
     /// <param name="scope">The scope to write, or <see langword="null" /> to remove all three.</param>
-    /// <param name="sourceParameter">The studio's source parameter (<see cref="DiagnosticsDescriptor.SourceQueryParameter" />).</param>
+    /// <param name="sourceParameter">The studio's source parameter (<see cref="DataStudio.Database.Services.Settings.DiagnosticsDescriptor.SourceQueryParameter" />).</param>
     internal static void AddScope(IDictionary<string, object?> parameters, StudioScope? scope, string sourceParameter)
     {
         ArgumentNullException.ThrowIfNull(parameters);
@@ -115,7 +114,7 @@ internal static class StudioScopeQuery
     /// </summary>
     /// <param name="url">The link, which may already carry a query string.</param>
     /// <param name="scope">The scope to carry, or <see langword="null" /> for none.</param>
-    /// <param name="sourceParameter">The studio's source parameter (<see cref="DiagnosticsDescriptor.SourceQueryParameter" />).</param>
+    /// <param name="sourceParameter">The studio's source parameter (<see cref="DataStudio.Database.Services.Settings.DiagnosticsDescriptor.SourceQueryParameter" />).</param>
     internal static string Append(string url, StudioScope? scope, string sourceParameter)
     {
         ArgumentNullException.ThrowIfNull(url);

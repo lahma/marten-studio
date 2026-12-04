@@ -1,7 +1,7 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Services.Postgres;
 
@@ -37,7 +37,7 @@ namespace DataStudio.Postgres.Services.Postgres;
 internal sealed class PostgresDatabaseDeclarationsSource : IDatabaseDeclarationsSource
 {
     /// <summary>The classifier every read answers: no declarations, the <c>mt_</c> rule, nothing hidden.</summary>
-    private static readonly DatabaseObjectClassifier Undeclared = new([], hidesDocumentTypes: false);
+    private static readonly IDatabaseObjectClassifier Undeclared = new DatabaseObjectClassifier([], hidesDocumentTypes: false);
 
     private static readonly IReadOnlyDictionary<string, DatabaseStoreAccess> NoOtherSources =
         new Dictionary<string, DatabaseStoreAccess>(StringComparer.OrdinalIgnoreCase);
@@ -76,7 +76,7 @@ internal sealed class PostgresDatabaseDeclarationsSource : IDatabaseDeclarations
     /// <remarks>Always empty: another data source's objects are never classified as its, so nobody is asked about one.</remarks>
     public Task<IReadOnlyDictionary<string, DatabaseStoreAccess>> OtherSourcesAsync(
         ResolvedSource resolved,
-        DatabaseObjectClassifier classifier,
+        IDatabaseObjectClassifier classifier,
         bool capabilityEnabled,
         CancellationToken cancellationToken)
     {

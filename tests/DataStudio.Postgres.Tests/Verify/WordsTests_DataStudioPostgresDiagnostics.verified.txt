@@ -104,6 +104,9 @@ services.AddPostgresDiagnostics() or services.AddDataStudio().AddPostgres() as w
 [HorizonDeadRowsLabel]
 Dead rows in the tables the studio judges
 
+[HostRefusedReadLead]
+Postgres refused a read
+
 [IdleTimeoutLeaderClause]
 
 
@@ -155,15 +158,6 @@ Command Timeout bounds what the application sends through this data source; it d
 [LostCommitsMeaning]
 
 
-[MartenDependencyDenial]
-This view reads one of Marten's own tables - a document or event table, or Marten's bookkeeping - whose rows are never read here: browse them on the Marten pages, where the store's tenancy and visibility rules apply.
-
-[MartenInternalTitle]
-Named like Marten's own (mt_): a Marten store's document, event or bookkeeping object. Its rows are never read here; browse them on the Marten pages.
-
-[MartenStoreNotice]
-This database holds a Marten store; browse its documents on the Marten pages, where its tenancy and visibility rules apply.
-
 [MartenTablePartitionParameters]
 each partition's pg_class.reloptions says which; the Marten pages' Schema screen, over the store whose StoreOptions declare this table, shows which parameters the partitions differ on
 
@@ -209,11 +203,11 @@ the data source's own role on the tables the studio judges
 [OwnSchemaFlagTitle]
 (null)
 
-[OwnerFilterMartenTitle]
-Only what is named like Marten's own (mt_): a Marten store's objects, whose rows are read on the Marten pages
-
 [OwnerFilterOtherTitle]
 Everything not named like Marten's own: this application's objects, and other libraries'
+
+[OwnerFilterStoreTitle]
+Only what is named like Marten's own (mt_): a Marten store's objects, whose rows are read on the Marten pages
 
 [PageRowsExamples]
 table rows, index entries
@@ -363,6 +357,15 @@ Your account may not see the statements this database runs. The write policy (Po
 [StorageStorePolicyDenial]
 Your account may not see this database's storage. The source policy (PostgresDiagnosticsOptions.SourceAuthorizationPolicy) refused this data source and database.
 
+[StoreDependencyDenial]
+This view reads one of Marten's own tables - a document or event table, or Marten's bookkeeping - whose rows are never read here: browse them on the Marten pages, where the store's tenancy and visibility rules apply.
+
+[StoreInternalTitle]
+Named like Marten's own (mt_): a Marten store's document, event or bookkeeping object. Its rows are never read here; browse them on the Marten pages.
+
+[StoreNotice]
+This database holds a Marten store; browse its documents on the Marten pages, where its tenancy and visibility rules apply.
+
 [StrongerLockExamples]
 a migration's ALTER TABLE, a TRUNCATE
 
@@ -425,6 +428,9 @@ every capability of the Postgres pages
 
 [EveryCapabilityOff("DataStudioOptions.ReadOnly")]
 every capability
+
+[HostRefusedRead("42P01")]
+Postgres refused a read (42P01); its own words are withheld: the schemas they may name could not be checked for you
 
 [OptionName("Example")]
 PostgresDiagnosticsOptions.Example

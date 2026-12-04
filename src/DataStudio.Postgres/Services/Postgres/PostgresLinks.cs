@@ -10,7 +10,7 @@ namespace DataStudio.Postgres.Services.Postgres;
 /// <remarks>
 /// That is the honest answer for an object the <c>mt_</c> rule calls Marten's: its rows are read in the Marten module, where
 /// its tenancy and visibility rules apply, and there is nowhere here to send anybody. The database page says so once
-/// (<see cref="StudioText.MartenStoreNotice" />). Pure, like every <see cref="IStudioLinks" />: no IO, no scope.
+/// (<see cref="DataStudio.Database.Services.Settings.DatabaseText.StoreNotice" />). Pure, like every <see cref="IStudioLinks" />: no IO, no scope.
 /// </remarks>
 internal sealed class PostgresLinks : IStudioLinks
 {

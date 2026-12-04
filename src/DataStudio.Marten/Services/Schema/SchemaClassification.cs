@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 
 namespace DataStudio.Marten.Services.Schema;
@@ -40,21 +41,21 @@ internal sealed record UnreadableStore(string? Name, string Problem, string? Det
 /// </remarks>
 internal sealed class SchemaClassification
 {
-    private SchemaClassification(DatabaseObjectClassifier classifier, IReadOnlyList<UnreadableStore> unreadable)
+    private SchemaClassification(IDatabaseObjectClassifier classifier, IReadOnlyList<UnreadableStore> unreadable)
     {
         Classifier = classifier;
         Unreadable = unreadable;
     }
 
     /// <summary>Every registered store could be read: the database browser's own classification.</summary>
-    public static SchemaClassification Complete(DatabaseObjectClassifier classifier)
+    public static SchemaClassification Complete(IDatabaseObjectClassifier classifier)
     {
         ArgumentNullException.ThrowIfNull(classifier);
         return new SchemaClassification(classifier, []);
     }
 
     /// <summary>The readable stores' classification, and the stores that could not be read.</summary>
-    public static SchemaClassification Degraded(DatabaseObjectClassifier classifier, IReadOnlyList<UnreadableStore> unreadable)
+    public static SchemaClassification Degraded(IDatabaseObjectClassifier classifier, IReadOnlyList<UnreadableStore> unreadable)
     {
         ArgumentNullException.ThrowIfNull(classifier);
         ArgumentNullException.ThrowIfNull(unreadable);
@@ -62,7 +63,7 @@ internal sealed class SchemaClassification
     }
 
     /// <summary>The classifier: over every store, or over the readable ones.</summary>
-    public DatabaseObjectClassifier Classifier { get; }
+    public IDatabaseObjectClassifier Classifier { get; }
 
     /// <summary>The stores that could not be read; empty when the classification is complete.</summary>
     public IReadOnlyList<UnreadableStore> Unreadable { get; }
@@ -84,7 +85,7 @@ internal sealed class SchemaClassification
 
         return IsDegraded
             && ownership.StoreKey is null
-            && (!ownership.IsMarten || name.StartsWith(DatabaseObjectClassifier.DocumentTablePrefix, StringComparison.OrdinalIgnoreCase));
+            && (!ownership.IsStore || name.StartsWith(DatabaseObjectClassifier.DocumentTablePrefix, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -119,7 +120,7 @@ internal sealed class SchemaClassification
     /// <param name="classifier">The classification to ask.</param>
     /// <param name="schema">The routine's schema.</param>
     /// <param name="name">The routine's name.</param>
-    internal static bool IsHiddenTypesRoutine(DatabaseObjectClassifier classifier, string schema, string name)
+    internal static bool IsHiddenTypesRoutine(IDatabaseObjectClassifier classifier, string schema, string name)
     {
         ArgumentNullException.ThrowIfNull(classifier);
         ArgumentNullException.ThrowIfNull(schema);
@@ -157,7 +158,7 @@ internal sealed class SchemaClassification
     {
         ArgumentNullException.ThrowIfNull(ownership);
 
-        return IsDegraded && ownership.StoreKey is null && !ownership.IsMarten;
+        return IsDegraded && ownership.StoreKey is null && !ownership.IsStore;
     }
 
     /// <summary>The Tables tab's notice, or <see langword="null" /> when nothing is degraded.</summary>

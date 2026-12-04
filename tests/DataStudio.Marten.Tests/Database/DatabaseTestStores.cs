@@ -3,6 +3,8 @@ using JasperFx.Events.Projections;
 using Marten;
 using Marten.Events.Projections.Flattened;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Schema;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Sql;
@@ -11,7 +13,6 @@ using Weasel.Postgresql;
 using Weasel.Postgresql.Functions;
 using Weasel.Postgresql.Tables;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -98,13 +99,13 @@ internal static class DatabaseTestStores
     public static bool IsVisible(Type type) => type != typeof(DbSecret);
 
     /// <summary>A classifier over both stores, the default one first, with <see cref="DbSecret" /> hidden.</summary>
-    public static DatabaseObjectClassifier Classifier() => Classifier(IsVisible);
+    public static IDatabaseObjectClassifier Classifier() => Classifier(IsVisible);
 
     /// <summary>
     /// A classifier over both stores, the default one first, with what <paramref name="isVisible" /> says
     /// hidden - and, when it is <see langword="null" />, nothing hidden and no hiding configured at all.
     /// </summary>
-    public static DatabaseObjectClassifier Classifier(Func<Type, bool>? isVisible)
+    public static IDatabaseObjectClassifier Classifier(Func<Type, bool>? isVisible)
     {
         SchemaDeclarationRead first = SchemaDeclarationReader.ReadForClassification(DefaultStore(), isVisible);
         SchemaDeclarationRead second = SchemaDeclarationReader.ReadForClassification(OtherStore(), isVisible);

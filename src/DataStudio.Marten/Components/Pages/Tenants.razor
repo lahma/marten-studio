@@ -308,7 +308,7 @@
         }
         catch (Exception exception)
         {
-            loadError = StudioHostFailure.Words(exception);
+            loadError = StudioHostFailure.Words(exception, MartenText.Instance);
         }
         finally
         {
@@ -362,7 +362,7 @@
         }
         catch (Exception exception)
         {
-            actionError = StudioHostFailure.Words(exception);
+            actionError = StudioHostFailure.Words(exception, MartenText.Instance);
         }
     }
 

@@ -184,7 +184,14 @@ public partial class RefusalLogValuesTests
     ];
 
     /// <summary>The files that hold the dispatchers, which alone call the templates behind them.</summary>
-    private static readonly string[] DispatcherFiles = ["StudioLog.Dispatchers.cs", "StudioLog.HealthActions.cs", "StudioLog.StatementsPage.cs"];
+    private static readonly string[] DispatcherFiles = ["DatabaseLog.cs", "StudioLog.Dispatchers.cs", "StudioLog.HealthActions.cs", "StudioLog.StatementsPage.cs"];
+
+    /// <summary>The folders the event classes are declared in: the engine's <c>StudioLog</c> and the core's <c>DatabaseLog</c>.</summary>
+    private static readonly string[][] EventFolders =
+    [
+        ["src", "DataStudio.Postgres.Diagnostics", "Services"],
+        ["src", "DataStudio.Database.Core", "Services"],
+    ];
 
     /// <summary>
     /// Every site that writes 9200-9205, 9223, 9224, 9235, 9236, 9245 or 9452 does it through the dispatcher, which caps; the
@@ -209,8 +216,10 @@ public partial class RefusalLogValuesTests
         direct.Should().BeEmpty("a site that calls an event's template writes the visitor's values uncapped");
 
         string dispatchers = string.Concat(DispatcherFiles.Select(static x =>
-            SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Postgres.Diagnostics", "Services", x)))));
-        string templates = string.Concat(Directory.EnumerateFiles(RepositoryRoot.Combine("src", "DataStudio.Postgres.Diagnostics", "Services"), "StudioLog*.cs", SearchOption.TopDirectoryOnly)
+            SourceScanner.StripCommentsAndStrings(File.ReadAllText(EventFolders.Select(folder => RepositoryRoot.Combine([.. folder, x])).Single(File.Exists)))));
+        string templates = string.Concat(EventFolders
+            .SelectMany(static folder => Directory.EnumerateFiles(RepositoryRoot.Combine(folder), "*Log*.cs", SearchOption.TopDirectoryOnly))
+            .Where(static x => Path.GetFileName(x).StartsWith("StudioLog", StringComparison.Ordinal) || Path.GetFileName(x).StartsWith("DatabaseLog", StringComparison.Ordinal))
             .Select(static x => SourceScanner.StripCommentsAndStrings(File.ReadAllText(x))));
 
         foreach (string name in Dispatched)

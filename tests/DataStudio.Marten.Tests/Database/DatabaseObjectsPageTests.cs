@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using Marten;
 

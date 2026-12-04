@@ -208,7 +208,7 @@ public class StudioActionLogTest
     /// anomalies DB-0 added, each logged at the level <c>StudioLogThrottle</c> chose.
     /// </summary>
     /// <remarks>
-    /// One id space, three declaring classes: the shared <c>StudioLog</c>, the Marten module's <c>MartenLog</c> and the shell's
+    /// One id space, four declaring classes: the engine's <c>StudioLog</c>, the core's <c>DatabaseLog</c>, the Marten module's <c>MartenLog</c> and the shell's
     /// <c>ShellLiveLog</c> (9220, the one event the shell logs). The ids are checked across all three, so an event moved from one
     /// to another keeps its number and a number is never declared twice. The audit templates are private, so the scan reads
     /// non-public methods too.
@@ -216,7 +216,7 @@ public class StudioActionLogTest
     [Fact]
     public void Every_reserved_event_id_exists_exactly_once()
     {
-        var declared = new[] { typeof(StudioLog), typeof(MartenLog), typeof(DataStudio.Services.ShellLiveLog) }
+        var declared = new[] { typeof(StudioLog), typeof(DatabaseLog), typeof(MartenLog), typeof(DataStudio.Services.ShellLiveLog) }
             .SelectMany(static type => type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static))
             .Select(x => x.GetCustomAttributes(typeof(LoggerMessageAttribute), inherit: false).FirstOrDefault())
             .OfType<LoggerMessageAttribute>()
@@ -261,7 +261,7 @@ public class StudioActionLogTest
     }
 
     /// <summary>
-    /// The split itself: the shared class declares only the events every studio logs, and the Marten module's the ones only it
+    /// The split itself: the core's class declares the events the database kit logs, the engine's the ones only the engine logs, and the Marten module's the ones only it
     /// logs - so no later packet needs to add a method to the shared class to log a Marten fact, or the reverse.
     /// </summary>
     [Fact]
@@ -278,9 +278,11 @@ public class StudioActionLogTest
         ];
 
         Ids(typeof(StudioLog)).Should().Equal(
-            9200, 9201, 9202, 9203, 9204, 9205, 9210, 9213, 9214, 9219, 9221, 9222, 9223, 9224, 9229, 9230, 9235, 9236, 9237,
+            9210, 9214, 9222, 9223, 9224,
             9245, 9246, 9250, 9251, 9270, 9280, 9281, 9290, 9410, 9420, 9421, 9430, 9431, 9440, 9450, 9451, 9452, 9460, 9461, 9462, 9463, 9464,
             9490, 9500, 9501);
+
+        Ids(typeof(DatabaseLog)).Should().Equal(9200, 9201, 9202, 9203, 9204, 9205, 9213, 9219, 9221, 9229, 9230, 9235, 9236, 9237);
 
         Ids(typeof(MartenLog)).Should().Equal(
             9206, 9207, 9208, 9209, 9211, 9212, 9215, 9216, 9217, 9218, 9225, 9226, 9227, 9228, 9260, 9261, 9262, 9263, 9264, 9265, 9320);

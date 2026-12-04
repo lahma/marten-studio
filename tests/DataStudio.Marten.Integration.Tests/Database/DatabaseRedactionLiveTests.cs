@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using Marten;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -273,8 +274,8 @@ public class DatabaseRedactionLiveTests(DatabaseRedactionLiveTests.Fixture fixtu
         DatabaseObjectList before = await objects.ListAsync(BrowserHost.Scope, tables, Token);
 
         DatabaseRelationSummary unknown = before.Items.Cast<DatabaseRelationSummary>().Single(x => x.Name == fixture.LateTable);
-        unknown.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenInfrastructure);
-        unknown.Rows.Refusal.Should().Be(DatabaseRefusal.MartenOwned);
+        unknown.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreInfrastructure);
+        unknown.Rows.Refusal.Should().Be(DatabaseRefusal.StoreOwned);
 
         DatabaseObjectDetail latePeek = await objects.GetObjectAsync(BrowserHost.Scope, fixture.LegacySchema, "late_peek", Token);
         latePeek.Relation!.Rows.Refusal.Should().Be(DatabaseRefusal.HiddenDependency,

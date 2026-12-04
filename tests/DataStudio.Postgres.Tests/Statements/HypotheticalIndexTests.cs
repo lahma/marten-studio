@@ -1,5 +1,5 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Postgres.Tests.Statements;

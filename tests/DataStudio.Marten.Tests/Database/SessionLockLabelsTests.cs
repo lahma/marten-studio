@@ -110,7 +110,7 @@ public class SessionLockLabelsTests
 
         target.Kind.Should().Be(LockTargetKind.DocumentTable);
         target.Label.Should().Be("the dbcustomer document table (" + DatabaseTestStores.DocumentSchema + "." + Customers + ")");
-        target.IsMarten.Should().BeTrue();
+        target.IsStore.Should().BeTrue();
     }
 
     // The theories pass the part by name: the enum is internal.
@@ -154,7 +154,7 @@ public class SessionLockLabelsTests
         target.Label.Should().NotContain(schema).And.NotContain(name);
         target.Schema.Should().BeNull("another store's alias is not this visitor's to learn, details included");
         target.Name.Should().BeNull();
-        target.IsMarten.Should().BeTrue();
+        target.IsStore.Should().BeTrue();
     }
 
     [Fact]

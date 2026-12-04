@@ -2,6 +2,8 @@ using System.Security.Claims;
 
 using Marten;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Integration.Tests.Database;
 
 using Microsoft.AspNetCore.Components.Authorization;
@@ -12,7 +14,6 @@ using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Sources;
 
@@ -102,7 +103,7 @@ public class PgVectorConsoleLiveTests(PgVectorServerFixture server) : IClassFixt
         SqlConsoleResult distance = await host.RunAsync($"select embedding <-> '[1,2,3]' as d, vector_dims(embedding) as dims from {Embeddings} order by id");
         distance.Succeeded.Should().BeTrue(distance.Error?.MessageText);
         distance.Columns.Select(static x => x.Vector).Should().OnlyContain(static x => x == null, "a distance and a dimension count are not vectors");
-        distance.Columns[0].PostgresType.Should().Be("double precision");
+        distance.Columns[0].TypeName.Should().Be("double precision");
         distance.Rows[0][0].Kind.Should().Be(SqlCellKind.Number);
         distance.Rows[0][1].Text.Should().Be("3");
     }
@@ -138,7 +139,7 @@ public class PgVectorConsoleLiveTests(PgVectorServerFixture server) : IClassFixt
 
         SqlConsoleResult lookalike = await host.RunAsync("select v, id from vec_console.lookalike");
         lookalike.Succeeded.Should().BeTrue(lookalike.Error?.MessageText);
-        lookalike.Columns[0].PostgresType.Should().Contain("vector");
+        lookalike.Columns[0].TypeName.Should().Contain("vector");
         lookalike.Columns[0].Vector.Should().BeNull("a type named vector that the vector extension does not own is not pgvector's");
         lookalike.Rows.Single()[0].Text.Should().Be("up");
     }

@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 
@@ -31,5 +32,5 @@ internal interface ISessionLockLabeler
     /// The classifier over every registered source's declarations, or <see langword="null" /> when they could not all
     /// be read - or when only the source's own lock ids are wanted - which names no relation at all.
     /// </param>
-    SessionLockLabels For(ResolvedSource source, DatabaseObjectClassifier? classifier);
+    SessionLockLabels For(ResolvedSource source, IDatabaseObjectClassifier? classifier);
 }

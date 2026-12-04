@@ -1,5 +1,6 @@
 using System.Text;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Postgres.Services.Database;

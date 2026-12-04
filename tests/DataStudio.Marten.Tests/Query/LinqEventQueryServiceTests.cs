@@ -355,7 +355,7 @@ public class LinqEventQueryServiceTests
 
         WhatIfResult result = await harness.Linq.WhatIfAsync(NoTenant, Events("Version > 1"), Imagined, Token);
 
-        result.Refusal.Should().Be(DataStudio.Postgres.Services.Database.DatabaseRefusal.CapabilityOff);
+        result.Refusal.Should().Be(DataStudio.Database.Services.Database.DatabaseRefusal.CapabilityOff);
     }
 
     // ------------------------------------------------------------------------------------------------

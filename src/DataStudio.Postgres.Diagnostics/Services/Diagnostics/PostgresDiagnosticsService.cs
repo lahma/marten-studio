@@ -5,6 +5,8 @@ using Microsoft.Extensions.Logging;
 
 using Npgsql;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
@@ -16,7 +18,6 @@ using DataStudio.Postgres.Services.Maintenance;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Settings;
-using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Postgres.Services.Storage;
 
@@ -665,7 +666,7 @@ internal sealed class PostgresDiagnosticsService : IPostgresDiagnostics
     /// Every registered store's classifier, read from configuration with no connection, for the host's statement screen - or
     /// <see langword="null" /> when it cannot be read, which withholds every statement's text while types may be hidden.
     /// </summary>
-    private DatabaseObjectClassifier? Classifier(IServiceProvider scope, ResolvedSource resolved)
+    private IDatabaseObjectClassifier? Classifier(IServiceProvider scope, ResolvedSource resolved)
     {
         try
         {

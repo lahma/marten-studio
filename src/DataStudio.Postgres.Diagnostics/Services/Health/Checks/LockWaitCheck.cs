@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
@@ -344,7 +346,7 @@ internal sealed class LockWaitCheck : HealthCheck<LockWaitFacts>
     /// closed on everything it expects, so anything it throws is a bug, and it surfaces as 0.4's did: a "could not check"
     /// row and event 9222.
     /// </remarks>
-    internal static DatabaseObjectClassifier? Classifier(HealthCheckContext context)
+    internal static IDatabaseObjectClassifier? Classifier(HealthCheckContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
 

@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 
+using DataStudio.Database.Services.Settings;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Database.Services.Sources;

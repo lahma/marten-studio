@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 
+using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Services.Database;
 
 using Npgsql;

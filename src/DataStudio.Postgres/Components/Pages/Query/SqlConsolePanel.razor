@@ -574,7 +574,7 @@
 
         foreach (SqlResultColumn column in result.Columns)
         {
-            columns.Add((column.Name, column.PostgresType));
+            columns.Add((column.Name, column.TypeName));
         }
 
         return columns;

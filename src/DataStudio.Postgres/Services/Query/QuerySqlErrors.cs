@@ -1,7 +1,7 @@
 using System.Globalization;
 
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Services.Query;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Query;
 
@@ -33,7 +33,7 @@ internal static class QuerySqlErrors
     /// <param name="error">What Postgres said.</param>
     /// <param name="statementTimeout">The <c>statement_timeout</c> the statement ran under.</param>
     /// <param name="text">The studio's words, for the option a sentence names.</param>
-    public static string? Describe(SqlError? error, TimeSpan statementTimeout, StudioText text)
+    public static string? Describe(SqlError? error, TimeSpan statementTimeout, DatabaseText text)
     {
         ArgumentNullException.ThrowIfNull(text);
 

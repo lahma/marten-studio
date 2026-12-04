@@ -1,9 +1,9 @@
 using Marten;
 
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Sql;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Tests.Schema;
 
@@ -219,7 +219,7 @@ public class SchemaDeclarationReaderTests
         index.CollectionAlias.Should().Be(IndexAdvice.ManagedTableAlias, "the Indexes tab names a relational Marten-managed table's indexes so");
         index.Definition.Should().Contain("ext_things_idx_name").And.Contain("reporting.ext_things");
 
-        declarations.Objects["reporting.ext_things"].Kind.Should().Be(MartenObjectKind.ProjectionOrExtendedTable);
+        declarations.Objects["reporting.ext_things"].Kind.Should().Be(StoreObjectKind.ProjectionOrExtendedTable);
     }
 
     private static SchemaDeclarations Read(Action<StoreOptions>? configure = null) =>

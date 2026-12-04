@@ -1,5 +1,6 @@
 using Bunit;
 
+using DataStudio.Database.Services.Query;
 using DataStudio.Services;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;

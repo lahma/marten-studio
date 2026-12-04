@@ -14,7 +14,7 @@ namespace DataStudio.Postgres.Services.Postgres;
 /// admits, and every row needs <c>BrowseDatabase</c>, and every definition <c>ViewDefinitions</c> or <c>BrowseDatabase</c>,
 /// each with the write policy (D27, design PS10). Nothing in
 /// it is anybody's store, except what the <c>mt_</c> rule calls Marten's - whose rows are never read here, in either
-/// module, and which <see cref="StudioText.MartenStoreNotice" /> points at the Marten pages for.
+/// module, and which <see cref="DataStudio.Database.Services.Settings.DatabaseText.StoreNotice" /> points at the Marten pages for.
 /// </para>
 /// <para>
 /// <b>Never a Marten word but the two that name Marten on purpose.</b> <c>PostgresWordsTests</c> holds every
@@ -58,6 +58,7 @@ internal static class PostgresText
             "services.AddPostgresDiagnostics() or services.AddDataStudio().AddPostgres() as well as AddHealthChecks().AddPostgresDiagnostics()",
         ScopeDeniedEntry = "Not authorized for this data source or database.",
         FindHint = "An exact table or view name, or a statement's queryid",
+        HostRefusedReadLead = "Postgres refused a read",
         FindNamesScopeLikeThePickers = true,
         NamedSchemasAreOwn = true,
         ConfigurationDeclaresTables = false,
@@ -70,18 +71,18 @@ internal static class PostgresText
             + "PostgresOptions.BrowsableSchemas names exactly, or PostgresOptions.Capabilities.BrowseDatabase.",
         BrowseEmptyListDenial =
             "PostgresOptions.BrowsableSchemas is empty, so no schema is browsable. List the schema names, or \"*\".",
-        MartenDependencyDenial =
+        StoreDependencyDenial =
             "This view reads one of Marten's own tables - a document or event table, or Marten's bookkeeping - whose rows are "
             + "never read here: browse them on the Marten pages, where the store's tenancy and visibility rules apply.",
         OwnSchemaFlag = null,
         OwnSchemaFlagTitle = null,
-        MartenInternalTitle =
+        StoreInternalTitle =
             "Named like Marten's own (mt_): a Marten store's document, event or bookkeeping object. Its rows are never read "
             + "here; browse them on the Marten pages.",
-        MartenStoreNotice =
+        StoreNotice =
             "This database holds a Marten store; browse its documents on the Marten pages, where its tenancy and visibility "
             + "rules apply.",
-        OwnerFilterMartenTitle =
+        OwnerFilterStoreTitle =
             "Only what is named like Marten's own (mt_): a Marten store's objects, whose rows are read on the Marten pages",
         OwnerFilterOtherTitle = "Everything not named like Marten's own: this application's objects, and other libraries'",
         RunSqlUnavailable = "Running SQL is not available here.",

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 
+using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Services.Database;
 
 using NpgsqlTypes;

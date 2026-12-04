@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Query;
 using DataStudio.Services;
 using DataStudio.Marten.Services.Query;
 
@@ -69,7 +70,7 @@ public class SqlConsoleLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         result.Succeeded.Should().BeTrue();
         result.Columns.Should().ContainSingle();
-        result.Columns[0].PostgresType.Should().Be("bigint");
+        result.Columns[0].TypeName.Should().Be("bigint");
         result.Rows.Should().ContainSingle();
         result.Rows[0][0].Text.Should().Be("3");
         result.Duration.Should().BeGreaterThan(TimeSpan.Zero);
@@ -85,7 +86,7 @@ public class SqlConsoleLiveTests(PostgresFixture fixture) : IAsyncLifetime
             Token);
 
         result.Succeeded.Should().BeTrue();
-        result.Columns[0].PostgresType.Should().Be("jsonb");
+        result.Columns[0].TypeName.Should().Be("jsonb");
         result.Rows[0][0].Kind.Should().Be(SqlCellKind.Json);
         result.Rows[0][1].Kind.Should().Be(SqlCellKind.Null);
         result.Rows[0][1].Text.Should().Be("NULL", "NULL is not the empty string");

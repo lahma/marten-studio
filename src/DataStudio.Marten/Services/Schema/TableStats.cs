@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Schema;
 
@@ -81,7 +82,7 @@ internal sealed record TableStats(
     public bool HasRowEstimate => EstimatedRows >= 0;
 
     /// <summary>Whether it is one of the event store's own tables.</summary>
-    public bool IsEventTable => Ownership.Owner == DatabaseObjectOwner.MartenEventStore;
+    public bool IsEventTable => Ownership.Owner == DatabaseObjectOwner.StoreEventStore;
 
     /// <summary><c>n_tup_upd</c> since the counters began, or <see langword="null" /> - and when withheld.</summary>
     public long? Updates { get; init; }

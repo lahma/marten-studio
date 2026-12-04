@@ -56,7 +56,7 @@
                 bool available = trigger.DefinitionAvailable;
                 string rowKey = trigger.Schema + '\u001f' + trigger.Table + '\u001f' + trigger.Name;
 
-                <tr class="@(trigger.Ownership.IsMarten ? "ms-db-row-marten" : null)" @key="rowKey">
+                <tr class="@(trigger.Ownership.IsStore ? "ms-db-row-marten" : null)" @key="rowKey">
                     <td class="ms-db-cell-expand">
                         <button type="button"
                                 class="ms-doc-expander ms-db-expander"

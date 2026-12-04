@@ -1,10 +1,11 @@
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Database;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Tests.Schema;
 
@@ -32,7 +33,7 @@ public class SchemaTableAssemblerTests
         TableStats table = Single(Row(EventSchema, "qrtz_locks"));
 
         table.Ownership.Owner.Should().Be(DatabaseObjectOwner.Other);
-        table.Ownership.IsMarten.Should().BeFalse();
+        table.Ownership.IsStore.Should().BeFalse();
         table.Ownership.RecognisedAs.Should().Be("Quartz.NET");
         table.IsEventTable.Should().BeFalse("living in the event schema does not make a table the event store's");
         table.CollectionAlias.Should().BeNull();
@@ -43,7 +44,7 @@ public class SchemaTableAssemblerTests
     {
         TableStats table = Single(Row(EventSchema, "mt_events"));
 
-        table.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenEventStore);
+        table.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreEventStore);
         table.IsEventTable.Should().BeTrue();
         table.OwnedByThisStore.Should().BeTrue();
     }
@@ -53,7 +54,7 @@ public class SchemaTableAssemblerTests
     {
         TableStats table = Single(Row(DocumentSchema, "mt_hilo"));
 
-        table.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenInfrastructure);
+        table.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreInfrastructure);
         table.IsEventTable.Should().BeFalse();
     }
 
@@ -62,15 +63,15 @@ public class SchemaTableAssemblerTests
     {
         TableStats table = Single(Row(ReportingSchema, "flat_orders"));
 
-        table.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenProjectionOrExtended);
-        table.Ownership.IsMarten.Should().BeTrue();
+        table.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
+        table.Ownership.IsStore.Should().BeTrue();
     }
 
     [Fact]
     public void An_ExtendedSchemaObjects_table_is_Marten_managed()
     {
         Single(Row(ReportingSchema, "ef_things")).Ownership.Owner
-            .Should().Be(DatabaseObjectOwner.MartenProjectionOrExtended);
+            .Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
     }
 
     [Fact]
@@ -78,7 +79,7 @@ public class SchemaTableAssemblerTests
     {
         TableStats table = Single(Row(DocumentSchema, "mt_doc_dbcustomer"));
 
-        table.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenDocument);
+        table.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreDocument);
         table.CollectionAlias.Should().Be("dbcustomer");
         table.DocumentTypeName.Should().Be(nameof(DbCustomer));
         table.OwnedByThisStore.Should().BeTrue();
@@ -93,7 +94,7 @@ public class SchemaTableAssemblerTests
     {
         TableStats table = Single(Row(OtherSchema, "mt_doc_dbinvoice"));
 
-        table.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenDocument);
+        table.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreDocument);
         table.OwnedByThisStore.Should().BeFalse();
         table.CollectionAlias.Should().BeNull();
     }
@@ -201,7 +202,7 @@ public class SchemaTableAssemblerTests
         shut.DeadRows.Should().BeNull();
         shut.SequentialScans.Should().BeNull();
         shut.IndexScans.Should().BeNull();
-        shut.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenInfrastructure, "it is still listed, as Marten's");
+        shut.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreInfrastructure, "it is still listed, as Marten's");
 
         TableStats open = Assemble([row], partitionCountsShown: true).Single();
 

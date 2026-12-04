@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
@@ -774,9 +776,9 @@ internal sealed class TableRowService : ITableRowService
                 "It points into a schema the studio does not show you.");
         }
 
-        if (key.OtherEndOwnership is { Owner: DatabaseObjectOwner.MartenDocument } document)
+        if (key.OtherEndOwnership is { Owner: DatabaseObjectOwner.StoreDocument } document)
         {
-            return new OutboundCheck(key, RowReferenceState.MartenDocument, null, document,
+            return new OutboundCheck(key, RowReferenceState.StoreDocument, null, document,
                 "A Marten document: open it in Documents, where tenancy and soft delete apply.");
         }
 
@@ -814,9 +816,9 @@ internal sealed class TableRowService : ITableRowService
         DatabaseForeignKeyInfo key,
         CancellationToken cancellationToken)
     {
-        if (key.OtherEndOwnership is { Owner: DatabaseObjectOwner.MartenDocument } document)
+        if (key.OtherEndOwnership is { Owner: DatabaseObjectOwner.StoreDocument } document)
         {
-            return new InboundCheck(key, RowInboundState.MartenDocument, document,
+            return new InboundCheck(key, RowInboundState.StoreDocument, document,
                 "A Marten document table: its rows are browsed in Documents, where tenancy and soft delete apply.");
         }
 
@@ -893,7 +895,7 @@ internal sealed class TableRowService : ITableRowService
 
         string[] values = [.. own.Select(static x => x!)];
 
-        if (check.State == RowReferenceState.MartenDocument)
+        if (check.State == RowReferenceState.StoreDocument)
         {
             int idIndex = Math.Max(0, IndexOf(key.LinkedColumns, "id", StringComparison.OrdinalIgnoreCase));
 
@@ -978,7 +980,7 @@ internal sealed class TableRowService : ITableRowService
             null,
             false,
             anyNull || !read ? null : RowFilterGrammar.Format(key.Columns.Select((column, i) => (column, RowFilterOperator.Equal, own[i]))),
-            check.State == RowInboundState.MartenDocument ? check.Ownership?.Alias : null,
+            check.State == RowInboundState.StoreDocument ? check.Ownership?.Alias : null,
             key.OnDelete,
             anyNull ? "A referenced column of this row is NULL, so nothing can point at it through this key." : check.Reason);
 

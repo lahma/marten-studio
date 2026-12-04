@@ -189,7 +189,7 @@
                                     {
                                         <a class="ms-db-name" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, schema, table)">@DatabaseLinks.QualifiedName(schema, table)</a>
                                         <span class="ms-db-fk-columns">(@key.ColumnText(key.LinkedColumns))</span>
-                                        @if (key.OtherEndOwnership is { IsMarten: true } owner)
+                                        @if (key.OtherEndOwnership is { IsStore: true } owner)
                                         {
                                             <DatabaseOwnerBadge Model="owner" />
                                         }

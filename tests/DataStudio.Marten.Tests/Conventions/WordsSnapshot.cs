@@ -63,8 +63,8 @@ internal static class WordsSnapshot
             }
         }
 
-        foreach (MethodInfo method in words.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                     .Where(static x => !x.IsSpecialName)
+        foreach (MethodInfo method in words.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                     .Where(static x => !x.IsSpecialName && x.DeclaringType != typeof(object))
                      .OrderBy(static x => x.Name, StringComparer.Ordinal))
         {
             if (method.ReturnType != typeof(string))
@@ -112,6 +112,7 @@ internal static class WordsSnapshot
             ["ScopePolicyRefused"] = [[null], ["a thing belongs to no tenant"]],
             ["DefinitionWritePolicyDenialFor"] = [["ViewDefinitions"], ["BrowseDatabase"], ["ViewDefinitions and BrowseDatabase"]],
             ["OptionName"] = [["Example"]],
+            ["HostRefusedRead"] = [["42P01"]],
             ["CapabilityOption"] = [["Example"]],
             ["CheckTitle"] = [["S02", "Title of the check"], ["T01", "Title of the check"]],
         });

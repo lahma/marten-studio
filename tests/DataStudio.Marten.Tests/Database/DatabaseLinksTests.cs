@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
@@ -173,7 +174,7 @@ public class DatabaseLinksTests
 
     [Theory]
     [InlineData("All", "all")]
-    [InlineData("Marten", "marten")]
+    [InlineData("Store", "marten")]
     [InlineData("Other", "other")]
     public void Every_owner_filter_round_trips(string name, string token)
     {
@@ -199,7 +200,7 @@ public class DatabaseLinksTests
     public void A_document_table_lives_in_its_documents_collection()
     {
         string? href = DatabaseLinks.ToWhereItLives(
-            Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "default", "customer"));
+            Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "default", "customer"));
 
         href.Should().StartWith("marten/documents/customer?").And.Contain("store=default").And.Contain("tenant=acme");
     }
@@ -207,17 +208,17 @@ public class DatabaseLinksTests
     [Fact]
     public void The_event_store_lives_in_streams_and_marten_s_bookkeeping_on_the_schema_screen()
     {
-        DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.MartenEventStore, "default"))
+        DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.StoreEventStore, "default"))
             .Should().StartWith("marten/events/streams?").And.Contain("store=default");
 
-        DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.MartenInfrastructure, "default"))
+        DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.StoreInfrastructure, "default"))
             .Should().StartWith("marten/schema?tab=tables&").And.Contain("store=default");
     }
 
     [Fact]
     public void Relational_data_lives_right_here()
     {
-        DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.MartenProjectionOrExtended, "default"))
+        DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.StoreProjectionOrExtended, "default"))
             .Should().BeNull("a flat-table projection's rows are browsable in the database browser itself");
 
         DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.Other, RecognisedAs: "Quartz.NET"))

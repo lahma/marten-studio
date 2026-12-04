@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Settings;
 
@@ -91,7 +92,7 @@ internal static class DatabaseDefinitionWithheld
         }
 
         // Open for the schema, and still no: an object Marten owns, which ViewDefinitions alone does not open.
-        if (access is { IsOpen: false } && item.Ownership.IsMarten)
+        if (access is { IsOpen: false } && item.Ownership.IsStore)
         {
             return DatabaseGate.MartenDefinitionDenial(settings.Text);
         }

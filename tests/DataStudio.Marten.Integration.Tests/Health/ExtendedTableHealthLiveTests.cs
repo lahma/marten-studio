@@ -1,3 +1,5 @@
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Integration.Tests.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Database.Services;
@@ -14,7 +16,6 @@ using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

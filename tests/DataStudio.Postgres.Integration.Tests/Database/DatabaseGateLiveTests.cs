@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -201,11 +202,11 @@ public class DatabaseGateLiveTests(DatabaseGateLiveTests.Fixture database) : ICl
         ITableRowService rows = circuit.Get<ITableRowService>();
 
         TableRowPage document = await rows.ListRowsAsync(Scope, "public", "mt_doc_order", new TableRowRequest(), Token);
-        document.Refusal.Should().Be(DatabaseRefusal.MartenOwned, "the Postgres module never reads a Marten table's rows (design R2)");
+        document.Refusal.Should().Be(DatabaseRefusal.StoreOwned, "the Postgres module never reads a Marten table's rows (design R2)");
         document.Rows.Should().BeEmpty();
 
         TableRowPage view = await rows.ListRowsAsync(Scope, "public", "order_docs", new TableRowRequest(), Token);
-        view.Refusal.Should().Be(DatabaseRefusal.MartenOwned, "nor through a view over one");
+        view.Refusal.Should().Be(DatabaseRefusal.StoreOwned, "nor through a view over one");
         view.Rows.Should().BeEmpty();
 
         TableRowPage own = await rows.ListRowsAsync(Scope, "public", "orders", new TableRowRequest(), Token);

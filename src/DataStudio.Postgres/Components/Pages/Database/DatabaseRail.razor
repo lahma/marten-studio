@@ -385,7 +385,7 @@
 
                         <li class="ms-rail-item" @key="relation.Name">
                             <div class="ms-rail-entry">
-                                <a class="@(LinkClass(active) + (relation.Ownership.IsMarten ? " ms-db-rail-link-marten" : string.Empty))"
+                                <a class="@(LinkClass(active) + (relation.Ownership.IsStore ? " ms-db-rail-link-marten" : string.Empty))"
                                    href="@ObjectHref(relation.Schema, relation.Name)"
                                    aria-current="@(active ? "page" : null)"
                                    title="@DatabaseLinks.QualifiedName(relation.Schema, relation.Name)">
@@ -396,7 +396,7 @@
                                     }
                                 </a>
                                 <span class="ms-rail-flags">
-                                    @if (relation.Ownership.IsMarten)
+                                    @if (relation.Ownership.IsStore)
                                     {
                                         <span class="ms-rail-flag ms-db-flag-marten" title="@DatabasePresentation.OwnerTitle(relation.Ownership, Settings.Text)">M</span>
                                     }

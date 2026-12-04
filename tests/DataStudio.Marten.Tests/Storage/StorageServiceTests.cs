@@ -1,5 +1,6 @@
 using Marten;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Health;
 using DataStudio.Marten.Tests.Support;
 
@@ -10,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Services.Storage;

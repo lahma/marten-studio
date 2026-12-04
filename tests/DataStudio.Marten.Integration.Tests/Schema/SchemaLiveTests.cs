@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
@@ -337,7 +338,7 @@ public class SchemaLiveTests(PostgresFixture fixture)
         customer.CollectionAlias.Should().Be("customer");
         customer.DocumentTypeName.Should().Be(nameof(SchemaCustomer));
         customer.TotalBytes.Should().BeGreaterThan(0);
-        customer.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenDocument);
+        customer.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreDocument);
         customer.OwnedByThisStore.Should().BeTrue();
         customer.IsPartitioned.Should().BeFalse();
 
@@ -349,10 +350,10 @@ public class SchemaLiveTests(PostgresFixture fixture)
         // The event store's tables, by the database browser's classification rather than by the schema
         // they live in (DB-7).
         tables.Tables.Where(x => x.Table is "mt_events" or "mt_streams").Should().HaveCount(2)
-            .And.OnlyContain(x => x.Ownership.Owner == DatabaseObjectOwner.MartenEventStore && x.IsEventTable);
+            .And.OnlyContain(x => x.Ownership.Owner == DatabaseObjectOwner.StoreEventStore && x.IsEventTable);
 
         // No capability, so nothing past the store's own structure - and nothing here is anybody else's.
-        tables.Tables.Should().OnlyContain(x => x.Ownership.IsMarten);
+        tables.Tables.Should().OnlyContain(x => x.Ownership.IsStore);
 
         // Sorted by total size, largest first.
         tables.Tables.Select(x => x.TotalBytes).Should().BeInDescendingOrder();
@@ -432,7 +433,7 @@ public class SchemaLiveTests(PostgresFixture fixture)
 
         // Marten's own bodies need no capability (DB-7): offered to everybody, and read on demand through
         // the database browser's definition read, which is where the gate lives.
-        appendEvents.Ownership.IsMarten.Should().BeTrue();
+        appendEvents.Ownership.IsStore.Should().BeTrue();
         appendEvents.DefinitionAvailable.Should().BeTrue(appendEvents.DefinitionRefusal);
         functions.Functions.Should().OnlyContain(x => x.DefinitionAvailable,
             "every function here is Marten's, in the store's own schemas");

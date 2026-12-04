@@ -557,7 +557,7 @@
                 <div class="ms-db-rows-card" role="note" data-refusal="@relation.Rows.Refusal">
                     @switch (relation.Ownership.Owner)
                     {
-                        case DatabaseObjectOwner.MartenDocument when relation.Rows.Refusal == DatabaseRefusal.MartenOwned:
+                        case DatabaseObjectOwner.StoreDocument when relation.Rows.Refusal == DatabaseRefusal.StoreOwned:
                             <p class="ms-db-rows-card-title">Browsed in Documents, where tenancy, soft delete and the serializer apply</p>
                             <p class="ms-muted">
                                 This is the table behind a Marten document type. Reading it raw would show every
@@ -571,7 +571,7 @@
                             }
                             break;
 
-                        case DatabaseObjectOwner.MartenEventStore when relation.Rows.Refusal == DatabaseRefusal.MartenOwned:
+                        case DatabaseObjectOwner.StoreEventStore when relation.Rows.Refusal == DatabaseRefusal.StoreOwned:
                             <p class="ms-db-rows-card-title">Browsed in Streams, the Feed and Projections</p>
                             <p class="ms-muted">@relation.Rows.Reason</p>
                             @if (Links.ToStreams(State.ActiveScope) is { } streamsHref)
@@ -584,7 +584,7 @@
                             }
                             break;
 
-                        case DatabaseObjectOwner.MartenInfrastructure when relation.Rows.Refusal == DatabaseRefusal.MartenOwned:
+                        case DatabaseObjectOwner.StoreInfrastructure when relation.Rows.Refusal == DatabaseRefusal.StoreOwned:
                             <p class="ms-db-rows-card-title">Marten's own bookkeeping is never browsed raw</p>
                             <p class="ms-muted">@relation.Rows.Reason</p>
                             @if (Links.ToSchema(State.ActiveScope) is { } schemaHref)

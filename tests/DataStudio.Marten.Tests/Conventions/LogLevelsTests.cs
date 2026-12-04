@@ -130,13 +130,13 @@ public class LogLevelsTests
     private static readonly Dictionary<string, (Verdict Verdict, string Why)> Roster = new(StringComparer.Ordinal)
     {
         // ---- StudioLog: the audit events kept at Warning ----------------------------------------------
-        ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9202 CapabilityDeniedRaw"] = (Verdict.Refusal,
+        ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9202 CapabilityDeniedRaw"] = (Verdict.Refusal,
             "A capability refusal reaches the service only when a client drives a control the page disabled or hid."),
-        ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9203 ScopeAuthorizationDeniedRaw"] = (Verdict.Refusal,
+        ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9203 ScopeAuthorizationDeniedRaw"] = (Verdict.Refusal,
             "A policy refusal on a write, a query run or a database-browser read (by name, of a store the store policy refuses), including an offered pause or correction that reaches a database the visitor may not; listings are filtered (FilterAsync logs nothing)."),
         ["src/DataStudio.Marten/Services/MartenLog.cs : 9211 DocumentWriteRoundTripDropped"] = (Verdict.DataLoss,
             "A save the visitor confirmed dropped properties the CLR type does not have; the only durable record of the loss."),
-        ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9230 DatabaseBrowserOpenToEverySchemaWithoutRole"] = (Verdict.Configuration,
+        ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9230 DatabaseBrowserOpenToEverySchemaWithoutRole"] = (Verdict.Configuration,
             "BrowsableSchemas contains \"*\" and SqlConsoleRole is unset: every table the store's role can read is browsable. Once per host start."),
 
         // ---- StudioLog: the throttled anomalies (level is a parameter) --------------------------------
@@ -144,7 +144,7 @@ public class LogLevelsTests
             "A registered store will not build; the registry's ten-second cache expires under every polling page."),
         ["src/DataStudio.Marten/Services/MartenLog.cs : 9212 DaemonUnreachable"] = (Verdict.Throttled,
             "A registered coordinator answered with neither a daemon nor NotSupported, or would not build other than by Wolverine's unknown-store shape; polled."),
-        ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9213 StoreDatabasesUnreadable"] = (Verdict.Throttled,
+        ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9213 StoreDatabasesUnreadable"] = (Verdict.Throttled,
             "A store's databases could not be listed; asked by every Overview load and every scope listing in every circuit."),
         ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9214 PostgresVersionUnreadable"] = (Verdict.Throttled,
             "The server version of a store with a default database could not be read; asked once per circuit per store, and every circuit asks. A tenancy with no default database (master-table, sharded, static without AsDefault) is Debug."),
@@ -156,15 +156,15 @@ public class LogLevelsTests
             "An event-store read failed other than by a statement timeout (a missing table is here: every read asks the catalog first); polled."),
         ["src/DataStudio.Marten/Services/MartenLog.cs : 9218 StreamTimestampMissing"] = (Verdict.Throttled,
             "A hand-migrated mt_streams no Marten schema can have; once is enough, not once per page of streams."),
-        ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9219 TenantDiscoveryFailed"] = (Verdict.Throttled,
+        ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9219 TenantDiscoveryFailed"] = (Verdict.Throttled,
             "Tenant discovery failed; the header asks on every scope change in every circuit."),
         ["src/DataStudio/Services/ShellLiveLog.cs : 9220 LiveUpdateHandlerFailed"] = (Verdict.Throttled,
             "A page's own refresh-failure handler threw: a studio bug, on a loop that runs every RefreshInterval. The one declaration of 9220: the shell's own throttle names its level, or the database module's, which writes the same event."),
-        ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9221 TenantPolicyFailed"] = (Verdict.Throttled,
+        ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9221 TenantPolicyFailed"] = (Verdict.Throttled,
             "The host's store policy threw while the header asked which discovered tenants to list; asked on every scope change in every circuit."),
         ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9222 HealthCheckFailed"] = (Verdict.Throttled,
             "A health check failed other than by an expected state (privilege, timeout, missing extension); the Health page and Overview re-check at HealthInterval."),
-        ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9237 TableRowReadFailed"] = (Verdict.Throttled,
+        ["src/DataStudio.Database.Core/Services/DatabaseLog.cs : 9237 TableRowReadFailed"] = (Verdict.Throttled,
             "A row read failed by connection or an unexpected SQLSTATE; a timeout, privilege, RLS or unrefreshed view is Debug, and page turns repeat it."),
         ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.Sessions.cs : 9246 SessionActivityReadFailed"] = (Verdict.Throttled,
             "A read of a database's sessions failed by connection or an unexpected SQLSTATE; privilege and timeouts are Debug, and the Sessions page re-reads every HealthInterval."),
@@ -539,7 +539,7 @@ public class LogLevelsTests
     }
 
     /// <summary>
-    /// <see cref="EventFiles" /> is every file that declares a part of <c>StudioLog</c>, <c>MartenLog</c> or
+    /// <see cref="EventFiles" /> is every file that declares a part of <c>StudioLog</c>, <c>DatabaseLog</c>, <c>MartenLog</c> or
     /// <c>ShellLiveLog</c> - so a partial named otherwise, or put in another folder, fails here rather than going unscanned.
     /// </summary>
     [Fact]
@@ -670,6 +670,7 @@ public class LogLevelsTests
     private static readonly (string Folder, string Class)[] EventClasses =
     [
         ("src/DataStudio.Postgres.Diagnostics/Services", "StudioLog"),
+        ("src/DataStudio.Database.Core/Services", "DatabaseLog"),
         ("src/DataStudio.Marten/Services", "MartenLog"),
         ("src/DataStudio/Services", "ShellLiveLog"),
     ];

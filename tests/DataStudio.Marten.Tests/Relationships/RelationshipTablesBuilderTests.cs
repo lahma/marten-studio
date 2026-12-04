@@ -1,5 +1,7 @@
 using Marten;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Schema;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Relationships;
@@ -7,7 +9,6 @@ using DataStudio.Marten.Tests.Database;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Relationships;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Tests.Relationships;
 
@@ -186,7 +187,7 @@ public class RelationshipTablesBuilderTests
     [Fact]
     public void A_declared_key_into_a_hidden_type_in_a_withheld_schema_is_dropped_and_not_counted()
     {
-        SchemaDeclarations Declarations(params MartenDeclaredObject[] objects) =>
+        SchemaDeclarations Declarations(params StoreDeclaredObject[] objects) =>
             new([objects[0].Schema], [], new HashSet<string>(), new HashSet<string>(), new HashSet<string>())
             {
                 Objects = objects.ToDictionary(static x => x.Key, StringComparer.OrdinalIgnoreCase),
@@ -194,8 +195,8 @@ public class RelationshipTablesBuilderTests
 
         DatabaseObjectClassifier classifier = new(
             [
-                new StoreDeclarations("default", Declarations(new MartenDeclaredObject(Doc, CustomerTable, MartenObjectKind.DocumentTable, "dbcustomer"))),
-                new StoreDeclarations("vault", Declarations(new MartenDeclaredObject("secrets", "mt_doc_vaultsecret", MartenObjectKind.DocumentTable, Visible: false))),
+                new StoreDeclarations("default", Declarations(new StoreDeclaredObject(Doc, CustomerTable, StoreObjectKind.DocumentTable, "dbcustomer"))),
+                new StoreDeclarations("vault", Declarations(new StoreDeclaredObject("secrets", "mt_doc_vaultsecret", StoreObjectKind.DocumentTable, Visible: false))),
             ],
             hidesDocumentTypes: true);
 
@@ -287,7 +288,7 @@ public class RelationshipTablesBuilderTests
         RelationshipTableNode table = graph.Tables.Should().ContainSingle().Subject;
 
         table.Name.Should().Be("flat_orders");
-        table.Owner.Should().Be(DatabaseObjectOwner.MartenProjectionOrExtended);
+        table.Owner.Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
         table.OwnerHint.Should().Be("Marten-managed");
         table.InStoreSchema.Should().BeTrue("the store declares the schema, so its structure needs no capability");
     }

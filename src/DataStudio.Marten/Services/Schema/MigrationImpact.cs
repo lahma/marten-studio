@@ -212,7 +212,7 @@ internal sealed record MigrationImpact(IReadOnlyList<TableImpact> Tables, IReadO
         IReadOnlyList<TableLockStatement> statements,
         IReadOnlyList<RelationFootprintRow> footprints,
         IReadOnlyList<TableSessionRow>? sessions,
-        IReadOnlyList<DataStudio.Postgres.Services.Schema.DeclaredIndex>? declaredIndexes = null)
+        IReadOnlyList<DataStudio.Database.Services.Schema.DeclaredIndex>? declaredIndexes = null)
     {
         ArgumentNullException.ThrowIfNull(statements);
         ArgumentNullException.ThrowIfNull(footprints);
@@ -278,7 +278,7 @@ internal sealed record MigrationImpact(IReadOnlyList<TableImpact> Tables, IReadO
     }
 
     /// <summary>What a function dropped with <c>CASCADE</c> takes with it, and where the configuration says so, from which tables.</summary>
-    internal static string FunctionNote(string function, IReadOnlyList<DataStudio.Postgres.Services.Schema.DeclaredIndex>? declaredIndexes)
+    internal static string FunctionNote(string function, IReadOnlyList<DataStudio.Database.Services.Schema.DeclaredIndex>? declaredIndexes)
     {
         const string General = "Tables whose indexes or defaults use it.";
 

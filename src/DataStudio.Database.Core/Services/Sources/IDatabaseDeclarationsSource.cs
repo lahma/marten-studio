@@ -1,7 +1,6 @@
-using DataStudio.Database.Services.Sources;
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Database.Services.Database;
 
-namespace DataStudio.Postgres.Services.Sources;
+namespace DataStudio.Database.Services.Sources;
 
 /// <summary>
 /// What the database browser knows about who owns which object in a database, and what it may say about the other
@@ -10,7 +9,7 @@ namespace DataStudio.Postgres.Services.Sources;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>the Marten module</b> answers with every registered store's declarations (<c>SchemaDeclarationReader</c> over each
+/// <b>the store module</b> answers with every registered store's declarations (<c>SchemaDeclarationReader</c> over each
 /// store's options - configuration, no connection) and with each other store's policies for this database.
 /// <b>A plain source</b> answers with an empty classifier whose own schemas are its admitted browsable schemas, and no
 /// other sources: one source is one database, and another source's objects are not classified as its.
@@ -79,7 +78,7 @@ internal interface IDatabaseDeclarationsSource
     /// <returns>By source key, ignoring case; empty when no other source owns anything here.</returns>
     Task<IReadOnlyDictionary<string, DatabaseStoreAccess>> OtherSourcesAsync(
         ResolvedSource resolved,
-        DatabaseObjectClassifier classifier,
+        IDatabaseObjectClassifier classifier,
         bool capabilityEnabled,
         CancellationToken cancellationToken);
 }

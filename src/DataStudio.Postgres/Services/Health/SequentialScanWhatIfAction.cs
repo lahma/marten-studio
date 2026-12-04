@@ -1,7 +1,7 @@
 using System.Globalization;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Statements;
 

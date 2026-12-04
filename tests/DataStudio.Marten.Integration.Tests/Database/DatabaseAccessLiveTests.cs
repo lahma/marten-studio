@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
@@ -51,8 +52,8 @@ public class DatabaseAccessLiveTests(DatabaseAccessLiveTests.Fixture fixture) : 
         async Task<DatabaseRowAccessResult> Rows(string schema, string name) =>
             await host.AccessAsync(x => x.RequireRowAccessAsync(BrowserHost.Scope, schema, name, cancellationToken: Token));
 
-        (await Rows(fixture.DocumentSchema, fixture.VisibleTable)).Refusal.Should().Be(DatabaseRefusal.MartenOwned);
-        (await Rows(fixture.EventSchema, "mt_events")).Refusal.Should().Be(DatabaseRefusal.MartenOwned);
+        (await Rows(fixture.DocumentSchema, fixture.VisibleTable)).Refusal.Should().Be(DatabaseRefusal.StoreOwned);
+        (await Rows(fixture.EventSchema, "mt_events")).Refusal.Should().Be(DatabaseRefusal.StoreOwned);
         (await Rows(fixture.LegacySchema, "secret_peek")).Refusal.Should().Be(DatabaseRefusal.HiddenDependency);
         (await Rows(fixture.LegacySchema, "measurements_2025")).Refusal.Should().Be(DatabaseRefusal.NotFound,
             "a partition is never a relation of its own here");

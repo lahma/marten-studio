@@ -28,7 +28,7 @@
 
             @foreach (DatabaseTypeSummary type in Sorted())
             {
-                <tr class="@(type.Ownership.IsMarten ? "ms-db-row-marten" : null)" @key="type.Schema + '\u001f' + type.Name">
+                <tr class="@(type.Ownership.IsStore ? "ms-db-row-marten" : null)" @key="type.Schema + '\u001f' + type.Name">
                     <td class="ms-db-cell-name">
                         <span class="ms-db-name" title="@(type.Comment ?? DatabaseLinks.QualifiedName(type.Schema, type.Name))"><span class="ms-db-schema-prefix">@(ShowSchema ? type.Schema + "." : null)</span>@type.Name</span>
                     </td>
@@ -71,7 +71,7 @@
         IEnumerable<DatabaseTypeSummary> ordered = sortKey switch
         {
             "name" => types.OrderBy(static x => x.Name, StringComparer.OrdinalIgnoreCase).ThenBy(static x => x.Schema, StringComparer.Ordinal),
-            "owner" => types.OrderBy(static x => x.Ownership.IsMarten)
+            "owner" => types.OrderBy(static x => x.Ownership.IsStore)
                 .ThenBy(static x => DatabasePresentation.OwnerLabel(x.Ownership), StringComparer.OrdinalIgnoreCase)
                 .ThenBy(static x => x.Name, StringComparer.Ordinal),
             _ => DatabasePresentation.DefaultOrder(types),

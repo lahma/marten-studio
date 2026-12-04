@@ -1435,7 +1435,7 @@ internal static class DatabaseCatalogQueries
     /// The last three columns are what makes a pgvector column known without reading a value: the extension
     /// that owns the type (or the domain's base type), the base type's name, and the type modifier - a
     /// domain's own, since a column of a domain has none - which is pgvector's dimensions
-    /// (<see cref="DataStudio.Postgres.Services.Database.PgVector.Column" />).
+    /// (<see cref="DataStudio.Database.Services.Database.PgVector.Column" />).
     /// </para>
     /// </remarks>
     internal const string ColumnsSql =

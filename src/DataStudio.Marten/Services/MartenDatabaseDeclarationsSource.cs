@@ -6,15 +6,15 @@ using Marten;
 using Marten.Storage;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Schema;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Schema;
-using DataStudio.Postgres.Services.Sources;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using DataStudio.Postgres.Services;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Services;
 
@@ -328,7 +328,7 @@ internal sealed class MartenDatabaseDeclarationsSource : IDatabaseDeclarationsSo
     /// </remarks>
     public async Task<IReadOnlyDictionary<string, DatabaseStoreAccess>> OtherSourcesAsync(
         ResolvedSource resolved,
-        DatabaseObjectClassifier classifier,
+        IDatabaseObjectClassifier classifier,
         bool capabilityEnabled,
         CancellationToken cancellationToken)
     {

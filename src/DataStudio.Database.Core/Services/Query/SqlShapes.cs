@@ -1,0 +1,70 @@
+using DataStudio.Database.Services.Database;
+
+namespace DataStudio.Database.Services.Query;
+
+/// <summary>What a formatted cell is, so the grid can style it without re-inspecting the value.</summary>
+internal enum SqlCellKind
+{
+    /// <summary>SQL <c>NULL</c> — drawn differently from an empty string, which is the point.</summary>
+    Null,
+
+    /// <summary>Anything textual.</summary>
+    Text,
+
+    /// <summary>Any numeric type.</summary>
+    Number,
+
+    /// <summary><c>boolean</c>.</summary>
+    Boolean,
+
+    /// <summary>A date, a time or a timestamp.</summary>
+    Timestamp,
+
+    /// <summary><c>json</c> or <c>jsonb</c> — the cell the JSON viewer can open.</summary>
+    Json,
+
+    /// <summary><c>bytea</c>, shown as <c>\x…</c> and a length.</summary>
+    Binary,
+
+    /// <summary>A database array.</summary>
+    Array,
+
+    /// <summary><c>uuid</c>.</summary>
+    Uuid,
+}
+
+/// <summary>One formatted cell of a SQL console result.</summary>
+/// <param name="Text">What to show.</param>
+/// <param name="Kind">What it is.</param>
+/// <param name="IsTruncated">Whether <paramref name="Text"/> is shorter than the value.</param>
+/// <param name="FullLength">
+/// The value's full length in characters (or bytes, for <see cref="SqlCellKind.Binary"/>), so the UI can
+/// say how much it is not showing.
+/// </param>
+internal sealed record SqlCell(string Text, SqlCellKind Kind, bool IsTruncated, int FullLength)
+{
+    /// <summary>The rendering of SQL <c>NULL</c>.</summary>
+    public static SqlCell Null { get; } = new("NULL", SqlCellKind.Null, false, 0);
+}
+
+/// <summary>One column of a SQL console result.</summary>
+/// <param name="Name">The column name as the database returned it.</param>
+/// <param name="TypeName">The database's type name, shown in the grid header.</param>
+internal sealed record SqlResultColumn(string Name, string TypeName)
+{
+    /// <summary>
+    /// The pgvector type the column holds - <c>vector</c>, <c>halfvec</c> or <c>sparsevec</c>, owned by the <c>vector</c>
+    /// extension - or <see langword="null" /> for any other column. Its cells are the text the database prints, so the grid can
+    /// collapse them as the database browser does. The dimensions are not known here: a result column carries a type, not
+    /// the declaration of a table's column.
+    /// </summary>
+    public PgVectorColumn? Vector { get; init; }
+}
+
+/// <summary>A database error, as values rather than as an exception.</summary>
+/// <param name="SqlState">The five-character SQLSTATE, for example <c>25006</c> or <c>57014</c>.</param>
+/// <param name="MessageText">The database's own message.</param>
+/// <param name="Position">The one-based character position in the statement, or zero.</param>
+/// <param name="Detail">The database's detail line, when there is one.</param>
+/// <param name="Hint">The database's hint line, when there is one.</param>
+internal sealed record SqlError(string SqlState, string MessageText, int Position, string? Detail, string? Hint);

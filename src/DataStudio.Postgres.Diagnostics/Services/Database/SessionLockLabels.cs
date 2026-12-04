@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Database;
+
 namespace DataStudio.Postgres.Services.Database;
 
 /// <summary>What a lock is on, in Marten's terms.</summary>
@@ -24,7 +26,7 @@ internal enum LockTargetKind
     EventTable,
 
     /// <summary>Marten's own bookkeeping: any other <c>mt_</c> relation.</summary>
-    MartenInfrastructure,
+    StoreInfrastructure,
 
     /// <summary>A table Marten manages for the host: a flat-table projection's, an extended schema object.</summary>
     MartenManagedTable,
@@ -115,8 +117,8 @@ internal sealed record LockedRelation(string Schema, string Name, string Kind, L
 internal sealed record LockTarget(LockTargetKind Kind, string Label, string? Schema = null, string? Name = null, bool Row = false)
 {
     /// <summary>Whether it is one of Marten's own.</summary>
-    public bool IsMarten => Kind is LockTargetKind.ApplyChangesLock or LockTargetKind.DaemonLock or LockTargetKind.ShardLock
-        or LockTargetKind.DocumentTable or LockTargetKind.EventTable or LockTargetKind.MartenInfrastructure
+    public bool IsStore => Kind is LockTargetKind.ApplyChangesLock or LockTargetKind.DaemonLock or LockTargetKind.ShardLock
+        or LockTargetKind.DocumentTable or LockTargetKind.EventTable or LockTargetKind.StoreInfrastructure
         or LockTargetKind.MartenManagedTable or LockTargetKind.UndeclaredMartenRelation;
 }
 
@@ -147,7 +149,7 @@ internal sealed record LockTarget(LockTargetKind Kind, string Label, string? Sch
 /// <b>Relations, by their owner.</b> A lock read never hands this class an index's, a partition's or a TOAST
 /// table's name: it hands it the table that relation belongs to and which part of it is locked
 /// (<see cref="LockedRelation" />). That owner is classified by the database browser's own classifier over
-/// <b>every</b> registered store's declarations (<see cref="DataStudio.Postgres.Services.Sources.IDatabaseDeclarationsSource" />, no connection),
+/// <b>every</b> registered store's declarations (<see cref="DataStudio.Database.Services.Sources.IDatabaseDeclarationsSource" />, no connection),
 /// and named in a label only when it is <b>this store's own declared, visible object</b> - its document tables by
 /// alias, its event tables, its declared infrastructure, its projection tables - or a Postgres system catalog.
 /// Everything else is labelled by kind:
@@ -174,7 +176,7 @@ internal sealed class SessionLockLabels
     private readonly long? applyChangesLockId;
     private readonly long? daemonLockId;
     private readonly Dictionary<long, string> shardLocks;
-    private readonly DatabaseObjectClassifier? classifier;
+    private readonly IDatabaseObjectClassifier? classifier;
     private readonly SessionLockWording wording;
 
     private SessionLockLabels(
@@ -183,7 +185,7 @@ internal sealed class SessionLockLabels
         long? daemonLockId,
         Dictionary<long, string> shardLocks,
         IReadOnlyList<long> daemonLockIds,
-        DatabaseObjectClassifier? classifier,
+        IDatabaseObjectClassifier? classifier,
         SessionLockWording wording)
     {
         this.storeKey = storeKey;
@@ -213,7 +215,7 @@ internal sealed class SessionLockLabels
     /// <param name="daemonLockIds">Every key the daemon negotiates leadership with, sorted (<see cref="DaemonLockIds" />).</param>
     /// <param name="classifier">
     /// The classifier over every registered source's declarations
-    /// (<see cref="DataStudio.Postgres.Services.Sources.IDatabaseDeclarationsSource" />), or <see langword="null" /> when they could not all be read
+    /// (<see cref="DataStudio.Database.Services.Sources.IDatabaseDeclarationsSource" />), or <see langword="null" /> when they could not all be read
     /// - or when only advisory keys are wanted - which names no relation at all.
     /// </param>
     public static SessionLockLabels Create(
@@ -222,7 +224,7 @@ internal sealed class SessionLockLabels
         long? daemonLockId,
         IEnumerable<KeyValuePair<long, string>> shardLocks,
         IReadOnlyList<long> daemonLockIds,
-        DatabaseObjectClassifier? classifier)
+        IDatabaseObjectClassifier? classifier)
     {
         ArgumentNullException.ThrowIfNull(storeKey);
         ArgumentNullException.ThrowIfNull(shardLocks);
@@ -244,7 +246,7 @@ internal sealed class SessionLockLabels
     /// <param name="storeKey">The source's registration key.</param>
     /// <param name="classifier">The classifier, or <see langword="null" />, which names no relation at all.</param>
     /// <param name="wording">The studio's words for a lock that is nobody's it knows.</param>
-    public static SessionLockLabels RelationsOnly(string storeKey, DatabaseObjectClassifier? classifier, SessionLockWording wording)
+    public static SessionLockLabels RelationsOnly(string storeKey, IDatabaseObjectClassifier? classifier, SessionLockWording wording)
     {
         ArgumentNullException.ThrowIfNull(storeKey);
         ArgumentNullException.ThrowIfNull(wording);
@@ -372,31 +374,31 @@ internal sealed class SessionLockLabels
             return Unnamed(row);
         }
 
-        if (ownership.IsMarten && !IsThisStores(ownership))
+        if (ownership.IsStore && !IsThisStores(ownership))
         {
             return Undeclared(part, row);
         }
 
         return ownership.Owner switch
         {
-            DatabaseObjectOwner.MartenDocument => new LockTarget(
+            DatabaseObjectOwner.StoreDocument => new LockTarget(
                 LockTargetKind.DocumentTable,
                 part + "the " + (ownership.Alias ?? name) + " document table (" + schema + "." + name + ")",
                 schema,
                 name,
                 row),
 
-            DatabaseObjectOwner.MartenEventStore => new LockTarget(
+            DatabaseObjectOwner.StoreEventStore => new LockTarget(
                 LockTargetKind.EventTable,
                 row ? "an " + name + " row (" + schema + ")" : part + "the event store's " + name + " table (" + schema + ")",
                 schema,
                 name,
                 row),
 
-            DatabaseObjectOwner.MartenInfrastructure => new LockTarget(
-                LockTargetKind.MartenInfrastructure, part + "Marten's " + schema + "." + name, schema, name, row),
+            DatabaseObjectOwner.StoreInfrastructure => new LockTarget(
+                LockTargetKind.StoreInfrastructure, part + "Marten's " + schema + "." + name, schema, name, row),
 
-            DatabaseObjectOwner.MartenProjectionOrExtended => new LockTarget(
+            DatabaseObjectOwner.StoreProjectionOrExtended => new LockTarget(
                 LockTargetKind.MartenManagedTable, part + "the Marten-managed table " + schema + "." + name, schema, name, row),
 
             _ => new LockTarget(LockTargetKind.OtherRelation, part + wording.OtherRelation, schema, name, row),

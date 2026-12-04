@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using Marten;
 
@@ -20,7 +21,6 @@ using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.ConnectionHistory;
 using DataStudio.Postgres.Services.Connection;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Settings;
 

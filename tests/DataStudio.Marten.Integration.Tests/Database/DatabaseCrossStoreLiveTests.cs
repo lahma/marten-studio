@@ -2,6 +2,7 @@ using JasperFx;
 
 using Marten;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -82,13 +83,13 @@ public class DatabaseCrossStoreLiveTests(DatabaseCrossStoreLiveTests.Fixture fix
         var byName = tables.Items.Cast<DatabaseRelationSummary>().ToDictionary(static x => x.Name);
 
         DatabaseRelationSummary invoice = byName[fixture.InvoiceTable];
-        invoice.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenDocument, "still Marten's, so still never read raw");
+        invoice.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreDocument, "still Marten's, so still never read raw");
         invoice.Ownership.StoreKey.Should().BeNull("a store the policy refuses and one that does not exist are one answer");
         invoice.Ownership.Alias.Should().BeNull();
-        invoice.Rows.Refusal.Should().Be(DatabaseRefusal.MartenOwned);
+        invoice.Rows.Refusal.Should().Be(DatabaseRefusal.StoreOwned);
 
         DatabaseRelationSummary report = byName[ReportTable];
-        report.Ownership.Owner.Should().Be(DatabaseObjectOwner.MartenProjectionOrExtended);
+        report.Ownership.Owner.Should().Be(DatabaseObjectOwner.StoreProjectionOrExtended);
         report.Ownership.StoreKey.Should().BeNull();
         report.Rows.Refusal.Should().Be(DatabaseRefusal.StorePolicy);
 

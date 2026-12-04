@@ -2,7 +2,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Sources;
@@ -58,19 +60,22 @@ internal sealed class StudioSourceResolver
     private readonly StudioDescriptor descriptor;
     private readonly ILogger logger;
     private readonly StudioLogThrottle? throttle;
+    private readonly DatabaseText text;
 
     public StudioSourceResolver(
         IStudioSourceProvider provider,
         StudioAuthorization authorization,
         StudioDescriptor descriptor,
         ILogger<StudioSourceResolver>? logger = null,
-        StudioLogThrottle? throttle = null)
+        StudioLogThrottle? throttle = null,
+        IStudioSettings? settings = null)
     {
         this.provider = provider;
         this.authorization = authorization;
         this.descriptor = descriptor;
         this.logger = logger ?? NullLogger<StudioSourceResolver>.Instance;
         this.throttle = throttle;
+        this.text = settings?.Text ?? PostgresText.Instance;
     }
 
     /// <summary>
@@ -155,7 +160,7 @@ internal sealed class StudioSourceResolver
 
             throw new StudioStoreUnavailableException(
                 registration.Key,
-                "its databases could not be listed: " + StudioHostFailure.Words(exception),
+                "its databases could not be listed: " + StudioHostFailure.Words(exception, text),
                 descriptor.SourceNoun,
                 exception);
         }
@@ -191,7 +196,7 @@ internal sealed class StudioSourceResolver
 
             throw new StudioStoreUnavailableException(
                 registration.Key,
-                "its scope could not be completed: " + StudioHostFailure.Words(exception),
+                "its scope could not be completed: " + StudioHostFailure.Words(exception, text),
                 descriptor.SourceNoun,
                 exception);
         }

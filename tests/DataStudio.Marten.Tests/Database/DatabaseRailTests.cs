@@ -2,8 +2,8 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Components.Pages.Database;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Components;

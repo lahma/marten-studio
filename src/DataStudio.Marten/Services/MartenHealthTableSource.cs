@@ -1,9 +1,10 @@
 using System.Globalization;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Marten.Internal;
 using DataStudio.Marten.Services.Health;
 using DataStudio.Marten.Services.Health.Checks;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Internal.Sql;
@@ -83,7 +84,7 @@ internal sealed class MartenHealthTableSource : IHealthTableSource
     /// when they cannot be: a store that will not build, a configuration that will not read, or a source that will not
     /// resolve in a scope with no circuit.
     /// </summary>
-    internal static DatabaseObjectClassifier? EveryStoresDeclarations(HealthCheckContext context)
+    internal static IDatabaseObjectClassifier? EveryStoresDeclarations(HealthCheckContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -487,7 +488,7 @@ internal sealed class MartenHealthRemedyProvider : IHealthTableRemedies
         // which indexes (member, tenant_id) - the whole key.
         if (tenantTrailing
             && table.Mapping?.ForeignKeys.OfType<global::Marten.Schema.DocumentForeignKey>().FirstOrDefault(x => x.ColumnNames.SequenceEqual(columns, StringComparer.Ordinal)) is { } declared
-            && DataStudio.Postgres.Services.Schema.SchemaTypeName.Of(declared.ReferenceDocumentType) is { } reference
+            && DataStudio.Database.Services.Schema.SchemaTypeName.Of(declared.ReferenceDocumentType) is { } reference
             && MigrationSqlText.IsPrintableName(reference))
         {
             return new HealthRemedy(

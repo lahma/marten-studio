@@ -4,6 +4,7 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Services.ConnectionHistory;

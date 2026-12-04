@@ -1,4 +1,4 @@
-namespace DataStudio.Postgres.Services.Database;
+namespace DataStudio.Database.Services.Database;
 
 /// <summary>What one database object is, as the database browser lists it.</summary>
 internal enum DatabaseObjectKind
@@ -24,7 +24,7 @@ internal enum DatabaseObjectKind
     /// <summary>A procedure (<c>prokind p</c>).</summary>
     Procedure,
 
-    /// <summary>An aggregate (<c>prokind a</c>). It has no body Postgres will print.</summary>
+    /// <summary>An aggregate (<c>prokind a</c>). It has no body the database will print.</summary>
     Aggregate,
 
     /// <summary>A window function (<c>prokind w</c>).</summary>
@@ -75,24 +75,24 @@ internal enum DatabaseObjectCategory
 internal enum DatabaseObjectOwner
 {
     /// <summary>A visible document type's table. Its rows are browsed in Documents, never raw.</summary>
-    MartenDocument,
+    StoreDocument,
 
     /// <summary>One of the event store's own tables. Its rows are browsed in Streams and the Feed.</summary>
-    MartenEventStore,
+    StoreEventStore,
 
     /// <summary>
-    /// A relational object Marten manages on the host's behalf - a flat-table projection's table,
+    /// A relational object the store manages on the host's behalf - a flat-table projection's table,
     /// <c>EventProjection.SchemaObjects</c>, <c>ExtendedSchemaObjects</c>. Its rows are the host's data and
-    /// are browsable, badged "Marten-managed".
+    /// are browsable, badged "store-managed".
     /// </summary>
-    MartenProjectionOrExtended,
+    StoreProjectionOrExtended,
 
     /// <summary>
-    /// Marten's own bookkeeping, and every <c>mt_</c>-prefixed object in any schema: <c>mt_hilo</c>,
+    /// The store's own bookkeeping, and every <c>mt_</c>-prefixed object in any schema: <c>mt_hilo</c>,
     /// <c>mt_tenant_databases</c> (which holds tenant connection strings), <c>mt_*_sequence</c>, the
     /// <c>mt_</c> functions, an unregistered <c>mt_doc_*</c> table. Never row-browsed.
     /// </summary>
-    MartenInfrastructure,
+    StoreInfrastructure,
 
     /// <summary>Anything else: the host's own, or another library's.</summary>
     Other,
@@ -104,10 +104,10 @@ internal enum DatabaseOwnerFilter
     /// <summary>Everything.</summary>
     All,
 
-    /// <summary>Only what Marten owns.</summary>
-    Marten,
+    /// <summary>Only what the store owns.</summary>
+    Store,
 
-    /// <summary>Only what Marten does not own.</summary>
+    /// <summary>Only what the store does not own.</summary>
     Other,
 }
 
@@ -122,23 +122,23 @@ internal enum DatabaseRefusal
     /// <summary>Nothing refused.</summary>
     None,
 
-    /// <summary><c>MartenOptions.ReadOnly</c> is on.</summary>
+    /// <summary><c>ReadOnly</c> is on.</summary>
     ReadOnly,
 
-    /// <summary><c>MartenOptions.Capabilities.BrowseDatabase</c> is off.</summary>
+    /// <summary><c>Capabilities.BrowseDatabase</c> is off.</summary>
     CapabilityOff,
 
     /// <summary>The write policy refused this visitor for the database as a whole.</summary>
     WritePolicy,
 
-    /// <summary>The schema is not one <c>MartenOptions.BrowsableSchemas</c> admits.</summary>
+    /// <summary>The schema is not one <c>BrowsableSchemas</c> admits.</summary>
     SchemaNotBrowsable,
 
     /// <summary>No such object where the visitor may look.</summary>
     NotFound,
 
-    /// <summary>Marten owns it, and its rows are read where Marten's rules apply.</summary>
-    MartenOwned,
+    /// <summary>The store owns it, and its rows are read where the store's rules apply.</summary>
+    StoreOwned,
 
     /// <summary>
     /// A foreign table, or a relation whose rows include one's - a partitioned table with a foreign
@@ -165,7 +165,7 @@ internal enum DatabaseRefusal
     Unavailable,
 
     /// <summary>
-    /// The store policy (<c>MartenOptions.StoreAuthorizationPolicy</c>) refused this visitor the
+    /// The store policy (<c>StoreAuthorizationPolicy</c>) refused this visitor the
     /// store - the resolved one for the database as a whole, or another store whose object this is.
     /// </summary>
     StorePolicy,
@@ -193,8 +193,8 @@ internal enum DatabaseRefusal
 
 /// <summary>Whose an object is, and what that lets the page link to.</summary>
 /// <param name="Owner">The owner.</param>
-/// <param name="StoreKey">The store that declares it, for a Marten object a store declares.</param>
-/// <param name="Alias">The collection alias, for <see cref="DatabaseObjectOwner.MartenDocument" />.</param>
+/// <param name="StoreKey">The store that declares it, for an object a store declares.</param>
+/// <param name="Alias">The collection alias, for <see cref="DatabaseObjectOwner.StoreDocument" />.</param>
 /// <param name="RecognisedAs">
 /// For <see cref="DatabaseObjectOwner.Other" />, a neutral "recognised by name" hint: <c>Quartz.NET</c>,
 /// <c>Wolverine</c>, <c>EF Core</c>, <c>Hangfire</c>, <c>Flyway</c>. A guess from the name, and said as one.
@@ -205,8 +205,8 @@ internal sealed record DatabaseObjectOwnership(
     string? Alias = null,
     string? RecognisedAs = null)
 {
-    /// <summary>Whether Marten owns it in any of the four ways.</summary>
-    public bool IsMarten => Owner != DatabaseObjectOwner.Other;
+    /// <summary>Whether the store owns it in any of the four ways.</summary>
+    public bool IsStore => Owner != DatabaseObjectOwner.Other;
 }
 
 /// <summary>Enough to find one object again.</summary>
@@ -246,16 +246,16 @@ internal sealed record DatabaseRowAccess(bool Allowed, DatabaseRefusal Refusal, 
 /// <param name="CapabilityEnabled">
 /// <c>Capabilities.BrowseDatabase</c> and not <c>ReadOnly</c> - process-wide.
 /// </param>
-/// <param name="ReadOnly"><c>MartenOptions.ReadOnly</c>.</param>
+/// <param name="ReadOnly"><c>ReadOnly</c>.</param>
 /// <param name="Authorized">
 /// Whether the store policy and then the write policy pass this visitor for the database with no tenant;
 /// <see langword="null" /> when they were not asked because the capability is off. When it is
 /// <see langword="false" />, <paramref name="Refusal" /> names which of the two said no.
 /// </param>
-/// <param name="BrowsableSchemasConfigured">Whether <c>MartenOptions.BrowsableSchemas</c> names anything.</param>
+/// <param name="BrowsableSchemasConfigured">Whether <c>BrowsableSchemas</c> names anything.</param>
 /// <param name="StoreSchemas">The store's own schemas: structure visible without the capability.</param>
 /// <param name="BrowsableSchemas">
-/// The schemas whose non-Marten rows and definitions this visitor may read - empty while the gate is shut.
+/// The schemas whose non-store rows and definitions this visitor may read - empty while the gate is shut.
 /// </param>
 /// <param name="WithheldSchemaCount">
 /// How many other schemas exist that this visitor is not shown. A count, never the names.
@@ -335,7 +335,7 @@ internal sealed record DatabaseAccessState(
 /// <summary>One schema in the browser's rail.</summary>
 /// <param name="Name">The schema name.</param>
 /// <param name="IsStoreSchema">Whether the store declares it - the rail's <b>M</b> flag.</param>
-/// <param name="RowsBrowsable">Whether this visitor may read non-Marten rows and definitions in it.</param>
+/// <param name="RowsBrowsable">Whether this visitor may read non-store rows and definitions in it.</param>
 /// <param name="Tables">Tables, partitioned tables and foreign tables.</param>
 /// <param name="Views">Views and materialized views.</param>
 /// <param name="Functions">Routines of every kind.</param>
@@ -399,9 +399,9 @@ internal sealed record DatabaseObjectQuery(
 
 /// <summary>How many objects of a list's kind each owner filter would show.</summary>
 /// <param name="All">Everything that matched.</param>
-/// <param name="Marten">What Marten owns.</param>
+/// <param name="Store">What the store owns.</param>
 /// <param name="Other">What it does not.</param>
-internal sealed record DatabaseOwnerCounts(int All, int Marten, int Other)
+internal sealed record DatabaseOwnerCounts(int All, int Store, int Other)
 {
     /// <summary>Nothing.</summary>
     public static DatabaseOwnerCounts None { get; } = new(0, 0, 0);
@@ -464,7 +464,7 @@ internal abstract record DatabaseObjectSummary(
 /// <param name="Ownership">Whose it is.</param>
 /// <param name="Comment">Its comment.</param>
 /// <param name="Quotable">Whether its schema and name can be quoted.</param>
-/// <param name="EstimatedRows"><c>reltuples</c>, or <see langword="null" /> when Postgres has no estimate.</param>
+/// <param name="EstimatedRows"><c>reltuples</c>, or <see langword="null" /> when the database has no estimate.</param>
 /// <param name="SizeBytes">An estimate from <c>relpages</c>.</param>
 /// <param name="HasPrimaryKey">Whether it has a primary key.</param>
 /// <param name="ForeignKeysOut">Its foreign keys, those into a hidden type's table excepted.</param>
@@ -518,7 +518,7 @@ internal sealed record DatabaseRelationSummary(
 /// <param name="SearchPathPinned">Whether it sets <c>search_path</c> - the check a SECURITY DEFINER function needs.</param>
 /// <param name="Config">Its <c>SET</c> clauses.</param>
 /// <param name="DefinitionAvailable">
-/// Whether this visitor may read its body: never for an aggregate, which has none Postgres will print,
+/// Whether this visitor may read its body: never for an aggregate, which has none the database will print,
 /// and otherwise per the gate.
 /// </param>
 internal sealed record DatabaseRoutineSummary(
@@ -603,7 +603,7 @@ internal sealed record DatabaseTriggerSummary(
 /// <param name="CanReadValue">
 /// Whether this visitor may ask for its value (<c>IDatabaseObjectService.GetSequenceValueAsync</c>): the
 /// reading role has <c>SELECT</c> or <c>USAGE</c> on it, and the gate allows reading the object's data -
-/// always for Marten's own, by name, in the store's schemas.
+/// always for the store's own, by name, in the store's schemas.
 /// </param>
 /// <param name="LastValue">
 /// Always <see langword="null" /> in a list: reading a sequence's value locks it, so the value is asked for
@@ -705,7 +705,7 @@ internal enum DatabaseIdentityKind
 /// <param name="Nullable">Whether it accepts null.</param>
 /// <param name="Default">Its default, or a generated column's expression.</param>
 /// <param name="Identity">Whether it is an identity column.</param>
-/// <param name="Generated">Whether it is a generated column, stored or (from PostgreSQL 18) virtual; <see cref="DatabaseColumnInfo.GeneratedVirtual" /> says which.</param>
+/// <param name="Generated">Whether it is a generated column, stored or (from server version 18) virtual; <see cref="DatabaseColumnInfo.GeneratedVirtual" /> says which.</param>
 /// <param name="Sortable">Whether its type has a default btree operator class - what lets it be sorted and compared.</param>
 /// <param name="Comment">Its comment.</param>
 /// <param name="Quotable">Whether its name can be quoted.</param>
@@ -727,7 +727,7 @@ internal sealed record DatabaseColumnInfo(
     PgVectorColumn? Vector = null)
 {
     /// <summary>
-    /// Whether <see cref="Generated" /> is a <em>virtual</em> generated column (<c>attgenerated = 'v'</c>, PostgreSQL 18+):
+    /// Whether <see cref="Generated" /> is a <em>virtual</em> generated column (<c>attgenerated = 'v'</c>, server version 18+):
     /// computed when it is read, never stored. <see langword="false" /> for a stored one, and for every column below 18.
     /// </summary>
     public bool GeneratedVirtual { get; init; }
@@ -776,7 +776,7 @@ internal enum DatabaseConstraintKind
 /// <param name="Kind">What kind.</param>
 /// <param name="Definition"><c>pg_get_constraintdef</c>.</param>
 /// <param name="Temporal">
-/// Whether it is declared <c>WITHOUT OVERLAPS</c> (PostgreSQL 18+, <c>pg_constraint.conperiod</c>): a primary key or unique
+/// Whether it is declared <c>WITHOUT OVERLAPS</c> (server version 18+, <c>pg_constraint.conperiod</c>): a primary key or unique
 /// constraint whose last column is a range that may not overlap for equal other columns. <see langword="false" /> below 18.
 /// </param>
 internal sealed record DatabaseConstraintInfo(string Name, DatabaseConstraintKind Kind, string Definition, bool Temporal = false);
@@ -793,7 +793,7 @@ internal sealed record DatabaseConstraintInfo(string Name, DatabaseConstraintKin
 /// <param name="Vector">For a pgvector HNSW or IVFFlat index, its operator classes and build parameters; otherwise <see langword="null" />.</param>
 /// <param name="SizeBytes">An estimate: <c>relpages</c> times the block size.</param>
 /// <param name="Scans">The index's scan count, <c>idx_scan</c>.</param>
-/// <param name="LastScan">When it was last scanned, from PostgreSQL 16.</param>
+/// <param name="LastScan">When it was last scanned, from server version 16.</param>
 /// <param name="TuplesRead">Index entries read, <c>idx_tup_read</c>.</param>
 /// <param name="TuplesFetched">Table rows fetched, <c>idx_tup_fetch</c>.</param>
 /// <param name="IsReady">Whether it takes writes (<c>indisready</c>).</param>
@@ -849,7 +849,7 @@ internal sealed record DatabaseForeignKeyInfo(
     public bool? Covered { get; init; }
 
     /// <summary>
-    /// Whether the last column of each side is a <c>PERIOD</c> (PostgreSQL 18+, <c>pg_constraint.conperiod</c>): a temporal
+    /// Whether the last column of each side is a <c>PERIOD</c> (server version 18+, <c>pg_constraint.conperiod</c>): a temporal
     /// foreign key, which references a <c>WITHOUT OVERLAPS</c> key and holds while the referencing range is covered by the
     /// referenced ones. <see langword="false" /> below 18.
     /// </summary>
@@ -1095,12 +1095,12 @@ internal static class RoutineSecurity
 /// </summary>
 /// <param name="IdentityVisible">
 /// Whether the visitor passes that store's store policy for the database with no tenant. When not, its
-/// objects are still classified as Marten's - so their rows are still never read raw - but its store key
+/// objects are still classified as the store's - so their rows are still never read raw - but its store key
 /// and collection aliases are blanked: the resolver answers a refused store and an unknown one alike, and
 /// an ownership badge must not tell them apart either.
 /// </param>
 /// <param name="Rows">
-/// Whether its Marten-managed relational tables (projections, <c>ExtendedSchemaObjects</c>) may have their
+/// Whether its store-managed relational tables (projections, <c>ExtendedSchemaObjects</c>) may have their
 /// rows read: that store's store policy, and the write policy with <c>BrowseDatabase</c> named, both for
 /// the database with no tenant.
 /// </param>

@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 
 using static DataStudio.Marten.Tests.Database.DatabaseTestStores;
@@ -195,9 +196,9 @@ public class DatabaseGateTests
 
         var tables = Relations(gate, DatabaseObjectCategory.Tables);
 
-        tables["mt_doc_dbcustomer"].Rows.Refusal.Should().Be(DatabaseRefusal.MartenOwned);
+        tables["mt_doc_dbcustomer"].Rows.Refusal.Should().Be(DatabaseRefusal.StoreOwned);
         tables["mt_doc_dbcustomer"].Rows.Reason.Should().Contain("Documents");
-        tables["mt_events"].Rows.Refusal.Should().Be(DatabaseRefusal.MartenOwned);
+        tables["mt_events"].Rows.Refusal.Should().Be(DatabaseRefusal.StoreOwned);
 
         DatabaseRowAccess infrastructure = gate.RowsFor(
             Relation("tenants", "mt_tenant_databases"),
@@ -205,7 +206,7 @@ public class DatabaseGateTests
             dependsOnHidden: false);
 
         infrastructure.Allowed.Should().BeFalse("mt_tenant_databases holds tenant connection strings");
-        infrastructure.Refusal.Should().Be(DatabaseRefusal.MartenOwned);
+        infrastructure.Refusal.Should().Be(DatabaseRefusal.StoreOwned);
 
         tables["flat_orders"].Rows.Allowed.Should().BeTrue("a projection's table is the host's data");
         tables["qrtz_triggers"].Rows.Allowed.Should().BeTrue();
@@ -381,9 +382,9 @@ public class DatabaseGateTests
             new DatabaseObjectQuery(DatabaseObjectCategory.Tables, Owner: DatabaseOwnerFilter.Other),
             limit: 100);
 
-        others.Items.Should().OnlyContain(static x => !x.Ownership.IsMarten);
-        others.Counts.Marten.Should().BeGreaterThan(0);
-        others.Counts.All.Should().Be(others.Counts.Marten + others.Counts.Other);
+        others.Items.Should().OnlyContain(static x => !x.Ownership.IsStore);
+        others.Counts.Store.Should().BeGreaterThan(0);
+        others.Counts.All.Should().Be(others.Counts.Store + others.Counts.Other);
         others.Truncated.Should().BeFalse();
 
         DatabaseObjectList one = DatabaseObjectAssembler.List(

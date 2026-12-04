@@ -1,7 +1,6 @@
 using System.Text;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Health;
 
@@ -12,7 +11,7 @@ internal static class HealthLinks
     public const string Route = PostgresRoutes.Root + "/health";
 
     /// <summary>A link to the Health page, carrying the scope.</summary>
-    /// <param name="sourceParameter">The studio's source parameter (<see cref="DiagnosticsDescriptor.SourceQueryParameter" />).</param>
+    /// <param name="sourceParameter">The studio's source parameter (<see cref="DataStudio.Database.Services.Settings.DiagnosticsDescriptor.SourceQueryParameter" />).</param>
     /// <param name="scope">The scope to carry, or <see langword="null" />.</param>
     public static string ToPage(string sourceParameter, StudioScope? scope) =>
         To(sourceParameter, Route, scope);

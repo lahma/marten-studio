@@ -1,10 +1,11 @@
 using System.Text.Json;
 
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Components.Pages.Database;
 using DataStudio.Postgres.Components.Shared;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Tests.Support;
-using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Marten.Tests.Database;

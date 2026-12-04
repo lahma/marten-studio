@@ -1,7 +1,7 @@
+using DataStudio.Database.Services.Schema;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Postgres.Services.Sources;
 

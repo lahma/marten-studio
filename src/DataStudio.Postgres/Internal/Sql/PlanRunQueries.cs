@@ -2,6 +2,7 @@ using Npgsql;
 
 using NpgsqlTypes;
 
+using DataStudio.Database.Services.Query;
 using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Postgres.Internal.Sql;

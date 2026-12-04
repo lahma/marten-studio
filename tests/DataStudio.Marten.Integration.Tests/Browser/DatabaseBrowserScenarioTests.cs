@@ -397,7 +397,7 @@ public class DatabaseBrowserScenarioTests(BrowserSuiteFixture fixture)
             await page.Locator(".ms-db-object-tabs a", new PageLocatorOptions { HasTextString = "Rows" }).ClickAsync();
             await page.WaitForURLAsync(static url => url.Contains("tab=rows", StringComparison.Ordinal));
 
-            ILocator card = page.Locator(".ms-db-rows-card[data-refusal='MartenOwned']");
+            ILocator card = page.Locator(".ms-db-rows-card[data-refusal='StoreOwned']");
             await card.WaitForAsync();
             (await card.Locator(".ms-db-rows-card-title").InnerTextAsync()).Should().StartWith("Browsed in Documents");
 

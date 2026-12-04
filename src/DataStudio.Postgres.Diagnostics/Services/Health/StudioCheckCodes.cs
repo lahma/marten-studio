@@ -1,6 +1,6 @@
 using System.Reflection;
 
-using DataStudio.Postgres.Services.Settings;
+using DataStudio.Database.Services.Settings;
 
 namespace DataStudio.Postgres.Services.Health;
 

@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Components.Authorization;
@@ -8,8 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
+using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Relationships;
 
 namespace DataStudio.Postgres.Tests.Sources;
@@ -103,7 +104,7 @@ public class ScopeFailureWordsTests
     public void A_hosts_wrapped_KeyNotFoundException_reaches_Relationships_escaped_and_bounded()
     {
         KeyNotFoundException host = new(HostWords);
-        StudioStoreUnavailableException wrapped = new("tenants", "its databases could not be listed: " + StudioHostFailure.Words(host), "data source", host);
+        StudioStoreUnavailableException wrapped = new("tenants", "its databases could not be listed: " + StudioHostFailure.Words(host, PostgresText.Instance), "data source", host);
 
         string said = RelationshipReads.Describe(wrapped, gate: null);
 

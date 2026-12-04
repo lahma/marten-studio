@@ -1,5 +1,6 @@
 using Marten;
 
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Integration.Tests.Browser;
 using DataStudio.Sample.Marten.Domain;
 using DataStudio.Marten.Services;

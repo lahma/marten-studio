@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
@@ -586,7 +587,7 @@ internal sealed class SessionActivityService : ISessionActivityService
     /// or <see langword="null" /> when they cannot all be read, which names no relation and, while document types
     /// may be hidden, shows no statement (fail closed).
     /// </summary>
-    private DatabaseObjectClassifier? Classifier(ResolvedSource resolved)
+    private IDatabaseObjectClassifier? Classifier(ResolvedSource resolved)
     {
         try
         {

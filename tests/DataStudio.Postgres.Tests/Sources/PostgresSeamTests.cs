@@ -1,5 +1,6 @@
 using Npgsql;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
@@ -81,12 +82,12 @@ public sealed class PostgresSeamTests : IDisposable
     [InlineData("mt_hilo")]
     public void A_table_named_like_Martens_is_Marten_internal_and_its_rows_are_never_read(string table)
     {
-        DatabaseObjectClassifier classifier = Declarations("public").Read(Resolved()).Classifier!;
+        IDatabaseObjectClassifier classifier = Declarations("public").Read(Resolved()).Classifier!;
 
         DatabaseObjectOwnership ownership = classifier.ClassifyRelation("public", table)!;
 
-        ownership.Owner.Should().Be(DatabaseObjectOwner.MartenInfrastructure);
-        ownership.IsMarten.Should().BeTrue("the mt_ rule is the shared one, and its rows are refused (DatabaseRefusal.MartenOwned)");
+        ownership.Owner.Should().Be(DatabaseObjectOwner.StoreInfrastructure);
+        ownership.IsStore.Should().BeTrue("the mt_ rule is the shared one, and its rows are refused (DatabaseRefusal.StoreOwned)");
     }
 
     [Theory]
@@ -105,7 +106,7 @@ public sealed class PostgresSeamTests : IDisposable
     public async Task No_other_source_is_ever_asked_about()
     {
         PostgresDatabaseDeclarationsSource declarations = Declarations("public");
-        DatabaseObjectClassifier classifier = declarations.Read(Resolved()).Classifier!;
+        IDatabaseObjectClassifier classifier = declarations.Read(Resolved()).Classifier!;
 
         (await declarations.OtherSourcesAsync(Resolved(), classifier, capabilityEnabled: true, TestContext.Current.CancellationToken))
             .Should().BeEmpty();
@@ -376,7 +377,7 @@ public sealed class PostgresSeamTests : IDisposable
     [Fact]
     public void Locks_name_relations_only_in_a_databases_words()
     {
-        DatabaseObjectClassifier classifier = Declarations("public").Read(Resolved()).Classifier!;
+        IDatabaseObjectClassifier classifier = Declarations("public").Read(Resolved()).Classifier!;
         SessionLockLabels labels = new PostgresSessionLockLabeler().For(Resolved(), classifier);
 
         labels.DaemonLockIds.Should().BeEmpty();

@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
 
@@ -14,7 +15,7 @@ namespace DataStudio.Marten.Tests.Database;
 public class ViewDefinitionsGateTests
 {
     private static readonly DatabaseObjectOwnership Other = new(DatabaseObjectOwner.Other);
-    private static readonly DatabaseObjectOwnership Marten = new(DatabaseObjectOwner.MartenInfrastructure, "default");
+    private static readonly DatabaseObjectOwnership Marten = new(DatabaseObjectOwner.StoreInfrastructure, "default");
 
     private static readonly DatabasePolicyAnswer DefinitionsPass = new(true, true, DatabaseRefusal.None);
     private static readonly DatabasePolicyAnswer DefinitionsOff = new(false, null, DatabaseRefusal.None);
@@ -109,7 +110,7 @@ public class ViewDefinitionsGateTests
 
         DatabaseRowAccess elsewhere = gate.DefinitionAccess("quartz", Marten);
         elsewhere.Allowed.Should().BeFalse("today's rule: Marten's own objects outside the store's schemas follow BrowseDatabase");
-        elsewhere.Refusal.Should().Be(DatabaseRefusal.MartenOwned);
+        elsewhere.Refusal.Should().Be(DatabaseRefusal.StoreOwned);
         elsewhere.Reason.Should().Contain("MartenOptions.Capabilities.BrowseDatabase");
 
         Gate(browse: true, browseAuthorized: true, ["quartz"], DefinitionsOff).DefinitionAccess("quartz", Marten).Allowed

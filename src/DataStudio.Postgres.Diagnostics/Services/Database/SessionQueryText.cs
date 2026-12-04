@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 
+using DataStudio.Database.Services.Database;
+
 namespace DataStudio.Postgres.Services.Database;
 
 /// <summary>A session's statement text as one visitor is shown it, or why it is not.</summary>
@@ -26,7 +28,7 @@ internal sealed record SessionStatementText(string? Text, string? Note);
 /// </param>
 internal sealed record StatementScreen(
     IReadOnlySet<string>? Withheld,
-    DatabaseObjectClassifier? Classifier,
+    IDatabaseObjectClassifier? Classifier,
     bool HidesDocumentTypes,
     IReadOnlyCollection<string> RefusedStoreTables)
 {
@@ -211,7 +213,7 @@ internal static partial class SessionQueryText
     /// Whether <paramref name="text" /> names an <c>mt_doc_</c> table no registered store declares - qualified, in
     /// that schema; unqualified, in any schema.
     /// </summary>
-    internal static bool NamesUndeclaredDocumentTable(string text, DatabaseObjectClassifier classifier)
+    internal static bool NamesUndeclaredDocumentTable(string text, IDatabaseObjectClassifier classifier)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(classifier);

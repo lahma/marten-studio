@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Database.Services.Database;
 
 using Npgsql;
 

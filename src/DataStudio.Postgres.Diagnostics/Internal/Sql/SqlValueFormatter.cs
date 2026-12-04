@@ -2,52 +2,9 @@ using System.Collections;
 using System.Globalization;
 using System.Text;
 
+using DataStudio.Database.Services.Query;
+
 namespace DataStudio.Postgres.Internal.Sql;
-
-/// <summary>What a formatted cell is, so the grid can style it without re-inspecting the value.</summary>
-internal enum SqlCellKind
-{
-    /// <summary>SQL <c>NULL</c> — drawn differently from an empty string, which is the point.</summary>
-    Null,
-
-    /// <summary>Anything textual.</summary>
-    Text,
-
-    /// <summary>Any numeric type.</summary>
-    Number,
-
-    /// <summary><c>boolean</c>.</summary>
-    Boolean,
-
-    /// <summary>A date, a time or a timestamp.</summary>
-    Timestamp,
-
-    /// <summary><c>json</c> or <c>jsonb</c> — the cell the JSON viewer can open.</summary>
-    Json,
-
-    /// <summary><c>bytea</c>, shown as <c>\x…</c> and a length.</summary>
-    Binary,
-
-    /// <summary>A Postgres array.</summary>
-    Array,
-
-    /// <summary><c>uuid</c>.</summary>
-    Uuid,
-}
-
-/// <summary>One formatted cell of a SQL console result.</summary>
-/// <param name="Text">What to show.</param>
-/// <param name="Kind">What it is.</param>
-/// <param name="IsTruncated">Whether <paramref name="Text"/> is shorter than the value.</param>
-/// <param name="FullLength">
-/// The value's full length in characters (or bytes, for <see cref="SqlCellKind.Binary"/>), so the UI can
-/// say how much it is not showing.
-/// </param>
-internal sealed record SqlCell(string Text, SqlCellKind Kind, bool IsTruncated, int FullLength)
-{
-    /// <summary>The rendering of SQL <c>NULL</c>.</summary>
-    public static SqlCell Null { get; } = new("NULL", SqlCellKind.Null, false, 0);
-}
 
 /// <summary>The caps the formatter applies. Every one of them is a server-side clamp (plan §4.8).</summary>
 internal sealed record SqlValueFormatterOptions

@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text;
 
-namespace DataStudio.Postgres.Services.Database;
+namespace DataStudio.Database.Services.Database;
 
-/// <summary>The three value types pgvector adds to Postgres.</summary>
+/// <summary>The three value types pgvector adds to the database.</summary>
 internal enum PgVectorKind
 {
     /// <summary><c>vector</c>: single-precision components, at most 16 000 of them.</summary>
@@ -27,7 +27,7 @@ internal sealed record PgVectorColumn(PgVectorKind Kind, int? Dimensions)
     /// <summary>The type's name: <c>vector</c>, <c>halfvec</c> or <c>sparsevec</c>.</summary>
     public string TypeName => PgVector.TypeName(Kind);
 
-    /// <summary>The type as Postgres prints it where its schema is on the search path: <c>vector(1536)</c>.</summary>
+    /// <summary>The type as the database prints it where its schema is on the search path: <c>vector(1536)</c>.</summary>
     public string Spelling => Dimensions is { } dimensions
         ? TypeName + "(" + dimensions.ToString(CultureInfo.InvariantCulture) + ")"
         : TypeName;
@@ -111,13 +111,13 @@ internal sealed record PgVectorPreview(string Text, int Shown, int? Total)
 /// <c>m</c> 16 and <c>ef_construction</c> 64 for HNSW are <c>HNSW_DEFAULT_M</c> and
 /// <c>HNSW_DEFAULT_EF_CONSTRUCTION</c> in <c>src/hnsw.h</c>, which its README documents too; <c>lists</c> 100 for
 /// IVFFlat is <c>IVFFLAT_DEFAULT_LISTS</c> in <c>src/ivfflat.h</c> alone - the README gives no default, only its
-/// advice of rows / 1000. Marten.PgVector's documentation says the same of its <c>VectorIndex&lt;T&gt;()</c> ("Omit
-/// <c>m</c> and <c>efConstruction</c> to use pgvector's defaults (16 and 64)", Marten 9.39.0). A parameter an index does
+/// advice of rows / 1000. The store library's pgvector package says the same of its <c>VectorIndex&lt;T&gt;()</c> ("Omit
+/// <c>m</c> and <c>efConstruction</c> to use pgvector's defaults (16 and 64)", 9.39.0). A parameter an index does
 /// not set is not in <c>pg_class.reloptions</c> at all, which is the only way the studio can tell that the default
 /// applies.
 /// </para>
 /// <para>
-/// <b>Where Marten meets it.</b> Marten 9 has no pgvector support of its own. The separate <c>Marten.PgVector</c>
+/// <b>Where a store meets it.</b> The store library has no pgvector support of its own. The separate pgvector
 /// package - unchanged between 9.39.0 and 9.50.2 - stores an embedding as a <c>float[]</c> inside the document's
 /// JSON, declares an HNSW expression index over <c>((data -&gt;&gt; 'Embedding')::vector(n))</c> on the document
 /// table, and builds a <c>VectorProjection</c> table with an <c>embedding vector(n)</c> column that a host registers

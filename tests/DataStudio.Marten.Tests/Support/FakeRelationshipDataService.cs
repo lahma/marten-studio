@@ -198,7 +198,7 @@ internal sealed class FakeRelationshipDataService : IRelationshipDataService
             name,
             RelationshipTableNode.SchemaHue(schema),
             DocumentCount.Estimate(42),
-            DataStudio.Postgres.Services.Database.DatabaseObjectOwner.Other,
+            DataStudio.Database.Services.Database.DatabaseObjectOwner.Other,
             recognisedAs,
             InStoreSchema: false);
 

@@ -8,12 +8,12 @@ using JasperFx.MultiTenancy;
 using Marten;
 using Marten.Schema;
 
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Services.Health.Checks;
 
@@ -252,13 +252,13 @@ internal static class MartenTables
             }
         }
 
-        foreach ((string key, MartenDeclaredObject declared) in declarations.Objects)
+        foreach ((string key, StoreDeclaredObject declared) in declarations.Objects)
         {
             StudioTableKind? kind = declared.Kind switch
             {
-                MartenObjectKind.EventTable => StudioTableKind.EventTable,
-                MartenObjectKind.ProjectionOrExtendedTable => StudioTableKind.Projection,
-                MartenObjectKind.Infrastructure => StudioTableKind.Bookkeeping,
+                StoreObjectKind.EventTable => StudioTableKind.EventTable,
+                StoreObjectKind.ProjectionOrExtendedTable => StudioTableKind.Projection,
+                StoreObjectKind.Infrastructure => StudioTableKind.Bookkeeping,
                 _ => null,
             };
 

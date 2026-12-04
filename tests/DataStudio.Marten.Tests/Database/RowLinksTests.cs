@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
@@ -58,18 +59,18 @@ public class RowLinksTests
         string? href = DatabaseLinks.ToWhereItLives(
             Links,
             Scope,
-            new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "billing", "invoice"));
+            new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "billing", "invoice"));
 
         href.Should().StartWith("marten/documents/invoice");
         Query(href!, "store").Should().Be("billing", "the alias means something in the store that declares it, not in this one");
         Query(href!, "db").Should().BeNull("the database is this store's; the page it lands on settles its own");
         Query(href!, "tenant").Should().BeNull();
 
-        string? streams = DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.MartenEventStore, "billing"));
+        string? streams = DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.StoreEventStore, "billing"));
         Query(streams!, "store").Should().Be("billing");
         Query(streams!, "db").Should().BeNull();
 
-        string? own = DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.MartenDocument, "DEFAULT", "customer"));
+        string? own = DatabaseLinks.ToWhereItLives(Links, Scope, new DatabaseObjectOwnership(DatabaseObjectOwner.StoreDocument, "DEFAULT", "customer"));
         Query(own!, "db").Should().Be("localhost.marten", "this store's own object keeps the whole scope, whatever the key's case");
         Query(own!, "tenant").Should().Be("acme");
     }

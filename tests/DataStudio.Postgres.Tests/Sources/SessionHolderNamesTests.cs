@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Authorization;

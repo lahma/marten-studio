@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Postgres.Services.Database;
@@ -147,7 +148,7 @@ internal static class DatabaseObjectAssembler
                 continue;
             }
 
-            if (summary.Ownership.IsMarten)
+            if (summary.Ownership.IsStore)
             {
                 marten++;
             }
@@ -158,8 +159,8 @@ internal static class DatabaseObjectAssembler
 
             bool wanted = query.Owner switch
             {
-                DatabaseOwnerFilter.Marten => summary.Ownership.IsMarten,
-                DatabaseOwnerFilter.Other => !summary.Ownership.IsMarten,
+                DatabaseOwnerFilter.Store => summary.Ownership.IsStore,
+                DatabaseOwnerFilter.Other => !summary.Ownership.IsStore,
                 _ => true,
             };
 

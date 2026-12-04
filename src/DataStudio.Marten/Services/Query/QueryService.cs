@@ -5,6 +5,7 @@ using System.Reflection;
 using Marten.Schema;
 using Marten.Storage;
 
+using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Internal.Sql;
 
 using Microsoft.AspNetCore.Components.Authorization;
@@ -560,14 +561,14 @@ internal sealed class QueryService : IQueryService
         {
             audit.RecordCapabilityDenied(denied, WhatIfAction, target);
             return WhatIfResult.Refused(index,
-                capabilities.ReadOnly ? DataStudio.Postgres.Services.Database.DatabaseRefusal.ReadOnly : DataStudio.Postgres.Services.Database.DatabaseRefusal.CapabilityOff,
+                capabilities.ReadOnly ? DataStudio.Database.Services.Database.DatabaseRefusal.ReadOnly : DataStudio.Database.Services.Database.DatabaseRefusal.CapabilityOff,
                 denied.Message);
         }
 
         if (!await MayRunSqlAsync(scope, cancellationToken).ConfigureAwait(false))
         {
             audit.RecordScopeDenied(SqlScope(scope), value.WriteAuthorizationPolicy ?? value.StoreAuthorizationPolicy ?? "(none)", WhatIfAction, target, StudioCapability.RunSql);
-            return WhatIfResult.Refused(index, DataStudio.Postgres.Services.Database.DatabaseRefusal.WritePolicy,
+            return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy,
                 "No plan to compare: fetching one runs EXPLAIN through the SQL console. " + SqlConsoleService.SqlRefusedMessage);
         }
 
@@ -579,11 +580,11 @@ internal sealed class QueryService : IQueryService
         catch (StudioNotAuthorizedException)
         {
             audit.RecordScopeDenied(scope, ReadPolicyName(value), WhatIfAction, target);
-            return WhatIfResult.Refused(index, DataStudio.Postgres.Services.Database.DatabaseRefusal.StorePolicy, "Your account may not query this store.");
+            return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.StorePolicy, "Your account may not query this store.");
         }
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
-            return WhatIfResult.Refused(index, DataStudio.Postgres.Services.Database.DatabaseRefusal.Unavailable, exception.Message);
+            return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.Unavailable, exception.Message);
         }
 
         // The answer that lifts the clause guard's nested-read rules below is asked again by the registered key and the
@@ -593,14 +594,14 @@ internal sealed class QueryService : IQueryService
         if (!ReferenceEquals(named, scope) && !await MayRunSqlAsync(named, cancellationToken).ConfigureAwait(false))
         {
             audit.RecordScopeDenied(SqlScope(named), value.WriteAuthorizationPolicy ?? value.StoreAuthorizationPolicy ?? "(none)", WhatIfAction, target, StudioCapability.RunSql);
-            return WhatIfResult.Refused(index, DataStudio.Postgres.Services.Database.DatabaseRefusal.WritePolicy,
+            return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy,
                 "No plan to compare: fetching one runs EXPLAIN through the SQL console. " + SqlConsoleService.SqlRefusedMessage);
         }
 
         if (FindDocumentType(resolved, request.Alias) is not { } documentType)
         {
             // Both names are the visitor's text, escaped and bounded as a run's refusal of the same alias is (H1; INT-W1).
-            return WhatIfResult.Refused(index, DataStudio.Postgres.Services.Database.DatabaseRefusal.NotFound,
+            return WhatIfResult.Refused(index, DataStudio.Database.Services.Database.DatabaseRefusal.NotFound,
                 $"Marten store '{StudioLogValue.Cap(scope.StoreKey)}' has no visible document type with alias '{StudioLogValue.Cap(request.Alias)}'.");
         }
 

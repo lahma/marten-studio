@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Database;
 
 namespace DataStudio.Marten.Tests.Database;
@@ -12,9 +13,9 @@ public class SessionQueryTextTests
 {
     private static readonly IReadOnlySet<string> Withheld = new HashSet<string>(StringComparer.Ordinal) { "hr", "hr_payroll", "HR Data" };
 
-    private static readonly DatabaseObjectClassifier Hiding = DatabaseTestStores.Classifier();
+    private static readonly IDatabaseObjectClassifier Hiding = DatabaseTestStores.Classifier();
 
-    private static readonly DatabaseObjectClassifier NotHiding = DatabaseTestStores.Classifier(isVisible: null);
+    private static readonly IDatabaseObjectClassifier NotHiding = DatabaseTestStores.Classifier(isVisible: null);
 
     private static SessionStatementText Present(string query, bool truncated = false, IReadOnlySet<string>? withheld = null) =>
         Screened(query, truncated, withheld ?? Withheld, NotHiding, hidesDocumentTypes: false);
@@ -26,7 +27,7 @@ public class SessionQueryTextTests
         string query,
         bool truncated,
         IReadOnlySet<string>? withheld,
-        DatabaseObjectClassifier? classifier,
+        IDatabaseObjectClassifier? classifier,
         bool hidesDocumentTypes) =>
         SessionQueryText.Present(query, truncated, new StatementScreen(withheld, classifier, hidesDocumentTypes, []));
 

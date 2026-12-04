@@ -1,4 +1,4 @@
-using DataStudio.Postgres.Services.Database;
+using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Postgres.Services.Live;
 using DataStudio.Postgres.Services.Schema;

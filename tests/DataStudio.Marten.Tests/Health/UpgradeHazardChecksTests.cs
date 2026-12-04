@@ -2,6 +2,7 @@ using System.Globalization;
 
 using Marten.Schema;
 
+using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Marten.Services.Health;
@@ -10,7 +11,6 @@ using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Marten.Tests.Sql;
 
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Tests.Health;
 

@@ -12,7 +12,6 @@ using DataStudio.Database.Services.Sources;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Settings;
 
 namespace DataStudio.Marten.Services;
