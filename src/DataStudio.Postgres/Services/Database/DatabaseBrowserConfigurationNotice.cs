@@ -1,4 +1,3 @@
-using DataStudio.Database.Services;
 using DataStudio.Internal;
 using DataStudio.Postgres.Services.Settings;
 

@@ -8,7 +8,7 @@ namespace DataStudio.Database.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>These are the studio's events 9200-9205, 9213, 9219, 9221, 9229, 9230 and 9235-9237</b>, declared here once and written by every module: the id
+/// <b>These are the studio's events 9200-9205, 9213, 9219, 9221, 9229 and 9235-9237</b>, declared here once and written by every module: the id
 /// space (<c>9200-9299</c> is the shell's studio) is shared with the engine's and the modules' own events, which sit in their own classes beside
 /// this one, and no id is declared twice. An id, a level and a property's name are promises (<c>docs/stability.md</c>); a template's words are not.
 /// </para>
@@ -76,22 +76,6 @@ internal static partial class DatabaseLog
     /// </remarks>
     [LoggerMessage(EventId = 9221, Message = "Data Studio could not ask the source policy which tenants of source {StoreKey}, database {DatabaseId} to list")]
     public static partial void TenantPolicyFailed(this ILogger logger, LogLevel level, Exception exception, string storeKey, string databaseId);
-
-    /// <remarks>
-    /// <para>
-    /// Warning, once per host start, from <c>DatabaseBrowserConfigurationNotice</c>. <c>"*"</c> in
-    /// <c>BrowsableSchemas</c> is a legitimate development setting, and it is also the one line that makes
-    /// every table the source's own database role can select from browsable - including other applications'
-    /// tables in a shared database. <c>SqlConsoleRole</c> is what narrows that, as it narrows the SQL
-    /// console, so the combination of the first without the second is said out loud where an operator
-    /// reads the startup log rather than discovered on a screen.
-    /// </para>
-    /// <para>
-    /// Event ids <c>9230-9234</c> belong to the database browser; <c>9231-9234</c> are unassigned.
-    /// </para>
-    /// </remarks>
-    [LoggerMessage(EventId = 9230, Level = LogLevel.Warning, Message = "Data Studio's database browser may show every schema ({BrowsableSchemasOption} contains \"*\") and {SqlConsoleRoleOption} is not set, so it reads the catalog and rows as the source's own database role: every table that role can select from is browsable by anyone granted {BrowseDatabaseOption}. Set SqlConsoleRole to a role that can read only what the browser should show.")]
-    public static partial void DatabaseBrowserOpenToEverySchemaWithoutRole(this ILogger logger, string browsableSchemasOption, string sqlConsoleRoleOption, string browseDatabaseOption);
 
     // --------------------------------------------------------------------------------------------------
     // 9235-9239: the database browser's row reads (DB-3)

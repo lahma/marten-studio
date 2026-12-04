@@ -21,9 +21,9 @@ namespace DataStudio.Postgres.Services;
 /// event that names an option takes its name as a property from <c>OptionName(...)</c>, as 9202 and 9230 do.
 /// </para>
 /// <para>
-/// <b>9200-9205, 9213, 9219, 9221, 9229, 9230 and 9235-9237 are in <c>DatabaseLog</c></b> (<c>DataStudio.Database.Core</c>), where the database kit raises them:
-/// the audit and the SQL console's events, tenant discovery and policy, the browser's configuration notice and its row reads. Here: 9210 (a source that will not build),
-/// 9214, 9222 (version and health-check anomalies), 9245-9246 (Sessions), 9250-9251 (the diagnostics API: one call, at
+/// <b>9200-9205, 9213, 9219, 9221, 9229 and 9235-9237 are in <c>DatabaseLog</c></b> (<c>DataStudio.Database.Core</c>), where the database kit raises them:
+/// the audit and the SQL console's events, tenant discovery and policy and the browser's row reads. Here: 9210 (a source that will not build),
+/// 9214, 9222 (version and health-check anomalies), 9230 (the database browser's configuration notice, which names the console role, a Postgres concept), 9245-9246 (Sessions), 9250-9251 (the diagnostics API: one call, at
 /// Debug, and a snapshot section it could not read; 9252-9254 are held for it), 9270 (the health export), 9280-9281
 /// (the statement checks) and 9290 (platform detection), and, since 1.2, 9223-9224 (a finding's on-demand action on the
 /// Health page: failed at Warning, one line per press, and refused at Debug; <c>StudioLog.HealthActions.cs</c>). Outside this class: 9300-9301 are the Postgres module's own
@@ -122,5 +122,21 @@ internal static partial class StudioLog
     /// </remarks>
     [LoggerMessage(EventId = 9222, Message = "Data Studio's health check {Code} could not check source {StoreKey}, database {DatabaseId}")]
     public static partial void HealthCheckFailed(this ILogger logger, LogLevel level, Exception exception, string code, string storeKey, string databaseId);
+
+    /// <remarks>
+    /// <para>
+    /// Warning, once per host start, from <c>DatabaseBrowserConfigurationNotice</c>. <c>"*"</c> in
+    /// <c>BrowsableSchemas</c> is a legitimate development setting, and it is also the one line that makes
+    /// every table the store's own Postgres role can select from browsable - including other applications'
+    /// tables in a shared database. <c>SqlConsoleRole</c> is what narrows that, as it narrows the SQL
+    /// console, so the combination of the first without the second is said out loud where an operator
+    /// reads the startup log rather than discovered on a screen.
+    /// </para>
+    /// <para>
+    /// Event ids <c>9230-9234</c> belong to the database browser; <c>9231-9234</c> are unassigned.
+    /// </para>
+    /// </remarks>
+    [LoggerMessage(EventId = 9230, Level = LogLevel.Warning, Message = "Data Studio's database browser may show every schema ({BrowsableSchemasOption} contains \"*\") and {SqlConsoleRoleOption} is not set, so it reads the catalog and rows as the source's own Postgres role: every table that role can select from is browsable by anyone granted {BrowseDatabaseOption}. Set SqlConsoleRole to a role that can read only what the browser should show.")]
+    public static partial void DatabaseBrowserOpenToEverySchemaWithoutRole(this ILogger logger, string browsableSchemasOption, string sqlConsoleRoleOption, string browseDatabaseOption);
 
 }
