@@ -80,8 +80,10 @@ audit are the kit's (D13, D51). A SQLite older than 3.50.2 (CVE-2025-6965), or o
 before a connection is made, after the capability and the scope are asked, so a visitor without `RunSql` never learns the version; there is no
 override. A visitor reads SQLite's own message for `SQLITE_ERROR`, `SQLITE_AUTH`, `SQLITE_INTERRUPT` and `SQLITE_TOOBIG`, and a sentence only for
 every other code, which can carry a path. A statement's memory is bounded by its own length: the console's connection reads the schema first,
-then allows no value over 64 KiB, no statement over 32 KiB and no row, subquery, view or set of aggregate terms over 100 columns (about 280 MB
-for the longest statement, measured; REVIEW-2H), and the browser's connection keeps its 64 MiB. Values are capped before they are copied, and the
+then allows no value over 64 KiB, no statement over 8 KiB and no row, subquery, view or set of aggregate terms over 100 columns (at most half the
+statement's bytes in references to a value, about 256 MiB for the longest statement; measured 261 MB on nested bare references, the costliest shape; REVIEW-2H), and the browser's connection
+keeps its 64 MiB. `QueryTimeout` interrupts a running statement, a long scan, sort or count included, and cannot interrupt the building of one row's values, which the limits bound; a
+statement's temporary files (a spilling sort, a large recursive query) last as long as `QueryTimeout` allows. Values are capped before they are copied, and the
 plan is the kit's neutral tree.
 
 ## D27

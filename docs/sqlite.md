@@ -212,19 +212,23 @@ them.
 
 **What bounds it.** The console runs inside the application's own process, on a read-only connection of its own, so a statement the visitor
 types shares the process's memory and CPU with the application. SQLite checks the interrupt while it works through a statement, so
-`QueryTimeout` stops a running statement, a long `count(*)` included, but not **one function call that builds one value** (a long `printf`, a
-large `replace`); the limits below bound that. The console's connection **reads the database's schema first, and then lowers its own limits** (the
+`QueryTimeout` interrupts a running statement, a long scan, sort or count included; what it cannot interrupt is **the building of one row's values** (every column,
+argument and nested call of a row is computed before SQLite looks again), and the limits below bound that. The console's connection **reads the database's schema first, and then lowers its own limits** (the
 browser's own connection keeps its 64 MiB value limit and reads values up to that size):
 
 - **a value the console builds or reads is at most 64 KiB.** The console shows at most 1,024 characters of a cell, so nothing it could show is
   lost. A larger stored value is not selected in the console (the statement fails with `SQLITE_TOOBIG`), while `length()`, `typeof()` and
   `octet_length()` of it still answer, and the database browser shows its start;
-- **a statement is at most 32 KiB**;
+- **a statement is at most 8 KiB**;
 - **a result, or an intermediate row, has at most 100 columns,** and a statement at most 100 aggregate terms (SQLite counts them against
   the same limit). A `select` through a host view wider than 100 columns is therefore refused in the console; the browser reads it.
 
-**What this bounds.** The memory a statement can make SQLite use grows with the statement's length, and at these limits it stays under about
-300 MB for the longest statement the console accepts.
+**What this bounds.** The memory a statement can make SQLite use grows with the statement's length: the costliest shape measured is nested calls of bare
+references to one value, which cost two bytes of statement and a copy of up to 64 KiB each, so the most is half the statement's bytes times the value limit, about **256 MiB** for
+the longest statement the console accepts (8 KiB), and far less for an ordinary one. Concurrent runs, one per circuit, add up.
+
+**Temporary files.** A statement can make SQLite write temporary files (a sort that spills, a large recursive query) in the system's temporary folder for as long as `QueryTimeout`
+allows; they are deleted when the statement ends. The limits above do not bound them: a host that wants less lowers `SqliteOptions.QueryTimeout`, which bounds them too.
 
 **Extensions and functions the application registers.** Anything the application registers for its whole process (a loadable extension
 it initialised at start, a function added to every connection) is reachable from the console as from any connection of that process; the

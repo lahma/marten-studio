@@ -111,11 +111,12 @@ past `QueryTimeout`. Nothing parses SQL to decide what is safe.
 ## The SQL console
 
 One statement at a time, on that connection, inside the application's own process, with `EXPLAIN QUERY PLAN` drawn as a tree. SQLite checks the
-interrupt while it works through a statement, so `QueryTimeout` stops a running statement, a long `count(*)` included; what it cannot stop is one function call that builds one
-value (a long `printf`, a large `replace`), and the limits bound that: the console's connection reads the schema first and then lowers its own limits, so a value it builds or reads is
+interrupt while it works through a statement, so `QueryTimeout` interrupts a running statement, a long scan, sort or count included; what it cannot interrupt is the building of
+one row's values, and the limits bound that: the console's connection reads the schema first and then lowers its own limits, so a value it builds or reads is
 at most 64 KiB (it shows at most 1,024 characters of a cell; a larger stored value is not selected, while `length()` still answers, and the browser, which reads up to 64 MiB, shows its start),
-a statement is at most 32 KiB, and a result or an intermediate row has at most 100 columns (a `select` through a view wider than that is refused in the console; the browser reads it).
-At these limits the memory a statement can make SQLite use stays under about 300 MB. Functions the application registers for its whole process
+a statement is at most 8 KiB, and a result or an intermediate row has at most 100 columns (a `select` through a view wider than that is refused in the console; the browser reads it).
+At these limits one statement makes SQLite use at most about 256 MiB of memory, and an ordinary one far less. A statement can also make SQLite write temporary files (a sort that spills,
+a large recursive query) in the system's temporary folder for as long as `QueryTimeout` allows; they are deleted when the statement ends, and a lower `SqliteOptions.QueryTimeout` bounds them too. Functions the application registers for its whole process
 are reachable from the console as from any connection; `load_extension()` itself is refused. **The console is refused on a SQLite older
 than 3.50.2** (CVE-2025-6965, memory corruption through a query with more aggregate terms than the columns available), or one whose
 version cannot be read, before any connection is made. There is no override, and a distribution that backported the fix to an older

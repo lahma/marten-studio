@@ -33,9 +33,9 @@ The sixth preview of 3.0.
   never pooled, with `PRAGMA query_only` on, an authorizer that allows only reads and denies `ATTACH`, which also stops `VACUUM INTO`, a 2 s busy
   timeout, a 64 MiB value limit and an interrupt at `QueryTimeout`. A private `:memory:` database is refused, saying why.
 - SQLite: the SQL console, one statement at a time, read-only on that connection, with a 64 KiB value limit (it shows at most 1,024 characters of a cell; a larger stored
-  value is not selected, while `length()`, `typeof()` and `octet_length()` still answer), a 32 KiB statement limit and a 100-column limit, set after it has read
+  value is not selected, while `length()`, `typeof()` and `octet_length()` still answer), an 8 KiB statement limit and a 100-column limit, set after it has read
   the schema (a `select` through a view wider than 100 columns is refused in the console; the browser reads it), and `EXPLAIN QUERY PLAN` drawn as a tree; there is no
-  `EXPLAIN ANALYZE` and no notice channel, so it has neither. `QueryTimeout` stops a running statement, a long `count(*)` included; what it cannot stop is one function call that builds one value, which the limits bound. **It is refused on a SQLite older than 3.50.2** (CVE-2025-6965), or one whose version cannot be read, before any
+  `EXPLAIN ANALYZE` and no notice channel, so it has neither. `QueryTimeout` interrupts a running statement, a long scan, sort or count included; what it cannot interrupt is the building of one row's values, which the limits bound (one statement makes SQLite use at most about 256 MiB), and a statement can make SQLite write temporary files for as long as `QueryTimeout` allows. **It is refused on a SQLite older than 3.50.2** (CVE-2025-6965), or one whose version cannot be read, before any
   connection is made, and there is no override: a distribution that backported the fix to an older SQLite is refused by version too, so update the SQLite your
   application runs. The database browser needs SQLite 3.37 or later (below it its pages say so; the Overview, Connection and Storage pages keep working).
 - SQLite: a row key, cursor or locator in an address carries the value's storage class (SQLite types a value, not a column), a primary key is the row key only

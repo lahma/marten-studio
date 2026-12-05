@@ -620,7 +620,7 @@ and no mutating operation at all. What differs is the guard, because SQLite is a
 - **The connection is the guard (D52).** Every statement, a visitor's console statement included, runs on a connection of the studio's own, never one of the host's:
   opened `Mode=ReadOnly` and never pooled, with `PRAGMA query_only` on, an authorizer that allows only reads and denies `ATTACH` and `DETACH` (which also stops
   `VACUUM INTO`), a 2 s busy timeout, a 64 MiB value limit (64 KiB in the console) and an interrupt at `QueryTimeout`. Nothing parses SQL to decide what is safe.
-- **The console runs one statement,** prepared under the authorizer, with a statement of at most 32 KiB and at most 100 columns in a result or an intermediate row; it is refused before any connection is
+- **The console runs one statement,** prepared under the authorizer, with a statement of at most 8 KiB, a value of at most 64 KiB and at most 100 columns in a result or an intermediate row (about 256 MiB of SQLite memory at the most for one statement, and temporary files for as long as `QueryTimeout` allows); it is refused before any connection is
   made on a SQLite older than 3.50.2 (CVE-2025-6965) or one whose version cannot be read, and there is no override. Functions the application registers for its whole
   process are reachable from it as from any connection of that process; `load_extension()` is refused.
 - **What is audited.** A rows read, a definition, the sizes measurement and every console statement are in the Activity ring and in the application's log
