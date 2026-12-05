@@ -79,11 +79,12 @@ under the authorizer, and SQLite's own prepare tail, never a splitter of the stu
 audit are the kit's (D13, D51). A SQLite older than 3.50.2 (CVE-2025-6965), or one whose version cannot be read, refuses every run and plan
 before a connection is made, after the capability and the scope are asked, so a visitor without `RunSql` never learns the version; there is no
 override. A visitor reads SQLite's own message for `SQLITE_ERROR`, `SQLITE_AUTH`, `SQLITE_INTERRUPT` and `SQLITE_TOOBIG`, and a sentence only for
-every other code, which can carry a path. A statement's memory is bounded by its own length: the console's connection reads the schema first,
-then allows no value over 64 KiB, no statement over 8 KiB and no row, subquery, view or set of aggregate terms over 100 columns (at most half the
-statement's bytes in references to a value, about 256 MiB for the longest statement; measured 261 MB on nested bare references, the costliest shape; REVIEW-2H), and the browser's connection
-keeps its 64 MiB. `QueryTimeout` interrupts a running statement, a long scan, sort or count included, and cannot interrupt the building of one row's values, which the limits bound; a
-statement's temporary files (a spilling sort, a large recursive query) last as long as `QueryTimeout` allows. Values are capped before they are copied, and the
+every other code, which can carry a path. The console's connection reads the schema first, then allows no value over 64 KiB, no statement over 8 KiB and no row, subquery, view or set of aggregate terms over 100 columns,
+and the browser's connection keeps its 64 MiB. **Those limits bound the ordinary shapes, not every statement** (REVIEW-2H): SQLite copies the expression a `WITH` table or a subquery stands for
+into each reference, so a statement of a few hundred bytes that refers to one many times can make the application's process allocate gigabytes, partly while SQLite prepares it, and
+no limit of a connection bounds that. `QueryTimeout` interrupts a running statement, a long scan, sort or count included, and cannot interrupt the building of one row's values or a prepare; a
+statement's temporary files (a spilling sort, a large recursive query) last as long as `QueryTimeout` allows. So the contract is: the console runs in the application's own process, and `RunSql` is granted
+only to people trusted with that process, more than the Postgres console asks (there the server runs the statement). Values are capped before they are copied, and the
 plan is the kit's neutral tree.
 
 ## D27

@@ -32,13 +32,13 @@ namespace DataStudio.Sqlite.Internal.Sql;
 /// thrown, so that the runner can tell the caller's cancellation from the budget.
 /// </para>
 /// <para>
-/// <b>What is bounded, and what is not.</b> The console runs inside the host's own process. SQLite looks for the interrupt while it works through a statement, so the budget stops a
-/// running statement, a long scan, sort or count included; what it cannot stop is the building of one row's values: every column, argument and nested call of a row is computed
-/// before it looks again. What bounds the memory is therefore the statement itself (REVIEW-2H, F1): each value is at most <see cref="MaxValueBytes" />, and a statement of at most
-/// <see cref="MaxSqlBytes" /> holds at most half as many references to a value as it has bytes (each costs two bytes and copies one), so a statement asks SQLite for at most about 256 MiB, and an ordinary one
-/// for far less; a result, a subquery or a view has at most <see cref="MaxResultColumns" /> columns. The three limits are set on this call's connection, which dies with the call - the
-/// browser's connection keeps its own - and only after SQLite has read the host's own schema with its own limits. Temporary files are not bounded by them (see the documentation): a sort or a
-/// recursive query that spills writes them for as long as the budget allows.
+/// <b>What is bounded, and what is not (the contract, REVIEW-2H).</b> The console runs inside the host's own process, and nothing here bounds every statement. The limits below
+/// (<see cref="MaxValueBytes" />, <see cref="MaxSqlBytes" />, <see cref="MaxResultColumns" />) bound the ordinary shapes: a value, a statement, a result. They do not bound a statement that
+/// refers to a <c>WITH</c> table or a subquery many times: SQLite copies the referred expression into each reference, so a statement of a few hundred bytes can make SQLite allocate
+/// gigabytes, partly while it prepares and partly while it builds one row, and no limit of a connection stops that. SQLite looks for the interrupt while it steps, so the budget stops a
+/// running statement, a long scan, sort or count included; it cannot stop the building of one row's values, nor a prepare. So <c>RunSql</c> is for people trusted with the application's
+/// process itself, and the documentation says so. The three limits are set on this call's connection, which dies with the call - the browser's connection keeps its own - and only after SQLite has
+/// read the host's own schema with its own limits. Temporary files are not bounded by them either: a sort or a recursive query that spills writes them for as long as the budget allows.
 /// </para>
 /// <para>
 /// <b>The work finishes inside the delegate.</b> Every statement is finalized before it returns, and what it returns is plain data.
@@ -61,15 +61,15 @@ internal static class SqliteConsoleRunner
     /// <summary>
     /// <c>SQLITE_LIMIT_LENGTH</c> of the console's connection, in bytes: 64 KiB. No string, blob or record the console builds or reads is longer, and a stored value above it is not selected
     /// in the console (<c>length()</c>, <c>typeof()</c> and <c>octet_length()</c> answer for it without loading it; the browser's connection keeps its 64 MiB, D52). The console shows at most
-    /// 1,024 characters of a cell and 4 KB of JSON, so nothing it could show is lost. It is the multiplier of the bound with <see cref="MaxSqlBytes" />: nested calls of bare references to one value
-    /// (<c>max(v, v, ..., max(...))</c>, two bytes and one copy each) are the costliest shape measured, and 8 KiB of them cost about 256 MiB, where the same statement at a value limit of 1 MiB cost gigabytes.
+    /// 1,024 characters of a cell and 4 KB of JSON, so nothing it could show is lost. It bounds the ordinary shapes - nested calls of references to one value, which cost two bytes and a copy each, make about 250 MB of
+    /// SQLite's memory at 8 KiB of statement - and not a statement that refers to a <c>WITH</c> table or a subquery many times (see the remarks of this class).
     /// </summary>
     internal const int MaxValueBytes = 64 * 1024;
 
     /// <summary>
-    /// <c>SQLITE_LIMIT_SQL_LENGTH</c> of the console's connection, in bytes: 8 KiB. It is the other factor of the bound: the memory a statement can ask for is at most half its length times
-    /// <see cref="MaxValueBytes" /> (REVIEW-2H, third round: 993 MB at 32 KiB, so 8 KiB, about 256 MiB). It is shorter than the circuit's receive bound (9204 still keeps a statement whole up
-    /// to 32 KB), and a typed query rarely reaches it. Set after the schema is read, so that a host's own <c>CREATE</c> text longer than this still loads.
+    /// <c>SQLITE_LIMIT_SQL_LENGTH</c> of the console's connection, in bytes: 8 KiB. It keeps a typed query whole and bounds the ordinary shapes with <see cref="MaxValueBytes" /> (REVIEW-2H: 993 MB at 32 KiB, about 250 MB at 8 KiB for nested bare references);
+    /// it does not bound a statement that refers to a <c>WITH</c> table or a subquery many times. It is shorter than the circuit's receive bound (9204 still keeps a statement whole up
+    /// to 32 KB). Set after the schema is read, so that a host's own <c>CREATE</c> text longer than this still loads.
     /// </summary>
     internal const int MaxSqlBytes = 8 * 1024;
 

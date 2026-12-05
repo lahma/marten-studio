@@ -210,10 +210,8 @@ to what you typed; a statement that runs past `QueryTimeout` is interrupted. **E
 a tree, and nothing runs. SQLite has no `EXPLAIN ANALYZE` and no notice channel, so the console has neither a button nor a tab for
 them.
 
-**What bounds it.** The console runs inside the application's own process, on a read-only connection of its own, so a statement the visitor
-types shares the process's memory and CPU with the application. SQLite checks the interrupt while it works through a statement, so
-`QueryTimeout` interrupts a running statement, a long scan, sort or count included; what it cannot interrupt is **the building of one row's values** (every column,
-argument and nested call of a row is computed before SQLite looks again), and the limits below bound that. The console's connection **reads the database's schema first, and then lowers its own limits** (the
+**What bounds it, and what does not.** The console runs inside the application's own process, on a read-only connection of its own, so a statement the visitor
+types shares the process's memory and CPU with the application. The console's connection **reads the database's schema first, and then lowers its own limits** (the
 browser's own connection keeps its 64 MiB value limit and reads values up to that size):
 
 - **a value the console builds or reads is at most 64 KiB.** The console shows at most 1,024 characters of a cell, so nothing it could show is
@@ -223,9 +221,17 @@ browser's own connection keeps its 64 MiB value limit and reads values up to tha
 - **a result, or an intermediate row, has at most 100 columns,** and a statement at most 100 aggregate terms (SQLite counts them against
   the same limit). A `select` through a host view wider than 100 columns is therefore refused in the console; the browser reads it.
 
-**What this bounds.** The memory a statement can make SQLite use grows with the statement's length: the costliest shape measured is nested calls of bare
-references to one value, which cost two bytes of statement and a copy of up to 64 KiB each, so the most is half the statement's bytes times the value limit, about **256 MiB** for
-the longest statement the console accepts (8 KiB), and far less for an ordinary one. Concurrent runs, one per circuit, add up.
+> [!WARNING]
+> **These limits bound ordinary statements, not every statement.** SQLite copies the expression a `WITH` table or a `FROM` subquery stands for into
+> each reference to it, so a statement that refers to one many times, a few hundred bytes long, can make SQLite allocate **gigabytes** and hold a
+> processor for **seconds**, partly while it prepares the statement and partly while it builds one row. No limit of a SQLite connection bounds that, and concurrent
+> runs, one per circuit, add up.
+>
+> **`QueryTimeout` interrupts a running statement, a long scan, sort or count included. It cannot interrupt the building of one row's values, nor SQLite's
+> preparing of a statement.**
+>
+> So **grant `RunSql` on the SQLite module only to people you trust with the application's process itself.** That asks more than the Postgres console does, where
+> the database server runs the statement and the application does not.
 
 **Temporary files.** A statement can make SQLite write temporary files (a sort that spills, a large recursive query) in the system's temporary folder for as long as `QueryTimeout`
 allows; they are deleted when the statement ends. The limits above do not bound them: a host that wants less lowers `SqliteOptions.QueryTimeout`, which bounds them too.
