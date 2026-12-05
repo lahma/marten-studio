@@ -10,7 +10,7 @@ namespace DataStudio.StoreKit.Services.Events;
 /// <para>
 /// <b>One rule for every dead-letter read.</b> <c>DeadLetterEvent</c> is a Marten document in the event store's schema,
 /// and a host that hides it hides the dead-letter screen's navigation entry and its Overview tile, the page's list,
-/// Discard and Rewind (<c>EventDataService</c>, which refuse with <c>HiddenMessage</c>) and the advisor's
+/// Discard and Rewind (<c>EventDataService</c>, which refuse with <c>StoreText.DeadLettersHidden</c>) and the advisor's
 /// D06 together: "a hidden document type is absent" (D27) is not a rule with an exception for the one type Marten
 /// registers on the host's behalf.
 /// </para>

@@ -203,6 +203,10 @@ public class ConfigurationConnectionRowsTests
 
         page.Find("a[href*='database/connection']").GetAttribute("href").Should().Contain("#conn-marten");
 
+        // With the module's connection slot the sentence names the page: the link sits between its two clauses (REVIEW-3F nit 2).
+        string sentence = string.Join(' ', page.Find("#config-connections").PreviousElementSibling!.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        sentence.Should().Be("What this application told Marten about connecting. Database › Connection explains how each one affects the pool.");
+
         // The explanation is drawn under the member, with the link to the section, and the member column stays a path.
         page.FindAll("#config-connections .ms-config-note a").Should().NotBeEmpty()
             .And.OnlyContain(static a => a.GetAttribute("href")!.Contains("#conn-marten", StringComparison.Ordinal));

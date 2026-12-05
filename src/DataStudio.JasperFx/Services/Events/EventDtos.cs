@@ -467,7 +467,7 @@ internal sealed record DeadLetterPage(
 
     /// <summary>
     /// The page of a host that hides <c>DeadLetterEvent</c>: nothing was read, and the screen says
-    /// <c>HiddenMessage</c>. Not a failure - it is the host's configuration.
+    /// <c>StoreText.DeadLettersHidden</c>. Not a failure - it is the host's configuration.
     /// </summary>
     public static DeadLetterPage Hidden { get; } = new([], false) { IsHidden = true };
 

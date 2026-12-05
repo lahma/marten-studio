@@ -777,7 +777,7 @@ internal sealed record OrphanedProgression(int Count, IReadOnlyList<OrphanedProg
 /// read, and for a name or schema no statement can print honestly (<c>MigrationSqlText.DeleteRowWhereEquals</c>).
 /// </param>
 /// <param name="RemovalCall">
-/// Marten's own call that removes it, for the host's own code (<c>MartenCall</c>) - <see langword="null" />
+/// Marten's own call that removes it, for the host's own code (<c>StoreText.OrphanRemovalCall</c>) - <see langword="null" />
 /// where <paramref name="RemovalSql" /> is.
 /// </param>
 internal sealed record OrphanedProgressionRow(
