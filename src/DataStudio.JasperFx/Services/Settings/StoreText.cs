@@ -156,6 +156,19 @@ internal abstract class StoreText
     /// <param name="id">The document's id, which is also the id of the stream its projection reads, escaped and bounded.</param>
     public abstract string ProjectionOwnedEditRefusal(string id);
 
+    /// <summary>The note on a document a projection writes: whose events it comes from, and that the studio does not edit it.</summary>
+    /// <param name="id">The document's id, as the page shows it.</param>
+    public abstract string ProjectionOwnedNote(string id);
+
+    /// <summary>What the JSON editor's hint says about how the store keeps what is saved (after <c>Ctrl+Enter saves, Esc cancels.</c>), or <see langword="null" /> when it has nothing to add.</summary>
+    public abstract string? EditorStorageNote { get; }
+
+    /// <summary>The footnote of the raw JSON view of a document: what the stored copy is and is not.</summary>
+    public abstract string RawJsonNote { get; }
+
+    /// <summary>The search syntax help's line for the store's JSON containment filter (<c>@&gt;</c>), or <see langword="null" /> where the store has no such filter and the line is not drawn.</summary>
+    public abstract string? ContainmentFilterNote { get; }
+
     /// <summary>The hover on a soft-deleted row's badge.</summary>
     public abstract string SoftDeletedBadgeTitle { get; }
 

@@ -16,6 +16,7 @@ public class StoreWordsTests
     private static Dictionary<string, object?[][]> Samples() => new(StringComparer.Ordinal)
     {
         ["ProjectionOwnedEditRefusal"] = [["<id>"]],
+        ["ProjectionOwnedNote"] = [["<id>"]],
         ["SoftDeleteDocumentTail"] = [["<table>"]],
         ["BulkSoftDeleteMessage"] = [["<alias>"]],
         ["ArchiveMessage"] = [["<id>"]],

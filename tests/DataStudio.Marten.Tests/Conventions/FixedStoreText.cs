@@ -49,6 +49,10 @@ internal sealed class FixedStoreText : StoreText
     public override string PickCollectionLead => "<PickCollectionLead>";
     public override string SoftDeletedBanner => "<SoftDeletedBanner>";
     public override string ProjectionOwnedEditRefusal(string id) => "<ProjectionOwnedEditRefusal(" + string.Join(", ", new object?[] { id }) + ")>";
+    public override string ProjectionOwnedNote(string id) => "<ProjectionOwnedNote(" + string.Join(", ", new object?[] { id }) + ")>";
+    public override string? EditorStorageNote => "<EditorStorageNote>";
+    public override string RawJsonNote => "<RawJsonNote>";
+    public override string? ContainmentFilterNote => "<ContainmentFilterNote>";
     public override string SoftDeleteDocumentTail(string table) => "<SoftDeleteDocumentTail(" + string.Join(", ", new object?[] { table }) + ")>";
     public override string BulkSoftDeleteMessage(string alias) => "<BulkSoftDeleteMessage(" + string.Join(", ", new object?[] { alias }) + ")>";
     public override string SoftDeletedBadgeTitle => "<SoftDeletedBadgeTitle>";

@@ -456,6 +456,20 @@ internal static class FisherDocumentQueries
             writer.Append(first ? "select * from (" : "\nunion all\nselect * from (");
             first = false;
             writer.Append("select ").Value(entry.Key).Append(" as ").Identifier("alias").Append(", ").Column(Alias, "id").Append(" as ").Identifier("id").Append(", ").Column(Alias, "last_modified").Append(" as ").Identifier("last_modified");
+
+            // The row's own tenant, where the table keeps one: one id lives under many tenants, so the list keys and links its rows by it.
+            writer.Append(", ");
+
+            if (table.Has("tenant_id"))
+            {
+                writer.Column(Alias, "tenant_id");
+            }
+            else
+            {
+                writer.Append("null");
+            }
+
+            writer.Append(" as ").Identifier("tenant_id");
             writer.Append(" from ").Append(table.Quoted).Append(" as ").Identifier(Alias).Append(" where 1 = 1");
             AppendFilter(writer, table, tenantId, FisherDeletedFilter.Hide, null);
             writer.Append(" order by ").Column(Alias, "last_modified").Append(" desc limit ").Value(FisherSqlText.Limit(perTable)).Append(")");

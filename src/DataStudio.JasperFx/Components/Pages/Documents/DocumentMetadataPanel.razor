@@ -74,7 +74,7 @@
             </div>
             <div class="ms-kv-row">
                 <span class="ms-kv-key">id column</span>
-                <span class="ms-kv-value ms-mono">@Detail.IdColumnType.ToString().ToLowerInvariant()</span>
+                <span class="ms-kv-value ms-mono">@(Detail.IdColumnTypeText ?? Detail.IdColumnType.ToString().ToLowerInvariant())</span>
             </div>
         </div>
     </section>

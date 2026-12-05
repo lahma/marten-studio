@@ -149,6 +149,20 @@ internal sealed class MartenStoreText : StoreText
         "Change the events, or rebuild the projection.";
 
     /// <inheritdoc />
+    public override string ProjectionOwnedNote(string id) =>
+        $"Written by its projection from the events of stream '{id}': the studio does not edit it.";
+
+    /// <inheritdoc />
+    public override string? EditorStorageNote => "jsonb does not keep member order or whitespace.";
+
+    /// <inheritdoc />
+    public override string RawJsonNote =>
+        "jsonb does not preserve member order or whitespace. This is Postgres's copy, re-indented - not the bytes the application wrote.";
+
+    /// <inheritdoc />
+    public override string? ContainmentFilterNote => "jsonb containment, the one filter a GIN index serves";
+
+    /// <inheritdoc />
     public override string SoftDeleteDocumentTail(string table) =>
         $"{table}, Marten's own queries stop returning it, and it can be undeleted.";
 

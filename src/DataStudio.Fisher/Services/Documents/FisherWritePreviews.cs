@@ -202,9 +202,35 @@ internal static class FisherWritePreviews
         }
     }
 
-    /// <summary>A strong-typed id, as the text the table holds: its serialized form, without the quotes of a string.</summary>
+    /// <summary>The primitives a Fisher id column holds, and so what a strong-typed id wraps.</summary>
+    private static readonly Type[] InnerIdTypes = [typeof(Guid), typeof(string), typeof(int), typeof(long)];
+
+    /// <summary>
+    /// A strong-typed id, as the text the table holds. The table holds the value the wrapper wraps (a <c>Guid</c>, <c>string</c>, <c>int</c> or <c>long</c>), never the wrapper's own JSON
+    /// (<c>{"value":"..."}</c>), so that value is read: the wrapper's one public member of an id type, as <see cref="FisherWriteTarget" /> finds it. A shape with no such member falls back to its serialized
+    /// form, without the quotes of a string.
+    /// </summary>
     private static string? Unwrapped(ISerializer serializer, object value)
     {
+        Type type = value.GetType();
+
+        object?[] inner =
+        [
+            .. type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(static x => x.GetIndexParameters().Length == 0 && InnerIdTypes.Contains(x.PropertyType)).Select(x => x.GetValue(value)),
+            .. type.GetFields(BindingFlags.Public | BindingFlags.Instance).Where(static x => InnerIdTypes.Contains(x.FieldType)).Select(x => x.GetValue(value)),
+        ];
+
+        if (inner is [{ } only])
+        {
+            return only switch
+            {
+                string text => text,
+                Guid guid => guid.ToString("D", CultureInfo.InvariantCulture),
+                IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+                _ => only.ToString(),
+            };
+        }
+
         string json = serializer.ToJson(value);
 
         return json.Length >= 2 && json[0] == '"' && json[^1] == '"' ? json[1..^1] : json;

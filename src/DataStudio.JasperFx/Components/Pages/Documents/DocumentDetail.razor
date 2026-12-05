@@ -132,7 +132,7 @@
         @if (detail.WrittenByProjection)
         {
             <div class="ms-alert ms-alert-info ms-doc-projection-note" role="status">
-                Written by its projection from the events of stream '@detail.Id': the studio does not edit it.
+                @Settings.StoreText.ProjectionOwnedNote(detail.Id)
             </div>
         }
 
@@ -160,6 +160,7 @@
                               NamingPolicy="detail.NamingPolicy"
                               Label="@($"{Alias} {detail.Id}")"
                               DownloadFileName="@FileName(detail)"
+                              StorageNote="@Settings.StoreText.RawJsonNote"
                               @attributes="JsonCopyOffers.Of(Settings, Settings.StoreText.LinqPathLabel)" />
                 }
             </div>

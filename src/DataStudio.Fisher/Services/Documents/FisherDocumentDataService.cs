@@ -196,7 +196,7 @@ internal sealed partial class FisherDocumentDataService : IDocumentDataService
                     List<RecentDocument> recent = FisherReads.Rows(
                         connection,
                         statement,
-                        static x => new RecentDocument(x.Text("alias") ?? string.Empty, x.Text("id") ?? string.Empty, x.Moment("last_modified") ?? default, CollectionColorizer.HueFor(x.Text("alias"))));
+                        static x => new RecentDocument(x.Text("alias") ?? string.Empty, x.Text("id") ?? string.Empty, x.Moment("last_modified") ?? default, CollectionColorizer.HueFor(x.Text("alias")), x.Text("tenant_id")));
 
                     return RecentDocuments.From(recent);
                 },

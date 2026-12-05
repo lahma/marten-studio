@@ -348,7 +348,20 @@ internal static class DocumentBrowseQueries
 
                 sql.Append("(select @").Append(aliasParameter).Append(" as alias, ")
                     .Append(SqlIdentifier.Quote(DocumentTableInfo.IdColumn)).Append("::text as id, ")
-                    .Append(SqlIdentifier.Quote(lastModified)).Append(" as last_modified\n");
+                    .Append(SqlIdentifier.Quote(lastModified)).Append(" as last_modified, ");
+
+                // The row's own tenant, where the collection keeps one: one id lives under many tenants of a
+                // conjoined collection, so the list keys and links its rows by the tenant too.
+                if (table.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined &&
+                    table.MetadataColumnName(DocumentMetadataColumn.TenantId) is { } rowTenantColumn)
+                {
+                    sql.Append(SqlIdentifier.Quote(rowTenantColumn)).Append("::text as tenant_id\n");
+                }
+                else
+                {
+                    sql.Append("null::text as tenant_id\n");
+                }
+
                 sql.Append(" from ").Append(table.QualifiedName).Append('\n');
                 sql.Append(" where 1 = 1\n");
 

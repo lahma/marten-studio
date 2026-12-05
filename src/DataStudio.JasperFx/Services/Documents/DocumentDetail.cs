@@ -159,6 +159,12 @@ internal sealed record DocumentDetail
 
     /// <summary>The id column's Postgres type, which the not-found message names.</summary>
     public DocumentIdColumnType IdColumnType { get; init; }
+
+    /// <summary>
+    /// The id column's type as the store's own table declares it, for the metadata panel, or <see langword="null" /> where the panel says <see cref="IdColumnType" /> in lower case. A store whose
+    /// id column is not the type the mapping's id has (SQLite keeps a <c>Guid</c> id as text) names what the table has.
+    /// </summary>
+    public string? IdColumnTypeText { get; init; }
 }
 
 /// <summary>

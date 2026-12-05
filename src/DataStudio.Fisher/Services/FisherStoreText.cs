@@ -167,6 +167,19 @@ internal sealed class FisherStoreText : StoreText
     public override string ProjectionOwnedEditRefusal(string id) => FisherWords.WriteProjectionOwned(id);
 
     /// <inheritdoc />
+    public override string ProjectionOwnedNote(string id) => FisherWords.ProjectionOwnedNote(id);
+
+    /// <inheritdoc />
+    public override string? EditorStorageNote => "Fisher saves the document as its type serializes it, so member order and whitespace follow the type.";
+
+    /// <inheritdoc />
+    public override string RawJsonNote => "Fisher keeps the document as JSON text in SQLite. This is that text, re-indented - not the bytes as stored.";
+
+    /// <inheritdoc />
+    /// <remarks>SQLite has no JSON containment operator and no index that serves one, so the search syntax help draws no line for it.</remarks>
+    public override string? ContainmentFilterNote => null;
+
+    /// <inheritdoc />
     public override string SoftDeleteDocumentTail(string table) =>
         $"{table}, Fisher's own queries stop returning it, and it can be undeleted.";
 

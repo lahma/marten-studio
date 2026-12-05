@@ -614,11 +614,12 @@ public class FisherDocumentReadsTests
     {
         await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
 
-        // The fixture's Booking is a snapshot without numeric revisions: not owned. Declared with numeric revisions it is.
+        // The fixture's Booking is a snapshot: a projection writes it with or without numeric revisions (UI-4 D3), and the options say which it is.
         DocumentStore plain = file.Store;
         DocumentMapping booking = plain.Options.Schema.AllMappings().Single(static x => x.DocumentType == typeof(Booking));
 
-        FisherCollections.IsProjectionOwned(plain, booking).Should().BeFalse();
+        booking.UseNumericRevisions.Should().BeFalse();
+        FisherCollections.IsProjectionOwned(plain, booking).Should().BeTrue();
 
         await using DocumentStore revised = DocumentStore.For(o =>
         {

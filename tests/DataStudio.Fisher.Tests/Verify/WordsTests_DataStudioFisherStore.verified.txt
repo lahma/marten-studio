@@ -46,6 +46,9 @@ MultiTenanted()
 [ConnectionSectionTitle]
 Connection
 
+[ContainmentFilterNote]
+(null)
+
 [CrossTenantEstimateNote]
 No estimate in this scope: sqlite_stat1 counts every tenant's tags, and this event store is conjoined-tenanted.
 
@@ -81,6 +84,9 @@ dotnet_type
 
 [DuplicatedFieldCall]
 StoreOptions.Schema.For<T>().Duplicate(x => x.Property)
+
+[EditorStorageNote]
+Fisher saves the document as its type serializes it, so member order and whitespace follow the type.
 
 [EngineName]
 Fisher
@@ -210,6 +216,9 @@ fi_event_progression
 
 [ProjectionThresholdsOption]
 the warning and critical thresholds a projection declares
+
+[RawJsonNote]
+Fisher keeps the document as JSON text in SQLite. This is that text, re-indented - not the bytes as stored.
 
 [RebuildShardTimeoutOption]
 FisherOptions.RebuildShardTimeout
@@ -395,7 +404,10 @@ await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("<nam
 await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("a\"b\\c");
 
 [ProjectionOwnedEditRefusal("<id>")]
-This document is written by its projection from the events of stream '<id>': Fisher stores its revision as the version of that stream, and an edit would move the revision one past it. Change the events, or rebuild the projection.
+The document '<id>' is written by a projection from the events it reads: the projection rewrites it at the next event that touches it, and a revision it keeps as its stream's version would be moved off it. Change the events, or rebuild the projection.
+
+[ProjectionOwnedNote("<id>")]
+The document '<id>' is written by a projection from the events it reads: the studio does not edit it.
 
 [RemovalAlreadyGone("<name>")]
 The row <name> was already gone when Fisher's call was about to be made, so nothing was removed.

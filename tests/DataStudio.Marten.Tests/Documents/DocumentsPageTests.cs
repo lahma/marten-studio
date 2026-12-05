@@ -408,6 +408,33 @@ public class DocumentsPageTests
     }
 
     /// <summary>
+    /// UI-4 D1: one id of a conjoined collection lives under two tenants, and the recent list must draw both rows (a row key of collection and id alone is a duplicate key, which throws and
+    /// ends the page), each linking to its own tenant's document.
+    /// </summary>
+    [Fact]
+    public void The_recent_pseudo_collection_draws_one_id_under_two_tenants_as_two_rows_each_linking_to_its_tenant()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail();
+        context.Data.Recent =
+        [
+            new RecentDocument("customer", "shared", new DateTimeOffset(2026, 9, 14, 12, 0, 0, TimeSpan.Zero), 200, "acme"),
+            new RecentDocument("customer", "shared", new DateTimeOffset(2026, 9, 14, 11, 0, 0, TimeSpan.Zero), 200, "globex"),
+            new RecentDocument("order", "plain", new DateTimeOffset(2026, 9, 14, 10, 0, 0, TimeSpan.Zero), 100),
+        ];
+
+        var page = Render(context, CollectionAliases.Recent);
+
+        string[] links = [.. page.FindAll(".ms-doc-table tbody a.ms-doc-id").Select(static x => x.GetAttribute("href")!)];
+
+        links.Should().HaveCount(3);
+        links[0].Should().Contain("tenant=acme").And.Contain("id=shared");
+        links[1].Should().Contain("tenant=globex").And.Contain("id=shared");
+        links[2].Should().NotContain("tenant=");
+        page.TextOfAll(".ms-doc-table tbody .ms-recent-tenant").Should().Equal("acme", "globex");
+    }
+
+    /// <summary>
     /// The <c>_recent</c> region draws the reason it has no rows, rather than an empty table.
     /// </summary>
     /// <remarks>

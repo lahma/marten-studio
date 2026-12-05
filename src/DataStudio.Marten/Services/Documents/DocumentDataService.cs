@@ -475,7 +475,8 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
                         alias,
                         reader.GetString(1),
                         reader.GetFieldValue<DateTimeOffset>(2),
-                        CollectionColorizer.HueFor(alias)));
+                        CollectionColorizer.HueFor(alias),
+                        reader.IsDBNull(3) ? null : reader.GetString(3)));
                 }
             }
 

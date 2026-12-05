@@ -46,6 +46,9 @@
 [ConnectionSectionTitle]
 <ConnectionSectionTitle>
 
+[ContainmentFilterNote]
+<ContainmentFilterNote>
+
 [CrossTenantEstimateNote]
 <CrossTenantEstimateNote>
 
@@ -81,6 +84,9 @@
 
 [DuplicatedFieldCall]
 <DuplicatedFieldCall>
+
+[EditorStorageNote]
+<EditorStorageNote>
 
 [EngineName]
 <EngineName>
@@ -210,6 +216,9 @@
 
 [ProjectionThresholdsOption]
 <ProjectionThresholdsOption>
+
+[RawJsonNote]
+<RawJsonNote>
 
 [RebuildShardTimeoutOption]
 <RebuildShardTimeoutOption>
@@ -396,6 +405,9 @@
 
 [ProjectionOwnedEditRefusal("<id>")]
 <ProjectionOwnedEditRefusal(<id>)>
+
+[ProjectionOwnedNote("<id>")]
+<ProjectionOwnedNote(<id>)>
 
 [RemovalAlreadyGone("<name>")]
 <RemovalAlreadyGone(<name>)>
