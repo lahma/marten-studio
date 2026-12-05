@@ -47,7 +47,7 @@ internal static partial class FisherLog
     /// <summary>9806, with the user's name, the row's name and the scope escaped and bounded.</summary>
     public static void OrphanedProgressionRemovalRefused(this ILogger logger, string user, string row, string storeKey, string databaseId, string reason)
     {
-        (user, row, storeKey, databaseId) = (StudioLogValue.Cap(user), StudioLogValue.Cap(row), StudioLogValue.Cap(storeKey), StudioLogValue.Cap(databaseId));
+        (user, row, storeKey, databaseId, reason) = (StudioLogValue.Cap(user), StudioLogValue.Cap(row), StudioLogValue.Cap(storeKey), StudioLogValue.Cap(databaseId), StudioLogValue.CapText(reason));
         logger.FisherOrphanRemovalRefusedRaw(user, row, storeKey, databaseId, reason);
     }
 }

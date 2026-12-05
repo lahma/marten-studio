@@ -59,6 +59,19 @@ internal sealed class FisherProgressionClassifier
     /// <summary>Every registered shard identity, in ordinal order.</summary>
     public IReadOnlyList<string> RegisteredIdentities => [.. shards.Keys.Order(StringComparer.Ordinal)];
 
+    /// <summary>
+    /// Whether removing this orphan would reach a projection this store registers. Fisher's removal of a row also deletes the parked identities and the slice-index rows of the projection name and
+    /// version the row's name parses to - across every tenant, and the whole slice index - so a row that names a registered projection at its registered version (a tenant's row of a registered
+    /// shard, a shard the projection does not run, a projection that is not async) would empty what that projection's running shards read. A row of another version of it is the old version's alone.
+    /// </summary>
+    /// <param name="row">What <see cref="Classify" /> answered.</param>
+    public static bool RemovalReachesALiveProjection(ProgressionRowClass row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        return row.Kind == ProgressionRowKind.Orphan && row.Projection is not null && row.Reason != OrphanReason.OtherVersion;
+    }
+
     /// <summary>Classifies one row by its name.</summary>
     /// <param name="progressionName">The row's <c>name</c>.</param>
     public ProgressionRowClass Classify(string progressionName)

@@ -22,11 +22,15 @@ internal sealed class FisherProjectionFile : IDisposable
     /// <summary>The one shard the projection runs as.</summary>
     public const string Shard = "Booking:All";
 
-    private FisherProjectionFile(string folder, int events)
+    private FisherProjectionFile(string folder, int events, bool sliceIndexed)
     {
         Folder = folder;
         Events = events;
+        SliceIndexed = sliceIndexed;
     }
+
+    /// <summary>Whether the store also registers <c>Orders</c>, a multi-stream projection that keeps a slice index (shard <c>Orders:All</c>, table <c>fi_slice_index_orders</c>).</summary>
+    public bool SliceIndexed { get; }
 
     /// <summary>The folder the file is in.</summary>
     public string Folder { get; }
@@ -40,22 +44,29 @@ internal sealed class FisherProjectionFile : IDisposable
     /// <summary>The store's configuration: events with string stream ids, and <c>Booking</c> as an async snapshot.</summary>
     /// <param name="options">The store's options.</param>
     /// <param name="file">The file's path.</param>
-    public static void Configure(StoreOptions options, string file)
+    /// <param name="sliceIndexed">Whether to register the slice-indexed <c>Orders</c> projection too.</param>
+    public static void Configure(StoreOptions options, string file, bool sliceIndexed = false)
     {
         options.Connection("Data Source=" + file);
         options.Events.StreamIdentity = StreamIdentity.AsString;
         options.Projections.Snapshot<Booking>(SnapshotLifecycle.Async);
+
+        if (sliceIndexed)
+        {
+            options.Projections.Add(new OrdersTallyProjection(), ProjectionLifecycle.Async);
+        }
     }
 
     /// <summary>Makes the file: its tables, and <paramref name="events" /> streams of one event each. The store that made it is gone when this returns.</summary>
     /// <param name="events">How many streams.</param>
-    public static async Task<FisherProjectionFile> CreateAsync(int events = 3)
+    /// <param name="sliceIndexed">Whether the store also registers the slice-indexed <c>Orders</c> projection.</param>
+    public static async Task<FisherProjectionFile> CreateAsync(int events = 3, bool sliceIndexed = false)
     {
         string folder = Path.Combine(Path.GetTempPath(), "ds-fisher-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
-        FisherProjectionFile file = new(folder, events);
+        FisherProjectionFile file = new(folder, events, sliceIndexed);
 
-        await using (DocumentStore store = DocumentStore.For(o => Configure(o, file.FilePath)))
+        await using (DocumentStore store = DocumentStore.For(o => Configure(o, file.FilePath, sliceIndexed)))
         {
             await store.ApplyAllConfiguredChangesToDatabaseAsync();
 
@@ -91,7 +102,7 @@ internal sealed class FisherProjectionFile : IDisposable
 
                 AddKitSingletons(services);
 
-                FisherConfigurationExpression expression = services.AddFisher(o => Configure(o, FilePath));
+                FisherConfigurationExpression expression = services.AddFisher(o => Configure(o, FilePath, SliceIndexed));
 
                 if (daemon)
                 {
@@ -125,6 +136,29 @@ internal sealed class FisherProjectionFile : IDisposable
         command.Parameters.AddWithValue("$name", name);
         command.Parameters.AddWithValue("$seq", sequence);
         await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>Runs one statement on a connection of the test's own: the rows a daemon of an earlier deployment would have left.</summary>
+    /// <param name="sql">The statement.</param>
+    public async Task ExecuteAsync(string sql)
+    {
+        await using SqliteConnection connection = new("Data Source=" + FilePath + ";Pooling=False");
+        await connection.OpenAsync();
+        await using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>How many rows a table of the file holds.</summary>
+    /// <param name="table">The table's name.</param>
+    public async Task<long> CountAsync(string table)
+    {
+        await using SqliteConnection connection = new("Data Source=" + FilePath + ";Pooling=False;Mode=ReadOnly");
+        await connection.OpenAsync();
+        await using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "select count(*) from " + table;
+
+        return Convert.ToInt64(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
     }
 
     /// <summary>Every progression row of the file, name to position, read on a connection of the test's own.</summary>
@@ -195,5 +229,28 @@ internal sealed class RunningDaemon : IAsyncDisposable
     {
         await coordinator.StopAsync(CancellationToken.None);
         SqliteConnection.ClearAllPools();
+    }
+}
+
+/// <summary>What the slice-indexed projection keeps.</summary>
+public class OrderTally
+{
+    public Guid Id { get; set; }
+
+    public int Count { get; set; }
+
+    public void Apply(OrderPlaced placed) => Count++;
+}
+
+/// <summary>A multi-stream projection grouped by a delegate, which keeps a slice index (<c>fi_slice_index_orders</c>) and parks failing identities.</summary>
+public partial class OrdersTallyProjection : global::Fisher.Projections.MultiStreamProjection<OrderTally, Guid>
+{
+    public static readonly Guid Shared = Guid.Parse("6a9e05a4-41d1-4b3b-9a4c-6c3c4b1d2e02");
+
+    public OrdersTallyProjection()
+    {
+        Name = "Orders";
+        Identity<OrderPlaced>(_ => Shared);
+        Options.UseSliceIndex();
     }
 }

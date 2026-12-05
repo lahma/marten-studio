@@ -40,6 +40,6 @@ internal static partial class FisherAllowedCalls
         (Progression, "TryCorrectProgressInDatabaseAsync", "AdvancedOperations",
             "CorrectProgression: pulls every progression row of the file Fisher picks back to the highest real sequence (every file of a store of several, when no tenant is selected, which the visitor is asked for); Fisher first ensures the event storage"),
         (Progression, "DeleteProjectionProgressByShardNameAsync", "IEventDatabase",
-            "CorrectProgression and the file as a whole: removes one progression row by its exact name, after the studio has read the table again and found it still orphaned; one delete on the file's own connection, which ensures no storage (a missing table is left as it is) - and the module never reaches it for a runtime tenant's file, the one that migrates on first use"),
+            "CorrectProgression and the file as a whole: removes one progression row by its exact name, after the studio has read the table again and found it still orphaned and not a registered projection's at its registered version (the call also deletes the parked identities and slice-index rows of the version the name belongs to, for every tenant); one delete on the file's own connection, which ensures no storage (a missing table is left as it is) - and the module never reaches it for a runtime tenant's file, the one that migrates on first use"),
     ];
 }
