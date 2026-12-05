@@ -183,8 +183,8 @@ partial class Build : FalloutBuild,
     // job's own timeout with nothing said. Not the three integration suites: their Playwright and live tests may legitimately run long.
     Configure<DotNetTestSettings, Project> ITest.TestProjectSettings => (_, project) => WithBlameHang(_, project);
 
-    /// <summary>The test projects that run without Docker or a browser: nothing in them takes ten minutes, so a test that does is hung.</summary>
-    static readonly string[] BlameHangTestProjects = ["DataStudio.Tests", "DataStudio.Marten.Tests", "DataStudio.Postgres.Tests", "DataStudio.Sqlite.Tests", "DataStudio.Kafka.Tests", "DataStudio.Kafka.Wolverine.Tests"];
+    /// <summary>The test projects that run without Docker: nothing in them takes ten minutes, so a test that does is hung.</summary>
+    static readonly string[] BlameHangTestProjects = ["DataStudio.Tests", "DataStudio.Marten.Tests", "DataStudio.Postgres.Tests", "DataStudio.Sqlite.Tests", "DataStudio.Fisher.Tests", "DataStudio.Kafka.Tests", "DataStudio.Kafka.Wolverine.Tests"];
 
     /// <summary>How long a single fast-suite test may run before the run is stopped and a mini dump taken (<c>--blame-hang-timeout</c>).</summary>
     const string BlameHangTimeout = "10m";
