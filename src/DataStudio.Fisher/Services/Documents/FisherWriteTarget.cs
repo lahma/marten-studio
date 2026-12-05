@@ -111,7 +111,7 @@ internal sealed class FisherWriteTarget
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(alias);
 
-        DocumentMapping? mapping = store.Options.Schema.AllMappings().FirstOrDefault(x => string.Equals(x.Alias, alias, StringComparison.Ordinal));
+        DocumentMapping? mapping = store.Options.Schema.AllMappings().FirstOrDefault(x => string.Equals(x.Alias, alias, StringComparison.OrdinalIgnoreCase));
 
         return mapping is null ? null : new FisherWriteTarget(mapping);
     }

@@ -30,7 +30,9 @@ namespace DataStudio.Fisher.Services.Documents;
 /// sub-class is not public in Fisher, so a row's own type is found from what the application has loaded (<see cref="FisherWriteTarget" />).
 /// </para>
 /// <para>
-/// Fisher has no document a projection writes with its stream's version as the revision (no <c>UseVersionFromMatchingStream</c> at rc.4), so no edit is refused for that reason.
+/// <b>A document a projection writes is not edited</b> (the kit's <c>ProjectionOwnedDocuments</c>, detected as the reads detect it: <see cref="FisherCollections.IsProjectionOwned" />). Fisher writes a
+/// projected document with numeric revisions as an overwrite whose revision is the version of its stream (fisher#369), and a save here would move it one past: the preview and the save are refused
+/// before the row is read, a delete and an undelete are not (a rebuild recreates the document, and neither touches the revision).
 /// </para>
 /// </remarks>
 internal sealed class FisherDocumentWriteService : IDocumentWriteService
@@ -230,11 +232,11 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
 
     private async Task<WritePreview> PreviewCoreAsync(FisherResolvedScope resolved, string alias, string id, string editedJson, CancellationToken cancellationToken)
     {
-        Loaded loaded = await LoadAsync(resolved, alias, [id], cancellationToken).ConfigureAwait(false);
+        Loaded loaded = await LoadAsync(resolved, alias, [id], cancellationToken, forEdit: true).ConfigureAwait(false);
 
         if (loaded.Refusal is { } refusal)
         {
-            return WritePreview.Refused(alias, id, refusal, editedJson: editedJson);
+            return WritePreview.Refused(alias, id, refusal, editedJson: editedJson, auditReason: loaded.AuditReason);
         }
 
         FisherWriteTarget target = loaded.Target!;
@@ -282,11 +284,11 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         bool acknowledgeDrops,
         CancellationToken cancellationToken)
     {
-        Loaded loaded = await LoadAsync(resolved, alias, [id], cancellationToken).ConfigureAwait(false);
+        Loaded loaded = await LoadAsync(resolved, alias, [id], cancellationToken, forEdit: true).ConfigureAwait(false);
 
         if (loaded.Refusal is { } refusal)
         {
-            return WriteResult.Refused(refusal);
+            return WriteResult.Refused(refusal, preview: null, auditReason: loaded.AuditReason);
         }
 
         FisherWriteTarget target = loaded.Target!;
@@ -509,13 +511,17 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
 
         for (int i = 0; i < ids.Count; i++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
             Found found = loaded.Rows[i];
+
+            // Each id commits on its own, so a cancellation does not undo what went before it: the rest are not attempted, and the entry the caller writes says how many were deleted.
+            if (failure is null && cancellationToken.IsCancellationRequested)
+            {
+                failure = FisherWords.WriteBulkCancelled(DeletedCount(outcomes, i));
+            }
 
             if (failure is not null)
             {
-                outcomes[i] = DeleteResult.Refused(alias, ids[i], FisherWords.WriteBulkNotAttempted);
+                outcomes[i] = DeleteResult.Refused(alias, ids[i], failure.StartsWith(FisherWords.WriteBulkCancelledStem, StringComparison.Ordinal) ? FisherWords.WriteBulkNotAttemptedCancelled : FisherWords.WriteBulkNotAttempted);
             }
             else if (found.Error is { } error)
             {
@@ -541,7 +547,13 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
                     outcomes[i] = await DeleteOneAsync(resolved, target, alias, row, ids[i], cancellationToken).ConfigureAwait(false);
                     done[row.Id] = outcomes[i];
                 }
-                catch (Exception exception) when (exception is not OperationCanceledException)
+                catch (OperationCanceledException)
+                {
+                    // Cancelled inside Fisher's write: whether this one committed first is not known, and the entry says so rather than guess.
+                    failure = FisherWords.WriteBulkCancelled(DeletedCount(outcomes, i));
+                    outcomes[i] = DeleteResult.Refused(alias, ids[i], FisherWords.WriteBulkCancelledInFlight);
+                }
+                catch (Exception exception)
                 {
                     failure = AuditLine(exception);
                     outcomes[i] = DeleteResult.Refused(alias, ids[i], FisherWords.WriteBulkFailed(exception.GetType().Name), failure);
@@ -551,6 +563,8 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
 
         return (BulkDeleteResult.Completed([.. outcomes]), failure);
     }
+
+    private static int DeletedCount(DeleteResult?[] outcomes, int before) => outcomes.Take(before).Count(static x => x is { Changed: true });
 
     // ---- the front door and the read ----
 
@@ -573,7 +587,8 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
     /// <param name="Target">The collection, or <see langword="null" /> when it was refused.</param>
     /// <param name="Refusal">Why nothing was read, or <see langword="null" />.</param>
     /// <param name="Rows">One entry per id asked for.</param>
-    private sealed record Loaded(FisherWriteTarget? Target, string? Refusal, IReadOnlyList<Found> Rows);
+    /// <param name="AuditReason">What the audit records instead of <paramref name="Refusal" />, when the two differ.</param>
+    private sealed record Loaded(FisherWriteTarget? Target, string? Refusal, IReadOnlyList<Found> Rows, string? AuditReason = null);
 
     /// <param name="Row">The row, or <see langword="null" /> when there is none.</param>
     /// <param name="Error">Why the id could not be looked up, or <see langword="null" />.</param>
@@ -582,7 +597,7 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
     /// <summary>
     /// The refusals that need no row - no such collection, the file Fisher would pick, a table the file lacks, a tenant the collection needs - and then the rows, read on the guarded connection.
     /// </summary>
-    private async Task<Loaded> LoadAsync(FisherResolvedScope resolved, string alias, IReadOnlyList<string> ids, CancellationToken cancellationToken, bool requireSoftDelete = false)
+    private async Task<Loaded> LoadAsync(FisherResolvedScope resolved, string alias, IReadOnlyList<string> ids, CancellationToken cancellationToken, bool requireSoftDelete = false, bool forEdit = false)
     {
         string shown = WriteAuditText.Sanitize(alias, WriteAuditText.MaxTokenLength);
 
@@ -594,6 +609,12 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         if (requireSoftDelete && !target.SoftDeleted)
         {
             return new Loaded(null, FisherWords.WriteNotSoftDeleted(shown), []);
+        }
+
+        // Before a file is touched: a document a projection writes is not edited, whatever the page shows (the kit's contract: the service refuses, not only the page).
+        if (forEdit && FisherCollections.IsProjectionOwned(resolved.Store, target.Mapping))
+        {
+            return new Loaded(null, FisherWords.WriteProjectionOwned(WriteAuditText.Sanitize(ids.Count > 0 ? ids[0] : string.Empty, WriteAuditText.MaxTokenLength)), [], ProjectionOwnedDocuments.AuditReason);
         }
 
         // Rule W-T: the file Fisher will pick for the tenant it is given must be the file this scope resolved.

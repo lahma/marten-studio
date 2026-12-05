@@ -18,7 +18,7 @@ internal static partial class FisherWords
     /// <param name="alias">The alias, escaped and bounded.</param>
     /// <param name="file">The file's name, without its directory.</param>
     public static string WriteTableNotCreated(string alias, string file) =>
-        "The table of '" + alias + "' has not been created in file '" + file + "', and Fisher would create it to write: Data Studio never creates one. Apply the schema first (the Schema page). Nothing was written.";
+        "The table of '" + alias + "' has not been created in file '" + file + "', and Fisher would create it to write (or refuse, where the store's AutoCreate is None): Data Studio never creates one. Apply the schema first (the Schema page). Nothing was written.";
 
     /// <summary>The table does not have the column the collection's concurrency is kept in.</summary>
     /// <param name="alias">The alias, escaped and bounded.</param>
@@ -161,6 +161,27 @@ internal static partial class FisherWords
     /// <summary>An id of a bulk delete that was not attempted because an earlier one failed.</summary>
     public static string WriteBulkNotAttempted =>
         "Not attempted: an earlier document of this selection could not be deleted. Fisher deletes one document at a time, so the ones before it are deleted.";
+
+    /// <summary>A document a projection writes: an edit would move its revision off its stream's version.</summary>
+    /// <param name="id">The document's id, which is also the id of the stream its projection reads, escaped and bounded.</param>
+    public static string WriteProjectionOwned(string id) =>
+        "This document is written by its projection from the events of stream '" + id + "': Fisher stores its revision as the version of that stream, and an edit would move the revision one past it. Change the events, or rebuild the projection.";
+
+    /// <summary>The stem of the note a cancelled bulk delete leaves in the audit entry.</summary>
+    public const string WriteBulkCancelledStem = "Cancelled after ";
+
+    /// <summary>What the audit entry of a bulk delete says when it was cancelled part of the way: the deletes already made stay made.</summary>
+    /// <param name="deleted">How many documents were deleted before it stopped.</param>
+    public static string WriteBulkCancelled(int deleted) =>
+        WriteBulkCancelledStem + deleted.ToString(CultureInfo.InvariantCulture) + " deleted; Fisher commits each document on its own, so those stay deleted.";
+
+    /// <summary>An id of a cancelled bulk delete that was not started.</summary>
+    public static string WriteBulkNotAttemptedCancelled =>
+        "Not attempted: the delete was cancelled before it reached this document.";
+
+    /// <summary>The id a bulk delete was cancelled in the middle of.</summary>
+    public static string WriteBulkCancelledInFlight =>
+        "The delete was cancelled while this document was being deleted, so it is not known whether it went: look at the document.";
 
     /// <summary>An id of a bulk delete that Fisher failed on.</summary>
     /// <param name="exceptionType">The exception's type name.</param>
