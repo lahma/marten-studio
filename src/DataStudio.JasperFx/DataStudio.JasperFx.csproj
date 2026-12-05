@@ -57,6 +57,21 @@
   </ItemGroup>
 
   <!--
+    The kit is compiled WITHOUT the JasperFx aggregate source generator, exactly as the Marten module is (MartenWithoutTheJasperFxSourceGenerator in src/DataStudio.Marten/DataStudio.Marten.csproj,
+    where the reasoning and the measurements are): from JasperFx 2.75 the generator stamps [assembly: JasperFx.Events.Aggregation.JasperFxSourceGeneratorApplied] into every assembly it
+    processes, which would put a JasperFx attribute on the shipped DataStudio.JasperFx.dll. The kit declares no aggregate and no projection, so there is nothing to generate. JasperFx.Events itself
+    brings no generator (its package has only buildTransitive targets), but a store library that reaches this project's graph may bundle one (Marten does), and the kit must not depend on which.
+    This file is not packed, so a consumer sees none of it. JasperFxSourceGeneratorTests pins it.
+  -->
+  <Target Name="StoreKitWithoutTheJasperFxSourceGenerator" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_StoreKitJasperFxGenerator Include="@(Analyzer)"
+                                  Condition="'%(Filename)%(Extension)' == 'JasperFx.Events.SourceGenerator.dll'" />
+      <Analyzer Remove="@(_StoreKitJasperFxGenerator)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
     The kit depends on exactly its own DataStudio, DataStudio.Database.Core and DataStudio.Database: `[x.y.z]` for each in the nuspec, not NuGet's default `>= x.y.z`. The assemblies
     are one program split in files - each of the three grants this assembly its internals - so a kit beside another build of any is a MissingMethodException on the first internal
     signature that moved. The same mechanism, for the same reason, as DataStudioDatabasePinsShellExactly in src/DataStudio.Database/DataStudio.Database.csproj (GenerateNuspec hands
