@@ -19,7 +19,8 @@ public class OrphanedProgressionCheckTests
         [new RegisteredShard("Trips:V2:All", "Trips", GatesSideEffectsBehindPriorVersion: true), new RegisteredShard("Orders:All", "Orders")],
         [new RegisteredSource("Trips", ProjectionLifecycle.Async, 2), new RegisteredSource("Orders", ProjectionLifecycle.Async, 1)],
         new Dictionary<string, string>(),
-        tenantPartitionedEvents: true);
+        tenantPartitionedEvents: true,
+        isBookkeepingRow: ProjectionDataService.IsBookkeepingRow);
 
     private static OrphanedRowFact Row(string name, long sequence = 40) => new(name, sequence, Now, Classifier.Classify(name));
 

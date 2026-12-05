@@ -183,7 +183,7 @@ internal sealed partial class ProjectionDataService
         }
 
         List<ShardProgress> merged = MergeProgress(
-            projections, states, NoLiveState, 0, byName, ProgressionRowClassifier.For(resolved.Store, projections));
+            projections, states, NoLiveState, 0, byName, MartenProgressionRows.For(resolved.Store, projections));
 
         return OrphanRowsOf(merged).FirstOrDefault(x => string.Equals(x.ShardName, rowName, StringComparison.Ordinal));
     }

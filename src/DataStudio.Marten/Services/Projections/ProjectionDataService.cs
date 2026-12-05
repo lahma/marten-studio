@@ -867,7 +867,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             }
         }
 
-        projections.AddRange(ProgressionRowClassifier.SubscriptionsOf(store, listed));
+        projections.AddRange(MartenProgressionRows.SubscriptionsOf(store, listed));
         projections.Sort(static (left, right) => string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase));
 
         return projections;
@@ -1151,7 +1151,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             liveState.Latest(resolved.Registration.Key, resolved.Database.Id.Identity),
             stored.HighWaterMark,
             stored.Rows,
-            ProgressionRowClassifier.For(resolved.Store, stored.Projections));
+            MartenProgressionRows.For(resolved.Store, stored.Projections));
 
     /// <summary>
     /// The shard rows the page draws, from three sources - each projection's own shards, a composite's members, and the

@@ -34,7 +34,8 @@ public class ProgressionRowClassifierTests
             new RegisteredSource("BundleMember", ProjectionLifecycle.Async, 1),
         ],
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["BundleMember:All"] = "Bundle" },
-        tenantPartitioned);
+        tenantPartitioned,
+        ProjectionDataService.IsBookkeepingRow);
 
     [Theory]
     [InlineData("HighWaterMark")]
@@ -201,7 +202,7 @@ public class ProgressionRowClassifierTests
         audit.ShardNames.Should().Equal("Audit:All");
         projections.Single(static x => x.Name == "Solo").IsSubscription.Should().BeFalse();
 
-        ProgressionRowClassifier classifier = ProgressionRowClassifier.For(store, projections);
+        ProgressionRowClassifier classifier = MartenProgressionRows.For(store, projections);
         classifier.Classify("Audit:All").Kind.Should().Be(ProgressionRowKind.Shard);
         classifier.Classify("Solo:All").Kind.Should().Be(ProgressionRowKind.Shard);
         classifier.Classify("Retired:All").Kind.Should().Be(ProgressionRowKind.Orphan);
@@ -220,7 +221,7 @@ public class ProgressionRowClassifierTests
             options.Projections.Add(solo, ProjectionLifecycle.Async);
         });
 
-        ProgressionRowClassifier classifier = ProgressionRowClassifier.For(store, ProjectionDataService.RegisteredProjectionsOf(store));
+        ProgressionRowClassifier classifier = MartenProgressionRows.For(store, ProjectionDataService.RegisteredProjectionsOf(store));
 
         classifier.Classify("Solo:V3:All").Kind.Should().Be(ProgressionRowKind.Shard);
 
