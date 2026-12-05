@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -59,6 +60,21 @@ public class FisherFenceTests
         References(document, "PackageReference").Should().Equal(["Fisher"], "the module takes Fisher and no store, driver or bundle of its own");
         References(document, "ProjectReference").Should().BeEquivalentTo(AllowedProjects);
         ForbiddenInProject(document).Should().BeEmpty(string.Join(", ", ForbiddenInProject(document)));
+    }
+
+    /// <summary>
+    /// Fisher 2.0.0-rc.4 bundles JasperFx's source generator, which stamps a JasperFx attribute on the assembly it processes (a marker the Marten module, the store kit and the Kafka adapter keep off
+    /// theirs, and the public API baseline with it). The project takes the generator out of its own compilation, and the shipped assembly carries no marker.
+    /// </summary>
+    [Fact]
+    public void The_project_takes_the_jasperfx_source_generator_out_of_its_compilation_and_the_assembly_carries_no_marker()
+    {
+        string project = File.ReadAllText(RepositoryRoot.Combine("src", Module, Module + ".csproj"));
+
+        project.Should().Contain("FisherWithoutTheJasperFxSourceGenerator").And.Contain("JasperFx.Events.SourceGenerator.dll");
+
+        typeof(FisherOptions).Assembly.GetCustomAttributes().Select(static x => x.GetType().FullName)
+            .Should().NotContain("JasperFx.Events.Aggregation.JasperFxSourceGeneratorAppliedAttribute", "the generator did not run over this assembly");
     }
 
     [Fact]

@@ -391,7 +391,7 @@ internal static class SqliteWords
 
     /// <summary>What the Connection page says to a visitor the scope policy refused.</summary>
     public static string ConnectionNotAuthorized =>
-        "Your account may not see how this database is connected to. The source policy (" + SqliteText.OptionsName + ".SourceAuthorizationPolicy) refused it, and the connection of a database belongs to no tenant.";
+        SqliteOptionWords.ConnectionNotAuthorized(SqliteText.OptionsName, SqliteText.ScopePolicyOptionName);
 
     /// <summary>The lead of the Connection page.</summary>
     public static string ConnectionLead =>
@@ -466,7 +466,7 @@ internal static class SqliteWords
 
     /// <summary>What the Storage page says to a visitor the scope policy refused.</summary>
     public static string StorageNotAuthorized =>
-        "Your account may not see this database's storage. The source policy (" + SqliteText.OptionsName + ".SourceAuthorizationPolicy) refused it, and the size of a database belongs to no tenant.";
+        SqliteOptionWords.StorageNotAuthorized(SqliteText.OptionsName, SqliteText.ScopePolicyOptionName);
 
     /// <summary>The lead of the Storage page.</summary>
     public static string StorageLead =>
@@ -484,9 +484,7 @@ internal static class SqliteWords
         "Per-table sizes need a SQLite built with the dbstat table (SQLITE_ENABLE_DBSTAT_VTAB), and this application's SQLite was built without it.";
 
     /// <summary>What the page says about measuring tables.</summary>
-    public static string MeasureNote =>
-        "Measuring reads every page of the file, for up to QueryTimeout: on a rollback-journal database the application's writes wait meanwhile, and in WAL the -wal file grows. "
-        + "It needs " + SqliteText.OptionsName + ".Capabilities.BrowseDatabase, is recorded in the Activity log, runs only when you ask, one run at a time, and is not repeated by Refresh.";
+    public static string MeasureNote => SqliteOptionWords.MeasureNote(SqliteText.OptionsName);
 
     /// <summary>What the audit ring calls measuring the tables.</summary>
     public const string MeasureAction = "Measure table sizes";
@@ -503,8 +501,7 @@ internal static class SqliteWords
         "Measuring the tables is off because " + readOnlyOption + " is true, which turns " + turnedOff + " off.";
 
     /// <summary>What the page says to a visitor the write policy refused.</summary>
-    public static string MeasureNotAuthorized =>
-        "Your account may not measure the tables here. The write policy (" + SqliteText.OptionsName + ".WriteAuthorizationPolicy) refused it: measuring reads every page of the file.";
+    public static string MeasureNotAuthorized => SqliteOptionWords.MeasureNotAuthorized(SqliteText.OptionsName);
 
     /// <summary>The audit entry's outcome of a measurement that completed.</summary>
     /// <param name="tables">How many tables it measured.</param>

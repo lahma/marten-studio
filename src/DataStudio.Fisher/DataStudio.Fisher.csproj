@@ -43,4 +43,18 @@
     <InternalsVisibleTo Include="DataStudio.Fisher.Tests" />
   </ItemGroup>
 
+  <!--
+    Fisher 2.0.0-rc.4 bundles analyzers/dotnet/cs/JasperFx.Events.SourceGenerator.dll, which stamps [assembly: JasperFx.Events.Aggregation.JasperFxSourceGeneratorApplied] on every assembly it
+    processes: a JasperFx attribute on the shipped DataStudio.Fisher.dll and, with it, in the public API baseline. This module declares no aggregate or projection, so nothing here relies on generated
+    code; the generator is taken out of this compilation only, as the Marten module's and the Kafka adapter's are (and the store kit's). A host's own Fisher reference brings it to the host's own projects
+    as before. BeforeTargets="CoreCompile", like JasperFx.Events' own dedupe target, so design-time builds see the same analyzer list as a real one. FisherFenceTests pins the target and the absence of the marker.
+  -->
+  <Target Name="FisherWithoutTheJasperFxSourceGenerator" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_FisherJasperFxGenerator Include="@(Analyzer)"
+                                Condition="'%(Filename)%(Extension)' == 'JasperFx.Events.SourceGenerator.dll'" />
+      <Analyzer Remove="@(_FisherJasperFxGenerator)" />
+    </ItemGroup>
+  </Target>
+
 </Project>
