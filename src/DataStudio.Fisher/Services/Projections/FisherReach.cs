@@ -93,7 +93,7 @@ internal sealed class FisherReach
     /// <param name="resolved">The scope as it resolved.</param>
     /// <param name="capability">The capability the call needs.</param>
     /// <param name="cancellationToken">Cancels the question.</param>
-    /// <exception cref="StudioNotAuthorizedException">A policy refused; a store whose files cannot be listed is refused as a scope the visitor may not reach.</exception>
+    /// <exception cref="StudioNotAuthorizedException">A policy refused; a store whose files cannot all be listed (a listing that is not complete, or is truncated) is refused as a scope the visitor may not reach.</exception>
     public async Task RequireEveryFileOfTheStoreAsync(FisherResolvedScope resolved, StudioCapability capability, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(resolved);
@@ -103,7 +103,16 @@ internal sealed class FisherReach
             return;
         }
 
-        foreach (FisherFile file in (await FilesOfAsync(resolved, cancellationToken).ConfigureAwait(false)))
+        FisherTenancyListing listing = await reader.ListAsync(resolved.StoreKey, resolved.Store, cancellationToken).ConfigureAwait(false);
+
+        // A listing that is not whole - a registry not created or not readable, a source of the application's own, more files than the studio lists - names fewer files than Fisher's pause stops, so
+        // the visitor cannot be asked about every one and is refused.
+        if (listing.State != FisherTenantListing.Complete || listing.IsTruncated)
+        {
+            throw new StudioNotAuthorizedException(resolved.Scope);
+        }
+
+        foreach (FisherFile file in listing.Files)
         {
             await RequireDatabaseAsync(resolved, file.Identity, tenantId: null, capability, cancellationToken).ConfigureAwait(false);
         }

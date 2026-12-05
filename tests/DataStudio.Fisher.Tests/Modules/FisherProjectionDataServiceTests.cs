@@ -1,5 +1,6 @@
 using Fisher;
 
+using JasperFx.Events.Daemon;
 using JasperFx.MultiTenancy;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -660,6 +661,136 @@ public class FisherProjectionDataServiceTests
         logged.Where(static x => x.Id == 9806).Should().HaveCount(2).And.OnlyContain(static x => x.Text.Contains("refused user", StringComparison.Ordinal) && x.Text.EndsWith(OrphanWording.RemovalNoLongerOrphan, StringComparison.Ordinal));
         logged.Should().NotContain(static x => x.Id == 9805, "nothing was about to be removed");
         Entries(scope, FisherWords.RemoveOrphanAction).Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded);
+    }
+
+    [Fact]
+    public async Task An_orphan_that_names_a_registered_projection_at_its_version_is_refused_because_Fishers_removal_would_empty_its_slice_index_and_parked_identities()
+    {
+        using FisherProjectionFile file = await FisherProjectionFile.CreateAsync(sliceIndexed: true);
+
+        // What a running Orders projection holds: its slice index and a parked identity, and a tenant's row beside the shard's own.
+        await file.ExecuteAsync("insert into fi_slice_index_orders (tenant_id, identity, seq_id) values ('*DEFAULT*', 'a', 1), ('*DEFAULT*', 'a', 2)");
+        await file.ExecuteAsync("insert into fi_parked_identities (projection_name, projection_version, shard_key, tenant_id, identity, identity_type, first_failing_seq, resume_after) values ('Orders', 1, 'All', '*DEFAULT*', 'a', 'string', 1, 1)");
+        await file.InsertProgressionAsync("Orders:All", 2);
+        await file.InsertProgressionAsync("Orders:All:acme", 2);
+        await file.InsertProgressionAsync("Orders:Shard3", 2);
+        await file.InsertProgressionAsync("Ghost:All", 1);
+        List<(int Id, string Text)> logged = [];
+        using ServiceProvider host = file.Host(daemon: false, null, services => services.AddLogging(builder => builder.AddProvider(new RecordingProvider(logged))));
+        using IServiceScope scope = host.CreateScope();
+        IProjectionDataService service = ServiceOf(scope);
+
+        ProjectionsView view = await service.GetProjectionsAsync(Scope, Token);
+
+        // The page: the rows that name Orders at its registered version are listed, and have no Remove and no call; the one nothing registers has both.
+        view.Orphans.Rows.Select(static x => x.Name).Should().BeEquivalentTo(["Orders:All:acme", "Orders:Shard3", "Ghost:All"]);
+        view.Orphans.Rows.Single(static x => x.Name == "Orders:All:acme").Should().Match<OrphanedProgressionRow>(x => x.RemovalCall == null && x.Explanation.Contains(FisherWords.OrphanNotOfferedLiveProjection("Orders"), StringComparison.Ordinal));
+        view.Orphans.Rows.Single(static x => x.Name == "Orders:Shard3").RemovalCall.Should().BeNull();
+        view.Orphans.Rows.Single(static x => x.Name == "Ghost:All").RemovalCall.Should().NotBeNull();
+
+        // The service, which asks again whatever was drawn: refused, and what Fisher's call would have deleted is still there.
+        foreach (string name in new[] { "Orders:All:acme", "Orders:Shard3" })
+        {
+            OrphanRemoval refused = await service.RemoveOrphanedProgressionAsync(Scope, name, Token);
+
+            refused.Removed.Should().BeFalse(name);
+            refused.Message.Should().Be(FisherWords.OrphanRemovalReachesAProjection(name, "Orders"), name);
+        }
+
+        (await file.ProgressionAsync()).Should().ContainKey("Orders:All:acme").And.ContainKey("Orders:Shard3");
+        (await file.CountAsync("fi_slice_index_orders")).Should().Be(2, "the live projection's slice index is untouched");
+        (await file.CountAsync("fi_parked_identities")).Should().Be(1, "and so are its parked identities");
+        logged.Where(static x => x.Id == 9806).Should().HaveCount(2);
+        Entries(scope, FisherWords.RemoveOrphanAction).Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded);
+
+        // An orphan of a projection nothing registers is removed, and the Orders projection's index is not its business.
+        (await service.RemoveOrphanedProgressionAsync(Scope, "Ghost:All", Token)).Removed.Should().BeTrue();
+        (await file.CountAsync("fi_slice_index_orders")).Should().Be(2);
+        (await file.CountAsync("fi_parked_identities")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Every_entry_a_removal_leaves_is_filed_under_the_file_as_a_whole_whichever_tenant_the_address_named()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = BuildHost(Everything, services => services.AddFisher(o => FisherStoreFile.Configure(o, file.FilePath, tenanted: true)));
+        using IServiceScope scope = host.CreateScope();
+
+        OrphanRemoval refused = await ServiceOf(scope).RemoveOrphanedProgressionAsync(new StudioScope("default", "store.db", "acme"), "Ghost:All", Token);
+
+        refused.Removed.Should().BeFalse();
+        StudioActionLogEntry entry = Entries(scope, FisherWords.RemoveOrphanAction).Should().ContainSingle().Subject;
+        entry.DatabaseScope().Should().NotBeNull().And.Match<DatabaseAuditScope>(x => x.StoreKey == "default" && x.DatabaseId == "store.db" && x.TenantId == null);
+    }
+
+    [Fact]
+    public void The_reason_of_a_refused_removal_reaches_the_log_escaped_and_bounded()
+    {
+        List<(int Id, string Text)> logged = [];
+        using ILoggerFactory factory = LoggerFactory.Create(builder => builder.AddProvider(new RecordingProvider(logged)));
+        ILogger logger = factory.CreateLogger("test");
+
+        FisherLog.OrphanedProgressionRemovalRefused(logger, "user", "row", "default", "store.db", "a reason\nwith a line break " + new string('x', 5000));
+
+        string text = logged.Should().ContainSingle(static x => x.Id == 9806).Subject.Text;
+        text.Should().Contain(@"a reason\nwith a line break").And.NotContain("\n").And.NotContain(new string('x', 4500));
+    }
+
+    // ---- pause and resume need a hosted daemon ----
+
+    [Fact]
+    public async Task A_coordinator_the_host_has_not_started_is_refused_a_pause_and_a_resume_and_the_studio_starts_none_of_its_daemons()
+    {
+        using FisherProjectionFile file = await FisherProjectionFile.CreateAsync();
+        using ServiceProvider host = file.Host(daemon: true);
+        using IServiceScope scope = host.CreateScope();
+        IProjectionDataService service = ServiceOf(scope);
+        IProjectionCoordinator coordinator = host.GetRequiredService<IProjectionCoordinator>();
+
+        Func<Task> pause = () => service.PauseDaemonAsync(Scope, Token);
+        Func<Task> resume = () => service.ResumeDaemonAsync(Scope, Token);
+
+        (await pause.Should().ThrowAsync<StudioDaemonNotHostedException>()).Which.Message.Should().Be(FisherWords.DaemonNoneForFile("store.db", "default"));
+        await resume.Should().ThrowAsync<StudioDaemonNotHostedException>();
+
+        (await coordinator.AllDaemonsAsync()).Should().BeEmpty("Fisher's resume would have built and started every daemon of the store");
+        host.GetRequiredService<DaemonControlState>().Find("default").Should().BeNull();
+        Entries(scope, FisherWords.PauseDaemonAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        Entries(scope, FisherWords.ResumeDaemonAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_listing_that_is_truncated_is_refused_a_pause_because_the_visitor_cannot_be_asked_about_every_file()
+    {
+        using TempFiles files = new();
+
+        for (int i = 0; i < FisherTenancyReader.MaxFiles + 1; i++)
+        {
+            files.Touch("t" + i.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + ".db");
+        }
+
+        using ServiceProvider host = BuildHost(
+            options =>
+            {
+                Everything(options);
+                options.StoreAuthorizationPolicy = "yes";
+            },
+            services =>
+            {
+                services.AddAuthorizationBuilder().AddPolicy("yes", static policy => policy.RequireAssertion(static _ => true));
+                services.AddFisher(o =>
+                {
+                    o.MultiTenantedDatabasesInDirectory(files.Path);
+                    o.Schema.For<Sighting>();
+                }).AddAsyncDaemon();
+            });
+        using IServiceScope scope = host.CreateScope();
+
+        Func<Task> pause = () => ServiceOf(scope).PauseDaemonAsync(new StudioScope("default", "t0000", null), Token);
+
+        await pause.Should().ThrowAsync<StudioNotAuthorizedException>();
+        Entries(scope, FisherWords.PauseDaemonAction).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
     }
 
     [Fact]

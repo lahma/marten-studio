@@ -183,7 +183,19 @@ internal static partial class FisherWords
         "The row " + row + " was not removed: database '" + database + "' is a file whose tenant is registered while the process runs, and resolving its database for a write would register that tenant.";
 
     /// <summary>The audit outcome of a removed row.</summary>
-    public static string OrphanRemoved => "Removed one row of fi_event_progression.";
+    public static string OrphanRemoved => "Removed one row of fi_event_progression, and with it the parked identities and slice-index rows of the projection version its name belongs to, which nothing registered here uses.";
+
+    /// <summary>The refusal of the removal of an orphan whose name and version are a registered projection's: Fisher's removal would empty what that projection's running shards read.</summary>
+    /// <param name="row">The row's name, escaped and bounded.</param>
+    /// <param name="projection">The registered projection's name, escaped and bounded.</param>
+    public static string OrphanRemovalReachesAProjection(string row, string projection) =>
+        "The row " + row + " was not removed: Fisher's removal also deletes the parked identities and the slice-index rows of the projection version a row's name belongs to, for every tenant, and " + projection
+        + " is registered at that version, so its running shards would lose what they read. Nothing was removed.";
+
+    /// <summary>What the orphan's row says in place of a Remove button when its removal would reach a registered projection.</summary>
+    /// <param name="projection">The registered projection's name, escaped and bounded.</param>
+    public static string OrphanNotOfferedLiveProjection(string projection) =>
+        "Not offered for removal: Fisher's removal also deletes the parked identities and slice-index rows of the version this name belongs to, and " + projection + " is registered at that version.";
 
     /// <summary>What the page says of a removed row.</summary>
     /// <param name="row">The row's name, as the table holds it.</param>

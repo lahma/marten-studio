@@ -524,17 +524,21 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
                     {
                         ProgressionRowClass row = x.Classification ?? new ProgressionRowClass(ProgressionRowKind.Orphan, Reason: OrphanReason.NoSuchProjection);
 
+                        // Fisher's removal also deletes the slice index and the parked identities of the version the name belongs to: a row of a registered projection at its registered version has no Remove.
+                        bool reachesAProjection = FisherProgressionClassifier.RemovalReachesALiveProjection(row);
+
                         return new OrphanedProgressionRow(
                             x.ShardName,
                             x.Sequence,
                             x.LastProgress,
                             row.Reason ?? OrphanReason.NoSuchProjection,
-                            OrphanWording.Explain(FisherStoreText.Instance, x.ShardName, row),
+                            OrphanWording.Explain(FisherStoreText.Instance, x.ShardName, row)
+                                + (reachesAProjection ? " " + FisherWords.OrphanNotOfferedLiveProjection(StudioLogValue.Cap(row.Projection) ?? string.Empty) : string.Empty),
                             row.TenantId,
                             row.ReadByDaemon,
                             // The statements for a migration are the host's own to write; the studio prints the call, which is what its Remove button runs.
                             null,
-                            row.ReadByDaemon ? null : FisherStoreText.Instance.OrphanRemovalCall(x.ShardName));
+                            row.ReadByDaemon || reachesAProjection ? null : FisherStoreText.Instance.OrphanRemovalCall(x.ShardName));
                     }),
             ]);
     }

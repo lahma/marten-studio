@@ -473,13 +473,13 @@ internal sealed class FisherStoreText : StoreText
         " Fisher first ensures the event store's storage in each database it reaches, under each database's own AutoCreate (this one's is " + mode + "): the first time this process asks, wherever that is not None, it may create the event store's tables, or migrate them to what the store declares, before the mark is written.";
 
     /// <inheritdoc />
-    public override string OrphanHandOver => "These rows are in fi_event_progression, and nothing this store registers advances them: each was written by a projection that has since been renamed, removed or given a new version, or by a subscription that was removed. Whether to remove one is the host's decision: Data Studio removes one only where the host enabled Capabilities.CorrectProgression and the write policy allows this visitor to change this database as a whole, after a confirmation. Fisher's own IEventDatabase.DeleteProjectionProgressByShardNameAsync removes a row by its exact name, registered or not. A projection registered again under the same name and version resumes from its row's position rather than replaying from the first event.";
+    public override string OrphanHandOver => "These rows are in fi_event_progression, and nothing this store registers advances them: each was written by a projection that has since been renamed, removed or given a new version, or by a subscription that was removed. Whether to remove one is the host's decision: Data Studio removes one only where the host enabled Capabilities.CorrectProgression and the write policy allows this visitor to change this database as a whole, after a confirmation. Fisher's own IEventDatabase.DeleteProjectionProgressByShardNameAsync removes a row by its exact name, registered or not, and also deletes the parked identities and the slice-index rows of the projection version the name belongs to, for every tenant: Data Studio does not offer a row whose projection is registered here at that version. A projection registered again under the same name and version resumes from its row's position rather than replaying from the first event.";
 
     /// <inheritdoc />
     public override string OrphanCallLead => "From the host's own code, through Fisher - database is this database's FisherDatabase. This is the call the Remove button runs, where CorrectProgression is on:";
 
     /// <inheritdoc />
-    public override string OrphanSqlNote => "It removes one progression row in this database and nothing else: the documents and tables the projection wrote stay. Fisher's call deletes the row on the file's own connection and leaves a missing table as it is. Run it once the rename or removal has shipped, in the database this page is about. A row the daemon may still read has none here.";
+    public override string OrphanSqlNote => "It removes one progression row in this database, and with it the parked identities and slice-index rows of the projection version the name belongs to, for every tenant: the documents and tables the projection wrote stay. Fisher's call runs on the file's own connection and leaves a missing table as it is. Run it once the rename or removal has shipped, in the database this page is about. A row the daemon may still read has none here.";
 
     /// <inheritdoc />
     public override string? OrphanRemovalCall(string name) =>
@@ -491,7 +491,7 @@ internal sealed class FisherStoreText : StoreText
 
     /// <inheritdoc />
     public override string RemoveOrphanMessage(string name, string? databaseAutoCreate, string? lastWritten) =>
-        "This removes the row " + name + " from fi_event_progression in this database, and nothing else: the documents and tables the projection wrote stay. Fisher's call deletes the row on the file's own connection and leaves a missing table as it is. " + (lastWritten is { Length: > 0 } written ? "The row was last written " + written + ". " : string.Empty) + "Remove it once the rename or removal has shipped: an instance still running the old deployment may write it again. A projection registered again under this name and version would resume from its position rather than replay from the first event.";
+        "This removes the row " + name + " from fi_event_progression in this database, and with it the parked identities and slice-index rows of the projection version the name belongs to, for every tenant: the documents and tables the projection wrote stay. Fisher's call runs on the file's own connection and leaves a missing table as it is. " + (lastWritten is { Length: > 0 } written ? "The row was last written " + written + ". " : string.Empty) + "Remove it once the rename or removal has shipped: an instance still running the old deployment may write it again. A projection registered again under this name and version would resume from its position rather than replay from the first event.";
 
     /// <inheritdoc />
     public override string RemovalAlreadyGone(string name) =>

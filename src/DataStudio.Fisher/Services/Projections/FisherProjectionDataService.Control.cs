@@ -352,7 +352,8 @@ internal sealed partial class FisherProjectionDataService
             wholeDatabase: true,
             async resolved =>
             {
-                StudioScope auditScope = new(resolved.StoreKey, resolved.File.Identity, null);
+                // One scope for every entry this removal leaves, a refusal or a failure (GatedAsync files a failure under the resolved scope too, for the same reason): the row is the file's, whatever tenant the URL named.
+                StudioScope auditScope = resolved.Scope with { TenantId = null };
                 string user = await authorization.UserNameAsync().ConfigureAwait(false);
 
                 OrphanRemoval Refuse(string reason)
@@ -386,6 +387,13 @@ internal sealed partial class FisherProjectionDataService
                     return Refuse(OrphanWording.RemovalNotOffered);
                 }
 
+                // Fisher's removal also deletes the parked identities and the slice-index rows of the projection version the name belongs to, for every tenant: for a row that names a registered projection at its
+                // registered version that would empty what the running shards read, so it is refused whatever the visitor confirmed.
+                if (FisherProgressionClassifier.RemovalReachesALiveProjection(classified))
+                {
+                    return Refuse(FisherWords.OrphanRemovalReachesAProjection(StudioLogValue.Cap(row.Name) ?? string.Empty, StudioLogValue.Cap(classified.Projection) ?? string.Empty));
+                }
+
                 // Past the re-check the name is the table's own, not the circuit's.
                 string name = row.Name;
                 string named = StudioLogValue.Cap(name) ?? string.Empty;
@@ -397,6 +405,7 @@ internal sealed partial class FisherProjectionDataService
                 if (await ReadRowAsync(resolved, name, cancellationToken).ConfigureAwait(false) is null)
                 {
                     string gone = OrphanWording.RemovalAlreadyGone(FisherStoreText.Instance, name);
+                    logger.OrphanedProgressionRemovalRefused(user, name, resolved.StoreKey, resolved.File.Identity, gone);
                     gate.Record(action, named, false, gone, capability, auditScope);
                     cache.InvalidatePrefix(CachePrefix(resolved));
 
@@ -420,7 +429,8 @@ internal sealed partial class FisherProjectionDataService
 
                 return new OrphanRemoval(name, true, FisherWords.OrphanRemovedMessage(named));
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            failuresFiledUnderTheResolvedScope: true).ConfigureAwait(false);
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -439,7 +449,8 @@ internal sealed partial class FisherProjectionDataService
         StudioScope scope,
         bool wholeDatabase,
         Func<FisherResolvedScope, Task<T>> work,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool failuresFiledUnderTheResolvedScope = false)
     {
         FisherResolvedScope resolved = await gate.AuthorizeAsync(capability, scope, action, target, wholeDatabase, cancellationToken).ConfigureAwait(false);
 
@@ -455,7 +466,7 @@ internal sealed partial class FisherProjectionDataService
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            gate.Record(action, target, false, OutcomeOf(exception), capability, scope);
+            gate.Record(action, target, false, OutcomeOf(exception), capability, failuresFiledUnderTheResolvedScope ? resolved.Scope with { TenantId = null } : scope);
             throw;
         }
     }
@@ -608,10 +619,12 @@ internal sealed partial class FisherProjectionDataService
                 await reach.RequireEveryFileOfTheStoreAsync(resolved, capability, cancellationToken).ConfigureAwait(false);
 
                 // The accessor's answer, and not a second opinion formed here: an externally managed store's pause belongs to the system that runs its projections, and a store with no coordinator has
-                // nothing to pause. A coordinator with no daemon for this particular file is still the store's coordinator, and a pause is the store's.
+                // nothing to pause.
                 FisherDaemonHosting hosting = await daemons.ForScopeAsync(resolved, cancellationToken).ConfigureAwait(false);
 
-                if (hosting.State == DaemonHostingState.ExternallyManaged || hosting.Coordinator is not { } coordinator)
+                // Only a daemon hosted here, as the page enables these two controls and as the kit's other module requires: a coordinator the host has not started has no daemons yet, and Fisher's resume
+                // of it builds and starts every one - the studio would have started the host's daemons itself.
+                if (hosting.State != DaemonHostingState.Hosted || hosting.Coordinator is not { } coordinator)
                 {
                     throw new StudioDaemonNotHostedException(hosting.Explanation);
                 }
