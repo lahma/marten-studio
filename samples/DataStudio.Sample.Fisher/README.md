@@ -1,8 +1,8 @@
 # Data Studio Fisher sample host
 
 A small ASP.NET Core host that registers two [Fisher](https://github.com/JasperFx/fisher) stores of its own (SQLite-backed documents and events), adds Data Studio with the Fisher module, and
-mounts it at `/studio`. Until the Fisher module's own pages come, the studio shows the SQLite pages (`/studio/sqlite`) over the stores' files, and the front page's Fisher entry points at
-`/studio/fisher`, which nothing serves yet.
+mounts it at `/studio`. The studio shows the Fisher module's pages at `/studio/fisher` (the overview, stores, tenants, documents, events, projections, configuration and schema) and the SQLite pages
+(`/studio/sqlite`: the database browser, relationships, connection, storage and the SQL console) over the stores' files; [docs/fisher.md](../../docs/fisher.md) describes every page.
 
 - **The primary store** is one file, `orders.db`, with **conjoined** event tenancy and two tenants, `acme` and `globex`. Its configuration (`Domain/SampleStore.cs`) uses Fisher's option
   variety on purpose: a soft-deleted document with optimistic concurrency and a foreign key, numeric revisions, a duplicated field, a hierarchy with two subclasses, a full-text index, every

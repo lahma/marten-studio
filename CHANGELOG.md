@@ -49,6 +49,25 @@ The sixth preview of 3.0.
   where it cannot be NULL, and any other rowid table is read by `rowid`, with a note that `VACUUM` may renumber the rowids of a table with no
   `INTEGER PRIMARY KEY`. A trigger has no function and no state, so its grid has neither column. A failed read is titled in SQLite's own words, and its code chip
   says "SQLite result code" where Postgres says "SQLSTATE".
+- **New package: `DataStudio.Fisher`, the Fisher module** (`.AddFisher()`, the fourteenth package, at the family's one version): Data Studio for an application that
+  registers [Fisher](https://github.com/JasperFx/fisher) stores (`AddFisher(...)`, `AddFisherStore<T>(...)`), the SQLite event store. It shows the stores and their
+  tenants (one file, conjoined tenants, a file per tenant, runtime tenants; a tenant whose file does not exist is listed and never opened), the documents and their JSON, the
+  event streams, the stepper, the feed, event types and event flow, dead letters (read-only: Fisher 2.0.0-rc.4 has no operation for them), projections and the async daemon the
+  application's own `IProjectionCoordinator` hosts, the store's configuration, and the Schema page (check, preview, and apply per file), and brings the SQLite pages
+  (`/studio/sqlite`) over the stores' files, with a store's own tables drawn as the store's and their rows refused. See `docs/fisher.md`.
+- Fisher: what an operator can do is behind a capability, all off by default, authorized in the service layer and audited: `EditDocuments` (an edit checked against the version
+  read when Edit was pressed, behind a round-trip diff; a projection-owned document is refused), `DeleteDocuments`, `ArchiveStreams`, `CompactStreams`, `ControlDaemon`,
+  `RebuildProjections`, `CorrectProgression` and `ApplySchemaChanges` (one file at a time, never all, and never additive: Fisher's migration can rebuild a table), and the three
+  reads authorized like writes, `BrowseDatabase`, `ViewDefinitions` and `RunSql`. Its log events are 9800 to 9807.
+- Fisher (D54): a read never provisions. The module reads Fisher's tables with its own SQL on the SQLite module's read-only connection, and creates no file or table, migrates,
+  opens no Fisher session and registers no tenant to show a page; a runtime tenancy's registry is read, never listed through Fisher. It starts no daemon of its own and connects
+  to nothing at registration.
+- Fisher: a host runs one database module: `.AddFisher()` beside `.AddSqlite()`, `.AddPostgres()` or `.AddMarten()` is refused (and the store kit, which the Marten module also
+  uses, serves one store module per process). The package depends on exactly its own `DataStudio`, `DataStudio.Database.Core`, `DataStudio.Database`, `DataStudio.Sqlite` and
+  `DataStudio.JasperFx`, and on `Fisher` `[2.0.0-rc.4, 3.0.0)`: a release candidate until Fisher 2.0.0 is released, and a range that excludes Fisher 3. Fisher brings
+  `Microsoft.Data.Sqlite` and its native SQLite, and the module adds none of its own.
+- Public API (hard rule 7): `AddFisher`, `FisherOptions`, `FisherCapabilities` and `FisherStoreResource` are the Fisher module's, a baseline of their own that this release first
+  packs.
 - **Fix, every database module:** the "Show the rows" link of a foreign-key cell is no longer offered when any part of a composite key is cut on the server
   (as it is not for a blob part): the link would have filtered on the other parts alone and shown more rows than the key names. A composite key with a NULL part references nothing (MATCH SIMPLE), so it gets no
   link either.

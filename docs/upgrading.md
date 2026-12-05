@@ -12,6 +12,13 @@ returned, and nothing else about an existing host changes. A host adds one datab
 SQLite: the library your application already runs is the one that reads, and its SQL console is refused on a SQLite older than 3.50.2 (CVE-2025-6965), with no override
 ([sqlite.md](sqlite.md#the-version-refusal)). In every database module, a foreign-key cell whose composite key has a part the server cut no longer links to "Show the rows".
 
+## New in `3.0.0-preview.6`: the Fisher module
+
+`DataStudio.Fisher` is a new package (`dotnet add package DataStudio.Fisher --prerelease` <!-- preview: remove at 3.0.0 -->): add `.AddFisher()` to the builder `AddDataStudio()`
+returned, beside the application's own Fisher registration, and nothing else about an existing host changes. A host adds one database module, so `.AddFisher()` beside `.AddSqlite()`, `.AddPostgres()`
+or `.AddMarten()` is refused. It takes Fisher at `[2.0.0-rc.4, 3.0.0)` and adds no native SQLite of its own (Fisher brings it); it never creates a file or a table, migrates or registers a tenant to
+show a page ([fisher.md](fisher.md#a-read-never-provisions)).
+
 ## 2.x → 3.0: Marten 10 and Wolverine 7
 
 Data Studio 3 needs Marten 10 (10.0.0-rc.4 or later, below 11), which brings Npgsql 11, and, for the Wolverine adapter,
