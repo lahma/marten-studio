@@ -46,6 +46,7 @@
     <InternalsVisibleTo Include="DataStudio.Marten" />
     <InternalsVisibleTo Include="DataStudio.Sqlite" />
     <InternalsVisibleTo Include="DataStudio.JasperFx" />
+    <InternalsVisibleTo Include="DataStudio.Fisher" />
     <InternalsVisibleTo Include="DataStudio.Postgres.Tests" />
     <InternalsVisibleTo Include="DataStudio.Postgres.Integration.Tests" />
     <InternalsVisibleTo Include="DataStudio.Marten.Tests" />

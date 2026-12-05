@@ -22,14 +22,25 @@ internal sealed class SqliteText : DatabaseText
     /// <summary>The options type's name, as a host's registration spells it.</summary>
     public const string OptionsName = "SqliteOptions";
 
+    /// <summary>The name of the policy that decides which source a visitor may reach, as the SQLite module's options spell it.</summary>
+    public const string ScopePolicyOptionName = "SourceAuthorizationPolicy";
+
     private SqliteText()
     {
     }
 
     /// <summary>The SQLite module's words: the one instance.</summary>
-    public static SqliteText Instance { get; } = new()
+    public static SqliteText Instance { get; } = Create(OptionsName, ScopePolicyOptionName);
+
+    /// <summary>
+    /// The words of a module that serves the SQLite pages over options of its own: what differs from <see cref="Instance" /> is the options type's name and the name of the policy that
+    /// decides which source a visitor may reach, which every sentence naming either of them spells as the host's own registration does. The rest is SQLite's, whoever brings the pages.
+    /// </summary>
+    /// <param name="optionsName">The module's options type, as a host's registration spells it.</param>
+    /// <param name="scopePolicyName">The name of the module's option holding the scope policy.</param>
+    internal static SqliteText Create(string optionsName, string scopePolicyName) => new()
     {
-        OptionsTypeName = OptionsName,
+        OptionsTypeName = optionsName,
         ModulePages = "the SQLite pages",
         ScopeDeniedEntry = "Not authorized for this data source or database.",
         FindHint = "An exact table or view name",
@@ -90,12 +101,12 @@ internal sealed class SqliteText : DatabaseText
         // The data source and its policy, in the words every database module uses: a SQLite source is a "data source" and has no tenants.
         SourceNoun = "data source",
         SourcePossessive = "the data source's",
-        ScopePolicyName = "SourceAuthorizationPolicy",
+        ScopePolicyName = scopePolicyName,
         ScopePolicyNoun = "source",
         TenantlessScopeClause = string.Empty,
-        BrowseCapabilityDenial = "The rows of every object here need SqliteOptions.Capabilities.BrowseDatabase.",
+        BrowseCapabilityDenial = "The rows of every object here need " + optionsName + ".Capabilities.BrowseDatabase.",
         DefinitionCapabilityDenial =
-            "The definitions of the objects here need SqliteOptions.Capabilities.ViewDefinitions or SqliteOptions.Capabilities.BrowseDatabase.",
+            "The definitions of the objects here need " + optionsName + ".Capabilities.ViewDefinitions or " + optionsName + ".Capabilities.BrowseDatabase.",
 
         // Where the numbers come from: an estimate is sqlite_stat1, which only ANALYZE writes, and a table's size is known only where the dbstat table is compiled in.
         EstimatedRowsTitle = "Estimated from sqlite_stat1 (written by ANALYZE), not counted (D8)",
@@ -137,9 +148,9 @@ internal sealed class SqliteText : DatabaseText
         UndeclaredDocumentDenial =
             "This view reads a table the studio cannot place yet, and the host hides some tables from the studio, so the studio cannot tell whether this one is hidden.",
         OtherStorePolicyDenial =
-            "It belongs to another data source, and the source policy (SqliteOptions.SourceAuthorizationPolicy) refused your account that data source.",
+            "It belongs to another data source, and the source policy (" + optionsName + "." + scopePolicyName + ") refused your account that data source.",
         OtherStoreWritePolicyDenial =
-            "It belongs to another data source, and the write policy (SqliteOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) "
+            "It belongs to another data source, and the write policy (" + optionsName + ".WriteAuthorizationPolicy, or " + scopePolicyName + " when no write policy is set) "
             + "refused BrowseDatabase for that data source.",
 
         // What the browser's rows and Relationships say. The store's words are neutral: a plain SQLite source has no store, and nothing here is shown to its visitor today.
