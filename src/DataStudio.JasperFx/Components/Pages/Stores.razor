@@ -1,30 +1,21 @@
-@using DataStudio.Database.Services
-@page "/marten/stores"
+@page "/store/stores"
 @using System.Globalization
-@using DataStudio.Marten.Services
-@using DataStudio.Marten.Services.Events
-@using DataStudio.Marten.Services.Health
-@using Microsoft.Extensions.Options
-@using DataStudio.Postgres.Services.Settings
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
-@using DataStudio.Postgres.Services.Health
-@using DataStudio.Postgres.Services.Live
+@using DataStudio.Database.Services
+@using DataStudio.Database.Services.Live
 @implements IAsyncDisposable
-@inject IStoreInfoService StoreInfo
-@inject IHealthService HealthData
-@inject StudioState State
 @inherits DataStudio.Components.StudioDisplayComponent
-@inject StudioPreferences Preferences
+@inject IStoreInfoService StoreInfo
+@inject StudioState State
 @inject StudioLiveUpdatesFactory LiveFactory
-@inject IOptions<MartenOptions> Options
-@inject IStudioSettings StudioSettings
+@inject IStoreSettings Settings
+@inject StoreSlots Slots
 
 @*
-    1.2 SCOPE-1: every Marten store the visitor may see, what each says about itself, and each of its databases with a health
+    1.2 SCOPE-1: every store the visitor may see, what each says about itself, and each of its databases with a health
     chip from the last sweep. It is never a redirect target (D-SCOPE S2), reads nothing while it is prerendered, and starts no
     sweep by being opened: the chips are the shared sweep's last result, and "Check" runs the regular sweep a database's
-    Overview would.
+    Overview would. The chips, the Check buttons and the sweeps behind them are the module's own component (StoreSlots.StoresHealthCell);
+    the page keeps the state they share (StoresHealthChecks) and "Check all", and draws neither where the module has none.
 *@
 
 <PageTitle>Stores</PageTitle>
@@ -33,15 +24,15 @@
     <div class="ms-page-header">
         <h1 class="ms-page-title">Stores</h1>
         <div class="ms-stores-actions">
-            @if (overview is { Stores.Count: > 0 })
+            @if (Slots.StoresHealthCell is not null && overview is { Stores.Count: > 0 })
             {
-                <button type="button" class="ms-button ms-stores-check-all" disabled="@checkingAll" @onclick="CheckAllAsync">Check all</button>
+                <button type="button" class="ms-button ms-stores-check-all" disabled="@checks.CheckingAll" @onclick="CheckAllAsync">Check all</button>
             }
             <button type="button" class="ms-button ms-stores-refresh" disabled="@(loading)" @onclick="RefreshAsync">Refresh</button>
         </div>
     </div>
 
-    @if (actionError is { Length: > 0 } problem)
+    @if (checks.ActionError is { Length: > 0 } problem)
     {
         <ErrorAlert Message="@problem" />
     }
@@ -63,11 +54,11 @@
     else if (overview is null || overview.Stores.Count == 0)
     {
         <div class="ms-empty">
-            <p class="ms-empty-title">No Marten store to show</p>
+            <p class="ms-empty-title">@Settings.StoreText.NoStoreTitle</p>
             <p class="ms-empty-description">
-                This application registered no Marten store that you are authorized to see. Data Studio
-                renders the stores the host configured - add <code>AddMarten(...)</code> to the container,
-                or check the policy named by <code>MartenOptions.StoreAuthorizationPolicy</code>.
+                @Settings.StoreText.NoStoreAuthorized Data Studio
+                renders the stores the host configured - add <code>@Settings.StoreText.RegistrationCall</code> to the container,
+                or check the policy named by <code>@Settings.StoreText.ScopePolicyOption</code>.
             </p>
         </div>
     }
@@ -124,13 +115,13 @@
                             <span class="ms-kv-key">Daemon</span>
                             <span class="ms-kv-value">@store.Daemon.Words</span>
                         </div>
-                        <div class="ms-kv-row ms-stores-postgres">
-                            <span class="ms-kv-key">PostgreSQL</span>
+                        <div class="ms-kv-row ms-stores-server">
+                            <span class="ms-kv-key">@Settings.StoreText.ServerLabel</span>
                             <span class="ms-kv-value">
                                 @(store.ServerVersion ?? "unknown")
-                                @if (System.Version.TryParse(store.ServerVersion, out System.Version? parsed) && DataStudio.Postgres.Services.Server.PostgresFeatures.IsBelowFloor(parsed))
+                                @if (store.ServerNote is { Length: > 0 } serverNote)
                                 {
-                                    <span class="ms-muted ms-stores-floor">, @DataStudio.Postgres.Services.Server.PostgresFeatures.BelowFloor</span>
+                                    <span class="ms-muted ms-stores-floor">, @serverNote</span>
                                 }
                             </span>
                         </div>
@@ -154,31 +145,30 @@
                                         <th>Database</th>
                                         <th>Server</th>
                                         <th>Name</th>
-                                        <th>Health</th>
+                                        @if (Slots.StoresHealthCell is not null)
+                                        {
+                                            <th>Health</th>
+                                        }
                                         <th>Links</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach (DatabaseOverview database in shown)
                                     {
-                                        RowHealth row = Row(store.Key, database.Identity);
-                                        (string text, string css) = Chip(row.Glance);
-
                                         <tr class="ms-table-row" @key="database.Identity">
                                             <td class="ms-table-cell ms-table-cell-mono">@database.Identity</td>
                                             <td class="ms-table-cell ms-table-cell-mono">@database.Server</td>
                                             <td class="ms-table-cell ms-table-cell-mono">@database.Name</td>
-                                            <td class="ms-table-cell ms-stores-health">
-                                                <span class="@css" title="@ChipTitle(row.Glance)">@text</span>
-                                                @if (row.Glance is null)
-                                                {
-                                                    <button type="button" class="ms-button ms-stores-check" disabled="@(row.Checking || checkingAll)"
-                                                            @onclick="() => CheckAsync(store, database)">@(row.Checking ? "Checking…" : "Check")</button>
-                                                }
-                                            </td>
+                                            @if (Slots.StoresHealthCell is { } healthCell)
+                                            {
+                                                <DynamicComponent Type="healthCell" Parameters="@StoresHealthCellSlot.Parameters(new StudioScope(store.Key, database.Identity, null), database.Identity, glanceRefresh, checks)" />
+                                            }
                                             <td class="ms-table-cell">
                                                 <a href="@OverviewHref(store.Key, database.Identity)">Overview</a>
-                                                <a href="@HealthHref(store.Key, database.Identity)">Health</a>
+                                                @if (Slots.StoresHealthCell is not null)
+                                                {
+                                                    <a href="@HealthHref(store.Key, database.Identity)">Health</a>
+                                                }
                                                 @if (HasPerTenantData(store))
                                                 {
                                                     <a class="ms-stores-tenants-link" href="@TenantsHref(store.Key, database.Identity)">Tenants</a>
@@ -212,8 +202,11 @@
 
     private readonly CancellationTokenSource pageCancellation = new();
 
-    /// <summary>One row's chip state, by <see cref="RowKey" />.</summary>
-    private readonly Dictionary<string, RowHealth> rows = new(StringComparer.Ordinal);
+    /// <summary>What every database row's Health cell shares with this page: the rows' state, the last failure and whether "Check all" is running.</summary>
+    private readonly StoresHealthChecks checks = new();
+
+    /// <summary>The number the Health cells read their glance again on: raised after every load and on every poll tick.</summary>
+    private long glanceRefresh;
 
     /// <summary>
     /// This page's polling loop, built rather than injected: <c>StudioLiveUpdates</c> is <c>IAsyncDisposable</c>, and a transient
@@ -225,14 +218,13 @@
     private bool loading = true;
     private bool started;
     private bool disposed;
-    private bool checkingAll;
     private string? loadError;
-    private string? actionError;
     private string? checkAllMessage;
 
     protected override Task OnInitializedAsync()
     {
         State.ScopeChanged += OnScopeChangedAsync;
+        checks.Changed += OnChecksChangedAsync;
 
         // Nothing is read here: this runs in the prerender and again in the circuit (D-SCOPE S3).
         return Task.CompletedTask;
@@ -249,20 +241,20 @@
 
         try
         {
+            // The Health cells read their own glance when they are drawn, which this load does: nothing more to ask of them until a poll or a Refresh.
             await LoadAsync();
-            await ApplyGlancesAsync();
 
             live = LiveFactory.Create();
 
-            // No Failed handler: a chip that could not be read is "not checked recently", and the tick catches its own failures.
-            await live.StartAsync(StudioSettings.RefreshInterval, TickAsync, pageCancellation.Token);
+            // No Failed handler: a chip that could not be read is "not checked recently", and the cell catches its own failures.
+            await live.StartAsync(Settings.RefreshInterval, TickAsync, pageCancellation.Token);
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception exception)
         {
-            loadError = StudioHostFailure.Words(exception, StudioSettings.Text);
+            loadError = StudioHostFailure.Words(exception, Settings.Text);
             loading = false;
             await InvokeAsync(StateHasChanged);
         }
@@ -286,11 +278,14 @@
         }
         catch (Exception exception)
         {
-            actionError = StudioHostFailure.Words(exception, StudioSettings.Text);
+            checks.ActionError = StudioHostFailure.Words(exception, Settings.Text);
         }
     }
 
     private async Task OnScopeChangedAsync() => await InvokeAsync(StateHasChanged);
+
+    /// <summary>A cell changed what the page shows (a failure, a running Check): draw again.</summary>
+    private async Task OnChecksChangedAsync() => await InvokeAsync(StateHasChanged);
 
     /// <summary>The one enumeration this page makes, per load (<c>GetOverviewAsync()</c>, with no key).</summary>
     private async Task LoadAsync()
@@ -308,7 +303,7 @@
         catch (Exception exception)
         {
             // On the page rather than in the log only: a failure the visitor cannot see is a page that silently shows nothing.
-            loadError = StudioHostFailure.Words(exception, StudioSettings.Text);
+            loadError = StudioHostFailure.Words(exception, Settings.Text);
         }
         finally
         {
@@ -319,34 +314,11 @@
     }
 
     /// <summary>
-    /// Reads every listed database's glance - cache-only, no sweep, no connection - and applies them on the renderer.
+    /// Asks every Health cell to read its database's glance - cache-only, no sweep, no connection - by raising the number they read on.
     /// </summary>
     private async Task ApplyGlancesAsync()
     {
-        CancellationToken token = pageCancellation.Token;
-        List<(string Key, HealthGlance? Glance)> read = [];
-
-        foreach ((StoreOverview store, DatabaseOverview database) in ShownDatabases())
-        {
-            token.ThrowIfCancellationRequested();
-
-            HealthGlance? glance = null;
-
-            try
-            {
-                glance = await HealthData.GlanceAsync(new StudioScope(store.Key, database.Identity, null), token);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception)
-            {
-                // A chip that cannot be read says "not checked recently": it decorates, it never fails the page.
-            }
-
-            read.Add((RowKey(store.Key, database.Identity), glance));
-        }
+        pageCancellation.Token.ThrowIfCancellationRequested();
 
         if (disposed)
         {
@@ -355,50 +327,9 @@
 
         await InvokeAsync(() =>
         {
-            foreach ((string key, HealthGlance? glance) in read)
-            {
-                if (rows.TryGetValue(key, out RowHealth? row))
-                {
-                    row.Glance = glance;
-                }
-                else
-                {
-                    rows[key] = new RowHealth { Glance = glance };
-                }
-            }
-
+            glanceRefresh++;
             StateHasChanged();
         });
-    }
-
-    /// <summary>"Check" on a stale row: the one regular sweep a database's Overview would start, then its glance.</summary>
-    private async Task CheckAsync(StoreOverview store, DatabaseOverview database)
-    {
-        RowHealth row = Row(store.Key, database.Identity);
-        if (row.Checking)
-        {
-            return;
-        }
-
-        row.Checking = true;
-        actionError = null;
-        StateHasChanged();
-
-        try
-        {
-            await CheckRowAsync(store, database, row);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception)
-        {
-            actionError = StudioHostFailure.Words(exception, StudioSettings.Text);
-        }
-        finally
-        {
-            row.Checking = false;
-        }
     }
 
     /// <summary>
@@ -406,21 +337,21 @@
     /// </summary>
     private async Task CheckAllAsync()
     {
-        if (checkingAll)
+        if (checks.CheckingAll)
         {
             return;
         }
 
-        checkingAll = true;
-        actionError = null;
+        checks.CheckingAll = true;
+        checks.ActionError = null;
         checkAllMessage = null;
-        StateHasChanged();
+        await checks.ChangedAsync();
 
         try
         {
             List<(StoreOverview Store, DatabaseOverview Database)> stale =
             [
-                .. ShownDatabases().Where(x => NeedsCheck(Row(x.Store.Key, x.Database.Identity))),
+                .. ShownDatabases().Where(x => NeedsCheck(checks.Row(x.Store.Key, x.Database.Identity))),
             ];
 
             List<(StoreOverview Store, DatabaseOverview Database)> batch = [.. stale.Take(CheckAllBatch)];
@@ -428,13 +359,16 @@
 
             foreach ((StoreOverview store, DatabaseOverview database) in batch)
             {
-                RowHealth row = Row(store.Key, database.Identity);
+                StoresHealthRow row = checks.Row(store.Key, database.Identity);
                 row.Checking = true;
-                StateHasChanged();
+                await checks.ChangedAsync();
 
                 try
                 {
-                    await CheckRowAsync(store, database, row);
+                    if (row.Check is { } check)
+                    {
+                        await check(pageCancellation.Token);
+                    }
                 }
                 finally
                 {
@@ -454,23 +388,13 @@
         }
         catch (Exception exception)
         {
-            actionError = StudioHostFailure.Words(exception, StudioSettings.Text);
+            checks.ActionError = StudioHostFailure.Words(exception, Settings.Text);
         }
         finally
         {
-            checkingAll = false;
+            checks.CheckingAll = false;
+            await checks.ChangedAsync();
         }
-    }
-
-    private async Task CheckRowAsync(StoreOverview store, DatabaseOverview database, RowHealth row)
-    {
-        HealthGlance? glance = await HealthData.CheckAsync(new StudioScope(store.Key, database.Identity, null), pageCancellation.Token);
-
-        row.Glance = glance;
-
-        // Tried and left without a sweep (refused, or the sweep failed): Check all does not pick it again and again. A row that has a
-        // sweep is not "attempted" - it is checked.
-        row.Attempted = glance is null;
     }
 
     /// <summary>
@@ -485,7 +409,7 @@
         if (stale == 0)
         {
             List<(StoreOverview Store, DatabaseOverview Database)> shown = ShownDatabases();
-            int without = shown.Count(x => Row(x.Store.Key, x.Database.Identity).Glance is null);
+            int without = shown.Count(x => checks.Row(x.Store.Key, x.Database.Identity).Glance is null);
             string noun = without == 1 ? "database" : "databases";
 
             return without == 0
@@ -511,22 +435,7 @@
     }
 
     /// <summary>Whether "Check all" should sweep this row: it has no recent sweep and was not already tried and refused.</summary>
-    private static bool NeedsCheck(RowHealth row) => row.Glance is null && !row.Attempted;
-
-    private static string RowKey(string storeKey, string identity) => storeKey + "|" + identity;
-
-    private RowHealth Row(string storeKey, string identity)
-    {
-        string key = RowKey(storeKey, identity);
-
-        if (!rows.TryGetValue(key, out RowHealth? row))
-        {
-            row = new RowHealth();
-            rows[key] = row;
-        }
-
-        return row;
-    }
+    private static bool NeedsCheck(StoresHealthRow row) => row.Glance is null && !row.Attempted;
 
     /// <summary>The databases of a store a person can read a row for: the failed listing's card has no identity.</summary>
     private static List<DatabaseOverview> ReadableDatabases(StoreOverview store) =>
@@ -575,58 +484,14 @@
         string.Equals(State.ActiveScope?.StoreKey, store.Key, StringComparison.OrdinalIgnoreCase);
 
     private string OverviewHref(string storeKey, string identity) =>
-        EventLinks.To(MartenRoutes.Root, new StudioScope(storeKey, identity, null));
+        EventLinks.To(StoreRoutes.Root, new StudioScope(storeKey, identity, null));
 
     private string TenantsHref(string storeKey, string identity) =>
-        EventLinks.To(MartenDescriptor.TenantsRoute, new StudioScope(storeKey, identity, null));
+        EventLinks.To(StoreRoutes.TenantsRoute, new StudioScope(storeKey, identity, null));
 
+    /// <summary>The database kit's Health page for the database, which is where the module's health slot sends the visitor too.</summary>
     private string HealthHref(string storeKey, string identity) =>
-        HealthLinks.ToPage(new StudioScope(storeKey, identity, null));
-
-    /// <summary>
-    /// The chip for a database's last sweep: the worst finding the visitor may see, and never green while any is withheld
-    /// (the Overview tile's rule, D-SCOPE S6).
-    /// </summary>
-    internal static (string Text, string Css) Chip(HealthGlance? glance)
-    {
-        if (glance is null)
-        {
-            return ("not checked recently", "ms-stores-chip ms-stores-chip-muted");
-        }
-
-        if (glance.Critical > 0)
-        {
-            return (glance.Critical.ToString(CultureInfo.InvariantCulture) + " critical", "ms-stores-chip ms-health-severity ms-health-severity-critical");
-        }
-
-        if (glance.Warning > 0)
-        {
-            return (
-                glance.Warning.ToString(CultureInfo.InvariantCulture) + (glance.Warning == 1 ? " warning" : " warnings"),
-                "ms-stores-chip ms-health-severity ms-health-severity-warning");
-        }
-
-        if (glance.FailedChecks > 0)
-        {
-            // Never an all-clear while a check could not run: the sweep is incomplete, and green would say it is not.
-            return (
-                glance.FailedChecks.ToString(CultureInfo.InvariantCulture) + (glance.FailedChecks == 1 ? " check could not run" : " checks could not run"),
-                "ms-stores-chip ms-health-severity ms-health-severity-warning");
-        }
-
-        if (glance.Withheld > 0)
-        {
-            return (glance.Withheld.ToString(CultureInfo.InvariantCulture) + " not shown", "ms-stores-chip ms-health-severity ms-health-severity-info");
-        }
-
-        return glance.Suggestions > 0
-            ? (glance.Suggestions.ToString(CultureInfo.InvariantCulture) + (glance.Suggestions == 1 ? " suggestion" : " suggestions"), "ms-stores-chip ms-stores-chip-ok")
-            : ("nothing to report", "ms-stores-chip ms-stores-chip-ok");
-    }
-
-    private string? ChipTitle(HealthGlance? glance) => glance is null
-        ? "No sweep within the last few intervals. Check runs one."
-        : "As of " + Preferences.FormatInSelectedTimeZone(glance.MeasuredAt, "HH:mm") + (glance.Withheld > 0 ? "; some findings are not shown to you" : string.Empty);
+        EventLinks.To(StoreRoutes.PagesSegment + "/health", new StudioScope(storeKey, identity, null));
 
     public async ValueTask DisposeAsync()
     {
@@ -638,6 +503,7 @@
         disposed = true;
 
         State.ScopeChanged -= OnScopeChangedAsync;
+        checks.Changed -= OnChecksChangedAsync;
 
         try
         {
@@ -660,16 +526,5 @@
         }
 
         GC.SuppressFinalize(this);
-    }
-
-    /// <summary>What one database row knows about its chip.</summary>
-    private sealed class RowHealth
-    {
-        public HealthGlance? Glance { get; set; }
-
-        public bool Checking { get; set; }
-
-        /// <summary>Whether a Check was tried and left the row without a sweep: Check all does not try it again.</summary>
-        public bool Attempted { get; set; }
     }
 }

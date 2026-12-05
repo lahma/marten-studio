@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
 
-using ConfigurationPage = DataStudio.Marten.Components.Pages.Configuration.Configuration;
+using ConfigurationPage = DataStudio.StoreKit.Components.Pages.Configuration.Configuration;
 
 namespace DataStudio.Marten.Tests.Configuration;
 

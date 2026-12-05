@@ -1,6 +1,9 @@
+@using DataStudio.Postgres.Components.Shared
 @using DataStudio.StoreKit.Components.Slots
 
-@* A stub: draws nothing until the packet that moves the page this slot belongs to fills it with the accepted-checks list of the Configuration page. Its parameters are the kit's contract (ConfigurationAcceptedSlot); the page hosts this component through StoreSlots.ConfigurationAccepted. *@
+@* The health checks this application accepted, with the host's reasons (issue #35): the Postgres module's own list, which reads the scope the visitor has selected. Its parameters are the kit's contract
+   (ConfigurationAcceptedSlot); the Configuration page hosts this component through StoreSlots.ConfigurationAccepted. Absent when the host accepted nothing. *@
+<AcceptedChecksList />
 
 @code {
     /// <summary>The store the page shows.</summary>

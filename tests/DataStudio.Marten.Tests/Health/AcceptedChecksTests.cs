@@ -1,7 +1,7 @@
 using Bunit;
 using DataStudio.Database.Services.Health;
 
-using DataStudio.Marten.Components.Pages;
+using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Configuration;
 using DataStudio.Marten.Tests.Support;
@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 using DataStudio.Postgres.Components.Pages.Health;
 using DataStudio.Postgres.Services.Health;
 
-using ConfigurationPage = DataStudio.Marten.Components.Pages.Configuration.Configuration;
+using ConfigurationPage = DataStudio.StoreKit.Components.Pages.Configuration.Configuration;
 
 namespace DataStudio.Marten.Tests.Health;
 

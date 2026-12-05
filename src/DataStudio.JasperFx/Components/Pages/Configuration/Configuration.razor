@@ -1,16 +1,9 @@
+@page "/store/config"
 @using DataStudio.Database.Services
-@using DataStudio.Database.Services.Settings
-@page "/marten/config"
-@using DataStudio.Marten.Services.Configuration
-@using DataStudio.Marten.Services.Connection
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
-@using DataStudio.Postgres.Services.Connection
-@using DataStudio.Postgres.Services.Settings
 @implements IDisposable
 @inject IConfigurationService ConfigurationData
-@inject IStudioSettings Settings
-@inject StudioDescriptor Descriptor
+@inject IStoreSettings Settings
+@inject StoreSlots Slots
 @inject StudioState State
 
 <PageTitle>Configuration</PageTitle>
@@ -21,7 +14,7 @@
     </div>
 
     <p class="ms-schema-note">
-        Everything below is what this application told Marten, read back out. Data Studio never changes
+        Everything below is what this application told @Settings.StoreText.EngineName, read back out. Data Studio never changes
         it, and never shows a connection string or a credential - a database is identified here by its
         server, port, name and schema.
     </p>
@@ -37,9 +30,9 @@
     else if (configuration is null)
     {
         <div class="ms-empty">
-            <p class="ms-empty-title">No Marten store to show</p>
+            <p class="ms-empty-title">@Settings.StoreText.NoStoreTitle</p>
             <p class="ms-empty-description">
-                This application registered no Marten store that you are authorized to see.
+                @Settings.StoreText.NoStoreAuthorized
             </p>
         </div>
     }
@@ -62,13 +55,13 @@
                 {
                     <h3 class="ms-config-group-title">Connections and sessions</h3>
                     <p class="ms-schema-note">
-                        What this application told Marten about connecting. <a href="@ConnectionHref">Database › Connection</a>
+                        What this application told @Settings.StoreText.EngineName about connecting. @ConnectionLink("Database › Connection")
                         explains how each one affects the pool.
                     </p>
                     <div class="ms-config-grid" id="config-connections">
                         @foreach (ConfigurationValue value in configuration.Store.Connections)
                         {
-                            <ConfigurationValueRow Name="@value.Name" Value="@value.Value" Member="@value.Member" Note="@value.Note" NoteHref="@(value.Note is not null && value.NoteLinksToConnection ? ConnectionHref : null)" NoteLinkText="@MartenConnectionSection.Title" @key="value.Name" />
+                            <ConfigurationValueRow Name="@value.Name" Value="@value.Value" Member="@value.Member" Note="@value.Note" NoteLink="@(value.Note is not null && value.NoteLinksToConnection ? ConnectionLink(Settings.StoreText.ConnectionSectionTitle) : null)" @key="value.Name" />
                         }
                     </div>
                 }
@@ -180,7 +173,7 @@
                 {
                     <h3 class="ms-config-group-title">Newer than the studio's floor</h3>
                     <p class="ms-schema-note">
-                        What the studio uses when the host's Marten has it, and does without when it does not. The health
+                        What the studio uses when the host's @Settings.StoreText.EngineName has it, and does without when it does not. The health
                         advisor's remedies name these versions.
                     </p>
                     <TableScroll Label="Runtime features table">
@@ -210,8 +203,11 @@
             </div>
         </section>
 
-        @* Issue #35: the health checks this application accepted, with the host's reasons. Absent when none. *@
-        <AcceptedChecksList />
+        @* Issue #35: the health checks this application accepted, with the host's reasons. Absent when none (and where the module has no health advisor). *@
+        @if (Slots.ConfigurationAccepted is { } accepted)
+        {
+            <DynamicComponent Type="accepted" Parameters="@ConfigurationAcceptedSlot.Parameters(State.ActiveScope)" />
+        }
 
         <h2 class="ms-section-title">Document types</h2>
         <SearchFilter Placeholder="Filter by alias, type or table" OnFilterChanged="OnFilterChangedAsync" />
@@ -254,7 +250,7 @@
                         <h4 class="ms-config-group-title">Duplicated fields</h4>
                         @if (documentType.DuplicatedFields.Count == 0)
                         {
-                            <p class="ms-schema-note">None. <code>StoreOptions.Schema.For&lt;T&gt;().Duplicate(x =&gt; x.Property)</code> adds one.</p>
+                            <p class="ms-schema-note">None. <code>@Settings.StoreText.DuplicatedFieldCall</code> adds one.</p>
                         }
                         else
                         {
@@ -264,7 +260,7 @@
                                         <tr>
                                             <th>Member</th>
                                             <th>Column</th>
-                                            <th>Postgres type</th>
+                                            <th>@Settings.StoreText.ColumnTypeHeader</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -387,8 +383,17 @@
             ? "AssemblyInformationalVersion " + informational
             : "no informational version on the assembly";
 
-    /// <summary>The Connection page's section on how Marten uses the connection, with the scope carried.</summary>
-    private string ConnectionHref => ConnectionLinks.To(Descriptor, State.ActiveScope, MartenConnectionSection.SectionId);
+    /// <summary>The link to the Connection page's section on how the store uses the connection, with the scope carried: the module's own component draws the anchor around <paramref name="text" />; without one there is no link.</summary>
+    private RenderFragment? ConnectionLink(string text) =>
+        Slots.ConfigurationConnection is { } connection
+            ? builder =>
+            {
+                builder.OpenComponent<DynamicComponent>(0);
+                builder.AddAttribute(1, nameof(DynamicComponent.Type), connection);
+                builder.AddAttribute(2, nameof(DynamicComponent.Parameters), ConfigurationConnectionSlot.Parameters(State.ActiveScope, content => content.AddContent(0, text)));
+                builder.CloseComponent();
+            }
+            : null;
 
     private StudioConfiguration? configuration;
     private string filter = string.Empty;

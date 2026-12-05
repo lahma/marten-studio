@@ -19,9 +19,9 @@
         {
             <span class="ms-config-note">
                 @Note
-                @if (NoteHref is { Length: > 0 })
+                @if (NoteLink is not null)
                 {
-                    <a href="@NoteHref">@NoteLinkText</a>
+                    @NoteLink
                 }
             </span>
         }
@@ -57,13 +57,9 @@
     [Parameter]
     public string? Note { get; set; }
 
-    /// <summary>Where the note's link to the module's connection page goes; no link when it is empty.</summary>
+    /// <summary>The note's link to the module's connection page, drawn by the module's own component (<c>StoreSlots.ConfigurationConnection</c>); no link when it is <see langword="null" />.</summary>
     [Parameter]
-    public string? NoteHref { get; set; }
-
-    /// <summary>What the note's link says (the connection page's own title, in the module's words).</summary>
-    [Parameter]
-    public string? NoteLinkText { get; set; }
+    public RenderFragment? NoteLink { get; set; }
 
     protected override void OnParametersSet() => label = "Copy";
 

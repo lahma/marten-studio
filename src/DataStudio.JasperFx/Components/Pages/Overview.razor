@@ -1,36 +1,21 @@
-@using DataStudio.Database.Components.Pages
-@using DataStudio.Database.Services
-@page "/marten"
+@page "/store"
 @using System.Globalization
-@using DataStudio.Marten.Services
-@using DataStudio.Postgres.Components.Pages.Database
-@using DataStudio.Postgres.Components.Pages.Health
-@using DataStudio.Marten.Services.Events
-@using DataStudio.Marten.Services.Health
-@using DataStudio.Marten.Services.Live
-@using DataStudio.Marten.Services.Projections
-@using Microsoft.Extensions.Options
-@using DataStudio.Postgres.Services.Settings
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
-@using DataStudio.Postgres.Services.Health
-@using DataStudio.Postgres.Services.Live
+@using DataStudio.Database.Services
+@using DataStudio.Database.Services.Live
 @implements IAsyncDisposable
 @inject IStoreInfoService StoreInfo
 @inject IEventDataService Events
 @inject IProjectionDataService ProjectionData
-@inject IHealthService HealthData
-@inject HealthMutes HealthMutes
-@inject IJSRuntime JsRuntime
 @inject StudioState State
 @inject StudioActivity ActivityRing
 @inject StudioLiveUpdatesFactory LiveFactory
-@inject IOptions<MartenOptions> Options
-@inject IStudioSettings StudioSettings
+@inject IStoreSettings Settings
+@inject StoreSlots Slots
 
 @*
-    The Marten module's store overview: the Marten module's home, at {mount}/marten. In a Marten host the Postgres module's own home,
-    {mount}/postgres (StudioHome), sends the visitor here rather than drawing a second copy.
+    The store overview: a store module's home, at {mount}/{module segment} (the kit's pages are compiled at /store and served at the module's own segment). In a database-module host the
+    database kit's own home, {mount}/postgres (StudioHome), sends the visitor here rather than drawing a second copy. What only the module can say - the database server's health -
+    is drawn by the module's own component (StoreSlots.OverviewHealth), and the page says nothing in its place when the module has none.
 *@
 
 <PageTitle>Overview</PageTitle>
@@ -64,11 +49,11 @@
                 @foreach (StoreListing listing in State.UnlistableStores)
                 {
                     <li class="ms-stores-strip-item" @key="listing.Key">
-                        <a class="ms-stores-strip-link ms-stores-strip-unlistable" href="@Link(MartenDescriptor.StoresRoute)">@(listing.DisplayName + " (could not be listed)")</a>
+                        <a class="ms-stores-strip-link ms-stores-strip-unlistable" href="@Link(StoreRoutes.StoresRoute)">@(listing.DisplayName + " (could not be listed)")</a>
                     </li>
                 }
             </ul>
-            <a class="ms-stores-strip-all" href="@Link(MartenDescriptor.StoresRoute)">All stores</a>
+            <a class="ms-stores-strip-all" href="@Link(StoreRoutes.StoresRoute)">All stores</a>
         </nav>
     }
 
@@ -109,76 +94,21 @@
                 </a>
             }
 
-            <a class="ms-stat-link ms-overview-health-tile" href="@HealthLinks.ToPage(State.ActiveScope)">
-                <StatCard Title="Health" Value="@HealthValue" Color="@HealthColor" />
-            </a>
+            @if (Slots.OverviewHealth is { } healthTile)
+            {
+                <DynamicComponent Type="healthTile" Parameters="@StoreOverviewHealthSlot.Parameters(State.ActiveScope, StoreOverviewHealthSlot.Tile, healthRefresh)" />
+            }
         </div>
 
         @* ------------------------------------------------------------------------------------------
-           Health: the advisor's three worst unmuted findings. Read only once the page is interactive,
-           and at HealthInterval rather than at every tick - the sweep behind it is shared with the
-           Health page and everybody else watching this database.
+           Health: the module's own region (the advisor's three worst unmuted findings), drawn by its slot. The slot reads only once the
+           page is interactive, and at the health interval rather than at every tick - the sweep behind it is shared with the Health
+           page and everybody else watching this database.
            ------------------------------------------------------------------------------------------ *@
-        <section class="ms-section ms-overview-region ms-overview-health">
-            <h2 class="ms-section-title">Health</h2>
-
-            @* Which instance answered and its capacity (issue #8 A1, A8): the Health report's, through the database-wide gate. *@
-            <ServerAnswer Model="health?.Server" />
-
-            @if (healthError is { Length: > 0 } healthProblem)
-            {
-                <ErrorAlert Message="@healthProblem" OnRetry="RefreshHealthAsync" />
-            }
-            else if (health is null)
-            {
-                <p class="ms-muted">@(healthRead ? "The health advisor has nothing to say about this database." : "Checking...")</p>
-            }
-            else if (health.Refusal != HealthRefusal.None)
-            {
-                <p class="ms-muted">@health.Reason</p>
-            }
-            else if (TopFindings.Count == 0)
-            {
-                @* Not "nothing to report" while the advisor has findings this visitor is not shown: that would be an
-                   all-clear the visitor has no way to know is false. *@
-                <p class="ms-muted ms-overview-health-empty">
-                    @(health.WithheldCount > 0 ? HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason) : FailedChecks == 0 ? "Nothing to report." : string.Empty)
-                    @* Never "Nothing to report." while a check could not run: the sweep is incomplete (1.2). *@
-                    @if (FailedChecks > 0)
-                    {
-                        <span class="ms-overview-health-failed">@(HealthPresentation.Count(FailedChecks, "check") + " could not run.")</span>
-                    }
-                    <a href="@HealthLinks.ToPage(State.ActiveScope)">See what was checked</a>
-                </p>
-            }
-            else
-            {
-                <ul class="ms-overview-list ms-overview-health-list">
-                    @foreach (HealthReportFinding finding in TopFindings)
-                    {
-                        <li class="ms-overview-list-item" @key="finding.MuteKey">
-                            <span class="@HealthPresentation.ChipClass(finding.Severity)">@HealthPresentation.Label(finding.Severity)</span>
-                            <a class="ms-overview-list-name" href="@HealthLinks.ToFinding(State.ActiveScope, finding)">@finding.Finding.Title</a>
-                        </li>
-                    }
-                </ul>
-
-                @if (health.WithheldCount > 0)
-                {
-                    <p class="ms-muted ms-overview-health-withheld">@HealthPresentation.Withheld(health.WithheldCount, health.WithheldReason)</p>
-                }
-
-                <p class="ms-muted">
-                    <a href="@HealthLinks.ToPage(State.ActiveScope)">Open the Health page</a>
-                </p>
-            }
-
-            @* 1.1-NP3: one line about how the store connects, a link to Database › Connection; read once the health region is. *@
-            @if (healthRead)
-            {
-                <ConnectionGlanceLine Revision="health?.MeasuredAt" />
-            }
-        </section>
+        @if (Slots.OverviewHealth is { } healthRegion)
+        {
+            <DynamicComponent Type="healthRegion" Parameters="@StoreOverviewHealthSlot.Parameters(State.ActiveScope, StoreOverviewHealthSlot.Region, healthRefresh)" />
+        }
 
         @if (WorstShardName is { Length: > 0 } worst)
         {
@@ -378,7 +308,7 @@
                ------------------------------------------------------------------------------------ *@
             <section class="ms-section ms-overview-region ms-overview-streams">
                 <h2 class="ms-section-title">@recentStreams.Heading</h2>
-                <p class="ms-muted ms-overview-streams-note">@recentStreams.Explanation</p>
+                <p class="ms-muted ms-overview-streams-note">@Settings.StoreText.StreamOrderExplanation(recentStreams.TimestampTracksAppends, recentStreams.AppendMode.ToString())</p>
 
                 @if (streamsRegion.Error is { Length: > 0 } streamsError)
                 {
@@ -428,11 +358,11 @@
     else if (overview is null || overview.Stores.Count == 0)
     {
         <div class="ms-empty">
-            <p class="ms-empty-title">No Marten store to show</p>
+            <p class="ms-empty-title">@Settings.StoreText.NoStoreTitle</p>
             <p class="ms-empty-description">
-                This application registered no Marten store that you are authorized to see. Data Studio
-                renders the stores the host configured - add <code>AddMarten(...)</code> to the container,
-                or check the policy named by <code>MartenOptions.StoreAuthorizationPolicy</code>.
+                @Settings.StoreText.NoStoreAuthorized Data Studio
+                renders the stores the host configured - add <code>@Settings.StoreText.RegistrationCall</code> to the container,
+                or check the policy named by <code>@Settings.StoreText.ScopePolicyOption</code>.
             </p>
         </div>
     }
@@ -458,15 +388,15 @@
                         <StatCard Title="Databases" Value="@store.Databases.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)" Color="info" />
                         <StatCard Title="Document types" Value="@store.DocumentTypeCount.ToString(System.Globalization.CultureInfo.InvariantCulture)" Color="info" />
                         <StatCard Title="Event types" Value="@(store.Events?.KnownEventTypeCount.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "n/a")" Color="info" />
-                        <StatCard Title="PostgreSQL" Value="@(store.ServerVersion ?? "unknown")" Color="@(store.ServerVersion is null ? "warning" : "success")" />
+                        <StatCard Title="@Settings.StoreText.ServerLabel" Value="@(store.ServerVersion ?? "unknown")" Color="@(store.ServerVersion is null ? "warning" : "success")" />
                     </div>
 
                     <div class="ms-kv">
-                        @if (System.Version.TryParse(store.ServerVersion, out System.Version? parsed) && DataStudio.Postgres.Services.Server.PostgresFeatures.IsBelowFloor(parsed))
+                        @if (store.ServerNote is { Length: > 0 } serverNote)
                         {
                             <div class="ms-kv-row ms-overview-floor">
-                                <span class="ms-kv-key">PostgreSQL</span>
-                                <span class="ms-kv-value">@store.ServerVersion, @DataStudio.Postgres.Services.Server.PostgresFeatures.BelowFloor</span>
+                                <span class="ms-kv-key">@Settings.StoreText.ServerLabel</span>
+                                <span class="ms-kv-value">@store.ServerVersion, @serverNote</span>
                             </div>
                         }
                         <div class="ms-kv-row">
@@ -588,84 +518,11 @@
     private bool disposed;
     private string? loadError;
 
-    /// <summary>How many health findings the tile list shows before it points at the Health page.</summary>
-    private const int TopFindingCount = 3;
-
-    private HealthReport? health;
-    private string? healthError;
-    private bool healthRead;
-    private DateTimeOffset healthReadAt;
-
-    /// <summary>The three worst unmuted findings the visitor may see.</summary>
-    private List<HealthReportFinding> TopFindings =>
-        health is null || health.Refusal != HealthRefusal.None
-            ? []
-            : [.. health.Findings.Where(x => x.Counts(HealthMutes.IsMuted)).Take(TopFindingCount)];
-
-    /// <summary>How many checks of the sweep behind <see cref="health" /> could not run for a reason nobody chose.</summary>
-    private int FailedChecks => health?.Checks.Count(static x => x.Outcome == HealthCheckOutcome.Failed) ?? 0;
-
-    private string HealthValue
-    {
-        get
-        {
-            if (healthError is not null || health is null || health.Refusal != HealthRefusal.None)
-            {
-                return healthRead ? "unknown" : "checking";
-            }
-
-            List<HealthReportFinding> unmuted = [.. health.Findings.Where(x => x.Counts(HealthMutes.IsMuted))];
-            int critical = unmuted.Count(static x => x.Severity == HealthSeverity.Critical);
-            int warning = unmuted.Count(static x => x.Severity == HealthSeverity.Warning);
-
-            if (critical > 0)
-            {
-                return HealthPresentation.Count(critical, "critical");
-            }
-
-            if (warning > 0)
-            {
-                return HealthPresentation.Count(warning, "warning");
-            }
-
-            // Never green while a check could not run: the sweep is incomplete, and "nothing to report" would say it is not.
-            if (FailedChecks > 0)
-            {
-                return HealthPresentation.Count(FailedChecks, "check") + " could not run";
-            }
-
-            // Findings this visitor is not shown are not "nothing to report": the tile says they exist, with the count
-            // the Health page's notice gives - never their severity, which is the gate's to withhold.
-            if (health.WithheldCount > 0)
-            {
-                return HealthPresentation.Count(health.WithheldCount, "finding") + " not shown";
-            }
-
-            return unmuted.Count > 0 ? HealthPresentation.Count(unmuted.Count, "suggestion") : "nothing to report";
-        }
-    }
-
-    /// <summary>The tile's colour: the worst finding the visitor may see, and never green while any is withheld.</summary>
-    private string HealthColor
-    {
-        get
-        {
-            if (healthError is not null || health is null || health.Refusal != HealthRefusal.None)
-            {
-                return "info";
-            }
-
-            HealthSeverity? worst = health.Findings.Where(x => x.Counts(HealthMutes.IsMuted)).Select(static x => (HealthSeverity?) x.Severity).Min();
-
-            // Warning whenever a check could not run and nothing worse is showing: an Info suggestion beside a failed check is not an info tile.
-            if (FailedChecks > 0 && worst is not (HealthSeverity.Critical or HealthSeverity.Warning))
-            {
-                return "warning";
-            }
-
-            return worst is null && health.WithheldCount > 0 ? "info" : HealthPresentation.TileColor(worst);
-        }
-    }
+    /// <summary>
+    /// The number the health slot reads the report again on: raised on every poll tick and on the visitor's Refresh. The slot decides, at the module's own health interval, whether a raise
+    /// reads again - the sweep behind it is the module's and is shared with its Health page.
+    /// </summary>
+    private long healthRefresh;
 
     /// <summary>What the projection tiles show before anything has been read.</summary>
     private static ProjectionSummary EmptySummary { get; } = new(
@@ -753,7 +610,7 @@
     };
 
     /// <summary>Whether the host lets the studio show DeadLetterEvent - the dead-letter screen's own rule, failing closed.</summary>
-    private bool DeadLettersShown => DeadLetterVisibility.IsVisible(Options.Value.IsDocumentTypeVisible, out _);
+    private bool DeadLettersShown => DeadLetterVisibility.IsVisible(Settings.IsDocumentTypeVisible, out _);
 
     private static string CountColor(EventStoreCount count) => count.Value is null ? "warning" : "info";
 
@@ -803,24 +660,11 @@
 
         started = true;
 
-        // The health region reads only once the page is interactive: a sweep is not something a prerender
-        // should start, and the circuit right behind it would only start it again.
-        HealthMutes.Changed += OnHealthMutesChangedAsync;
-        await HealthMutes.LoadAsync(JsRuntime, pageCancellation.Token);
-        await RefreshHealthAsync();
-
-        // Leaving the page during the first loads disposes it under the awaits: the page's token source is gone (reading its token
-        // throws ObjectDisposedException, which ends the circuit), and a loop started now would be one nothing disposes.
-        if (disposed)
-        {
-            return;
-        }
-
         live = LiveFactory.Create();
 
         // No Failed handler: every region already keeps its own failure as a value and renders it, so a
         // page-wide error banner would be a second, less precise copy of what is already on screen.
-        await live.StartAsync(StudioSettings.RefreshInterval, TickAsync, pageCancellation.Token);
+        await live.StartAsync(Settings.RefreshInterval, TickAsync, pageCancellation.Token);
     }
 
     /// <summary>
@@ -829,17 +673,14 @@
     /// </summary>
     /// <remarks>
     /// The loop's token is ignored on purpose - each region carries its own, linked to the page's, which
-    /// is what keeps one region's cancellation out of the other five. The health region is re-read only
-    /// once <c>HealthInterval</c> has passed: the sweep behind it would not have changed any sooner.
+    /// is what keeps one region's cancellation out of the other five. Every tick also raises the number the
+    /// health slot reads on; the slot re-reads only once the module's health interval has passed, because the sweep behind it would not have changed any sooner.
     /// </remarks>
     private async Task TickAsync(CancellationToken _)
     {
         await LoadScopeRegionsAsync();
 
-        if (DateTimeOffset.UtcNow - healthReadAt >= StudioSettings.EffectiveHealthInterval)
-        {
-            await LoadHealthAsync();
-        }
+        healthRefresh++;
 
         await InvokeAsync(StateHasChanged);
     }
@@ -851,7 +692,7 @@
 
         if (started)
         {
-            await LoadHealthAsync();
+            healthRefresh++;
         }
     }
 
@@ -866,59 +707,7 @@
 
         await LoadScopeRegionsAsync();
 
-        if (started)
-        {
-            health = null;
-            healthRead = false;
-            await LoadHealthAsync();
-        }
-
         await InvokeAsync(StateHasChanged);
-    }
-
-    private async Task OnHealthMutesChangedAsync() => await InvokeAsync(StateHasChanged);
-
-    private async Task RefreshHealthAsync()
-    {
-        await LoadHealthAsync();
-        await InvokeAsync(StateHasChanged);
-    }
-
-    /// <summary>
-    /// The health region: the visitor's report, stamped with the scope it was asked for like every other
-    /// region, and its failure kept as a value.
-    /// </summary>
-    private async Task LoadHealthAsync()
-    {
-        StudioScope? scope = State.ActiveScope;
-        if (scope is null || disposed)
-        {
-            return;
-        }
-
-        healthReadAt = DateTimeOffset.UtcNow;
-
-        try
-        {
-            HealthReport read = await HealthData.GetReportAsync(scope, HealthReportRequest.Regular, pageCancellation.Token);
-
-            if (!HasMovedOn(scope))
-            {
-                health = read;
-                healthError = null;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception)
-        {
-            healthError = exception.Message;
-        }
-        finally
-        {
-            healthRead = true;
-        }
     }
 
     private async Task LoadAsync()
@@ -955,7 +744,7 @@
         {
             // On the page rather than in the log only: a failure the visitor cannot see is a page that
             // silently shows nothing.
-            loadError = StudioHostFailure.Words(exception, StudioSettings.Text);
+            loadError = StudioHostFailure.Words(exception, Settings.Text);
         }
         finally
         {
@@ -1132,7 +921,7 @@
 
     /// <summary>The strip's link for a store: its Overview, scoped to the store alone (the layout settles the database).</summary>
     private string StoreOverviewHref(string storeKey) =>
-        EventLinks.To(MartenRoutes.Root, new StudioScope(storeKey, string.Empty, null));
+        EventLinks.To(StoreRoutes.Root, new StudioScope(storeKey, string.Empty, null));
 
     private bool IsActiveStore(string storeKey) =>
         string.Equals(State.ActiveScope?.StoreKey, storeKey, StringComparison.OrdinalIgnoreCase);
@@ -1153,7 +942,6 @@
         disposed = true;
 
         State.ScopeChanged -= OnScopeChangedAsync;
-        HealthMutes.Changed -= OnHealthMutesChangedAsync;
 
         try
         {

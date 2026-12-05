@@ -63,7 +63,7 @@ internal static class MartenDescriptor
         ProductName = "Marten",
         PageAssemblies =
         [
-            new StudioPageAssembly(typeof(Components.Pages.Overview).Assembly, PageRoot),
+            new StudioPageAssembly(typeof(Components.Pages.Query.Query).Assembly, PageRoot),
             // The store kit's pages, compiled at its own root and served at this module's segment (unchanged addresses). It serves none until the first moves in.
             new StudioPageAssembly(typeof(StoreKitAssembly).Assembly, "/store", ServedAt: MartenRoutes.Root),
             // The database kit's pages, served at the segment the Postgres module serves them at (unchanged addresses), and the Postgres module's own.
@@ -83,7 +83,7 @@ internal static class MartenDescriptor
         [
             new StudioHealthCheckAssembly(typeof(HealthCheckRegistry).Assembly),
             new StudioHealthCheckAssembly(typeof(DataStudio.Postgres.Components.Pages.PostgresOverview).Assembly),
-            new StudioHealthCheckAssembly(typeof(Components.Pages.Overview).Assembly, MartenStoreOnly),
+            new StudioHealthCheckAssembly(typeof(Components.Pages.Query.Query).Assembly, MartenStoreOnly),
         ],
         Navigation = Navigation,
         Summary = "Documents, event streams, projections and the databases under them.",

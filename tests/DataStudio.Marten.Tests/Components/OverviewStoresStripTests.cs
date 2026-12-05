@@ -1,6 +1,6 @@
 using Bunit;
 
-using DataStudio.Marten.Components.Pages;
+using DataStudio.StoreKit.Components.Pages;
 
 namespace DataStudio.Marten.Tests.Components;
 

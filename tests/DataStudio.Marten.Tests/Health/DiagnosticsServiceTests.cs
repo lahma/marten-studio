@@ -73,7 +73,7 @@ public class DiagnosticsServiceTests
         Microsoft.AspNetCore.Components.RouteData? matched = shell.Routes.Match(address);
         matched.Should().NotBeNull();
         matched!.PageType.Name.Should().Be("Overview");
-        matched.PageType.Assembly.Should().BeSameAs(typeof(DataStudio.Marten.MartenOptions).Assembly, "the Marten module's page, not the Postgres module's StudioHome");
+        matched.PageType.Assembly.Should().BeSameAs(typeof(DataStudio.StoreKit.StoreKitAssembly).Assembly, "the store kit's page, served at the Marten module's segment, not the Postgres module's StudioHome");
         shell.ModuleOf(matched.PageType)!.HomeRoute.Should().Be(address);
 
         shell.Routes.Match("postgres")!.PageType.Name.Should().Be("StudioHome", "the address the old path named is the one that redirects");

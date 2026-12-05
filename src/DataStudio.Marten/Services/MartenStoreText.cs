@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using DataStudio.Marten.Services.Events;
+using DataStudio.Marten.Services.Connection;
 
 namespace DataStudio.Marten.Services;
 
@@ -102,6 +103,18 @@ internal sealed class MartenStoreText : StoreText
 
     /// <inheritdoc />
     public override string NoStoreAuthorized => "This application registered no Marten store that you are authorized to see.";
+
+    /// <inheritdoc />
+    public override string ConjoinedCall => "MultiTenanted()";
+
+    /// <inheritdoc />
+    public override string KnownTenantIdsName => "KnownTenantIds";
+
+    /// <inheritdoc />
+    public override string ConnectionSectionTitle => MartenConnectionSection.Title;
+
+    /// <inheritdoc />
+    public override string DuplicatedFieldCall => "StoreOptions.Schema.For<T>().Duplicate(x => x.Property)";
 
     // ---- Documents ----
 

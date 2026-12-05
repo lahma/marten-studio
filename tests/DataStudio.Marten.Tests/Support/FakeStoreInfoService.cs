@@ -55,10 +55,17 @@ internal sealed class FakeStoreInfoService : IStoreInfoService
             new StoreTenancy(StoreTenancyKind.Single, "One database, no tenants"),
             new StoreDaemonHosting(StoreDaemonHostingKind.NotHostedHere),
             ConjoinedDocumentTypes: 0,
-            TenantPartitionedEvents: false));
+            TenantPartitionedEvents: false,
+            ServerNote: BelowFloorNote(postgresVersion)));
 
         return this;
     }
+
+    /// <summary>What the module's own service says beside a server below the supported floor, as it computes it, or <see langword="null" />.</summary>
+    private static string? BelowFloorNote(string? version) =>
+        Version.TryParse(version, out Version? parsed) && DataStudio.Postgres.Services.Server.PostgresFeatures.IsBelowFloor(parsed)
+            ? DataStudio.Postgres.Services.Server.PostgresFeatures.BelowFloor
+            : null;
 
     /// <summary>Adds a store with these databases (<c>identity</c> is also the database's name) and nothing else of note.</summary>
     public FakeStoreInfoService WithDatabases(string key, string displayName, params string[] identities)
