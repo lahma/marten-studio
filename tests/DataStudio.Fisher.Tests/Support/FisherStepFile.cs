@@ -18,6 +18,8 @@ public sealed record StepClosed;
 
 public sealed record StepStamped(string Note);
 
+public sealed record StepTag(string Value);
+
 /// <summary>A self-aggregating ledger: a deposit adds to the balance, a negative one throws, and closing deletes it.</summary>
 public sealed class StepLedger
 {
@@ -125,6 +127,7 @@ internal sealed class FisherStepFile : IAsyncDisposable
             options.Schema.For<StepSessionLedger>().MultiTenanted();
         }
 
+        options.Events.RegisterTagType<StepTag>("step");
         options.Projections.Snapshot<StepLedger>(SnapshotLifecycle.Async);
         options.Projections.Snapshot<StepSessionLedger>(SnapshotLifecycle.Async);
 

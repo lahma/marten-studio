@@ -121,8 +121,13 @@ internal static class FisherAggregateFolders
 
     /// <summary>
     /// Time travel's replay of events already read: no events is no aggregate, a version past the stream's last event is no aggregate, otherwise the whole fold with no state and then the
-    /// stream's id on the aggregate - <c>AggregateStreamAsync</c> after its fetch.
+    /// stream's id on the aggregate.
     /// </summary>
+    /// <remarks>
+    /// The past-the-end rule is <c>AggregateStreamToLastKnownAsync</c>'s (fisher#687), not <c>AggregateStreamAsync</c>'s: Fisher's own <c>AggregateStreamAsync</c> answers the stream's last state for
+    /// a version past its end, which a time-travel view would show as the state at a version the stream never reached. The page says the stream never got that version instead
+    /// (<see cref="AggregateMissingReason.VersionPastEnd" />).
+    /// </remarks>
     /// <param name="folder">The aggregate type's folder.</param>
     /// <param name="options">The store's own configuration.</param>
     /// <param name="streamId">The stream id, parsed against the store's identity.</param>

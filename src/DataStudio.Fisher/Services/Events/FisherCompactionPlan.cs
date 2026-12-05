@@ -95,7 +95,8 @@ internal static class FisherCompactionAggregates
             tenantId,
             tags,
             skipping: false,
-            storeDeletesTagRows: false);
+            // Fisher deletes a compacted event's tag rows before the events ("Tag rows go first", DeleteEventsOperation), so a tagged stream is never refused by a tag table's foreign key.
+            storeDeletesTagRows: true);
 
         return (plan, plan.IsOffered ? aggregate : null);
     }
