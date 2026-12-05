@@ -24,6 +24,15 @@ namespace DataStudio.Fisher.Services.Tenants;
 /// it</b>: no count runs, and the page says which option to set. The first read of a database's volumes in a circuit is one Activity entry and event 9807; a read that fails is recorded too.
 /// </para>
 /// <para>
+/// <b>The audit rule for a gate that says no.</b> A visitor below the capability (it is off, or the master switch is on) is told which option to set and is not audited: nothing was attempted, and a
+/// page that records every load of a region nobody asked for would bury the Activity log, as the kit does not for its own. A visitor the policies refuse <em>was</em> asked: <see cref="FisherWriteGate" />
+/// audits that refusal itself, so this service never records it again - nor a file that does not exist, which the gate audits as a refused read too. Only a read that ran is recorded here.
+/// </para>
+/// <para>
+/// <b>The gate is asked on every call.</b> Its answers are kept for one call only, per (store, database): a policy is a question about this visitor now, and two stores of one host may share a
+/// database identity (<c>app.db</c>, or the same tenants).
+/// </para>
+/// <para>
 /// <b>Nothing provisions (D54).</b> The files are listed by <see cref="FisherTenancyReader" /> (no tenant is registered, nothing migrated), a file that does not exist is shown and never opened, and
 /// every count runs on the SQLite module's guarded read connection under <c>QueryTimeout</c> and one budget for the whole page.
 /// </para>
@@ -172,6 +181,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         using CancellationTokenSource budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(readBudget);
 
+        Dictionary<string, VolumeGate> asked = new(StringComparer.OrdinalIgnoreCase);
         bool anyVolumes = false;
         string? withheldReason = null;
         bool softDeleted = false;
@@ -181,7 +191,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         {
             FisherFile file = group.First().File;
             StudioScope whole = new(storeKey, file.Identity, null);
-            VolumeGate opened = await GateAsync(whole, file, cancellationToken).ConfigureAwait(false);
+            VolumeGate opened = await GateAsync(asked, whole, cancellationToken).ConfigureAwait(false);
             withheldReason ??= opened.Reason;
 
             if (opened.Resolved is null)
@@ -229,8 +239,22 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         }
 
         // The footer: the collections no tenant owns, counted whole, which is a scan and so under the same gate as the volumes.
-        VolumeGate ownGate = await GateAsync(new StudioScope(storeKey, resolved.File.Identity, null), resolved.File, cancellationToken).ConfigureAwait(false);
-        TenantSharedRow? shared = anyVolumes && ownGate.Resolved is { } ownScope ? await SharedRowAsync(ownScope, budget.Token, cancellationToken).ConfigureAwait(false) : null;
+        StudioScope own = new(storeKey, resolved.File.Identity, null);
+        VolumeGate ownGate = await GateAsync(asked, own, cancellationToken).ConfigureAwait(false);
+        TenantSharedRow? shared = null;
+
+        if (anyVolumes && ownGate.Resolved is { } ownScope)
+        {
+            SharedRead footer = await SharedRowAsync(ownScope, budget.Token, cancellationToken).ConfigureAwait(false);
+            shared = footer.Row;
+
+            // The scan of the footer is a read of the file like the volumes', so it is recorded under the same ledger key whether or not the file has a tenant on the shown page: a file whose
+            // volumes were just recorded is not recorded twice, and one that was not shown is recorded now.
+            if (footer.Ran)
+            {
+                await RecordVolumesReadAsync(own, 0, footer.Succeeded, FisherWords.VolumesFooterRead).ConfigureAwait(false);
+            }
+        }
 
         string? scopeReason = anyVolumes ? null : withheldReason ?? ownGate.Reason;
 
@@ -382,16 +406,16 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
     /// <param name="Missing">The sentence for a database whose file nothing has created, which is shown and never opened.</param>
     private sealed record VolumeGate(FisherResolvedScope? Resolved, string? Reason, string? Missing);
 
-    private readonly Dictionary<string, VolumeGate> gates = new(StringComparer.OrdinalIgnoreCase);
-
     /// <summary>
-    /// Whether the volumes may be read for <paramref name="whole" />, asked once per database in this circuit's call. The capability is looked at first, as the page's own words need it: off, or the
+    /// Whether the volumes may be read for <paramref name="whole" />, asked once per (store, database) in one call, never longer: <paramref name="asked" /> is the call's own. The capability is looked at first, as the page's own words need it: off, or the
     /// master switch on, nothing is attempted and so nothing is refused or audited. With it on the question is <see cref="FisherWriteGate" />'s - the write gate's order, a read authorized like a
     /// write - which audits every refusal it makes itself (the capability's, each policy's); only what it cannot resolve, a file nothing has created, is audited here.
     /// </summary>
-    private async Task<VolumeGate> GateAsync(StudioScope whole, FisherFile file, CancellationToken cancellationToken)
+    private async Task<VolumeGate> GateAsync(Dictionary<string, VolumeGate> asked, StudioScope whole, CancellationToken cancellationToken)
     {
-        if (gates.TryGetValue(whole.DatabaseId, out VolumeGate? known))
+        string key = whole.StoreKey + '\u001f' + whole.DatabaseId;
+
+        if (asked.TryGetValue(key, out VolumeGate? known))
         {
             return known;
         }
@@ -429,7 +453,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             }
         }
 
-        gates[whole.DatabaseId] = answer;
+        asked[key] = answer;
 
         return answer;
     }
@@ -553,11 +577,11 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
     private static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
     /// <summary>Whole-table counts of the document collections no tenant owns (no tenant column) in the scope's own file.</summary>
-    private async Task<TenantSharedRow?> SharedRowAsync(FisherResolvedScope resolved, CancellationToken budgetToken, CancellationToken callerToken)
+    private async Task<SharedRead> SharedRowAsync(FisherResolvedScope resolved, CancellationToken budgetToken, CancellationToken callerToken)
     {
         if (!resolved.File.Exists)
         {
-            return null;
+            return new SharedRead(null, false, true);
         }
 
         try
@@ -584,12 +608,12 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
                 },
                 budgetToken).ConfigureAwait(false);
 
-            return tables == 0 ? null : new TenantSharedRow(tables, new TenantCell(Number(total), FisherWords.SharedRowTitle));
+            return new SharedRead(tables == 0 ? null : new TenantSharedRow(tables, new TenantCell(Number(total), FisherWords.SharedRowTitle)), true, true);
         }
         catch (OperationCanceledException) when (!callerToken.IsCancellationRequested)
         {
             // The budget is spent, not the visitor gone: the page says so rather than going blank.
-            return new TenantSharedRow(1, new TenantCell(FisherWords.NotReadInTime, FisherWords.BudgetSpentTitle((int) Budget.TotalSeconds)));
+            return new SharedRead(new TenantSharedRow(1, new TenantCell(FisherWords.NotReadInTime, FisherWords.BudgetSpentTitle((int) Budget.TotalSeconds))), true, false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -598,16 +622,19 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
                 logger.LogDebug("Data Studio could not count the single-tenanted collections of Fisher store {StoreKey} for the Tenants page ({ExceptionType})", StudioLogValue.Cap(resolved.StoreKey), exception.GetType().Name);
             }
 
-            return null;
+            return new SharedRead(null, true, false);
         }
     }
+
+    /// <summary>What the footer's read came to: the row, whether a read ran at all, and whether it completed.</summary>
+    private sealed record SharedRead(TenantSharedRow? Row, bool Ran, bool Succeeded);
 
     // -------------------------------------------------------------------------------------------------
     // The audit
     // -------------------------------------------------------------------------------------------------
 
     /// <summary>One ring entry (and, for a read that completed, one event 9807) for the first read, in this circuit, of a database's volumes - and one more for the first that failed.</summary>
-    private async Task RecordVolumesReadAsync(StudioScope whole, int tenants, bool succeeded)
+    private async Task RecordVolumesReadAsync(StudioScope whole, int tenants, bool succeeded, string? outcome = null)
     {
         string kind = succeeded ? LedgerKind : LedgerFailedKind;
 
@@ -620,7 +647,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             FisherWords.VolumesAuditAction,
             FisherWords.VolumesAuditTarget,
             succeeded,
-            succeeded ? FisherWords.VolumesRead(tenants) : FisherWords.VolumesReadFailed,
+            succeeded ? outcome ?? FisherWords.VolumesRead(tenants) : FisherWords.VolumesReadFailed,
             StudioCapability.BrowseDatabase,
             whole);
 
