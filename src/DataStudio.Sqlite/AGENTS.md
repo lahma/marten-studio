@@ -19,5 +19,5 @@ transactions, savepoints, functions other than `load_extension` and `fts3_tokeni
 without an argument, the setting reads without one); it denies `ATTACH` and `DETACH`, which is also what stops `VACUUM INTO`. The runner runs the work on
 a worker thread, `sqlite3_interrupt` stops it on cancellation or when the budget runs out, and no reader or transaction outlives the call. A private
 `:memory:` database is refused; a shared-cache memory database cannot open read-only, so layers 2 and 3 guard it, and reading it takes table locks for the
-call. The module references `Microsoft.Data.Sqlite.Core`, never a native SQLite bundle (`SqliteFenceTests`). Full text:
+call. A read-only open of a WAL database that nobody holds open adds a `-shm` and an empty `-wal` beside it (SQLite's own: the only file a read adds, and no data is written). The module references `Microsoft.Data.Sqlite.Core`, never a native SQLite bundle (`SqliteFenceTests`). Full text:
 [sql-and-catalog.md](../../docs/maintainers/sql-and-catalog.md#d52).

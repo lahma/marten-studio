@@ -4,7 +4,7 @@ Which packages to take and what they bring, registering and mounting, every opti
 
 ## Packages and modules
 
-Data Studio is twelve packages, released together at one version.
+Data Studio is thirteen packages, released together at one version.
 
 | Package | What it is | Register | Pages |
 |---|---|---|---|
@@ -12,6 +12,7 @@ Data Studio is twelve packages, released together at one version.
 | `DataStudio.Marten` | The Marten module, for an application with a Marten `IDocumentStore`; brings the Postgres module | `.AddMarten()` | `/studio/marten/…`, and the Postgres pages over the stores' databases |
 | `DataStudio.Postgres` | The Postgres module, for any application that registers an `NpgsqlDataSource` and has no Marten | `.AddPostgres()` | `/studio/postgres/…` |
 | `DataStudio.Sqlite` | The SQLite module, for any application that registers a `DbDataSource` over SQLite; brings no native SQLite | `.AddSqlite()` | `/studio/sqlite/…` |
+| `DataStudio.JasperFx` | The pages and services the event-store modules share (documents, streams and events, projections and the async daemon, tenants and stores); brought by `DataStudio.Marten` | none: take a store module | none |
 | `DataStudio.Postgres.Diagnostics` | The findings in your own code, with no UI and no ASP.NET Core: a worker, a job host, a shared library | `services.AddPostgresDiagnostics()` | none |
 | `DataStudio.Database` | The pages and services the database modules share (the database browser, the query page, Relationships, the scope selector); brought by `DataStudio.Postgres`, `DataStudio.Marten` and `DataStudio.Sqlite` | none: take a database module | none |
 | `DataStudio.Database.Core` | What the diagnostics engine and the database pages share, with no ASP.NET Core and no database driver; brought by `DataStudio.Postgres.Diagnostics` and by the database kit, so by every database module | none: take the package that needs it | none |

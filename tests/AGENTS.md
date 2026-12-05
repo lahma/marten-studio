@@ -6,10 +6,10 @@ The [root AGENTS.md](../AGENTS.md) applies here as everywhere: what the product 
 
 ## Design decisions
 
-**D16 — xunit.v3 3.2.2 and Verify.XunitV3 32.0.0, nine test projects all matching `*.Tests`.**
+**D16 — xunit.v3 3.2.2 and Verify.XunitV3 32.0.0, ten test projects all matching `*.Tests`.**
 `tests/DataStudio.Tests` (the shell), `tests/DataStudio.Postgres.Tests` (which also holds the database core's and kit's), `tests/DataStudio.Marten.Tests`, `tests/DataStudio.Sqlite.Tests` (the SQLite module, on real
-files), `tests/DataStudio.Kafka.Tests` (a Kafka-only host) and `tests/DataStudio.Kafka.Wolverine.Tests` are fast and need no Docker; the three `*.Integration.Tests` (Marten,
-Postgres, Kafka) need Testcontainers, and the Marten and Postgres ones also need Playwright. All nine match the glob in
+files; its `Browser/` folder walks the SQLite sample in Chromium and skips locally without it, D19), `tests/DataStudio.Fisher.Tests` (the Fisher module, on real Fisher files, no Docker), `tests/DataStudio.Kafka.Tests` (a Kafka-only host) and `tests/DataStudio.Kafka.Wolverine.Tests` are fast and need no Docker; the three `*.Integration.Tests` (Marten,
+Postgres, Kafka) need Testcontainers, and the Marten and Postgres ones also need Playwright. All ten match the glob in
 `ITest.TestProjects`. The pins are load-bearing: see the package budget in [build/AGENTS.md](../build/AGENTS.md). Full text: [testing.md](../docs/maintainers/testing.md#d16).
 
 **D19 — Playwright browsers are installed by a Fallout `Browsers` target; locally the browser suite skips with a reason,
@@ -49,11 +49,11 @@ packets, two terminals — must do, because schema names derive from test class 
 drop each other's tables. `TESTCONTAINERS_REUSE_ENABLE` is **not** read by Testcontainers 4.x (verified by
 decompilation, 2026-09-14) and must not be used.
 
-The six fast suites run in `fi-FI` (`SuiteCultureTests` sets it for the whole process), so a number formatted in the server's
+The seven fast suites run in `fi-FI` (`SuiteCultureTests` sets it for the whole process), so a number formatted in the server's
 culture fails a test; write an expected value out, never with the current culture. Full text:
 [testing.md](../docs/maintainers/testing.md#the-fast-suites-run-in-fi-fi).
 
-There are seven kinds of test, in nine projects: unit, component, endpoint and metadata, public API snapshot,
+There are seven kinds of test, in ten projects: unit, component, endpoint and metadata, public API snapshot,
 conventions, Marten API surface, and integration and browser. Waits are always wait-on-condition, **never
 `Task.Delay`**, and a bUnit wait that names no timeout waits ten seconds (`BunitWaitTimeoutTests`). Integration tests drive everything through the studio's own services, so the gating is exercised, not
 bypassed. A class that needs a server setting of its own starts a `postgres:17-alpine` of its own, never reused; a test
