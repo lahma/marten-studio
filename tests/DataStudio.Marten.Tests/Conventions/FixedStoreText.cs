@@ -117,6 +117,9 @@ internal sealed class FixedStoreText : StoreText
     public override string CompactionSkippedStay(string version) => "<CompactionSkippedStay(" + string.Join(", ", new object?[] { version }) + ")>";
     public override string ExplainHighWaterTitle => "<ExplainHighWaterTitle>";
     public override string RuledOutLabel => "<RuledOutLabel>";
+    public override string StoreOptionsName => "<StoreOptionsName>";
+    public override string AddProjectionExample => "<AddProjectionExample>";
+    public override string AddSnapshotExample => "<AddSnapshotExample>";
     public override string StopDrainUnbounded => "<StopDrainUnbounded>";
     public override string StopDrainBounded(string drain) => "<StopDrainBounded(" + string.Join(", ", new object?[] { drain }) + ")>";
     public override string CorrectionReachTenant(string tenantId) => "<CorrectionReachTenant(" + string.Join(", ", new object?[] { tenantId }) + ")>";

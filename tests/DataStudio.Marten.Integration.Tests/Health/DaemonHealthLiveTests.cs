@@ -318,8 +318,8 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
 
         HighWaterExplanation explained = await host.ProjectionsAsync(x => x.ExplainHighWaterAsync(host.Scope, Token));
 
-        explained.IsPinned.Should().BeTrue(explained.Summary);
-        explained.OpenTransactions.Should().BePositive("counts are for anybody the store policy allows: {0}", explained.Summary);
+        explained.IsPinned.Should().BeTrue(explained.Summary(MartenStoreText.Instance));
+        explained.OpenTransactions.Should().BePositive("counts are for anybody the store policy allows: {0}", explained.Summary(MartenStoreText.Instance));
 
         switch (gate)
         {

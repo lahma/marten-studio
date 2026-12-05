@@ -109,6 +109,19 @@ internal sealed record HighWaterExplanation
     /// <summary>What was run, for "Show SQL" (D14): text and parameter names, never values.</summary>
     public IReadOnlyList<HealthStatement> Statements { get; init; } = [];
 
+    /// <summary>The answer in one line, for a person: who might be holding it.</summary>
+    /// <param name="text">The module's words for what its store counts as a reserver.</param>
+    public string Summary(StoreText text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return Unavailable ?? (!IsPinned
+            ? "The high-water mark is not pinned behind a gap right now."
+            : OpenTransactions + PreparedBeforePin + HiddenWriters == 0
+                ? text.HighWaterNoReserver
+                : string.Join(", ", Parts()) + " could still fill the gap.");
+    }
+
     /// <summary>An explanation that asked nothing, and why.</summary>
     public static HighWaterExplanation Refused(string reason) => new() { Unavailable = reason };
 

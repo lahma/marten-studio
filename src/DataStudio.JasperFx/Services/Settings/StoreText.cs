@@ -362,6 +362,15 @@ internal abstract class StoreText
     /// <summary>The label of the count of transactions the daemon rules out.</summary>
     public abstract string RuledOutLabel { get; }
 
+    /// <summary>The options object a host configures the store through, as the empty Projections screen names it: <c>StoreOptions</c>.</summary>
+    public abstract string StoreOptionsName { get; }
+
+    /// <summary>The call that adds a projection to the options, as the empty Projections screen shows it.</summary>
+    public abstract string AddProjectionExample { get; }
+
+    /// <summary>The call that adds a snapshot projection to the options, as the empty Projections screen shows it.</summary>
+    public abstract string AddSnapshotExample { get; }
+
     /// <summary>What the stop dialog says when the drain timeout is not positive.</summary>
     public abstract string StopDrainUnbounded { get; }
 

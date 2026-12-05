@@ -6,12 +6,12 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Components.Pages.Projections;
+using DataStudio.StoreKit.Components.Pages.Projections;
 using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Marten.Tests.Components;
 
 
-using Page = DataStudio.Marten.Components.Pages.Projections.Projections;
+using Page = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 
 namespace DataStudio.Marten.Tests.Projections;
 

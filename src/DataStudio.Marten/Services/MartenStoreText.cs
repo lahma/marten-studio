@@ -386,6 +386,15 @@ internal sealed class MartenStoreText : StoreText
     public override string ExplainHighWaterTitle => "Asks the database, once, which open transactions could be holding the mark: Marten's own gap-liveness questions, plus prepared transactions.";
 
     /// <inheritdoc />
+    public override string StoreOptionsName => "StoreOptions";
+
+    /// <inheritdoc />
+    public override string AddProjectionExample => "opts.Projections.Add(...)";
+
+    /// <inheritdoc />
+    public override string AddSnapshotExample => "opts.Projections.Snapshot<T>(...)";
+
+    /// <inheritdoc />
     public override string RuledOutLabel => "Ruled out, as Marten rules them out";
 
     /// <inheritdoc />

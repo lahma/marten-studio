@@ -1,4 +1,3 @@
-@using DataStudio.Postgres.Components.Shared
 @* The rebuild confirm: what it will do, and the projection's name typed out before it will do it.
 
    A rebuild deletes the projection's documents and replays every event into them - from Marten 9.52, every event
@@ -98,7 +97,7 @@
     <p class="ms-muted ms-rebuild-timeout-note">
         The tables are emptied first and then replayed, so a shard that has not finished within
         @TimeoutText stops with them still empty. Raise
-        <code>MartenOptions.RebuildShardTimeout</code> if this store needs longer.
+        <code>@TimeoutOption</code> if this store needs longer.
     </p>
 
     @if (Warnings.Count > 0)
@@ -204,8 +203,12 @@
     [Parameter]
     public string? Tenant { get; set; }
 
+    /// <summary>The option that sets how long each shard is given to replay, as the module spells it (the store settings' <c>RebuildShardTimeoutOption</c>).</summary>
+    [Parameter]
+    public string TimeoutOption { get; set; } = string.Empty;
+
     /// <summary>
-    /// How long each shard is given to replay - <c>MartenOptions.RebuildShardTimeout</c>.
+    /// How long each shard is given to replay - the module's rebuild shard timeout option.
     /// </summary>
     /// <remarks>
     /// Shown because it is not a retry budget: Marten tears the projection's tables down before the

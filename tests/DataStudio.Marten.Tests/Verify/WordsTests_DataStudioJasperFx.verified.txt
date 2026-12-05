@@ -1,3 +1,9 @@
+[AddProjectionExample]
+<AddProjectionExample>
+
+[AddSnapshotExample]
+<AddSnapshotExample>
+
 [AggregateDeletedHere]
 <AggregateDeletedHere>
 
@@ -249,6 +255,9 @@
 
 [StorageEnsureNone]
 <StorageEnsureNone>
+
+[StoreOptionsName]
+<StoreOptionsName>
 
 [StoredSizeTitle]
 <StoredSizeTitle>

@@ -1,43 +1,30 @@
-@using DataStudio.Database.Components.Shared
-@using DataStudio.Database.Services
-@page "/marten/projections"
+@page "/store/projections"
 @using System.Globalization
-@using DataStudio.Marten.Services
-@using DataStudio.Marten.Services.Configuration
-@using DataStudio.Marten.Services.Health
-@using DataStudio.Marten.Services.Health.Checks
-@using DataStudio.Marten.Services.Live
-@using DataStudio.Marten.Services.Projections
-@using Microsoft.Extensions.DependencyInjection
-@using Microsoft.Extensions.Options
-@using DataStudio.Postgres.Services.Settings
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
-@using DataStudio.Postgres.Services.Health
-@using DataStudio.StoreKit.Components.Slots
-@using DataStudio.Postgres.Services.Live
 @using DataStudio.Database.Services.Health
 @implements IAsyncDisposable
+@inherits DataStudio.Components.StudioDisplayComponent
 @inject IProjectionDataService ProjectionData
 @inject StudioState State
-@inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
 @inject StudioCapabilityGuard Capabilities
 @inject StudioAuthorization Authorization
 @inject StudioLiveUpdatesFactory LiveFactory
 @inject ToastService Toasts
-@inject IOptions<MartenOptions> Options
-@inject IStudioSettings StudioSettings
-@inject IHealthService Health
+@inject IStoreSettings Settings
 @inject StoreSlots Slots
-@inject IServiceProvider Services
-@inject DataStudio.StoreKit.Services.Events.IEventDataService EventData
+@inject IEventDataService EventData
 @inject NavigationManager Navigation
 @inject IJSRuntime JsRuntime
 
 <PageTitle>Projections</PageTitle>
 
 <div class="ms-page ms-projections">
+    @* D08 for the rebuild dialog: the same slot, drawing nothing - it only reads the advisor's cache and says what it found, and the page words the warning itself. *@
+    @if (Slots.HealthBanner is { } rebuildHealth)
+    {
+        <DynamicComponent Type="rebuildHealth" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, RebuildCodes, StoreHealthBannerSlot.Silent, null, bannerTick, EventCallback.Factory.Create<IReadOnlyList<(string Code, string Title, string? Subject)>>(this, OnRebuildFindings))" />
+    }
+
     <div class="ms-page-header">
         <h1 class="ms-page-title">Projections</h1>
         <div class="ms-projections-toolbar">
@@ -60,10 +47,9 @@
     else if (view is null)
     {
         <div class="ms-empty">
-            <p class="ms-empty-title">No Marten store to show</p>
+            <p class="ms-empty-title">@Text.NoStoreTitle</p>
             <p class="ms-empty-description">
-                Nothing has been selected yet, or this application registered no Marten store you are
-                authorized to see.
+                @Text.NoStoreSelected
             </p>
         </div>
     }
@@ -78,20 +64,20 @@
 
         @* A database with no event tables is the reason for everything below it reading "never started",
            and it is not the same problem as a daemon nobody is hosting - so it is said first, and the
-           daemon banner stands down. Marten creates those tables on the first append or daemon run; the
+           daemon banner stands down. the store creates those tables on the first append or daemon run; the
            studio never creates them from a page (hard rule 14). *@
         @if (!view.HasEventStore)
         {
             <div class="ms-empty">
                 <p class="ms-empty-title">No event store in this database</p>
                 <p class="ms-empty-description">
-                    There is no <code>mt_events</code>, <code>mt_streams</code> or
-                    <code>mt_event_progression</code> here. Marten creates them the first time this store
+                    There is no <code>@Text.EventsTable</code>, <code>@Text.StreamsTable</code> or
+                    <code>@Text.ProgressionTable</code> here. @Text.EngineName creates them the first time this store
                     appends an event or runs its daemon; Data Studio never creates them from a page.
                 </p>
             </div>
         }
-        else if (view.NoDaemonAnywhere && view.Daemon.IsExternallyManaged && !HasHealthBanner("D02"))
+        else if (view.NoDaemonAnywhere && view.Daemon.IsExternallyManaged && BannerSettled && !HasHealthBanner("D02"))
         {
             @* The same facts, about a store whose projections another system runs: worth saying, because
                there are events and nothing has advanced over them, and wrong to blame on a daemon this
@@ -106,7 +92,7 @@
                 </div>
             </div>
         }
-        else if (view.NoDaemonAnywhere && !HasHealthBanner("D02"))
+        else if (view.NoDaemonAnywhere && BannerSettled && !HasHealthBanner("D02"))
         {
             <div class="ms-alert ms-alert-warning ms-no-daemon-banner" role="alert">
                 <div class="ms-alert-content">
@@ -135,12 +121,13 @@
                           IsExternallyManaged="view.Daemon.IsExternallyManaged"
                           IsRunning="view.Daemon.IsRunning"
                           Mode="@view.Daemon.Mode"
+                          ModeTitle="@Text.DaemonModeTitle"
                           AgentCount="view.Daemon.Agents.Count"
                           HasAnyPaused="view.Daemon.HasAnyPaused"
                           HighWaterAge="@HighWaterAgeText"
                           HighWaterMark="view.HighWaterMark"
                           Explanation="@view.Daemon.Explanation"
-                          Topology="@DaemonTopologyWording.Describe(MartenStoreText.Instance, view.Daemon)"
+                          Topology="@DaemonTopologyWording.Describe(Text, view.Daemon)"
                           IsPausedByStudio="view.Daemon.IsPausedByStudio"
                           PausedByUser="@view.Daemon.PausedByStudio?.User"
                           PausedAtText="@PausedAtText"
@@ -261,9 +248,9 @@
             <div class="ms-empty">
                 <p class="ms-empty-title">No projections registered</p>
                 <p class="ms-empty-description">
-                    This store's <code>StoreOptions</code> registers no projection. Data Studio shows what
-                    the host configured - add one with <code>opts.Projections.Add(...)</code> or
-                    <code>opts.Projections.Snapshot&lt;T&gt;(...)</code> and it appears here.
+                    This store's <code>@Text.StoreOptionsName</code> registers no projection. Data Studio shows what
+                    the host configured - add one with <code>@Text.AddProjectionExample</code> or
+                    <code>@Text.AddSnapshotExample</code> and it appears here.
                 </p>
             </div>
         }
@@ -351,7 +338,7 @@
 
                                             <ShardLagChart ShardName="@shard.ShardName"
                                                            Title="@history.Title()"
-                                                           Description="@history.Description(MartenStoreText.Instance)"
+                                                           Description="@history.Description(Text)"
                                                            HighWater="figure.HighWater"
                                                            Position="figure.Position"
                                                            Stalled="figure.Stalled"
@@ -364,7 +351,7 @@
                                                            Summary="@history.Summary()"
                                                            Stall="@history.StallSentence()"
                                                            Rebuild="@history.RebuildSentence()"
-                                                           Thresholds="@history.ThresholdSentence(MartenStoreText.Instance)" />
+                                                           Thresholds="@history.ThresholdSentence(Text)" />
                                         }
                                     </td>
                                     <td class="ms-table-cell ms-shard-progress-cell">
@@ -387,11 +374,11 @@
                                             }
                                             @if (own.Rebuild is { Remaining: { } left, Left: > 0 })
                                             {
-                                                <span class="ms-shard-eta" title="@own.RebuildSentence()">~@DaemonCheckConfiguration.Format(left)</span>
+                                                <span class="ms-shard-eta" title="@own.RebuildSentence()">~@DaemonFigures.Format(left)</span>
                                             }
                                             else if (own is { WithheldBecause: null, Trend: { Direction: LagDirection.Draining, CaughtUpIn: { } caughtUp } })
                                             {
-                                                <span class="ms-shard-eta" title="@own.Describe()">~@DaemonCheckConfiguration.Format(caughtUp)</span>
+                                                <span class="ms-shard-eta" title="@own.Describe()">~@DaemonFigures.Format(caughtUp)</span>
                                             }
                                         }
                                         else if (TrendOf(shard) is { } trend && trend.Arrow.Length > 0)
@@ -401,7 +388,7 @@
                                                   aria-label="@trend.Describe()">@trend.Arrow</span>
                                             @if (trend is { Direction: LagDirection.Draining, CaughtUpIn: { } eta })
                                             {
-                                                <span class="ms-shard-eta" title="@trend.Describe()">~@DaemonCheckConfiguration.Format(eta)</span>
+                                                <span class="ms-shard-eta" title="@trend.Describe()">~@DaemonFigures.Format(eta)</span>
                                             }
                                         }
                                     </td>
@@ -464,8 +451,8 @@
                 Lag is the high water mark minus the shard's own sequence. Amber above
                 @ProjectionLagThresholds.Amber.ToString("N0", CultureInfo.InvariantCulture) events, red above
                 @ProjectionLagThresholds.Red.ToString("N0", CultureInfo.InvariantCulture) - unless
-                <code>MartenOptions.ProjectionThresholds</code> names the shard's projection, or its progression
-                row carries thresholds of its own, which Marten creates and does not write. The chart, the
+                <code>@Text.ProjectionThresholdsOption</code> names the shard's projection, or its progression
+                row carries thresholds of its own, which @Text.EngineName creates and does not write. The chart, the
                 arrow and the time to catch up come from this page's own samples, kept each time this page or the
                 Overview reads the database; until there are enough of them, the arrow is the health advisor's, from
                 the samples it takes while the Health page or the Overview is open.
@@ -478,12 +465,12 @@
                     <ul class="ms-projection-thresholds-list">
                         <li>
                             <strong>Lag colours and chart lines:</strong> amber above
-                            @DaemonCheckConfiguration.Number(ProjectionLagThresholds.Amber) events behind, red above
-                            @DaemonCheckConfiguration.Number(ProjectionLagThresholds.Red) - the studio's own - unless
-                            <code>MartenOptions.ProjectionThresholds</code> names a shard's projection, which then
+                            @DaemonFigures.Number(ProjectionLagThresholds.Amber) events behind, red above
+                            @DaemonFigures.Number(ProjectionLagThresholds.Red) - the studio's own - unless
+                            <code>@Text.ProjectionThresholdsOption</code> names a shard's projection, which then
                             wins for every store of this application, or its progression row carries
                             <code>warning_behind_threshold</code> or <code>critical_behind_threshold</code>, which win
-                            over the studio's. Marten creates those two columns and writes neither. A line is drawn on a
+                            over the studio's. @Text.EngineName creates those two columns and writes neither. A line is drawn on a
                             chart once the lag comes within half of it.
                             @if (ThresholdSources is { IsEmpty: false } sources)
                             {
@@ -492,10 +479,10 @@
                                     {
                                         <li data-threshold-projection="@source.Projection" data-threshold-source="@source.Source.ToString().ToLowerInvariant()">
                                             <strong>@source.Projection</strong>: amber above
-                                            @DaemonCheckConfiguration.Number(source.Warning), red above
-                                            @DaemonCheckConfiguration.Number(source.Critical)
+                                            @DaemonFigures.Number(source.Warning), red above
+                                            @DaemonFigures.Number(source.Critical)
                                             (@(source.Source == LagThresholdSource.Option
-                                                ? "MartenOptions.ProjectionThresholds"
+                                                ? Text.ProjectionThresholdsOption
                                                 : "its progression row's columns")).
                                         </li>
                                     }
@@ -515,37 +502,37 @@
                         <li>
                             <strong>D04, falling behind:</strong> past the warning threshold, and the lag grew at each of
                             the last two steps between the health advisor's samples, watched for at least
-                            @DaemonCheckConfiguration.Format(DaemonThresholds.MinimumWatch) of the last
-                            @DaemonCheckConfiguration.Format(DaemonThresholds.TrendWindow).
+                            @DaemonFigures.Format(DaemonThresholds.MinimumWatch) of the last
+                            @DaemonFigures.Format(DaemonThresholds.TrendWindow).
                         </li>
                         <li>
                             <strong>D03, alive but not moving:</strong> no progress for
-                            @DaemonCheckConfiguration.Format(thresholds.ShardQuiet) (the larger of
+                            @DaemonFigures.Format(thresholds.ShardQuiet) (the larger of
                             @DaemonThresholds.ShardQuietPolls x <code>Projections.SlowPollingTime</code>, here
-                            @DaemonCheckConfiguration.Format(thresholds.SlowPollingTime), and
-                            @DaemonCheckConfiguration.Format(DaemonThresholds.ShardQuietFloor)) while the mark is ahead and
+                            @DaemonFigures.Format(thresholds.SlowPollingTime), and
+                            @DaemonFigures.Format(DaemonThresholds.ShardQuietFloor)) while the mark is ahead and
                             the daemon is alive - or @DaemonThresholds.PageCalibrationMultiple x the shard's typical page,
-                            at most @DaemonCheckConfiguration.Format(thresholds.ShardQuietCeiling).
+                            at most @DaemonFigures.Format(thresholds.ShardQuietCeiling).
                         </li>
                         <li>
                             <strong>D05, failed or paused:</strong> a restarted shard is reported until it moves past
-                            where it failed, or for @DaemonCheckConfiguration.Format(thresholds.RestartMemory) after a
+                            where it failed, or for @DaemonFigures.Format(thresholds.RestartMemory) after a
                             check last saw it there.
                         </li>
                         <li>
                             <strong>D01, high water held behind a gap:</strong> a Warning after
-                            @DaemonCheckConfiguration.Format(DaemonThresholds.PinnedWarning), Critical after
-                            @DaemonCheckConfiguration.Format(DaemonThresholds.PinnedCritical).
+                            @DaemonFigures.Format(DaemonThresholds.PinnedWarning), Critical after
+                            @DaemonFigures.Format(DaemonThresholds.PinnedCritical).
                         </li>
                         <li>
                             <strong>This page's chart:</strong> a sample at most every
-                            @DaemonCheckConfiguration.Format(thresholds.SampleSpacing), the last
+                            @DaemonFigures.Format(thresholds.SampleSpacing), the last
                             @ProjectionLagHistory.Capacity kept per shard
-                            (@DaemonCheckConfiguration.Format(thresholds.SampleWindow)), in memory. Stalled: the position
+                            (@DaemonFigures.Format(thresholds.SampleWindow)), in memory. Stalled: the position
                             did not move while the high water rose, over @ShardLagAnalysis.StallSamples samples. The arrow
                             reads the last @ShardLagAnalysis.TrendSamples samples and needs
                             @ShardLagAnalysis.MinimumTrendSamples. A rebuild's estimate is the events left over the rate
-                            measured from the last @DaemonCheckConfiguration.Format(ShardLagAnalysis.EtaWindow) of its own
+                            measured from the last @DaemonFigures.Format(ShardLagAnalysis.EtaWindow) of its own
                             samples, once @ShardLagAnalysis.EtaProgressSamples of them show progress.
                         </li>
                     </ul>
@@ -564,7 +551,7 @@
             <section class="ms-orphaned-progression" aria-labelledby="ms-orphaned-progression-title">
                 <h2 class="ms-section-title" id="ms-orphaned-progression-title">@OrphanWording.Heading</h2>
                 <p class="ms-orphaned-progression-count"><strong>@OrphanWording.Count(view.Orphans.Count)</strong></p>
-                <p class="ms-muted ms-orphaned-progression-note">@OrphanWording.HandOver</p>
+                <p class="ms-muted ms-orphaned-progression-note">@Text.OrphanHandOver</p>
 
                 @if (!view.Orphans.NamesShown)
                 {
@@ -578,7 +565,7 @@
                                 <tr>
                                     <th scope="col">Row</th>
                                     <th scope="col">Position</th>
-                                    <th scope="col" title="mt_event_progression.last_updated, in the database server's time">Last written</th>
+                                    <th scope="col" title="@(Text.ProgressionTable + ".last_updated, in the database server's time")">Last written</th>
                                     <th scope="col">Why nothing advances it</th>
                                     <th scope="col">Actions</th>
                                 </tr>
@@ -645,7 +632,7 @@
                         @* Marten's call is what the Remove button runs, so it is not under the heading that says the studio never
                            runs what is under it - that is the SQL's alone. *@
                         <div class="ms-orphaned-progression-call">
-                            <p class="ms-muted">@OrphanWording.CallLead</p>
+                            <p class="ms-muted">@Text.OrphanCallLead</p>
                             <pre class="ms-orphaned-progression-statements ms-orphaned-progression-calls"><code>@string.Join("\n", view.Orphans.RemovalCalls)</code></pre>
                         </div>
                     }
@@ -661,7 +648,7 @@
 
                     @if (view.Orphans.RemovalStatements.Count > 0 || view.Orphans.RemovalCalls.Count > 0)
                     {
-                        <p class="ms-muted ms-orphaned-progression-sql-note">@OrphanWording.SqlNote</p>
+                        <p class="ms-muted ms-orphaned-progression-sql-note">@Text.OrphanSqlNote</p>
                     }
                 }
             </section>
@@ -672,14 +659,15 @@
                    ProjectionName="@(rebuild?.ProjectionName ?? string.Empty)"
                    EventsToReplay="rebuild?.EventsToReplay ?? 0"
                    ReplayPhrase="@RebuildWording.ReplayPhrase(rebuild?.Floor)"
-                   ReplaysFrom="@RebuildWording.ReplaysFrom(MartenStoreText.Instance, rebuild?.Floor)"
-                   FloorNote="@RebuildWording.FloorNote(MartenStoreText.Instance, rebuild?.Floor)"
+                   ReplaysFrom="@RebuildWording.ReplaysFrom(Text, rebuild?.Floor)"
+                   FloorNote="@RebuildWording.FloorNote(Text, rebuild?.Floor)"
                    Shards="rebuild?.ShardNames ?? []"
                    Tables="rebuild?.TablesAffected ?? []"
                    Lifecycle="@(rebuild?.Lifecycle.ToString() ?? string.Empty)"
                    IsAsync="@(rebuild?.Lifecycle == JasperFx.Events.Projections.ProjectionLifecycle.Async)"
                    Tenant="@State.ActiveScope?.TenantId"
-                   ShardTimeout="@(rebuild?.ShardTimeout ?? Options.Value.RebuildShardTimeout)"
+                   ShardTimeout="@(rebuild?.ShardTimeout ?? Settings.RebuildShardTimeout)"
+                   TimeoutOption="@Text.RebuildShardTimeoutOption"
                    Estimate="@RebuildEstimate"
                    EventTypesRead="@rebuildEventTypes"
                    EventTypesHref="@(rebuild is null ? null : FlowHref(rebuild.ProjectionName))"
@@ -754,7 +742,7 @@
     private string? agentRefusal;
 
     /// <summary>
-    /// Whether <see cref="MartenOptions.WriteAuthorizationPolicy" /> lets <em>this</em> visitor use
+    /// Whether the module's <c>WriteAuthorizationPolicy</c> lets <em>this</em> visitor use
     /// each of the three mutating capabilities this page offers, in the scope on screen.
     /// </summary>
     /// <remarks>
@@ -778,6 +766,9 @@
     /// </summary>
     private bool mayRemoveOrphan = true;
 
+    /// <summary>The module's words for the store's tables, options and behaviour.</summary>
+    private StoreText Text => Settings.StoreText;
+
     /// <summary>The health findings this screen draws as banners: D01 and D02, nothing else.</summary>
     private static readonly string[] BannerCodes = ["D01", "D02"];
 
@@ -786,6 +777,17 @@
     /// poll, never by asking for a sweep. Empty when no recent sweep exists, which is "not checked", never "healthy".
     /// </summary>
     private HashSet<string> bannerCodes = [];
+
+    /// <summary>
+    /// Whether the banner slot has said what it read for the scope on screen. Until it has, the page's own no-daemon alert is held back: it stands down
+    /// for D02, and one drawn before D02 arrives would flash in and out, and be announced to a screen reader twice. A module with no banner slot has nothing to wait for.
+    /// </summary>
+    private bool bannerSettled;
+
+    private bool BannerSettled => Slots.HealthBanner is null || bannerSettled;
+
+    /// <summary>The findings the D08 read last reported for the scope on screen, which the rebuild dialog filters by its projection.</summary>
+    private IReadOnlyList<(string Code, string Title, string? Subject)> rebuildFindings = [];
 
     /// <summary>Raised on every poll, so the banner slot reads the advisor's cache again.</summary>
     private long bannerTick;
@@ -887,7 +889,7 @@
 
         if (live is not null && !disposed)
         {
-            await live.StartAsync(StudioSettings.RefreshInterval, TickAsync, pageCancellation.Token);
+            await live.StartAsync(Settings.RefreshInterval, TickAsync, pageCancellation.Token);
         }
     }
 
@@ -1023,6 +1025,8 @@
         agentRefusal = null;
         explanation = null;
         bannerCodes = [];
+        bannerSettled = false;
+        rebuildFindings = [];
 
         // A confirmation opened under the last scope's header confirms nothing about this one: an intercepted Back or Forward moves the
         // scope and keeps this page, with its dialogs (1.2-FINAL-FIX).
@@ -1174,7 +1178,7 @@
     /// </summary>
     private string AdvanceTitle => CorrectTitle is { Length: > 0 } refused
         ? refused
-        : HighWaterAdvanceWording.ButtonNote(MartenStoreText.Instance, view?.DatabaseAutoCreate, State.ActiveScope?.TenantId);
+        : HighWaterAdvanceWording.ButtonNote(Text, view?.DatabaseAutoCreate, State.ActiveScope?.TenantId);
 
     /// <summary>
     /// Whether this projection may be rebuilt right now.
@@ -1268,18 +1272,12 @@
         {
             if (view?.Daemon is { IsDrainBounded: false })
             {
-                return "Stopping waits for each agent to finish what it is processing, with no time limit: "
-                    + "Projections.StopAndDrainTimeout is not positive, and JasperFx then applies no bound, so a page that never "
-                    + "finishes holds the stop with it. Delivery is at-least-once, so a side effect outside Marten's session can "
-                    + "happen twice.";
+                return Text.StopDrainUnbounded;
             }
 
             TimeSpan drain = view?.Daemon.StopAndDrainTimeout ?? TimeSpan.FromMilliseconds(DaemonDefaults.StopAndDrainMilliseconds);
 
-            return "Stopping gives each agent up to " + DaemonCheckConfiguration.Format(drain)
-                + " (Projections.StopAndDrainTimeout) to finish what it is processing; whatever is still running then is cancelled, "
-                + "and its events are processed again when the shard next starts. Delivery is at-least-once, so a side effect "
-                + "outside Marten's session can happen twice.";
+            return Text.StopDrainBounded(DaemonFigures.Format(drain));
         }
     }
 
@@ -1294,6 +1292,15 @@
     private Task OnBannerFindings(IReadOnlyList<(string Code, string Title, string? Subject)> found)
     {
         bannerCodes = [.. found.Select(static x => x.Code)];
+        bannerSettled = true;
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The D08 read arrived: remember what it found, for the rebuild dialog to filter by its projection.</summary>
+    private Task OnRebuildFindings(IReadOnlyList<(string Code, string Title, string? Subject)> found)
+    {
+        rebuildFindings = found;
 
         return Task.CompletedTask;
     }
@@ -1306,7 +1313,7 @@
                     <button type="button"
                             class="ms-button ms-btn-sm ms-high-water-explain"
                             disabled="@explaining"
-                            title="Asks the database, once, which open transactions could be holding the mark: Marten's own gap-liveness questions, plus prepared transactions."
+                            title="@Text.ExplainHighWaterTitle"
                             @onclick="ExplainHighWaterAsync">
                         @(explaining ? "Asking..." : "Explain")
                     </button>
@@ -1315,20 +1322,20 @@
                 @if (explanation is { } explained)
                 {
                     <div class="ms-high-water-explanation" role="region" aria-label="What could be holding the high-water mark">
-                        <p class="ms-high-water-explanation-summary">@explained.Summary</p>
+                        <p class="ms-high-water-explanation-summary">@explained.Summary(Text)</p>
 
                         @if (explained.Unavailable is null && explained.IsPinned)
                         {
                             <dl class="ms-high-water-explanation-counts">
                                 <div><dt>Open since before the pin</dt><dd class="ms-mono">@explained.OpenTransactions</dd></div>
-                                <div><dt>Of them, mid-append on mt_events</dt><dd class="ms-mono">@explained.EventsWriteLockHolders</dd></div>
+                                <div><dt>Of them, mid-append on @Text.EventsTable</dt><dd class="ms-mono">@explained.EventsWriteLockHolders</dd></div>
                                 <div><dt>Of them, writing</dt><dd class="ms-mono">@explained.Writers</dd></div>
-                                <div><dt>Ruled out, as Marten rules them out</dt><dd class="ms-mono">@explained.RuledOut</dd></div>
+                                <div><dt>@Text.RuledOutLabel</dt><dd class="ms-mono">@explained.RuledOut</dd></div>
                                 <div><dt>Prepared before the pin</dt><dd class="ms-mono">@explained.PreparedBeforePin of @explained.PreparedTransactions</dd></div>
                                 <div><dt>Other roles' writers this role cannot date</dt><dd class="ms-mono">@explained.HiddenWriters</dd></div>
                                 @if (explained.OldestOpenTransaction is { } oldest)
                                 {
-                                    <div><dt>Oldest open transaction</dt><dd class="ms-mono">@DaemonCheckConfiguration.Format(oldest)</dd></div>
+                                    <div><dt>Oldest open transaction</dt><dd class="ms-mono">@DaemonFigures.Format(oldest)</dd></div>
                                 }
                             </dl>
 
@@ -1427,16 +1434,16 @@
     private ShardLagHistory? HistoryOf(ShardProgress shard) => view?.LagHistories.GetValueOrDefault(shard.ShardName);
 
     /// <summary>A threshold line's title: its number, and whose it is.</summary>
-    private static string ThresholdTitle(string which, long threshold, bool fromRow, bool fromOption = false) =>
-        which + " threshold: " + DaemonCheckConfiguration.Number(threshold) + " behind ("
-        + (fromOption ? "from MartenOptions.ProjectionThresholds" : fromRow ? "from its progression row" : "the studio's") + ")";
+    private string ThresholdTitle(string which, long threshold, bool fromRow, bool fromOption = false) =>
+        which + " threshold: " + DaemonFigures.Number(threshold) + " behind ("
+        + (fromOption ? "from " + Text.ProjectionThresholdsOption : fromRow ? "from its progression row" : "the studio's") + ")";
 
     /// <summary>
     /// Where per-projection thresholds come from, projection by projection, for the "Thresholds that apply" disclosure -
     /// <see langword="null" /> until the view is read.
     /// </summary>
     private ThresholdDisclosure? ThresholdSources =>
-        view is null ? null : LagThresholdResolver.Describe(view.Projections, view.Progress, Options.Value.ProjectionLagThresholdsByName.AsStore());
+        view is null ? null : LagThresholdResolver.Describe(view.Projections, view.Progress, Settings.ProjectionLagThresholds);
 
     /// <summary>The lag cell's hover text: which thresholds colour it, and the trend.</summary>
     private string LagTitle(ShardProgress shard)
@@ -1444,7 +1451,7 @@
         string thresholds = "Amber above " + shard.EffectiveWarningThreshold.ToString("N0", CultureInfo.InvariantCulture)
             + ", red above " + shard.EffectiveCriticalThreshold.ToString("N0", CultureInfo.InvariantCulture)
             + (shard.ThresholdsFromOption
-                ? " (MartenOptions.ProjectionThresholds for " + shard.ProjectionName + ")."
+                ? " (" + Text.ProjectionThresholdsOption + " for " + shard.ProjectionName + ")."
                 : shard.WarningThreshold is not null || shard.CriticalThreshold is not null
                     ? " (this shard's own thresholds, from its progression row)."
                     : " (the studio's defaults).");
@@ -1460,7 +1467,7 @@
     {
         if (shard.SinceLastProgress is { } ago)
         {
-            return ago < TimeSpan.FromSeconds(1) ? "just now" : DaemonCheckConfiguration.Format(ago) + " ago";
+            return ago < TimeSpan.FromSeconds(1) ? "just now" : DaemonFigures.Format(ago) + " ago";
         }
 
         return shard.LastAdvanced is { } advanced ? Preferences.FormatInSelectedTimeZone(advanced) : "never";
@@ -1468,15 +1475,15 @@
 
     private string LastProgressTitle(ShardProgress shard) =>
         shard.LastProgress is { } at
-            ? "Last progress written " + Preferences.FormatInSelectedTimeZone(at) + " (mt_event_progression.last_updated, database server time)."
+            ? "Last progress written " + Preferences.FormatInSelectedTimeZone(at) + " (" + Text.ProgressionTable + ".last_updated, database server time)."
             : shard.LastAdvanced is { } advanced
                 ? "Last advanced " + Preferences.FormatInSelectedTimeZone(advanced) + ", as the in-process daemon's tracker reported it."
                 : "This shard has no progress recorded.";
 
     /// <summary>The Explain's verdict on one session, in Marten's terms.</summary>
-    private static string SuspectVerdict(HighWaterSuspect suspect) =>
+    private string SuspectVerdict(HighWaterSuspect suspect) =>
         suspect.RuledOutBecause is { } ruledOut ? "no - " + ruledOut
-        : suspect.HoldsEventsWriteLock ? "likely - it is mid-append on mt_events"
+        : suspect.HoldsEventsWriteLock ? "likely - it is mid-append on " + Text.EventsTable
         : suspect.HasTransactionId ? "possibly - it has written in its transaction"
         : "possibly - its transaction was open before the mark was pinned";
 
@@ -1487,33 +1494,16 @@
 
     /// <summary>
     /// What the advisor's last sweep says about rebuilding this projection: D08 ("being rebuilt somewhere, or a rebuild
-    /// stopped half-way", H6) through the cache-only read - nothing, when no such finding exists or no sweep is cached.
+    /// stopped half-way", H6) from what the cache-only read last reported - nothing, when no such finding exists or no sweep is cached.
     /// </summary>
-    private async Task<IReadOnlyList<string>> RebuildWarningsAsync(StudioScope scope, string projectionName)
-    {
-        try
-        {
-            IReadOnlyList<HealthReportFinding> found = await Health.CachedFindingsAsync(scope, RebuildCodes, pageCancellation.Token);
-
-            return
-            [
-                .. found
-                    .Where(x => x.Finding.Subject is not { } subject
-                        || string.Equals(subject, projectionName, StringComparison.OrdinalIgnoreCase)
-                        || subject.StartsWith(projectionName + ":", StringComparison.OrdinalIgnoreCase))
-                    .Select(static x => x.Finding.Title),
-            ];
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            // A warning that could not be read is no warning: the dialog says what it always said.
-            return [];
-        }
-    }
+    private IReadOnlyList<string> RebuildWarnings(string projectionName) =>
+    [
+        .. rebuildFindings
+            .Where(x => x.Subject is not { } subject
+                || string.Equals(subject, projectionName, StringComparison.OrdinalIgnoreCase)
+                || subject.StartsWith(projectionName + ":", StringComparison.OrdinalIgnoreCase))
+            .Select(static x => x.Title),
+    ];
 
     /// <summary>D01's Explain: asks the database once, on this click, who could be holding the mark.</summary>
     private async Task ExplainHighWaterAsync()
@@ -1558,7 +1548,7 @@
     {
         if (!Capabilities.IsEnabled(capability))
         {
-            return $"Set {StudioCapabilityGuard.OptionName(capability)} to true to enable this.";
+            return $"Set {Capabilities.OptionFor(capability)} to true to enable this.";
         }
 
         if (!MayUse(capability))
@@ -1660,7 +1650,7 @@
         try
         {
             RebuildScope described = await ProjectionData.DescribeRebuildAsync(scope, projectionName, pageCancellation.Token);
-            IReadOnlyList<string> warnings = await RebuildWarningsAsync(scope, described.ProjectionName);
+            IReadOnlyList<string> warnings = RebuildWarnings(described.ProjectionName);
             string? eventTypes = await EventTypesReadAsync(scope, described.ProjectionName);
 
             // The scope moved while this was read: the answer is about a scope the page has left, and opens no dialog.
@@ -1706,7 +1696,7 @@
             DataStudio.StoreKit.Services.Events.EventFlowResult flow = await EventData.GetEventFlowAsync(scope, pageCancellation.Token);
 
             return flow.Error is null && flow.Model.Source(projectionName) is not null
-                ? flow.Model.ReadsOf(projectionName).Sentence
+                ? flow.Model.ReadsOf(projectionName).Describe(Text)
                 : null;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -1921,10 +1911,7 @@
         {
             if (State.ActiveScope?.TenantId is { Length: > 0 } tenantId)
             {
-                return $" With tenant {tenantId} selected, Marten does this in that tenant's database, and it is "
-                    + "not limited to that tenant: the high water mark and the progression rows belong to the "
-                    + "database, so every tenant stored in it is affected. It is refused unless you may change "
-                    + "that database as a whole, or it holds this tenant and no other.";
+                return Text.CorrectionReachTenant(tenantId);
             }
 
             bool several = State.Cardinality is DataStudio.Database.Services.Sources.StudioDatabaseCardinality.StaticMultiple
@@ -1939,8 +1926,7 @@
                 ? ": " + string.Join(", ", State.AvailableDatabases.Select(static x => x.Identity))
                 : string.Empty;
 
-            return " With no tenant selected, Marten does this in every database of this store, not only the "
-                + $"one selected{names}. It is refused unless you may change every one of them.";
+            return Text.CorrectionReachEveryDatabase(names);
         }
     }
 
@@ -1953,7 +1939,7 @@
     private string PendingMessage => pending switch
     {
         PendingAction.RemoveOrphan =>
-            OrphanWording.RemoveMessage(MartenStoreText.Instance, pendingOrphan ?? string.Empty, view?.DatabaseAutoCreate, PendingOrphanLastWritten)
+            OrphanWording.RemoveMessage(Text, pendingOrphan ?? string.Empty, view?.DatabaseAutoCreate, PendingOrphanLastWritten)
             + " It is the database's bookkeeping, not one tenant's, so it is refused unless you may change this database as a "
             + "whole, whatever tenant is selected.",
         PendingAction.PauseDaemon =>
@@ -1967,9 +1953,9 @@
             + $"store has here back up: {AffectedDatabases}. Any agent you started or stopped by hand "
             + "while it was paused goes back to whatever the coordinator decides.",
         PendingAction.AdvanceHighWaterMark =>
-            HighWaterAdvanceWording.Message(MartenStoreText.Instance, 
+            HighWaterAdvanceWording.Message(Text, 
                 view?.TenantPartitionedEvents == true, State.ActiveScope?.TenantId, view?.DatabaseAutoCreate)
-            + (HighWaterAdvanceWording.TenantReach(MartenStoreText.Instance, view?.TenantPartitionedEvents == true, State.ActiveScope?.TenantId)
+            + (HighWaterAdvanceWording.TenantReach(Text, view?.TenantPartitionedEvents == true, State.ActiveScope?.TenantId)
                 ?? CorrectionReach),
         PendingAction.CorrectProgression =>
             "This pulls the high water mark and every shard's progression back to the highest real event "
@@ -2105,7 +2091,7 @@
 
     private string FreshnessTitle => view is null
         ? string.Empty
-        : string.Create(CultureInfo.InvariantCulture, $"Read {Preferences.FormatInSelectedTimeZone(view.ReadAt)}; refreshed every {StudioSettings.RefreshInterval.TotalSeconds:0.#} s and paused while this tab is hidden.");
+        : string.Create(CultureInfo.InvariantCulture, $"Read {Preferences.FormatInSelectedTimeZone(view.ReadAt)}; refreshed every {Settings.RefreshInterval.TotalSeconds:0.#} s and paused while this tab is hidden.");
 
     /// <summary>When the studio paused this store's coordinator, in the visitor's selected time zone.</summary>
     private string PausedAtText => view?.Daemon.PausedByStudio is { } pause

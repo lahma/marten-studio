@@ -12,7 +12,7 @@
             <span class="ms-state-dot ms-state-@StateClass" aria-hidden="true"></span>
             <span class="ms-state-label ms-daemon-headline">@Headline</span>
         </span>
-        <span class="ms-badge ms-daemon-mode" title="MartenOptions cannot change this: it is the host's AddAsyncDaemon setting">
+        <span class="ms-badge ms-daemon-mode" title="@ModeTitle">
             Mode: @Mode
         </span>
     </header>
@@ -110,6 +110,10 @@
     /// <summary>The configured daemon mode - Disabled, Solo, HotCold or ExternallyManaged.</summary>
     [Parameter]
     public string Mode { get; set; } = "Unknown";
+
+    /// <summary>The hover on the mode badge: which option does not change it, in the module's words (the store text's <c>DaemonModeTitle</c>).</summary>
+    [Parameter]
+    public string ModeTitle { get; set; } = string.Empty;
 
     /// <summary>How many agents the daemon currently has.</summary>
     [Parameter]

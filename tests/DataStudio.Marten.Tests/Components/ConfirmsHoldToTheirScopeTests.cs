@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
 using ListPage = DataStudio.StoreKit.Components.Pages.Documents.Documents;
-using ProjectionsPage = DataStudio.Marten.Components.Pages.Projections.Projections;
+using ProjectionsPage = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 
 namespace DataStudio.Marten.Tests.Components;
 
