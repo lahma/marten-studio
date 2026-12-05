@@ -48,7 +48,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
     private readonly FisherReadSession session;
     private readonly StudioAuthorization authorization;
     private readonly StudioCapabilityGuard capabilities;
-    private readonly StudioActionLog audit;
+    private readonly FisherWriteGate gate;
     private readonly DataStudio.Database.Services.Settings.IDatabaseSettings settings;
     private readonly ILogger<FisherTenantOverviewService> logger;
     private readonly TableRowAuditLedger ledger = new();
@@ -62,10 +62,10 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         FisherReadSession session,
         StudioAuthorization authorization,
         StudioCapabilityGuard capabilities,
-        StudioActionLog audit,
+        FisherWriteGate gate,
         DataStudio.Database.Services.Settings.IDatabaseSettings settings,
         ILogger<FisherTenantOverviewService> logger)
-        : this(scope, reader, discovery, session, authorization, capabilities, audit, settings, logger, null)
+        : this(scope, reader, discovery, session, authorization, capabilities, gate, settings, logger, null)
     {
     }
 
@@ -76,7 +76,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         FisherReadSession session,
         StudioAuthorization authorization,
         StudioCapabilityGuard capabilities,
-        StudioActionLog audit,
+        FisherWriteGate gate,
         DataStudio.Database.Services.Settings.IDatabaseSettings settings,
         ILogger<FisherTenantOverviewService> logger,
         TimeSpan? budget)
@@ -87,7 +87,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(authorization);
         ArgumentNullException.ThrowIfNull(capabilities);
-        ArgumentNullException.ThrowIfNull(audit);
+        ArgumentNullException.ThrowIfNull(gate);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(logger);
 
@@ -97,7 +97,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         this.session = session;
         this.authorization = authorization;
         this.capabilities = capabilities;
-        this.audit = audit;
+        this.gate = gate;
         this.settings = settings;
         this.logger = logger;
         readBudget = budget ?? Budget;
@@ -181,14 +181,14 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         {
             FisherFile file = group.First().File;
             StudioScope whole = new(storeKey, file.Identity, null);
-            (bool allowed, string? reason) = await GateAsync(whole, cancellationToken).ConfigureAwait(false);
-            withheldReason ??= reason;
+            VolumeGate opened = await GateAsync(whole, file, cancellationToken).ConfigureAwait(false);
+            withheldReason ??= opened.Reason;
 
-            if (!allowed)
+            if (opened.Resolved is null)
             {
                 foreach (RowDraft draft in group)
                 {
-                    draft.Volumes = TenantCell.Dash(FisherWords.VolumesWithheldCell);
+                    draft.Volumes = TenantCell.Dash(opened.Missing ?? FisherWords.VolumesWithheldCell);
                 }
 
                 continue;
@@ -198,7 +198,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
 
             try
             {
-                FisherVolumeRead read = await ReadFileAsync(resolved, file, [.. group], rowsPerTenant, budget.Token).ConfigureAwait(false);
+                FisherVolumeRead read = await ReadFileAsync(opened.Resolved, [.. group], rowsPerTenant, budget.Token).ConfigureAwait(false);
                 softDeleted |= read.SoftDeleted;
                 archived |= read.Archived;
                 await RecordVolumesReadAsync(whole, group.Count(), succeeded: true).ConfigureAwait(false);
@@ -229,11 +229,10 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         }
 
         // The footer: the collections no tenant owns, counted whole, which is a scan and so under the same gate as the volumes.
-        StudioScope own = new(storeKey, resolved.File.Identity, null);
-        bool ownAllowed = anyVolumes && (await GateAsync(own, cancellationToken).ConfigureAwait(false)).Allowed;
-        TenantSharedRow? shared = ownAllowed ? await SharedRowAsync(resolved, budget.Token, cancellationToken).ConfigureAwait(false) : null;
+        VolumeGate ownGate = await GateAsync(new StudioScope(storeKey, resolved.File.Identity, null), resolved.File, cancellationToken).ConfigureAwait(false);
+        TenantSharedRow? shared = anyVolumes && ownGate.Resolved is { } ownScope ? await SharedRowAsync(ownScope, budget.Token, cancellationToken).ConfigureAwait(false) : null;
 
-        string? scopeReason = anyVolumes ? null : withheldReason ?? (await GateAsync(own, cancellationToken).ConfigureAwait(false)).Reason;
+        string? scopeReason = anyVolumes ? null : withheldReason ?? ownGate.Reason;
 
         List<string> captions = [];
         if (anyVolumes && softDeleted)
@@ -377,26 +376,63 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
     // The gate
     // -------------------------------------------------------------------------------------------------
 
+    /// <summary>What the gate answered for one database: the scope to read it through, or why not. A refusal the gate audited is not audited again.</summary>
+    /// <param name="Resolved">The scope, resolved with the capability named, when the read may go on.</param>
+    /// <param name="Reason">The sentence for the page, naming the option (D4).</param>
+    /// <param name="Missing">The sentence for a database whose file nothing has created, which is shown and never opened.</param>
+    private sealed record VolumeGate(FisherResolvedScope? Resolved, string? Reason, string? Missing);
+
+    private readonly Dictionary<string, VolumeGate> gates = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
-    /// Whether the volumes may be read for <paramref name="whole" />: the capability on (and the master switch off), the store policy for the database, and the write policy with the capability
-    /// named. The reason names the option (D4) when it is not.
+    /// Whether the volumes may be read for <paramref name="whole" />, asked once per database in this circuit's call. The capability is looked at first, as the page's own words need it: off, or the
+    /// master switch on, nothing is attempted and so nothing is refused or audited. With it on the question is <see cref="FisherWriteGate" />'s - the write gate's order, a read authorized like a
+    /// write - which audits every refusal it makes itself (the capability's, each policy's); only what it cannot resolve, a file nothing has created, is audited here.
     /// </summary>
-    private async Task<(bool Allowed, string? Reason)> GateAsync(StudioScope whole, CancellationToken cancellationToken)
+    private async Task<VolumeGate> GateAsync(StudioScope whole, FisherFile file, CancellationToken cancellationToken)
     {
+        if (gates.TryGetValue(whole.DatabaseId, out VolumeGate? known))
+        {
+            return known;
+        }
+
         string option = capabilities.OptionFor(StudioCapability.BrowseDatabase);
+        VolumeGate answer;
 
         if (!capabilities.IsEnabled(StudioCapability.BrowseDatabase))
         {
-            return (false, FisherWords.VolumesWithheld(option, FisherWords.VolumesCapabilityOff(capabilities.ReadOnly)));
+            answer = new VolumeGate(null, FisherWords.VolumesWithheld(option, FisherWords.VolumesCapabilityOff(capabilities.ReadOnly)), null);
         }
-
-        if (!await authorization.IsAuthorizedAsync(whole, capability: null, cancellationToken).ConfigureAwait(false)
-            || !await authorization.IsAuthorizedAsync(whole, StudioCapability.BrowseDatabase, cancellationToken).ConfigureAwait(false))
+        else
         {
-            return (false, FisherWords.VolumesWithheld(option, FisherWords.VolumesWritePolicyRefused));
+            try
+            {
+                answer = new VolumeGate(
+                    await gate.AuthorizeAsync(StudioCapability.BrowseDatabase, whole, FisherWords.VolumesAuditAction, FisherWords.VolumesAuditTarget, wholeDatabase: true, cancellationToken).ConfigureAwait(false),
+                    null,
+                    null);
+            }
+            catch (StudioCapabilityDeniedException)
+            {
+                // Turned off between the look above and the gate's: the gate has audited it.
+                answer = new VolumeGate(null, FisherWords.VolumesWithheld(option, FisherWords.VolumesCapabilityOff(capabilities.ReadOnly)), null);
+            }
+            catch (StudioNotAuthorizedException)
+            {
+                // A policy said no, and the gate has audited which.
+                answer = new VolumeGate(null, FisherWords.VolumesWithheld(option, FisherWords.VolumesWritePolicyRefused), null);
+            }
+            catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
+            {
+                // The one thing the gate cannot resolve: the file is not there (or the store will not build). The attempt is audited here, once, as a refused read.
+                gate.Record(FisherWords.VolumesAuditAction, FisherWords.VolumesAuditTarget, succeeded: false, exception.Message, StudioCapability.BrowseDatabase, whole);
+                answer = new VolumeGate(null, null, exception.Message);
+            }
         }
 
-        return (true, null);
+        gates[whole.DatabaseId] = answer;
+
+        return answer;
     }
 
     // -------------------------------------------------------------------------------------------------
@@ -455,20 +491,8 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
     /// One file's volumes for the rows of this page that are in it, on one guarded connection: a tenant that is the file's alone is counted whole, a tenant of a conjoined table by its column, and a
     /// tenant of a file it shares by nothing at all (a count of one's rows is not the file's).
     /// </summary>
-    private async Task<FisherVolumeRead> ReadFileAsync(FisherResolvedScope resolved, FisherFile file, List<RowDraft> rows, bool rowsPerTenant, CancellationToken cancellationToken)
+    private async Task<FisherVolumeRead> ReadFileAsync(FisherResolvedScope forFile, List<RowDraft> rows, bool rowsPerTenant, CancellationToken cancellationToken)
     {
-        if (!file.Exists)
-        {
-            foreach (RowDraft row in rows)
-            {
-                row.Volumes = TenantCell.Dash(FisherWords.DatabaseNotCreated(StudioLogValue.Cap(file.Identity), file.FileName, resolved.StoreKey));
-            }
-
-            return new FisherVolumeRead(false, false);
-        }
-
-        FisherResolvedScope forFile = new(new StudioScope(resolved.StoreKey, file.Identity, null), resolved.Registration, resolved.Store, file, file.Database);
-
         (Dictionary<string, FisherVolume> volumes, bool softDeleted, bool archived) = await session.ReadAsync(
             forFile,
             (connection, schema) =>
@@ -503,7 +527,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
 
             bool whole = row.Placement == TenantPlacement.OwnDatabase;
             string title = whole ? FisherWords.VolumeDatabaseTitle : FisherWords.VolumeTenantTitle;
-            bool eventsKept = whole || resolved.Store.Options.Events.TenancyStyle == TenancyStyle.Conjoined;
+            bool eventsKept = whole || forFile.Store.Options.Events.TenancyStyle == TenancyStyle.Conjoined;
 
             row.Documents = volume.Documents is { } documents
                 ? new TenantCell(Number(documents), volume.DocumentTablesLeftOut > 0 ? FisherWords.TablesLeftOut(volume.DocumentTablesLeftOut) : title)
@@ -593,7 +617,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             return;
         }
 
-        audit.Record(
+        gate.Record(
             FisherWords.VolumesAuditAction,
             FisherWords.VolumesAuditTarget,
             succeeded,
