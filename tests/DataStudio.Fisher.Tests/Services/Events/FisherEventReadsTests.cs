@@ -8,6 +8,7 @@ using DataStudio.Fisher.Services;
 using DataStudio.Fisher.Services.Events;
 using DataStudio.Fisher.Tests.Sql;
 using DataStudio.Fisher.Tests.Support;
+using DataStudio.Services;
 using DataStudio.StoreKit.Services.Events;
 using DataStudio.StoreKit.Services.Shapes;
 
@@ -282,6 +283,71 @@ public class FisherEventReadsTests
             (await events.ListStreamsAsync(Plain, new StreamListRequest { Tenants = [FisherStoreFile.Acme] }, Token)).Rows.Should().OnlyContain(static x => x.TenantId == FisherStoreFile.Acme);
         }
     }
+
+    [Fact]
+    public async Task The_stream_list_pages_two_tenants_streams_of_one_id_stamped_in_one_millisecond_without_losing_either()
+    {
+        (FisherStoreFile file, ServiceProvider host, IServiceScope scope, FisherEventDataService events) = await OpenAsync(tenanted: true);
+        await using (file)
+        using (host)
+        using (scope)
+        {
+            // The two tenants' stream-1 are the newest rows and share a timestamp to the millisecond, so the keyset has nothing but the id and the tenant to tell them apart.
+            await using (SqliteConnectionScope writer = new(file.ConnectionString))
+            {
+                writer.Execute("update app_fi_streams set timestamp = '2999-01-01T00:00:00.000Z' where id = 'stream-1'");
+            }
+
+            List<StreamRow> seen = [];
+            StreamCursor? cursor = null;
+
+            for (int page = 0; page < 10; page++)
+            {
+                StreamPage read = await events.ListStreamsAsync(Plain, new StreamListRequest { PageSize = 1, Cursor = cursor }, Token);
+                read.Error.Should().BeNull();
+                seen.AddRange(read.Rows);
+
+                if (!read.HasMore)
+                {
+                    break;
+                }
+
+                // The cursor is the link's token, as the page carries it.
+                cursor = StreamCursor.FromToken(read.NextCursor!.ToToken());
+                cursor.Should().NotBeNull();
+            }
+
+            seen.Select(static x => (x.TenantId, x.Id)).Should().BeEquivalentTo(
+                [
+                    (FisherStoreFile.Acme, "stream-1"),
+                    (FisherStoreFile.Globex, "stream-1"),
+                    (FisherStoreFile.Acme, "booking-" + FisherStoreFile.Acme),
+                    (FisherStoreFile.Globex, "booking-" + FisherStoreFile.Globex),
+                ],
+                "each stream is listed once, and none is lost across a page boundary");
+            seen.Take(2).Select(static x => x.Id).Should().Equal("stream-1", "stream-1");
+        }
+    }
+
+    [Theory]
+    [InlineData("acme", "stream-1")]
+    [InlineData("a:b|c", "7:id")]
+    [InlineData("", "id")]
+    [InlineData("12", "345")]
+    public void A_cursors_id_half_carries_the_tenant_and_reads_back_whatever_either_holds(string tenant, string id)
+    {
+        StreamCursorId.TryDecode(StreamCursorId.Encode(tenant, id), out string readTenant, out string readId).Should().BeTrue();
+
+        (readTenant, readId).Should().Be((tenant, id));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("no-length")]
+    [InlineData(":x")]
+    [InlineData("99:short")]
+    public void A_cursor_that_is_not_one_starts_the_list_from_the_top(string text) =>
+        StreamCursorId.TryDecode(text, out _, out _).Should().BeFalse();
 
     // ---- the feed, the types, one event ----
 
@@ -625,8 +691,12 @@ public class FisherEventReadsTests
             await FluentActions.Awaiting(() => events.SkipDeadLetterGroupAsync(Plain, key, "1", Token)).Should().ThrowAsync<StudioCapabilityDeniedException>();
             await FluentActions.Awaiting(() => events.RewindSubscriptionAsync(Plain, "Orders", 1, Token)).Should().ThrowAsync<StudioCapabilityDeniedException>();
 
-            string[] actions = [.. scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest().Where(static x => !x.Succeeded).Select(static x => x.Action)];
-            actions.Should().Contain([FisherEventDataService.DiscardAction, FisherEventDataService.SkipEventAction, FisherEventDataService.SkipGroupAction, FisherEventDataService.RewindAction]);
+            StudioActionLogEntry[] refused = [.. scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest().Where(static x => !x.Succeeded)];
+
+            foreach (string action in new[] { FisherEventDataService.DiscardAction, FisherEventDataService.SkipEventAction, FisherEventDataService.SkipGroupAction, FisherEventDataService.RewindAction })
+            {
+                refused.Where(x => x.Action == action).Should().ContainSingle("each refusal is audited once: the gate's capability denial, then the exception");
+            }
 
             DeadLetterGroupSkipPlan plan = await events.DescribeDeadLetterGroupSkipAsync(Plain, key, Token);
             plan.Refusal.Should().NotBeNullOrEmpty();

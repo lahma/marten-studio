@@ -149,7 +149,9 @@ internal static class FisherStreamQueries
 
         if (query.After is { } after)
         {
-            writer.Append("  and (").Column(Alias, "timestamp").Append(", ").Column(Alias, "id").Append(") < (").Value(after.Timestamp).Append(", ").Value(after.Id).Line(")");
+            // The whole of the order, tenant included: two tenants' streams of one id stamped in one millisecond are two rows, and a cursor that dropped the tenant would skip the second.
+            writer.Append("  and (").Column(Alias, "timestamp").Append(", ").Column(Alias, "id").Append(", ").Column(Alias, "tenant_id").Append(") < (")
+                .Value(after.Timestamp).Append(", ").Value(after.Id).Append(", ").Value(after.TenantId).Line(")");
         }
 
         writer.Append("order by ").Column(Alias, "timestamp").Append(" desc, ").Column(Alias, "id").Append(" desc, ").Column(Alias, "tenant_id").Line(" desc");
@@ -243,5 +245,6 @@ internal sealed record FisherStreamListQuery(string? TenantId, IReadOnlyList<str
 
 /// <summary>Where the next keyset page of <see cref="FisherStreamQueries.BuildList" /> starts.</summary>
 /// <param name="Timestamp">The last row's timestamp, as the text Fisher stores.</param>
+/// <param name="TenantId">The last row's tenant: the list orders by timestamp, id and tenant, so the cursor holds all three.</param>
 /// <param name="Id">The last row's id.</param>
-internal sealed record FisherStreamListCursor(string Timestamp, string Id);
+internal sealed record FisherStreamListCursor(string Timestamp, string TenantId, string Id);
