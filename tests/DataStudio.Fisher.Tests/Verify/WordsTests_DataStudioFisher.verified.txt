@@ -525,6 +525,9 @@ Read tenant volumes
 [VolumesAuditTarget]
 per-tenant row counts and last events
 
+[VolumesFooterRead]
+Whole-table counts of the collections no tenant owns read.
+
 [VolumesReadFailed]
 Tenant volumes could not be read.
 
@@ -784,13 +787,13 @@ Data Studio does not look for the daemon of database '<database>' of Fisher stor
 The database '<database>' of store '<storeKey>' has not been created: its file '<file>' does not exist yet, and Data Studio never creates one.
 
 [DatabasesCouldNotBeListed("<exceptionType>")]
-The databases of this store could not be listed (<exceptionType>): the application's own log says why.
+The databases of this store could not be listed (<exceptionType>): the server log says why (event 9213).
 
 [DatabasesListingCapped(3)]
 Only the first 3 databases of the store are listed.
 
 [DatabasesNotDescribed("<exceptionType>")]
-The files of this store could not be listed (<exceptionType>): the application's own log says why.
+The files of this store could not be listed (<exceptionType>): Data Studio's Debug log says why.
 
 [DeclarationsUnreadable("<storeKey>", "<exceptionType>")]
 The configuration of Fisher store '<storeKey>' could not be read (<exceptionType>). The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
