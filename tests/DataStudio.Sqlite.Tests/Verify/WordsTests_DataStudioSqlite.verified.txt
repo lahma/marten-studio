@@ -79,6 +79,9 @@ This view reads a foreign table, so reading its rows would reach another server,
 [HasObjectComments]
 false
 
+[HasTriggerFunctions]
+false
+
 [HiddenDependencyDenial]
 This view reads a table the host hides from the studio, so its rows and its query are not shown.
 

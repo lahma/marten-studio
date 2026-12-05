@@ -561,8 +561,8 @@ internal sealed record DatabaseRoutineSummary(
 /// <param name="ForEachRow">Row-level rather than statement-level.</param>
 /// <param name="Enabled">Whether it fires in an ordinary session (<see cref="DatabaseTriggerState.Enabled" /> or <see cref="DatabaseTriggerState.Always" />).</param>
 /// <param name="EnabledMode">Whether and when it fires.</param>
-/// <param name="FunctionSchema">Its function's schema, or <see langword="null" /> when that schema is not one this visitor may see.</param>
-/// <param name="FunctionName">Its function's name, or <see langword="null" /> likewise.</param>
+/// <param name="FunctionSchema">Its function's schema, <see langword="null" /> when that schema is not one this visitor may see, or empty where the engine's triggers call no function (nothing is withheld).</param>
+/// <param name="FunctionName">Its function's name, <see langword="null" /> likewise, or empty with an empty schema.</param>
 /// <param name="IsConstraintTrigger">Whether it is a <c>CONSTRAINT TRIGGER</c>.</param>
 /// <param name="DefinitionAvailable">Whether this visitor may read its definition.</param>
 internal sealed record DatabaseTriggerSummary(

@@ -336,6 +336,12 @@ internal class DatabaseText
     /// </summary>
     public bool FilterValuesHaveKinds { get; init; }
 
+    /// <summary>
+    /// Whether the engine's triggers call a function and can be switched into states - and then the Triggers grid draws a Function column and a State column. <see langword="false" /> where a
+    /// trigger is only its own body and is never disabled, and then the grid draws neither and a trigger's definition is its own text.
+    /// </summary>
+    public bool HasTriggerFunctions { get; init; } = true;
+
     /// <summary>Whether the engine keeps a comment on an object. <see langword="false" /> where it does not, and then the browser draws no Comment column.</summary>
     public bool HasObjectComments { get; init; } = true;
 

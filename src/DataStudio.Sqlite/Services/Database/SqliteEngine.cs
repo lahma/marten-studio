@@ -139,6 +139,68 @@ internal sealed class SqliteEngine : IDatabaseEngine
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// By the result code's name, as the row source says its failures (<c>SqliteRowSource.Describe</c>): a plain <c>SQLITE_ERROR</c> is told apart by the sentence, because SQLite says what
+    /// changed under the page only in words, and the row source has already reduced those to three sentences of its own.
+    /// </remarks>
+    public string FailureTitle(TableRowError error, bool rowSecurity)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+
+        string code = error.SqlState;
+
+        if (code.StartsWith("SQLITE_BUSY", StringComparison.Ordinal))
+        {
+            return "The database is busy";
+        }
+
+        if (code.StartsWith("SQLITE_LOCKED", StringComparison.Ordinal))
+        {
+            return "The table is locked";
+        }
+
+        if (code.StartsWith("SQLITE_INTERRUPT", StringComparison.Ordinal) || string.Equals(error.Sentence, SqliteWords.ReadTimedOut, StringComparison.Ordinal))
+        {
+            return "The read timed out";
+        }
+
+        if (code.StartsWith("SQLITE_AUTH", StringComparison.Ordinal))
+        {
+            return "The studio's read guard refused the statement";
+        }
+
+        if (code.StartsWith("SQLITE_TOOBIG", StringComparison.Ordinal))
+        {
+            return "A value is too large to read";
+        }
+
+        if (code.StartsWith("SQLITE_CORRUPT", StringComparison.Ordinal) || code.StartsWith("SQLITE_NOTADB", StringComparison.Ordinal))
+        {
+            return "The database file is damaged";
+        }
+
+        if (code.StartsWith("SQLITE_CANTOPEN", StringComparison.Ordinal))
+        {
+            return "The database file could not be opened";
+        }
+
+        if (code.StartsWith("SQLITE_ERROR", StringComparison.Ordinal))
+        {
+            if (string.Equals(error.Sentence, SqliteWords.ReadNoSuchRelation, StringComparison.Ordinal) || string.Equals(error.Sentence, SqliteWords.ReadNoSuchColumn, StringComparison.Ordinal))
+            {
+                return "The table changed under this page";
+            }
+
+            if (string.Equals(error.Sentence, SqliteWords.ReadNoSuchModule, StringComparison.Ordinal))
+            {
+                return "The virtual table's module is not built into this SQLite";
+            }
+        }
+
+        return "The read failed";
+    }
+
+    /// <inheritdoc />
     public RowLocator? LocatorFor(CatalogRelation relation)
     {
         ArgumentNullException.ThrowIfNull(relation);

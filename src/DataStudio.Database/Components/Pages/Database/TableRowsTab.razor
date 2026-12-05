@@ -586,7 +586,7 @@
 
         <div class="ms-row-state ms-row-state-failed" role="alert" data-sqlstate="@error.SqlState">
             <p class="ms-row-state-title">
-                @RowPresentation.FailureTitle(error, shown.RowSecurity)
+                @Engine.FailureTitle(error, shown.RowSecurity)
                 @if (error.SqlState.Length > 0)
                 {
                     <span class="ms-row-state-code" title="SQLSTATE">@error.SqlState</span>

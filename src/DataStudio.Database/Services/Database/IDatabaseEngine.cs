@@ -113,6 +113,14 @@ internal interface IDatabaseEngine
     string? KeyFromCell(DataStudio.Database.Services.Query.SqlCell cell);
 
     /// <summary>
+    /// A failed row read's headline - what the page says above the sentence the row source gave - from the engine's own code (<see cref="TableRowError.SqlState" />) and, where one code
+    /// stands for several failures, the sentence. The kit holds no engine's table of codes; "The read failed" is what an engine says of one it has no headline for.
+    /// </summary>
+    /// <param name="error">The failure as the row source described it.</param>
+    /// <param name="rowSecurity">Whether the relation has row-level security on, which changes what a refusal of a read means where an engine has such a thing.</param>
+    string FailureTitle(TableRowError error, bool rowSecurity);
+
+    /// <summary>
     /// The locator a relation is walked by when it has no key, or <see langword="null" /> when it has none (a view, a partitioned table).
     /// </summary>
     /// <param name="relation">The relation.</param>

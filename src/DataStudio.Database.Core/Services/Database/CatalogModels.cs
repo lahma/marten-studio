@@ -107,8 +107,8 @@ internal sealed record CatalogRoutine(
 /// <param name="Events">What fires it, in the browser's order: <c>INSERT</c>, <c>DELETE</c>, <c>UPDATE</c>, <c>TRUNCATE</c>.</param>
 /// <param name="ForEachRow">Whether it fires per row rather than per statement.</param>
 /// <param name="Enabled">Whether and when it fires; an engine with one state says <see cref="DatabaseTriggerState.Enabled" />.</param>
-/// <param name="FunctionSchema">The trigger function's schema.</param>
-/// <param name="FunctionName">The trigger function's name.</param>
+/// <param name="FunctionSchema">The trigger function's schema; empty where the engine's triggers call no function, which is a fact of the catalog and never a withheld schema.</param>
+/// <param name="FunctionName">The trigger function's name; empty with an empty schema.</param>
 /// <param name="IsConstraintTrigger">Whether it is a <c>CONSTRAINT TRIGGER</c>.</param>
 internal sealed record CatalogTrigger(
     string Schema,

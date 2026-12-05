@@ -81,7 +81,7 @@
     else if (detail is { Error: { } failure })
     {
         <div class="ms-row-state ms-row-state-failed" role="alert" data-sqlstate="@failure.SqlState">
-            <p class="ms-row-state-title">@RowPresentation.FailureTitle(failure, detail.RowSecurity)</p>
+            <p class="ms-row-state-title">@Engine.FailureTitle(failure, detail.RowSecurity)</p>
             <p class="ms-row-state-text">@failure.Sentence</p>
             <button type="button" class="ms-btn ms-btn-sm" @onclick="ReloadAsync">Try again</button>
         </div>

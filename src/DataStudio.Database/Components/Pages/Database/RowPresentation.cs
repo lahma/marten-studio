@@ -240,24 +240,6 @@ internal static class RowPresentation
         return parts;
     }
 
-    /// <summary>A failed read's headline, from its SQLSTATE; the sentence under it is the service's.</summary>
-    public static string FailureTitle(TableRowError error, bool rowSecurity)
-    {
-        ArgumentNullException.ThrowIfNull(error);
-
-        return error.SqlState switch
-        {
-            "55000" => "Never refreshed",
-            "42501" => "No privilege to read these rows",
-            "57014" => "The read timed out",
-            "42704" when rowSecurity => "Row-level security stopped the read",
-            "55P03" => "The table is locked",
-            "42P01" or "42703" => "The table changed under this page",
-            _ when error.SqlState.StartsWith("22", StringComparison.Ordinal) => "A value does not fit its column",
-            _ => "The read failed",
-        };
-    }
-
     /// <summary>A refused read's headline.</summary>
     public static string RefusalTitle(DatabaseRefusal refusal, DatabaseText text) => refusal switch
     {

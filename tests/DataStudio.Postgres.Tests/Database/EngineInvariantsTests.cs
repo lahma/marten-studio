@@ -66,4 +66,20 @@ public class EngineInvariantsTests
         // A cell that carries an exact value (an engine whose print is shorter than the value) does not change what Postgres says: its text is exact.
         Engine.KeyFromCell(new SqlCell(text, kind, false, text.Length, Exact: "0.30000000000000004")).Should().Be(text);
     }
+
+    [Theory]
+    [InlineData("55000", false, "Never refreshed")]
+    [InlineData("42501", false, "No privilege to read these rows")]
+    [InlineData("57014", false, "The read timed out")]
+    [InlineData("42704", true, "Row-level security stopped the read")]
+    [InlineData("42704", false, "The read failed")]
+    [InlineData("55P03", false, "The table is locked")]
+    [InlineData("42P01", false, "The table changed under this page")]
+    [InlineData("42703", false, "The table changed under this page")]
+    [InlineData("22003", false, "A value does not fit its column")]
+    [InlineData("22P02", true, "A value does not fit its column")]
+    [InlineData("XX000", false, "The read failed")]
+    [InlineData("", false, "The read failed")]
+    public void A_failed_reads_headline_is_what_it_was_before_the_engine_said_it(string sqlState, bool rowSecurity, string title) =>
+        Engine.FailureTitle(new TableRowError(sqlState, "a sentence", null), rowSecurity).Should().Be(title);
 }

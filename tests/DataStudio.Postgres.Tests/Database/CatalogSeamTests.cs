@@ -171,6 +171,8 @@ public class CatalogSeamTests
 
         public string? DescribeEngineFailure(Exception exception) => null;
 
+        public string FailureTitle(DataStudio.Database.Services.Database.TableRowError error, bool rowSecurity) => "The read failed";
+
         public string? RedactMessage(string? message, IReadOnlySet<string> withheldSchemas) => message;
 
         public DatabaseEngineFailureInfo ClassifyScopeFailure(Exception exception) => DatabaseEngineFailureInfo.Other;

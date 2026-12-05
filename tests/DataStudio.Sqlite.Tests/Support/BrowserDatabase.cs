@@ -13,9 +13,9 @@ internal sealed class BrowserDatabase : IDisposable
 {
     private readonly TempFolder folder = new();
 
-    public BrowserDatabase(bool analyze = false)
+    public BrowserDatabase(bool analyze = false, bool wal = false)
     {
-        Path = TestDatabase.Create(folder);
+        Path = TestDatabase.Create(folder, wal: wal);
 
         using SqliteConnection connection = new(TestDatabase.HostString(Path));
         connection.Open();

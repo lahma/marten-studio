@@ -152,10 +152,9 @@ internal static class StudioCoreRegistration
         services.TryAddScoped<SessionHolderNames>();
         services.TryAddScoped<ISessionActivityService, SessionActivityService>();
 
-        // The SQL console. Scoped like every data service, and registered once under both names: the interface forwards to
-        // the one console of the circuit, which a studio's own query service may also use.
-        // The SQL console (D51): the gate, audit and log are the kit's, the Postgres engine is the guarded session. The module's service is the
-        // kit's console plus the plan and the what-if, and answers the kit's own interface so the panel asks the one thing.
+        // The SQL console (D51). The gate, audit and log are the kit's and the Postgres engine is the guarded session. The module's service is the
+        // kit's console plus the plan and the what-if; it is scoped like every data service, registered under both names, and answers the kit's own
+        // interface, so the panel asks the one thing and a studio's own query service may use the same console of the circuit.
         services.TryAddSingleton<IDatabaseConsoleEngine, PostgresConsoleEngine>();
         services.TryAddScoped<IDatabaseConsoleService>(static provider => provider.GetRequiredService<ISqlConsoleService>());
         DatabaseKitRegistration.AddDatabaseConsole(services);

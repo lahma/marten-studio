@@ -5,6 +5,7 @@ using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Sqlite.Services.Database;
+using DataStudio.Sqlite.Services.Sqlite;
 using DataStudio.Sqlite.Tests.Support;
 
 namespace DataStudio.Sqlite.Tests.Database;
@@ -68,10 +69,11 @@ public sealed class ListWithholdTests : IDisposable
         folder.Dispose();
     }
 
-    private async Task<(TableRowPage Page, List<List<string>> Calls)> ListAsync(string table, string? filter, bool runAnyway = false)
+    private async Task<(TableRowPage Page, List<List<string>> Calls)> ListAsync(string table, string? filter, bool runAnyway = false, Exception? probeFails = null)
     {
         using IServiceScope scope = host.CreateScope();
         ITableRowService service = scope.ServiceProvider.GetRequiredService<ITableRowService>();
+        ((RecordingRowSource) scope.ServiceProvider.GetRequiredService<IDatabaseRowSource>()).ProbeFails = probeFails;
 
         TableRowPage page = await service.ListRowsAsync(
             new StudioScope("db", "db", null),
@@ -92,6 +94,20 @@ public sealed class ListWithholdTests : IDisposable
         page.Reason.Should().Contain("a large table SQLite has never analysed");
         calls.Should().HaveCount(1, "the probe is not a call of its own");
         calls[0].Should().Equal("probe");
+    }
+
+    [Fact]
+    public async Task A_probe_that_fails_is_the_pages_failure_in_the_pages_own_sentence_and_nothing_else_is_refused()
+    {
+        (TableRowPage page, List<List<string>> calls) = await ListAsync("unsized", "a = \"row 3\"", probeFails: new SqliteException("disk I/O error", 10));
+
+        page.State.Should().Be(TableRowPageState.Failed, "the probe is part of the page's read, so its failure is the page's");
+        page.Error.Should().NotBeNull();
+        page.Error!.Sentence.Should().Be(SqliteWords.ReadRefused, "SQLite's own words are withheld; the page says its own");
+        page.Error.SqlState.Should().Be("SQLITE_IOERR");
+        page.Refusal.Should().Be(DatabaseRefusal.None, "nothing was refused: the gate said yes and the read failed");
+        page.Rows.Should().BeEmpty();
+        calls.Should().ContainSingle().Which.Should().Equal("probe");
     }
 
     [Fact]
