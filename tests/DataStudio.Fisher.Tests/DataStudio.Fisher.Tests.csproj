@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Fisher module's own fast suite: no Docker, no database file. The module brings the SQLite pages over a Fisher store, so the fence, the guard, the words, the surface and the
-       one-database-module rule are what it holds; the store's own reads come with the packets that write them. -->
+  <!-- The Fisher module's own fast suite: no Docker. It builds real SQLite files with Fisher inside the tests (temporary folders, removed after) and reads them as the module does. The module
+       brings the SQLite pages over a Fisher store, so the fence, the guard, the words, the surface and the one-database-module rule are what it holds, with the store registry and sources, the
+       reads of Fisher's tables, and the seams that say which tables of a file are the store's. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsTestProject>true</IsTestProject>

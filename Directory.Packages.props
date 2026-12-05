@@ -234,7 +234,7 @@
     newest Fisher release (2026-12-05) and the one the module was built and tested against: Fisher 2 is in release candidates, a prerelease may depend on a prerelease, and the floor moves
     to 2.0.0 once it is stable (the rule for release candidates, D3). DataStudioFisherVersion is what is restored; empty means the floor. The row is a range that excludes Fisher 3: one
     build of the module cannot run on two majors. Fisher brings Weasel.Sqlite, Weasel.Storage, JasperFx, JasperFx.Events, Microsoft.Data.Sqlite 10.0.15 and the e_sqlite3 bundle of SQLitePCLRaw
-    3.0.5 (Weasel.Sqlite asks for the same): they are allowed through Fisher only, and nothing else in this repository references them. Only the module and its tests restore the row.
+    3.0.5 (Weasel.Sqlite asks for the same): they are allowed through Fisher only, and nothing else in this repository references them. Only the module, its tests and the Fisher sample restore the row.
   -->
   <PropertyGroup Label="Fisher version">
     <DataStudioFisherFloor>2.0.0-rc.4</DataStudioFisherFloor>

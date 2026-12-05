@@ -132,7 +132,7 @@ internal sealed class FisherSettings : IDatabaseSettings
     public string DatabaseHomeRoute => SqliteRoutes.Root;
 
     /// <inheritdoc />
-    /// <remarks>Always <see langword="null" />: the store picker is the kit's, and the module lists no data source of its own yet.</remarks>
+    /// <remarks>Always <see langword="null" />: the module lists the application's Fisher stores as its sources (<see cref="FisherSourceProvider" />) and has no label of its own for them; the shared pickers use the descriptor's nouns.</remarks>
     public string? SourceLabel => null;
 
     /// <summary>

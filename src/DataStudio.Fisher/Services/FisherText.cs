@@ -87,6 +87,36 @@ internal static class FisherWords
     /// <param name="count">How many databases are listed.</param>
     public static string DatabasesListingCapped(int count) =>
         "Only the first " + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " databases of the store are listed.";
+    /// <summary>
+    /// What a table with Fisher's own prefix is called when no registered store declares it any more: the configuration that made it is gone, and the table is not the application's.
+    /// </summary>
+    public const string LeftOverByRemovedType = "left over by a removed Fisher type";
+
+    /// <summary>The module's declarations are asked about something that is not a Fisher store.</summary>
+    public const string NotAFisherSource = "Data Studio's Fisher module declares the objects of a Fisher store only.";
+
+    /// <summary>What every sentence about a classification that could not be made adds: the studio shows nothing rather than a guess.</summary>
+    public const string NoClassificationConsequence = "The studio cannot tell its tables from anybody else's, so it shows no classification until it can.";
+
+    /// <summary>A store's configuration that could not be read, named: the visitor's own store, or another that its store policy admits. The exception's type, never its words.</summary>
+    /// <param name="storeKey">The store's key.</param>
+    /// <param name="exceptionType">The exception's type name.</param>
+    public static string DeclarationsUnreadable(string storeKey, string exceptionType) =>
+        "The configuration of Fisher store '" + storeKey + "' could not be read (" + exceptionType + "). " + NoClassificationConsequence;
+
+    /// <summary>Another store's configuration that could not be read, unnamed: its key is not everybody's to learn.</summary>
+    public static string OtherDeclarationsUnreadable =>
+        "The configuration of a registered Fisher store could not be read. " + NoClassificationConsequence;
+
+    /// <summary>Another store that would not build, unnamed: its key is not everybody's to learn.</summary>
+    public static string OtherStoreNotBuilt =>
+        "A registered Fisher store could not be built. " + NoClassificationConsequence;
+
+    /// <summary>Another store that would not build, named, and why in the registry's own words.</summary>
+    /// <param name="storeKey">The store's key.</param>
+    /// <param name="reason">The registry's sentence.</param>
+    public static string OtherStoreNotBuiltNamed(string storeKey, string reason) =>
+        "Fisher store '" + storeKey + "': " + reason + " " + NoClassificationConsequence;
 
     /// <summary>The store's tenant source is the application's own, which Data Studio does not ask to list its tenants.</summary>
     public static string SourceNotListed =>

@@ -381,6 +381,21 @@ The role 'example_role' (FisherOptions.SqlConsoleRole) has neither SELECT nor US
 
 # FisherWords (what the module says itself)
 
+[LeftOverByRemovedType]
+left over by a removed Fisher type
+
+[NoClassificationConsequence]
+The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
+
+[NotAFisherSource]
+Data Studio's Fisher module declares the objects of a Fisher store only.
+
+[OtherDeclarationsUnreadable]
+The configuration of a registered Fisher store could not be read. The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
+
+[OtherStoreNotBuilt]
+A registered Fisher store could not be built. The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
+
 [RegistryNotReadable]
 The tenant registry is not readable by Data Studio: the application gave it to Fisher as a data source and not as a connection string, so its tenants are not listed.
 
@@ -393,6 +408,9 @@ The database '<database>' of store '<storeKey>' has not been created: its file '
 [DatabasesListingCapped(3)]
 Only the first 3 databases of the store are listed.
 
+[DeclarationsUnreadable("<storeKey>", "<exceptionType>")]
+The configuration of Fisher store '<storeKey>' could not be read (<exceptionType>). The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
+
 [NoDatabase("<database>", "<storeKey>")]
 Fisher store '<storeKey>' has no database with the identity '<database>'.
 
@@ -401,6 +419,9 @@ No Fisher store is registered under '<key>'.
 
 [NotATenant("<tenant>", "<database>", "<storeKey>")]
 '<tenant>' is not a tenant of database '<database>' in Fisher store '<storeKey>'.
+
+[OtherStoreNotBuiltNamed("<storeKey>", "<reason>")]
+Fisher store '<storeKey>': <reason> The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
 
 [RegistryNotCreated("<file>")]
 The tenant registry has not been created: its file '<file>' or its tenants table does not exist yet, and Data Studio never creates one.
