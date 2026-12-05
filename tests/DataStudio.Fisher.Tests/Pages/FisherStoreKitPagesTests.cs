@@ -130,6 +130,28 @@ public sealed class FisherStoreKitPagesTests
         detail.WaitForAssertion(() => detail.Markup.Should().Contain("Turku").And.Contain("fi_doc_customer"));
     }
 
+    /// <summary>P402-J: a Fisher page speaks SQLite and Fisher's LINQ, and offers no Postgres expression, no containment filter and no Marten path.</summary>
+    [Fact]
+    public async Task The_document_viewer_offers_SQLite_expressions_and_Fishers_LINQ_path_and_nothing_of_Postgres_or_Marten()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await using FisherComponentContext context = await ContextAsync(file);
+
+        IRenderedComponent<DocumentDetail> detail = Page<DocumentDetail>(
+            context,
+            "studio/fisher/documents/customer/doc?id=" + file.CustomerId,
+            parameters => parameters.Add(x => x.Alias, "customer"));
+
+        detail.WaitForAssertion(() => detail.FindAll(".ms-json-key").Should().HaveCountGreaterThan(1));
+        detail.FindAll(".ms-json-key")[1].Click();
+
+        detail.WaitForAssertion(() => detail.Find(".ms-copy-menu-path").TextContent.Should().Be("id"));
+        string[] labels = [.. detail.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent)];
+
+        labels.Should().Equal("Copy value", "Copy JSONPath", "Copy SQLite json_extract", "Copy SQLite ->> path", "Copy Fisher LINQ path");
+        labels.Should().NotContain(static x => x.Contains("Postgres", StringComparison.Ordinal) || x.Contains("Marten", StringComparison.Ordinal) || x.Contains("containment", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task The_event_pages_draw_streams_one_stream_the_feed_the_types_the_flow_and_the_dead_letters()
     {

@@ -272,7 +272,8 @@
                                               Label="@($"{window.TypeName} at version {step.Version.ToString(CultureInfo.InvariantCulture)}")"
                                               AutoExpandDepth="2"
                                               ShowSearch="false"
-                                              DownloadFileName="@($"{window.TypeName}-v{step.Version.ToString(CultureInfo.InvariantCulture)}.json")" />
+                                              DownloadFileName="@($"{window.TypeName}-v{step.Version.ToString(CultureInfo.InvariantCulture)}.json")"
+                                              @attributes="JsonCopyOffers.Of(Settings, Settings.StoreText.LinqPathLabel)" />
                                 </div>
                             }
                             else

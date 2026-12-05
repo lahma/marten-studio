@@ -130,6 +130,9 @@ KnownTenantIds
 [LastModifiedColumn]
 mt_last_modified
 
+[LinqPathLabel]
+Copy Marten LINQ path
+
 [LiveDocumentsTitle]
 Only the live documents - what Marten itself returns
 

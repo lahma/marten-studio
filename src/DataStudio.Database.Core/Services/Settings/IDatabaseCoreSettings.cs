@@ -47,6 +47,12 @@ internal interface IDatabaseCoreSettings
     string DatabaseHomeRoute { get; }
 
     /// <summary>
+    /// The SQL the JSON viewer's copy menu offers on this module's pages (<see cref="JsonCopyDialect" />). This member has no default: each module says
+    /// the syntax of the database it reads, so a page never offers another database's expressions.
+    /// </summary>
+    JsonCopyDialect JsonCopyDialect { get; }
+
+    /// <summary>
     /// <paramref name="member" /> spelled the way a host's registration spells it: <c>ModuleOptions.ReadOnly</c>,
     /// <c>ModuleOptions.Capabilities.RunSql</c>.
     /// </summary>

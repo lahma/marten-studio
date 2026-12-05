@@ -257,7 +257,7 @@
     {
         <details class="ms-plan-raw">
             <summary>The plan as Postgres printed it (JSON)</summary>
-            <JsonView Json="@Json" Label="Query plan JSON" AutoExpandDepth="3" ShowSearch="false" DownloadFileName="@DownloadFileName" />
+            <JsonView Json="@Json" Label="Query plan JSON" AutoExpandDepth="3" ShowSearch="false" DownloadFileName="@DownloadFileName" ShowPostgresCopyItems="@(Settings.JsonCopyDialect == JsonCopyDialect.ArrowOperators)" />
         </details>
     }
 </div>

@@ -143,10 +143,14 @@
                   JsonPath="@_menuJsonPath"
                   PgExpression="@_menuPg"
                   PgTextPath="@_menuPgPath"
+                  SqliteExtract="@_menuSqliteExtract"
+                  SqliteArrow="@_menuSqliteArrow"
                   LinqPath="@_menuLinq"
                   LinqNote="@_menuLinqNote"
                   ContainmentFilter="@_menuFilter"
                   ShowPostgresItems="ShowPostgresCopyItems"
+                  ShowSqliteItems="ShowSqliteCopyItems"
+                  LinqPathLabel="@LinqPathLabel"
                   SearchPredicate="@_menuSearch"
                   OnCopied="AnnounceAsync" />
 
@@ -204,6 +208,8 @@
     private string _menuJsonPath = "$";
     private string? _menuPg = string.Empty;
     private string? _menuPgPath = string.Empty;
+    private string? _menuSqliteExtract;
+    private string? _menuSqliteArrow;
     private string _menuLinq = "x";
     private string? _menuLinqNote;
     private string _menuFilter = string.Empty;
@@ -257,11 +263,26 @@
     public bool AllowDownload { get; set; } = true;
 
     /// <summary>
-    /// Whether the node menu offers the Postgres expressions, the Marten LINQ path and the containment filter. <see langword="false" /> leaves
-    /// "Copy value" and "Copy JSONPath" for a value that is not in a Postgres column.
+    /// Whether the node menu offers the Postgres expressions and the containment filter. <see langword="false" />, the default, leaves
+    /// "Copy value" and "Copy JSONPath" for a value that is not in a Postgres column: a page says which database it reads, and the viewer offers nothing
+    /// of a database it was not told about.
     /// </summary>
     [Parameter]
-    public bool ShowPostgresCopyItems { get; set; } = true;
+    public bool ShowPostgresCopyItems { get; set; }
+
+    /// <summary>
+    /// Whether the node menu offers the SQLite expressions, <c>json_extract(column, '$.path')</c> and <c>column -&gt;&gt; '$.path'</c>, for a value that is in a SQLite
+    /// column. There is no containment filter in SQLite.
+    /// </summary>
+    [Parameter]
+    public bool ShowSqliteCopyItems { get; set; }
+
+    /// <summary>
+    /// The whole label of the menu's LINQ item, <c>Copy Marten LINQ path</c>, for a store whose LINQ takes the member path; <see langword="null" />, the default, offers none.
+    /// It is independent of the two database switches: the path belongs to the store.
+    /// </summary>
+    [Parameter]
+    public string? LinqPathLabel { get; set; }
 
     /// <summary>
     /// Given a node's path (a member name, or <see langword="null" /> and an index, for each step) and its value as JSON, answers a search
@@ -796,6 +817,8 @@
         _menuJsonPath = node.JsonPath;
         _menuPg = node.PgExpression;
         _menuPgPath = JsonPathExpressions.ToPostgresTextPath(segments, Column);
+        _menuSqliteExtract = ShowSqliteCopyItems ? SqliteJsonPaths.ToExtractExpression(segments, Column) : null;
+        _menuSqliteArrow = ShowSqliteCopyItems ? SqliteJsonPaths.ToArrowExpression(segments, Column) : null;
         _menuValue = ValueJsonOf(node, segments);
         _menuFilter = JsonPathExpressions.ToContainmentFilter(segments, _menuValue);
         _menuSearch = CopyAsSearch?.Invoke([.. segments.Select(static x => (x.Key, x.Index))], _menuValue);

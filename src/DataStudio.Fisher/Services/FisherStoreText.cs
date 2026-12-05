@@ -37,6 +37,10 @@ internal sealed class FisherStoreText : StoreText
     public override string EngineName => "Fisher";
 
     /// <inheritdoc />
+    /// <remarks>Fisher's LINQ provider (<c>session.Query&lt;T&gt;()</c>, Fisher 2.0.0-rc.4) reads members by their CLR names and indexes arrays, so a member path <c>x.Address.City</c> or <c>x.Items[0].Sku</c> is one a Fisher query takes.</remarks>
+    public override string? LinqPathLabel => "Copy Fisher LINQ path";
+
+    /// <inheritdoc />
     public override string OwnAggregator => "Fisher's own aggregator";
 
     /// <inheritdoc />

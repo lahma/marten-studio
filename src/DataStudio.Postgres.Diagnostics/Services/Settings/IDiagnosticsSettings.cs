@@ -39,6 +39,9 @@ internal interface IDiagnosticsSettings : IDatabaseCoreSettings
     /// </summary>
     string IDatabaseCoreSettings.DatabaseHomeRoute => PostgresRoutes.Root;
 
+    /// <summary>The Postgres module and the Marten module, which reads Postgres, offer Postgres expressions (<see cref="JsonCopyDialect.ArrowOperators" />).</summary>
+    JsonCopyDialect IDatabaseCoreSettings.JsonCopyDialect => JsonCopyDialect.ArrowOperators;
+
     /// <summary>The health sweep interval, never shorter than <c>RefreshInterval</c>.</summary>
     TimeSpan EffectiveHealthInterval { get; }
 

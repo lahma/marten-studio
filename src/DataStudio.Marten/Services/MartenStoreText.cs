@@ -24,6 +24,9 @@ internal sealed class MartenStoreText : StoreText
     public override string EngineName => "Marten";
 
     /// <inheritdoc />
+    public override string? LinqPathLabel => "Copy Marten LINQ path";
+
+    /// <inheritdoc />
     public override string OwnAggregator => "Marten's own aggregator";
 
     /// <inheritdoc />

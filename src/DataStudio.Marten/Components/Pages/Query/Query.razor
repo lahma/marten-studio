@@ -234,7 +234,9 @@
                                                                   AutoExpandDepth="1"
                                                                   ShowSearch="false"
                                                                   ShowToolbar="false"
-                                                                  DownloadFileName="document.json" />
+                                                                  DownloadFileName="document.json"
+                                                                  ShowPostgresCopyItems="@(Settings.JsonCopyDialect == JsonCopyDialect.ArrowOperators)"
+                                                                  LinqPathLabel="@MartenStoreText.Instance.LinqPathLabel" />
                                                     </td>
                                                 </tr>
                                             }

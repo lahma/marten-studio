@@ -182,7 +182,8 @@
                       AutoExpandDepth="1"
                       ShowToolbar="_expanded"
                       ShowSearch="_expanded"
-                      DownloadFileName="@($"{EventType}-{Sequence.ToString(CultureInfo.InvariantCulture)}.json")" />
+                      DownloadFileName="@($"{EventType}-{Sequence.ToString(CultureInfo.InvariantCulture)}.json")"
+                      @attributes="JsonCopyOffers.Of(Settings, Settings.StoreText.LinqPathLabel)" />
         }
     </div>
 
