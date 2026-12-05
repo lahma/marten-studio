@@ -13,6 +13,8 @@ using DataStudio.Postgres.Components.Pages.Query;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Tests.Statements;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -310,7 +312,7 @@ public class PlanPageTests
         page.WaitForAssertion(() => page.FindAll(".ms-plan-param-type").Select(static x => x.TextContent).Should().Equal("integer", "text"), Wait);
 
         // NULL is a value of its own, and not the text "NULL".
-        page.FindAll(".ms-plan-param-null input")[1].Change(true);
+        await page.FindAll(".ms-plan-param-null input")[1].ChangeAsync(new ChangeEventArgs { Value = true });
         page.Find("#ms-plan-param-2").HasAttribute("disabled").Should().BeTrue();
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => context.SqlConsole.Plans.Should().HaveCount(2), Wait);
@@ -536,11 +538,11 @@ public class PlanPageTests
         await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => page.Find(".ms-query-caret").Should().NotBeNull(), Wait);
 
-        page.Find("#ms-plan-sql").Input("select nop from t");
+        await page.Find("#ms-plan-sql").InputAsync(new ChangeEventArgs { Value = "select nop from t" });
 
         page.FindAll(".ms-query-error").Should().BeEmpty();
         page.FindAll(".ms-query-caret").Should().BeEmpty();
-        FluentActions.Invoking(() => page.Find("#ms-plan-sql").Input("select no from t")).Should().Throw<Bunit.MissingEventHandlerException>(
+        await FluentActions.Awaiting(() => page.Find("#ms-plan-sql").InputAsync(new ChangeEventArgs { Value = "select no from t" })).Should().ThrowAsync<Bunit.MissingEventHandlerException>(
             "with no error showing the editor listens for no input: typing costs no round trip");
     }
 
@@ -799,7 +801,7 @@ public class PlanPageTests
         page.Find(".ms-plan-strip").TextContent.Should().Contain("59.5 ms");
         page.Find(".ms-plan-caption").TextContent.Should().Be(PlanPage.PastedCaption).And.Contain("not available");
 
-        page.Find(".ms-plan-view-table").Click();
+        await page.Find(".ms-plan-view-table").ClickAsync(new MouseEventArgs());
         page.FindAll(".ms-plan-row").Should().HaveCount(5);
 
         context.SqlConsole.Plans.Should().BeEmpty("a pasted plan reads nothing and runs nothing");

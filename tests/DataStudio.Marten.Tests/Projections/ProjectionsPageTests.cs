@@ -11,6 +11,7 @@ using DataStudio.Marten.Tests.Components;
 
 using Page = DataStudio.Marten.Components.Pages.Projections.Projections;
 using DataStudio.Database.Services;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace DataStudio.Marten.Tests.Projections;
 
@@ -356,7 +357,7 @@ public class ProjectionsPageTests
         page.FindAll("[data-operation='abc123']").Should().BeEmpty();
 
         // And only once: the next poll finds nothing new.
-        page.Find(".ms-projections-refresh").Click();
+        await page.Find(".ms-projections-refresh").ClickAsync(new MouseEventArgs());
         context.Toasts.Messages.Should().ContainSingle();
     }
 
@@ -403,7 +404,7 @@ public class ProjectionsPageTests
         // Nothing typed: the button is there and refuses.
         page.Find(ConfirmButton).IsBlocked().Should().BeTrue();
 
-        page.Find(ConfirmButton).Click();
+        await page.Find(ConfirmButton).ClickAsync(new MouseEventArgs());
         context.ProjectionData.Calls.Should().NotContain("Rebuild:DailySales");
 
         // The wrong name does not do either.

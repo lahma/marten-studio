@@ -5,6 +5,8 @@ using DataStudio.Postgres.Components.Pages.Query;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Tests.Statements;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -106,7 +108,7 @@ public class PlanCompareTests
         await RunAsync(page, "select * from orders where id = 1");
         page.WaitForAssertion(() => page.FindAll(".ms-plan-compare").Should().ContainSingle(), Wait);
 
-        page.Find(".ms-plan-clear-before").Click();
+        await page.Find(".ms-plan-clear-before").ClickAsync(new MouseEventArgs());
 
         page.FindAll(".ms-plan-compare, .ms-plan-pin-label, .ms-plan-clear-before").Should().BeEmpty();
         page.FindAll(".ms-plan-tree").Should().ContainSingle("the plan on screen stays");
@@ -179,7 +181,7 @@ public class PlanCompareTests
         page.FindAll(".ms-plan-compare-row").Should().OnlyContain(static x => !x.ClassList.Contains("ms-plan-diff-unchanged"));
         page.FindAll(".ms-plan-diff-added").Should().ContainSingle().Which.TextContent.Should().Contain("Limit").And.Contain("Only in After");
 
-        page.Find(".ms-plan-compare-unchanged input").Change(true);
+        await page.Find(".ms-plan-compare-unchanged input").ChangeAsync(new ChangeEventArgs { Value = true });
 
         page.FindAll(".ms-plan-compare-row").Count.Should().BeGreaterThan(1);
         page.FindAll("tr.ms-plan-diff-unchanged").Should().NotBeEmpty();

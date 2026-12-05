@@ -16,6 +16,7 @@ using DataStudio.Database.Components.Pages;
 using DataStudio.Database.Components.Pages.Database;
 using DataStudio.Database.Components.Pages.Relationships;
 using DataStudio.Database.Services.Database;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -233,7 +234,7 @@ public class CorePageSmokeTests
         page.WaitForAssertion(() => page.FindAll(".ms-row-kv-row").Should().NotBeEmpty());
 
         IElement row = page.FindAll(".ms-row-kv-row")[calendar];
-        row.QuerySelector("button.ms-row-show-all")!.Click();
+        await row.QuerySelector("button.ms-row-show-all")!.ClickAsync(new MouseEventArgs());
 
         row = page.FindAll(".ms-row-kv-row")[calendar];
         row.QuerySelector(".ms-row-value-note")!.TextContent.Should().Contain("(PostgresOptions.MaxInlineValueBytes)");

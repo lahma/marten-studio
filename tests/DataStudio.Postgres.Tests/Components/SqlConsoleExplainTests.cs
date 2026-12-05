@@ -12,6 +12,8 @@ using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Tests.Statements;
 
 using DataStudio.Postgres.Tests.Support;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -87,7 +89,7 @@ public class SqlConsoleExplainTests
         panel.WaitForAssertion(() => context.SqlConsole.Runs.Should().ContainSingle());
         context.SqlConsole.Runs[0].Request.Explain.Should().Be(SqlExplain.None);
 
-        panel.Find("#ms-query-tab-plan").Click();
+        await panel.Find("#ms-query-tab-plan").ClickAsync(new MouseEventArgs());
         panel.Find(".ms-query-no-plan").TextContent.Should().Be(DataStudio.Postgres.Services.Postgres.PostgresText.Instance.ConsoleNoPlan);
     }
 
@@ -125,11 +127,11 @@ public class SqlConsoleExplainTests
         await panel.InvokeAsync(() => panel.Find(".ms-query-explain").Click());
         panel.WaitForAssertion(() => panel.Find(".ms-query-caret").Should().NotBeNull());
 
-        panel.Find("#ms-query-sql").Input("select nop from t");
+        await panel.Find("#ms-query-sql").InputAsync(new ChangeEventArgs { Value = "select nop from t" });
 
         panel.FindAll(".ms-query-error").Should().BeEmpty();
         panel.FindAll(".ms-query-caret").Should().BeEmpty();
-        FluentActions.Invoking(() => panel.Find("#ms-query-sql").Input("select no from t")).Should().Throw<Bunit.MissingEventHandlerException>();
+        await FluentActions.Awaiting(() => panel.Find("#ms-query-sql").InputAsync(new ChangeEventArgs { Value = "select no from t" })).Should().ThrowAsync<Bunit.MissingEventHandlerException>();
     }
 
     // ---------------------------------------------------------------------------------------------------------------
