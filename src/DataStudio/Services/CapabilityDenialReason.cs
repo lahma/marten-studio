@@ -7,5 +7,11 @@ internal enum CapabilityDenialReason
     ReadOnly,
 
     /// <summary>The individual capability is off.</summary>
-    Disabled
+    Disabled,
+
+    /// <summary>
+    /// The module does not offer the capability at all: it has no option for it, so turning anything on or off changes nothing. Added at the end,
+    /// and refused before <see cref="ReadOnly" />, because turning the master switch off would not help either.
+    /// </summary>
+    NotOffered
 }
