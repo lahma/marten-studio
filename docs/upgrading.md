@@ -49,7 +49,9 @@ never carry or cannot be checked. A SOCKS5 proxy a callback sets (`WithProxy`) i
 `DataStudio.Database.Core` at exactly its own version; reference neither yourself, and pin neither elsewhere in a central `PackageVersion`
 (the modules and `AddPostgresDiagnostics()` refuse to start beside another build, and say so). The services that moved log under
 `DataStudio.Database.*` (for example `DataStudio.Database.Services.StudioState`): a `Logging:LogLevel` entry for a `DataStudio.Postgres.*`
-category of one of them needs one for `DataStudio.Database` beside it, or one for `DataStudio`. Match on the event id where you can: no id,
+category of one of them needs one for `DataStudio.Database` beside it, or one for `DataStudio`. Among them is the SQL console's statement
+log: 9204 (a statement ran) and 9205 (a statement was refused) now log under `DataStudio.Database.Services.Query.DatabaseConsoleService`, while the
+Plan page's and the what-if index's own outcomes stay under `DataStudio.Postgres`. Match on the event id where you can: no id,
 level or template moved.
 
 # Upgrading to 2.0.2
