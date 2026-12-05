@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using DataStudio.Database.Services.Health;
 
 using Bunit;
+using JasperFx.Descriptors;
 
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
@@ -267,6 +268,84 @@ public class ProjectionsHealthPageTests
         IElement warning = page.WaitForElement(".ms-rebuild-health-warning");
         warning.TextContent.Should().Contain("DailySales is being rebuilt somewhere").And.NotContain("Another");
         page.FindAll(".ms-health-banner").Should().BeEmpty("the slot that reads D08 draws nothing");
+    }
+
+    /// <summary>
+    /// REVIEW-3E finding 1: D08 is one code with a subject a projection, so a later sweep that finds it about another projection must reach the dialogs: the new one warns, the old one stops.
+    /// </summary>
+    [Fact]
+    public async Task A_D08_that_moves_to_another_projection_moves_its_warning_with_it()
+    {
+        CachedHealth health = new()
+        {
+            Cached = [Shown("D08", HealthSeverity.Warning, "DailySales is being rebuilt somewhere", "DailySales")],
+        };
+        await using StudioComponentContext context = await ReadyAsync(health, static data => data.WithProjection("Another", sequence: 900));
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+        page.WaitForAssertion(() => health.CachedReads.Should().BePositive());
+
+        RebuildWarningOf(page, "DailySales").Should().Contain("DailySales is being rebuilt somewhere");
+        RebuildWarningOf(page, "Another").Should().BeNull();
+
+        health.Cached = [Shown("D08", HealthSeverity.Warning, "Another is being rebuilt somewhere", "Another")];
+        int before = health.CachedReads;
+        page.Find(".ms-projections-refresh").Click();
+        page.WaitForAssertion(() => health.CachedReads.Should().BeGreaterThan(before));
+
+        page.WaitForAssertion(() => RebuildWarningOf(page, "Another").Should().Contain("Another is being rebuilt somewhere"));
+        RebuildWarningOf(page, "DailySales").Should().BeNull("that rebuild is over, and the dialog does not warn about it");
+    }
+
+    /// <summary>
+    /// REVIEW-3E finding 2: a poll can render the new scope, and the banner slot answer for it, before the page's own scope-change handler runs (the handlers are awaited one after another). The answer
+    /// is kept with its scope, so the page's own no-daemon alert is not left held back for the new scope.
+    /// </summary>
+    [Fact]
+    public async Task An_answer_that_arrives_before_the_page_hears_of_the_scope_change_still_settles_the_new_scope()
+    {
+        CachedHealth health = new();
+        await using StudioComponentContext context = new StudioComponentContext().WithAllCapabilities();
+        context.Services.AddSingleton<IHealthService>(health);
+        context.ProjectionData.WithNoDaemonHere().WithProjection("ShipmentTracker", sequence: 0, hasProgressRow: false);
+        await context.ReadyAsync();
+        context.Catalog.WithStore("default", "Default", DatabaseCardinality.StaticMultiple, "localhost.marten", "db-b");
+        await context.State.RefreshAsync(Xunit.TestContext.Current.CancellationToken);
+
+        // The first handler of the scope change, which holds the page's own behind it.
+        TaskCompletionSource open = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool armed = false;
+        context.State.ScopeChanged += () => armed ? open.Task : Task.CompletedTask;
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+        page.WaitForAssertion(() => page.FindAll(".ms-no-daemon-banner").Should().ContainSingle("the premise: the first scope settled"));
+
+        armed = true;
+        Task move = page.InvokeAsync(() => context.State.SetScopeAsync("default", "db-b", null, Xunit.TestContext.Current.CancellationToken));
+        context.State.ActiveScope!.DatabaseId.Should().Be("db-b", "the premise: the scope moved while the page's handler waits");
+
+        int before = health.CachedReads;
+        page.Find(".ms-projections-refresh").Click();
+        page.WaitForAssertion(() => health.CachedReads.Should().BeGreaterThan(before));
+
+        open.SetResult();
+        await move.Bounded();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-no-daemon-banner").Should().ContainSingle("the answer for the new scope was kept, not reset behind it"));
+    }
+
+    /// <summary>The text of the D08 warning in the rebuild dialog of one projection, or <see langword="null" /> when the dialog has none; the dialog is closed again.</summary>
+    private static string? RebuildWarningOf(IRenderedComponent<Page> page, string projection)
+    {
+        page.FindAll("tr").First(row => row.TextContent.Contains(projection, StringComparison.Ordinal)).QuerySelector(".ms-projection-rebuild")!.Click();
+        page.WaitForElement(".ms-confirm-dialog");
+
+        string? warning = page.FindAll(".ms-rebuild-health-warning") is [{ } first, ..] ? first.TextContent : null;
+
+        page.Find(".ms-confirm-actions .ms-button:not(.ms-button-danger)").Click();
+        page.WaitForAssertion(() => page.FindAll(".ms-confirm-dialog").Should().BeEmpty());
+
+        return warning;
     }
 
     [Fact]

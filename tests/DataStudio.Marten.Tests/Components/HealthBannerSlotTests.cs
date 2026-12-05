@@ -101,4 +101,24 @@ public class HealthBannerSlotTests
         cut.WaitForAssertion(() => told.Should().HaveCount(2));
         told[1].Should().BeEmpty("a changed answer is told, even when it is none");
     }
+
+    [Fact]
+    public async Task A_later_sweep_that_finds_the_same_codes_about_other_subjects_tells_the_page()
+    {
+        await using StudioComponentContext context = new();
+        context.Health.WithFindings(FakeHealthService.Finding("D02", HealthSeverity.Warning, "Same", HealthArea.Daemon) with { Subject = "Orders:All" });
+        List<IReadOnlyList<(string Code, string Title, string? Subject)>> told = [];
+
+        IRenderedComponent<HealthBanner> cut = Banner(context, ScopeA, told);
+        cut.WaitForAssertion(() => told.Should().HaveCount(1));
+
+        cut.Render(p => p.Add(x => x.Refresh, 1L));
+        told.Should().HaveCount(1, "the same code about the same subject is not told again");
+
+        context.Health.WithFindings(FakeHealthService.Finding("D02", HealthSeverity.Warning, "Same", HealthArea.Daemon) with { Subject = "Invoices:All" });
+        cut.Render(p => p.Add(x => x.Refresh, 2L));
+
+        cut.WaitForAssertion(() => told.Should().HaveCount(2));
+        told[1].Should().ContainSingle().Which.Subject.Should().Be("Invoices:All", "the rebuild dialog's warnings follow the subject, not only the code");
+    }
 }

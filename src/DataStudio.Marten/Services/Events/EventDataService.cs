@@ -1282,7 +1282,7 @@ internal sealed partial class EventDataService : IEventDataService
             ResolvedScope resolved = await resolver.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
 
             // A host that hides DeadLetterEvent hides this list, before anything is read (D27: a hidden document type is
-            // absent). The page says DeadLetterVisibility.HiddenMessage, which names no alias and no table.
+            // absent). The page says MartenStoreText.Instance.DeadLettersHidden, which names no alias and no table.
             if (!DeadLettersVisible(scope))
             {
                 return DeadLetterPage.Hidden;
@@ -1461,7 +1461,7 @@ internal sealed partial class EventDataService : IEventDataService
     {
         if (!DeadLettersVisible(resolved.Scope))
         {
-            throw new InvalidOperationException(DeadLetterVisibility.HiddenMessage);
+            throw new InvalidOperationException(MartenStoreText.Instance.DeadLettersHidden);
         }
     }
 

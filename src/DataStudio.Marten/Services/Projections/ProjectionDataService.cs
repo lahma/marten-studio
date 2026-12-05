@@ -265,7 +265,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
                             row.ReadByDaemon
                                 ? null
                                 : MigrationSqlText.DeleteRowWhereEquals(schema, ProjectionProgressQueries.ProgressionTable, "name", x.ShardName),
-                            row.ReadByDaemon ? null : OrphanWording.MartenCall(x.ShardName));
+                            row.ReadByDaemon ? null : MartenStoreText.Instance.OrphanRemovalCall(x.ShardName));
                     }),
             ]);
     }

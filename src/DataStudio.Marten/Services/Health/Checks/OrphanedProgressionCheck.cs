@@ -222,7 +222,7 @@ internal sealed class OrphanedProgressionCheck : HealthCheck<OrphanedProgression
         lines.AddRange(removable
             .Where(static x => x.Class.TenantId is null)
             .Take(NamedRows)
-            .Select(static x => OrphanWording.MartenCall(x.Name))
+            .Select(static x => MartenStoreText.Instance.OrphanRemovalCall(x.Name))
             .OfType<string>());
 
         int tenantRows = removable.Count(static x => x.Class.TenantId is not null);

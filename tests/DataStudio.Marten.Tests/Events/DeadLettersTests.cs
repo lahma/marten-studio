@@ -55,7 +55,7 @@ public class DeadLettersTests
         IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
 
         page.WaitForAssertion(() => page.Find(".ms-dead-letters-hidden").TextContent.Trim()
-            .Should().Be(DeadLetterVisibility.HiddenMessage), TimeSpan.FromSeconds(5));
+            .Should().Be(MartenStoreText.Instance.DeadLettersHidden), TimeSpan.FromSeconds(5));
         page.FindAll(".ms-error-alert").Should().BeEmpty("the host's configuration is not a failure");
     }
 

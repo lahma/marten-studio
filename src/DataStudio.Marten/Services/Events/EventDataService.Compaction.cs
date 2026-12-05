@@ -311,7 +311,7 @@ internal sealed partial class EventDataService
                         StreamCompactionRules.Unconfirmed("the stream could not be read back - " + exception.Message), exception);
                 }
 
-                (CompactionVerdict verdict, string outcome) = StreamCompactionRules.Verify(MartenStoreText.Instance, 
+                (CompactionVerdict verdict, string outcome) = StreamCompactionRules.Verify(MartenStoreText.Instance,
                     expectedVersion, stream.CompactedVersion, after, aggregate.Name, plan.StreamTenantId, plan.SkippedEventsStay);
 
                 // 6. Why nothing moved. From Marten 9.57 (#5797) a stream whose events fold to no aggregate - deleted by its
@@ -349,7 +349,7 @@ internal sealed partial class EventDataService
         (CompactionAggregate? aggregate, CompactionUnavailableReason reason) = CompactionAggregates.Resolve(
             CompactionAggregates.Registered(storeOptions), stream.AggregateType, options.Value.IsDocumentTypeVisible);
 
-        CompactionPlan plan = StreamCompactionRules.Plan(MartenStoreText.Instance, 
+        CompactionPlan plan = StreamCompactionRules.Plan(MartenStoreText.Instance,
             stream,
             storeOptions.Events.StreamIdentity,
             aggregate,

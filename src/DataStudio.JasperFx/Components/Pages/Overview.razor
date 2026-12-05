@@ -96,7 +96,7 @@
 
             @if (Slots.OverviewHealth is { } healthTile)
             {
-                <DynamicComponent Type="healthTile" Parameters="@StoreOverviewHealthSlot.Parameters(State.ActiveScope, StoreOverviewHealthSlot.Tile, healthRefresh)" />
+                <DynamicComponent Type="healthTile" Parameters="@StoreOverviewHealthSlot.Parameters(State.ActiveScope, StoreOverviewHealthSlot.Tile, healthRefresh, healthReload, healthRead)" />
             }
         </div>
 
@@ -107,7 +107,7 @@
            ------------------------------------------------------------------------------------------ *@
         @if (Slots.OverviewHealth is { } healthRegion)
         {
-            <DynamicComponent Type="healthRegion" Parameters="@StoreOverviewHealthSlot.Parameters(State.ActiveScope, StoreOverviewHealthSlot.Region, healthRefresh)" />
+            <DynamicComponent Type="healthRegion" Parameters="@StoreOverviewHealthSlot.Parameters(State.ActiveScope, StoreOverviewHealthSlot.Region, healthRefresh, healthReload, healthRead)" />
         }
 
         @if (WorstShardName is { Length: > 0 } worst)
@@ -524,6 +524,12 @@
     /// </summary>
     private long healthRefresh;
 
+    /// <summary>The number only the visitor's Refresh raises: the slot reads the report again at once for it, whatever the health interval, as the page's own Refresh always did.</summary>
+    private long healthReload;
+
+    /// <summary>The one read the health tile and the health region share, so that a tick asks the advisor once and not twice.</summary>
+    private readonly StoreSharedRead healthRead = new();
+
     /// <summary>What the projection tiles show before anything has been read.</summary>
     private static ProjectionSummary EmptySummary { get; } = new(
         0, 0, 0, null, 0, 0,
@@ -693,6 +699,7 @@
         if (started)
         {
             healthRefresh++;
+            healthReload++;
         }
     }
 

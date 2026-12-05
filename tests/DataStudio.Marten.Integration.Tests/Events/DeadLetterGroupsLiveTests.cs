@@ -493,7 +493,7 @@ public class DeadLetterGroupsLiveTests(DeadLetterGroupsFixture fixture) : IClass
 
         StudioActionLogEntry entry = entries[0];
         entry.Action.Should().Be(EventDataService.SkipGroupAction);
-        entry.Target.Should().Be(badMath.Key.Describe() + "; 2 events confirmed");
+        entry.Target.Should().Be(badMath.Key.Describe(MartenStoreText.Instance) + "; 2 events confirmed");
         entry.Succeeded.Should().BeTrue();
         entry.Message.Should().Be("2 events marked as skipped");
         entry.Capability.Should().Be(nameof(StudioCapability.ManageDeadLetters));
@@ -576,7 +576,7 @@ public class DeadLetterGroupsLiveTests(DeadLetterGroupsFixture fixture) : IClass
 
         StudioActionLogEntry entry = fixture.Audit.GetLatest()[0];
         entry.Action.Should().Be(EventDataService.SkipGroupAction);
-        entry.Target.Should().Be(group.Key.Describe() + "; 4 events confirmed");
+        entry.Target.Should().Be(group.Key.Describe(MartenStoreText.Instance) + "; 4 events confirmed");
         entry.Succeeded.Should().BeFalse();
     }
 
@@ -629,7 +629,7 @@ public class DeadLetterGroupsLiveTests(DeadLetterGroupsFixture fixture) : IClass
         var key = new DeadLetterGroupKey(Projection, "All", "group_poison", "InvalidOperationException", ApplyFingerprint);
         Func<Task> skipping = () => fixture.HidingEvents.SkipDeadLetterGroupAsync(everyone, key, "5", Token);
 
-        (await skipping.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be(DeadLetterVisibility.HiddenMessage);
+        (await skipping.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Be(MartenStoreText.Instance.DeadLettersHidden);
         (await fixture.SkippedAsync(fixture.GlobexPoison)).Should().BeEmpty();
     }
 

@@ -195,12 +195,12 @@ public class DocumentShapePanelTests
         (DocumentsComponentContext context, FakeShapeCheck check) = Rig();
         using (context)
         {
-            check.Result = Result(ShapeCoverage.NotChecked, 0, reason: ShapeCheckText.TableMissing);
+            check.Result = Result(ShapeCoverage.NotChecked, 0, reason: MartenStoreText.Instance.ShapeTableMissing);
             IRenderedComponent<ListPage> page = Render(context);
 
             await ClickAsync(page, "Check shapes");
 
-            page.WaitForAssertion(() => page.Find(".ms-shape-summary").TextContent.Should().Be(ShapeCheckText.TableMissing));
+            page.WaitForAssertion(() => page.Find(".ms-shape-summary").TextContent.Should().Be(MartenStoreText.Instance.ShapeTableMissing));
         }
     }
 

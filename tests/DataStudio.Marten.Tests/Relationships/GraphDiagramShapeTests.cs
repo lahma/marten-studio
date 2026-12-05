@@ -42,7 +42,7 @@ public class GraphDiagramShapeTests
     public void A_css_class_is_appended_to_the_nodes_class_attribute()
     {
         using var context = new StudioComponentContext();
-        IRenderedComponent<GraphDiagram> picture = Draw(context, 
+        IRenderedComponent<GraphDiagram> picture = Draw(context,
             Node("a", GraphNodeShape.Rounded, cssClass: "ms-flow-node-source"),
             Node("b", GraphNodeShape.Pill, emphasis: true, cssClass: "ms-flow-node-own"));
 
@@ -55,7 +55,7 @@ public class GraphDiagramShapeTests
     public void A_model_that_sets_neither_renders_exactly_the_classes_and_radii_it_always_did()
     {
         using var context = new StudioComponentContext();
-        IRenderedComponent<GraphDiagram> picture = Draw(context, 
+        IRenderedComponent<GraphDiagram> picture = Draw(context,
             Node("document", GraphNodeShape.Rounded),
             Node("table", GraphNodeShape.Square),
             Node("centre", GraphNodeShape.Rounded, emphasis: true));

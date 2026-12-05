@@ -95,7 +95,7 @@
     public long Refresh { get; set; }
 
     /// <summary>
-    /// Raised with each finding's code, title and subject when what was read for the scope the slot is given first arrives, and whenever the codes it read change - never for a re-read that found the same,
+    /// Raised with each finding's code, title and subject when what was read for the scope the slot is given first arrives, and whenever what it read changes (the code, subject and title of each finding) - never for a re-read that found the same,
     /// so a poll that changes nothing re-renders the slot alone and not the page that hosts it.
     /// </summary>
     [Parameter]
@@ -107,8 +107,9 @@
     private IReadOnlyList<HealthReportFinding> findings = [];
     private (StudioScope? Scope, string Codes, long Refresh)? loadedFor;
 
-    // The codes OnFindings last carried for the current scope; null until the first report for it.
-    private string? reportedCodes;
+    // What OnFindings last carried for the current scope (each finding's code, subject and title); null until the first report for it. The subjects and titles are in it because the rebuild dialog words its D08
+    // warnings by them: a later sweep that finds the same code about another projection, or says another thing about it, must reach the page.
+    private string? reportedFindings;
 
     // The read in flight: a newer one cancels it, and a result that is no longer the current read's is dropped.
     private CancellationTokenSource? current;
@@ -131,7 +132,7 @@
         {
             // Another scope's findings are never drawn under this one's: they go before the read starts, and the page is told of it when the new read arrives.
             findings = [];
-            reportedCodes = null;
+            reportedFindings = null;
         }
 
         if (scope is not { } read)
@@ -139,7 +140,7 @@
             current = null;
             findings = [];
 
-            if (reportedCodes is { Length: > 0 })
+            if (reportedFindings is { Length: > 0 })
             {
                 await ReportAsync();
             }
@@ -188,14 +189,14 @@
 
     private async Task ReportAsync()
     {
-        string codes = string.Join('|', findings.Select(static x => x.Code));
+        string pairs = string.Join('\n', findings.Select(static x => x.Code + '\u001f' + x.Finding.Subject + '\u001f' + x.Finding.Title));
 
-        if (string.Equals(reportedCodes, codes, StringComparison.Ordinal))
+        if (string.Equals(reportedFindings, pairs, StringComparison.Ordinal))
         {
             return;
         }
 
-        reportedCodes = codes;
+        reportedFindings = pairs;
 
         IReadOnlyList<(string Code, string Title, string? Subject)> reported =
             [.. findings.Select(static x => (x.Code, x.Finding.Title, x.Finding.Subject))];

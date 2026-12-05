@@ -190,7 +190,7 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
                     tenantId,
                     readByDaemon,
                     readByDaemon ? null : DataStudio.Postgres.Internal.Sql.MigrationSqlText.DeleteRowWhereEquals("events", "mt_event_progression", "name", name),
-                    readByDaemon ? null : OrphanWording.MartenCall(name)),
+                    readByDaemon ? null : MartenStoreText.Instance.OrphanRemovalCall(name)),
             ]);
 
         return this;

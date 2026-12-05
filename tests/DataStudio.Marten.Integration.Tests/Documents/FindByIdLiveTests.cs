@@ -3,6 +3,7 @@ using DataStudio.Database.Services;
 using DataStudio.Database.Services.Find;
 using DataStudio.Marten.Integration.Tests.Tenancy;
 using DataStudio.Services;
+using DataStudio.StoreKit.Services.Find;
 using JasperFx.Events;
 using JasperFx.MultiTenancy;
 using Marten;
