@@ -487,6 +487,49 @@ public sealed class SqliteRowSourceTests : IDisposable
         outcome.Later!.NotRun.Should().BeTrue("there is no time left to start the next check, and that is a value too");
     }
 
+    /// <summary>
+    /// Task 5jk6, the CI failure of the test above: a check's timer runs on a coarser clock than the stopwatch that measures what the call has left (on Linux the
+    /// timer's due time is truncated to milliseconds and kept on a coarse monotonic clock), so it can stop a check a few milliseconds before the limit has passed by
+    /// the stopwatch. A check stopped by what the call had left means the call's time is gone: the next check must not start in the sliver the early timer left.
+    /// Timers that fire 20 ms early make that sliver on any machine.
+    /// </summary>
+    [Fact]
+    public async Task A_check_stopped_by_the_calls_remaining_time_spends_it_even_when_its_timer_fired_early()
+    {
+        using ServiceProvider short_ = SqliteHost.Build(static o => o.QueryTimeout = TimeSpan.FromSeconds(1));
+        SqliteRowSource source = new(short_.GetRequiredService<IDatabaseSettings>(), new EarlyTimers(TimeSpan.FromMilliseconds(20)));
+        ReferenceBudget budget = Budget(TimeSpan.FromSeconds(5));
+        budget.Start();
+        SqliteRowStatement runaway = new(
+            "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT count(*) FROM c",
+            [],
+            SqliteRowLayout.Scalar);
+
+        await using IDatabaseRowSession session = source.Begin(database.Database);
+
+        (TableRowError? Stopped, TableRowError? Later) outcome = await session.InTransactionAsync(
+            500,
+            null,
+            async (transaction, token) =>
+            {
+                (bool _, long _, TableRowError? stopped) = await transaction.TryScalarAsync<long>(runaway, null!, budget, token);
+                (bool _, bool _, TableRowError? later) = await transaction.TryScalarAsync<bool>(source.BuildExists("main", "o", ["id"], ["i:1"]), null!, budget, token);
+                return (stopped, later);
+            },
+            Token);
+
+        outcome.Stopped.Should().NotBeNull().And.Subject.As<TableRowError>().NotRun.Should().BeTrue();
+        outcome.Later.Should().NotBeNull("the call's time is gone once what it had left stopped a check, whatever an early timer left on the stopwatch");
+        outcome.Later!.NotRun.Should().BeTrue();
+    }
+
+    /// <summary>The system's clock, with every timer firing <paramref name="early" /> before its due time: the skew a coarse timer clock makes, made large enough to see.</summary>
+    private sealed class EarlyTimers(TimeSpan early) : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            System.CreateTimer(callback, state, dueTime > early ? dueTime - early : TimeSpan.Zero, period);
+    }
+
     [Fact]
     public async Task All_of_a_calls_statements_see_one_snapshot_and_the_call_holds_nothing_open_when_it_ends()
     {

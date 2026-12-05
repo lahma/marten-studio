@@ -247,11 +247,24 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
         private static readonly TimeSpan Margin = TimeSpan.FromMilliseconds(100);
 
         /// <summary>
+        /// Set once what the call had left stopped a check: the call's time is then gone. The check's timer can fire a few milliseconds before its limit has passed by the
+        /// stopwatch <see cref="LimitOf" /> reads (it truncates to whole milliseconds and, on Linux, keeps a coarse monotonic clock), which would leave a sliver in which a
+        /// quick next check starts past the call's time (task 5jk6). Only the connection's own worker thread reads and writes it.
+        /// </summary>
+        private bool callSpent;
+
+        /// <summary>
         /// The limit of one check: its own, or what is left of the call's <c>QueryTimeout</c> less a margin, whichever is less - so a panel that runs slow fails per check, with the
-        /// budget's sentence, and the runner's interrupt of the whole call never reaches the References panel. Zero or less when there is no time left to start one.
+        /// budget's sentence, and the runner's interrupt of the whole call never reaches the References panel. Zero or less when there is no time left to start one, and zero
+        /// once a check was stopped by what the call had left.
         /// </summary>
         private TimeSpan LimitOf(ReferenceBudget budget)
         {
+            if (callSpent)
+            {
+                return TimeSpan.Zero;
+            }
+
             TimeSpan left = callBudget - timeProvider.GetElapsedTime(started) - Margin;
 
             return left < budget.PerStatement ? left : budget.PerStatement;
@@ -391,7 +404,9 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
             }
             catch (StudioSourceTimeoutException) when (limit < budget.PerStatement)
             {
-                // What the call had left stopped it, not the check's own limit: it is not checked for want of time, charged nothing, and says so in the budget's words.
+                // What the call had left stopped it, not the check's own limit: it is not checked for want of time, charged nothing, and says so in the budget's words; and the
+                // call's time is gone, so no later check starts.
+                callSpent = true;
                 return Task.FromResult(NotStarted<T>(budget));
             }
             catch (StudioSourceTimeoutException exception)
@@ -444,6 +459,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
             }
             catch (StudioSourceTimeoutException) when (limit < budget.PerStatement)
             {
+                callSpent = true;
                 return Task.FromResult(NotStarted<bool>(budget));
             }
             catch (StudioSourceTimeoutException exception)
