@@ -8,6 +8,7 @@ using AngleSharp.Dom;
 using Bunit;
 
 using DataStudio.Components.Shared;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -439,10 +440,40 @@ public sealed class ConnectionCompareTests
         Buffered(page).Should().BeEmpty("the chunks are emptied as the call returns");
         context.ConnectionCompare.Requests.Should().ContainSingle().Which.Text.Should().Be(Candidate, "the text reaches the service as the call's argument, once");
 
-        page.Find(".ms-conn-compare-clear").Click();
+        // Awaited: the wait above passes in a work item of the renderer's, and a synchronous Click sent while that item is still
+        // running only queues the event, so the read below would see the page before Clear.
+        await page.Find(".ms-conn-compare-clear").ClickAsync(new MouseEventArgs());
 
         page.FindAll(".ms-conn-compare-result").Should().BeEmpty();
         page.Find("#conn-compare-input").Should().NotBeSameAs(before, "clearing replaces the textarea: it is not bound, so the browser's copy is thrown away with the element");
+    }
+
+    [Fact]
+    public async Task Clear_pressed_while_the_text_is_on_its_way_drops_the_answer_and_sends_nothing_to_the_service()
+    {
+        await using PostgresComponentContext context = await ContextAsync();
+        IRenderedComponent<ConnectionCompare> page = Open(context);
+        ConnectionCompare compare = page.Instance;
+        JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
+
+        Task comparing = page.Find(".ms-conn-compare-run").ClickAsync(new MouseEventArgs());
+
+        // Clear is disabled while the text is on its way, but a click the browser sent before it drew that still reaches the
+        // server, ahead of the chunks; bUnit dispatches to a disabled button the same way.
+        Wait(() => page.Find(".ms-conn-compare-clear").HasAttribute("disabled").Should().BeTrue("what stops a click that arrives anyway is the component, not the button"), page);
+        await page.Find(".ms-conn-compare-clear").ClickAsync(new MouseEventArgs());
+
+        await page.InvokeAsync(() => compare.BeginPaste());
+        await page.InvokeAsync(() => compare.PasteChunk(Candidate));
+        sending.SetResult(Candidate.Length);
+
+        // The call's end and the render it causes, which is the one that would draw its answer.
+        await comparing;
+
+        page.Find(".ms-conn-compare-run").HasAttribute("disabled").Should().BeFalse();
+        page.FindAll(".ms-conn-compare-result, .ms-conn-compare-error").Should().BeEmpty("Clear drops the answer, one still on its way included");
+        context.ConnectionCompare.Requests.Should().BeEmpty("the text of a box that was cleared is not compared");
+        Buffered(page).Should().BeEmpty("the chunks are emptied as the call returns");
     }
 
     [Fact]
@@ -587,7 +618,8 @@ public sealed class ConnectionCompareTests
         Wait(() => page.FindAll(".ms-conn-compare-result").Should().ContainSingle(), page);
         if (expected == ConnectionCompareOutcome.Compared)
         {
-            page.Find("button.ms-conn-compare-toggle").Click();
+            // Awaited: a click that only queues behind a render still running would leave the markup below without every setting.
+            await page.Find("button.ms-conn-compare-toggle").ClickAsync(new MouseEventArgs());
         }
 
         // The model, however it is dumped.
