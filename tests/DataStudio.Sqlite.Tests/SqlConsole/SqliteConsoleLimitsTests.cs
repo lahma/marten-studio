@@ -19,12 +19,18 @@ namespace DataStudio.Sqlite.Tests.SqlConsole;
 public sealed class SqliteConsoleMemoryDefinition;
 
 /// <summary>
-/// The console's memory is bounded by its statement (REVIEW-2H, F1, P205C and P205D): SQLite builds a row, an aggregate and a window whole and an interrupt cannot stop it inside one, so
-/// the console's connection - and only the console's - has a 64 KiB value limit, an 8 KiB statement limit and a 100-column limit, all set after SQLite has read the host's schema.
+/// The console's limits (REVIEW-2H, F1, P205C to P205F): the console's connection - and only the console's - has a 64 KiB value limit, an 8 KiB statement limit and a 100-column limit, all set
+/// after SQLite has read the host's schema. These tests pin what the limits do to the ordinary shapes the review measured.
 /// </summary>
 /// <remarks>
+/// <para>
+/// <b>They pin the limits, and prove no general bound.</b> A statement that refers to a <c>WITH</c> table or a subquery many times makes SQLite copy the referred expression into every
+/// reference, and no limit of a connection stops that: it is the documented contract, and no test here runs such a statement, because it takes gigabytes.
+/// </para>
+/// <para>
 /// The memory is SQLite's own: <c>sqlite3_memory_highwater</c> of the process, reset before each measure. It is process-wide, so the tests are in a collection that runs alone. Each shape is
-/// one of the review's (its table of statements that still passed the 1 MiB limit), at the size the review gave it and at the longest statement the console accepts.
+/// one of the review's, at the longest statement the console accepts where it can be built.
+/// </para>
 /// </remarks>
 [Collection(CollectionName)]
 public sealed class SqliteConsoleLimitsTests
@@ -32,8 +38,8 @@ public sealed class SqliteConsoleLimitsTests
     internal const string CollectionName = "SqliteConsoleMemory";
 
     /// <summary>
-    /// The most SQLite may allocate for the longest statement the console accepts (8 KiB), whatever its shape. The costliest shape measured is nested calls of bare references to a 65,000-byte value
-    /// (two bytes and a copy of the value each): 4,096 references of 64 KiB is 256 MiB. The bound is the decision's.
+    /// The most SQLite may allocate for the ordinary shapes below at the longest statement the console accepts (8 KiB): nested calls of bare references to a 65,000-byte value cost two bytes
+    /// of statement and a copy of the value each, about 250 MB. It is the ceiling these shapes are pinned to, not a bound for every statement.
     /// </summary>
     private const long LongestStatementBound = 300L * 1000 * 1000;
 
@@ -116,7 +122,7 @@ public sealed class SqliteConsoleLimitsTests
     }
 
     [Fact]
-    public async Task The_longest_statement_the_console_accepts_of_the_costliest_shape_stays_under_its_bound()
+    public async Task The_ordinary_shapes_stay_under_a_stated_peak_at_the_longest_statement_the_console_accepts()
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
 
@@ -133,8 +139,8 @@ public sealed class SqliteConsoleLimitsTests
 
         longest.Length.Should().BeInRange(SqliteConsoleRunner.MaxSqlBytes - 1_100, SqliteConsoleRunner.MaxSqlBytes);
         nested.Succeeded.Should().BeTrue(nested.Error?.MessageText);
-        nestedPeak.Should().BeGreaterThan(150L * 1000 * 1000, "the shape is the costly one, or the bound proves nothing");
-        nestedPeak.Should().BeLessThan(LongestStatementBound, "half the statement's bytes in references of 64 KiB: about 256 MiB at 8 KiB");
+        nestedPeak.Should().BeGreaterThan(150L * 1000 * 1000, "the shape is a costly one, or the ceiling pins nothing");
+        nestedPeak.Should().BeLessThan(LongestStatementBound, "half the statement's bytes in bare references of 64 KiB: about 250 MB at 8 KiB, for this shape");
 
         // The same bytes split the other way: few levels of calls of 990 arguments, which SQLite allows 1,000 of.
         string wide = BareNested(990, 4);
@@ -167,6 +173,22 @@ public sealed class SqliteConsoleLimitsTests
 
         windowPeak.Should().BeLessThan(LongestStatementBound);
         windows.Succeeded.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_statement_that_refers_to_a_WITH_table_several_times_still_runs_and_returns_the_right_value()
+    {
+        await using ConsoleBed bed = await ConsoleBed.CreateAsync();
+
+        // Small on purpose: what a statement that refers to a WITH table many times costs SQLite is not bounded by the limits (documented), and is not run here. This one says only that such a statement
+        // is not refused, and answers.
+        SqlConsoleResult numbers = await bed.RunAsync("with w(v) as (select 21) select v + v + v + v as four from w", cancellationToken: Token);
+        SqlConsoleResult text = await bed.RunAsync("with w(v) as (select printf('%.*c', 1000, 'x')) select length(v || v || v) as chars, length(max(v, v, v)) as longest from w", cancellationToken: Token);
+
+        numbers.Succeeded.Should().BeTrue(numbers.Error?.MessageText);
+        numbers.Rows[0][0].Text.Should().Be("84");
+        text.Succeeded.Should().BeTrue(text.Error?.MessageText);
+        text.Rows[0].Select(static x => x.Text).Should().Equal("3000", "1000");
     }
 
     [Fact]
@@ -301,7 +323,8 @@ public sealed class SqliteConsoleLimitsTests
         SqliteWords.ConsoleValueTooLarge.Should().Contain("64 KiB");
         SqliteConsoleRunner.MaxResultColumns.Should().Be(100);
         SqliteText.Instance.ConsoleNote.Should().Contain("64 KiB").And.Contain("8 KiB").And.Contain("100 columns")
-            .And.Contain("interrupts a running statement, a long scan, sort or count included").And.Contain("building of one row's values").And.NotContain("function call");
+            .And.Contain("interrupts a running statement, a long scan, sort or count included").And.Contain("building of one row's values").And.Contain("SQLite's preparing of a statement")
+            .And.Contain("not one that refers to a WITH table or a subquery many times").And.Contain("gigabytes").And.NotContain("function call").And.NotContain("256 MiB");
     }
 
     [Fact]

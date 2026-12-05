@@ -62,8 +62,8 @@ internal sealed class SqliteText : DatabaseText
         // drawn and ConsoleNoNotices is not read) and no EXPLAIN ANALYZE (the engine offers the Explain button only, so ConsoleAnalyzedStatus is not read).
         ConsoleNote =
             "One statement at a time, on a connection that only reads: the file is opened read-only (a shared-memory database cannot be), `PRAGMA query_only` is on, and an authorizer refuses anything that writes, attaches a database or loads code. "
-            + "It runs in the application's own process, so it is bounded by what it asks for: no value over 64 KiB, no statement over 8 KiB and no result, subquery or view of over 100 columns is read. "
-            + "The query timeout interrupts a running statement, a long scan, sort or count included; what it cannot interrupt is the building of one row's values, which these limits bound. "
+            + "It runs in the application's own process. Its limits (no value over 64 KiB, no statement over 8 KiB, no result, subquery or view of over 100 columns) bound ordinary statements, not one that refers to a WITH table or a subquery many times: SQLite copies the referred expression into each reference, so such a statement, a few hundred bytes long, can make the application allocate gigabytes and hold a processor for seconds. "
+            + "The query timeout interrupts a running statement, a long scan, sort or count included; it cannot interrupt the building of one row's values, nor SQLite's preparing of a statement. "
             + "The row cap stops the reader; no `limit` is ever appended to what you typed. "
             + "Explain draws the statement's query plan as SQLite plans it, and nothing runs.",
         ExplainTitle = "Plans the statement with EXPLAIN QUERY PLAN and draws the plan. Nothing runs.",
