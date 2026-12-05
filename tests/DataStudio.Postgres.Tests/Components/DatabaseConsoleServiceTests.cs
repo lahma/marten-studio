@@ -300,6 +300,53 @@ public class DatabaseConsoleServiceTests
         result.PlanUnavailable.Should().Be(context.Services.GetRequiredService<IDatabaseSettings>().Text.ConsolePlanTooLarge);
     }
 
+    [Fact]
+    public async Task A_connection_failure_the_engine_reports_with_no_error_is_still_audited_as_a_failure_and_never_as_a_success_of_no_rows()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        FakeEngine engine = new() { Outcome = new ConsoleOutcome([], [], false, TimeSpan.Zero, [], null) { ConnectionFailed = true } };
+        (DatabaseConsoleService service, _, CapturingLogger log) = Create(context, engine);
+
+        SqlConsoleResult result = await service.RunSqlAsync(Scope, new SqlConsoleRequest("select 1"), Token);
+
+        result.Succeeded.Should().BeFalse();
+        result.Error!.MessageText.Should().Be(DatabaseConsoleService.ConnectionFailedMessage);
+        StudioActionLogEntry entry = Ring(context).Should().ContainSingle().Subject;
+        entry.Succeeded.Should().BeFalse();
+        entry.Message.Should().Be(DatabaseConsoleService.ConnectionFailedMessage);
+        log.Events.Should().Equal(9205);
+    }
+
+    [Fact]
+    public async Task A_plan_tree_with_no_line_is_no_plan_so_the_grid_and_export_are_kept()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        FakeEngine engine = new() { Outcome = Rows(0) with { PlanTree = [] } };
+        (DatabaseConsoleService service, _, _) = Create(context, engine);
+
+        SqlConsoleResult result = await service.RunSqlAsync(Scope, new SqlConsoleRequest("select 1"), Token);
+
+        result.PlanTree.Should().BeNull();
+        result.HasPlan.Should().BeFalse();
+        result.PlanUnavailable.Should().BeNull("nothing was too large: there was no plan");
+        new SqlConsoleResult([], [], false, 1, TimeSpan.Zero, [], null, null) { PlanTree = [] }.HasPlan.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_plan_whose_lines_form_no_tree_says_so_and_is_not_called_too_large()
+    {
+        await using PostgresComponentContext context = await ReadyAsync();
+        FakeEngine engine = new() { Outcome = Rows(0) with { PlanTree = [new ConsolePlanNode(1, 2, "a"), new ConsolePlanNode(2, 1, "b")] } };
+        (DatabaseConsoleService service, _, _) = Create(context, engine);
+
+        SqlConsoleResult result = await service.RunSqlAsync(Scope, new SqlConsoleRequest("select 1"), Token);
+
+        result.PlanTree.Should().BeNull();
+        result.HasPlan.Should().BeFalse();
+        IDatabaseSettings settings = context.Services.GetRequiredService<IDatabaseSettings>();
+        result.PlanUnavailable.Should().Be(settings.Text.ConsolePlanNotATree).And.NotBe(settings.Text.ConsolePlanTooLarge);
+    }
+
     /// <summary>An engine that answers what a test tells it to, and says what it was asked, in order.</summary>
     private sealed class FakeEngine : IDatabaseConsoleEngine
     {

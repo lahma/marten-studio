@@ -157,6 +157,7 @@ internal static class PostgresText
             "This statement is an EXPLAIN already. Run sends it as it is - with FORMAT JSON among its options it is drawn as a "
             + "plan - and the Explain buttons explain a statement that is not one.",
         ConsolePlanTooLarge = "This plan is larger than the studio draws.",
+        ConsolePlanNotATree = "This plan's lines do not form a tree, so it cannot be drawn.",
         PlanUnavailable = "Planning a statement is not available here.",
 
         StudioCostCovers =

@@ -50,7 +50,7 @@ internal sealed record SqlConsoleResult(
     public string? PlanUnavailable { get; init; }
 
     /// <summary>Whether the result is a plan, drawn as one: the grid is not shown beside it.</summary>
-    public bool HasPlan => PlanJson is not null || PlanTree is not null;
+    public bool HasPlan => PlanJson is not null || PlanTree is { Count: > 0 };
 
     /// <summary>The result of a statement the guard refused.</summary>
     public static SqlConsoleResult Refused(SqlRejection rejection, int rowLimit) =>

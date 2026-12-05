@@ -142,6 +142,9 @@ internal class DatabaseText
     /// <summary>What the console says of a plan drawn as a tree that is larger than the studio draws.</summary>
     public required string ConsolePlanTooLarge { get; init; }
 
+    /// <summary>What the console says of a plan whose lines do not form a tree - a line under itself or under its own descendant - so that it cannot be drawn.</summary>
+    public required string ConsolePlanNotATree { get; init; }
+
     /// <summary>The Relationships legend's line for a key between plain tables.</summary>
     public required string RelationshipTableKey { get; init; }
 

@@ -93,11 +93,11 @@ src/DataStudio.Postgres/Services/             the Postgres module's services, by
 src/DataStudio.Sqlite/                        The SQLite module's Razor Class Library (not packable yet): the public registration (AddSqlite), its options, capabilities and resource,
                                          the read guard, the sources and the overview, on the shell, DataStudio.Database.Core, the database kit and Microsoft.Data.Sqlite.Core alone (SqliteFenceTests)
 src/DataStudio.Sqlite/Components/             The module's own Razor imports
-src/DataStudio.Sqlite/Components/Pages/       The module's pages and page bodies: the overview, and the Query body that says the console is not there yet
+src/DataStudio.Sqlite/Components/Pages/       The module's own pages: the overview, Connection and Storage (the console's page is the kit's)
 src/DataStudio.Sqlite/Internal/               The version guard, and the SQLite SQL in Internal/Sql/ (hard rule 4)
-src/DataStudio.Sqlite/Internal/Sql/           D52's guard: the read connection, the authorizer's allowlist and the statement runner; the overview's reads and the SQL text the kit shows a person
+src/DataStudio.Sqlite/Internal/Sql/           D52's guard: the read connection, the authorizer's allowlist and the statement runner; the console's runner (prepare, SQLite's own tail, typed cells) and its statements; the overview's reads and the SQL text the kit shows a person
 src/DataStudio.Sqlite/Services/               The module's services
-src/DataStudio.Sqlite/Services/Database/      The database browser's three seams on SQLite (D51): the catalog source, the engine and the row source, with the reader of the text SQLite keeps of an object and the names of its result codes
+src/DataStudio.Sqlite/Services/Database/      The database browser's three seams on SQLite (D51): the catalog source, the engine and the row source, with the reader of the text SQLite keeps of an object and the names of its result codes; and the SQL console's engine and what a visitor reads of an error
 src/DataStudio.Sqlite/Services/Sources/       The sources: the application's SQLite data sources and host-listed databases, the registry and the provider
 src/DataStudio.Sqlite/Services/Sqlite/        What makes the module itself: its descriptor, settings, words, links, routes, shortcuts, options validation, the overview's reader and the Connection and Storage pages'
                                          readers (the connection string described keyword by keyword, the library, the table sizes' fold)
@@ -153,6 +153,7 @@ tests/DataStudio.Sqlite.Tests/Guard/          D52's four layers on real files: t
 tests/DataStudio.Sqlite.Tests/Modules/        AddSqlite: its registration, settings, options, descriptor, rail and overview, the page readers and their pure parts, in a host with the shell
 tests/DataStudio.Sqlite.Tests/Pages/          The module's pages rendered in bUnit over real files: Connection and Storage (every section, a refused visitor, an unresolved source), the kit's browser for SQLite (kinds, badges, definitions, blobs, triggers, rows by rowid), and the read-only proof that every page leaves the file, its -wal and its -shm as they were
 tests/DataStudio.Sqlite.Tests/Sample/         The SQLite sample host started as a child process (no Docker): zero-config and configured, the pages for a signed-in admin, its throwaway folder gone once it stops
+tests/DataStudio.Sqlite.Tests/SqlConsole/     The SQL console on real files, through the kit's real service: the statement matrix, the one-statement tail, every refusal with the file byte-identical, the budget's interrupt, the caps, the plan tree, the library refusal, what an error says, and the page
 tests/DataStudio.Sqlite.Tests/Sources/        The source provider over DI descriptors and a host's own database sources
 tests/DataStudio.Sqlite.Tests/Support/        The SQLite provider's initialization, the temporary folder, the host's test data sources and a host with the module
 tests/DataStudio.Sqlite.Tests/Verify/         The module's reviewed baselines: its public API and its words

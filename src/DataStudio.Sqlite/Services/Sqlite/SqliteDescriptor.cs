@@ -1,4 +1,5 @@
 using DataStudio.Database.Components.Pages;
+using DataStudio.Database.Components.Pages.Query;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Services.Settings;
@@ -60,7 +61,7 @@ internal static class SqliteDescriptor
         HealthCheckAssemblies = [],
         Navigation = Navigation,
         Summary = "The structure and storage of the application's SQLite databases.",
-        QueryComponent = typeof(SqliteQueryUnavailable),
+        QueryComponent = typeof(DatabaseSqlQuery),
         SourceQueryParameter = "store",
         SourceNoun = "data source",
         SourceLabel = "Database",

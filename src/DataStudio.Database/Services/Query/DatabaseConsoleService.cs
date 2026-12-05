@@ -49,6 +49,12 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
     internal const string SqlRefusedMessage =
         "Your account may not run SQL against this database as a whole, and the SQL console is not limited to one tenant.";
 
+    /// <summary>What the audit ring says of a connection failure an engine reported with no error of its own.</summary>
+    internal const string ConnectionFailedMessage = "The connection to the database failed.";
+
+    /// <summary>The state of that failure: the engine gave none.</summary>
+    internal const string ConnectionFailedState = "CONNECTION";
+
     private const string Unknown = "(unknown)";
 
     private readonly StudioSourceResolver resolver;
@@ -341,10 +347,12 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
             throw;
         }
 
-        if (outcome.ConnectionFailed && outcome.Error is { } failure)
+        if (outcome.ConnectionFailed)
         {
             // The connection itself, rather than the statement: nothing ran, and the page says so with the same shape it uses for an
-            // engine's error.
+            // engine's error. An engine that says so and gives no error is still a failure - never a success of no rows (REVIEW-2G, B1).
+            SqlError failure = outcome.Error ?? new SqlError(ConnectionFailedState, ConnectionFailedMessage, 0, null, null);
+
             audit.Record(action, target, succeeded: false, failure.MessageText, StudioCapability.RunSql, scope);
             logger.SqlRejected(user, scope.StoreKey, scope.DatabaseId, failure.MessageText, statement);
 
@@ -368,14 +376,20 @@ internal sealed class DatabaseConsoleService : IDatabaseConsoleService
             logger.SqlExecuted(user, scope.StoreKey, scope.DatabaseId, elapsed, outcome.Rows.Count, statement);
         }
 
-        // A plan drawn as a tree is bounded here, once, whatever the engine: past the bound it is not drawn and the result says so.
-        IReadOnlyList<ConsolePlanNode>? tree = outcome.PlanTree;
+        // A plan drawn as a tree is bounded here, once, whatever the engine: past the bound, or with lines that form no tree, it is not drawn and the
+        // result says which. A tree with no line is no plan (REVIEW-2G, B2), so the grid and Export stay.
+        IReadOnlyList<ConsolePlanNode>? tree = outcome.PlanTree is { Count: > 0 } ? outcome.PlanTree : null;
         string? unavailable = outcome.PlanUnavailable;
 
-        if (tree is not null && ConsolePlanTree.TryBuild(tree) is null)
+        if (tree is not null)
         {
-            tree = null;
-            unavailable = settings.Text.ConsolePlanTooLarge;
+            ConsolePlanTreeProblem problem = ConsolePlanTree.Build(tree, out _);
+
+            if (problem != ConsolePlanTreeProblem.None)
+            {
+                tree = null;
+                unavailable = problem == ConsolePlanTreeProblem.NotATree ? settings.Text.ConsolePlanNotATree : settings.Text.ConsolePlanTooLarge;
+            }
         }
 
         return new SqlConsoleResult(outcome.Columns, outcome.Rows, outcome.Truncated, maxRows, outcome.Duration, outcome.Notices, outcome.Error, null)

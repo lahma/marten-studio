@@ -29,7 +29,9 @@ public class SqliteDescriptorTests
         Descriptor.PageAssemblies[1].Segment.Should().Be("sqlite");
         Descriptor.ObjectCategories.Should().Equal(DatabaseObjectCategory.Tables, DatabaseObjectCategory.Views, DatabaseObjectCategory.Triggers);
         Descriptor.HomeComponent.Should().Be<SqliteOverview>();
-        Descriptor.QueryComponent.Should().Be<SqliteQueryUnavailable>();
+        Descriptor.QueryComponent.Should().Be<DataStudio.Database.Components.Pages.Query.DatabaseSqlQuery>("the kit's console page, on this module's engine");
+        Descriptor.PlanComponent.Should().BeNull("SQLite's plan is a tree of text the kit draws; there is no richer viewer (D32 is Postgres's)");
+        Descriptor.PlanLink.Should().BeNull();
     }
 
     [Fact]

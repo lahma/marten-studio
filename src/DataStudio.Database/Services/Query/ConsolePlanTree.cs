@@ -27,13 +27,24 @@ internal static class ConsolePlanTree
     /// root. <see langword="null" /> when the plan is past a bound, or its lines do not form a tree (a line under itself or under its own descendant).
     /// </summary>
     /// <param name="nodes">The lines, a parent before its children.</param>
-    public static IReadOnlyList<ConsolePlanTreeNode>? TryBuild(IReadOnlyList<ConsolePlanNode> nodes)
+    public static IReadOnlyList<ConsolePlanTreeNode>? TryBuild(IReadOnlyList<ConsolePlanNode> nodes) =>
+        Build(nodes, out IReadOnlyList<ConsolePlanTreeNode>? roots) == ConsolePlanTreeProblem.None ? roots : null;
+
+    /// <summary>
+    /// <see cref="TryBuild" /> that says why a plan is not drawn: past a bound (<see cref="ConsolePlanTreeProblem.TooLarge" />), or lines that do not form a
+    /// tree (<see cref="ConsolePlanTreeProblem.NotATree" />), so that each is told in its own sentence and neither is called the other.
+    /// </summary>
+    /// <param name="nodes">The lines, a parent before its children.</param>
+    /// <param name="roots">The plan's roots when there is no problem; otherwise <see langword="null" />.</param>
+    public static ConsolePlanTreeProblem Build(IReadOnlyList<ConsolePlanNode> nodes, out IReadOnlyList<ConsolePlanTreeNode>? roots)
     {
         ArgumentNullException.ThrowIfNull(nodes);
 
+        roots = null;
+
         if (nodes.Count > MaxNodes)
         {
-            return null;
+            return ConsolePlanTreeProblem.TooLarge;
         }
 
         Dictionary<long, ConsolePlanTreeNode> byId = new(nodes.Count);
@@ -47,7 +58,7 @@ internal static class ConsolePlanTree
             byId.TryAdd(node.Id, made);
         }
 
-        List<ConsolePlanTreeNode> roots = [];
+        List<ConsolePlanTreeNode> found = [];
 
         for (int index = 0; index < nodes.Count; index++)
         {
@@ -59,7 +70,7 @@ internal static class ConsolePlanTree
             }
             else
             {
-                roots.Add(all[index]);
+                found.Add(all[index]);
             }
         }
 
@@ -67,7 +78,7 @@ internal static class ConsolePlanTree
         Stack<(ConsolePlanTreeNode Node, int Depth)> pending = new();
         int reached = 0;
 
-        foreach (ConsolePlanTreeNode root in roots)
+        foreach (ConsolePlanTreeNode root in found)
         {
             pending.Push((root, 1));
         }
@@ -78,7 +89,7 @@ internal static class ConsolePlanTree
 
             if (depth > MaxDepth)
             {
-                return null;
+                return ConsolePlanTreeProblem.TooLarge;
             }
 
             reached++;
@@ -89,6 +100,25 @@ internal static class ConsolePlanTree
             }
         }
 
-        return reached == all.Count ? roots : null;
+        if (reached != all.Count)
+        {
+            return ConsolePlanTreeProblem.NotATree;
+        }
+
+        roots = found;
+        return ConsolePlanTreeProblem.None;
     }
+}
+
+/// <summary>Why a plan's lines are not drawn as a tree.</summary>
+internal enum ConsolePlanTreeProblem
+{
+    /// <summary>Nothing: the plan is a tree within the bounds.</summary>
+    None,
+
+    /// <summary>The plan is deeper or has more lines than the studio draws.</summary>
+    TooLarge,
+
+    /// <summary>A line is under itself or under its own descendant, so the lines form no tree.</summary>
+    NotATree,
 }

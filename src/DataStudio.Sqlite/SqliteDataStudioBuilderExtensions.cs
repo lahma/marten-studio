@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Live;
+using DataStudio.Database.Services.Query;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Services.Settings;
@@ -132,6 +133,11 @@ public static class SqliteDataStudioBuilderExtensions
         // Who owns what: nobody - a SQLite source declares no store, so every object is the application's own, and its one schema is the source's.
         services.TryAddScoped<IDatabaseDeclarationsSource, SqliteDatabaseDeclarationsSource>();
         DatabaseKitRegistration.AddDatabaseBrowser(services);
+
+        // The SQL console: the kit's gate, audit and log (D51) over this module's engine - the one statement on the guarded connection (D52), the Explain prefix and the library check. The
+        // engine is a singleton (it keeps the library's version once read); the kit's service is scoped, like the gate it stands behind.
+        services.TryAddSingleton<IDatabaseConsoleEngine>(static provider => new SqliteConsoleEngine(provider.GetService<TimeProvider>(), null));
+        DatabaseKitRegistration.AddDatabaseConsole(services);
 
         // The overview's read: scoped, like every data service, behind the scope policy alone.
         services.TryAddScoped<ISqliteOverviewReader, SqliteOverviewReader>();
