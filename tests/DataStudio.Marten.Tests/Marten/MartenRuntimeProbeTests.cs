@@ -143,6 +143,25 @@ public class MartenRuntimeProbeTests
         broken.IsAvailable(MartenRuntime.Current).Should().BeFalse("a probe that throws is absent, never a fault");
     }
 
+    /// <summary>
+    /// A <see cref="RuntimePackage" /> is an open record struct with no order of its own: sorting features by it threw on the second one, which would have broken the Configuration page the day the table
+    /// had two. The table sorts by the package's place in <see cref="MartenPackages.All" />, then the version, then the name; a package the module does not list comes last.
+    /// </summary>
+    [Fact]
+    public void Features_of_different_packages_sort_by_the_packages_listed_order_and_do_not_throw()
+    {
+        RuntimeFeature npgsql = Made("Z", RuntimePackage.Npgsql, "9.0.0", null, null);
+        RuntimeFeature marten = Made("Y", RuntimePackage.Marten, "9.60.0", null, null);
+        RuntimeFeature martenEarlier = Made("X", RuntimePackage.Marten, "9.50.0", null, null);
+        RuntimeFeature weasel = Made("W", RuntimePackage.WeaselCore, "8.0.0", null, null);
+        RuntimeFeature unlisted = Made("A", new RuntimePackage("Some.Other"), "1.0.0", null, null);
+
+        RuntimeFeature.InTableOrder([unlisted, npgsql, marten, weasel, martenEarlier]).Select(static x => x.Name)
+            .Should().Equal("X", "Y", "W", "Z", "A");
+
+        RuntimeFeature.InTableOrder([npgsql, marten]).Select(static x => x.Name).Should().Equal("Y", "Z");
+    }
+
     private static RuntimeFeature Made(string name, RuntimePackage package, string introducedIn, string? firstMarten, Func<bool>? probe) =>
         (RuntimeFeature) typeof(RuntimeFeature)
             .GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance)
