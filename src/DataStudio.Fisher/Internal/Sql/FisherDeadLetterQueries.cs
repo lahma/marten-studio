@@ -9,6 +9,9 @@ internal static class FisherDeadLetterQueries
     /// <summary>The most characters of an exception message a read brings back.</summary>
     internal const int MaxMessageCharacters = 4000;
 
+    /// <summary>The most letters the grouped view reads: its window plus the one that proves there were more.</summary>
+    internal const int MaxGroupedLetters = 20_001;
+
     private const string Alias = "d";
     private const string EventAlias = "ev";
 
@@ -20,6 +23,7 @@ internal static class FisherDeadLetterQueries
     /// <param name="after">The row the page starts after, or <see langword="null" /> for the first page.</param>
     /// <param name="messageCharacters">How much of each message to bring back, bounded.</param>
     /// <param name="limit">The page's size, bounded.</param>
+    /// <param name="maxLimit">The bound on <paramref name="limit" />: the module's row cap for a page, and the grouped view's window for the read that feeds it.</param>
     public static FisherStatement? BuildPage(
         FisherSchema schema,
         string? tenantId,
@@ -27,7 +31,8 @@ internal static class FisherDeadLetterQueries
         string? shardName,
         FisherDeadLetterCursor? after,
         int messageCharacters,
-        int limit)
+        int limit,
+        int maxLimit = FisherSqlText.MaxRows)
     {
         ArgumentNullException.ThrowIfNull(schema);
 
@@ -47,7 +52,63 @@ internal static class FisherDeadLetterQueries
         }
 
         writer.Append("order by ").Column(Alias, "timestamp").Append(" desc, ").Column(Alias, "id").Line(" desc");
+        writer.Append("limit ").Value(FisherSqlText.Limit(limit, maxLimit));
+
+        return writer.Build();
+    }
+
+    /// <summary>
+    /// One page of letters as the Dead letters page asks for it: newest first, narrowed by projection, shard, a part of the exception type's name and one event's sequence, and paged by an offset.
+    /// </summary>
+    /// <param name="schema">The file's tables.</param>
+    /// <param name="tenantId">The tenant the letter was recorded for, or <see langword="null" />.</param>
+    /// <param name="projectionName">A projection to keep, or <see langword="null" />.</param>
+    /// <param name="shardName">A shard to keep, or <see langword="null" />.</param>
+    /// <param name="exceptionContains">A part of the exception type's name, or <see langword="null" />. Matched as text by position, never as a pattern.</param>
+    /// <param name="eventSequence">One event's sequence, or <see langword="null" />.</param>
+    /// <param name="offset">How many letters to skip.</param>
+    /// <param name="messageCharacters">How much of each message to bring back, bounded.</param>
+    /// <param name="limit">The page's size, bounded.</param>
+    public static FisherStatement? BuildList(
+        FisherSchema schema,
+        string? tenantId,
+        string? projectionName,
+        string? shardName,
+        string? exceptionContains,
+        long? eventSequence,
+        int offset,
+        int messageCharacters,
+        int limit)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+
+        if (!Usable(schema.DeadLetters))
+        {
+            return null;
+        }
+
+        FisherStatementWriter writer = new();
+        Select(writer, schema, messageCharacters);
+        writer.Line("where 1 = 1");
+        AppendFilters(writer, schema.DeadLetters, tenantId, projectionName, shardName);
+
+        if (!string.IsNullOrEmpty(exceptionContains) && schema.DeadLetters.Has("exception_type"))
+        {
+            writer.Append("  and instr(lower(").Column(Alias, "exception_type").Append("), lower(").Value(exceptionContains).Line(")) > 0");
+        }
+
+        if (eventSequence is { } sequence)
+        {
+            writer.Append("  and ").Column(Alias, "event_sequence").Append(" = ").Value(sequence).Line("");
+        }
+
+        writer.Append("order by ").Column(Alias, "timestamp").Append(" desc, ").Column(Alias, "id").Line(" desc");
         writer.Append("limit ").Value(FisherSqlText.Limit(limit));
+
+        if (offset > 0)
+        {
+            writer.Append(" offset ").Value(offset);
+        }
 
         return writer.Build();
     }
@@ -57,7 +118,7 @@ internal static class FisherDeadLetterQueries
     /// and groups by projection, shard, exception type and the message's shape in the web process, as the other store's view does.
     /// </summary>
     public static FisherStatement? BuildGroupRows(FisherSchema schema, string? tenantId, int messageCharacters, int limit) =>
-        BuildPage(schema, tenantId, projectionName: null, shardName: null, after: null, messageCharacters, limit);
+        BuildPage(schema, tenantId, projectionName: null, shardName: null, after: null, messageCharacters, limit, MaxGroupedLetters);
 
     /// <summary>One letter by id, for the scope's tenant when one is given: a letter of another tenant is not found.</summary>
     public static FisherStatement? BuildOne(FisherSchema schema, string id, string? tenantId, int messageCharacters)

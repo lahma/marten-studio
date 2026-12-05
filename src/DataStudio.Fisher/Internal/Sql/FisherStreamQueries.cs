@@ -103,6 +103,66 @@ internal static class FisherStreamQueries
         return writer.Build();
     }
 
+    /// <summary>
+    /// The stream list as the Streams page asks for it: by the last write, newest first, narrowed by one stream's id, a type's name prefix, a tenant or a set of tenants, and paged by a keyset cursor
+    /// or by an offset. Under conjoined tenancy a read for one id with no tenant lists every tenant's stream of it: the list has no key to refuse, only rows to show.
+    /// </summary>
+    /// <param name="schema">The file's tables.</param>
+    /// <param name="query">What to list.</param>
+    public static FisherStatement? BuildList(FisherSchema schema, FisherStreamListQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(query);
+        FisherTableInfo table = schema.Streams;
+
+        if (!table.HasAll("id", "version", "timestamp", "tenant_id"))
+        {
+            return null;
+        }
+
+        FisherStatementWriter writer = new();
+        Select(writer, table);
+        AppendWhere(writer, table, query.TenantId, query.IncludeArchived, type: null);
+
+        if (query.Id is not null)
+        {
+            writer.Append("  and ").Column(Alias, "id").Append(" = ").Value(query.Id).Line("");
+        }
+
+        if (!string.IsNullOrEmpty(query.TypePrefix) && table.Has("type"))
+        {
+            // A prefix by length and equality, never LIKE (nothing of the visitor's text is a pattern), ignoring case as a box that is typed into should.
+            writer.Append("  and lower(substr(").Column(Alias, "type").Append(", 1, ").Value(query.TypePrefix.Length).Append(")) = lower(").Value(query.TypePrefix).Line(")");
+        }
+
+        if (query.TenantId is null && query.Tenants is { Count: > 0 } tenants)
+        {
+            writer.Append("  and ").Column(Alias, "tenant_id").Append(" in (");
+
+            for (int i = 0; i < tenants.Count; i++)
+            {
+                writer.Append(i == 0 ? string.Empty : ", ").Value(tenants[i]);
+            }
+
+            writer.Line(")");
+        }
+
+        if (query.After is { } after)
+        {
+            writer.Append("  and (").Column(Alias, "timestamp").Append(", ").Column(Alias, "id").Append(") < (").Value(after.Timestamp).Append(", ").Value(after.Id).Line(")");
+        }
+
+        writer.Append("order by ").Column(Alias, "timestamp").Append(" desc, ").Column(Alias, "id").Append(" desc, ").Column(Alias, "tenant_id").Line(" desc");
+        writer.Append("limit ").Value(FisherSqlText.Limit(query.Limit));
+
+        if (query.Offset > 0)
+        {
+            writer.Append(" offset ").Value(query.Offset);
+        }
+
+        return writer.Build();
+    }
+
     /// <summary>How many streams the read matches, counted up to <paramref name="cap" />.</summary>
     public static FisherStatement? BuildCount(FisherSchema schema, string? tenantId, bool includeArchived, string? type, int cap)
     {
@@ -169,3 +229,19 @@ internal static class FisherStreamQueries
         }
     }
 }
+
+/// <summary>What <see cref="FisherStreamQueries.BuildList" /> reads.</summary>
+/// <param name="TenantId">The tenant to read, or <see langword="null" /> for every tenant (narrowed by <paramref name="Tenants" /> when given).</param>
+/// <param name="Tenants">With no tenant, the only tenants whose streams are read, or <see langword="null" /> for all.</param>
+/// <param name="Id">One stream's id, typed, or <see langword="null" />.</param>
+/// <param name="TypePrefix">The start of the aggregate type's name, or <see langword="null" />.</param>
+/// <param name="IncludeArchived">Whether archived streams are listed.</param>
+/// <param name="After">The keyset cursor: the last row's timestamp text and id, or <see langword="null" /> for the first page.</param>
+/// <param name="Offset">How many rows to skip, for an offset page.</param>
+/// <param name="Limit">The most rows, bounded.</param>
+internal sealed record FisherStreamListQuery(string? TenantId, IReadOnlyList<string>? Tenants, object? Id, string? TypePrefix, bool IncludeArchived, FisherStreamListCursor? After, int Offset, int Limit);
+
+/// <summary>Where the next keyset page of <see cref="FisherStreamQueries.BuildList" /> starts.</summary>
+/// <param name="Timestamp">The last row's timestamp, as the text Fisher stores.</param>
+/// <param name="Id">The last row's id.</param>
+internal sealed record FisherStreamListCursor(string Timestamp, string Id);
