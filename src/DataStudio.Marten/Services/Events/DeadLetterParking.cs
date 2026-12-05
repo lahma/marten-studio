@@ -9,11 +9,8 @@ namespace DataStudio.Marten.Services.Events;
 /// </summary>
 internal static class DeadLetterParking
 {
-    /// <summary>The one sentence the Dead letters page says when failures park, with the setting named.</summary>
-    internal const string Notice =
-        "This store's async projections park a failing identity where Marten can park it, and pause the projection where it cannot " +
-        "(StoreOptions.Projections.Errors.ApplyErrors or SerializationErrors is Park, Marten 10's default). " +
-        "Neither case writes a dead letter, so those failures are not listed here: parked identities are Marten's own list.";
+    /// <summary>The one sentence the Dead letters page says when failures park, with the setting named: the module's own words (<c>StoreText.DeadLetterParkingNotice</c>), which the pages that have not yet read the settings' words take from here.</summary>
+    internal static string Notice => MartenStoreText.Instance.DeadLetterParkingNotice;
 
     /// <summary>Whether either kind of failing event is parked rather than skipped on this store.</summary>
     /// <param name="options">The store's options.</param>

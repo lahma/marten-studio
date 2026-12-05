@@ -16,13 +16,13 @@ namespace DataStudio.Marten.Tests.Documents;
 /// </remarks>
 public class SearchVerdictTests
 {
-    private static readonly PostgresIndex EmailIndex =
+    private static readonly StoreIndex EmailIndex =
         new("mt_doc_sqltestcustomer_uidx_email", "create unique index mt_doc_sqltestcustomer_uidx_email on studio_sql.mt_doc_sqltestcustomer using btree (email)");
 
-    private static readonly PostgresIndex GinIndex =
+    private static readonly StoreIndex GinIndex =
         new("mt_doc_sqltestcustomer_idx_data", "create index mt_doc_sqltestcustomer_idx_data on studio_sql.mt_doc_sqltestcustomer using gin (data jsonb_path_ops)");
 
-    private static SearchVerdict Evaluate(string search, params PostgresIndex[] indexes)
+    private static SearchVerdict Evaluate(string search, params StoreIndex[] indexes)
     {
         var table = SqlTestTables.FullyFeatured();
         var parse = SearchGrammar.Parse(search);

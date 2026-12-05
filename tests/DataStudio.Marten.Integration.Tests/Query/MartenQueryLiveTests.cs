@@ -1,19 +1,14 @@
-using DataStudio.Database.Services.Query;
 using System.Text.Json;
-
-using DataStudio.Services;
-using JasperFx.MultiTenancy;
-
-using Marten.Schema;
-
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Query;
-
-using Npgsql;
-
-using NpgsqlTypes;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
+using DataStudio.Services;
+using JasperFx.MultiTenancy;
+using Marten.Schema;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace DataStudio.Marten.Integration.Tests.Query;
 

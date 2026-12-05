@@ -1,9 +1,7 @@
 using System.Reflection;
-
+using DataStudio.Sample.Marten;
 using DotNet.Testcontainers.Configurations;
 using DotNet.Testcontainers.Containers;
-
-using DataStudio.Sample.Marten;
 
 namespace DataStudio.Marten.Integration.Tests;
 

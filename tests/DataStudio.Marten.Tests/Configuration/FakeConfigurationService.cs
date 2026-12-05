@@ -1,4 +1,3 @@
-using DataStudio.Marten.Services.Configuration;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Configuration;

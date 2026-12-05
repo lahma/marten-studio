@@ -1,15 +1,10 @@
+using DataStudio.Database.Services;
 using JasperFx;
 using JasperFx.Events;
-
 using Marten;
-
-using DataStudio.Marten.Services.Events;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-
-using StreamState = DataStudio.Marten.Services.Events.StreamState;
-using DataStudio.Database.Services;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 

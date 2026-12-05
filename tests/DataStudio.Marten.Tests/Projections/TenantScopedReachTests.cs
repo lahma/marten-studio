@@ -6,7 +6,6 @@ using Marten.Storage;
 
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Authorization;

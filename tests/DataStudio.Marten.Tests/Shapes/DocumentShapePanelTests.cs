@@ -1,8 +1,8 @@
+using DataStudio.Marten.Services;
 using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Services.Shapes;
 using DataStudio.Marten.Tests.Documents;
 using DataStudio.Marten.Tests.Support;
 
@@ -407,7 +407,7 @@ public class DocumentShapePanelTests
             check.Result = Result(types: [Customer(Dropped("$.a"))]);
             await context.State.EnsureInitializedAsync(Xunit.TestContext.Current.CancellationToken);
 
-            IRenderedComponent<DataStudio.Marten.Components.Shapes.DocumentShapePanel> panel = context.Render<DataStudio.Marten.Components.Shapes.DocumentShapePanel>(
+            IRenderedComponent<DataStudio.StoreKit.Components.Shapes.DocumentShapePanel> panel = context.Render<DataStudio.StoreKit.Components.Shapes.DocumentShapePanel>(
                 parameters => parameters.Add(x => x.Alias, "customer"));
 
             panel.WaitForAssertion(() => panel.Find("a.ms-id-text").GetAttribute("href").Should().Contain("store=default"));

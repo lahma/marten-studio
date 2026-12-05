@@ -1,19 +1,15 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-
-using Marten;
-
 using DataStudio.Marten.Integration.Tests.Browser;
+using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Sample.Marten.Domain;
 using DataStudio.Sample.Marten.Domain.Documents;
 using DataStudio.Sample.Marten.Domain.Generation;
-
-using Microsoft.Extensions.Logging;
-
-using Npgsql;
-using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Sample.Postgres.Data;
+using Marten;
+using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

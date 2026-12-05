@@ -179,7 +179,7 @@ public class EventStatisticsChecksTests
         finding.Remedy!.Code.Should().Contain("opts.Events.AddEventType<YourEventType>();")
             .And.Contain("opts.Projections.RebuildErrors.SkipUnknownEvents = true;");
         finding.Caveat.Should().Contain("rarer than the sample").And.Contain("only such pairs are named");
-        finding.Link!.Route.Should().Be(DataStudio.Marten.Services.Events.EventLinks.EventTypesRoute);
+        finding.Link!.Route.Should().Be(DataStudio.StoreKit.Services.Events.EventLinks.EventTypesRoute);
     }
 
     [Fact]
@@ -363,7 +363,7 @@ public class EventStatisticsChecksTests
         finding.Caveat.Should().Contain("cannot say which aggregate");
         finding.Caveat.Should().EndWith(LongStreamsWithoutSnapshotCheck.NotRegisteredCaveat, "one listed aggregate has no registration, so the finding says what being listed means");
         finding.Caveat.Should().NotContain("not known", "Marten lists an aggregate it found by its generated evolver whether or not this process ever fetched it");
-        finding.Link!.Route.Should().Be(DataStudio.Marten.Services.Events.EventLinks.StreamsRoute);
+        finding.Link!.Route.Should().Be(DataStudio.StoreKit.Services.Events.EventLinks.StreamsRoute);
     }
 
     [Fact]

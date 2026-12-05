@@ -1,11 +1,8 @@
 using System.Globalization;
-
 using DataStudio.Database.Services.Database;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

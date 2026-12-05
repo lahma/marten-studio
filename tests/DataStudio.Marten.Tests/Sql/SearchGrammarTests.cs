@@ -1,4 +1,3 @@
-using DataStudio.Marten.Services.Query;
 
 namespace DataStudio.Marten.Tests.Sql;
 

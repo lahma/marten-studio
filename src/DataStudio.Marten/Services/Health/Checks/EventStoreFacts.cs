@@ -8,7 +8,6 @@ using JasperFx.MultiTenancy;
 using Marten.Events;
 
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Services.Health.Checks;

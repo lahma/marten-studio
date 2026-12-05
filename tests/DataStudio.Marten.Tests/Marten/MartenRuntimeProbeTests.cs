@@ -66,7 +66,7 @@ public class MartenRuntimeProbeTests
     [Fact]
     public void Each_version_is_read_from_its_own_packages_assembly()
     {
-        foreach (RuntimePackage package in Enum.GetValues<RuntimePackage>())
+        foreach (RuntimePackage package in MartenPackages.All)
         {
             Assembly assembly = MartenRuntime.AnchorType(package).Assembly;
 
@@ -183,6 +183,6 @@ public class MartenRuntimeProbeTests
 
         runtime.Describe(RuntimePackage.Marten).Should().Be("Marten 9.57.0");
         runtime.Describe(RuntimePackage.Npgsql).Should().Be("Npgsql (version unknown)");
-        runtime.Components.Should().HaveCount(Enum.GetValues<RuntimePackage>().Length);
+        runtime.Components.Should().HaveCount(MartenPackages.All.Count);
     }
 }

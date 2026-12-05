@@ -237,7 +237,7 @@ internal sealed class ConfigurationService : IConfigurationService
             {
                 if (string.Equals(store.Key, storeKey, StringComparison.OrdinalIgnoreCase))
                 {
-                    return store.PostgresVersion;
+                    return store.ServerVersion;
                 }
             }
 

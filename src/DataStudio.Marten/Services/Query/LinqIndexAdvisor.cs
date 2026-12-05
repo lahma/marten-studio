@@ -47,7 +47,7 @@ internal static class LinqIndexAdvisor
         Expression source,
         MemberInfo? idMember,
         DocumentTableInfo table,
-        IReadOnlyList<PostgresIndex> indexes,
+        IReadOnlyList<StoreIndex> indexes,
         Func<string, string> jsonName,
         string? planJson,
         global::Marten.Schema.IDocumentType? mapping = null)

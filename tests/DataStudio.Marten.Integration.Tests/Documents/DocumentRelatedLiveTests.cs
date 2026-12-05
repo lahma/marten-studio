@@ -1,8 +1,6 @@
+using DataStudio.Sample.Marten.Domain.Documents;
 using Marten;
 using Marten.Schema;
-
-using DataStudio.Sample.Marten.Domain.Documents;
-using DataStudio.Marten.Services.Documents;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 
@@ -14,7 +12,7 @@ namespace DataStudio.Marten.Integration.Tests.Documents;
 /// <b>P2-fix H4.</b> The strip described its target with <c>DocumentTableInfo.FromDocumentType(target)</c>
 /// and nothing else. That is the offline view: <c>IdColumnType</c> is guessed from the CLR
 /// <c>IdType</c>, and a strong-typed id — a record struct wrapping a Guid, which Marten stores in a
-/// <c>uuid</c> column — guesses <see cref="DataStudio.Marten.Internal.Sql.DocumentIdColumnType.Unknown"/>. The
+/// <c>uuid</c> column — guesses <c>Unknown</c>. The
 /// probe then bound the id as an untyped literal, which cannot use the primary key and is one Postgres
 /// type-resolution rule away from failing outright.
 /// </para>

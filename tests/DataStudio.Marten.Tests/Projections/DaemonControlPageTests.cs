@@ -4,7 +4,6 @@ using Bunit;
 
 using DataStudio.Services;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 
 using Microsoft.Extensions.DependencyInjection;

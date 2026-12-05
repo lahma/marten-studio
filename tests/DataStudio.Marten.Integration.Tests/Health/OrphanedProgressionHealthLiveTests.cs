@@ -1,10 +1,7 @@
 using DataStudio.Marten.Services.Health.Checks;
-
-using Npgsql;
-
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
-
+using Npgsql;
 using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 
 namespace DataStudio.Marten.Integration.Tests.Health;

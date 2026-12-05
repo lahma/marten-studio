@@ -1,6 +1,3 @@
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Query;
 using DataStudio.Marten.Tests.Sql;
 
 namespace DataStudio.Marten.Tests.Documents;

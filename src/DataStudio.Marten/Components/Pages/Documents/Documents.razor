@@ -7,7 +7,6 @@
 @using System.Text.Json
 @using Microsoft.Extensions.Options
 @using DataStudio.Marten.Services.Documents
-@using DataStudio.Marten.Components.Shapes
 @using DataStudio.Marten.Services.Query
 @using DataStudio.Postgres.Components.Pages.Query
 @using DataStudio.Postgres.Components.Shared
@@ -88,12 +87,12 @@
 
     /// <summary>
     /// X2: the list's "What if?" - the index Marten would create for each of the advice's lines that declares one on a column this
-    /// list's statement already reads - planned again from the request this list was read with (<see cref="IDocumentDataService.WhatIfAsync" />).
+    /// list's statement already reads - planned again from the request this list was read with (<see cref="IDocumentWhatIfService.WhatIfAsync" />).
     /// </summary>
     private WhatIfSource? WhatIfFor(DocumentPage page, string alias, DocumentListRequest request) =>
         page.WhatIf.Count == 0 ? null : new WhatIfSource
         {
-            Candidates = page.WhatIf,
+            Candidates = DocumentWhatIfExtensions.WhatIfIndexesOf(page),
             Note = "Each is the index Marten would create for the advice's line, imagined under this list's own statement. A Duplicate "
                    + "line adds a column, which hypopg cannot imagine: LINQ mode on the Query page plans Marten's own statement for that.",
             RunAsync = async (index, token) =>
@@ -789,7 +788,7 @@
         !IsInfrastructure;
 
     private bool IsInfrastructure =>
-        list.DocumentClrType is { } type && CollectionAliases.IsMartenInfrastructure(type);
+        list.DocumentClrType is { } type && CollectionAliases.IsStoreInfrastructure(type);
 
     private string BulkTitle => selected.Count == 1
         ? "Delete 1 document?"

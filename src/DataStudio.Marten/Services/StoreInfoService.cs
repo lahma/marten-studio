@@ -9,83 +9,10 @@ using DataStudio.Marten.Services.Projections;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using DataStudio.Database.Services;
+using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services;
 
 namespace DataStudio.Marten.Services;
-
-/// <summary>One database of a store, as the Overview page draws it.</summary>
-/// <param name="Identity">
-/// Marten's <c>DatabaseId.Identity</c> - the key everything else is scoped by. Empty on the one card that
-/// says the store's databases could not be listed, which has no database to name.
-/// </param>
-/// <param name="Name">The database name.</param>
-/// <param name="Server">The server it lives on. Never a connection string.</param>
-/// <param name="SchemaNames">Every schema this store owns objects in.</param>
-/// <param name="Error">
-/// What went wrong reading this one, or <see langword="null" />. A database that cannot be reached breaks
-/// its own region of the page and nothing else (plan section 4.8).
-/// </param>
-internal sealed record DatabaseOverview(
-    string Identity,
-    string Name,
-    string Server,
-    IReadOnlyList<string> SchemaNames,
-    string? Error);
-
-/// <summary>The event store's configuration, as three facts a person can act on.</summary>
-internal sealed record EventStoreFacts(
-    string StreamIdentity,
-    string AppendMode,
-    string TenancyStyle,
-    string SchemaName,
-    int KnownEventTypeCount);
-
-/// <summary>One store on the Overview page and the Stores page.</summary>
-/// <param name="Key">The store's registered key.</param>
-/// <param name="DisplayName">What a person reads.</param>
-/// <param name="IsAvailable">Whether the store built.</param>
-/// <param name="UnavailableMessage">Why it did not, when it did not.</param>
-/// <param name="Cardinality">How many databases the tenancy has.</param>
-/// <param name="DocumentTypeCount">Visible document types.</param>
-/// <param name="PostgresVersion">The server version, read once per circuit.</param>
-/// <param name="Events">The event store's configuration.</param>
-/// <param name="Databases">The databases the visitor may see.</param>
-/// <param name="Tenancy">How the store lays its tenants out, in words (1.2).</param>
-/// <param name="Daemon">What configuration says about hosting its async daemon (1.2).</param>
-/// <param name="ConjoinedDocumentTypes">Visible conjoined document types (1.2).</param>
-/// <param name="TenantPartitionedEvents">Whether the event store is partitioned by tenant (<c>UseTenantPartitionedEvents</c>, 1.2).</param>
-internal sealed record StoreOverview(
-    string Key,
-    string DisplayName,
-    bool IsAvailable,
-    string? UnavailableMessage,
-    DatabaseCardinality Cardinality,
-    int DocumentTypeCount,
-    string? PostgresVersion,
-    EventStoreFacts? Events,
-    IReadOnlyList<DatabaseOverview> Databases,
-    StoreTenancy Tenancy,
-    StoreDaemonHosting Daemon,
-    int ConjoinedDocumentTypes,
-    bool TenantPartitionedEvents);
-
-/// <summary>Everything the Overview page renders.</summary>
-internal sealed record StudioOverview(IReadOnlyList<StoreOverview> Stores);
-
-/// <summary>
-/// What the Overview page and the Stores page read. An interface so a component test can hand the page facts without a
-/// Postgres.
-/// </summary>
-internal interface IStoreInfoService
-{
-    /// <summary>
-    /// Every store the visitor may see, with the databases of each they may see - or, with <paramref name="storeKey" />,
-    /// only that store, and no other is built or enumerated.
-    /// </summary>
-    /// <param name="storeKey">The one store wanted (ordinal, ignoring case), or <see langword="null" /> for every one.</param>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    Task<StudioOverview> GetOverviewAsync(string? storeKey = null, CancellationToken cancellationToken = default);
-}
 
 /// <summary>
 /// Reads what a store says about itself: its databases, its schemas, its document types and its event
@@ -185,7 +112,7 @@ internal sealed class StoreInfoService : IStoreInfoService
                 availability.Message ?? "unknown reason",
                 DatabaseCardinality.Single,
                 DocumentTypeCount: 0,
-                PostgresVersion: null,
+                ServerVersion: null,
                 Events: null,
                 Databases: [],
                 StoreTenancy.Unknown,
@@ -206,6 +133,8 @@ internal sealed class StoreInfoService : IStoreInfoService
         IReadOnlyStoreOptions storeOptions = store.Options;
         Func<Type, bool>? visible = options.Value.IsDocumentTypeVisible;
 
+        string? serverVersion = await PostgresVersionAsync(storeKey, store, cancellationToken).ConfigureAwait(false);
+
         return new StoreOverview(
             storeKey,
             registration.DisplayName,
@@ -213,14 +142,15 @@ internal sealed class StoreInfoService : IStoreInfoService
             UnavailableMessage: null,
             storeOptions.Tenancy.Cardinality,
             CountVisibleDocumentTypes(storeOptions),
-            await PostgresVersionAsync(storeKey, store, cancellationToken).ConfigureAwait(false),
+            serverVersion,
             DescribeEvents(storeOptions),
             databases,
             // Configuration only, from memory (1.2): no connection, no enumeration, no coordinator built.
             StoreTenancy.Classify(store.Options, visible),
             DaemonAccessor.HostingOf(registration, store, provider),
             StoreTenancy.Conjoined(store.Options, visible).Count,
-            store.Options.Events.UseTenantPartitionedEvents);
+            store.Options.Events.UseTenantPartitionedEvents,
+            Version.TryParse(serverVersion, out Version? parsed) && PostgresFeatures.IsBelowFloor(parsed) ? PostgresFeatures.BelowFloor : null);
     }
 
     /// <summary>

@@ -7,13 +7,12 @@
 @using Microsoft.Extensions.Options
 @using DataStudio.Marten.Services.Documents
 @using DataStudio.Services.Json
-@using DocumentModel = DataStudio.Marten.Services.Documents.DocumentDetail
-@using RelatedModel = DataStudio.Marten.Services.Documents.RelatedDocuments
+@using DocumentModel = DataStudio.StoreKit.Services.Documents.DocumentDetail
+@using RelatedModel = DataStudio.StoreKit.Services.Documents.RelatedDocuments
 @using ReferencedByModel = DataStudio.Database.Services.Relationships.ReferencedBy
 @using DataStudio.Components.Json
 @using DataStudio.Postgres.Components.Shared
 @using DataStudio.Postgres.Services
-@using DataStudio.Marten.Components.Shared
 @using DataStudio.Postgres.Services.Settings
 @implements IAsyncDisposable
 @inject IDocumentDataService Data
@@ -544,7 +543,7 @@
     /// </remarks>
     private static bool IsWritable(DocumentModel detail) =>
         detail.IsRegistered &&
-        (detail.ClrType is null || !CollectionAliases.IsMartenInfrastructure(detail.ClrType));
+        (detail.ClrType is null || !CollectionAliases.IsStoreInfrastructure(detail.ClrType));
 
     /// <summary>
     /// Whether a delete here marks the row or removes it, read from the row's own columns rather than

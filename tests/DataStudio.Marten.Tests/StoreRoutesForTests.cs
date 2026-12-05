@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 
-using DataStudio.StoreKit.Services;
 
 namespace DataStudio.Marten.Tests;
 

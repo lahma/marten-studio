@@ -1,8 +1,8 @@
 using AngleSharp.Dom;
 
+using DataStudio.Marten.Tests.Components;
 using Bunit;
 
-using DataStudio.Marten.Tests.Components;
 using DataStudio.Database.Components.Pages.Query;
 
 namespace DataStudio.Marten.Tests.Query;

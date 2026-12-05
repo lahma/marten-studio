@@ -1,5 +1,4 @@
 using DataStudio.Sample.Marten.Domain.Documents;
-using DataStudio.Marten.Services.Documents;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 

@@ -1,8 +1,6 @@
 using System.Globalization;
 
 using DataStudio.Services.Settings;
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 

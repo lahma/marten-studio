@@ -5,13 +5,9 @@ using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using Marten;
 
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Configuration;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Postgres.Services.Sources;
@@ -189,7 +185,7 @@ public class CapabilityGatingMatrixTests
         new(typeof(ISqlConsoleService), nameof(ISqlConsoleService.PlanWhatIfAsync), StudioCapability.RunSql),
         new(typeof(IQueryService), nameof(IQueryService.WhatIfAsync), StudioCapability.RunSql),
         new(typeof(ILinqQueryService), nameof(ILinqQueryService.WhatIfAsync), StudioCapability.RunLinqQueries),
-        new(typeof(IDocumentDataService), nameof(IDocumentDataService.WhatIfAsync), StudioCapability.RunLinqQueries),
+        new(typeof(IDocumentWhatIfService), nameof(IDocumentWhatIfService.WhatIfAsync), StudioCapability.RunLinqQueries),
     ];
 
     /// <summary>
@@ -215,9 +211,10 @@ public class CapabilityGatingMatrixTests
             // 1.2-SCOPE-3: Find by id, an ungated read like ProbeIdAsync - the scope's store policy through the resolver, then each
             // tenant a hit names asked of that policy; it audits nothing, because the detail read it stands in for does not.
             "FindByIdAsync",
-            // X2: a gated read (GatedReads), behind the Query page's advisor's plan gate.
-            "WhatIfAsync",
         ],
+
+        // X2: a gated read (GatedReads), behind the Query page's advisor's plan gate: the Marten module's own seam beside the kit's data service, which has no what-if.
+        [typeof(IDocumentWhatIfService)] = ["WhatIfAsync"],
         [typeof(IEventDataService)] =
         [
             "AggregateAtVersionAsync", "CheckCompactionFoldAsync", "CountDeadLettersAsync", "DescribeAsync", "DescribeCompactionAsync",

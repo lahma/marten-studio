@@ -452,7 +452,7 @@ internal sealed class EventShapeCheckService : IEventShapeCheck
 
         if (missing.Count > 0)
         {
-            return ShapeCheckResult.NotChecked(eventType, ShapeCheckText.EventColumnsMissing(schema, missing), timeProvider.GetUtcNow());
+            return ShapeCheckResult.NotChecked(eventType, ShapeCheckText.EventColumnsMissing(MartenStoreText.Instance, schema, missing), timeProvider.GetUtcNow());
         }
 
         bool typeIndex = await HasTypeIndexAsync(connection, schema, token).ConfigureAwait(false);
@@ -518,7 +518,7 @@ internal sealed class EventShapeCheckService : IEventShapeCheck
 
     private async Task<bool> HasTypeIndexAsync(NpgsqlConnection connection, string schema, CancellationToken token)
     {
-        IReadOnlyList<PostgresIndex> indexes = await indexCatalog.GetAsync(connection, schema, EventTableInfo.EventsTable, token).ConfigureAwait(false);
+        IReadOnlyList<StoreIndex> indexes = await indexCatalog.GetAsync(connection, schema, EventTableInfo.EventsTable, token).ConfigureAwait(false);
 
         return indexes.Any(static x => string.Equals(IndexAdvisor.LeadingColumn(x.Definition), "type", StringComparison.Ordinal));
     }

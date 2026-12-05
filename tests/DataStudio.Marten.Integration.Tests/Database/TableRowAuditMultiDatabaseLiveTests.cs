@@ -1,19 +1,15 @@
-using DataStudio.Services;
-using JasperFx;
-
-using Marten;
-using Marten.Storage;
-
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Integration.Tests.Browser;
 using DataStudio.Marten.Integration.Tests.Logging;
-using DataStudio.Database.Services;
-
+using DataStudio.Services;
+using JasperFx;
+using Marten;
+using Marten.Storage;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-
 using Npgsql;
-using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

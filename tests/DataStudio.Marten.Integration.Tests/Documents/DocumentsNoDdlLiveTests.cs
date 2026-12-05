@@ -1,16 +1,12 @@
 using System.Security.Claims;
-
+using DataStudio.Database.Services;
+using DataStudio.Marten.Services.Documents;
 using Marten;
 using Marten.Schema;
-
-using DataStudio.Marten.Services.Documents;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-
 using Npgsql;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 
@@ -146,10 +142,10 @@ public class DocumentsNoDdlLiveTests(PostgresFixture fixture)
         IDocumentStore store = host.Services.GetRequiredService<IDocumentStore>();
         const string json = """{"Id":1,"Name":"one"}""";
         string roundTrip = store.Options.Serializer().ToJson(new NumberedThing { Id = 1, Name = "one" });
-        MartenPreviewCheck direct = await MartenEditPreview.CheckAsync(
+        StorePreviewCheck direct = await MartenEditPreview.CheckAsync(
             store, typeof(NumberedThing), "1", json, roundTrip, TestContext.Current.CancellationToken);
 
-        direct.Verdict.Should().Be(MartenPreviewVerdict.Agrees, direct.Reason);
+        direct.Verdict.Should().Be(StorePreviewVerdict.Agrees, direct.Reason);
         (await host.ReadObjectsAsync()).Should().Be(SchemaObjects.Empty, "Marten's preview resolves the type in memory and reads nothing");
 
         await host.ApplyAsync();
@@ -163,8 +159,8 @@ public class DocumentsNoDdlLiveTests(PostgresFixture fixture)
             Scope, "numbered", id, "{\"Id\":" + id + ",\"Name\":\"renamed\"}", TestContext.Current.CancellationToken));
 
         preview.Status.Should().Be(WritePreviewStatus.Ready, preview.Reason);
-        preview.MartenCheck.Should().NotBeNull();
-        preview.MartenCheck!.Verdict.Should().Be(MartenPreviewVerdict.Agrees, preview.MartenCheck.Reason);
+        preview.StoreCheck.Should().NotBeNull();
+        preview.StoreCheck!.Verdict.Should().Be(StorePreviewVerdict.Agrees, preview.StoreCheck.Reason);
 
         (await host.ReadObjectsAsync()).Should().Be(before, "previewing an edit, Marten's half included, creates nothing");
     }

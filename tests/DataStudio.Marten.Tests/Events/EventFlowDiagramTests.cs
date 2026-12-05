@@ -1,6 +1,5 @@
 using JasperFx.Events.Projections;
 
-using DataStudio.Marten.Services.Events;
 
 using DataStudio.Database.Services.Relationships;
 

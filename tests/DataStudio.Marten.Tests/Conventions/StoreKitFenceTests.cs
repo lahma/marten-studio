@@ -12,8 +12,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 /// </summary>
 /// <remarks>
 /// <b>A missing restore record fails; it never skips</b> (D19's rule): this suite cannot have been built without restoring the kit, so an absent <c>project.assets.json</c> is a moved file or a
-/// broken build. Each check has a synthetic theory proving it can fail, and the real checks each assert what they read is not nothing. The kit holds one anchor type until the first page moves in, so
-/// the built-references check reads that assembly's references as they are: the check is meant to stay, and to start proving the shell and the core are referenced when code does.
+/// broken build. Each check has a synthetic theory proving it can fail, and the real checks each assert what they read is not nothing. The built-references check reads the kit assembly's references as they are, and asserts the shell, the cores and JasperFx.Events among them.
 /// </remarks>
 public class StoreKitFenceTests
 {
@@ -36,10 +35,11 @@ public class StoreKitFenceTests
 
     /// <summary>
     /// A word the kit's code may not say: a store, a driver, a module or the name of a table or a catalog (<c>mt_</c>, <c>pg_</c>), as a word or the head of a qualified name, in any case - MAP-P301 section 2.2's
-    /// list. Strings and markup count: a sentence that names one is a <c>StoreText</c> member the module answers, never the kit's own.
+    /// list. Strings and markup count: a sentence that names one is a <c>StoreText</c> member the module answers, never the kit's own. <b>One exemption:</b> <c>martenStudio.</c>, the shell's own
+    /// JavaScript namespace (<c>martenStudio.clipboard.copyText</c>, D24), which names no store and is the shell's to rename.
     /// </summary>
     private static readonly Regex ForeignName = new(
-        @"(?<![A-Za-z0-9_])(?:Marten|Npgsql|PostgreSQL|Postgres|Weasel|Fisher|mt_|pg_)",
+        @"(?<![A-Za-z0-9_])(?:Marten(?!Studio\.)|Npgsql|PostgreSQL|Postgres|Weasel|Fisher|mt_|pg_)",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
         TimeSpan.FromSeconds(5));
 
@@ -98,9 +98,8 @@ public class StoreKitFenceTests
 
         // Not vacuous: the list is the real one (the framework's, at the least), and holds what the kit is built on - the code it has now names the shell, the core, the database kit and JasperFx.Events.
         references.Should().NotBeEmpty().And.Contain("System.Runtime");
-        // JasperFx.Events is the project's one package, but the compiler writes a reference only for an assembly the code uses and no kit code names a JasperFx.Events type yet (the models that do move in
-        // with F2): the line that completes this half is in the restore-graph check above, which holds it, and the assertion for the built reference is the first thing F2 adds.
-        references.Should().Contain("DataStudio").And.Contain("DataStudio.Database.Core").And.Contain("DataStudio.Database");
+        // JasperFx.Events is the project's one package, and the kit's models name its types now (the aggregate, daemon and tag models moved in with F2), so the compiler writes the reference.
+        references.Should().Contain("DataStudio").And.Contain("DataStudio.Database.Core").And.Contain("DataStudio.Database").And.Contain("JasperFx.Events");
 
         references.Where(IsForbidden).Should().BeEmpty(
             "DataStudio.JasperFx.dll is the kit alone: " + string.Join(", ", references.Where(IsForbidden)));
@@ -215,6 +214,7 @@ public class StoreKitFenceTests
     [InlineData("<p>This store registers no event type, and none has been seen in <code>mt_events</code>.</p>", true, "mt_")]
     [InlineData("<p>Marten creates the tables the first time something appends.</p>", true, "Marten")]
     [InlineData("var y = ReMartenize; var z = NotMarten;", false, "")]
+    [InlineData("await js.InvokeAsync<bool>(\"martenStudio.clipboard.copyText\", args);", false, "")]
     [InlineData("@using DataStudio.Marten.Services\n<p>None of these belong to anyone.</p>", true, "Marten")]
     [InlineData("@* @using Npgsql *@\n<p>What the store said</p>", true, "")]
     [InlineData("@using DataStudio.StoreKit\n<p>A store, a stream, a tenant and a projection</p>", true, "")]

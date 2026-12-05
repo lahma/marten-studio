@@ -6,40 +6,31 @@ using Npgsql;
 
 namespace DataStudio.Marten.Services.Configuration;
 
-/// <summary>The packages whose resolved versions the studio reports, and that a light-up probe can name.</summary>
-internal enum RuntimePackage
+/// <summary>The packages of a Marten host's stack, as the kit's open <see cref="RuntimePackage" />: Marten, Weasel and Npgsql beside the two every store module brings.</summary>
+internal static class MartenPackages
 {
-    /// <summary><c>Marten</c>.</summary>
-    Marten,
-
-    /// <summary><c>JasperFx</c>, which Marten brings.</summary>
-    JasperFx,
-
-    /// <summary><c>JasperFx.Events</c>, which Marten brings - the async daemon lives here.</summary>
-    JasperFxEvents,
-
-    /// <summary><c>Weasel.Core</c>, which Marten brings - the migration model.</summary>
-    WeaselCore,
-
-    /// <summary><c>Weasel.Postgresql</c>, which Marten brings - the Postgres schema objects.</summary>
-    WeaselPostgresql,
-
-    /// <summary><c>Npgsql</c>, which Weasel brings.</summary>
-    Npgsql,
+    /// <summary>Every package the Marten module reports, in the order it lists them.</summary>
+    public static IReadOnlyList<RuntimePackage> All { get; } =
+        [RuntimePackage.Marten, RuntimePackage.JasperFx, RuntimePackage.JasperFxEvents, RuntimePackage.WeaselCore, RuntimePackage.WeaselPostgresql, RuntimePackage.Npgsql];
 }
 
-/// <summary>One package as this process resolved it.</summary>
-/// <param name="Package">Which package.</param>
-/// <param name="Name">The package's own name, as NuGet spells it.</param>
-/// <param name="Version">
-/// The version it was built as, read from the assembly's informational version and cut at its first
-/// <c>+</c> or <c>-</c>; <see langword="null" /> when the assembly carries none the studio can read.
-/// </param>
-/// <param name="InformationalVersion">The informational version exactly as the assembly carries it.</param>
-internal sealed record RuntimeComponent(RuntimePackage Package, string Name, Version? Version, string? InformationalVersion)
+/// <summary>The Marten module's packages, spelled as members of the kit's <see cref="RuntimePackage" />.</summary>
+internal static class MartenRuntimePackageExtensions
 {
-    /// <summary>The version for a person: three parts, or "unknown".</summary>
-    public string DisplayVersion => Version is null ? "unknown" : MartenRuntime.Format(Version);
+    extension(RuntimePackage)
+    {
+        /// <summary><c>Marten</c>.</summary>
+        public static RuntimePackage Marten => new("Marten");
+
+        /// <summary><c>Weasel.Core</c>, which Marten brings - the migration model.</summary>
+        public static RuntimePackage WeaselCore => new("Weasel.Core");
+
+        /// <summary><c>Weasel.Postgresql</c>, which Marten brings - the Postgres schema objects.</summary>
+        public static RuntimePackage WeaselPostgresql => new("Weasel.Postgresql");
+
+        /// <summary><c>Npgsql</c>, which Weasel brings.</summary>
+        public static RuntimePackage Npgsql => new("Npgsql");
+    }
 }
 
 /// <summary>
@@ -83,9 +74,9 @@ internal sealed class MartenRuntime
     /// </summary>
     public bool IsProcessRuntime { get; }
 
-    /// <summary>Every package, in <see cref="RuntimePackage" /> order.</summary>
+    /// <summary>Every package, in <see cref="MartenPackages.All" /> order.</summary>
     public IReadOnlyList<RuntimeComponent> Components =>
-        [.. components.Values.OrderBy(static x => x.Package)];
+        [.. MartenPackages.All.Select(x => components[x])];
 
     /// <summary>The resolved version of <paramref name="package" />, or <see langword="null" /> when unknown.</summary>
     public Version? VersionOf(RuntimePackage package) =>
@@ -114,23 +105,14 @@ internal sealed class MartenRuntime
         ArgumentNullException.ThrowIfNull(versions);
 
         return new MartenRuntime(
-            Enum.GetValues<RuntimePackage>().Select(package => versions.TryGetValue(package, out string? text)
+            MartenPackages.All.Select(package => versions.TryGetValue(package, out string? text)
                 ? new RuntimeComponent(package, PackageName(package), ParseVersion(text), text)
                 : new RuntimeComponent(package, PackageName(package), null, null)),
             isProcessRuntime: false);
     }
 
     /// <summary>The package name as NuGet spells it.</summary>
-    public static string PackageName(RuntimePackage package) => package switch
-    {
-        RuntimePackage.Marten => "Marten",
-        RuntimePackage.JasperFx => "JasperFx",
-        RuntimePackage.JasperFxEvents => "JasperFx.Events",
-        RuntimePackage.WeaselCore => "Weasel.Core",
-        RuntimePackage.WeaselPostgresql => "Weasel.Postgresql",
-        RuntimePackage.Npgsql => "Npgsql",
-        _ => throw new ArgumentOutOfRangeException(nameof(package), package, "No package name is mapped to this package."),
-    };
+    public static string PackageName(RuntimePackage package) => package.Name;
 
     /// <summary>
     /// A type that lives in <paramref name="package" />'s assembly - what the version is read off.
@@ -140,16 +122,14 @@ internal sealed class MartenRuntime
     /// name, so a type that moves to another assembly in a later release fails a test rather than quietly
     /// reporting the wrong package's version.
     /// </remarks>
-    internal static Type AnchorType(RuntimePackage package) => package switch
-    {
-        RuntimePackage.Marten => typeof(DocumentStore),
-        RuntimePackage.JasperFx => typeof(JasperFx.AutoCreate),
-        RuntimePackage.JasperFxEvents => typeof(JasperFx.Events.IEvent),
-        RuntimePackage.WeaselCore => typeof(Weasel.Core.SchemaMigrationException),
-        RuntimePackage.WeaselPostgresql => typeof(Weasel.Postgresql.Tables.Table),
-        RuntimePackage.Npgsql => typeof(NpgsqlConnection),
-        _ => throw new ArgumentOutOfRangeException(nameof(package), package, "No anchor type is mapped to this package."),
-    };
+    internal static Type AnchorType(RuntimePackage package) =>
+        package == RuntimePackage.Marten ? typeof(DocumentStore)
+        : package == RuntimePackage.JasperFx ? typeof(JasperFx.AutoCreate)
+        : package == RuntimePackage.JasperFxEvents ? typeof(JasperFx.Events.IEvent)
+        : package == RuntimePackage.WeaselCore ? typeof(Weasel.Core.SchemaMigrationException)
+        : package == RuntimePackage.WeaselPostgresql ? typeof(Weasel.Postgresql.Tables.Table)
+        : package == RuntimePackage.Npgsql ? typeof(NpgsqlConnection)
+        : throw new ArgumentOutOfRangeException(nameof(package), package, "No anchor type is mapped to this package.");
 
     /// <summary>
     /// The NuGet version an informational version names: the part before any <c>+</c> (build metadata) or
@@ -173,13 +153,10 @@ internal sealed class MartenRuntime
     }
 
     /// <summary>A version in the three parts NuGet prints.</summary>
-    internal static string Format(Version version) =>
-        version.Build >= 0
-            ? version.ToString(3)
-            : version.ToString(2);
+    internal static string Format(Version version) => RuntimeVersions.Format(version);
 
     private static MartenRuntime Detect() =>
-        new(Enum.GetValues<RuntimePackage>().Select(Read), isProcessRuntime: true);
+        new(MartenPackages.All.Select(Read), isProcessRuntime: true);
 
     private static RuntimeComponent Read(RuntimePackage package)
     {

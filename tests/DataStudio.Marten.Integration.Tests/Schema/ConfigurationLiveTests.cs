@@ -1,4 +1,3 @@
-using DataStudio.Marten.Services.Configuration;
 
 namespace DataStudio.Marten.Integration.Tests.Schema;
 
@@ -19,7 +18,7 @@ public class ConfigurationLiveTests(PostgresFixture fixture)
         Value(configuration.Store.Values, "Document schema").Should().Be(schema.Schema);
         Value(configuration.Store.Values, "Auto-create").Should().Be("None", "the fixture registers AutoCreate.None");
         Value(configuration.Events.Values, "Event schema").Should().Be(schema.EventSchema);
-        configuration.PostgresVersion.Should().NotBeNullOrWhiteSpace();
+        configuration.ServerVersion.Should().NotBeNullOrWhiteSpace();
 
         // Marten registers DeadLetterEvent as a document type of its own once an event store is
         // configured, so the screen reports five types for four registrations - which is the truth about

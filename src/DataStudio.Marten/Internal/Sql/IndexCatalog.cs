@@ -1,4 +1,3 @@
-using DataStudio.Marten.Services.Query;
 
 using Npgsql;
 
@@ -37,13 +36,13 @@ internal sealed class IndexCatalog
         order by indexname
         """;
 
-    private readonly CatalogCache<IReadOnlyList<PostgresIndex>> cache = new();
+    private readonly CatalogCache<IReadOnlyList<StoreIndex>> cache = new();
 
     /// <summary>How long an index read may take before it is abandoned.</summary>
     public int CommandTimeoutSeconds { get; init; } = 15;
 
     /// <summary>The indexes on one table, from the cache when it has them.</summary>
-    public async Task<IReadOnlyList<PostgresIndex>> GetAsync(
+    public async Task<IReadOnlyList<StoreIndex>> GetAsync(
         NpgsqlConnection connection,
         string schema,
         string table,
@@ -65,13 +64,13 @@ internal sealed class IndexCatalog
         command.Parameters.Add(new NpgsqlParameter("schema", NpgsqlDbType.Text) { Value = schema });
         command.Parameters.Add(new NpgsqlParameter("table", NpgsqlDbType.Text) { Value = table });
 
-        List<PostgresIndex> indexes = [];
+        List<StoreIndex> indexes = [];
 
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                indexes.Add(new PostgresIndex(reader.GetString(0), reader.GetString(1)));
+                indexes.Add(new StoreIndex(reader.GetString(0), reader.GetString(1)));
             }
         }
 

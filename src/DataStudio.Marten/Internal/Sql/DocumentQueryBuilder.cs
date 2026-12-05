@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 
-using DataStudio.Marten.Services.Query;
 
 using Npgsql;
 

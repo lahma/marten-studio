@@ -67,7 +67,7 @@ internal sealed class MartenPlanTable
     public JsonNamingPolicy? Naming { get; init; }
 
     /// <summary>The declared indexes, as the Query page's index advisor reads them.</summary>
-    public IReadOnlyList<PostgresIndex> AdvisorIndexes => [.. Indexes.Select(static x => new PostgresIndex(x.Name, x.Definition))];
+    public IReadOnlyList<StoreIndex> AdvisorIndexes => [.. Indexes.Select(static x => new StoreIndex(x.Name, x.Definition))];
 
     /// <summary>The declared GIN index over <c>data</c> as a whole, when there is one.</summary>
     public MartenDeclaredIndex? GinOnData => Indexes.FirstOrDefault(static x =>

@@ -1,9 +1,9 @@
 using System.Reflection;
 
+using DataStudio.Marten.Tests.Sql;
 using Marten;
 using Marten.Storage;
 
-using DataStudio.Marten.Tests.Sql;
 
 using Npgsql;
 

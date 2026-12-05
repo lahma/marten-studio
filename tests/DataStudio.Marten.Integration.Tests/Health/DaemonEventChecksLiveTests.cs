@@ -1,12 +1,9 @@
-using JasperFx.Events.Daemon;
-
 using DataStudio.Marten.Internal.Sql;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Testcontainers.PostgreSql;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
+using JasperFx.Events.Daemon;
+using Microsoft.Extensions.DependencyInjection;
+using Testcontainers.PostgreSql;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

@@ -10,7 +10,6 @@ using DataStudio.Marten.Components.Slots;
 using DataStudio.Marten.Services.Connection;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Find;
 using DataStudio.Marten.Services.Health;
 using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Marten.Services.Links;
@@ -33,7 +32,6 @@ using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Database.Services.Find;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Services;
-using DataStudio.StoreKit.Services;
 
 namespace DataStudio;
 
@@ -115,6 +113,9 @@ public static class MartenDataStudioBuilderExtensions
             static provider => new MartenSettings(
                 provider.GetRequiredService<IOptions<MartenOptions>>(),
                 provider.GetRequiredService<IShellSettings>()));
+
+        // The store kit reads the same settings object through its own seam (rebuild timeout, lag thresholds, the module's words).
+        services.TryAddSingleton<IStoreSettings>(static provider => (IStoreSettings) provider.GetRequiredService<IStudioSettings>());
 
         // The options both studios share are validated by one chain (StudioOptionsValidation), in the Marten module's names and
         // with its sentences unchanged; the Marten module's own validations sit between its parts, where they always were, so the
@@ -202,8 +203,9 @@ public static class MartenDataStudioBuilderExtensions
         services.TryAddScoped<StudioScopeResolver>();
         services.TryAddScoped<TenantDiscovery>();
         services.TryAddScoped<IStoreInfoService, StoreInfoService>();
-        services.TryAddScoped<DataStudio.Marten.Services.Tenants.ITenantOverviewService, DataStudio.Marten.Services.Tenants.TenantOverviewService>();
+        services.TryAddScoped<DataStudio.StoreKit.Services.Tenants.ITenantOverviewService, DataStudio.Marten.Services.Tenants.TenantOverviewService>();
         services.TryAddScoped<IDocumentDataService, DocumentDataService>();
+        services.TryAddScoped<IDocumentWhatIfService>(static sp => (DocumentDataService) sp.GetRequiredService<IDocumentDataService>());
         services.TryAddScoped<DocumentBrowserState>();
         services.TryAddScoped<IDocumentWriteService, DocumentWriteService>();
         services.TryAddScoped<IEventDataService, EventDataService>();
@@ -235,6 +237,10 @@ public static class MartenDataStudioBuilderExtensions
         services.TryAddSingleton<StudioLiveState>();
         services.TryAddSingleton<StudioOperationTracker>();
         services.TryAddSingleton<DaemonControlState>();
+
+        // The D01 Explain's shared read, per store and database, for a minute: a read every circuit shares is one, so it is a singleton like the daemon facts beside it (it screens statements with the
+        // Postgres engine, which is why it is the module's and not the kit's DaemonControlState's).
+        services.TryAddSingleton<HighWaterExplainCache>();
 
         // M2: the projections screen's own samples, fed by its single-flight snapshot read and shared by every circuit -
         // bounded per shard, per database and, through HealthDatabaseBound, per process.

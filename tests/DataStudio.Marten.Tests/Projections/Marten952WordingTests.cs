@@ -1,8 +1,8 @@
+using DataStudio.Marten.Services;
 using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 
@@ -79,8 +79,8 @@ public class Marten952WordingTests
     public void With_no_floor_read_a_rebuild_replays_from_the_beginning_with_no_row_or_note_of_its_own()
     {
         RebuildWording.ReplayPhrase(null).Should().Be("from the beginning");
-        RebuildWording.ReplaysFrom(null).Should().BeNull();
-        RebuildWording.FloorNote(null).Should().BeNull();
+        RebuildWording.ReplaysFrom(MartenStoreText.Instance, null).Should().BeNull();
+        RebuildWording.FloorNote(MartenStoreText.Instance, null).Should().BeNull();
     }
 
     [Fact]
@@ -93,8 +93,8 @@ public class Marten952WordingTests
         floor.EventsToReplay(1_000).Should().Be(0, "a floor above the mark leaves nothing to replay, never a negative count");
 
         RebuildWording.ReplayPhrase(floor).Should().Be("from its stored start floor, after sequence 1,200 - not from the beginning");
-        RebuildWording.ReplaysFrom(floor).Should().Be("after sequence 1,200: the start floor stored for it");
-        RebuildWording.FloorNote(floor).Should().Contain("deleted and not rebuilt").And.Contain("subscribes from the present");
+        RebuildWording.ReplaysFrom(MartenStoreText.Instance, floor).Should().Be("after sequence 1,200: the start floor stored for it");
+        RebuildWording.FloorNote(MartenStoreText.Instance, floor).Should().Contain("deleted and not rebuilt").And.Contain("subscribes from the present");
     }
 
     /// <summary>Per-tenant floors are counted, never named: their keys are the tenant list.</summary>
@@ -109,12 +109,12 @@ public class Marten952WordingTests
         floor.TenantFloorCount.Should().Be(2);
         floor.EventsToReplay(500).Should().Be(500, "each tenant draws its own sequence, so no one floor comes off the mark");
 
-        string text = RebuildWording.ReplaysFrom(floor)!;
+        string text = RebuildWording.ReplaysFrom(MartenStoreText.Instance, floor)!;
         text.Should().Be("each tenant's own start floor: 2 tenants have one, after sequences 40 to 90");
         text.Should().NotContain("acme").And.NotContain("globex");
         RebuildWording.ReplayPhrase(floor).Should().Be("from each tenant's stored start floor, where it has one");
 
-        RebuildWording.ReplaysFrom(RebuildFloor.From([new ProjectionFloorRow("acme", 40)], tenantPartitionedEvents: true))
+        RebuildWording.ReplaysFrom(MartenStoreText.Instance, RebuildFloor.From([new ProjectionFloorRow("acme", 40)], tenantPartitionedEvents: true))
             .Should().Be("each tenant's own start floor: 1 tenant has one, after sequence 40");
 
         RebuildFloor.From([new ProjectionFloorRow("acme", 40)]).Should().Be(RebuildFloor.None,
@@ -129,8 +129,8 @@ public class Marten952WordingTests
 
         none.Should().Be(RebuildFloor.None);
         RebuildWording.ReplayPhrase(none).Should().Be("from the beginning, unless its code configures a start floor");
-        RebuildWording.ReplaysFrom(none).Should().Be("the first event, unless its code configures a start floor");
-        RebuildWording.FloorNote(none).Should().Contain("SubscribeFromSequence").And.Contain("cannot see");
+        RebuildWording.ReplaysFrom(MartenStoreText.Instance, none).Should().Be("the first event, unless its code configures a start floor");
+        RebuildWording.FloorNote(MartenStoreText.Instance, none).Should().Contain("SubscribeFromSequence").And.Contain("cannot see");
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public class Marten952WordingTests
 
         missing.TableExists.Should().BeFalse();
         missing.Stored.Should().BeNull();
-        RebuildWording.ReplaysFrom(missing).Should().Contain("no mt_event_projection_floors").And.Contain("unless its code configures");
+        RebuildWording.ReplaysFrom(MartenStoreText.Instance, missing).Should().Contain("no mt_event_projection_floors").And.Contain("unless its code configures");
         RebuildWording.ReplayPhrase(missing).Should().Be("from the beginning, unless its code configures a start floor");
     }
 
@@ -282,7 +282,7 @@ public class Marten952WordingTests
     [Fact]
     public void The_advance_says_what_it_skips()
     {
-        string message = HighWaterAdvanceWording.Message(tenantPartitionedEvents: false, tenantId: null, "CreateOrUpdate");
+        string message = HighWaterAdvanceWording.Message(MartenStoreText.Instance, tenantPartitionedEvents: false, tenantId: null, "CreateOrUpdate");
 
         message.Should().StartWith("This moves the high water mark to the highest committed event sequence.");
         message.Should().Contain("no committed event is skipped for good").And.Contain("in flight");
@@ -296,15 +296,15 @@ public class Marten952WordingTests
     [Fact]
     public void A_tenants_advance_says_it_may_create_or_migrate_under_this_databases_AutoCreate()
     {
-        string message = HighWaterAdvanceWording.Message(false, "acme", "CreateOrUpdate");
+        string message = HighWaterAdvanceWording.Message(MartenStoreText.Instance, false, "acme", "CreateOrUpdate");
 
         message.Should().Contain("Marten first ensures the event store's storage under this database's AutoCreate (CreateOrUpdate)");
         message.Should().Contain("may create the event store's tables, or migrate them");
         message.Should().NotContainEquivalentOf("additive", "hard rule 14: nothing may call CreateOrUpdate additive");
 
-        HighWaterAdvanceWording.ButtonNote("All", "acme").Should().StartWith("Marten first ensures").And.Contain("(All)");
-        HighWaterAdvanceWording.ButtonNote("None", "acme").Should().Contain("creates nothing");
-        HighWaterAdvanceWording.Message(false, "acme", "None").Should().Contain("(None) creates nothing");
+        HighWaterAdvanceWording.ButtonNote(MartenStoreText.Instance, "All", "acme").Should().StartWith("Marten first ensures").And.Contain("(All)");
+        HighWaterAdvanceWording.ButtonNote(MartenStoreText.Instance, "None", "acme").Should().Contain("creates nothing");
+        HighWaterAdvanceWording.Message(MartenStoreText.Instance, false, "acme", "None").Should().Contain("(None) creates nothing");
     }
 
     /// <summary>
@@ -316,29 +316,29 @@ public class Marten952WordingTests
     {
         foreach (string mode in new[] { "CreateOrUpdate", "None" })
         {
-            string message = HighWaterAdvanceWording.Message(false, null, mode);
+            string message = HighWaterAdvanceWording.Message(MartenStoreText.Instance, false, null, mode);
 
             message.Should().Contain("in each database it reaches, under each database's own AutoCreate (this one's is " + mode + ")");
             message.Should().Contain("wherever that is not None, it may create the event store's tables, or migrate them");
             message.Should().NotContain("creates nothing", "another database of the store may not be None");
             message.Should().NotContainEquivalentOf("additive");
 
-            HighWaterAdvanceWording.ButtonNote(mode).Should().StartWith("Marten first ensures the event store's storage in each database");
+            HighWaterAdvanceWording.ButtonNote(MartenStoreText.Instance, mode).Should().StartWith("Marten first ensures the event store's storage in each database");
         }
     }
 
     [Fact]
     public void An_advance_on_a_partitioned_store_moves_the_selected_tenants_mark_or_every_tenants()
     {
-        HighWaterAdvanceWording.Message(true, "acme", "CreateOrUpdate").Should().Contain("moves tenant acme's own mark, and no other tenant's");
-        HighWaterAdvanceWording.Message(true, null, "CreateOrUpdate").Should().Contain("moves every tenant's own mark");
+        HighWaterAdvanceWording.Message(MartenStoreText.Instance, true, "acme", "CreateOrUpdate").Should().Contain("moves tenant acme's own mark, and no other tenant's");
+        HighWaterAdvanceWording.Message(MartenStoreText.Instance, true, null, "CreateOrUpdate").Should().Contain("moves every tenant's own mark");
 
-        string reach = HighWaterAdvanceWording.TenantReach(true, "acme")!;
+        string reach = HighWaterAdvanceWording.TenantReach(MartenStoreText.Instance, true, "acme")!;
         reach.Should().Contain("moves only that tenant's own mark");
         reach.Should().Contain("refused unless you may change that database as a whole", "the authorization does not narrow with it");
 
-        HighWaterAdvanceWording.TenantReach(false, "acme").Should().BeNull("one mark per database: every tenant's");
-        HighWaterAdvanceWording.TenantReach(true, null).Should().BeNull();
+        HighWaterAdvanceWording.TenantReach(MartenStoreText.Instance, false, "acme").Should().BeNull("one mark per database: every tenant's");
+        HighWaterAdvanceWording.TenantReach(MartenStoreText.Instance, true, null).Should().BeNull();
     }
 
     /// <summary>The page: the storage sentence is in the button's title and the dialog.</summary>

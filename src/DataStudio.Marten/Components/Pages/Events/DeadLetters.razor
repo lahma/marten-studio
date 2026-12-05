@@ -625,7 +625,7 @@
         {
             if (!TenantRewind.IsAddressable(row.TenantId))
             {
-                return StreamCompactionRules.RewindTenantNotAddressable(row.TenantId);
+                return StreamCompactionRules.RewindTenantNotAddressable(MartenStoreText.Instance, row.TenantId);
             }
 
             return RunsTenantAgent(row)

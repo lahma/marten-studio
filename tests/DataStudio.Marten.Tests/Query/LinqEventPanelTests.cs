@@ -4,7 +4,6 @@ using JasperFx.Events;
 
 using DataStudio.Marten.Components.Pages.Query;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;

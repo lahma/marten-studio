@@ -76,7 +76,7 @@ internal sealed partial class ProjectionDataService
 
         (bool details, string? withheld) = await ActivityGateAsync(whole, cancellationToken).ConfigureAwait(false);
 
-        HighWaterExplainRead read = await controlState.Explains
+        HighWaterExplainRead read = await explainCache
             .GetAsync(resolved.Registration.Key + "|" + resolved.Database.Id.Identity, token => ReadExplainAsync(resolved, token), cancellationToken)
             .ConfigureAwait(false);
 
@@ -202,7 +202,7 @@ internal sealed partial class ProjectionDataService
             // The host's thresholds for this projection win over what the samples carried from the row (LagThresholdResolver).
             ShardTrend trend = LagThresholdResolver.Apply(
                 ProjectionTrend.For(history, shard.ShardName),
-                LagThresholdResolver.OptionFor(options.Value.ProjectionLagThresholdsByName, shard.ProjectionName));
+                LagThresholdResolver.OptionFor(options.Value.ProjectionLagThresholdsByName.AsStore(), shard.ProjectionName));
 
             if (trend.MeasuredAt is not { } at || now - at > freshness)
             {
@@ -217,7 +217,7 @@ internal sealed partial class ProjectionDataService
                 ? daemon.Agents.FirstOrDefault(x => string.Equals(x.ShardName, shard.ShardName, StringComparison.OrdinalIgnoreCase))?.Status
                 : null;
 
-            trends[shard.ShardName] = ProjectionTrend.Judged(trend, daemon.IsPausedByStudio, rebuilding, agentHere);
+            trends[shard.ShardName] = ProjectionTrend.Judged(MartenStoreText.Instance, trend, daemon.IsPausedByStudio, rebuilding, agentHere);
         }
 
         return (trends, history);

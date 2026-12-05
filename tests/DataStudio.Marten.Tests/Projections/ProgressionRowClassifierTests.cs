@@ -1,3 +1,4 @@
+using DataStudio.Marten.Services;
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
 
@@ -158,13 +159,13 @@ public class ProgressionRowClassifierTests
     [Fact]
     public void The_explanations_name_the_projection_and_the_reason()
     {
-        OrphanWording.Explain("Trips:All", Classifier().Classify("Trips:All"))
+        OrphanWording.Explain(MartenStoreText.Instance, "Trips:All", Classifier().Classify("Trips:All"))
             .Should().Be("Trips is registered at version 2, and this row is version 1's, which nothing advances any more.");
 
-        OrphanWording.Explain("Trips:All", Classifier(gate: true).Classify("Trips:All"))
+        OrphanWording.Explain(MartenStoreText.Instance, "Trips:All", Classifier(gate: true).Classify("Trips:All"))
             .Should().Contain("GateSideEffectsBehindPriorVersion").And.Contain("not offered for removal");
 
-        OrphanWording.Explain("Orders:All:acme", Classifier().Classify("Orders:All:acme"))
+        OrphanWording.Explain(MartenStoreText.Instance, "Orders:All:acme", Classifier().Classify("Orders:All:acme"))
             .Should().StartWith("One tenant's row of Orders, and this store does not number its events per tenant");
 
         OrphanWording.Count(1).Should().Be("1 orphaned progression row");

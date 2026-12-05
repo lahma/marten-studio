@@ -236,7 +236,7 @@ internal sealed class DocumentShapeCheckService : IDocumentShapeCheck
             state.LeftOut.Add(ShapeCheckText.SoftDeletedLeftOut);
         }
 
-        if (ProjectionOwnedDocuments.IsProjectionOwned(documentType as DocumentMapping))
+        if (MartenProjectionOwnership.IsProjectionOwned(documentType as DocumentMapping))
         {
             state.Remedy = ShapeCheckText.ProjectionOwned;
         }

@@ -132,7 +132,8 @@ public partial class RefusalLogValuesTests
             entry.Message.Length.Should().BeLessThan(2 * StudioLogValue.MaxLength + 200, "event {0} is bounded whatever was named", entry.EventId.Id);
         }
 
-        string martenLog = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "Services", "MartenLog.cs")));
+        string martenLog = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "Services", "MartenLog.cs")))
+            + SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.JasperFx", "Services", "StoreLog.cs")));
         Regex.IsMatch(martenLog, @"public static void DaemonControlRequested\([^{]*\{[^}]*StudioLogValue\.Cap\(operation\)[^}]*StudioLogValue\.Cap\(target\)")
             .Should().BeTrue("9209's wrapper caps the operation and the target");
         Regex.IsMatch(martenLog, @"public static void ProjectionRebuildStarted\([^{]*\{[^}]*StudioLogValue\.Cap\(projection\)")

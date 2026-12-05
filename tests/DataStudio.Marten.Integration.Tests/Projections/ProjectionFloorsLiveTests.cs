@@ -1,8 +1,6 @@
-using DataStudio.Marten.Services.Projections;
-
-using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 

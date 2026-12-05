@@ -1,5 +1,6 @@
 using Marten;
 
+using static DataStudio.Marten.Tests.Health.HighWaterPinnedCheckTests;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
@@ -12,7 +13,6 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 
-using static DataStudio.Marten.Tests.Health.HighWaterPinnedCheckTests;
 
 namespace DataStudio.Marten.Tests.Health;
 

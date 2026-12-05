@@ -1,18 +1,13 @@
+using DataStudio.Database.Services;
+using DataStudio.Postgres.Internal.Sql;
 using JasperFx;
 using JasperFx.Events.Aggregation;
 using JasperFx.Events.Projections;
 using JasperFx.MultiTenancy;
-
 using Marten;
-
-using DataStudio.Marten.Services.Events;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-
 using Npgsql;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 

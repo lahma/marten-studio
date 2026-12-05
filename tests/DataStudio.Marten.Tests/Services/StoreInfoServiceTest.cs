@@ -1,11 +1,11 @@
 using System.Diagnostics;
 
+using DataStudio.Marten.Tests.Conventions;
+using DataStudio.Marten.Tests.Support;
 using Marten;
 
 using DataStudio.Marten.Services;
 
-using DataStudio.Marten.Tests.Conventions;
-using DataStudio.Marten.Tests.Support;
 
 namespace DataStudio.Marten.Tests.Services;
 

@@ -179,8 +179,8 @@ public class ReferencedByTests
     /// </summary>
     private static string Href(string alias, string? filter) =>
         filter is null
-            ? DataStudio.Marten.Services.Documents.DocumentLinks.ToCollection(null, alias)
-            : DataStudio.Marten.Services.Documents.DocumentLinks.ToCollection(
+            ? DataStudio.StoreKit.Services.Documents.DocumentLinks.ToCollection(null, alias)
+            : DataStudio.StoreKit.Services.Documents.DocumentLinks.ToCollection(
                 null,
                 alias,
                 new Dictionary<string, string?>(StringComparer.Ordinal) { ["q"] = filter });

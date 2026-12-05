@@ -45,30 +45,30 @@
                           EmptyText="You have not changed anything: this would rewrite the document as it already is." />
             </section>
 
-            @if (preview.MartenCheck is { } check)
+            @if (preview.StoreCheck is { } check)
             {
                 <section class="ms-write-preview-section ms-write-preview-marten" data-verdict="@check.Verdict">
                     <h4 class="ms-write-preview-title">What Marten's own preview keeps</h4>
                     @switch (check.Verdict)
                     {
-                        case MartenPreviewVerdict.Agrees:
+                        case StorePreviewVerdict.Agrees:
                             <p class="ms-muted">Marten's own preview of this save keeps exactly what the round trip above keeps.</p>
                             break;
 
-                        case MartenPreviewVerdict.Disagrees:
+                        case StorePreviewVerdict.Disagrees:
                             <p class="ms-alert ms-alert-warning" role="note">
                                 Marten's own preview of this save keeps something different from the round trip above.
                                 The save is the studio's round trip; read both before saving.
                             </p>
                             <JsonDiff Before="@preview.RoundTrippedJson"
-                                      After="@check.MartenJson"
+                                      After="@check.StoreJson"
                                       RemovedTitle="Only the round trip keeps"
                                       ChangedTitle="Kept differently"
                                       AddedTitle="Only Marten keeps"
                                       EmptyText="The two agree." />
                             break;
 
-                        case MartenPreviewVerdict.Refused:
+                        case StorePreviewVerdict.Refused:
                             <p class="ms-alert ms-alert-warning" role="note">
                                 Marten's own preview refused this edit, as its own save of it would: @check.Reason
                             </p>
@@ -137,7 +137,7 @@
     }
 
     /// <summary>Whether saving drops nothing and Marten's own preview agrees: the Save button is the primary one, not the danger one.</summary>
-    private bool Safe => Preview is not { HasDrops: true } and not { MartenCheck.IsDisagreement: true };
+    private bool Safe => Preview is not { HasDrops: true } and not { StoreCheck.IsDisagreement: true };
 
     private string ConfirmClass => Safe ? "ms-button ms-button-primary" : "ms-button ms-button-danger";
 }

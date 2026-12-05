@@ -7,48 +7,6 @@ using DataStudio.Services.Json;
 
 namespace DataStudio.Marten.Services.Documents;
 
-/// <summary>What Marten's own preview of a save said about an edit, beside the studio's round trip.</summary>
-internal enum MartenPreviewVerdict
-{
-    /// <summary>The store does not offer Marten's own preview.</summary>
-    Unavailable,
-
-    /// <summary>Marten would keep exactly what the studio's round trip keeps.</summary>
-    Agrees,
-
-    /// <summary>Marten would keep something else; <see cref="MartenPreviewCheck.Differences" /> says what.</summary>
-    Disagrees,
-
-    /// <summary>Marten's preview refused the edit, as its own save would; <see cref="MartenPreviewCheck.Reason" /> says why.</summary>
-    Refused,
-}
-
-/// <summary>
-/// Marten's own answer to "what would saving this edit keep", laid beside the studio's round trip (D7).
-/// </summary>
-/// <remarks>
-/// Advisory, never the gate: the save is still the studio's (<c>DocumentWriteService.SaveAsync</c>), and its own
-/// refusals still decide. What this adds is a second opinion from the code that would run a save through Marten's
-/// diagnostics writer - so a disagreement is something to read before pressing Save, not a refusal.
-/// </remarks>
-internal sealed record MartenPreviewCheck
-{
-    /// <summary>What Marten's preview said.</summary>
-    public required MartenPreviewVerdict Verdict { get; init; }
-
-    /// <summary>The JSON Marten would keep, when it answered.</summary>
-    public string? MartenJson { get; init; }
-
-    /// <summary>The studio's round trip against Marten's answer: empty when they agree.</summary>
-    public JsonDiffResult Differences { get; init; } = JsonDiffResult.Empty;
-
-    /// <summary>Why Marten refused, or why there is no answer, for the dialog.</summary>
-    public string? Reason { get; init; }
-
-    /// <summary>Whether the dialog has to warn: Marten keeps something else, or would refuse the save.</summary>
-    public bool IsDisagreement => Verdict is MartenPreviewVerdict.Disagrees or MartenPreviewVerdict.Refused;
-}
-
 /// <summary>
 /// Calls Marten's <c>IDocumentStoreDiagnosticsWriter.PreviewDocumentJsonAsync</c> and compares its answer with the
 /// studio's round trip.
@@ -59,7 +17,7 @@ internal sealed record MartenPreviewCheck
 /// memory, deserializes the edit with the store's own serializer, refuses an id in the JSON that differs from the
 /// requested one, and serializes the document back: no session, no connection, no <c>EnsureStorageExistsAsync</c>
 /// (hard rule 14), and no tenant or database (hard rule 15). A store that is not an
-/// <see cref="IDocumentStoreDiagnosticsWriter" /> answers <see cref="MartenPreviewVerdict.Unavailable" />.
+/// <see cref="IDocumentStoreDiagnosticsWriter" /> answers <see cref="StorePreviewVerdict.Unavailable" />.
 /// </para>
 /// <para>
 /// <b>The type is named by its full CLR name</b> - the concrete type the row's <c>mt_doc_type</c> names, for a hierarchy,
@@ -82,7 +40,7 @@ internal static class MartenEditPreview
     /// <param name="editedJson">The edit.</param>
     /// <param name="studioRoundTrip">What the studio's round trip produced from the same edit.</param>
     /// <param name="cancellationToken">Cancels the preview.</param>
-    public static async Task<MartenPreviewCheck> CheckAsync(
+    public static async Task<StorePreviewCheck> CheckAsync(
         IDocumentStore store,
         Type documentType,
         string id,
@@ -98,9 +56,9 @@ internal static class MartenEditPreview
 
         if (store is not IDocumentStoreDiagnosticsWriter writer)
         {
-            return new MartenPreviewCheck
+            return new StorePreviewCheck
             {
-                Verdict = MartenPreviewVerdict.Unavailable,
+                Verdict = StorePreviewVerdict.Unavailable,
                 Reason = "This store does not offer Marten's own preview of a save.",
             };
         }
@@ -120,15 +78,15 @@ internal static class MartenEditPreview
 
         JsonDiffResult differences = RoundTripDiffer.Diff(studioRoundTrip, martenJson);
 
-        return new MartenPreviewCheck
+        return new StorePreviewCheck
         {
-            Verdict = differences.IsEmpty ? MartenPreviewVerdict.Agrees : MartenPreviewVerdict.Disagrees,
-            MartenJson = martenJson,
+            Verdict = differences.IsEmpty ? StorePreviewVerdict.Agrees : StorePreviewVerdict.Disagrees,
+            StoreJson = martenJson,
             Differences = differences,
         };
     }
 
-    private static MartenPreviewCheck Refused(Exception exception)
+    private static StorePreviewCheck Refused(Exception exception)
     {
         // Marten's words can carry what the visitor typed - the edited JSON, its id - so they reach the dialog escaped and
         // bounded, as error words reach every refusal (H1; INT-W1), then cut to the dialog's own length.
@@ -139,9 +97,9 @@ internal static class MartenEditPreview
             message = message[..MaxReasonLength] + "…";
         }
 
-        return new MartenPreviewCheck
+        return new StorePreviewCheck
         {
-            Verdict = MartenPreviewVerdict.Refused,
+            Verdict = StorePreviewVerdict.Refused,
             Reason = exception.GetType().Name + ": " + message,
         };
     }

@@ -31,7 +31,7 @@
 @inject IHealthService Health
 @inject StoreSlots Slots
 @inject IServiceProvider Services
-@inject DataStudio.Marten.Services.Events.IEventDataService EventData
+@inject DataStudio.StoreKit.Services.Events.IEventDataService EventData
 @inject NavigationManager Navigation
 @inject IJSRuntime JsRuntime
 
@@ -140,7 +140,7 @@
                           HighWaterAge="@HighWaterAgeText"
                           HighWaterMark="view.HighWaterMark"
                           Explanation="@view.Daemon.Explanation"
-                          Topology="@DaemonTopologyWording.Describe(view.Daemon)"
+                          Topology="@DaemonTopologyWording.Describe(MartenStoreText.Instance, view.Daemon)"
                           IsPausedByStudio="view.Daemon.IsPausedByStudio"
                           PausedByUser="@view.Daemon.PausedByStudio?.User"
                           PausedAtText="@PausedAtText"
@@ -351,7 +351,7 @@
 
                                             <ShardLagChart ShardName="@shard.ShardName"
                                                            Title="@history.Title()"
-                                                           Description="@history.Description()"
+                                                           Description="@history.Description(MartenStoreText.Instance)"
                                                            HighWater="figure.HighWater"
                                                            Position="figure.Position"
                                                            Stalled="figure.Stalled"
@@ -364,7 +364,7 @@
                                                            Summary="@history.Summary()"
                                                            Stall="@history.StallSentence()"
                                                            Rebuild="@history.RebuildSentence()"
-                                                           Thresholds="@history.ThresholdSentence()" />
+                                                           Thresholds="@history.ThresholdSentence(MartenStoreText.Instance)" />
                                         }
                                     </td>
                                     <td class="ms-table-cell ms-shard-progress-cell">
@@ -672,8 +672,8 @@
                    ProjectionName="@(rebuild?.ProjectionName ?? string.Empty)"
                    EventsToReplay="rebuild?.EventsToReplay ?? 0"
                    ReplayPhrase="@RebuildWording.ReplayPhrase(rebuild?.Floor)"
-                   ReplaysFrom="@RebuildWording.ReplaysFrom(rebuild?.Floor)"
-                   FloorNote="@RebuildWording.FloorNote(rebuild?.Floor)"
+                   ReplaysFrom="@RebuildWording.ReplaysFrom(MartenStoreText.Instance, rebuild?.Floor)"
+                   FloorNote="@RebuildWording.FloorNote(MartenStoreText.Instance, rebuild?.Floor)"
                    Shards="rebuild?.ShardNames ?? []"
                    Tables="rebuild?.TablesAffected ?? []"
                    Lifecycle="@(rebuild?.Lifecycle.ToString() ?? string.Empty)"
@@ -876,7 +876,7 @@
         started = true;
 
         // Read here and not in OnInitialized: a prerender's address has no fragment (a browser does not send one), and the circuit's does.
-        linkedRow = DataStudio.Marten.Services.Events.EventLinks.ProjectionFragment(Navigation.Uri);
+        linkedRow = EventLinks.ProjectionFragment(Navigation.Uri);
 
         // A read that finished before the first render (a cached one) has drawn the rows already.
         await RevealLinkedRowAsync();
@@ -1174,7 +1174,7 @@
     /// </summary>
     private string AdvanceTitle => CorrectTitle is { Length: > 0 } refused
         ? refused
-        : HighWaterAdvanceWording.ButtonNote(view?.DatabaseAutoCreate, State.ActiveScope?.TenantId);
+        : HighWaterAdvanceWording.ButtonNote(MartenStoreText.Instance, view?.DatabaseAutoCreate, State.ActiveScope?.TenantId);
 
     /// <summary>
     /// Whether this projection may be rebuilt right now.
@@ -1436,7 +1436,7 @@
     /// <see langword="null" /> until the view is read.
     /// </summary>
     private ThresholdDisclosure? ThresholdSources =>
-        view is null ? null : LagThresholdResolver.Describe(view.Projections, view.Progress, Options.Value.ProjectionLagThresholdsByName);
+        view is null ? null : LagThresholdResolver.Describe(view.Projections, view.Progress, Options.Value.ProjectionLagThresholdsByName.AsStore());
 
     /// <summary>The lag cell's hover text: which thresholds colour it, and the trend.</summary>
     private string LagTitle(ShardProgress shard)
@@ -1693,7 +1693,7 @@
 
     /// <summary>The Event flow drawn for one projection (1.2).</summary>
     private string FlowHref(string projectionName) =>
-        DataStudio.Marten.Services.Events.EventLinks.ToFlow(State.ActiveScope, projectionName);
+        EventLinks.ToFlow(State.ActiveScope, projectionName);
 
     /// <summary>
     /// What the projection reads, from the Event flow's cached model: StoreOptions and the projection graph, no read of the database.
@@ -1703,7 +1703,7 @@
     {
         try
         {
-            DataStudio.Marten.Services.Events.EventFlowResult flow = await EventData.GetEventFlowAsync(scope, pageCancellation.Token);
+            DataStudio.StoreKit.Services.Events.EventFlowResult flow = await EventData.GetEventFlowAsync(scope, pageCancellation.Token);
 
             return flow.Error is null && flow.Model.Source(projectionName) is not null
                 ? flow.Model.ReadsOf(projectionName).Sentence
@@ -1953,7 +1953,7 @@
     private string PendingMessage => pending switch
     {
         PendingAction.RemoveOrphan =>
-            OrphanWording.RemoveMessage(pendingOrphan ?? string.Empty, view?.DatabaseAutoCreate, PendingOrphanLastWritten)
+            OrphanWording.RemoveMessage(MartenStoreText.Instance, pendingOrphan ?? string.Empty, view?.DatabaseAutoCreate, PendingOrphanLastWritten)
             + " It is the database's bookkeeping, not one tenant's, so it is refused unless you may change this database as a "
             + "whole, whatever tenant is selected.",
         PendingAction.PauseDaemon =>
@@ -1967,9 +1967,9 @@
             + $"store has here back up: {AffectedDatabases}. Any agent you started or stopped by hand "
             + "while it was paused goes back to whatever the coordinator decides.",
         PendingAction.AdvanceHighWaterMark =>
-            HighWaterAdvanceWording.Message(
+            HighWaterAdvanceWording.Message(MartenStoreText.Instance, 
                 view?.TenantPartitionedEvents == true, State.ActiveScope?.TenantId, view?.DatabaseAutoCreate)
-            + (HighWaterAdvanceWording.TenantReach(view?.TenantPartitionedEvents == true, State.ActiveScope?.TenantId)
+            + (HighWaterAdvanceWording.TenantReach(MartenStoreText.Instance, view?.TenantPartitionedEvents == true, State.ActiveScope?.TenantId)
                 ?? CorrectionReach),
         PendingAction.CorrectProgression =>
             "This pulls the high water mark and every shard's progression back to the highest real event "

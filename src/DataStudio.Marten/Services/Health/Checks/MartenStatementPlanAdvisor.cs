@@ -36,7 +36,7 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
         DocumentTableInfo info = DocumentTableInfo.FromDocumentType(type);
         Filter read = FilterOf(filter, info);
 
-        IReadOnlyList<PostgresIndex> onTable = [.. indexesOnTable.Select(static x => new PostgresIndex(x.Row.Name, x.Row.Definition))];
+        IReadOnlyList<StoreIndex> onTable = [.. indexesOnTable.Select(static x => new StoreIndex(x.Row.Name, x.Row.Definition))];
         List<HealthIndexVerdict> verdicts = [];
 
         foreach ((string subject, DocumentPredicate predicate) in read.Members)

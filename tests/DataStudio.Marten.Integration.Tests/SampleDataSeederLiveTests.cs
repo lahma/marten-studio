@@ -1,8 +1,7 @@
-using Marten;
-
 using DataStudio.Sample.Marten.Domain;
 using DataStudio.Sample.Marten.Domain.Documents;
 using DataStudio.Sample.Marten.Domain.Events;
+using Marten;
 
 namespace DataStudio.Marten.Integration.Tests;
 

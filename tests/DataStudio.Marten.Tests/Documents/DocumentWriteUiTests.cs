@@ -2,13 +2,11 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Documents;
 using DataStudio.Services.Json;
 
 using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
-using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
+using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 using DataStudio.Database.Services;
 using Microsoft.AspNetCore.Components.Web;
 

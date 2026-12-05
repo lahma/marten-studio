@@ -8,7 +8,6 @@ using Marten;
 using Marten.Events;
 
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Health.Checks;
 
 using Microsoft.Extensions.Options;

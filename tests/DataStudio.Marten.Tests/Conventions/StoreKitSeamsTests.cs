@@ -2,12 +2,7 @@ using System.Reflection;
 
 using DataStudio.Marten.Components.Slots;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
 using DataStudio.StoreKit;
-using DataStudio.StoreKit.Components.Slots;
-using DataStudio.StoreKit.Services;
-using DataStudio.StoreKit.Services.Settings;
 
 using Microsoft.AspNetCore.Components;
 
@@ -152,5 +147,12 @@ public class StoreKitSeamsTests
         settings.ProjectionLagThresholds.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, StoreLagThreshold>("Orders", new StoreLagThreshold(10, 20)));
         settings.ProjectionLagThresholds.Should().BeSameAs(settings.ProjectionLagThresholds, "the mapping is made once for the frozen thresholds");
         settings.StoreText.Should().BeSameAs(MartenStoreText.Instance);
+    }
+
+    /// <summary>The kit cannot name the engine's health history, so the number of samples a window is counted in is written once in the kit and held equal to the engine's here.</summary>
+    [Fact]
+    public void The_kits_history_capacity_is_the_engines()
+    {
+        DaemonThresholds.HistorySamples.Should().Be(DataStudio.Postgres.Services.Health.HealthHistory.Capacity);
     }
 }

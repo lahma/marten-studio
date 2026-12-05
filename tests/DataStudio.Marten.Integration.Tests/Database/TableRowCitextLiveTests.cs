@@ -1,8 +1,7 @@
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Integration.Tests.Browser;
 using DataStudio.Sample.Postgres.Data;
-
 using Npgsql;
-using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

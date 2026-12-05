@@ -1,3 +1,4 @@
+using DataStudio.Marten.Services;
 using DataStudio.Database.Services.Health;
 using JasperFx.Events.Projections;
 
@@ -185,7 +186,7 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
                     sequence,
                     DateTimeOffset.UnixEpoch,
                     reason,
-                    OrphanWording.Explain(name, row),
+                    OrphanWording.Explain(MartenStoreText.Instance, name, row),
                     tenantId,
                     readByDaemon,
                     readByDaemon ? null : DataStudio.Postgres.Internal.Sql.MigrationSqlText.DeleteRowWhereEquals("events", "mt_event_progression", "name", name),

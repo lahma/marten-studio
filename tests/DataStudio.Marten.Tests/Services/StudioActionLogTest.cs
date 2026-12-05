@@ -284,9 +284,9 @@ public class StudioActionLogTest
 
         Ids(typeof(DatabaseLog)).Should().Equal(9200, 9201, 9202, 9203, 9204, 9205, 9210, 9213, 9219, 9221, 9229, 9235, 9236, 9237);
 
-        Ids(typeof(DataStudio.StoreKit.Services.StoreLog)).Should().Equal(9208);
+        Ids(typeof(DataStudio.StoreKit.Services.StoreLog)).Should().Equal(9207, 9208);
 
         Ids(typeof(MartenLog)).Should().Equal(
-            9206, 9207, 9209, 9211, 9212, 9215, 9216, 9217, 9218, 9225, 9226, 9227, 9228, 9260, 9261, 9262, 9263, 9264, 9265, 9320);
+            9206, 9209, 9211, 9212, 9215, 9216, 9217, 9218, 9225, 9226, 9227, 9228, 9260, 9261, 9262, 9263, 9264, 9265, 9320);
     }
 }

@@ -6,7 +6,6 @@ using Marten;
 using Marten.Schema;
 
 using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
 
 using Microsoft.Extensions.Options;
 
@@ -41,7 +40,7 @@ namespace DataStudio.Marten.Services.Links;
 /// (<see cref="DataStudio.Database.Services.StudioState.SetScopeAsync" />, in memory, with no tenancy enumeration), whether or not rows are
 /// tenanted - except where they are tenanted and the host listed <c>KnownTenantIds</c>, which make the database on screen "list" every
 /// tenant so that the page never looks for it elsewhere. A master-table, sharded or one-server tenancy answers only when it also keeps its
-/// rows per tenant (<see cref="StoreTenancy.KeepsRowsPerTenant" />) and the host listed no <c>KnownTenantIds</c>: the page looks for the
+/// rows per tenant (<c>KeepsRowsPerTenant</c>) and the host listed no <c>KnownTenantIds</c>: the page looks for the
 /// tenant in the tenant listings of the databases the visitor may see, and no database lists tenants where documents and events are
 /// single-tenanted, so a link would reopen the id of the database on screen - and the only maps from a tenant to its database are a
 /// table (reading it is a tenancy enumeration, hard rule 14) and one a one-server tenancy keeps private behind a call that creates
@@ -172,7 +171,7 @@ internal sealed class MartenRouteLinks : IStudioRouteLinks
     /// answers. A store with tenants - conjoined in one database, or each in a database of its own (master table, sharded, one-server,
     /// static) - answers only when the caller knows one. A static tenancy then answers whether or not its rows are tenanted, because its
     /// configuration places the tenant in its database (ZW38), unless rows are tenanted and the host listed <c>KnownTenantIds</c>. A master-table, sharded or one-server tenancy answers only when it also keeps its rows per tenant
-    /// (<see cref="StoreTenancy.KeepsRowsPerTenant" />) and the host listed no <c>KnownTenantIds</c>: the page a link opens takes a tenant
+    /// (<c>KeepsRowsPerTenant</c>) and the host listed no <c>KnownTenantIds</c>: the page a link opens takes a tenant
     /// with no database to the first database the visitor may see whose tenant listing carries it, and no database lists tenants
     /// otherwise. A tenancy of the application's own, or one the configuration would not classify, never answers.
     /// </summary>

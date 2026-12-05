@@ -2,12 +2,11 @@ using System.Collections.Concurrent;
 
 using JasperFx.Events;
 
-using DataStudio.Marten.Services.Events;
 
 // JasperFx.Events has a StreamState of its own - Marten's FetchStreamStateAsync result. The studio's is
 // the page's record and carries the tenant as well; wherever both namespaces are in scope the alias says
 // which one is meant rather than leaving it to the reader.
-using StreamState = DataStudio.Marten.Services.Events.StreamState;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Events;

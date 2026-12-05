@@ -1,10 +1,8 @@
-using JasperFx.Events.Daemon;
-
 using DataStudio.Marten.Services.Health.Checks;
-
-using Microsoft.Extensions.DependencyInjection;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
+using JasperFx.Events.Daemon;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

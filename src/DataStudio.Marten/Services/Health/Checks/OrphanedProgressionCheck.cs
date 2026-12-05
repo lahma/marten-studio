@@ -3,7 +3,6 @@ using System.Globalization;
 using JasperFx.Events.Projections;
 
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Projections;
 
 using DataStudio.Postgres.Services.Health;
@@ -185,7 +184,7 @@ internal sealed class OrphanedProgressionCheck : HealthCheck<OrphanedProgression
                 ? "A progression row of " + subject + " that nothing in this store advances"
                 : DaemonCheckConfiguration.Number(rows.Count) + " progression rows of " + subject + " that nothing in this store advances",
             WhyItMatters =
-                OrphanWording.Explain(first.Class.TenantId is null ? first.Name : Neutral(first.Name), first.Class)
+                OrphanWording.Explain(MartenStoreText.Instance, first.Class.TenantId is null ? first.Name : Neutral(first.Name), first.Class)
                 + " A row like this is bookkeeping nothing advances any more: it shows as a shard that never moves in any tool "
                 + "that lists every row, and a projection registered again under the same name and version resumes from it "
                 + "rather than replaying from the first event."

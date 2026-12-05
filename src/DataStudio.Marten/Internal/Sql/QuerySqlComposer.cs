@@ -3,7 +3,6 @@ using System.Text;
 
 using JasperFx.MultiTenancy;
 
-using DataStudio.Marten.Services.Query;
 
 using Npgsql;
 

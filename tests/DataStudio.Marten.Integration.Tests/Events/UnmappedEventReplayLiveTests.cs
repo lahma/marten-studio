@@ -1,10 +1,6 @@
-using Marten;
-
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Health.Checks;
-
+using Marten;
 using Npgsql;
-
 using static DataStudio.Marten.Integration.Tests.Events.EventShapeLiveSupport;
 
 namespace DataStudio.Marten.Integration.Tests.Events;

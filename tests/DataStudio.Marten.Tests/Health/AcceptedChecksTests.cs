@@ -2,7 +2,6 @@ using Bunit;
 using DataStudio.Database.Services.Health;
 
 using DataStudio.Marten.Components.Pages;
-using DataStudio.Marten.Services.Configuration;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Configuration;
 using DataStudio.Marten.Tests.Support;

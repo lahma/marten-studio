@@ -1,19 +1,15 @@
 using System.Security.Claims;
-
-using JasperFx;
-
-using Marten;
-
+using DataStudio.Database.Services;
 using DataStudio.Marten.Integration.Tests.Logging;
+using DataStudio.Postgres.Services.Health;
 using DataStudio.Sample.Marten.Domain;
-
+using JasperFx;
+using Marten;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

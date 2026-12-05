@@ -1,7 +1,5 @@
 using JasperFx.Descriptors;
 
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Projections;
 
 namespace DataStudio.Marten.Tests.Support;
 
@@ -72,7 +70,7 @@ internal sealed class FakeStoreInfoService : IStoreInfoService
             UnavailableMessage: null,
             identities.Length > 1 ? DatabaseCardinality.StaticMultiple : DatabaseCardinality.Single,
             DocumentTypeCount: 3,
-            PostgresVersion: "17.2",
+            ServerVersion: "17.2",
             new EventStoreFacts("Guid", "Quick", "Single", "studio_sample_events", 4),
             [.. identities.Select(static x => new DatabaseOverview(x, x, "localhost", ["studio_sample"], null))],
             new StoreTenancy(StoreTenancyKind.Static, "A database per tenant, configured"),
@@ -93,7 +91,7 @@ internal sealed class FakeStoreInfoService : IStoreInfoService
             message,
             DatabaseCardinality.Single,
             DocumentTypeCount: 0,
-            PostgresVersion: null,
+            ServerVersion: null,
             Events: null,
             Databases: [],
             StoreTenancy.Unknown,

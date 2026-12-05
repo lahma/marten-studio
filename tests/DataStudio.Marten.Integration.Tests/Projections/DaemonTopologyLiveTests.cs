@@ -1,10 +1,9 @@
-using DataStudio.Services;
-using JasperFx.Events.Daemon;
-
 using DataStudio.Marten.Integration.Tests.Health;
+using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Projections;
-
+using DataStudio.Services;
+using JasperFx.Events.Daemon;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
@@ -29,7 +28,7 @@ public class DaemonTopologySoloLiveTests(PostgresFixture postgres) : Projections
         view.Daemon.Distribution.Should().Be(DaemonDistribution.Solo);
         view.Daemon.IsHotCold.Should().BeFalse();
         view.Daemon.LeadsHere(Shard).Should().BeTrue("Solo holds every set, with no lock");
-        DaemonTopologyWording.Describe(view.Daemon).Should().StartWith("Solo: this process runs every async shard of this database itself");
+        DaemonTopologyWording.Describe(MartenStoreText.Instance, view.Daemon).Should().StartWith("Solo: this process runs every async shard of this database itself");
 
         try
         {
@@ -100,7 +99,7 @@ public class DaemonTopologyLiveTests(PostgresFixture postgres)
         led!.Daemon.Coordination.Should().Be(DaemonCoordination.LeadershipLoop);
         led.Daemon.Distribution.Should().Be(DaemonDistribution.PerShard, "HotCold over one database takes a lock per shard");
         led.Daemon.LeadsHere(Shard).Should().BeTrue();
-        DaemonTopologyWording.Describe(led.Daemon).Should().Contain("This node holds the lock for 2 of this database's 2 shards.");
+        DaemonTopologyWording.Describe(MartenStoreText.Instance, led.Daemon).Should().Contain("This node holds the lock for 2 of this database's 2 shards.");
 
         // Not waited on for IsRunning: a node that wins no lock starts no agent, and its high-water agent with them.
         await using DaemonHealthHost follower = await DaemonHealthHost.StartAsync(
@@ -110,7 +109,7 @@ public class DaemonTopologyLiveTests(PostgresFixture postgres)
 
         cold.Daemon.Leadership.Values.Should().HaveCount(2).And.OnlyContain(static x => !x, "the leader holds every lock");
         cold.Daemon.LeadsHere(Shard).Should().BeFalse();
-        DaemonTopologyWording.Describe(cold.Daemon).Should().Contain("This node holds the lock for none of this database's 2 shards");
+        DaemonTopologyWording.Describe(MartenStoreText.Instance, cold.Daemon).Should().Contain("This node holds the lock for none of this database's 2 shards");
 
         long before = await leader.ShardPositionAsync(Shard, postgres);
 
@@ -156,7 +155,7 @@ public class DaemonTopologyLiveTests(PostgresFixture postgres)
 
         view.Daemon.IsExternallyManaged.Should().BeTrue();
         view.Daemon.Coordination.Should().Be(DaemonCoordination.None, "the studio asks an external system's coordinator nothing");
-        DaemonTopologyWording.Describe(view.Daemon).Should().StartWith("An external system - Wolverine's managed distribution, typically");
+        DaemonTopologyWording.Describe(MartenStoreText.Instance, view.Daemon).Should().StartWith("An external system - Wolverine's managed distribution, typically");
 
         DaemonControlResult start = await host.ProjectionsAsync(x => x.StartAgentAsync(host.Scope, Shard, Token));
         start.Applied.Should().BeFalse();
@@ -173,6 +172,6 @@ public class DaemonTopologyLiveTests(PostgresFixture postgres)
 
         view.Daemon.Hosting.Should().Be(DaemonHostingState.NotHostedInThisProcess);
         view.Daemon.Coordination.Should().Be(DaemonCoordination.None);
-        DaemonTopologyWording.Describe(view.Daemon).Should().BeNull();
+        DaemonTopologyWording.Describe(MartenStoreText.Instance, view.Daemon).Should().BeNull();
     }
 }

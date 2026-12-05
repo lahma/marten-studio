@@ -1,7 +1,5 @@
 using Bunit;
 
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Documents;
 
@@ -11,7 +9,7 @@ using DataStudio.Database.Services;
 
 using DocumentPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
 using StreamPage = DataStudio.Marten.Components.Pages.Events.StreamDetail;
-using StreamState = DataStudio.Marten.Services.Events.StreamState;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 
 namespace DataStudio.Marten.Tests.Links;
 
@@ -106,7 +104,7 @@ public class LinkedPageScopeTests
         .WithDatabaseTenants("default", "db_a", new TenantList(["acme"], IsTruncated: false, TenantListSource.Descriptor))
         .WithDatabaseTenants("default", "db_b", new TenantList(["globex"], IsTruncated: false, TenantListSource.Descriptor));
 
-    private static DataStudio.Marten.Services.Documents.DocumentDetail Detail() => new()
+    private static DataStudio.StoreKit.Services.Documents.DocumentDetail Detail() => new()
     {
         Alias = "customer",
         Id = DocumentId,

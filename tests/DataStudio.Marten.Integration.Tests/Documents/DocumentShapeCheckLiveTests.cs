@@ -1,18 +1,13 @@
 using System.Text.Json;
-
-using Marten;
-using Marten.Schema;
-
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Shapes;
-
+using DataStudio.Postgres.Internal.Sql;
+using Marten;
+using Marten.Schema;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-
 using Npgsql;
-
-using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 

@@ -1,4 +1,3 @@
-using DataStudio.StoreKit.Services.Settings;
 
 namespace DataStudio.Marten.Tests.Conventions;
 

@@ -1,7 +1,6 @@
-using Npgsql;
-
-using Testcontainers.PostgreSql;
 using DataStudio.Postgres.Internal.Sql;
+using Npgsql;
+using Testcontainers.PostgreSql;
 
 namespace DataStudio.Marten.Integration.Tests;
 

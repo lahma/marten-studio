@@ -1,15 +1,11 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-
-using DataStudio.Sample.Marten.Generation;
-using DataStudio.Sample.Marten.Domain;
-
-using Microsoft.Playwright;
-
-using Npgsql;
-
-using static DataStudio.Marten.Integration.Tests.Browser.HealthBrowser;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Sample.Marten.Domain;
+using DataStudio.Sample.Marten.Generation;
+using Microsoft.Playwright;
+using Npgsql;
+using static DataStudio.Marten.Integration.Tests.Browser.HealthBrowser;
 
 namespace DataStudio.Marten.Integration.Tests.Browser;
 

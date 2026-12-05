@@ -4,10 +4,9 @@ using Bunit;
 
 using DataStudio.Marten.Components.Pages.Events;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
 
-using StreamState = DataStudio.Marten.Services.Events.StreamState;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Events;

@@ -1,9 +1,7 @@
 using Bunit;
 
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
 
-using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
+using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
 
 namespace DataStudio.Marten.Tests.Documents;

@@ -1,5 +1,4 @@
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Query;
 
 using Npgsql;
 

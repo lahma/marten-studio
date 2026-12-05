@@ -5,7 +5,6 @@ using JasperFx.Events.Projections;
 using DataStudio.Marten.Components.Pages.Events;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Database.Services;
 
@@ -832,7 +831,7 @@ public class DeadLettersTests
 
         AngleSharp.Dom.IElement rewind = RewindButton(page);
         rewind.HasAttribute("disabled").Should().BeTrue();
-        rewind.GetAttribute("title").Should().Be(StreamCompactionRules.RewindTenantNotAddressable("a:b"));
+        rewind.GetAttribute("title").Should().Be(StreamCompactionRules.RewindTenantNotAddressable(MartenStoreText.Instance, "a:b"));
     }
 
     [Theory]
@@ -859,7 +858,7 @@ public class DeadLettersTests
         context.EventData.DeadLetters = new DeadLetterPage([FakeEventDataService.DeadLetter(LetterId) with { TenantId = "acme" }], false);
         context.ProjectionData.Daemon = context.ProjectionData.Daemon with
         {
-            Agents = [.. agents.Select(static x => new DataStudio.Marten.Services.Projections.DaemonAgentInfo(x, "Running", 10, 10))],
+            Agents = [.. agents.Select(static x => new DataStudio.StoreKit.Services.Projections.DaemonAgentInfo(x, "Running", 10, 10))],
         };
 
         return context;

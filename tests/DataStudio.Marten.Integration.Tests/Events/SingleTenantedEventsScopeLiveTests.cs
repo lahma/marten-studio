@@ -1,21 +1,16 @@
+using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
+using DataStudio.Marten.Services.Events;
+using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Services;
 using JasperFx;
 using JasperFx.Events.Projections;
 using JasperFx.MultiTenancy;
-
 using Marten;
-
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-
 using Npgsql;
-
-using StreamState = DataStudio.Marten.Services.Events.StreamState;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 

@@ -1,5 +1,5 @@
-using DataStudio.Marten.Integration.Tests.Browser;
 
+using DataStudio.Marten.Integration.Tests.Browser;
 using Microsoft.Playwright;
 
 namespace DataStudio.Marten.Integration.Tests.Health;

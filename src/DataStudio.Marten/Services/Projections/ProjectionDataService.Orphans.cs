@@ -116,7 +116,7 @@ internal sealed partial class ProjectionDataService
             // a second read away, and a row that has gone since is said to have been gone rather than removed.
             if (!await RowExistsAsync(resolved, name, cancellationToken).ConfigureAwait(false))
             {
-                string gone = OrphanWording.RemovalAlreadyGone(name);
+                string gone = OrphanWording.RemovalAlreadyGone(MartenStoreText.Instance, name);
                 audit.Record(RemoveOrphanAction, name, false, gone, capability, auditScope);
                 cache.InvalidatePrefix(CachePrefix(resolved));
 

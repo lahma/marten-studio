@@ -1,7 +1,6 @@
 using Marten;
 
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Shapes;
 using DataStudio.Marten.Tests.Sql;
 using DataStudio.Marten.Tests.Support;
 

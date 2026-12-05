@@ -1,14 +1,11 @@
+using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
+using DataStudio.Postgres.Internal.Sql;
 using Marten;
 using Marten.Storage;
-
-using DataStudio.Marten.Services;
-
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-
 using Npgsql;
-using DataStudio.Database.Services;
-using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 

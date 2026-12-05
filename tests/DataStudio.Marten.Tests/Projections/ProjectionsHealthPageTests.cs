@@ -4,8 +4,6 @@ using DataStudio.Database.Services.Health;
 using Bunit;
 
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Health.Checks;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Health;
 
@@ -282,7 +280,7 @@ public class ProjectionsHealthPageTests
         ShardTrend growing = ProjectionTrend.For(history, "DailySales:All");
 
         await using StudioComponentContext context = await ReadyAsync(new CachedHealth(), data =>
-            data.Trends["DailySales:All"] = ProjectionTrend.Judged(growing, pausedByStudio: true, rebuilding: false, agentStatusHere: null));
+            data.Trends["DailySales:All"] = ProjectionTrend.Judged(MartenStoreText.Instance, growing, pausedByStudio: true, rebuilding: false, agentStatusHere: null));
 
         IRenderedComponent<Page> page = context.Render<Page>();
 
@@ -305,10 +303,10 @@ public class ProjectionsHealthPageTests
             "DailySales:All");
 
         growing.Direction.Should().Be(LagDirection.Growing);
-        ProjectionTrend.Judged(growing, false, false, "Running").WithheldBecause.Should().BeNull("it moved, the mark moved, nothing explains it");
-        ProjectionTrend.Judged(growing, true, false, null).Arrow.Should().BeEmpty();
-        ProjectionTrend.Judged(growing, false, true, null).WithheldBecause.Should().Contain("rebuilt");
-        ProjectionTrend.Judged(growing, false, false, "Stopped").WithheldBecause.Should().Contain("Stopped (D05)");
+        ProjectionTrend.Judged(MartenStoreText.Instance, growing, false, false, "Running").WithheldBecause.Should().BeNull("it moved, the mark moved, nothing explains it");
+        ProjectionTrend.Judged(MartenStoreText.Instance, growing, true, false, null).Arrow.Should().BeEmpty();
+        ProjectionTrend.Judged(MartenStoreText.Instance, growing, false, true, null).WithheldBecause.Should().Contain("rebuilt");
+        ProjectionTrend.Judged(MartenStoreText.Instance, growing, false, false, "Stopped").WithheldBecause.Should().Contain("Stopped (D05)");
     }
 
     [Fact]

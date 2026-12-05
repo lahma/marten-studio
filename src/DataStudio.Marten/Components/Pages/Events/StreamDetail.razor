@@ -7,7 +7,6 @@
 @using DataStudio.Marten.Services.Events
 @using DataStudio.Postgres.Components.Shared
 @using DataStudio.Postgres.Services
-@using DataStudio.Marten.Components.Shared
 @using DataStudio.Postgres.Services.Settings
 @implements IAsyncDisposable
 @inject IEventDataService Events
@@ -300,7 +299,7 @@
    enforces. Every sentence in it is something Marten's own compaction code does - StreamCompactionRules. *@
 @if (compaction is { IsOffered: true } dialogPlan)
 {
-    IReadOnlyList<string> facts = StreamCompactionRules.WhatHappens(dialogPlan);
+    IReadOnlyList<string> facts = StreamCompactionRules.WhatHappens(MartenStoreText.Instance, dialogPlan);
 
     <ConfirmDialog IsOpen="compactDialogOpen"
                    Title="Compact this stream?"
@@ -322,13 +321,13 @@
         else if (FoldFor(dialogPlan) is { Outcome: CompactionFoldOutcome.FoldsToNothing })
         {
             <div class="ms-alert ms-alert-warning ms-compact-fold ms-compact-fold-nothing" role="status">
-                @StreamCompactionRules.FoldsToNothing(dialogPlan.AggregateName ?? "the aggregate", dialogPlan.Version)
+                @StreamCompactionRules.FoldsToNothing(MartenStoreText.Instance, dialogPlan.AggregateName ?? "the aggregate", dialogPlan.Version)
             </div>
         }
         else if (FoldFor(dialogPlan) is { Outcome: CompactionFoldOutcome.NotChecked } notChecked)
         {
             <div class="ms-alert ms-alert-warning ms-compact-fold ms-compact-fold-unchecked" role="status">
-                @StreamCompactionRules.FoldNotChecked(dialogPlan.AggregateName ?? "the aggregate", notChecked)
+                @StreamCompactionRules.FoldNotChecked(MartenStoreText.Instance, dialogPlan.AggregateName ?? "the aggregate", notChecked)
             </div>
         }
 
@@ -1087,7 +1086,7 @@
         }
 
         return FoldFor(plan) is { Outcome: CompactionFoldOutcome.FoldsToNothing }
-            ? StreamCompactionRules.NothingToCompact(plan.AggregateName ?? "the aggregate", plan.Version)
+            ? StreamCompactionRules.NothingToCompact(MartenStoreText.Instance, plan.AggregateName ?? "the aggregate", plan.Version)
             : null;
     }
 

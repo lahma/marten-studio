@@ -1,4 +1,3 @@
-using DataStudio.Marten.Services.Events;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Events;

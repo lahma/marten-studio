@@ -1,7 +1,6 @@
 using System.Collections.Frozen;
 
 using DataStudio.Database.Services.Settings;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
@@ -14,7 +13,6 @@ using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Postgres.Services.Storage;
 using DataStudio.Services.Settings;
-using DataStudio.StoreKit.Services;
 
 namespace DataStudio.Marten.Services;
 

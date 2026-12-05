@@ -643,7 +643,7 @@ public class MartenConnectionInsightTests
         logged.Should().NotContain(Sentinel).And.NotContainEquivalentOf("password=").And.NotContain("Host=");
 
         // The Configuration page's rows are made from the same figures.
-        IReadOnlyList<DataStudio.Marten.Services.Configuration.ConfigurationValue> rows =
+        IReadOnlyList<DataStudio.StoreKit.Services.Configuration.ConfigurationValue> rows =
             DataStudio.Marten.Services.Configuration.ConfigurationDescriber.DescribeConnections(rig.StoreOptions, rig.Scope.Database);
 
         rows.Should().Contain(static x => x.Name == "Row-level security" && x.Value == "configured", "configured is all the page says about the setting");

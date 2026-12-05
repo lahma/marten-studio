@@ -1,3 +1,4 @@
+using DataStudio.Marten.Services;
 using AngleSharp.Dom;
 
 using Bunit;

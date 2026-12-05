@@ -1,6 +1,4 @@
 using DataStudio.Components.Shared;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Query;
 using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Components.Pages.Documents;

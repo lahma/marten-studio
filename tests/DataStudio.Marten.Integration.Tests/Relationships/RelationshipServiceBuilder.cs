@@ -1,15 +1,14 @@
-using DataStudio.Marten.Services;
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Live;
-using DataStudio.Postgres.Services.Settings;
-
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using DataStudio.Database.Services.Relationships;
+using DataStudio.Database.Services.Sources;
+using DataStudio.Marten.Services;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Relationships;
-using DataStudio.Database.Services;
-using DataStudio.Database.Services.Sources;
-using DataStudio.Database.Services.Database;
-using DataStudio.Database.Services.Relationships;
+using DataStudio.Postgres.Services.Settings;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace DataStudio.Marten.Integration.Tests.Relationships;
 

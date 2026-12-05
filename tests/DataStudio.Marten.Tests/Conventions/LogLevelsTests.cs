@@ -345,7 +345,7 @@ public class LogLevelsTests
             "1.2-HEADER-FU: a page's synchronous link-scope handler threw: a studio bug, and the rail's links can carry the wrong scope until the next render."),
         ["src/DataStudio.Postgres/Services/Query/HypotheticalIndexReader.cs : A what-if on database {Database} could neither reset hypopg nor end its own session; backend {ProcessId} may still hold a hypothetical index, which every later user of that pooled connection's planner sees until it is reset or the backend ends"] = (Verdict.Fault,
             "X2: a what-if ended half-done - neither the reset nor ending its own session worked - so a pooled backend may plan with an index that does not exist."),
-        ["src/DataStudio.Marten/Services/Projections/StudioOperationTracker.cs : Data Studio operation {Kind} on {Target} failed"] = (Verdict.Fault,
+        ["src/DataStudio.JasperFx/Services/Projections/StudioOperationTracker.cs : Data Studio operation {Kind} on {Target} failed"] = (Verdict.Fault,
             "A rebuild the visitor started failed after tearing the projection's tables down; they stay empty until rebuilt."),
 
         // ---- W5-CAP ---------------------------------------------------------------------------------

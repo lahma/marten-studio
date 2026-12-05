@@ -1,3 +1,4 @@
+using DataStudio.Marten.Services;
 using Bunit;
 
 using DataStudio.Marten.Services.Documents;
@@ -432,7 +433,7 @@ public class DocumentsPageTests
     /// A <c>_recent</c> read abandoned by <c>statement_timeout</c> says so, and names what would fix it.
     /// </summary>
     /// <remarks>
-    /// <c>RecentDocuments.TooLarge()</c> is the <c>57014</c> answer: <c>TooLargeToScan</c> and the notice
+    /// <c>RecentDocuments.TooLarge(MartenStoreText.Instance)</c> is the <c>57014</c> answer: <c>TooLargeToScan</c> and the notice
     /// travel together, so the region reads as a bounded read that stopped rather than as an empty store.
     /// </remarks>
     [Fact]
@@ -440,7 +441,7 @@ public class DocumentsPageTests
     {
         using var context = new DocumentsComponentContext();
         context.Data.Rail = FakeDocuments.Rail();
-        context.Data.RecentResult = RecentDocuments.TooLarge();
+        context.Data.RecentResult = RecentDocuments.TooLarge(MartenStoreText.Instance);
 
         context.Data.RecentResult.TooLargeToScan.Should()
             .BeTrue("this test is about the timeout branch and not about any other empty one");

@@ -2,16 +2,13 @@ using System.Security.Claims;
 
 using Marten;
 
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Sql;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
-using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Events;
@@ -41,8 +38,6 @@ public sealed class EventTypeListingScopeTests : IAsyncDisposable
 
         // Before AddMarten, whose registration only fills what is missing: the counted read is a fake, there is no database.
         services.AddSingleton(sp => new EventTypeListingCache(
-            sp.GetRequiredService<ColumnCatalog>(),
-            sp.GetRequiredService<IOptions<MartenOptions>>(),
             TimeProvider.System,
             (_, _) =>
             {

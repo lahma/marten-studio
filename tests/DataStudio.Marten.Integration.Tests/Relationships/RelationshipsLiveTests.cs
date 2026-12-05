@@ -1,17 +1,14 @@
+using DataStudio.Database.Services.Live;
+using DataStudio.Database.Services.Relationships;
+using DataStudio.Marten.Services;
+using DataStudio.Sample.Marten.Domain;
+using DataStudio.Sample.Marten.Domain.Documents;
 using Marten;
 using Marten.Linq.SoftDeletes;
 using Marten.Schema;
-
-using DataStudio.Sample.Marten.Domain;
-using DataStudio.Sample.Marten.Domain.Documents;
-using DataStudio.Marten.Services;
-
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-
 using Npgsql;
-using DataStudio.Database.Services.Live;
-using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Integration.Tests.Relationships;
 

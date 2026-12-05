@@ -1,5 +1,3 @@
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Find;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Find;
