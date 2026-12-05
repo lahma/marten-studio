@@ -17,8 +17,8 @@ namespace DataStudio.Fisher.Tests.Conventions;
 /// <para>
 /// <b>Two layers, one list.</b> The <em>source</em> layer reads <c>src/DataStudio.Fisher</c> after comments and strings are blanked and matches a member access to a listed name, so it can mistake a studio method
 /// of the same name; the <em>compiled</em> layer reads the IL of <c>DataStudio.Fisher.dll</c> and matches a call, a virtual call or a method group whose target is declared in Fisher, JasperFx or Weasel, so it
-/// sees a lambda's body and never a studio method that shares a name. A method token it cannot resolve is a failure, not a skip. Both are held to <see cref="Allowed" />, which is empty today: 4.4's writes add
-/// their own entries, each named with the capability that gates it.
+/// sees a lambda's body and never a studio method that shares a name. A method token it cannot resolve is a failure, not a skip. Both are held to <see cref="Allowed" />, which holds one pure read today (the store's
+/// <c>IEventStore.Subject</c>, a uri built from its name); 4.4's writes add their own entries, each named with the capability that gates it.
 /// </para>
 /// <para>
 /// <b>What is listed.</b> The names MAP-P401 marks as provisioning or registering - <c>DatabaseFor</c>, <c>ExistingDatabaseFor</c>, <c>RefreshAsync</c>, <c>Tenancy.Default</c> (a dynamic tenancy registers the
@@ -49,7 +49,13 @@ public partial class FisherStorageEnsuringCallTests
     ];
 
     /// <summary>Calls the module may make today, by type and member, each with the capability that gates it and why. Empty: the module only reads.</summary>
-    private static readonly (string Type, string Member, string Needs)[] Allowed = [];
+    private static readonly (string Type, string Member, string Needs)[] Allowed =
+    [
+        // A pure read, listed because the scan bans every IEventStore member: at rc.4 IEventStore.Subject is
+        // StoreSubject.For(Options.StoreName) (DocumentStore.EventStore.cs:68), a uri built from the store's name.
+        ("DataStudio.Fisher.Services.FisherStoreRegistry", "get_Subject",
+            "nothing: a uri built from the store's name, to match a store to its IEventStore; it opens no connection and registers nothing"),
+    ];
 
     private static readonly Regex SourceCall = new(
         @"\.\s*(?:" + string.Join("|", Members) + @")\s*(?:<[^>;]*>)?\s*\(|\bTenancy\s*\.\s*Default\b|\bMasterTableTenantSource\b[^;]*\.\s*AllAsync\s*\(",
