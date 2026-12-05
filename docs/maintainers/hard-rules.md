@@ -225,7 +225,7 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
     `DotNetObjectReference` that pins the component undisposed and the page's `CancellationTokenSource` uncancelled. A
     filter still rethrows anything that is a real bug (history: decision-notes.md, hard rule 15).
 16. **The fences are the assemblies, and each package takes exactly what it needs.** The references run one way: **Marten →
-    Postgres → kit → shell, Marten → store kit → kit, shell and core, kit → core, Postgres → engine → core, Sqlite → kit, shell and core, Fisher → Sqlite, kit, shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core,
+    Postgres → kit → shell, Marten → store kit → kit, shell and core, kit → core, Postgres → engine → core, Sqlite → kit, shell and core, Fisher → Sqlite, store kit, kit, shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core,
     Kafka.Dekaf → Kafka.Core, Kafka.Wolverine → Kafka.Core** (the core is `DataStudio.Database.Core`, the kit `DataStudio.Database`, the store kit `DataStudio.JasperFx`), and what no arrow
     names is a reference that does not exist.
     - **The shell, `src/DataStudio`, references ASP.NET Core and nothing else**: no project, no `Npgsql`, no Marten, JasperFx
@@ -247,7 +247,7 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
     - **The SQLite module, `src/DataStudio.Sqlite`, references the shell, the core, the kit and `Microsoft.Data.Sqlite.Core` and nothing else**: never
       `Microsoft.Data.Sqlite` or a native SQLite bundle (a bundle would replace the host's own SQLite), no Npgsql, no Marten and no Kafka, at the project
       file, the restore graph and the built references, and its source names none of them (`SqliteFenceTests`, `DataStudio.Sqlite.Tests`).
-    - **The Fisher module, `src/DataStudio.Fisher`, references the shell, the core, the database kit, the SQLite module, Fisher and what Fisher brings, and nothing else**: Weasel.Sqlite,
+    - **The Fisher module, `src/DataStudio.Fisher`, references the shell, the core, the database kit, the store kit, the SQLite module, Fisher and what Fisher brings, and nothing else**: Weasel.Sqlite,
       Weasel.Storage, JasperFx, JasperFx.Events, `Microsoft.Data.Sqlite` and the native `e_sqlite3` bundle are allowed through Fisher alone (the SQLite module beneath it still takes no bundle of its own),
       and no Npgsql, Marten, Weasel.Postgresql, Kafka client, Wolverine or other module, at the project file, the restore graph and the built references, and its source names no Npgsql, Postgres, Marten
       or Kafka (`FisherFenceTests`, `DataStudio.Fisher.Tests`).

@@ -64,7 +64,7 @@ somewhere; rewriting it would be the single most likely way to ship something th
 `IEventDataService`, …) with `InternalsVisibleTo` for the test projects and, along the references, for the module above:
 the shell grants its internals to the kit, the store kit (`DataStudio.JasperFx`), `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Sqlite`, `DataStudio.Fisher` and `DataStudio.Kafka`, the core (`DataStudio.Database.Core`) its to the engine, the kit, the store kit and the
 Postgres, Marten, SQLite and Fisher modules, the kit (`DataStudio.Database`) its to the store kit and the Postgres, Marten, SQLite and Fisher modules, the engine its to
-`DataStudio.Postgres` and `DataStudio.Marten`, the Postgres module its to `DataStudio.Marten`, the SQLite module its to `DataStudio.Fisher`, the store kit its to `DataStudio.Marten`, and `DataStudio.Kafka.Core` its to
+`DataStudio.Postgres` and `DataStudio.Marten`, the Postgres module its to `DataStudio.Marten`, the SQLite module its to `DataStudio.Fisher`, the store kit its to `DataStudio.Marten` and `DataStudio.Fisher`, and `DataStudio.Kafka.Core` its to
 `DataStudio.Kafka`, `DataStudio.Kafka.Confluent` (`IKafkaDriver`, the wire seam, D36) and `DataStudio.Kafka.Wolverine` (`IKafkaClusterSource`, D43). Each package's *registration* surface is snapshot-tested: the shell's is two
 static classes and two classes, the Postgres module's one static class, two classes and one record, the Marten module's two static
 classes, two classes and two records, the Kafka module's one static class, two classes and one record, the Fisher module's one static class, two classes and one record, and the core's, the database kit's and the store kit's nothing at all (D51, D53); the engine's also carries its inbound
@@ -113,7 +113,7 @@ Sessions, the Health page, the SQL console, Relationships, the router's database
 `DataStudio.Database.Core`, the core under the engine and the kit (no ASP.NET Core, no driver: D51), `DataStudio.Kafka.Core`, which holds no Kafka client, and its two drivers, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Dekaf` (D36). A host calls `AddDataStudio()` once and adds a module to the builder it returns:
 `AddPostgres()`, `AddMarten()` and `AddKafka()`, in the order it wants them shown, and `MapDataStudio()` serves them all.
 
-*The references.* Marten → Postgres → kit → shell, kit → core and Postgres → engine → core; Marten → store kit → kit, shell and core; Sqlite → kit, shell and core; Fisher → Sqlite, kit, shell and core; Kafka → shell and Kafka.Core; Kafka.Confluent → Kafka.Core; Kafka.Dekaf → Kafka.Core; Kafka.Wolverine → Kafka.Core.
+*The references.* Marten → Postgres → kit → shell, kit → core and Postgres → engine → core; Marten → store kit → kit, shell and core; Sqlite → kit, shell and core; Fisher → Sqlite, store kit, kit, shell and core; Kafka → shell and Kafka.Core; Kafka.Confluent → Kafka.Core; Kafka.Dekaf → Kafka.Core; Kafka.Wolverine → Kafka.Core.
 Each package is packed with an **exact** dependency (`[x.y.z]`) on the ones it is built on and checks it at startup, so the
 packages are one program in many files, as the nuspec says (*Build*): the Marten module is packed with
 `DataStudio.Postgres [x.y.z]` (`DataStudioMartenPinsPostgresExactly`) and `DataStudio.JasperFx [x.y.z]` (`DataStudioMartenPinsStoreKitExactly`), the store kit with `DataStudio [x.y.z]`, `DataStudio.Database.Core [x.y.z]` and `DataStudio.Database [x.y.z]` (`DataStudioStoreKitPinsShellExactly`, `DataStudioStoreKitPinsCoreExactly`, `DataStudioStoreKitPinsDatabaseKitExactly`) and `JasperFx.Events` at its floor, the Postgres module with `DataStudio.Postgres.Diagnostics [x.y.z]`,
@@ -123,7 +123,7 @@ packages are one program in many files, as the nuspec says (*Build*): the Marten
 `DataStudio [x.y.z]` and `DataStudio.Kafka.Core [x.y.z]` (`DataStudioKafkaPinsFamilyExactly`), Kafka.Confluent and Kafka.Wolverine each with
 `DataStudio.Kafka.Core [x.y.z]` (`DataStudioKafkaConfluentPinsCoreExactly`, `DataStudioKafkaWolverinePinsCoreExactly`). The version guards: `AddMarten()` first runs `PostgresVersionGuard`, which names no Postgres type and loads
 the assembly by name, and checks the engine, the shell, the core, the kit and the store kit the same way; `AddPostgres()` runs `PostgresDiagnosticsVersionGuard`
-before it names an engine type, and checks the shell, the core and the kit; `AddFisher()` runs `FisherVersionGuard`, which checks the SQLite module, the shell, the core and the kit; every public entry point of the engine runs `DatabaseCoreVersionGuard` first,
+before it names an engine type, and checks the shell, the core and the kit; `AddFisher()` runs `FisherVersionGuard`, which checks the SQLite module, the store kit, the shell, the core and the kit; every public entry point of the engine runs `DatabaseCoreVersionGuard` first,
 which checks the core; the Kafka module's `KafkaCoreVersionGuard` checks the shell and the engine, and
 Kafka.Confluent's `KafkaConfluentVersionGuard` and Kafka.Wolverine's `KafkaWolverineVersionGuard` the engine. The public `AddMarten` and `AddPostgres` bodies name no type of what they
 guard (the rest is in a `NoInlining` method), and `PostgresVersionGuardTests` and `PostgresDiagnosticsVersionGuardTests` scan their IL to
