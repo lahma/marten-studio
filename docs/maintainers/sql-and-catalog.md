@@ -72,6 +72,14 @@ row key only where it cannot be NULL (a `WITHOUT ROWID` table, every key column 
 its rows by `rowid`, which may open a row (`RowLocator.OpensRows`, D51), with the note that `VACUUM` may renumber the rowids of a table with no
 `INTEGER PRIMARY KEY`.
 
+*The console* (P205B). It is the same guard: a visitor's statement is one statement on the `SqliteReadConnection`, prepared
+under the authorizer, and SQLite's own prepare tail, never a splitter of the studio's, says whether a second follows (it is refused). A write,
+`ATTACH`, a writing pragma, `load_extension()` or an `EXPLAIN QUERY PLAN` of any of them is refused at prepare, so nothing ran. The gate and the
+audit are the kit's (D13, D51). A SQLite older than 3.50.2 (CVE-2025-6965), or one whose version cannot be read, refuses every run and plan
+before a connection is made, after the capability and the scope are asked, so a visitor without `RunSql` never learns the version; there is no
+override. A visitor reads SQLite's own message for `SQLITE_ERROR`, `SQLITE_AUTH`, `SQLITE_INTERRUPT` and `SQLITE_TOOBIG`, and a sentence only for
+every other code, which can carry a path. Values are capped before they are copied, and the plan is the kit's neutral tree.
+
 ## D27
 
 **D27 — The database browser: one capability, one schema filter, and Marten's tables are never read raw.**
