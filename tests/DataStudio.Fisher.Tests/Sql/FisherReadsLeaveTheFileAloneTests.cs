@@ -73,8 +73,113 @@ public class FisherReadsLeaveTheFileAloneTests
         return all.OfType<FisherStatement>();
     }
 
+    /// <summary>The folder with nobody holding it open: its files, the bytes of each database, each <c>-wal</c>'s size, and which databases' headers say WAL.</summary>
+    private sealed record Folder(string[] Files, Dictionary<string, string> Hashes, Dictionary<string, long> WalSizes, HashSet<string> WalModeDatabases);
+
+    private static Folder Look(string folder)
+    {
+        string[] files = [.. Directory.EnumerateFiles(folder).Select(static x => Path.GetFileName(x)).Order(StringComparer.Ordinal)];
+        Dictionary<string, string> hashes = [];
+        Dictionary<string, long> wal = [];
+        HashSet<string> walMode = [];
+
+        foreach (string path in Directory.EnumerateFiles(folder, "*.db"))
+        {
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            byte[] header = new byte[20];
+            stream.ReadExactly(header);
+
+            // The file header's read and write versions are 2 for a database in WAL mode.
+            if (header[18] == 2 && header[19] == 2)
+            {
+                walMode.Add(Path.GetFileName(path));
+            }
+
+            stream.Position = 0;
+            hashes[Path.GetFileName(path)] = Convert.ToHexString(SHA256.HashData(stream));
+        }
+
+        foreach (string path in Directory.EnumerateFiles(folder, "*-wal"))
+        {
+            wal[Path.GetFileName(path)] = new FileInfo(path).Length;
+        }
+
+        return new Folder(files, hashes, wal, walMode);
+    }
+
+    /// <summary>
+    /// What a read may add (D52): reading a database in WAL mode that nobody holds open makes SQLite's shared-memory index <c>-shm</c> and an empty <c>-wal</c> beside it, and nothing else. Any other new
+    /// file, a file gone, a changed database byte or a non-empty or changed <c>-wal</c> is a write.
+    /// </summary>
+    private static void AssertOnlyReadSidecarsAdded(Folder before, Folder after)
+    {
+        string[] added = [.. after.Files.Except(before.Files, StringComparer.Ordinal)];
+
+        added.Where(x => !IsReadSidecar(x, before, after)).Should().BeEmpty("the only files a read may add are the -shm and the empty -wal of a database in WAL mode");
+        before.Files.Except(after.Files, StringComparer.Ordinal).Should().BeEmpty("no file may go");
+        after.Hashes.Should().Equal(before.Hashes, "no byte of any database may change");
+
+        foreach ((string name, long size) in before.WalSizes)
+        {
+            after.WalSizes.Should().Contain(new KeyValuePair<string, long>(name, size), "a -wal that existed keeps its size");
+        }
+    }
+
+    private static bool IsReadSidecar(string name, Folder before, Folder after) =>
+        name.EndsWith(".db-wal", StringComparison.Ordinal)
+            ? before.WalModeDatabases.Contains(name[..^4]) && after.WalSizes.TryGetValue(name, out long size) && size == 0
+            : name.EndsWith(".db-shm", StringComparison.Ordinal) && before.WalModeDatabases.Contains(name[..^4]);
+
     [Fact]
-    public async Task Every_read_leaves_the_files_bytes_its_wal_and_its_data_version_alone()
+    public void The_rule_accepts_only_the_sidecars_of_a_wal_database_and_nothing_else()
+    {
+        Folder before = new(["a.db"], new() { ["a.db"] = "H" }, [], ["a.db"]);
+
+        AssertOnlyReadSidecarsAdded(before, before with { Files = ["a.db", "a.db-shm", "a.db-wal"], WalSizes = new() { ["a.db-wal"] = 0 } });
+
+        FluentActions.Invoking(() => AssertOnlyReadSidecarsAdded(before, before with { Files = ["a.db", "a.db-wal"], WalSizes = new() { ["a.db-wal"] = 4096 } })).Should().Throw<Exception>("a non-empty -wal is a write");
+        FluentActions.Invoking(() => AssertOnlyReadSidecarsAdded(before, before with { Files = ["a.db", "b.db"] })).Should().Throw<Exception>("another file is a write or a created file");
+        FluentActions.Invoking(() => AssertOnlyReadSidecarsAdded(before, before with { Hashes = new() { ["a.db"] = "X" } })).Should().Throw<Exception>("a changed byte is a write");
+        FluentActions.Invoking(() => AssertOnlyReadSidecarsAdded(before with { WalModeDatabases = [] }, before with { WalModeDatabases = [], Files = ["a.db", "a.db-shm"] })).Should().Throw<Exception>("a sidecar of a database not in WAL mode is not SQLite's read-only open");
+    }
+
+    [Fact]
+    public async Task Reading_a_closed_database_adds_at_most_the_read_sidecars_and_changes_no_byte()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        FisherSchema schema = await file.SchemaAsync();
+        await file.StopStoreAsync();
+
+        Folder before = Look(file.Folder);
+        before.WalModeDatabases.Should().Contain("store.db", "Fisher's files are in WAL mode");
+
+        foreach (FisherStatement read in EveryRead(schema))
+        {
+            (await file.ReadAsync(c => FisherReads.Rows(c, read, static x => x.Names.Count()))).Should().NotBeNull();
+        }
+
+        AssertOnlyReadSidecarsAdded(before, Look(file.Folder));
+    }
+
+    [Fact]
+    public async Task Reading_a_closed_conjoined_database_adds_at_most_the_read_sidecars_and_changes_no_byte()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        FisherSchema schema = await file.SchemaAsync();
+        await file.StopStoreAsync();
+
+        Folder before = Look(file.Folder);
+
+        foreach (FisherStatement read in EveryRead(schema))
+        {
+            await file.ReadAsync(c => FisherReads.Rows(c, read, static x => x.Names.Count()));
+        }
+
+        AssertOnlyReadSidecarsAdded(before, Look(file.Folder));
+    }
+
+    [Fact]
+    public async Task With_a_connection_held_open_every_read_leaves_the_bytes_the_wal_and_the_data_version_alone()
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         FisherSchema schema = await file.SchemaAsync();
@@ -92,7 +197,7 @@ public class FisherReadsLeaveTheFileAloneTests
 
         Snapshot after = Take(file.Folder, keeper);
 
-        after.Files.Should().Equal(before.Files, "a read creates no file");
+        after.Files.Should().Equal(before.Files, "nothing creates a file while the test's own connection holds the sidecars (the closed-file tests above say what a read adds when none does)");
         after.Hashes.Should().Equal(before.Hashes, "a read changes no byte of the database");
         after.WalSizes.Should().Equal(before.WalSizes);
         after.DataVersion.Should().Be(before.DataVersion, "no connection of the test saw a write");
@@ -107,7 +212,7 @@ public class FisherReadsLeaveTheFileAloneTests
     }
 
     [Fact]
-    public async Task Every_read_of_a_conjoined_store_leaves_the_file_alone_too()
+    public async Task With_a_connection_held_open_a_conjoined_stores_reads_leave_the_file_alone_too()
     {
         await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
         FisherSchema schema = await file.SchemaAsync();

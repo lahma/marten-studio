@@ -258,10 +258,24 @@ internal sealed class FisherStoreFile : IAsyncDisposable
     public async Task<List<T>> RowsAsync<T>(FisherStatement? statement, Func<FisherRecord, T> map) =>
         statement is null ? throw new InvalidOperationException("The statement is null: the table was not created.") : await ReadAsync(c => FisherReads.Rows(c, statement, map));
 
-    public async ValueTask DisposeAsync()
+    private bool stopped;
+
+    /// <summary>Disposes the store and every pooled connection, so that nothing holds the file open: what a host that is not running leaves behind.</summary>
+    public async Task StopStoreAsync()
     {
+        if (stopped)
+        {
+            return;
+        }
+
+        stopped = true;
         await Store.DisposeAsync();
         SqliteConnection.ClearAllPools();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopStoreAsync();
 
         try
         {
