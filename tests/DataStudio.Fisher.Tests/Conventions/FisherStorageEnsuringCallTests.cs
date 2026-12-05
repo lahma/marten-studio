@@ -61,8 +61,11 @@ public partial class FisherStorageEnsuringCallTests
         "IDocumentStoreDiagnostics", "IDocumentStoreDiagnosticsWriter", "IEventStore", "IQuerySession", "IDocumentSession", "IDocumentOperations", "ISessionFactory", "IDocumentCleaner",
     ];
 
-    /// <summary>Members of the registry's classes that read nothing and write nothing: the table's name, the options and the cached lookup.</summary>
-    private static readonly string[] PureRegistryMembers = ["get_QualifiedTableName", "get_Options", "TryFind"];
+    /// <summary>
+    /// Members of the registry's classes that read nothing and write nothing: the table's name, the options, the options' connection string and schema name (read to
+    /// open the studio's own read-only connection to the registry and name its table) and the cached lookup.
+    /// </summary>
+    private static readonly string[] PureRegistryMembers = ["get_QualifiedTableName", "get_Options", "get_ConnectionString", "get_SchemaName", "TryFind"];
 
     /// <summary>
     /// Calls the module may make today: the outermost type that makes it (full name), the member it calls and what gates it. Each is used by the compiled module (a stale entry fails), and is
