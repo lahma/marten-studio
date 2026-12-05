@@ -199,7 +199,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
                 preview = WritePreview.Refused(
                     alias,
                     id,
-                    ProjectionOwnedDocuments.EditRefusal(id),
+                    ProjectionOwnedDocuments.EditRefusal(MartenStoreText.Instance, id),
                     editedJson: editedJson,
                     documentTypeName: described.Target.TypeName,
                     auditReason: ProjectionOwnedDocuments.AuditReason);
@@ -774,7 +774,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         if (MartenProjectionOwnership.IsProjectionOwned(described.Target.Mapping))
         {
             return WriteResult.Refused(
-                ProjectionOwnedDocuments.EditRefusal(id),
+                ProjectionOwnedDocuments.EditRefusal(MartenStoreText.Instance, id),
                 preview: null,
                 auditReason: ProjectionOwnedDocuments.AuditReason);
         }

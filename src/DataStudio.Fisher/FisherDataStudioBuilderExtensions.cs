@@ -103,9 +103,10 @@ public static class FisherDataStudioBuilderExtensions
         // refused AddFisher() leaves no process-wide state behind. Nothing registered above reads a route until a page asks.
         StoreRoutes.Configure(FisherRoutes.Root, SqliteRoutes.Root);
 
-        // The kit's settings seam, its slots and the module's own seams for the kit (the typed scope, the guarded read, the write gate), then one hook per area. The kit's own registration
-        // (StoreKitRegistration.AddStoreKit) is not called yet: see FisherKitServices.
+        // The kit's settings seam, its slots and the module's own seams for the kit (the typed scope, the guarded read, the write gate), then one hook per area; and then the kit's own registration,
+        // which adds its singletons and the Find contributors over the services above, so it is the last step. The kit's pages are served by the descriptor.
         FisherKitServices.Add(services);
+        StoreKitRegistration.AddStoreKit(services);
 
         // The Schema page's service: per database file, the check and the preview on the SQLite module's guarded connection and the one gated apply. It opens nothing at registration.
         services.TryAddScoped<IFisherSchemaService, FisherSchemaService>();

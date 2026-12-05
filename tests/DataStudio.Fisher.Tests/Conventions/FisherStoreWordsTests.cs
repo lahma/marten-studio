@@ -1,5 +1,6 @@
 using DataStudio.Fisher.Services;
 using DataStudio.Marten.Tests.Conventions;
+using DataStudio.StoreKit.Services.Documents;
 using DataStudio.StoreKit.Services.Settings;
 
 namespace DataStudio.Fisher.Tests.Conventions;
@@ -25,12 +26,13 @@ public class FisherStoreWordsTests
         nameof(StoreText.ColumnJsonDisagree), nameof(StoreText.TagStorageHStore), nameof(StoreText.HStoreIndexBacked), nameof(StoreText.HStoreNoIndex), nameof(StoreText.DeadLettersHidden),
         nameof(StoreText.SkippingOffMessage), nameof(StoreText.CompactionSkippedStay), nameof(StoreText.TenantPartitionedMarkAll), nameof(StoreText.TenantPartitionedMark),
         nameof(StoreText.TenantRowWithoutPartitioning), nameof(StoreText.ExplainHighWaterTitle), nameof(StoreText.RuledOutLabel), nameof(StoreText.HighWaterNoReserver),
-        nameof(StoreText.ExplicitCoordination), nameof(StoreText.CompactionEmptyStreamIdReason),
+        nameof(StoreText.CompactionEmptyStreamIdReason),
     ];
 
     /// <summary>One call of every method of <see cref="StoreText" />, and every arm of each one's branches, so that every sentence is a line of the baseline.</summary>
     private static Dictionary<string, object?[][]> Samples() => new(StringComparer.Ordinal)
     {
+        ["ProjectionOwnedEditRefusal"] = [["<id>"]],
         ["SoftDeleteDocumentTail"] = [["<table>"]],
         ["BulkSoftDeleteMessage"] = [["<alias>"]],
         ["ArchiveMessage"] = [["<id>"]],
@@ -118,6 +120,21 @@ public class FisherStoreWordsTests
         text.TagStorageHStore.Should().Contain("tag tables").And.NotContain("hstore");
         text.NoSkipColumnMessage.Should().Contain("fi_events");
         text.TenantPartitionedMarkAll.Should().Contain("across every tenant");
+    }
+
+    /// <summary>
+    /// The sentences a page of the served kit says in Fisher's words: the explicit coordinator is the one a Fisher host's own coordinator reports, and the refusal of a projection's document is the one
+    /// the service says (P402-7), so the page and the service never differ.
+    /// </summary>
+    [Fact]
+    public void The_explicit_coordination_is_Fishers_own_and_the_projection_owned_refusal_is_the_one_the_service_says()
+    {
+        StoreText text = FisherStoreText.Instance;
+
+        text.ExplicitCoordination("3 shards").Should().StartWith("Fisher's own coordinator, which has no leadership loop.").And.EndWith("It runs 3 shards now.");
+        text.ProjectionOwnedEditRefusal("abc").Should().Be(FisherWords.WriteProjectionOwned("abc"))
+            .And.Contain("stream 'abc'").And.Contain("an edit would move the revision one past it").And.NotContain("skip the next event");
+        ProjectionOwnedDocuments.EditRefusal(text, "a\r\nb").Should().NotContain("\r").And.NotContain("\n");
     }
 
     /// <summary>The names every page prints are the default-schema names, and the options the sentences name are Fisher's own, all confirmed at <c>v2.0.0-rc.4</c> (MAP-P402 section 8, item 9).</summary>

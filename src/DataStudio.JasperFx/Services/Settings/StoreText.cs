@@ -146,6 +146,10 @@ internal abstract class StoreText
     /// <summary>The bulk delete's confirmation for a soft-deleted collection.</summary>
     public abstract string BulkSoftDeleteMessage(string alias);
 
+    /// <summary>Why an edit of a document its projection writes is refused: what the edit would move off the stream's version, and what to do instead.</summary>
+    /// <param name="id">The document's id, which is also the id of the stream its projection reads, escaped and bounded.</param>
+    public abstract string ProjectionOwnedEditRefusal(string id);
+
     /// <summary>The hover on a soft-deleted row's badge.</summary>
     public abstract string SoftDeletedBadgeTitle { get; }
 

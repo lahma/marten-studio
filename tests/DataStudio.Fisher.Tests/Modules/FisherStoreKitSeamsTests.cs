@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
+using DataStudio.Database.Services.Find;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Fisher.Services;
@@ -8,15 +9,20 @@ using DataStudio.Marten.Tests.Conventions;
 using DataStudio.Services.Settings;
 using DataStudio.StoreKit.Components.Slots;
 using DataStudio.StoreKit.Services;
+using DataStudio.StoreKit.Services.Configuration;
+using DataStudio.StoreKit.Services.Documents;
+using DataStudio.StoreKit.Services.Events;
+using DataStudio.StoreKit.Services.Find;
 using DataStudio.StoreKit.Services.Projections;
 using DataStudio.StoreKit.Services.Settings;
 using DataStudio.StoreKit.Services.Shapes;
+using DataStudio.StoreKit.Services.Tenants;
 
 namespace DataStudio.Fisher.Tests.Modules;
 
 /// <summary>
-/// What the Fisher module registers for the store kit (P402-0): the settings seam answered by the module's one options object, the routes, the slots, the module's own front doors and the eight
-/// hooks - and what it does not yet register, the kit's own services and so its pages (decision O1).
+/// What the Fisher module registers for the store kit (P402-0, P402-7): the settings seam answered by the module's one options object, the routes, the slots, the module's own front doors, the eight
+/// hooks - and the kit's own registration, called once after them, whose services the module's own services take in their constructors.
 /// </summary>
 public class FisherStoreKitSeamsTests
 {
@@ -76,19 +82,54 @@ public class FisherStoreKitSeamsTests
         scope.ServiceProvider.GetRequiredService<FisherWriteGate>().Should().NotBeNull();
     }
 
-    /// <summary>The kit's own registration, and so its pages' services, is the last step's (O1): until then a served kit page would throw at render.</summary>
+    /// <summary>
+    /// The kit's own registration is called by <c>AddFisher</c>, once, after the module's hooks: the kit's singletons resolve (in a container built with every service validated), and the module's own
+    /// services that take them are handed the very instances the container holds.
+    /// </summary>
     [Fact]
-    public void The_kits_own_registration_is_not_called_yet()
+    public void The_kits_own_registration_is_called_and_the_modules_services_take_its_singletons_in_their_constructors()
     {
         using ServiceProvider host = FisherHost.Build();
+        using IServiceScope scope = host.CreateScope();
 
-        host.GetService<ShapeCheckCache>().Should().BeNull();
-        host.GetService<StudioOperationTracker>().Should().BeNull();
-        host.GetService<DaemonControlState>().Should().BeNull();
+        host.GetRequiredService<ShapeCheckCache>().Should().BeSameAs(host.GetRequiredService<ShapeCheckCache>());
+        host.GetRequiredService<StudioOperationTracker>().Should().NotBeNull();
+        host.GetRequiredService<DaemonControlState>().Should().NotBeNull();
+        host.GetRequiredService<ProjectionLagHistory>().Should().NotBeNull();
+        host.GetRequiredService<EventFlowCache>().Should().NotBeNull();
+        host.GetRequiredService<EventTypeListingCache>().Should().NotBeNull();
+        host.GetRequiredService<DeadLetterGroupCache>().Should().NotBeNull();
+
+        // Every service the kit's pages inject resolves, which is what a served page needs.
+        foreach (Type contract in new[]
+        {
+            typeof(IStoreInfoService), typeof(IConfigurationService), typeof(ITenantOverviewService), typeof(IProjectionDataService), typeof(IDocumentShapeCheck), typeof(IEventShapeCheck),
+            typeof(IDocumentDataService), typeof(IDocumentWriteService), typeof(IEventDataService),
+        })
+        {
+            scope.ServiceProvider.GetRequiredService(contract).Should().NotBeNull(contract.Name);
+        }
+
+        scope.ServiceProvider.GetServices<IFindContributor>().Select(static x => x.GetType().Name)
+            .Should().Contain([nameof(DocumentFindContributor), nameof(StreamFindContributor), nameof(EventSequenceFindContributor)]);
+        scope.ServiceProvider.GetServices<INavIndicatorContributor>().Select(static x => x.GetType()).Should().Contain(typeof(StoreNavIndicatorContributor));
+    }
+
+    /// <summary>The kit's registration adds nothing twice: the kit's singletons are one instance, and the module's own caches are not registered beside the kit's.</summary>
+    [Fact]
+    public void The_kit_is_registered_once_and_the_module_registers_none_of_its_caches()
+    {
+        ServiceCollection services = new();
+        services.AddDataStudio().AddFisher();
+
+        services.Count(static x => x.ServiceType == typeof(ShapeCheckCache)).Should().Be(1);
+        services.Count(static x => x.ServiceType == typeof(EventFlowCache)).Should().Be(1);
+        services.Count(static x => x.ServiceType == typeof(StudioOperationTracker)).Should().Be(1);
+        services.Count(static x => x.ServiceType == typeof(INavIndicatorContributor) && x.ImplementationType == typeof(StoreNavIndicatorContributor)).Should().Be(1);
     }
 
     [Fact]
-    public void The_eight_hooks_are_called_in_order_and_the_kit_is_not_registered_by_the_module()
+    public void The_eight_hooks_are_called_in_order_and_the_kit_is_registered_once_after_them()
     {
         string source = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Fisher", "Services", "FisherKitServices.cs"));
         string[] hooks = ["AddDocuments", "AddDocumentWrites", "AddEvents", "AddProjections", "AddTenants", "AddConfiguration", "AddShapes", "AddNavigation"];
@@ -105,7 +146,9 @@ public class FisherStoreKitSeamsTests
 
         string registration = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Fisher", "FisherDataStudioBuilderExtensions.cs"));
         registration.Should().Contain("StoreRoutes.Configure(FisherRoutes.Root, SqliteRoutes.Root);").And.Contain("FisherKitServices.Add(services);");
-        registration.Should().NotContain("AddStoreKit(", "the kit is registered by the last step of the module (O1)");
+        registration.Split("StoreKitRegistration.AddStoreKit(services);").Length.Should().Be(2, "the kit is registered by one call");
+        registration.IndexOf("FisherKitServices.Add(services);", StringComparison.Ordinal)
+            .Should().BeLessThan(registration.IndexOf("StoreKitRegistration.AddStoreKit(services);", StringComparison.Ordinal), "the kit is registered after the module's seams and hooks");
         registration.IndexOf("SqliteCoreRegistration.Add(", StringComparison.Ordinal)
             .Should().BeLessThan(registration.IndexOf("StoreRoutes.Configure(", StringComparison.Ordinal), "the routes are assigned after the one-module refusal");
     }

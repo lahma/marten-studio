@@ -1,6 +1,5 @@
 using Fisher;
 
-using Microsoft.Extensions.DependencyInjection;
 
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
@@ -62,13 +61,10 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
     private readonly IServiceProvider services;
     private readonly ILogger<FisherProjectionDataService> logger;
 
-    // The kit's singletons - the detached operations, the pause this process issued and the lag samples - are registered by the kit's own registration, the module's last step, so they are asked of the
-    // container when they are used: the module builds, with every service validated, before that step is taken, and a service that needed them in its constructor could not.
-    private StudioOperationTracker operations => services.GetRequiredService<StudioOperationTracker>();
-
-    private DaemonControlState controlState => services.GetRequiredService<DaemonControlState>();
-
-    private ProjectionLagHistory lagHistory => services.GetRequiredService<ProjectionLagHistory>();
+    // The kit's singletons: the detached operations, the pause this process issued and the lag samples.
+    private readonly StudioOperationTracker operations;
+    private readonly DaemonControlState controlState;
+    private readonly ProjectionLagHistory lagHistory;
 
     /// <param name="scopes">The typed resolver.</param>
     /// <param name="gate">The write front door.</param>
@@ -80,6 +76,9 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
     /// <param name="settings">The module's settings.</param>
     /// <param name="authorization">The policies.</param>
     /// <param name="audit">The audit ring and log.</param>
+    /// <param name="operations">The kit's detached operations: a rebuild outlives the circuit that started it.</param>
+    /// <param name="controlState">The kit's record of which coordinators this process has paused.</param>
+    /// <param name="lagHistory">The kit's lag samples.</param>
     /// <param name="services">The container the store's event store is found in.</param>
     /// <param name="logger">The log.</param>
     public FisherProjectionDataService(
@@ -93,6 +92,9 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
         IStoreSettings settings,
         StudioAuthorization authorization,
         StudioActionLog audit,
+        StudioOperationTracker operations,
+        DaemonControlState controlState,
+        ProjectionLagHistory lagHistory,
         IServiceProvider services,
         ILogger<FisherProjectionDataService> logger)
     {
@@ -106,6 +108,9 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
         this.settings = settings;
         this.authorization = authorization;
         this.audit = audit;
+        this.operations = operations;
+        this.controlState = controlState;
+        this.lagHistory = lagHistory;
         this.services = services;
         this.logger = logger;
     }

@@ -391,6 +391,9 @@ await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("<nam
 [OrphanRemovalCall("a"b\c")]
 await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("a\"b\\c");
 
+[ProjectionOwnedEditRefusal("<id>")]
+This document is written by its projection from the events of stream '<id>'; an edit would move its revision past the stream and the daemon would skip the next event. Change the events, or rebuild the projection.
+
 [RemovalAlreadyGone("<name>")]
 The row <name> was already gone when Marten's call was about to be made, so nothing was removed.
 

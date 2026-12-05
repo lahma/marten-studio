@@ -275,7 +275,7 @@ public class DocumentWriteServiceTests
         var preview = await harness.Service.PreviewAsync(Scope, "projectedtally", id, "{}", Token);
 
         preview.Status.Should().Be(WritePreviewStatus.Refused);
-        preview.Reason.Should().Be(ProjectionOwnedDocuments.EditRefusal(id));
+        preview.Reason.Should().Be(ProjectionOwnedDocuments.EditRefusal(MartenStoreText.Instance, id));
         preview.Reason.Should().Contain("written by its projection").And.Contain(id).And.Contain("skip the next event");
 
         var entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
@@ -297,7 +297,7 @@ public class DocumentWriteServiceTests
             Scope, "projectedtally", id, "{}", DocumentConcurrencyToken.ForRevision(3), acknowledgeDrops: true, Token);
 
         result.Status.Should().Be(WriteStatus.Refused);
-        result.Reason.Should().Be(ProjectionOwnedDocuments.EditRefusal(id));
+        result.Reason.Should().Be(ProjectionOwnedDocuments.EditRefusal(MartenStoreText.Instance, id));
 
         var entry = harness.Ring.GetLatest().Should().ContainSingle().Which;
         entry.Action.Should().Be("EditDocument");
@@ -310,7 +310,7 @@ public class DocumentWriteServiceTests
     [Fact]
     public void The_refusal_text_is_one_bounded_line_whatever_the_id_holds()
     {
-        string text = ProjectionOwnedDocuments.EditRefusal("a\r\nb" + new string('x', 1000));
+        string text = ProjectionOwnedDocuments.EditRefusal(MartenStoreText.Instance, "a\r\nb" + new string('x', 1000));
 
         text.Should().NotContain("\r").And.NotContain("\n");
         text.Length.Should().BeLessThan(1000);

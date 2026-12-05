@@ -7,17 +7,17 @@ using DataStudio.StoreKit.Services.Settings;
 namespace DataStudio.Fisher.Services;
 
 /// <summary>
-/// What the Fisher module registers for the store kit's pages (D53, D54): the settings seam, the slots, and one hook per area for the services a later step implements in a file of its own.
+/// What the Fisher module registers for the store kit's pages (D53, D54): the settings seam, the slots, and one hook per area for the services the module implements, each in a file of its own.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Eight hooks, called in this order</b> by <see cref="Add" />: documents, document writes, events, projections, tenants, configuration, shapes and navigation. Each is a
-/// <c>static partial void</c> with no implementation until the packet that owns the area declares it in a file of its own (<c>Services/Documents/FisherDocumentKit.cs</c> and the like), so that no
-/// two packets edit one file. A hook that has no implementation is removed by the compiler: the call costs nothing.
+/// <c>static partial void</c> that the area declares in a file of its own (<c>Services/Documents/FisherDocumentKit.cs</c> and the like), so that no
+/// two areas edit one file. A hook that has no implementation is removed by the compiler: the call costs nothing.
 /// </para>
 /// <para>
-/// <b>The kit's pages are not registered yet</b> (<c>StoreKitRegistration.AddStoreKit</c> is not called): until every interface the pages inject is registered, a served page would throw at
-/// render. The last step registers the kit, adds its assembly to the descriptor and removes the module's own home page in one change.
+/// <b>The kit's own registration follows</b> (<c>StoreKitRegistration.AddStoreKit</c>, called by <c>AddFisher</c> right after <see cref="Add" />): it adds the kit's singletons - the caches, the operation
+/// tracker, the daemon control state, the lag history - and the Find contributors over the services registered here, which ask the container for those singletons in their constructors.
 /// </para>
 /// </remarks>
 internal static partial class FisherKitServices

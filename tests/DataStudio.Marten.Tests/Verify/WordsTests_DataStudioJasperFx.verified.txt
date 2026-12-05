@@ -391,6 +391,9 @@
 [OrphanRemovalCall("a"b\c")]
 <OrphanRemovalCall(a"b\c)>
 
+[ProjectionOwnedEditRefusal("<id>")]
+<ProjectionOwnedEditRefusal(<id>)>
+
 [RemovalAlreadyGone("<name>")]
 <RemovalAlreadyGone(<name>)>
 
