@@ -55,7 +55,7 @@ culture fails a test; write an expected value out, never with the current cultur
 
 There are seven kinds of test, in nine projects: unit, component, endpoint and metadata, public API snapshot,
 conventions, Marten API surface, and integration and browser. Waits are always wait-on-condition, **never
-`Task.Delay`**. Integration tests drive everything through the studio's own services, so the gating is exercised, not
+`Task.Delay`**, and a bUnit wait that names no timeout waits ten seconds (`BunitWaitTimeoutTests`). Integration tests drive everything through the studio's own services, so the gating is exercised, not
 bypassed. A class that needs a server setting of its own starts a `postgres:17-alpine` of its own, never reused; a test
 that creates, grants or alters a role on the matrix takes `PostgresVersionMatrix.IsolatedServerAsync`, never
 `ServerAsync`; a live test that needs a `VACUUM` to remove rows, or resets statistics, works in a database of its own.

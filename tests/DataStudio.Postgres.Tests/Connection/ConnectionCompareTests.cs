@@ -72,7 +72,7 @@ public sealed class ConnectionCompareTests
         sending.SetResult(text.Length);
     }
 
-    private static void Wait(Action assertion, IRenderedComponent<ConnectionCompare> page) => page.WaitForAssertion(assertion, TimeSpan.FromSeconds(10));
+    private static void Wait(Action assertion, IRenderedComponent<ConnectionCompare> page) => page.WaitForAssertion(assertion);
 
     // -------------------------------------------------------------------------------------------------
     // The disclosure, the promise and the box
