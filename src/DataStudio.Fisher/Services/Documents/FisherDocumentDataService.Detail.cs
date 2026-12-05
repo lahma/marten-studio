@@ -50,7 +50,7 @@ internal sealed partial class FisherDocumentDataService
 
         if (!collection.Table.Created || !collection.Table.HasAll("id", "data"))
         {
-            return DocumentDetailResult.Missing(FisherWords.CollectionNotCreated(shownAlias, collection.Table.Name));
+            return DocumentDetailResult.NotCreated(FisherWords.CollectionNotCreated(shownAlias, collection.Table.Name));
         }
 
         // A malformed id is an ordinary thing - somebody pasted half a Guid into the address bar - so the page says what shape the id has and offers to look elsewhere.
@@ -84,7 +84,7 @@ internal sealed partial class FisherDocumentDataService
 
         if (statement is null)
         {
-            return DocumentDetailResult.Missing(FisherWords.CollectionNotCreated(shownAlias, collection.Table.Name));
+            return DocumentDetailResult.NotCreated(FisherWords.CollectionNotCreated(shownAlias, collection.Table.Name));
         }
 
         List<(FisherDocumentRow Row, List<PhysicalColumnValue> Columns)> found = FisherReads.Rows(connection, statement, x => (FisherDocumentQueries.Read(x), PhysicalColumns(collection, x)));

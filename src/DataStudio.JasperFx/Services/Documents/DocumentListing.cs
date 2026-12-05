@@ -95,6 +95,12 @@ internal enum DocumentListState
 
     /// <summary>The read failed.</summary>
     Failed,
+
+    /// <summary>
+    /// The collection's table does not exist in this database yet: an expected state of a store that creates a table when it first writes a
+    /// document of the type, not a failure. The module's own sentence is in <see cref="DocumentPage.Error"/>, which the page draws as a notice.
+    /// </summary>
+    NotCreated,
 }
 
 /// <summary>
@@ -161,7 +167,7 @@ internal sealed record DocumentPage
     /// <summary>The direction they are ordered in.</summary>
     public SortDirection Direction { get; init; } = SortDirection.Ascending;
 
-    /// <summary>What went wrong, when <see cref="State"/> is <see cref="DocumentListState.Failed"/>.</summary>
+    /// <summary>What went wrong, when <see cref="State"/> is <see cref="DocumentListState.Failed"/>; what to say, when it is <see cref="DocumentListState.NotCreated"/>.</summary>
     public string? Error { get; init; }
 
     /// <summary>The Postgres <c>SqlState</c> of the failure, when there was one.</summary>

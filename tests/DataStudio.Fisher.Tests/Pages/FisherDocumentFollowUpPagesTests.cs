@@ -13,9 +13,9 @@ namespace DataStudio.Fisher.Tests.Pages;
 /// <summary>The documents pages of the browser walk (UI-4, D1 and D4) rendered over real Fisher files, as the circuit renders them.</summary>
 public sealed class FisherDocumentFollowUpPagesTests
 {
-    private static async Task<FisherComponentContext> ContextAsync(FisherStoreFile file, bool tenanted = false) =>
+    private static async Task<FisherComponentContext> ContextAsync(FisherStoreFile file, bool tenanted = false, bool withGhost = false) =>
         await FisherKitPagesContext.Create(
-            options => FisherStoreFile.Configure(options, file.FilePath, tenanted),
+            options => FisherStoreFile.Configure(options, file.FilePath, tenanted, withGhost: withGhost),
             options => options.Capabilities = new FisherCapabilities { BrowseDatabase = true, EditDocuments = true }).ReadyAsync();
 
     private static IRenderedComponent<T> Page<T>(FisherComponentContext context, string address, Action<ComponentParameterCollectionBuilder<T>> parameters)
@@ -68,5 +68,30 @@ public sealed class FisherDocumentFollowUpPagesTests
 
         idColumn.QuerySelector(".ms-kv-value")!.TextContent.Trim().Should().Be("text");
         detail.Markup.Should().NotContainEquivalentOf("jsonb");
+    }
+
+    [Fact]
+    public async Task A_collection_whose_table_does_not_exist_yet_is_drawn_as_a_neutral_notice_with_no_retry_and_no_error()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await using FisherComponentContext context = await ContextAsync(file, withGhost: true);
+
+        IRenderedComponent<Documents> list = Page<Documents>(context, "studio/fisher/documents/ghost", parameters => parameters.Add(x => x.Alias, "ghost"));
+
+        list.WaitForAssertion(() => list.Find(".ms-doc-not-created").TextContent.Should().Contain("no table in this database yet"));
+        list.Find(".ms-doc-not-created").GetAttribute("role").Should().Be("status");
+        list.Find(".ms-doc-not-created").ClassList.Should().Contain("ms-alert-info");
+        list.FindAll(".ms-error-alert, [role=alert]").Should().BeEmpty("it is expected, not a failure");
+        list.Markup.Should().NotContain("ms-error").And.NotContain("Retry");
+        list.FindAll(".ms-doc-table").Should().BeEmpty("there are no rows to draw, and no row-only actions");
+
+        IRenderedComponent<DocumentDetail> detail = Page<DocumentDetail>(
+            context,
+            "studio/fisher/documents/ghost/doc?id=" + Guid.NewGuid(),
+            parameters => parameters.Add(x => x.Alias, "ghost"));
+
+        detail.WaitForAssertion(() => detail.Find(".ms-doc-not-created").TextContent.Should().Contain("no table in this database yet"));
+        detail.FindAll(".ms-error-alert, [role=alert]").Should().BeEmpty();
+        detail.Markup.Should().NotContain("Search other collections").And.NotContain("Retry");
     }
 }

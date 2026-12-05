@@ -269,7 +269,7 @@ internal sealed partial class FisherDocumentDataService : IDocumentDataService
 
         if (!collection.Table.Created)
         {
-            return shell with { State = DocumentListState.Failed, Error = FisherWords.CollectionNotCreated(StudioLogValue.Cap(collection.Alias) ?? string.Empty, collection.Table.Name) };
+            return shell with { State = DocumentListState.NotCreated, Error = FisherWords.CollectionNotCreated(StudioLogValue.Cap(collection.Alias) ?? string.Empty, collection.Table.Name) };
         }
 
         if (!string.IsNullOrWhiteSpace(request.Search))
@@ -341,7 +341,7 @@ internal sealed partial class FisherDocumentDataService : IDocumentDataService
 
         if (statement is null)
         {
-            return shell with { State = DocumentListState.Failed, Error = FisherWords.CollectionNotCreated(StudioLogValue.Cap(collection.Alias) ?? string.Empty, collection.Table.Name) };
+            return shell with { State = DocumentListState.NotCreated, Error = FisherWords.CollectionNotCreated(StudioLogValue.Cap(collection.Alias) ?? string.Empty, collection.Table.Name) };
         }
 
         IReadOnlyDictionary<string, long> estimates = FisherEstimateQueries.Read(connection);
