@@ -116,5 +116,6 @@ public class FisherWordsTests
             ["HostRefusedReadCode"] = [["14"]],
             ["ForeignTableRowsDenial"] = [["fdw_server"], [null]],
             ["PartitionedPagingNote"] = [["rowid"]],
-        });
+        })
+        + "\n# FisherWords (what the module says itself)\n\n" + WordsSnapshot.OfStatic(typeof(FisherWords));
 }

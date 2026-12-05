@@ -105,6 +105,11 @@ public class TenancyEnumerationCallTests
             "the data sources, grouped by the server their connection string names, to sample each server once: asked only of a "
             + "source whose cardinality is Single or StaticMultiple - a DynamicMultiple source is never enumerated, so the "
             + "background loop never builds a tenancy's databases - and read again only every ConnectionHistorySampler.ServersFor"),
+        // P401B: the Fisher module's listing of a store's files. A Fisher store's fixed tenancies (one file, or the files named at configuration) hold their databases from construction, so
+        // this is a list and neither registers a tenant nor creates a file; a dynamic tenancy is never asked (FisherTenancyReader reads its source, or its registry file, instead).
+        new("src/DataStudio.Fisher/Services/FisherTenancyReader.cs", "AllDatabases", 1,
+            "names, the files of a Fisher store whose tenancy is fixed (DefaultTenancy, SeparateDatabaseTenancy): a list held since the store was built, which registers nothing; "
+            + "a DynamicTenancy is never enumerated"),
         new("src/DataStudio.Marten/Services/StoreInfoService.cs", "AllDatabases", 1,
             "names, for the Stores page's cards and the Overview's one store card: one enumeration per store per load (F8-D3 C3; "
             + "1.2-SCOPE-1: the Overview passes the selected store's key, so a load costs one enumeration, not one per store)"),

@@ -378,3 +378,32 @@ The scope could not be resolved: SQLite refused a read (14). Its own words are w
 
 [SequenceNoPrivilegeForRole("example_role")]
 The role 'example_role' (FisherOptions.SqlConsoleRole) has neither SELECT nor USAGE on it.
+
+# FisherWords (what the module says itself)
+
+[RegistryNotReadable]
+The tenant registry is not readable by Data Studio: the application gave it to Fisher as a data source and not as a connection string, so its tenants are not listed.
+
+[SourceNotListed]
+The store's tenants come from a source of the application's own, which Data Studio does not ask to list: only the default tenant is shown.
+
+[DatabaseNotCreated("<database>", "<file>", "<storeKey>")]
+The database '<database>' of store '<storeKey>' has not been created: its file '<file>' does not exist yet, and Data Studio never creates one.
+
+[NoDatabase("<database>", "<storeKey>")]
+Fisher store '<storeKey>' has no database with the identity '<database>'.
+
+[NoStoreRegistered("<key>")]
+No Fisher store is registered under '<key>'.
+
+[NotATenant("<tenant>", "<database>", "<storeKey>")]
+'<tenant>' is not a tenant of database '<database>' in Fisher store '<storeKey>'.
+
+[RegistryNotCreated("<file>")]
+The tenant registry has not been created: its file '<file>' or its tenants table does not exist yet, and Data Studio never creates one.
+
+[RegistryReadFailed("<exceptionType>")]
+The tenant registry could not be read (<exceptionType>), so its tenants are not listed.
+
+[StoreCouldNotBeBuilt("<exceptionType>")]
+the store could not be built (<exceptionType>): the application's own log and its Fisher configuration say why.
