@@ -3,7 +3,6 @@ using System.Diagnostics;
 using Fisher;
 using Fisher.Storage;
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
@@ -41,23 +40,23 @@ internal sealed class FisherDocumentShapeCheck : IDocumentShapeCheck
     private readonly FisherScope scope;
     private readonly FisherReadSession session;
     private readonly DataStudio.Database.Services.Settings.IDatabaseSettings settings;
-    private readonly IServiceProvider provider;
+    private readonly ShapeCheckCache cache;
     private readonly ILogger<FisherDocumentShapeCheck> logger;
     private readonly TimeProvider timeProvider;
 
     /// <summary>The service a container builds.</summary>
-    public FisherDocumentShapeCheck(FisherScope scope, FisherReadSession session, DataStudio.Database.Services.Settings.IDatabaseSettings settings, IServiceProvider provider, ILogger<FisherDocumentShapeCheck> logger, TimeProvider? timeProvider = null)
+    public FisherDocumentShapeCheck(FisherScope scope, FisherReadSession session, DataStudio.Database.Services.Settings.IDatabaseSettings settings, ShapeCheckCache cache, ILogger<FisherDocumentShapeCheck> logger, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(settings);
-        ArgumentNullException.ThrowIfNull(provider);
+        ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(logger);
 
         this.scope = scope;
         this.session = session;
         this.settings = settings;
-        this.provider = provider;
+        this.cache = cache;
         this.logger = logger;
         this.timeProvider = timeProvider ?? TimeProvider.System;
     }
@@ -83,8 +82,7 @@ internal sealed class FisherDocumentShapeCheck : IDocumentShapeCheck
 
         string subject = mapping.Alias.ToLowerInvariant();
 
-        // The kit's cache, from the container when the check runs: the kit is registered as the module's last step, after this service is.
-        return await provider.GetRequiredService<ShapeCheckCache>()
+        return await cache
             .GetAsync(new ScopeKey(resolved.StoreKey, resolved.File.Identity, resolved.TenantId), Kind, subject, force, token => RunAsync(resolved, mapping, subject, token), cancellationToken)
             .ConfigureAwait(false);
     }

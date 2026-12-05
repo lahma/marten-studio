@@ -128,7 +128,7 @@ src/DataStudio.Sqlite/Services/Sqlite/        What makes the module itself: its 
 src/DataStudio.Fisher/                        The Fisher module's Razor Class Library (not packed yet): the public registration (AddFisher), its options, capabilities and resource, which bring the SQLite module's
                                          pages over a Fisher store's files, on the SQLite module, the shell, DataStudio.Database.Core, the database kit and Fisher alone (FisherFenceTests)
 src/DataStudio.Fisher/Components/             The module's own Razor imports
-src/DataStudio.Fisher/Components/Pages/       The module's own pages: its home, a placeholder that draws the SQLite overview until the store kit's overview replaces it
+src/DataStudio.Fisher/Components/Pages/       Holds only Schema/ below: the module's home is the store kit's overview, served at fisher
 src/DataStudio.Fisher/Components/Pages/Schema/  The Schema page (fisher/schema): this file against this host's Fisher options, checked and previewed read-only, and its apply panel
 src/DataStudio.Fisher/Internal/               The version guard; Sql/ below
 src/DataStudio.Fisher/Internal/Sql/           The Fisher module's SQL (hard rule 4), on the SQLite module's read-only connection, never Fisher's own: the reads of documents, streams, events, tags, natural keys, dead letters and progression, tenant discovery and the read of a tenant registry (D54)

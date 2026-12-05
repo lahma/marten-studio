@@ -359,7 +359,7 @@ fi_streams.compacted_version is now <through>, past version <planned> that this 
 The projection registers <eventTypeName> with DeleteEvent<T>(), which Fisher's aggregator can apply to the whole batch of events it folds rather than to that event alone - so from that event on, each step is folded from the stream's first event, as Fisher's own aggregate of the stream up to it would be.
 
 [ExplicitCoordination("<running>")]
-A coordinator with no leadership loop. An agent runs once something starts it, nothing restarts one that stops, and Start and Stop act at once. It runs <running> now.
+Fisher's own coordinator, which has no leadership loop. An agent runs once something starts it, nothing restarts one that stops, and Start and Stop act at once. It runs <running> now.
 
 [FoldNotChecked("<aggregateName>", "<version>", "")]
 The studio could not check in advance whether the events through version <version> fold to a <aggregateName>. If they fold to nothing - the stream was deleted by its own aggregate - Fisher leaves the stream as it is and nothing is compacted; the result will say so.
@@ -390,6 +390,9 @@ await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("<nam
 
 [OrphanRemovalCall("a"b\c")]
 await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("a\"b\\c");
+
+[ProjectionOwnedEditRefusal("<id>")]
+This document is written by its projection from the events of stream '<id>': Fisher stores its revision as the version of that stream, and an edit would move the revision one past it. Change the events, or rebuild the projection.
 
 [RemovalAlreadyGone("<name>")]
 The row <name> was already gone when Fisher's call was about to be made, so nothing was removed.

@@ -184,6 +184,6 @@ public class FisherRegistrationTests
 
         shell.Modules.Should().ContainSingle().Which.Key.Should().Be("fisher");
         shell.PageAssemblies.Select(static x => x.Segment).Should().Contain(["sqlite", "fisher"]);
-        shell.Navigation.Select(static x => x.Title).Should().Equal("Data", "Database", "Studio");
+        shell.Navigation.Select(static x => x.Title).Should().Equal("Data", "Database", "Events", "Operations", "System", "Studio");
     }
 }

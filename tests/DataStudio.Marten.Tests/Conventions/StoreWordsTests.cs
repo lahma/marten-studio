@@ -15,6 +15,7 @@ public class StoreWordsTests
     /// <summary>One call of every method of <see cref="StoreText" />, and every arm of each one's branches, so that every sentence is a line of the baselines.</summary>
     private static Dictionary<string, object?[][]> Samples() => new(StringComparer.Ordinal)
     {
+        ["ProjectionOwnedEditRefusal"] = [["<id>"]],
         ["SoftDeleteDocumentTail"] = [["<table>"]],
         ["BulkSoftDeleteMessage"] = [["<alias>"]],
         ["ArchiveMessage"] = [["<id>"]],

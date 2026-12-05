@@ -14,9 +14,8 @@ public sealed class FisherSampleHostSerial;
 
 /// <summary>
 /// The Fisher sample, started as a plain <c>dotnet run</c> would start it, in a child process that needs no Docker: with nothing configured it writes its two stores through Fisher into a
-/// throwaway folder, a signed-in <c>admin</c> gets the studio's front page and the SQLite pages, the folder is gone once it has stopped, and a folder somebody configured is left
-/// exactly as it was found. Until the store kit's pages exist the front page sends a visitor to <c>/studio/fisher</c>, which nothing serves, so the pages asserted are the SQLite pages and
-/// the shell's own.
+/// throwaway folder, a signed-in <c>admin</c> gets the studio's front page, the SQLite pages and every page of the store kit served at <c>/studio/fisher</c>, the folder is gone once it has
+/// stopped, and a folder somebody configured is left exactly as it was found.
 /// </summary>
 [Collection(FisherSampleProcess.CollectionName)]
 public class FisherSampleHostTests
@@ -29,6 +28,18 @@ public class FisherSampleHostTests
         "/studio/sqlite/database/connection",
         "/studio/sqlite/relationships",
         "/studio/sqlite/query",
+        "/studio/fisher",
+        "/studio/fisher/stores",
+        "/studio/fisher/tenants",
+        "/studio/fisher/config",
+        "/studio/fisher/documents",
+        "/studio/fisher/documents/customer",
+        "/studio/fisher/events/streams",
+        "/studio/fisher/events/feed",
+        "/studio/fisher/events/types",
+        "/studio/fisher/events/flow",
+        "/studio/fisher/events/dead-letters",
+        "/studio/fisher/projections",
     ];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -63,7 +74,7 @@ public class FisherSampleHostTests
             using HttpResponseMessage front = await client.GetAsync(new Uri("/studio", UriKind.Relative), Token);
 
             front.StatusCode.Should().Be(HttpStatusCode.Redirect, "the front page sends a visitor to the module's home. Log: " + host.Log);
-            front.Headers.Location!.ToString().Should().EndWith("/studio/fisher", "the module's own pages come with the store kit");
+            front.Headers.Location!.ToString().Should().EndWith("/studio/fisher", "the module's home is the store kit's overview");
 
             await host.StopAsync();
         }

@@ -5,6 +5,7 @@ using DataStudio.Database.Services.Settings;
 using DataStudio.Fisher.Services;
 using DataStudio.Fisher.Tests.Support;
 using DataStudio.Services.Settings;
+using DataStudio.StoreKit;
 
 namespace DataStudio.Fisher.Tests.Modules;
 
@@ -101,15 +102,17 @@ public class FisherSettingsTests
     }
 
     [Fact]
-    public void The_descriptor_is_the_fisher_module_bringing_the_sqlite_pages_at_their_own_segment()
+    public void The_descriptor_is_the_fisher_module_serving_the_store_kits_pages_and_bringing_the_sqlite_pages_at_their_own_segment()
     {
         StudioDescriptor descriptor = FisherDescriptor.Instance;
 
         descriptor.Key.Should().Be("fisher");
         descriptor.ProductName.Should().Be("Fisher");
         descriptor.PagesSegment.Should().Be("sqlite", "the pages the module brings are served at the segment of the module that brings them (D51)");
-        descriptor.PageAssemblies.Select(static x => x.Segment).Should().Equal("fisher", "sqlite", "sqlite");
+        descriptor.PageAssemblies.Select(static x => x.Segment).Should().Equal("fisher", "fisher", "sqlite", "sqlite");
         descriptor.PageAssemblies[0].CompileTimeRoot.Should().Be("/fisher");
+        descriptor.PageAssemblies[1].Assembly.Should().BeSameAs(typeof(StoreKitAssembly).Assembly);
+        descriptor.PageAssemblies[1].CompileTimeRoot.Should().Be("/store", "the kit's pages are compiled at their own root and served at the module's segment");
         FisherDescriptor.Marker.Should().Be(new StudioRegistrationMarker("fisher", "the Fisher module", "AddFisher()"));
     }
 

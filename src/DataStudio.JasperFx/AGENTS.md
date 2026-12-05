@@ -11,7 +11,7 @@ store and a Fisher store (D54) both show, with no change in behaviour: the pages
 the stores, the tenants and the configuration; their service interfaces and models; and the logic that depends on no store (the daemon's topology, thresholds and
 control state, the lag history and trend, dead-letter grouping, the operation tracker, the shape-check core and the route links). The Marten module keeps what
 names Marten or Weasel: its SQL, the implementations of the services, its store registry and tenancy discovery, its daemon accessor (over Marten's own
-`IProjectionCoordinator`), its Query body and Schema page, its health checks and its configuration describer. The kit is compiled at the root `/store` and served at the segment of the module that brings it (`marten` today), as the database kit's pages
+`IProjectionCoordinator`), its Query body and Schema page, its health checks and its configuration describer. The kit is compiled at the root `/store` and served at the segment of the module that brings it (`marten` for the Marten module, `fisher` for the Fisher module), as the database kit's pages
 are (D51). It takes the shell, `DataStudio.Database.Core`, `DataStudio.Database`, ASP.NET Core and `JasperFx.Events` (floor 3.20.0, through a conditional row of
 `Directory.Packages.props`, `DataStudioStoreKitPinsJasperFx`, because an unconditional row would pin Wolverine 7's JasperFx graph), and no store library, Weasel or
 driver; it has no public API, which `PublicApiTest` in `DataStudio.Marten.Tests` asserts as empty text. The seams a module answers:

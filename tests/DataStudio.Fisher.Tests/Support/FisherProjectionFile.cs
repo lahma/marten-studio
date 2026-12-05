@@ -9,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services.Live;
 using DataStudio.Fisher.Tests.Sql;
-using DataStudio.StoreKit.Services.Projections;
 
 namespace DataStudio.Fisher.Tests.Support;
 
@@ -98,8 +97,6 @@ internal sealed class FisherProjectionFile : IDisposable
                 // No cache to hide a change behind: a test reads, acts and reads again.
                 services.AddSingleton(new StudioSnapshotCache(TimeProvider.System, TimeSpan.Zero));
 
-                AddKitSingletons(services);
-
                 FisherConfigurationExpression expression = services.AddFisher(o => Configure(o, FilePath, SliceIndexed));
 
                 if (daemon)
@@ -109,18 +106,6 @@ internal sealed class FisherProjectionFile : IDisposable
 
                 register?.Invoke(services);
             });
-
-    /// <summary>
-    /// The kit's singletons the projections' service asks the container for when it uses them - the detached operations, the pause this process issued and the lag samples. The kit's own
-    /// registration is the module's last step, and it also registers the pages' services of every other area, which this worktree's host has not got.
-    /// </summary>
-    /// <param name="services">The host's service collection.</param>
-    public static void AddKitSingletons(IServiceCollection services)
-    {
-        services.AddSingleton<StudioOperationTracker>();
-        services.AddSingleton<DaemonControlState>();
-        services.AddSingleton<ProjectionLagHistory>();
-    }
 
     /// <summary>Writes one progression row, as a daemon of an earlier deployment would have left it.</summary>
     /// <param name="name">The row's name.</param>

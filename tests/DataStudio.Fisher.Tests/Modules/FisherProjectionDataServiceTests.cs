@@ -31,15 +31,9 @@ public class FisherProjectionDataServiceTests
     private static StudioActionLogEntry[] Entries(IServiceScope scope, string action) =>
         [.. scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest().Where(x => x.Action == action).Reverse()];
 
-    /// <summary>A host with the kit's singletons the service asks the container for when it uses them.</summary>
+    /// <summary>A host as an application builds it: the kit's singletons the service takes are the module's own registration's.</summary>
     private static ServiceProvider BuildHost(Action<FisherOptions>? options, Action<IServiceCollection> register) =>
-        FisherHost.Build(
-            options,
-            services =>
-            {
-                FisherProjectionFile.AddKitSingletons(services);
-                register(services);
-            });
+        FisherHost.Build(options, register);
 
     private static void Everything(FisherOptions options) => options.Capabilities = FisherCapabilities.All();
 

@@ -2,7 +2,7 @@
 
 The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the product is, its two constraints, the hard rules and decisions that hold in every directory, and the index of all of them. This file holds what applies only to the Fisher module. Rules and decisions keep their numbers wherever they live; each one's full text is in the topic document it names, which wins where they differ.
 
-**Read first.** The rule this module lives under, with D52 (the SQLite module's guard) and D13 beside it: [sql-and-catalog.md](../../docs/maintainers/sql-and-catalog.md#d54) (D54); what the module builds on: [the SQLite module's file](../DataStudio.Sqlite/AGENTS.md), [the database kit's file](../DataStudio.Database/AGENTS.md) and [architecture.md](../../docs/maintainers/architecture.md#d53) (D53, the store kit the module's pages will come from); [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 4, 5, 7 and 16; its one package: [build/AGENTS.md](../../build/AGENTS.md) (the package budget).
+**Read first.** The rule this module lives under, with D52 (the SQLite module's guard) and D13 beside it: [sql-and-catalog.md](../../docs/maintainers/sql-and-catalog.md#d54) (D54); what the module builds on: [the SQLite module's file](../DataStudio.Sqlite/AGENTS.md), [the database kit's file](../DataStudio.Database/AGENTS.md) and [architecture.md](../../docs/maintainers/architecture.md#d53) (D53, the store kit the module's pages come from); [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 4, 5, 7 and 16; its one package: [build/AGENTS.md](../../build/AGENTS.md) (the package budget).
 
 ## Hard rules
 

@@ -140,6 +140,12 @@ internal sealed class MartenStoreText : StoreText
     public override string SoftDeletedBanner => "This document is soft-deleted: the row is still in the table, and Marten's own queries do not return it.";
 
     /// <inheritdoc />
+    public override string ProjectionOwnedEditRefusal(string id) =>
+        $"This document is written by its projection from the events of stream '{id}'; " +
+        "an edit would move its revision past the stream and the daemon would skip the next event. " +
+        "Change the events, or rebuild the projection.";
+
+    /// <inheritdoc />
     public override string SoftDeleteDocumentTail(string table) =>
         $"{table}, Marten's own queries stop returning it, and it can be undeleted.";
 

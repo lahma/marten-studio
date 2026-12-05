@@ -1,17 +1,21 @@
 using DataStudio.Database.Services.Settings;
 using DataStudio.Services.Settings;
 using DataStudio.Sqlite.Services.Sqlite;
+using DataStudio.StoreKit;
+using DataStudio.StoreKit.Services;
+using DataStudio.StoreKit.Services.Events;
 
 namespace DataStudio.Fisher.Services;
 
 /// <summary>
-/// The Fisher module's <see cref="StudioDescriptor" />: the SQLite pages it brings, its sidebar, its nouns and its authorization resource.
+/// The Fisher module's <see cref="StudioDescriptor" />: the store kit's pages and the SQLite pages it brings, its sidebar, its nouns and its authorization resource.
 /// </summary>
 /// <remarks>
 /// <para>
 /// One instance per process, immutable. The sources of the module are the Fisher stores the application registered, each file of them a database (<see cref="FisherSourceProvider" />), and the module's own
 /// seams answer whose each table of a file is (<see cref="DataStudio.Fisher.Services.Database.FisherObjectClassifier" />). The module's own segment is <c>fisher</c>, which its page assembly is rooted at and no other module may use; the one page it lists of its own is Schema
-/// (this file against this host's Fisher options), because the store pages (documents, streams, projections) are the store kit's and the module's own services come with them. What a visitor can
+/// (this file against this host's Fisher options), because the store pages (the overview, documents, streams, projections, tenants and configuration) are the store kit's, compiled at its own root
+/// and served at <c>{mount}/fisher/…</c> over the module's own services. What a visitor can
 /// open besides are the SQLite pages the module brings - the database browser, Connection, Relationships, Storage and the console - served, as every database module's are (D51), at the segment
 /// of the module that brings them: <c>{mount}/sqlite/…</c>.
 /// </para>
@@ -33,19 +37,30 @@ internal static class FisherDescriptor
     /// <summary>What <c>AddFisher()</c> claims, so a second database module in the same container is refused.</summary>
     public static StudioRegistrationMarker Marker { get; } = new(Key, "the Fisher module", "AddFisher()");
 
-    /// <summary>The SQLite module's sidebar with the module's own Schema entry, after Storage in the "Database" section.</summary>
-    private static IReadOnlyList<StudioNavSection> WithSchema(IReadOnlyList<StudioNavSection> sections) =>
+    /// <summary>
+    /// The sidebar: the store kit's "Data" entries (Overview, Stores, Tenants, Documents), the SQLite module's "Database" section with the module's own Schema entry after Storage, the kit's "Events"
+    /// section, Projections, and the kit's Configuration. The SQLite module's own Overview is not drawn: the module's home is the kit's.
+    /// </summary>
+    private static IReadOnlyList<StudioNavSection> Navigation(IReadOnlyList<StudioNavSection> sqlite, IDatabaseSettings studio) =>
     [
-        .. sections.Select(static section => section.Title == "Database"
-            ? section with
-            {
-                Items =
-                [
-                    .. section.Items,
-                    new StudioNavItem("Schema", FisherRoutes.SchemaRoute, "schema", Title: "This file against this application's Fisher options: check, preview and apply"),
-                ],
-            }
-            : section),
+        new(StoreNavigation.DataTitle, StoreNavigation.DataItems()),
+        .. sqlite.Where(static section => section.Title == "Database").Select(static section => section with
+        {
+            Items =
+            [
+                .. section.Items,
+                new StudioNavItem("Schema", FisherRoutes.SchemaRoute, "schema", Title: "This file against this application's Fisher options: check, preview and apply"),
+            ],
+        }),
+        StoreNavigation.EventsSection(() => DeadLetterVisibility.IsVisible(studio.IsDocumentTypeVisible, out _)),
+        new("Operations",
+        [
+            new StudioNavItem("Projections", StoreRoutes.ProjectionsRoute, "projection", StoreNavigation.ProjectionsBadge),
+        ]),
+        new("System",
+        [
+            new StudioNavItem("Configuration", StoreRoutes.Page("config"), "cog"),
+        ]),
     ];
 
     private static StudioDescriptor Create()
@@ -56,7 +71,14 @@ internal static class FisherDescriptor
         {
             Key = Key,
             ProductName = "Fisher",
-            PageAssemblies = [new StudioPageAssembly(typeof(FisherOptions).Assembly, PageRoot), .. sqlite.PageAssemblies],
+            PageAssemblies =
+            [
+                new StudioPageAssembly(typeof(FisherOptions).Assembly, PageRoot),
+
+                // The store kit's pages, compiled at its own root and served at this module's segment, ahead of the SQLite pages (which are served at theirs).
+                new StudioPageAssembly(typeof(StoreKitAssembly).Assembly, "/store", ServedAt: FisherRoutes.Root),
+                .. sqlite.PageAssemblies,
+            ],
             ObjectCategories = sqlite.ObjectCategories,
             PagesSegment = sqlite.PagesSegment,
             HomeComponent = sqlite.HomeComponent,
@@ -65,7 +87,7 @@ internal static class FisherDescriptor
             SqlText = sqlite.SqlText,
             IsSystemSchema = sqlite.IsSystemSchema,
             HealthCheckAssemblies = sqlite.HealthCheckAssemblies,
-            Navigation = studio => WithSchema(sqlite.Navigation(studio)),
+            Navigation = studio => Navigation(sqlite.Navigation(studio), studio),
             Summary = "Documents, event streams, projections and the SQLite databases under them.",
             QueryComponent = sqlite.QueryComponent,
             SourceQueryParameter = sqlite.SourceQueryParameter,

@@ -434,8 +434,8 @@
         SafeFrom ?? DocumentLinks.ToCollection(State.ActiveScope, Alias);
 
     /// <summary>Why Edit is off before anyone presses it, when a projection owns the document.</summary>
-    private static string? ProjectionRefusal(DocumentModel detail) =>
-        detail.WrittenByProjection ? ProjectionOwnedDocuments.EditRefusal(detail.Id) : null;
+    private string? ProjectionRefusal(DocumentModel detail) =>
+        detail.WrittenByProjection ? ProjectionOwnedDocuments.EditRefusal(Settings.StoreText, detail.Id) : null;
 
     private string QueryHref(DocumentModel detail) =>
         DocumentLinks.ToQuery(State.ActiveScope, Alias, $"id = '{detail.Id}'");

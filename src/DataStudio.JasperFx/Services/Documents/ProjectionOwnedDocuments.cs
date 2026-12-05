@@ -25,10 +25,9 @@ internal static class ProjectionOwnedDocuments
     /// <summary>What the audit records for a refused edit: no id, because the id came from a URL.</summary>
     internal const string AuditReason = "The document is written by its projection, so the edit was refused.";
 
-    /// <summary>Why an edit of this document is refused, phrased for the person looking at the editor.</summary>
+    /// <summary>Why an edit of this document is refused, phrased for the person looking at the editor, in the store module's own words.</summary>
+    /// <param name="text">The store module's words, whose sentence says what the edit would move off the stream's version.</param>
     /// <param name="id">The document's id, which is also the id of the stream its projection reads.</param>
-    internal static string EditRefusal(string id) =>
-        $"This document is written by its projection from the events of stream '{WriteAuditText.Sanitize(id, WriteAuditText.MaxTokenLength)}'; " +
-        "an edit would move its revision past the stream and the daemon would skip the next event. " +
-        "Change the events, or rebuild the projection.";
+    internal static string EditRefusal(StoreText text, string id) =>
+        text.ProjectionOwnedEditRefusal(WriteAuditText.Sanitize(id, WriteAuditText.MaxTokenLength));
 }

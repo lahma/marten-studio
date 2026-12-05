@@ -160,6 +160,9 @@ internal sealed class FisherStoreText : StoreText
     public override string SoftDeletedBanner => "This document is soft-deleted: the row is still in the table, and Fisher's own queries do not return it.";
 
     /// <inheritdoc />
+    public override string ProjectionOwnedEditRefusal(string id) => FisherWords.WriteProjectionOwned(id);
+
+    /// <inheritdoc />
     public override string SoftDeleteDocumentTail(string table) =>
         $"{table}, Fisher's own queries stop returning it, and it can be undeleted.";
 
@@ -519,9 +522,9 @@ internal sealed class FisherStoreText : StoreText
     public override string HighWaterNoReserver => "No open transaction could be holding a gap: the daemon should skip it at its next poll. If it does not, nothing is running it.";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: Fisher has no equivalent of a solo coordinator that the studio can tell from its own.</remarks>
+    /// <remarks>Reached on a host whose coordinator is Fisher's own (<c>FisherDaemonHostedService</c>), which the module reports as <c>DaemonCoordination.Explicit</c>: it has no leadership loop.</remarks>
     public override string ExplicitCoordination(string running) =>
-        "A coordinator with no leadership loop. An agent runs once something starts it, nothing restarts one that stops, and Start and Stop act at once. It runs " + running + " now.";
+        "Fisher's own coordinator, which has no leadership loop. An agent runs once something starts it, nothing restarts one that stops, and Start and Stop act at once. It runs " + running + " now.";
 
     /// <inheritdoc />
     public override string ForeignCoordination(string running) =>

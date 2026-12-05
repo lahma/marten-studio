@@ -206,7 +206,7 @@ public class DocumentWritePolicyTests
 
         IElement edit = page.Find(".ms-doc-edit-btn");
         edit.HasAttribute("disabled").Should().BeTrue();
-        edit.GetAttribute("title").Should().Be(ProjectionOwnedDocuments.EditRefusal(Id));
+        edit.GetAttribute("title").Should().Be(ProjectionOwnedDocuments.EditRefusal(MartenStoreText.Instance, Id));
 
         page.Find(".ms-doc-projection-note").TextContent.Should().Contain("Written by its projection").And.Contain(Id);
         page.Find(".ms-doc-delete-btn").HasAttribute("disabled").Should().BeFalse();
