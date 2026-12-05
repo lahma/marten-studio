@@ -12,6 +12,16 @@ public sealed class FisherDocumentsBrowserTests(BrowserSuiteFixture fixture) : F
     private const string OrderId = "00000016-0005-0001-0000-000000000001";
     private const string OrderSummaryId = "00000033-0000-0001-0000-000000000001";
 
+    /// <summary>A row of the recent list as a reader has it: the text it shows and where its id leads.</summary>
+    private sealed class RecentRow
+    {
+        /// <summary>The text of the row.</summary>
+        public string Text { get; set; } = string.Empty;
+
+        /// <summary>Where the row's id leads.</summary>
+        public string Href { get; set; } = string.Empty;
+    }
+
     private static ILocator ListRows(StudioPage studio) => studio.Page.Locator(".ms-doc-table tbody tr.ms-doc-row");
 
     [BrowserFact]
@@ -44,13 +54,14 @@ public sealed class FisherDocumentsBrowserTests(BrowserSuiteFixture fixture) : F
             ILocator both = studio.Page.Locator(".ms-doc-table tbody tr").Filter(new LocatorFilterOptions { Has = studio.Page.Locator("a.ms-doc-id[title='2026-01-01']") });
             await HasCountAsync(both, 2);
 
-            // The two rows come in no promised order (both were written in the same moment): each tenant is there once, and each link opens that tenant's document.
-            string[] tenants = [.. (await both.Locator(".ms-recent-tenant").AllInnerTextsAsync()).Select(static x => x.Trim()).Order(StringComparer.Ordinal)];
-            tenants.Should().Equal("acme", "globex");
+            // The two rows come in no promised order (both were written in the same moment). What is asserted is what a reader sees and follows, not the markup that draws it: each row's text
+            // names its tenant, and the link of that row carries the same tenant.
+            RecentRow[] rows = [.. await both.EvaluateAllAsync<RecentRow[]>(
+                "rows => rows.map(r => ({ text: r.textContent, href: r.querySelector('a.ms-doc-id').getAttribute('href') }))")];
 
-            string[] links = [.. await both.Locator("a.ms-doc-id").EvaluateAllAsync<string[]>("els => els.map(e => e.getAttribute('href'))")];
-            links.Should().ContainSingle(x => x.Contains("tenant=acme", StringComparison.Ordinal));
-            links.Should().ContainSingle(x => x.Contains("tenant=globex", StringComparison.Ordinal));
+            rows.Should().ContainSingle(x => x.Text.Contains("acme", StringComparison.Ordinal) && x.Href.Contains("tenant=acme", StringComparison.Ordinal));
+            rows.Should().ContainSingle(x => x.Text.Contains("globex", StringComparison.Ordinal) && x.Href.Contains("tenant=globex", StringComparison.Ordinal));
+            rows.Should().NotContain(x => x.Text.Contains("acme", StringComparison.Ordinal) && x.Text.Contains("globex", StringComparison.Ordinal), "each row names one tenant");
         });
     }
 
