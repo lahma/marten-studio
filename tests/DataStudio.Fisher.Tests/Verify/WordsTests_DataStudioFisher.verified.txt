@@ -859,7 +859,7 @@ Removed the progression row <row>.
 Fisher store '<storeKey>': <reason> The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
 
 [ReadFailed("<exceptionType>")]
-The read failed (<exceptionType>): the application's own log says why.
+The read failed (<exceptionType>): the application's own log has the detail at Debug level.
 
 [RebuildAlreadyRunning("<operationId>")]
 Already running as operation <operationId>; nothing was started.
