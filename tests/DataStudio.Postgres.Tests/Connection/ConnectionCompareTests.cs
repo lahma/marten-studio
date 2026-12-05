@@ -448,6 +448,26 @@ public sealed class ConnectionCompareTests
         page.Find("#conn-compare-input").Should().NotBeSameAs(before, "clearing replaces the textarea: it is not bound, so the browser's copy is thrown away with the element");
     }
 
+    /// <summary>Compare pressed, and the call waiting for the browser to hand the text over: the call's task (it ends after the render that ends it).</summary>
+    private static Task StartComparing(IRenderedComponent<ConnectionCompare> page)
+    {
+        Task comparing = page.Find(".ms-conn-compare-run").ClickAsync(new MouseEventArgs());
+
+        // Clear is disabled while the call runs, but a click the browser sent before it drew that still reaches the server; bUnit
+        // dispatches to a disabled button the same way.
+        Wait(() => page.Find(".ms-conn-compare-clear").HasAttribute("disabled").Should().BeTrue("what stops a click that arrives anyway is the component, not the button"), page);
+        return comparing;
+    }
+
+    private static Task ClearAsync(IRenderedComponent<ConnectionCompare> page) => page.Find(".ms-conn-compare-clear").ClickAsync(new MouseEventArgs());
+
+    private static void NothingShown(IRenderedComponent<ConnectionCompare> page)
+    {
+        page.Find(".ms-conn-compare-run").HasAttribute("disabled").Should().BeFalse("the call has ended");
+        page.FindAll(".ms-conn-compare-result, .ms-conn-compare-error").Should().BeEmpty("Clear drops the answer, one still on its way included");
+        Buffered(page).Should().BeEmpty("the chunks are emptied as the call returns");
+    }
+
     [Fact]
     public async Task Clear_pressed_while_the_text_is_on_its_way_drops_the_answer_and_sends_nothing_to_the_service()
     {
@@ -455,25 +475,59 @@ public sealed class ConnectionCompareTests
         IRenderedComponent<ConnectionCompare> page = Open(context);
         ConnectionCompare compare = page.Instance;
         JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
+        Task comparing = StartComparing(page);
 
-        Task comparing = page.Find(".ms-conn-compare-run").ClickAsync(new MouseEventArgs());
+        // The browser's order: the click went before the chunks.
+        await ClearAsync(page);
+        await page.InvokeAsync(() => compare.BeginPaste());
+        await page.InvokeAsync(() => compare.PasteChunk(Candidate));
+        sending.SetResult(Candidate.Length);
+        await comparing;
 
-        // Clear is disabled while the text is on its way, but a click the browser sent before it drew that still reaches the
-        // server, ahead of the chunks; bUnit dispatches to a disabled button the same way.
-        Wait(() => page.Find(".ms-conn-compare-clear").HasAttribute("disabled").Should().BeTrue("what stops a click that arrives anyway is the component, not the button"), page);
-        await page.Find(".ms-conn-compare-clear").ClickAsync(new MouseEventArgs());
+        NothingShown(page);
+        context.ConnectionCompare.Requests.Should().BeEmpty("the text of a box that was cleared is not compared");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Clear_pressed_while_the_service_compares_drops_what_it_answers(bool fails)
+    {
+        await using PostgresComponentContext context = await ContextAsync();
+        context.ConnectionCompare.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        context.ConnectionCompare.Failure = fails ? new InvalidOperationException("late") : null;
+        IRenderedComponent<ConnectionCompare> page = Open(context);
+        ConnectionCompare compare = page.Instance;
+        JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
+        Task comparing = StartComparing(page);
 
         await page.InvokeAsync(() => compare.BeginPaste());
         await page.InvokeAsync(() => compare.PasteChunk(Candidate));
         sending.SetResult(Candidate.Length);
+        await context.ConnectionCompare.Called.Task.WaitAsync(BunitContext.DefaultWaitTimeout, Xunit.TestContext.Current.CancellationToken);
 
-        // The call's end and the render it causes, which is the one that would draw its answer.
+        await ClearAsync(page);
+        context.ConnectionCompare.Hold.SetResult();
         await comparing;
 
-        page.Find(".ms-conn-compare-run").HasAttribute("disabled").Should().BeFalse();
-        page.FindAll(".ms-conn-compare-result, .ms-conn-compare-error").Should().BeEmpty("Clear drops the answer, one still on its way included");
-        context.ConnectionCompare.Requests.Should().BeEmpty("the text of a box that was cleared is not compared");
-        Buffered(page).Should().BeEmpty("the chunks are emptied as the call returns");
+        NothingShown(page);
+        context.ConnectionCompare.Requests.Should().ContainSingle("the text was asked about before Clear was pressed");
+    }
+
+    [Fact]
+    public async Task Clear_pressed_before_the_browser_went_away_says_nothing_about_the_text_that_did_not_arrive()
+    {
+        await using PostgresComponentContext context = await ContextAsync();
+        IRenderedComponent<ConnectionCompare> page = Open(context);
+        JSRuntimeInvocationHandler<int> sending = context.JSInterop.Setup<int>("martenStudio.query.sendInChunks", static _ => true);
+        Task comparing = StartComparing(page);
+
+        await ClearAsync(page);
+        sending.SetException(new Microsoft.JSInterop.JSDisconnectedException("circuit"));
+        await comparing;
+
+        NothingShown(page);
+        context.ConnectionCompare.Requests.Should().BeEmpty();
     }
 
     [Fact]
