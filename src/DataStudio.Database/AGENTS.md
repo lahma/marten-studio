@@ -17,5 +17,6 @@ Fisher (Kafka joins any; owner decision of 2026-12-04). What only one module doe
 (`DatabaseFenceTests`, `DatabaseCoreFenceTests`). A service that reads one engine's catalog stays in that module until a second module needs the same
 service; then its shared half moves to the kit, shaped by both, and reads through a seam the module answers: the browser through
 `IDatabaseCatalogSource`, `IDatabaseEngine`, `IDatabaseRowSource` and `IRelationshipGraphRules`, which a module registers before it calls `DatabaseKitRegistration.AddDatabaseBrowser` (a module with no
-browser yet does not, and its host still builds). The kits change no address, word, log event or audit entry of the modules they came from.
+browser yet does not, and its host still builds), and the console through `IDatabaseConsoleEngine` before `AddDatabaseConsole`: the gate and
+the audit are the kit's, the guard is the module's. The kits change no address, word, log event or audit entry of the modules they came from.
 Full text: [architecture.md](../../docs/maintainers/architecture.md#d51).

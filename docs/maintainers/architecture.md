@@ -382,7 +382,9 @@ Postgres's `ctid`, which an update moves). What a module's catalog has and lacks
 the object categories it lists (`StudioDescriptor.ObjectCategories`), whether it knows a relation's size, keeps object comments or a table's own definition
 (`DatabaseText.KnowsRelationSizes`, `HasObjectComments`, `TablesHaveDefinitions`, the last read through `IDatabaseCatalogSource.ReadTableDefinitionAsync`), and
 whether a filter's values carry a kind (`FilterValuesHaveKinds`); a size it does not know is unknown, never zero. A list's withhold probe runs inside the page's
-one guarded read. A module registers them and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
+one guarded read. The console was the second: its gate, audit and log are the kit's (`DatabaseConsoleService`, the gate written once), its guard
+is the module's (`IDatabaseConsoleEngine`, registered before `DatabaseKitRegistration.AddDatabaseConsole`), and a plan is drawn by the module's own
+component where its descriptor names one (`PlanComponent`: Postgres's `PlanView`, D32) or else as the kit's neutral tree. A module registers them and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
 only what resolves from the kit, the shell and the core, so a module with no browser yet still builds in Development.
 
 *What did not move.* The kits change no address, sentence, log event id or audit entry of the modules they came from. The public-API baselines are as they were; the
