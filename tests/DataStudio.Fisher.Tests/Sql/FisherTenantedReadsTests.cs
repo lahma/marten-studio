@@ -43,7 +43,7 @@ public class FisherTenantedReadsTests : IAsyncLifetime
     {
         FisherTableInfo invoice = schema.Document("invoice");
 
-        List<FisherDocumentRow> acme = await file.RowsAsync(FisherDocumentQueries.BuildPage(invoice, FisherStoreFile.Acme, FisherDeletedFilter.Hide, null, null, null, 10), FisherDocumentQueries.Read);
+        List<FisherDocumentRow> acme = await file.RowsAsync(FisherDocumentQueries.BuildPage(invoice, FisherStoreFile.Acme, FisherDeletedFilter.Hide, null, null, null, FisherStoreFile.Big, 10), FisherDocumentQueries.Read);
         acme.Should().HaveCount(2).And.OnlyContain(static x => x.TenantId == FisherStoreFile.Acme);
         acme[0].Revision.Should().NotBeNull();
 
@@ -53,7 +53,7 @@ public class FisherTenantedReadsTests : IAsyncLifetime
         while (true)
         {
             List<FisherDocumentRow> page = await file.RowsAsync(
-                FisherDocumentQueries.BuildPage(invoice, null, FisherDeletedFilter.Hide, null, last?.Id, last?.TenantId, 1), FisherDocumentQueries.Read);
+                FisherDocumentQueries.BuildPage(invoice, null, FisherDeletedFilter.Hide, null, last?.Id, last?.TenantId, FisherStoreFile.Big, 1), FisherDocumentQueries.Read);
 
             if (page.Count == 0)
             {
@@ -87,19 +87,30 @@ public class FisherTenantedReadsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_stream_of_a_conjoined_store_is_read_for_one_tenant_and_two_tenants_streams_are_never_merged()
+    {
+        FluentActions.Invoking(() => FisherEventQueries.BuildStreamEvents(schema, "stream-1", null, null, false, FisherStoreFile.Big, 10)).Should().Throw<InvalidOperationException>("one id is two streams");
+        FluentActions.Invoking(() => FisherStreamQueries.BuildOne(schema, "stream-1", null)).Should().Throw<InvalidOperationException>();
+
+        (await file.RowsAsync(FisherStreamQueries.BuildTenantsOfStream(schema, "stream-1"), static x => x.Text("tenant_id"))).Should().Equal(FisherStoreFile.Acme, FisherStoreFile.Globex);
+        (await file.RowsAsync(FisherStreamQueries.BuildTenantsOfStream(schema, "booking-acme"), static x => x.Text("tenant_id"))).Should().Equal(FisherStoreFile.Acme);
+        (await file.RowsAsync(FisherStreamQueries.BuildTenantsOfStream(schema, "nobody"), static x => x.Text("tenant_id"))).Should().BeEmpty();
+
+        foreach (string tenant in new[] { FisherStoreFile.Acme, FisherStoreFile.Globex })
+        {
+            List<FisherEventRow> events = await file.RowsAsync(FisherEventQueries.BuildStreamEvents(schema, "stream-1", tenant, null, false, FisherStoreFile.Big, 10), FisherEventQueries.Read);
+            events.Should().ContainSingle().Which.TenantId.Should().Be(tenant);
+        }
+    }
+
+    [Fact]
     public async Task Events_carry_the_tenant_in_every_predicate_and_in_the_join_to_their_stream()
     {
-        List<FisherEventRow> both = await file.RowsAsync(FisherEventQueries.BuildStreamEvents(schema, "stream-1", null, null, false, 10), FisherEventQueries.Read);
-        List<FisherEventRow> acme = await file.RowsAsync(FisherEventQueries.BuildStreamEvents(schema, "stream-1", FisherStoreFile.Acme, null, false, 10), FisherEventQueries.Read);
-
-        both.Should().HaveCount(2);
-        acme.Should().ContainSingle().Which.TenantId.Should().Be(FisherStoreFile.Acme);
-
-        List<FisherEventRow> feed = await file.RowsAsync(FisherEventQueries.BuildFeed(schema, null, null, null, null, true, false, true, 100), FisherEventQueries.Read);
+        List<FisherEventRow> feed = await file.RowsAsync(FisherEventQueries.BuildFeed(schema, null, null, null, null, true, false, true, FisherStoreFile.Big, 100), FisherEventQueries.Read);
 
         feed.Should().HaveCount(4, "a join that left out tenant_id would match both tenants' stream-1 and double its events");
         feed.Where(static x => x.StreamId.StartsWith("booking-", StringComparison.Ordinal)).Should().OnlyContain(static x => x.StreamType == "Booking");
-        (await file.RowsAsync(FisherEventQueries.BuildFeed(schema, FisherStoreFile.Acme, null, null, null, true, false, true, 100), FisherEventQueries.Read)).Should().HaveCount(2);
+        (await file.RowsAsync(FisherEventQueries.BuildFeed(schema, FisherStoreFile.Acme, null, null, null, true, false, true, FisherStoreFile.Big, 100), FisherEventQueries.Read)).Should().HaveCount(2);
 
         FisherEventRow one = (await file.RowsAsync(FisherEventQueries.BuildBySequence(schema, feed[0].SeqId, feed[0].TenantId, false), FisherEventQueries.Read)).Single();
         one.SeqId.Should().Be(feed[0].SeqId);
@@ -113,13 +124,22 @@ public class FisherTenantedReadsTests : IAsyncLifetime
         FisherTableInfo basket = schema.TagTables.Should().ContainSingle().Subject;
         basket.Name.Should().Be("app_fi_event_tag_basket");
 
-        List<FisherTagValueRow> values = await file.RowsAsync(FisherTagQueries.BuildValues(basket, null, 10), FisherTagQueries.Read);
+        List<FisherTagValueRow> values = await file.RowsAsync(FisherTagQueries.BuildValues(schema, basket, null, false, null, 10), FisherTagQueries.Read);
         values.Select(static x => x.Value).Should().Equal("basket-acme", "basket-globex");
 
-        (await file.RowsAsync(FisherTagQueries.BuildValues(basket, "basket-acme", 10), FisherTagQueries.Read)).Should().ContainSingle().Which.Value.Should().Be("basket-globex");
-        (await file.RowsAsync(FisherTagQueries.BuildEvents(schema, basket, "basket-acme", FisherStoreFile.Acme, null, false, 10), FisherEventQueries.Read)).Should().ContainSingle();
-        (await file.RowsAsync(FisherTagQueries.BuildEvents(schema, basket, "basket-acme", FisherStoreFile.Globex, null, false, 10), FisherEventQueries.Read)).Should().BeEmpty();
-        (await file.RowsAsync(FisherTagQueries.BuildEvents(schema, basket, "basket-acme", null, null, false, 10), FisherEventQueries.Read)).Should().ContainSingle();
+        (await file.RowsAsync(FisherTagQueries.BuildValues(schema, basket, null, false, "basket-acme", 10), FisherTagQueries.Read)).Should().ContainSingle().Which.Value.Should().Be("basket-globex");
+
+        foreach ((string tenant, string value) in new[] { (FisherStoreFile.Acme, "basket-acme"), (FisherStoreFile.Globex, "basket-globex") })
+        {
+            FisherTagValueRow only = (await file.RowsAsync(FisherTagQueries.BuildValues(schema, basket, tenant, false, null, 10), FisherTagQueries.Read)).Should().ContainSingle("a tenant sees its own tag values and no other's").Subject;
+            only.Value.Should().Be(value);
+            only.Events.Should().Be(1);
+        }
+
+        (await file.RowsAsync(FisherTagQueries.BuildValues(schema, basket, "nobody", false, null, 10), FisherTagQueries.Read)).Should().BeEmpty();
+        (await file.RowsAsync(FisherTagQueries.BuildEvents(schema, basket, "basket-acme", FisherStoreFile.Acme, null, false, FisherStoreFile.Big, 10), FisherEventQueries.Read)).Should().ContainSingle();
+        (await file.RowsAsync(FisherTagQueries.BuildEvents(schema, basket, "basket-acme", FisherStoreFile.Globex, null, false, FisherStoreFile.Big, 10), FisherEventQueries.Read)).Should().BeEmpty();
+        (await file.RowsAsync(FisherTagQueries.BuildEvents(schema, basket, "basket-acme", null, null, false, FisherStoreFile.Big, 10), FisherEventQueries.Read)).Should().ContainSingle();
     }
 
     [Fact]

@@ -68,6 +68,51 @@ internal sealed class FisherStatementWriter
         return this;
     }
 
+    /// <summary>
+    /// Appends <paramref name="names" /> that the table has, each as <c>alias.column</c>, separated by commas, and answers whether any was written. A column the file lacks is never named.
+    /// </summary>
+    public bool ColumnList(string? alias, FisherTableInfo table, IEnumerable<string> names)
+    {
+        bool any = false;
+
+        foreach (string name in names)
+        {
+            if (!table.Has(name))
+            {
+                continue;
+            }
+
+            if (any)
+            {
+                text.Append(", ");
+            }
+
+            any = true;
+            Column(alias, name);
+        }
+
+        return any;
+    }
+
+    /// <summary>
+    /// Appends <c>case when length(cast(alias.column as blob)) &lt;= $n then alias.column end as column, length(cast(alias.column as blob)) as column_bytes</c>: the value up to the module's
+    /// <c>MaxInlineValueBytes</c>, and its size beside it, never the whole of a larger one.
+    /// </summary>
+    public FisherStatementWriter CappedValue(string? alias, string column, int maxInlineBytes)
+    {
+        text.Append("case when length(cast(");
+        Column(alias, column);
+        text.Append(" as blob)) <= ");
+        Value(Math.Max(maxInlineBytes, 0));
+        text.Append(" then ");
+        Column(alias, column);
+        text.Append(" end as ").Append(FisherSqlText.Quote(column)).Append(", length(cast(");
+        Column(alias, column);
+        text.Append(" as blob)) as ").Append(FisherSqlText.Quote(column + "_bytes"));
+
+        return this;
+    }
+
     /// <summary>Appends a parameter holding <paramref name="value" /> as Fisher stores it (<see cref="FisherSqlText.Bind" />).</summary>
     public FisherStatementWriter Value(object value)
     {

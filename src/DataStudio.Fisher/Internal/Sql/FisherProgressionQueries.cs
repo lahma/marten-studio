@@ -17,8 +17,8 @@ internal static class FisherProgressionQueries
         "failure_event_tenant_id", "warning_behind_threshold", "critical_behind_threshold", "failure_event_sequence", "parked_count", "mode", "rebuild_threshold",
     ];
 
-    /// <summary>Every row, ordered by name.</summary>
-    public static FisherStatement? BuildRows(FisherSchema schema)
+    /// <summary>Every shard's row, ordered by name, at most <paramref name="limit" /> of them (bounded): a store has a row per projection shard, and the table is read whole by no page.</summary>
+    public static FisherStatement? BuildRows(FisherSchema schema, int limit)
     {
         ArgumentNullException.ThrowIfNull(schema);
 
@@ -29,7 +29,8 @@ internal static class FisherProgressionQueries
 
         FisherStatementWriter writer = new();
         Select(writer, schema.Progression);
-        writer.Append("order by ").Column(Alias, "name");
+        writer.Append("order by ").Column(Alias, "name").Line("");
+        writer.Append("limit ").Value(FisherSqlText.Limit(limit));
 
         return writer.Build();
     }
@@ -98,24 +99,7 @@ internal static class FisherProgressionQueries
     private static void Select(FisherStatementWriter writer, FisherTableInfo table)
     {
         writer.Append("select ");
-        bool first = true;
-
-        foreach (string column in Wanted)
-        {
-            if (!table.Has(column))
-            {
-                continue;
-            }
-
-            if (!first)
-            {
-                writer.Append(", ");
-            }
-
-            first = false;
-            writer.Column(Alias, column);
-        }
-
+        writer.ColumnList(Alias, table, Wanted);
         writer.Append("\nfrom ").Append(table.Quoted).Append(" as ").Identifier(Alias).Line("");
     }
 }

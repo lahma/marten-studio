@@ -17,9 +17,6 @@ internal static class FisherSqlText
     /// <summary>The format of every timestamp Fisher writes: UTC, to the millisecond, with a <c>Z</c>.</summary>
     internal const string TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'";
 
-    /// <summary>The tenant a store without tenancy writes into every <c>tenant_id</c> column.</summary>
-    internal const string DefaultTenantId = "*DEFAULT*";
-
     /// <summary>An identifier, double-quoted through the SQLite module's rule.</summary>
     /// <exception cref="ArgumentException">The name is empty or holds a double quote, a NUL or a character that does not print.</exception>
     internal static string Quote(string identifier) =>

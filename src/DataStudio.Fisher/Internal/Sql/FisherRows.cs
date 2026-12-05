@@ -5,7 +5,8 @@ namespace DataStudio.Fisher.Internal.Sql;
 /// <summary>What one document row holds: the columns Fisher always writes, the ones an option adds, and every other column (a duplicated field, which is a generated column) as it was read.</summary>
 /// <param name="Id">The id, as text (a Guid in lowercase canonical form, a number in digits).</param>
 /// <param name="TenantId">The tenant, where the table is conjoined.</param>
-/// <param name="Json">The document's JSON.</param>
+/// <param name="Json">The document's JSON; <see langword="null" /> when a list read found it larger than the cap (<paramref name="JsonBytes" /> says how large).</param>
+/// <param name="JsonBytes">The size of the JSON in bytes, as a list read reports it beside a value it capped; <see langword="null" /> for a read of one document, which brings the whole value.</param>
 /// <param name="DotnetType">The CLR type name the document was written as.</param>
 /// <param name="DocType">The hierarchy's type alias, where the table is a hierarchy.</param>
 /// <param name="LastModified">When the row was last written.</param>
@@ -23,6 +24,7 @@ internal sealed record FisherDocumentRow(
     string Id,
     string? TenantId,
     string? Json,
+    long? JsonBytes,
     string? DotnetType,
     string? DocType,
     DateTimeOffset? LastModified,
@@ -71,7 +73,8 @@ internal sealed record FisherStreamRow(
 /// <param name="Id">The event's own id.</param>
 /// <param name="StreamId">The stream's id as stored.</param>
 /// <param name="Version">The version in its stream.</param>
-/// <param name="Json">The body as JSON text - <see langword="null" /> for a binary event, whose <c>data</c> column holds only the placeholder <c>{}</c>.</param>
+/// <param name="Json">The body as JSON text - <see langword="null" /> for a binary event, whose <c>data</c> column holds only the placeholder, and for a JSON body a list read found larger than the cap.</param>
+/// <param name="JsonBytes">The size of a JSON body in bytes, as a list read reports it beside a value it capped; <see langword="null" /> for a read of one event, and for a binary one.</param>
 /// <param name="BinaryLength">The size in bytes of a binary event's body, or <see langword="null" /> when the event is a JSON one.</param>
 /// <param name="Type">The event type's alias.</param>
 /// <param name="Timestamp">When it was written.</param>
@@ -89,6 +92,7 @@ internal sealed record FisherEventRow(
     string StreamId,
     long Version,
     string? Json,
+    long? JsonBytes,
     long? BinaryLength,
     string Type,
     DateTimeOffset? Timestamp,
@@ -103,6 +107,9 @@ internal sealed record FisherEventRow(
 {
     /// <summary>Whether the event's body is binary: shown as "binary body, N bytes", never as its placeholder JSON.</summary>
     public bool IsBinary => BinaryLength is not null;
+
+    /// <summary>Whether a list read left the JSON out because it is larger than the cap.</summary>
+    public bool IsOverCap => !IsBinary && Json is null && JsonBytes is not null;
 }
 
 /// <summary>One event type's line on the event types page.</summary>

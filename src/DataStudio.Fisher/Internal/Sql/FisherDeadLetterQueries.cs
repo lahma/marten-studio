@@ -59,8 +59,8 @@ internal static class FisherDeadLetterQueries
     public static FisherStatement? BuildGroupRows(FisherSchema schema, string? tenantId, int messageCharacters, int limit) =>
         BuildPage(schema, tenantId, projectionName: null, shardName: null, after: null, messageCharacters, limit);
 
-    /// <summary>One letter by id.</summary>
-    public static FisherStatement? BuildOne(FisherSchema schema, string id, int messageCharacters)
+    /// <summary>One letter by id, for the scope's tenant when one is given: a letter of another tenant is not found.</summary>
+    public static FisherStatement? BuildOne(FisherSchema schema, string id, string? tenantId, int messageCharacters)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(id);
@@ -73,6 +73,12 @@ internal static class FisherDeadLetterQueries
         FisherStatementWriter writer = new();
         Select(writer, schema, messageCharacters);
         writer.Append("where ").Column(Alias, "id").Append(" = ").Value(id).Line("");
+
+        if (tenantId is not null && schema.DeadLetters.Has("tenant_id"))
+        {
+            writer.Append("  and ").Column(Alias, "tenant_id").Append(" = ").Value(tenantId).Line("");
+        }
+
         writer.Append("limit 1");
 
         return writer.Build();

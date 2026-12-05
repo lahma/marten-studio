@@ -105,6 +105,9 @@ internal sealed class FisherStoreFile : IAsyncDisposable
     public const string Acme = "acme";
     public const string Globex = "globex";
 
+    /// <summary>A cap no test document reaches: the whole value is brought back.</summary>
+    public const int Big = 1_000_000;
+
     private FisherStoreFile(string folder, DocumentStore store)
     {
         Folder = folder;
@@ -217,7 +220,7 @@ internal sealed class FisherStoreFile : IAsyncDisposable
         }
 
         FisherSchema schema = await file.SchemaAsync();
-        List<FisherEventRow> blobs = await file.RowsAsync(FisherEventQueries.BuildFeed(schema, null, "blob", null, null, true, true, false, 1), FisherEventQueries.Read);
+        List<FisherEventRow> blobs = await file.RowsAsync(FisherEventQueries.BuildFeed(schema, null, "blob", null, null, true, true, false, Big, 1), FisherEventQueries.Read);
         file.BinarySeqId = blobs.Single().SeqId;
 
         return file;

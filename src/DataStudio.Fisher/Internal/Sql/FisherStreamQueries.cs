@@ -2,7 +2,9 @@ namespace DataStudio.Fisher.Internal.Sql;
 
 /// <summary>
 /// Reads of the streams table (<c>fi_streams</c>): a page, newest first, one stream, a bounded count. Archived streams are hidden unless the read asks. Under conjoined tenancy the table is keyed
-/// <c>(tenant_id, id)</c>: a read with a tenant carries it, and the page's cursor holds the tenant, so two tenants' streams of one id are two rows.
+/// <c>(tenant_id, id)</c>, so two tenants' streams of one id are two streams: the page's cursor holds the tenant, and one stream is read only for one tenant
+/// (<see cref="BuildOne" /> refuses to run without one; <see cref="BuildTenantsOfStream" /> says which tenants have the id). Fisher writes the session's tenant into a stream's row whether or not the
+/// store is conjoined, so every read carries a tenant that is given.
 /// </summary>
 internal static class FisherStreamQueries
 {
@@ -41,12 +43,43 @@ internal static class FisherStreamQueries
         return writer.Build();
     }
 
-    /// <summary>One stream by id (a <see cref="Guid" /> or a string, as the store's stream identity is); with no tenant on a conjoined store, the one of the lowest tenant id.</summary>
+    /// <summary>
+    /// The tenants that have a stream of this id: at most two rows of <c>tenant_id</c>, which is all a caller needs to know whether the id names one stream (the tenant to read it for) or several (ask which).
+    /// </summary>
+    /// <param name="schema">The file's tables.</param>
+    /// <param name="id">The stream's id, typed (a <see cref="Guid" /> or a string, as the store's stream identity is).</param>
+    public static FisherStatement? BuildTenantsOfStream(FisherSchema schema, object id)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(id);
+        FisherTableInfo table = schema.Streams;
+
+        if (!table.HasAll("id", "tenant_id"))
+        {
+            return null;
+        }
+
+        FisherStatementWriter writer = new();
+        writer.Append("select ").Column(Alias, "tenant_id").Append(" as tenant_id\nfrom ").Append(table.Quoted).Append(" as ").Identifier(Alias).Line("");
+        writer.Append("where ").Column(Alias, "id").Append(" = ").Value(id).Line("");
+        writer.Append("order by ").Column(Alias, "tenant_id").Line("");
+        writer.Append("limit 2");
+
+        return writer.Build();
+    }
+
+    /// <summary>One stream by id (a <see cref="Guid" /> or a string, as the store's stream identity is) for one tenant.</summary>
+    /// <exception cref="InvalidOperationException">The streams are keyed by tenant and no tenant was given: one id may be two streams.</exception>
     public static FisherStatement? BuildOne(FisherSchema schema, object id, string? tenantId)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(id);
         FisherTableInfo table = schema.Streams;
+
+        if (table.IsTenantKeyed && tenantId is null)
+        {
+            throw new InvalidOperationException("A stream of a conjoined store is read for one tenant: two tenants may use one stream id.");
+        }
 
         if (!table.HasAll("id", "version", "timestamp", "tenant_id"))
         {
@@ -57,7 +90,7 @@ internal static class FisherStreamQueries
         Select(writer, table);
         writer.Append("  and ").Column(Alias, "id").Append(" = ").Value(id).Line("");
 
-        if (tenantId is not null && table.IsTenantKeyed)
+        if (tenantId is not null)
         {
             writer.Append("  and ").Column(Alias, "tenant_id").Append(" = ").Value(tenantId).Line("");
         }
@@ -93,7 +126,7 @@ internal static class FisherStreamQueries
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        string tenant = row.Text("tenant_id") ?? FisherSqlText.DefaultTenantId;
+        string tenant = row.Text("tenant_id") ?? global::JasperFx.StorageConstants.DefaultTenantId;
         string id = row.Text("id") ?? string.Empty;
 
         return new FisherStreamRow(
@@ -111,31 +144,14 @@ internal static class FisherStreamQueries
     private static void Select(FisherStatementWriter writer, FisherTableInfo table)
     {
         writer.Append("select ");
-        bool first = true;
-
-        foreach (string column in new[] { "tenant_id", "id", "type", "version", "timestamp", "created", "is_archived", "compacted_version" })
-        {
-            if (!table.Has(column))
-            {
-                continue;
-            }
-
-            if (!first)
-            {
-                writer.Append(", ");
-            }
-
-            first = false;
-            writer.Column(Alias, column);
-        }
-
+        writer.ColumnList(Alias, table, ["tenant_id", "id", "type", "version", "timestamp", "created", "is_archived", "compacted_version"]);
         writer.Append("\nfrom ").Append(table.Quoted).Append(" as ").Identifier(Alias).Line("");
         writer.Line("where 1 = 1");
     }
 
     private static void AppendWhere(FisherStatementWriter writer, FisherTableInfo table, string? tenantId, bool includeArchived, string? type)
     {
-        if (tenantId is not null && table.IsTenantKeyed)
+        if (tenantId is not null && table.Has("tenant_id"))
         {
             writer.Append("  and ").Column(Alias, "tenant_id").Append(" = ").Value(tenantId).Line("");
         }
