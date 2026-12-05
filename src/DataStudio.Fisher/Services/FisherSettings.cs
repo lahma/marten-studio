@@ -4,6 +4,7 @@ using DataStudio.Database.Services;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Services.Settings;
 using DataStudio.Sqlite.Services.Sqlite;
+using DataStudio.StoreKit.Services.Settings;
 
 namespace DataStudio.Fisher.Services;
 
@@ -15,8 +16,10 @@ namespace DataStudio.Fisher.Services;
 /// component. What belongs to the shell - the mount, the title, the entry policy, the poll interval - is answered from the shell's settings; <see cref="ReadOnly" /> is either
 /// switch's (the shell's turns every module's capabilities off, this module's only its own).
 /// </remarks>
-internal sealed class FisherSettings : IDatabaseSettings
+internal sealed class FisherSettings : IStoreSettings
 {
+    private static readonly IReadOnlyDictionary<string, StoreLagThreshold> NoThresholds = new Dictionary<string, StoreLagThreshold>(StringComparer.Ordinal);
+
     /// <summary>The capabilities the Fisher module offers, in the chip's order: the mutating ones, then the three reads authorized like writes.</summary>
     internal static IReadOnlyList<StudioCapability> Offered { get; } =
     [
@@ -135,9 +138,20 @@ internal sealed class FisherSettings : IDatabaseSettings
     /// <remarks>Always <see langword="null" />: the module lists the application's Fisher stores as its sources (<see cref="FisherSourceProvider" />) and has no label of its own for them; the shared pickers use the descriptor's nouns.</remarks>
     public string? SourceLabel => null;
 
+    /// <inheritdoc />
+    public TimeSpan RebuildShardTimeout => Value.RebuildShardTimeout;
+
+    /// <inheritdoc />
+    /// <remarks>Always empty: the page's colours follow the per-shard thresholds Fisher stores in <c>fi_event_progression</c>, so the module has no option of its own to map.</remarks>
+    public IReadOnlyDictionary<string, StoreLagThreshold> ProjectionLagThresholds => NoThresholds;
+
+    /// <inheritdoc />
+    public StoreText StoreText => FisherStoreText.Instance;
+
     /// <summary>
-    /// The <see cref="FisherCapabilities" /> property behind <paramref name="capability" />. The default arm throws rather than answering <see langword="false" />: a capability this
-    /// module does not have is never asked about by shared code, and one asked by mistake must fail a test rather than be silently off.
+    /// The <see cref="FisherCapabilities" /> property behind <paramref name="capability" />. A capability this module does not offer (<see cref="StudioCapability.ManageDeadLetters" />,
+    /// <see cref="StudioCapability.RunLinqQueries" /> and <see cref="StudioCapability.ViewDatabaseActivity" />) answers <see langword="false" />, not a throw: the store kit's pages ask about
+    /// them without knowing which module they are drawn for, so "not offered" is simply "off".
     /// </summary>
     internal static bool IsConfigured(FisherCapabilities capabilities, StudioCapability capability)
     {
@@ -156,10 +170,11 @@ internal sealed class FisherSettings : IDatabaseSettings
             StudioCapability.RunSql => capabilities.RunSql,
             StudioCapability.BrowseDatabase => capabilities.BrowseDatabase,
             StudioCapability.ViewDefinitions => capabilities.ViewDefinitions,
+            StudioCapability.ManageDeadLetters or StudioCapability.RunLinqQueries or StudioCapability.ViewDatabaseActivity => false,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(capability),
                 capability,
-                "FisherCapabilities has no property for this capability: the Fisher module does not offer it."),
+                "A capability was added to the enum and neither offered nor refused by the Fisher module: place it here deliberately."),
         };
     }
 }

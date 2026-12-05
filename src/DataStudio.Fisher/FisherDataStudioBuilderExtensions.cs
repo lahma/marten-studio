@@ -14,6 +14,7 @@ using DataStudio.Fisher.Services.Database;
 using DataStudio.Fisher.Services.Schema;
 using DataStudio.Services.Settings;
 using DataStudio.Sqlite.Services.Sqlite;
+using DataStudio.StoreKit.Services;
 
 namespace DataStudio;
 
@@ -98,6 +99,14 @@ public static class FisherDataStudioBuilderExtensions
                 sources.TryAddScoped<IRelationshipNodeSource, FisherRelationshipNodeSource>();
             });
 
+        // The store kit builds its addresses from the module's segment and the one the SQLite pages are served at; assigned once per process (D51), and only after the refusal above, so a
+        // refused AddFisher() leaves no process-wide state behind. Nothing registered above reads a route until a page asks.
+        StoreRoutes.Configure(FisherRoutes.Root, SqliteRoutes.Root);
+
+        // The kit's settings seam, its slots and the module's own seams for the kit (the typed scope, the guarded read, the write gate), then one hook per area. The kit's own registration
+        // (StoreKitRegistration.AddStoreKit) is not called yet: see FisherKitServices.
+        FisherKitServices.Add(services);
+
         // The Schema page's service: per database file, the check and the preview on the SQLite module's guarded connection and the one gated apply. It opens nothing at registration.
         services.TryAddScoped<IFisherSchemaService, FisherSchemaService>();
 
@@ -106,7 +115,10 @@ public static class FisherDataStudioBuilderExtensions
             .AddOptions<FisherOptions>()
             .ValidateBounds(FisherText.OptionsName, nameof(FisherOptions.MaxInlineValueBytes), Shape)
             .ValidateExactCountThreshold(FisherText.OptionsName, Shape)
-            .ValidateCapabilities(FisherText.OptionsName, nameof(FisherCapabilities), Shape);
+            .ValidateCapabilities(FisherText.OptionsName, nameof(FisherCapabilities), Shape)
+            .Validate(
+                static options => options.RebuildShardTimeout >= TimeSpan.FromMinutes(1),
+                "FisherOptions.RebuildShardTimeout must be at least one minute: it is the per-shard replay budget, and a rebuild that exceeds it stops with the projection's tables already emptied");
 
         if (configure is not null)
         {

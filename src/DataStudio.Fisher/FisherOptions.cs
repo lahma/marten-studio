@@ -44,4 +44,10 @@ public sealed class FisherOptions
 
     /// <summary>Above this many rows (SQLite keeps no estimate, so a count is exact) a count is offered on demand rather than run: never negative.</summary>
     public long ExactCountThreshold { get; set; } = 100_000;
+
+    /// <summary>
+    /// How long a projection rebuild gives each shard to replay before the studio stops it: at least one minute, one hour by default. A rebuild that exceeds it stops with the projection's
+    /// tables already emptied, so the budget is a decision about the longest replay the host will wait for.
+    /// </summary>
+    public TimeSpan RebuildShardTimeout { get; set; } = TimeSpan.FromHours(1);
 }

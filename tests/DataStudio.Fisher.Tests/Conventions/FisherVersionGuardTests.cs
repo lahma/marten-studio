@@ -9,11 +9,11 @@ using DataStudio.Sqlite;
 namespace DataStudio.Fisher.Tests.Conventions;
 
 /// <summary>
-/// <c>AddFisher</c> refuses to start beside a newer DataStudio, DataStudio.Sqlite, DataStudio.Database.Core or DataStudio.Database than its own, or another build of its version, and says why - which is
+/// <c>AddFisher</c> refuses to start beside a newer DataStudio, DataStudio.Sqlite, DataStudio.Database.Core, DataStudio.Database or DataStudio.JasperFx than its own, or another build of its version, and says why - which is
 /// what a central <c>PackageVersion</c> at another version produces under transitive pinning. Modelled on the Postgres module's guard tests.
 /// </summary>
 /// <remarks>
-/// In this test host the four assemblies are always present and always the same build, so the failures are driven through the guard's seam - the loader is a parameter - and the
+/// In this test host the five assemblies are always present and always the same build, so the failures are driven through the guard's seam - the loader is a parameter - and the
 /// property that lets the guard run at all when an assembly is missing, that neither it nor the public method calling it names a member of the core or the kit, is checked on the IL.
 /// </remarks>
 public class FisherVersionGuardTests
@@ -26,6 +26,7 @@ public class FisherVersionGuardTests
     private static readonly Assembly Shell = typeof(DataStudio.Components.StudioRoutes).Assembly;
     private static readonly Assembly Core = typeof(DataStudio.Database.Services.StudioScope).Assembly;
     private static readonly Assembly Kit = typeof(DataStudio.Database.Services.Settings.DatabaseKitRegistration).Assembly;
+    private static readonly Assembly StoreKit = typeof(DataStudio.StoreKit.Services.StoreRoutes).Assembly;
 
     private static readonly Dictionary<short, OpCode> ByValue = typeof(OpCodes)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
@@ -39,10 +40,11 @@ public class FisherVersionGuardTests
         string version = Informational(Module);
 
         version.Should().NotBeNullOrWhiteSpace("the build stamped the module");
-        Informational(Sqlite).Should().Be(version, "one build stamps all five");
+        Informational(Sqlite).Should().Be(version, "one build stamps all six");
         Informational(Shell).Should().Be(version);
         Informational(Core).Should().Be(version);
         Informational(Kit).Should().Be(version);
+        Informational(StoreKit).Should().Be(version);
 
         FluentActions.Invoking(() => FisherVersionGuard.Ensure()).Should().NotThrow();
         FluentActions.Invoking(() => new ServiceCollection().AddDataStudio().AddFisher()).Should().NotThrow();
@@ -53,6 +55,7 @@ public class FisherVersionGuardTests
     [InlineData("DataStudio")]
     [InlineData("DataStudio.Database.Core")]
     [InlineData("DataStudio.Database")]
+    [InlineData("DataStudio.JasperFx")]
     public void A_missing_package_is_refused_and_the_central_pin_is_named(string missingName)
     {
         var missing = new FileNotFoundException("Could not load file or assembly '" + missingName + "'.", missingName);
@@ -65,7 +68,8 @@ public class FisherVersionGuardTests
                 () => missingName == "DataStudio.Sqlite" ? throw missing : WithVersion(required),
                 () => missingName == "DataStudio" ? throw missing : WithVersion(required),
                 () => missingName == "DataStudio.Database.Core" ? throw missing : WithVersion(required),
-                () => missingName == "DataStudio.Database" ? throw missing : WithVersion(required)))
+                () => missingName == "DataStudio.Database" ? throw missing : WithVersion(required),
+                () => missingName == "DataStudio.JasperFx" ? throw missing : WithVersion(required)))
             .Should().Throw<InvalidOperationException>().Which;
 
         refusal.InnerException.Should().BeSameAs(missing);
@@ -86,7 +90,7 @@ public class FisherVersionGuardTests
         var missing = new FileNotFoundException("Could not load file or assembly 'DataStudio.Database.Core'.", "DataStudio.Database.Core");
 
         string said = FluentActions
-            .Invoking(() => FisherVersionGuard.Ensure(WithVersion(required), () => Sqlite, () => Shell, () => throw missing, () => Kit))
+            .Invoking(() => FisherVersionGuard.Ensure(WithVersion(required), () => Sqlite, () => Shell, () => throw missing, () => Kit, () => StoreKit))
             .Should().Throw<InvalidOperationException>().Which.Message;
 
         said.Should().Be(DataStudio.Database.Services.StudioVersionGuard.MissingMessage("DataStudio.Fisher", required, "DataStudio.Database.Core"));
@@ -97,6 +101,7 @@ public class FisherVersionGuardTests
     [InlineData("DataStudio")]
     [InlineData("DataStudio.Database.Core")]
     [InlineData("DataStudio.Database")]
+    [InlineData("DataStudio.JasperFx")]
     public void Another_version_is_refused_and_named(string otherName)
     {
         Assembly module = WithVersion("3.0.0");
@@ -106,7 +111,8 @@ public class FisherVersionGuardTests
                 () => otherName == "DataStudio.Sqlite" ? WithVersion("3.0.1") : WithVersion("3.0.0"),
                 () => otherName == "DataStudio" ? WithVersion("3.0.1") : WithVersion("3.0.0"),
                 () => otherName == "DataStudio.Database.Core" ? WithVersion("3.0.1") : WithVersion("3.0.0"),
-                () => otherName == "DataStudio.Database" ? WithVersion("3.0.1") : WithVersion("3.0.0")))
+                () => otherName == "DataStudio.Database" ? WithVersion("3.0.1") : WithVersion("3.0.0"),
+                () => otherName == "DataStudio.JasperFx" ? WithVersion("3.0.1") : WithVersion("3.0.0")))
             .Should().Throw<InvalidOperationException>()
             .Which.Message.Should()
             .Contain($"DataStudio.Fisher 3.0.0 needs {otherName} 3.0.0 exactly, and found {otherName} 3.0.1.")
@@ -114,18 +120,24 @@ public class FisherVersionGuardTests
     }
 
     [Fact]
-    public void The_sqlite_module_is_checked_before_the_shell_the_shell_before_the_core_and_the_core_before_the_kit()
+    public void The_sqlite_module_is_checked_before_the_shell_the_shell_before_the_core_the_core_before_the_kit_and_the_kit_before_the_store_kit()
     {
         Assembly module = WithVersion("3.0.0");
 
-        FluentActions.Invoking(() => FisherVersionGuard.Ensure(module, () => WithVersion("3.0.1"), () => WithVersion("3.0.2"), () => WithVersion("3.0.3"), () => WithVersion("3.0.4")))
+        FluentActions.Invoking(() => FisherVersionGuard.Ensure(module, () => WithVersion("3.0.1"), () => WithVersion("3.0.2"), () => WithVersion("3.0.3"), () => WithVersion("3.0.4"), () => WithVersion("3.0.5")))
             .Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("needs DataStudio.Sqlite 3.0.0 exactly");
 
-        FluentActions.Invoking(() => FisherVersionGuard.Ensure(module, () => WithVersion("3.0.0"), () => WithVersion("3.0.2"), () => WithVersion("3.0.3"), () => WithVersion("3.0.4")))
+        FluentActions.Invoking(() => FisherVersionGuard.Ensure(module, () => WithVersion("3.0.0"), () => WithVersion("3.0.2"), () => WithVersion("3.0.3"), () => WithVersion("3.0.4"), () => WithVersion("3.0.5")))
             .Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("needs DataStudio 3.0.0 exactly");
 
-        FluentActions.Invoking(() => FisherVersionGuard.Ensure(module, () => WithVersion("3.0.0"), () => WithVersion("3.0.0"), () => WithVersion("3.0.3"), () => WithVersion("3.0.4")))
+        FluentActions.Invoking(() => FisherVersionGuard.Ensure(module, () => WithVersion("3.0.0"), () => WithVersion("3.0.0"), () => WithVersion("3.0.3"), () => WithVersion("3.0.4"), () => WithVersion("3.0.5")))
             .Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("needs DataStudio.Database.Core 3.0.0 exactly");
+
+        FluentActions.Invoking(() => FisherVersionGuard.Ensure(module, () => WithVersion("3.0.0"), () => WithVersion("3.0.0"), () => WithVersion("3.0.0"), () => WithVersion("3.0.4"), () => WithVersion("3.0.5")))
+            .Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("needs DataStudio.Database 3.0.0 exactly");
+
+        FluentActions.Invoking(() => FisherVersionGuard.Ensure(module, () => WithVersion("3.0.0"), () => WithVersion("3.0.0"), () => WithVersion("3.0.0"), () => WithVersion("3.0.0"), () => WithVersion("3.0.5")))
+            .Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("needs DataStudio.JasperFx 3.0.0 exactly");
     }
 
     [Fact]
@@ -187,7 +199,7 @@ public class FisherVersionGuardTests
     [Fact]
     public void Neither_AddFisher_nor_the_guard_names_a_member_of_the_sqlite_module_the_core_or_the_kit()
     {
-        MethodBase[] methods = [AddFisher, .. GuardMethods().Where(static x => x.Name != "Compare")];
+        MethodBase[] methods = [AddFisher, .. GuardMethods().Where(static x => !x.Name.StartsWith("Compare", StringComparison.Ordinal))];
 
         methods.Should().HaveCountGreaterThan(4, "the public method, the guard's check and its loaders are all scanned");
         methods.SelectMany(Named).Should().BeEmpty(
@@ -201,6 +213,7 @@ public class FisherVersionGuardTests
     {
         Named(typeof(FisherDataStudioBuilderExtensions).GetMethod("AddFisherServices", Declared)!).Should().NotBeEmpty("AddFisherServices registers the kit's services");
         Named(typeof(FisherVersionGuard).GetMethod("Compare", Declared)!).Should().NotBeEmpty("Compare asks the core's guard");
+        Named(typeof(FisherVersionGuard).GetMethod("CompareStoreKit", Declared)!).Should().NotBeEmpty("CompareStoreKit asks the core's guard about the store kit");
     }
 
     [Fact]
@@ -211,6 +224,8 @@ public class FisherVersionGuardTests
             typeof(FisherDataStudioBuilderExtensions).GetMethod("AddFisherServices", Declared)!,
             typeof(FisherVersionGuard).GetMethod(nameof(FisherVersionGuard.Ensure), Type.EmptyTypes)!,
             typeof(FisherVersionGuard).GetMethod("Compare", Declared)!,
+            typeof(FisherVersionGuard).GetMethod("CompareStoreKit", Declared)!,
+            typeof(FisherVersionGuard).GetMethod("LoadStoreKit", Declared)!,
             typeof(FisherVersionGuard).GetMethod("LoadSqlite", Declared)!,
             typeof(FisherVersionGuard).GetMethod("LoadShell", Declared)!,
             typeof(FisherVersionGuard).GetMethod("LoadDatabaseCore", Declared)!,
@@ -333,12 +348,13 @@ public class FisherVersionGuardTests
     }
 
     /// <summary>
-    /// A type of the SQLite module, the core or the kit: three of the four assemblies the guard checks, which neither it nor <c>AddFisher</c> may name. The shell's <c>DataStudioBuilder</c> is <c>AddFisher</c>'s own
+    /// A type of the SQLite module, the core, the kit or the store kit: four of the five assemblies the guard checks, which neither it nor <c>AddFisher</c> may name. The shell's <c>DataStudioBuilder</c> is <c>AddFisher</c>'s own
     /// first parameter and the loader resolves it before the body runs whatever the body names, so the guard cannot cover it, and the body only hands it on; the shell's other types
     /// (<c>StudioRegistrationMarker</c>) are named by <c>AddFisherServices</c> alone.
     /// </summary>
     private static bool IsGuarded(Type type) =>
         !type.IsGenericParameter
         && type != typeof(DataStudioBuilder)
-        && type.Assembly.GetName().Name is FisherVersionGuard.SqliteAssemblyName or FisherVersionGuard.DatabaseCoreAssemblyName or FisherVersionGuard.DatabaseKitAssemblyName;
+        && type.Assembly.GetName().Name is FisherVersionGuard.SqliteAssemblyName or FisherVersionGuard.DatabaseCoreAssemblyName or FisherVersionGuard.DatabaseKitAssemblyName
+            or FisherVersionGuard.StoreKitAssemblyName;
 }

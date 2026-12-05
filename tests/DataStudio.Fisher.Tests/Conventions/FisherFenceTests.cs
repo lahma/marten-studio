@@ -9,7 +9,7 @@ namespace DataStudio.Fisher.Tests.Conventions;
 
 /// <summary>
 /// The fence around <c>DataStudio.Fisher</c> (hard rule 16, in the shape of <c>SqliteFenceTests</c>): the module references the shell, <c>DataStudio.Database.Core</c>, the database kit
-/// <c>DataStudio.Database</c>, the SQLite module <c>DataStudio.Sqlite</c> and <c>Fisher</c> - and what Fisher brings, which is allowed through Fisher only (Weasel.Sqlite, Weasel.Storage,
+/// <c>DataStudio.Database</c>, the store kit <c>DataStudio.JasperFx</c>, the SQLite module <c>DataStudio.Sqlite</c> and <c>Fisher</c> - and what Fisher brings, which is allowed through Fisher only (Weasel.Sqlite, Weasel.Storage,
 /// JasperFx, JasperFx.Events, Microsoft.Data.Sqlite and its native bundle) - and nothing else: no Npgsql, Marten, Weasel.Postgresql, Kafka client, Wolverine, or other module, at its project
 /// file, its restore graph and its built references; and its source names no Npgsql, Postgres, Marten or Kafka. The SQLite module beneath it still takes no bundle of its own.
 /// </summary>
@@ -20,7 +20,7 @@ public class FisherFenceTests
 {
     private const string Module = "DataStudio.Fisher";
 
-    private static readonly string[] AllowedProjects = ["DataStudio", "DataStudio.Database.Core", "DataStudio.Database", "DataStudio.Sqlite"];
+    private static readonly string[] AllowedProjects = ["DataStudio", "DataStudio.Database.Core", "DataStudio.Database", "DataStudio.Sqlite", "DataStudio.JasperFx"];
 
     /// <summary>What the module may never reference, as a package, a project or an assembly, by prefix. Weasel.Postgresql, not Weasel: Fisher's own Weasel packages are SQLite's.</summary>
     private static readonly string[] Forbidden =
@@ -53,7 +53,7 @@ public class FisherFenceTests
     ];
 
     [Fact]
-    public void The_project_file_references_the_shell_the_database_core_the_database_kit_the_sqlite_module_and_fisher_and_nothing_else()
+    public void The_project_file_references_the_shell_the_database_core_the_database_kit_the_store_kit_the_sqlite_module_and_fisher_and_nothing_else()
     {
         XDocument document = XDocument.Load(RepositoryRoot.Combine("src", Module, Module + ".csproj"));
 
@@ -96,7 +96,7 @@ public class FisherFenceTests
 
         // Not vacuous: the graph is the real one, and Fisher's own packages are in it.
         Libraries(json).Select(static x => x.Split('/')[0]).Should().Contain(
-            ["Fisher", "Weasel.Sqlite", "Weasel.Storage", "JasperFx", "JasperFx.Events", "Microsoft.Data.Sqlite", "SQLitePCLRaw.bundle_e_sqlite3", "DataStudio.Sqlite", "DataStudio.Database.Core", "DataStudio.Database"]);
+            ["Fisher", "Weasel.Sqlite", "Weasel.Storage", "JasperFx", "JasperFx.Events", "Microsoft.Data.Sqlite", "SQLitePCLRaw.bundle_e_sqlite3", "DataStudio.Sqlite", "DataStudio.Database.Core", "DataStudio.Database", "DataStudio.JasperFx"]);
 
         ForbiddenInAssets(json).Should().BeEmpty(string.Join(", ", ForbiddenInAssets(json)));
     }
@@ -106,7 +106,7 @@ public class FisherFenceTests
     {
         string[] references = [.. typeof(FisherOptions).Assembly.GetReferencedAssemblies().Select(static x => x.Name!)];
 
-        references.Should().Contain(["DataStudio", "DataStudio.Sqlite", "DataStudio.Database.Core", "DataStudio.Database"]);
+        references.Should().Contain(["DataStudio", "DataStudio.Sqlite", "DataStudio.Database.Core", "DataStudio.Database", "DataStudio.JasperFx"]);
 
         references.Where(IsForbidden).Should().BeEmpty(string.Join(", ", references.Where(IsForbidden)));
     }

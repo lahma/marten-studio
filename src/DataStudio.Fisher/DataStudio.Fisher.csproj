@@ -35,6 +35,11 @@
     <ProjectReference Include="../DataStudio.Sqlite/DataStudio.Sqlite.csproj" />
   </ItemGroup>
 
+  <!-- The store kit (D53) whose pages and service interfaces this module answers for a Fisher store (D54); it takes JasperFx.Events, which Fisher brings too. -->
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio.JasperFx/DataStudio.JasperFx.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <SupportedPlatform Include="browser" />
   </ItemGroup>

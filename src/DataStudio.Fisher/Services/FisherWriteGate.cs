@@ -1,0 +1,159 @@
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Settings;
+
+namespace DataStudio.Fisher.Services;
+
+/// <summary>
+/// The front door of every gated write of the Fisher module (hard rule 5): the capability, then the store policy and the write policy, then the scope resolved with the capability named, and
+/// the audit entry a write leaves whether it succeeded or not.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>The order is the Schema page's apply</b> (<see cref="Schema.FisherSchemaService.ApplyAsync" />, steps 1 and 2), kept in one place for the writes that follow it: the capability is required
+/// process-wide and a refusal is audited; the visitor is asked against the store policy and then the write policy, one at a time so that the refusal and event 9203 name the policy that said no;
+/// and only then is the scope resolved. A write that changes a whole file (the apply, a progression correction) passes <c>wholeDatabase</c> so that the question is asked with no tenant,
+/// whichever tenant the visitor selected.
+/// </para>
+/// <para>
+/// <b>Rule W-T: the file Fisher will pick.</b> Fisher's own diagnostic writer picks the file from the tenant id it is given: none selects the default tenant's, and a tenant's own file is
+/// reached only with that tenant. A write service calls <c>WhichFile</c> on what the gate returned and refuses on a sentence, so a scope on a tenant's own file with no tenant selected
+/// is refused and never written to another file.
+/// </para>
+/// </remarks>
+internal sealed class FisherWriteGate
+{
+    private readonly IDatabaseSettings settings;
+    private readonly StudioCapabilityGuard capabilities;
+    private readonly StudioAuthorization authorization;
+    private readonly StudioActionLog audit;
+    private readonly FisherScope scope;
+
+    /// <param name="settings">The module's settings, for the policies' names in a refusal.</param>
+    /// <param name="capabilities">The capability switches.</param>
+    /// <param name="authorization">The policies.</param>
+    /// <param name="audit">The audit ring and log.</param>
+    /// <param name="scope">The typed resolver.</param>
+    public FisherWriteGate(IDatabaseSettings settings, StudioCapabilityGuard capabilities, StudioAuthorization authorization, StudioActionLog audit, FisherScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(capabilities);
+        ArgumentNullException.ThrowIfNull(authorization);
+        ArgumentNullException.ThrowIfNull(audit);
+        ArgumentNullException.ThrowIfNull(scope);
+
+        this.settings = settings;
+        this.capabilities = capabilities;
+        this.authorization = authorization;
+        this.audit = audit;
+        this.scope = scope;
+    }
+
+    /// <summary>
+    /// Requires <paramref name="capability" />, asks both policies and resolves the scope with the capability named. Every refusal is audited, against the scope that was refused; what the
+    /// resolution itself cannot find (<see cref="KeyNotFoundException" />, <see cref="StudioStoreUnavailableException" />) is the caller's to audit as a refused write.
+    /// </summary>
+    /// <param name="capability">The capability the write needs.</param>
+    /// <param name="requested">What the visitor selected.</param>
+    /// <param name="action">The action's name, as the ring and the log say it.</param>
+    /// <param name="target">What it is aimed at, already escaped and bounded by the caller.</param>
+    /// <param name="wholeDatabase">Whether the write changes the file for every tenant that lives in it, so that the policies are asked with no tenant.</param>
+    /// <param name="cancellationToken">Cancels the resolution.</param>
+    /// <exception cref="StudioCapabilityDeniedException">The capability is off.</exception>
+    /// <exception cref="StudioNotAuthorizedException">A policy refused.</exception>
+    public async ValueTask<FisherResolvedScope> AuthorizeAsync(
+        StudioCapability capability,
+        StudioScope requested,
+        string action,
+        string target,
+        bool wholeDatabase = false,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(requested);
+        ArgumentException.ThrowIfNullOrEmpty(action);
+        ArgumentNullException.ThrowIfNull(target);
+
+        // 1. The capability, process-wide. Hiding the button is a convenience; this is the refusal.
+        try
+        {
+            capabilities.Require(capability);
+        }
+        catch (StudioCapabilityDeniedException denied)
+        {
+            audit.RecordCapabilityDenied(denied, action, target);
+            throw;
+        }
+
+        // 2. The visitor: the store policy first, then the write policy with the capability on the resource, so that each refusal names the policy that said no.
+        StudioScope effective = wholeDatabase ? requested with { TenantId = null } : requested;
+
+        if (!await authorization.IsAuthorizedAsync(effective, capability: null, cancellationToken).ConfigureAwait(false))
+        {
+            audit.RecordScopeDenied(effective, DatabaseAccess.StorePolicyName(settings), action, target, capability);
+            throw new StudioNotAuthorizedException(effective);
+        }
+
+        try
+        {
+            return await scope.ResolveAsync(effective, capability, cancellationToken).ConfigureAwait(false);
+        }
+        catch (StudioNotAuthorizedException)
+        {
+            audit.RecordScopeDenied(effective, DatabaseAccess.WritePolicyName(settings), action, target, capability);
+            throw;
+        }
+    }
+
+    /// <summary>One audit entry for a write, on success and on failure alike.</summary>
+    /// <param name="action">The action's name.</param>
+    /// <param name="target">What it was aimed at, escaped and bounded.</param>
+    /// <param name="succeeded">Whether it worked.</param>
+    /// <param name="outcome">The outcome, or the reason it failed: the studio's own sentence, never an exception's words.</param>
+    /// <param name="capability">The capability the write needed.</param>
+    /// <param name="scoped">The scope it was aimed at.</param>
+    public void Record(string action, string target, bool succeeded, string outcome, StudioCapability capability, StudioScope scoped) =>
+        audit.Record(action, target, succeeded, outcome, capability, scoped);
+
+    /// <summary>
+    /// Rule W-T: whether the file Fisher's diagnostic writer will pick for <paramref name="resolved" />'s tenant is the file the scope resolved to.
+    /// </summary>
+    /// <param name="resolved">What the gate resolved.</param>
+    /// <returns><see langword="null" /> when the file is the one Fisher will write, otherwise the studio's sentence for the refusal; the caller refuses before it calls Fisher.</returns>
+    public static string? WhichFile(FisherResolvedScope resolved)
+    {
+        ArgumentNullException.ThrowIfNull(resolved);
+
+        return WhichFile(FisherTenancyReader.KindOf(resolved.Store), resolved.File, resolved.TenantId, resolved.StoreKey);
+    }
+
+    /// <summary>The rule W-T over its facts, which a test supplies: the tenancy's kind, the file, the tenant selected and the store's key.</summary>
+    /// <param name="kind">How the store spreads its data over files.</param>
+    /// <param name="file">The file the scope resolved to.</param>
+    /// <param name="tenantId">The tenant the visitor selected, or <see langword="null" />.</param>
+    /// <param name="storeKey">The store's key.</param>
+    internal static string? WhichFile(FisherTenancyKind kind, FisherFile file, string? tenantId, string storeKey)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        switch (kind)
+        {
+            case FisherTenancyKind.Single:
+                // One file, whatever the tenant: a tenant is a value in the rows, and Fisher writes this file for every one of them.
+                return null;
+
+            case FisherTenancyKind.Separate or FisherTenancyKind.Dynamic:
+                // No tenant selected is the default tenant's file; a tenant is its own file's (or a shared one's). The file must list the tenant Fisher will be given.
+                string effective = tenantId ?? JasperFx.StorageConstants.DefaultTenantId;
+
+                return file.TenantIds.Contains(effective, StringComparer.Ordinal)
+                    ? null
+                    : tenantId is null
+                        ? FisherWords.WriteNeedsTheTenantOfThisFile(StudioLogValue.Cap(file.Identity), file.FileName, storeKey)
+                        : FisherWords.WriteTenantIsNotInThisFile(StudioLogValue.Cap(tenantId), file.FileName, storeKey);
+
+            default:
+                // A tenancy of the application's own: which file a write reaches is its decision, and the studio cannot tell.
+                return FisherWords.WriteTenancyIsNotKnown(storeKey);
+        }
+    }
+}

@@ -542,3 +542,12 @@ Fisher store '<key>' could not be built, or its databases listed; the server log
 
 [TenantListIncomplete(3)]
 Only the tenants in the first 3 tables that carry a tenant are listed, so the list may be incomplete: type the tenant to use one that is not in it.
+
+[WriteNeedsTheTenantOfThisFile("<database>", "<file>", "<storeKey>")]
+Nothing was written: database '<database>' of Fisher store '<storeKey>' (file '<file>') is not the default tenant's file, and Fisher writes the file of the tenant it is given - the default tenant's when none is selected. Select the tenant whose file this is.
+
+[WriteTenancyIsNotKnown("<storeKey>")]
+Nothing was written: Fisher store '<storeKey>' places its tenants with a tenancy of the application's own, and Data Studio cannot tell which file a write would reach.
+
+[WriteTenantIsNotInThisFile("<tenant>", "<file>", "<storeKey>")]
+Nothing was written: tenant '<tenant>' is not a tenant of file '<file>' in Fisher store '<storeKey>', and Fisher writes the file of the tenant it is given.

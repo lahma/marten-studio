@@ -19,7 +19,7 @@ public class FisherSettingsTests
     ];
 
     [Fact]
-    public void Every_capability_the_module_offers_has_a_flag_and_every_other_one_is_refused()
+    public void Every_capability_the_module_offers_has_a_flag_and_every_other_one_is_off()
     {
         FisherCapabilities none = new();
         FisherCapabilities all = FisherCapabilities.All();
@@ -35,10 +35,27 @@ public class FisherSettingsTests
         foreach (StudioCapability other in NotOffered)
         {
             FisherSettings.Offered.Should().NotContain(other);
-            FluentActions.Invoking(() => FisherSettings.IsConfigured(all, other)).Should().Throw<ArgumentOutOfRangeException>(other + " is not Fisher's");
+            FisherSettings.IsConfigured(all, other).Should().BeFalse(other + " is not Fisher's: the store kit's pages ask about it without knowing the module, so it answers off, and never throws (O2)");
         }
 
         Enum.GetValues<StudioCapability>().Should().BeEquivalentTo([.. FisherSettings.Offered, .. NotOffered], "a capability added to the enum is placed here deliberately");
+    }
+
+    /// <summary>The three the store kit's pages ask about unguarded (the Dead letters, the Feed and the activity pages) answer off through the settings a page reads, on a host with every Fisher capability on.</summary>
+    [Fact]
+    public void The_capabilities_the_kit_asks_about_and_the_module_does_not_offer_are_off_even_with_everything_on()
+    {
+        using ServiceProvider host = FisherHost.Build(options => options.Capabilities = FisherCapabilities.All());
+        using IServiceScope scope = host.CreateScope();
+        StudioCapabilityGuard guard = scope.ServiceProvider.GetRequiredService<StudioCapabilityGuard>();
+
+        foreach (StudioCapability other in NotOffered)
+        {
+            guard.IsEnabled(other).Should().BeFalse(other + " is asked by shared pages and is off");
+            FluentActions.Invoking(() => guard.Require(other)).Should().Throw<StudioCapabilityDeniedException>();
+        }
+
+        guard.IsEnabled(StudioCapability.EditDocuments).Should().BeTrue();
     }
 
     [Fact]

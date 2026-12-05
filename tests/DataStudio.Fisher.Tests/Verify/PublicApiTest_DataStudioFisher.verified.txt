@@ -27,6 +27,7 @@ namespace DataStudio.Fisher
         public int MaxSqlConsoleRows { get; set; }
         public System.TimeSpan QueryTimeout { get; set; }
         public bool ReadOnly { get; set; }
+        public System.TimeSpan RebuildShardTimeout { get; set; }
         public string? StoreAuthorizationPolicy { get; set; }
         public string? WriteAuthorizationPolicy { get; set; }
     }

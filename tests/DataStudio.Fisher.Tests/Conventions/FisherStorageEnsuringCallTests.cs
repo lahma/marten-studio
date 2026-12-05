@@ -62,12 +62,26 @@ public partial class FisherStorageEnsuringCallTests
         "ResetAllDataAsync", "DeleteAllTenantDataAsync",
         "AllAsync", "BuildDatabasesAsync", "AllDisabledAsync", "TryFindDatabaseAsync",
         "AddTenantAsync", "DisableTenantAsync", "RemoveTenantAsync", "EnableTenantAsync", "AddDatabaseRecordAsync",
+        // Weasel's own members a FisherDatabase inherits (MAP-P402 3.3): each opens a connection, creates a file or a table, writes a script to disk, or changes what a later call will do.
+        .. InheritedWeaselMembers,
+    ];
+
+    /// <summary>
+    /// The members a <c>FisherDatabase</c> inherits from Weasel (<c>DatabaseBase</c>, <c>IDatabase</c> and its extensions) that provision, connect, write files or change what a later call does, and that
+    /// the first listing missed because they are not declared on Fisher's own types (read at Weasel <c>v10.0.0</c>, MAP-P402 3.3). <c>FisherInheritedMembersTests</c> proves a synthetic call of each fires.
+    /// </summary>
+    internal static string[] InheritedWeaselMembers =>
+    [
+        "AssertConnectivityAsync", "CreateConnection", "WriteCreationScriptToFileAsync", "WriteScriptsByTypeAsync", "WriteMigrationFileAsync", "EnsureStorageExists",
+        "MarkAllFeaturesAsChecked", "ResetSchemaExistenceChecks", "AddInitializer",
     ];
 
     /// <summary>The interfaces of which every member is listed.</summary>
     private static readonly string[] Types =
     [
         "IDocumentStoreDiagnostics", "IDocumentStoreDiagnosticsWriter", "IEventStore", "IQuerySession", "IDocumentSession", "IDocumentOperations", "ISessionFactory", "IDocumentCleaner",
+        // The daemon's own surface: a write that controls it names each call in the allow-list (MAP-P402 3.2).
+        "IProjectionDaemon", "IProjectionCoordinator",
     ];
 
     /// <summary>
@@ -82,7 +96,15 @@ public partial class FisherStorageEnsuringCallTests
     /// The one write is the Schema page's apply (P401D), which <c>FisherSchemaService</c> reaches only after the capability, both policies, the typed
     /// confirmation and the preview.
     /// </summary>
-    private static readonly (string Type, string Member, string Target, string Needs)[] Allowed =
+    private static (string Type, string Member, string Target, string Needs)[] Allowed =>
+    [
+        .. OwnAllowed,
+        .. FisherAllowedCalls.Documents,
+        .. FisherAllowedCalls.Events,
+        .. FisherAllowedCalls.Projections,
+    ];
+
+    private static readonly (string Type, string Member, string Target, string Needs)[] OwnAllowed =
     [
         // A pure read, listed because the scan bans every IEventStore member: at rc.4 IEventStore.Subject is
         // StoreSubject.For(Options.StoreName) (DocumentStore.EventStore.cs:68), a uri built from the store's name.
@@ -103,7 +125,7 @@ public partial class FisherStorageEnsuringCallTests
     ];
 
     /// <summary>The types of which every member is listed but the pure ones: their reads open Fisher's own connection and their writes write (N1).</summary>
-    private static readonly string[] OwnConnectionTypes = ["FisherDatabase", "AdvancedOperations", "IEventDatabase"];
+    private static readonly string[] OwnConnectionTypes = ["FisherDatabase", "AdvancedOperations", "IEventDatabase", "SqliteDatabase", "DatabaseBase", "IDatabase", "DatabaseExtensions"];
 
     /// <summary>
     /// The members of <see cref="OwnConnectionTypes" /> that open nothing and write nothing (read at <c>v2.0.0-rc.4</c>): the feature schemas Fisher builds from the options
@@ -114,17 +136,27 @@ public partial class FisherStorageEnsuringCallTests
     [
         "BuildFeatureSchemas", "FindFeature", "get_StorageIdentifier", "get_Identifier", "AllAsyncProjectionShardNames", "get_HiloSequenceDefaults",
         "ToDatabaseScript", "AllObjects", "AllSchemaNames",
+        // What the inherited Weasel types answer from fields and options with no I/O (read at Weasel v10.0.0): the description, the migrator, the identity and the settings.
+        "Describe", "get_AutoCreate", "get_Migrator", "get_Id", "get_TenantIds", "get_ConnectionString", "get_ResourceMigrationFailureMode", "ReleaseConnectionPoolAsync",
     ];
 
     /// <summary>Names too common in studio code for the source scan to list (the compiled scan still bans every one of them on the three types).</summary>
     private static readonly string[] TooCommonForTheSource = ["Dispose", "DisposeAsync", "Equals", "GetHashCode", "ToString", "GetType"];
 
-    private static Type[] OwnConnectionClrTypes => [typeof(global::Fisher.Storage.FisherDatabase), typeof(AdvancedOperations), typeof(JasperFx.Events.IEventDatabase)];
+    /// <summary>
+    /// The CLR types behind <see cref="OwnConnectionTypes" />: Fisher's own and the three Weasel types a <c>FisherDatabase</c> inherits from (<c>SqliteDatabase</c>, <c>DatabaseBase&lt;T&gt;</c> and
+    /// <c>IDatabase</c>, with its extension class), so that a member the next Weasel release adds is banned until someone reads it.
+    /// </summary>
+    private static Type[] OwnConnectionClrTypes =>
+    [
+        typeof(global::Fisher.Storage.FisherDatabase), typeof(AdvancedOperations), typeof(JasperFx.Events.IEventDatabase),
+        typeof(Weasel.Sqlite.SqliteDatabase), typeof(Weasel.Core.Migrations.DatabaseBase<>), typeof(Weasel.Core.Migrations.IDatabase), typeof(Weasel.Core.Migrations.DatabaseExtensions),
+    ];
 
     /// <summary>The names of the methods of the three types, from the types themselves, that are not pure: listed in the source scan.</summary>
     private static readonly string[] OwnConnectionMembers =
     [
-        .. new[] { typeof(global::Fisher.Storage.FisherDatabase), typeof(AdvancedOperations), typeof(JasperFx.Events.IEventDatabase) }
+        .. OwnConnectionClrTypes
             .SelectMany(static x => x.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .Where(static x => !x.IsSpecialName)
             .Select(static x => x.Name)
@@ -224,6 +256,35 @@ public partial class FisherStorageEnsuringCallTests
         found.Should().NotContain(PureRegistryMembers, "the table's name, the options and the cached lookup are pure");
         found.Should().NotContain(PureFisherMembers, "the feature schemas, the identifier and the options' objects open nothing");
         scan.Calls.Values.SelectMany(static x => x).Should().NotContain(nameof(Probe.Harmless), "a studio method that shares a name is not a Fisher call");
+    }
+
+    /// <summary>
+    /// MAP-P402 3.3: each Weasel member a <c>FisherDatabase</c> inherits and that opens a connection, writes a file or changes what a later call does is banned, and a synthetic call of each - in
+    /// the compiled scan and in the source scan - fires. Without the entry a call of the member would pass both scans unseen.
+    /// </summary>
+    [Fact]
+    public void Every_inherited_weasel_member_that_provisions_is_banned_and_a_synthetic_call_of_each_fires()
+    {
+        IlScan.Result scan = IlScan.Scan(typeof(FisherStorageEnsuringCallTests).Assembly, Provisions);
+        string[] found = [.. scan.Calls.Where(static x => x.Key.Type == typeof(FisherStorageEnsuringCallTests).FullName).Select(static x => x.Key.Member).Distinct().Order(StringComparer.Ordinal)];
+
+        InheritedWeaselMembers.Should().HaveCount(9).And.OnlyHaveUniqueItems();
+        found.Should().Contain(InheritedWeaselMembers, "the compiled scan sees a call of each inherited member through FisherDatabase and through IDatabase");
+
+        foreach (string member in InheritedWeaselMembers)
+        {
+            SourceMembers(Strip("await database." + member + "(token);")).Should().Equal([member], member + " is a listed name in the source scan too");
+        }
+
+        // The members that only answer from fields stay allowed: the scan does not ban the description, the identity or the settings.
+        found.Should().NotContain(["Describe", "get_Identifier", "get_Id", "get_TenantIds", "get_AutoCreate", "ReleaseConnectionPoolAsync"]);
+    }
+
+    [Fact]
+    public void The_daemon_types_are_banned_whole_so_that_a_control_names_its_call_in_the_allow_list()
+    {
+        Types.Should().Contain(["IProjectionDaemon", "IProjectionCoordinator"]);
+        OwnConnectionTypes.Should().Contain(["SqliteDatabase", "DatabaseBase", "IDatabase"], "the inherited Weasel members are banned by their declaring type, minus the pure ones");
     }
 
     [Fact]
@@ -429,6 +490,28 @@ public partial class FisherStorageEnsuringCallTests
         public static Task<long> OwnConnectionInterface(JasperFx.Events.IEventDatabase database) => database.FetchHighestEventSequenceNumber(CancellationToken.None);
 
         public static object[] PureMembers(IDocumentStore store) => [store.Database.BuildFeatureSchemas(), store.Database.StorageIdentifier, store.Advanced.AllObjects(), store.Advanced.AllSchemaNames()];
+
+        public static Task InheritedAssertConnectivity(global::Fisher.Storage.FisherDatabase database) => database.AssertConnectivityAsync();
+
+        public static Microsoft.Data.Sqlite.SqliteConnection InheritedCreateConnection(global::Fisher.Storage.FisherDatabase database) => database.CreateConnection();
+
+        public static Task InheritedWriteCreationScript(global::Fisher.Storage.FisherDatabase database) => database.WriteCreationScriptToFileAsync("script.sql");
+
+        public static Task InheritedWriteScriptsByType(global::Fisher.Storage.FisherDatabase database) => database.WriteScriptsByTypeAsync("scripts");
+
+        public static Task InheritedWriteMigrationFile(global::Fisher.Storage.FisherDatabase database) => database.WriteMigrationFileAsync("migration.sql");
+
+#pragma warning disable CS0618 // the synchronous form is obsolete in Weasel, and exactly why a call of it must fire
+        public static void InheritedEnsureStorageExists(global::Fisher.Storage.FisherDatabase database) => database.EnsureStorageExists(typeof(object));
+#pragma warning restore CS0618
+
+        public static void InheritedMarkAllFeaturesAsChecked(global::Fisher.Storage.FisherDatabase database) => database.MarkAllFeaturesAsChecked();
+
+        public static void InheritedResetSchemaExistenceChecks(global::Fisher.Storage.FisherDatabase database) => database.ResetSchemaExistenceChecks();
+
+        public static void InheritedAddInitializer(global::Fisher.Storage.FisherDatabase database) => database.AddInitializer(null!);
+
+        public static object[] InheritedPureMembers(global::Fisher.Storage.FisherDatabase database) => [database.Describe(), database.Identifier, database.Id, database.TenantIds, database.AutoCreate];
 
         public static int Harmless(Namesake namesake) => namesake.DatabaseFor("x");
     }

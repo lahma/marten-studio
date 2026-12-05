@@ -54,6 +54,8 @@
     <InternalsVisibleTo Include="DataStudio.Marten" />
     <InternalsVisibleTo Include="DataStudio.Marten.Tests" />
     <InternalsVisibleTo Include="DataStudio.Marten.Integration.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Fisher" />
+    <InternalsVisibleTo Include="DataStudio.Fisher.Tests" />
   </ItemGroup>
 
   <!--
