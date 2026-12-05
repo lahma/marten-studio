@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Query;
 using System.Reflection;
 
 using DataStudio.Database.Services.Database;
@@ -116,7 +117,7 @@ public class CapabilityGatingMatrixTests
 
         new(typeof(ISchemaDataService), nameof(ISchemaDataService.ApplyAsync), StudioCapability.ApplySchemaChanges),
 
-        new(typeof(ISqlConsoleService), nameof(ISqlConsoleService.RunSqlAsync), StudioCapability.RunSql),
+        new(typeof(IDatabaseConsoleService), nameof(IDatabaseConsoleService.RunSqlAsync), StudioCapability.RunSql),
 
         // X3 (issue #28): the Plan page's plan of a statement - planned, analyzed, generic or custom - is the console's gate whole
         // (capability, write policy for the database as a whole, guard) and refuses by throwing as RunSqlAsync does, so it is
@@ -263,6 +264,7 @@ public class CapabilityGatingMatrixTests
         [typeof(IQueryService)] = ["BuildExamplesAsync", "ListDocumentTypesAsync", "RunMartenQueryAsync", "WhatIfAsync"],
 
         // PS-1d: the console is the shared seam now, and its run is gated (Mutating); X2's what-if is a gated read.
+        [typeof(IDatabaseConsoleService)] = [],
         [typeof(ISqlConsoleService)] = ["WhatIfAsync", "PlanWhatIfAsync"],
         [typeof(IPlanFactsService)] = [],
         [typeof(ILinqQueryService)] = ["DescribeAsync", "WhatIfAsync"],

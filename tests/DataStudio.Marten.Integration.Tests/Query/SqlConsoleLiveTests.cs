@@ -159,7 +159,7 @@ public class SqlConsoleLiveTests(PostgresFixture fixture) : IAsyncLifetime
 
         result.Succeeded.Should().BeFalse();
         result.Rejection.Should().BeNull("the statement was sent; the database is what refused it");
-        result.Error!.SqlState.Should().Be(QuerySqlErrors.ReadOnlyTransaction);
+        result.Error!.SqlState.Should().Be(PostgresSqlErrors.ReadOnlyTransaction);
 
         (await PersonCountAsync()).Should().Be(before);
     }
@@ -174,9 +174,9 @@ public class SqlConsoleLiveTests(PostgresFixture fixture) : IAsyncLifetime
             impatient.Scope, new SqlConsoleRequest("select pg_sleep(10)"), Token);
 
         result.Succeeded.Should().BeFalse();
-        result.Error!.SqlState.Should().Be(QuerySqlErrors.QueryCanceled);
+        result.Error!.SqlState.Should().Be(PostgresSqlErrors.QueryCanceled);
 
-        QuerySqlErrors.Describe(result.Error, TimeSpan.FromSeconds(1), DataStudio.Marten.Services.MartenText.Instance)
+        PostgresSqlErrors.Describe(result.Error, TimeSpan.FromSeconds(1), DataStudio.Marten.Services.MartenText.Instance)
             .Should().Contain("timed out after 1 s");
     }
 
@@ -308,7 +308,7 @@ public class SqlConsoleLiveTests(PostgresFixture fixture) : IAsyncLifetime
         StudioActionLogEntry entry = harness.Audit.GetLatest()[0];
 
         entry.Succeeded.Should().BeFalse();
-        entry.Message.Should().StartWith(QuerySqlErrors.ReadOnlyTransaction + ":");
+        entry.Message.Should().StartWith(PostgresSqlErrors.ReadOnlyTransaction + ":");
     }
 
     /// <summary>

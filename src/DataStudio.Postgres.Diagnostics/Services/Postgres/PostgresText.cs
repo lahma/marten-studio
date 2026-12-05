@@ -144,6 +144,19 @@ internal static class PostgresText
             "Only what is named like Marten's own (mt_): a Marten store's objects, whose rows are read on the Marten pages",
         OwnerFilterOtherTitle = "Everything not named like Marten's own: this application's objects, and other libraries'",
         RunSqlUnavailable = "Running SQL is not available here.",
+        ConsoleNote =
+            "One statement at a time, inside `BEGIN; SET TRANSACTION READ ONLY` with a statement timeout, and the transaction is always rolled back. "
+            + "The row cap stops the reader; no `limit` is ever appended to what you typed. "
+            + "Explain plans the statement and draws the plan; Explain analyze runs it, in the same read-only transaction, and draws what it did.",
+        ConsoleNoNotices = "Postgres raised no notices.",
+        ConsoleNoPlan =
+            "Explain or Explain analyze draws this statement's plan here - as does an EXPLAIN you type with FORMAT JSON among its options.",
+        ConsolePlannedStatus = "Planned in {0}; nothing ran.",
+        ConsoleAnalyzedStatus = "Ran under EXPLAIN ANALYZE in {0}, and rolled back.",
+        ConsoleAlreadyExplain =
+            "This statement is an EXPLAIN already. Run sends it as it is - with FORMAT JSON among its options it is drawn as a "
+            + "plan - and the Explain buttons explain a statement that is not one.",
+        ConsolePlanTooLarge = "This plan is larger than the studio draws.",
         PlanUnavailable = "Planning a statement is not available here.",
 
         StudioCostCovers =

@@ -58,6 +58,48 @@ public partial class KitNeutralityTests
             "a new name is a leak of one engine into the kit, and a name that went should leave the list: " + string.Join("; ", found));
     }
 
+    /// <summary>The files of the SQL console's shared half (P205A): the kit holds the gate, the audit and the panel, and none of the engine's own words.</summary>
+    private static readonly string[] ConsoleFiles =
+    [
+        "src/DataStudio.Database/Services/Query/DatabaseConsoleService.cs",
+        "src/DataStudio.Database/Services/Query/IDatabaseConsoleEngine.cs",
+        "src/DataStudio.Database/Services/Query/IDatabaseConsoleService.cs",
+        "src/DataStudio.Database/Services/Query/ConsolePlanTree.cs",
+        "src/DataStudio.Database/Services/Query/SqlConsoleModels.cs",
+        "src/DataStudio.Database/Services/Query/QuerySqlErrors.cs",
+        "src/DataStudio.Database/Components/Pages/Query/SqlConsolePanel.razor",
+        "src/DataStudio.Database/Components/Pages/Query/QueryStats.razor",
+        "src/DataStudio.Database/Components/Pages/Query/QueryPlanTree.razor",
+        "src/DataStudio.Database/Components/Pages/Query/DatabaseSqlQuery.razor",
+        "src/DataStudio.Database.Core/Services/Query/SqlExplain.cs",
+        "src/DataStudio.Database.Core/Services/Query/ConsoleCellCaps.cs",
+    ];
+
+    [Fact]
+    public void The_consoles_shared_half_holds_no_sql_text_and_no_engine_type_or_error_code()
+    {
+        foreach (string relative in ConsoleFiles)
+        {
+            string code = Code(File.ReadAllText(RepositoryRoot.Combine(relative.Split('/'))));
+
+            Names().Matches(code).Select(static x => x.Value).Should().BeEmpty(relative + " names an engine");
+            ErrorCodes().Matches(code).Select(static x => x.Value).Should().BeEmpty(relative + " names an engine's error code or session setting");
+
+            if (relative.EndsWith(".cs", StringComparison.Ordinal))
+            {
+                SqlLiterals().Matches(code).Select(static x => x.Value).Should().BeEmpty(relative + " holds a string that is SQL: the engine's own text is the engine's (hard rule 4)");
+            }
+        }
+    }
+
+    /// <summary>A Postgres SQLSTATE the console used to explain, or the session setting that makes it safe.</summary>
+    [GeneratedRegex(@"\b(25006|57014|55P03|42501|READ ONLY|statement_timeout|lock_timeout|hypopg|set_config)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex ErrorCodes();
+
+    /// <summary>A string literal that reads as a statement: a verb and its first word.</summary>
+    [GeneratedRegex(@"""[^""]*\b(select\s+\w|insert\s+into|delete\s+from|update\s+\w+\s+set|explain\s+[(\w])[^""]*""", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex SqlLiterals();
+
     [Theory]
     [InlineData("var x = 1; // ctid", "var x = 1;")]
     [InlineData("/// <summary>Postgres</summary>", "")]

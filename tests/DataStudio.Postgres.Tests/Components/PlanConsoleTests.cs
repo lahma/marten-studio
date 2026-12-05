@@ -1,13 +1,11 @@
 using DataStudio.Services;
-using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Query;
-using DataStudio.Postgres.Services.Settings;
-using DataStudio.Database.Services.Sources;
+
+using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -22,14 +20,7 @@ public class PlanConsoleTests
 
     private static CancellationToken Token => Xunit.TestContext.Current.CancellationToken;
 
-    private static SqlConsoleService Console(PostgresComponentContext context) =>
-        new(
-            ActivatorUtilities.CreateInstance<StudioSourceResolver>(context.Services),
-            context.Services.GetRequiredService<StudioCapabilityGuard>(),
-            context.Services.GetRequiredService<StudioActionLog>(),
-            context.Services.GetRequiredService<IStudioSettings>(),
-            NullLogger<SqlConsoleService>.Instance,
-            context.Services.GetRequiredService<AuthenticationStateProvider>());
+    private static SqlConsoleService Console(PostgresComponentContext context) => ConsoleServices.Create(context);
 
     private static IReadOnlyList<StudioActionLogEntry> Ring(PostgresComponentContext context) =>
         context.Services.GetRequiredService<StudioActionLogService>().GetLatest();

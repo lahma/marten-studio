@@ -16,7 +16,6 @@ using Microsoft.JSInterop;
 using QueryPage = DataStudio.Marten.Components.Pages.Query.Query;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Query;
 using DataStudio.Database.Components.Pages.Query;
 
 namespace DataStudio.Marten.Tests.Query;
@@ -53,7 +52,7 @@ public class QueryPageTests
     private sealed class QueryServices(FakeQueryService instance) : IServiceProvider
     {
         public object? GetService(Type requested) =>
-            requested == typeof(IQueryService) || requested == typeof(DataStudio.Postgres.Services.Sources.ISqlConsoleService)
+            requested == typeof(IQueryService) || requested == typeof(DataStudio.Postgres.Services.Sources.ISqlConsoleService) || requested == typeof(DataStudio.Database.Services.Query.IDatabaseConsoleService)
                 ? instance
                 : null;
     }

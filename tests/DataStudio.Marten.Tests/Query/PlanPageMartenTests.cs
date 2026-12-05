@@ -30,7 +30,7 @@ public class PlanPageMartenTests
         private readonly NoFacts facts = new();
 
         public object? GetService(Type requested) =>
-            requested == typeof(DataStudio.Postgres.Services.Sources.ISqlConsoleService) ? instance
+            requested == typeof(DataStudio.Postgres.Services.Sources.ISqlConsoleService) || requested == typeof(DataStudio.Database.Services.Query.IDatabaseConsoleService) ? instance
             : requested == typeof(IPlanFactsService) ? facts
             : null;
     }

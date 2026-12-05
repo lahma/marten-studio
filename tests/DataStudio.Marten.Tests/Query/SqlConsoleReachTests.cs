@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Query;
 using DataStudio.Services;
 using JasperFx.MultiTenancy;
 

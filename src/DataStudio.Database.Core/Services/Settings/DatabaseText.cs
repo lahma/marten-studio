@@ -112,6 +112,36 @@ internal class DatabaseText
     /// <summary>What the examples panel says with nothing to offer.</summary>
     public required string ExamplesEmpty { get; init; }
 
+    /// <summary>
+    /// What the SQL console's page says, by address, while <c>RunSql</c> is off (issue #88): one sentence, with no option, capability or
+    /// call in it - the visitor is not the one who can set an option, and the capability chip and the audit name it for the host.
+    /// </summary>
+    public required string RunSqlUnavailable { get; init; }
+
+    /// <summary>
+    /// The note under the SQL console's editor: how a statement is run and what bounds it. A span between backticks is drawn as code, and
+    /// nothing else in it is markup.
+    /// </summary>
+    public required string ConsoleNote { get; init; }
+
+    /// <summary>What the console's Messages tab says when the engine raised no notices.</summary>
+    public required string ConsoleNoNotices { get; init; }
+
+    /// <summary>What the console's Plan tab says when the statement did not return a plan.</summary>
+    public required string ConsoleNoPlan { get; init; }
+
+    /// <summary>The status line after an Explain button planned a statement, with <c>{0}</c> for how long it took (<c>1.5 ms</c>).</summary>
+    public required string ConsolePlannedStatus { get; init; }
+
+    /// <summary>The status line after an Explain analyze button ran a statement, with <c>{0}</c> for how long it took (<c>1.5 ms</c>).</summary>
+    public required string ConsoleAnalyzedStatus { get; init; }
+
+    /// <summary>What an Explain button says of a statement that is an <c>EXPLAIN</c> already.</summary>
+    public required string ConsoleAlreadyExplain { get; init; }
+
+    /// <summary>What the console says of a plan drawn as a tree that is larger than the studio draws.</summary>
+    public required string ConsolePlanTooLarge { get; init; }
+
     /// <summary>The Relationships legend's line for a key between plain tables.</summary>
     public required string RelationshipTableKey { get; init; }
 

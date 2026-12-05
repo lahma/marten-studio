@@ -1,18 +1,17 @@
 using Bunit;
 
+using DataStudio.Database.Components.Pages.Query;
+
 using DataStudio.Database.Services.Query;
 using DataStudio.Services;
-using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 
-using DataStudio.Postgres.Components.Pages.Query;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Query;
-using DataStudio.Postgres.Services.Settings;
 using DataStudio.Postgres.Tests.Statements;
-using DataStudio.Database.Services.Sources;
+
+using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Components;
 
@@ -88,7 +87,7 @@ public class SqlConsoleExplainTests
         context.SqlConsole.Runs[0].Request.Explain.Should().Be(SqlExplain.None);
 
         panel.Find("#ms-query-tab-plan").Click();
-        panel.Find(".ms-query-no-plan").TextContent.Should().Be(SqlConsolePanel.NoPlan);
+        panel.Find(".ms-query-no-plan").TextContent.Should().Be(DataStudio.Postgres.Services.Postgres.PostgresText.Instance.ConsoleNoPlan);
     }
 
     [Fact]
@@ -136,14 +135,7 @@ public class SqlConsoleExplainTests
     // The console itself: the guard over what was typed, and the audit
     // ---------------------------------------------------------------------------------------------------------------
 
-    private static SqlConsoleService Console(PostgresComponentContext context) =>
-        new(
-            ActivatorUtilities.CreateInstance<StudioSourceResolver>(context.Services),
-            context.Services.GetRequiredService<StudioCapabilityGuard>(),
-            context.Services.GetRequiredService<StudioActionLog>(),
-            context.Services.GetRequiredService<IStudioSettings>(),
-            NullLogger<SqlConsoleService>.Instance,
-            context.Services.GetRequiredService<AuthenticationStateProvider>());
+    private static SqlConsoleService Console(PostgresComponentContext context) => ConsoleServices.Create(context);
 
     private static IReadOnlyList<StudioActionLogEntry> Ring(PostgresComponentContext context) =>
         context.Services.GetRequiredService<StudioActionLogService>().GetLatest();

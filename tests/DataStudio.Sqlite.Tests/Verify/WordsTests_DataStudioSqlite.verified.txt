@@ -16,6 +16,27 @@ Your account may not browse the database here. The write policy (SqliteOptions.W
 [ConfigurationDeclaresTables]
 false
 
+[ConsoleAlreadyExplain]
+This statement is an EXPLAIN already. Run sends it as it is, and the Explain button explains a statement that is not one.
+
+[ConsoleAnalyzedStatus]
+Ran under EXPLAIN ANALYZE in {0}, and rolled back.
+
+[ConsoleNoNotices]
+SQLite raised no notices.
+
+[ConsoleNoPlan]
+Explain draws this statement's plan here.
+
+[ConsoleNote]
+One statement at a time, on a read-only connection with a statement timeout. The row cap stops the reader; no `limit` is ever appended to what you typed.
+
+[ConsolePlanTooLarge]
+This plan is larger than the studio draws.
+
+[ConsolePlannedStatus]
+Planned in {0}; nothing ran.
+
 [DefinitionCapabilityDenial]
 The definitions of the objects here need SqliteOptions.Capabilities.ViewDefinitions or SqliteOptions.Capabilities.BrowseDatabase.
 
@@ -150,6 +171,9 @@ It points at a table this studio does not draw.
 
 [RowNamedByUnvalidatedKeyMissing]
 The row it names does not exist: SQLite checks a foreign key only while foreign keys are enforced, so rows written without them were never checked.
+
+[RunSqlUnavailable]
+Running SQL is not available here.
 
 [ScopeDeniedEntry]
 Not authorized for this data source or database.

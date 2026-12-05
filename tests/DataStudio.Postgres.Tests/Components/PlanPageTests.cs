@@ -4,6 +4,8 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using DataStudio.Database.Components.Pages.Query;
+
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services.Query;

@@ -14,7 +14,6 @@ using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Marten.Integration.Tests.Query;

@@ -1,8 +1,12 @@
 @using System.Globalization
 @using DataStudio.Components.Json
+@using DataStudio.Database.Services.Query
+@using DataStudio.Database.Services.Settings
+@inject IDatabaseSettings Settings
+@inject StudioDescriptor Descriptor
 
 @*
-    What the run cost, and the three things a person asks next: what SQL was that, what will Postgres do
+    What the run cost, and the three things a person asks next: what SQL was that, what will the engine do
     with it, and did the server say anything. Tabs rather than three stacked panels, because the SQL is
     the one people want and the other two are occasional.
 *@
@@ -64,8 +68,19 @@
         {
             @if (!string.IsNullOrWhiteSpace(Plan))
             {
-                @* X1: the plan as a tree, with its insights, and the JSON Postgres printed under it. *@
-                <PlanView Json="@Plan" Caption="@PlanCaption" Label="Query plan" WhatIf="WhatIf" />
+                @* X1: the plan, drawn by the module's own plan view when it names one (D32), as a tree of text otherwise. *@
+                @if (Descriptor.PlanComponent is { } planComponent)
+                {
+                    <DynamicComponent Type="planComponent" Parameters="@PlanParameters()" />
+                }
+                else
+                {
+                    <pre class="ms-code ms-query-plan-json"><code>@Plan</code></pre>
+                }
+            }
+            else if (PlanTree is IReadOnlyList<ConsolePlanNode> planNodes && planNodes.Count > 0)
+            {
+                <QueryPlanTree Nodes="@planNodes" />
             }
             else
             {
@@ -76,7 +91,7 @@
         {
             @if (Messages.Count == 0)
             {
-                <p class="ms-muted ms-query-no-messages">Postgres raised no notices.</p>
+                <p class="ms-muted ms-query-no-messages">@Settings.Text.ConsoleNoNotices</p>
             }
             else
             {
@@ -103,7 +118,10 @@
     /// <summary>The tab showing anything Postgres raised as a notice.</summary>
     public const string MessagesTab = "Messages";
 
-    private static readonly string[] Tabs = [SqlTab, PlanTab, MessagesTab];
+    private static readonly string[] AllTabs = [SqlTab, PlanTab, MessagesTab];
+    private static readonly string[] TabsWithoutMessages = [SqlTab, PlanTab];
+
+    private string[] Tabs => HasNotices ? AllTabs : TabsWithoutMessages;
 
     private string selected = SqlTab;
 
@@ -143,6 +161,24 @@
     [Parameter]
     public string? Plan { get; set; }
 
+    /// <summary>
+    /// The plan as lines with parents, for an engine whose plan is text (<c>IReadOnlyList&lt;ConsolePlanNode&gt;</c>): drawn by the kit as a tree.
+    /// <see cref="object" /> because a component's parameter is public and the plan's type is not.
+    /// </summary>
+    [Parameter]
+    public object? PlanTree { get; set; }
+
+    /// <summary>The statement an Explain button planned, for the plan view's what-if; <see langword="null" /> for none.</summary>
+    [Parameter]
+    public string? PlanStatement { get; set; }
+
+    /// <summary>
+    /// Whether the engine has a notice channel, so the Messages tab is drawn. A tab with nothing to say is not drawn for an engine that
+    /// cannot say anything.
+    /// </summary>
+    [Parameter]
+    public bool HasNotices { get; set; } = true;
+
     /// <summary>Why there is no plan, when there is none.</summary>
     [Parameter]
     public string? PlanUnavailable { get; set; }
@@ -167,16 +203,33 @@
     public object? WhatIf { get; set; }
 
     private string? shownPlan;
+    private object? shownTree;
 
     protected override void OnParametersSet()
     {
-        if (PlanFirst && !string.IsNullOrWhiteSpace(Plan) && !string.Equals(Plan, shownPlan, StringComparison.Ordinal))
+        bool hasPlan = !string.IsNullOrWhiteSpace(Plan) || PlanTree is not null;
+
+        if (PlanFirst && hasPlan && (!string.Equals(Plan, shownPlan, StringComparison.Ordinal) || !ReferenceEquals(PlanTree, shownTree)))
         {
             selected = PlanTab;
         }
 
         shownPlan = Plan;
+        shownTree = PlanTree;
+
+        if (!HasNotices && string.Equals(selected, MessagesTab, StringComparison.Ordinal))
+        {
+            selected = SqlTab;
+        }
     }
+
+    private Dictionary<string, object?> PlanParameters() => new(StringComparer.Ordinal)
+    {
+        ["Json"] = Plan,
+        ["Caption"] = PlanCaption,
+        ["Statement"] = PlanStatement,
+        ["WhatIf"] = WhatIf,
+    };
 
     private void Select(string tab) => selected = tab;
 }

@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Query;
 using System.Reflection;
 using System.Text;
 
@@ -199,6 +200,12 @@ public class StudioRegistrationTests
         (typeof(IStatementClassifier), ServiceLifetime.Singleton, How.Instance, typeof(MartenStatementClassifier)),
         (typeof(IHorizonContributor), ServiceLifetime.Singleton, How.Type, typeof(MartenHorizonContributor)),
         (typeof(IStudioRuntime), ServiceLifetime.Singleton, How.Factory, typeof(IStudioRuntime)),
+
+        // P205A: the SQL console's gate, audit and log are the kit's (D51), the guarded session the Postgres engine's; the module's service
+        // answers the kit's own interface too, so the console panel asks one thing.
+        (typeof(IDatabaseConsoleEngine), ServiceLifetime.Singleton, How.Type, typeof(PostgresConsoleEngine)),
+        (typeof(IDatabaseConsoleService), ServiceLifetime.Scoped, How.Factory, typeof(IDatabaseConsoleService)),
+        (typeof(DatabaseConsoleService), ServiceLifetime.Scoped, How.Type, typeof(DatabaseConsoleService)),
         (typeof(SqlConsoleService), ServiceLifetime.Scoped, How.Type, typeof(SqlConsoleService)),
         (typeof(ISqlConsoleService), ServiceLifetime.Scoped, How.Factory, typeof(ISqlConsoleService)),
 
@@ -341,6 +348,7 @@ public class StudioRegistrationTests
         // A3: the live-update loop's log words, this studio's own log methods, chosen by its product.
         [typeof(StudioLiveLog)] = typeof(StudioLiveLog),
         [typeof(ISqlConsoleService)] = typeof(SqlConsoleService),
+        [typeof(IDatabaseConsoleService)] = typeof(SqlConsoleService),
         [typeof(HealthMuteKeys)] = typeof(HealthMuteKeys),
 
         // 1.1 (K10's retirement): the accepted-checks validator takes the container's logger factory, to say once that an entry

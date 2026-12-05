@@ -88,6 +88,8 @@ internal static class MartenDescriptor
         Navigation = Navigation,
         Summary = "Documents, event streams, projections and the databases under them.",
         QueryComponent = typeof(Components.Pages.Query.Query),
+        PlanComponent = typeof(DataStudio.Postgres.Components.Pages.Query.PostgresPlanTab),
+        PlanLink = PlanLinks.ForStatement,
         SourceQueryParameter = SourceQueryParameter,
         RetiredCheckCodes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["K10"] = "1.1" },
         SourceNoun = "Marten store",

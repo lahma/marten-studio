@@ -1077,7 +1077,7 @@
 
     private string Describe(SqlError error)
     {
-        string? headline = QuerySqlErrors.Describe(error, Settings.QueryTimeout, Settings.Text);
+        string? headline = PostgresSqlErrors.Describe(error, Settings.QueryTimeout, Settings.Text);
 
         return headline is null
             ? QuerySqlErrors.Summarize(error)

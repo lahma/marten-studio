@@ -1,11 +1,13 @@
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Query;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Postgres.Services.Sources;
 
 /// <summary>
-/// The read-only SQL console: one statement, against the database a scope names, as the visitor's console role.
+/// The Postgres module's SQL console: the kit's (<see cref="IDatabaseConsoleService.RunSqlAsync" />: one statement, against the database a scope
+/// names, as the visitor's console role) and what only Postgres adds to it - the plan of a statement and the what-if of a hypothetical index.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -22,22 +24,8 @@ namespace DataStudio.Postgres.Services.Sources;
 /// predicate around it as if it were scoped - it is not, and saying so is the console's job.
 /// </para>
 /// </remarks>
-internal interface ISqlConsoleService
+internal interface ISqlConsoleService : IDatabaseConsoleService
 {
-    /// <summary>
-    /// Runs one statement in the read-only SQL console.
-    /// </summary>
-    /// <param name="scope">The scope the console is pointed at; its tenant is ignored, never applied.</param>
-    /// <param name="request">The statement and its paging.</param>
-    /// <param name="cancellationToken">Cancels the run.</param>
-    /// <exception cref="StudioCapabilityDeniedException">
-    /// <see cref="StudioCapability.RunSql" /> is off, or the studio is read-only. Nothing is sent.
-    /// </exception>
-    /// <exception cref="StudioNotAuthorizedException">
-    /// The write policy refused this scope for <c>RunSql</c>. Nothing is sent.
-    /// </exception>
-    Task<SqlConsoleResult> RunSqlAsync(StudioScope scope, SqlConsoleRequest request, CancellationToken cancellationToken = default);
-
     /// <summary>
     /// X2: the statement's plan now and under one hypothetical index hypopg imagines - behind the console's own gate
     /// (<c>RunSql</c>, the write policy for the database as a whole, the statement guard), in its read-only transaction, and
