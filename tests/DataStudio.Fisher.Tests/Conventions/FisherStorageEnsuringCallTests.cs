@@ -64,6 +64,9 @@ public partial class FisherStorageEnsuringCallTests
         "AddTenantAsync", "DisableTenantAsync", "RemoveTenantAsync", "EnableTenantAsync", "AddDatabaseRecordAsync",
         // Weasel's own members a FisherDatabase inherits (MAP-P402 3.3): each opens a connection, creates a file or a table, writes a script to disk, or changes what a later call will do.
         .. InheritedWeaselMembers,
+        // REVIEW-4F F1: arbitrary SQL and migrations on Fisher's own connection, reached through an explicit interface implementation (IStorageDatabase), a Weasel extension on IConnectionSource<T>
+        // or the migrator the pure get_Migrator hands out. Banned by name, on any owner.
+        "RunSql", "RunSqlAsync", "CreateStorageConnection", "ApplyAllAsync",
     ];
 
     /// <summary>
@@ -82,6 +85,8 @@ public partial class FisherStorageEnsuringCallTests
         "IDocumentStoreDiagnostics", "IDocumentStoreDiagnosticsWriter", "IEventStore", "IQuerySession", "IDocumentSession", "IDocumentOperations", "ISessionFactory", "IDocumentCleaner",
         // The daemon's own surface: a write that controls it names each call in the allow-list (MAP-P402 3.2).
         "IProjectionDaemon", "IProjectionCoordinator",
+        // REVIEW-4F F1: Weasel's extensions that run SQL on a database's own connection, Hi-Lo's sequence (it writes), and the concrete daemon classes a cast reaches.
+        "ConnectionSourceExtensions", "ISequence", "JasperFxAsyncDaemon", "FisherProjectionDaemon",
     ];
 
     /// <summary>
@@ -124,8 +129,12 @@ public partial class FisherStorageEnsuringCallTests
             "ApplySchemaChanges: creates or migrates the tables of one file under CreateOrUpdate, after the typed confirmation of the file's name and the rendered preview; audited on failure as on success"),
     ];
 
-    /// <summary>The types of which every member is listed but the pure ones: their reads open Fisher's own connection and their writes write (N1).</summary>
-    private static readonly string[] OwnConnectionTypes = ["FisherDatabase", "AdvancedOperations", "IEventDatabase", "SqliteDatabase", "DatabaseBase", "IDatabase", "DatabaseExtensions"];
+    /// <summary>
+    /// The types of which every member is listed but the pure ones: their reads open Fisher's own connection and their writes write (N1). Derived from <c>FisherDatabase</c> itself - its base
+    /// types and every interface it implements, explicit implementations included - and not typed in, so that an interface the next Fisher or Weasel gives it is banned until someone reads it
+    /// (REVIEW-4F F1); <see cref="FisherDatabase_gains_no_interface_nobody_has_read" /> then fails, to make that reading happen.
+    /// </summary>
+    private static readonly string[] OwnConnectionTypes = [.. OwnConnectionClrTypes.Select(static x => x.Name.Split('`')[0]).Distinct(StringComparer.Ordinal)];
 
     /// <summary>
     /// The members of <see cref="OwnConnectionTypes" /> that open nothing and write nothing (read at <c>v2.0.0-rc.4</c>): the feature schemas Fisher builds from the options
@@ -137,7 +146,14 @@ public partial class FisherStorageEnsuringCallTests
         "BuildFeatureSchemas", "FindFeature", "get_StorageIdentifier", "get_Identifier", "AllAsyncProjectionShardNames", "get_HiloSequenceDefaults",
         "ToDatabaseScript", "AllObjects", "AllSchemaNames",
         // What the inherited Weasel types answer from fields and options with no I/O (read at Weasel v10.0.0): the description, the migrator, the identity and the settings.
-        "Describe", "get_AutoCreate", "get_Migrator", "get_Id", "get_TenantIds", "get_ConnectionString", "get_ResourceMigrationFailureMode", "ReleaseConnectionPoolAsync",
+        "Describe", "get_AutoCreate", "get_Migrator", "get_Id", "get_TenantIds", "get_ConnectionString", "get_ResourceMigrationFailureMode",
+        // Not ReleaseConnectionPoolAsync: it opens nothing, but it clears the host's own pool for the file (Weasel DatabaseBase.cs:421-425), and no read needs it.
+    ];
+
+    /// <summary>The base types and interfaces of a <c>FisherDatabase</c>, read at Fisher <c>v2.0.0-rc.4</c>, Weasel <c>v10.0.0</c> and JasperFx <c>v3.20.0</c> (REVIEW-4F F1): each banned whole but for the names in <see cref="PureFisherMembers" />.</summary>
+    private static string[] ReviewedOwnConnectionTypes =>
+    [
+        "FisherDatabase", "SqliteDatabase", "DatabaseBase", "IStorageDatabase", "ISequenceSource", "IConnectionSource", "IDatabase", "IDatabaseWithMigrationLogger", "IEventDatabase",
     ];
 
     /// <summary>Names too common in studio code for the source scan to list (the compiled scan still bans every one of them on the three types).</summary>
@@ -147,11 +163,28 @@ public partial class FisherStorageEnsuringCallTests
     /// The CLR types behind <see cref="OwnConnectionTypes" />: Fisher's own and the three Weasel types a <c>FisherDatabase</c> inherits from (<c>SqliteDatabase</c>, <c>DatabaseBase&lt;T&gt;</c> and
     /// <c>IDatabase</c>, with its extension class), so that a member the next Weasel release adds is banned until someone reads it.
     /// </summary>
-    private static Type[] OwnConnectionClrTypes =>
-    [
-        typeof(global::Fisher.Storage.FisherDatabase), typeof(AdvancedOperations), typeof(JasperFx.Events.IEventDatabase),
-        typeof(Weasel.Sqlite.SqliteDatabase), typeof(Weasel.Core.Migrations.DatabaseBase<>), typeof(Weasel.Core.Migrations.IDatabase), typeof(Weasel.Core.Migrations.DatabaseExtensions),
-    ];
+    private static Type[] OwnConnectionClrTypes
+    {
+        get
+        {
+            Type database = typeof(global::Fisher.Storage.FisherDatabase);
+            List<Type> types = [typeof(AdvancedOperations), typeof(Weasel.Core.Migrations.DatabaseExtensions), typeof(Weasel.Core.ConnectionSourceExtensions)];
+
+            for (Type? type = database; type is not null && type != typeof(object); type = type.BaseType)
+            {
+                types.Add(Open(type));
+            }
+
+            types.AddRange(database.GetInterfaces().Select(Open));
+
+            return [.. types.Where(static x => !IsFrameworkType(x)).Distinct()];
+        }
+    }
+
+    private static Type Open(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+
+    private static bool IsFrameworkType(Type type) =>
+        type.Assembly.GetName().Name is { } name && (name.StartsWith("System", StringComparison.Ordinal) || name is "mscorlib" or "netstandard" || name.StartsWith("Microsoft.", StringComparison.Ordinal));
 
     /// <summary>The names of the methods of the three types, from the types themselves, that are not pure: listed in the source scan.</summary>
     private static readonly string[] OwnConnectionMembers =
@@ -277,8 +310,67 @@ public partial class FisherStorageEnsuringCallTests
         }
 
         // The members that only answer from fields stay allowed: the scan does not ban the description, the identity or the settings.
-        found.Should().NotContain(["Describe", "get_Identifier", "get_Id", "get_TenantIds", "get_AutoCreate", "ReleaseConnectionPoolAsync"]);
+        found.Should().NotContain(["Describe", "get_Identifier", "get_Id", "get_TenantIds", "get_AutoCreate"]);
     }
+
+    /// <summary>
+    /// REVIEW-4F F1: a pinned list of the interfaces and base types a <c>FisherDatabase</c> has, as read at Fisher <c>v2.0.0-rc.4</c> and Weasel <c>v10.0.0</c>. The ban is derived from the type, so a new
+    /// one is banned at once; this test fails to make someone read it (its members, and which are pure) and add it here.
+    /// </summary>
+    [Fact]
+    public void FisherDatabase_gains_no_interface_nobody_has_read()
+    {
+        string[] reviewed = ReviewedOwnConnectionTypes;
+        string[] actual = [.. OwnConnectionTypes.Where(static x => x is not ("AdvancedOperations" or "DatabaseExtensions" or "ConnectionSourceExtensions")).Order(StringComparer.Ordinal)];
+
+        actual.Should().Equal(reviewed.Order(StringComparer.Ordinal), "FisherDatabase now has a base type or an interface that is banned whole but was never read; read its members, list the pure ones in PureFisherMembers and add it to ReviewedOwnConnectionTypes");
+        OwnConnectionTypes.Should().Contain(["IStorageDatabase", "ISequenceSource", "IConnectionSource", "IDatabase", "IEventDatabase", "SqliteDatabase", "DatabaseBase", "AdvancedOperations"]);
+    }
+
+    /// <summary>
+    /// REVIEW-4F F1: <c>new SqliteConnection(file.Database.ConnectionString)</c> is a writable connection that no Fisher, JasperFx or Weasel predicate can see. Every read goes through the SQLite
+    /// module's runner, which opens the guarded read-only one; the module constructs no connection of its own, in the compiled assembly or in its source.
+    /// </summary>
+    /// <summary>REVIEW-4F F1: each of the new bans fires on a synthetic call, through the interface, the extension, the migrator, the sequence and the concrete daemon.</summary>
+    [Fact]
+    public void Each_ban_added_for_the_explicit_interfaces_and_the_connection_source_extensions_fires()
+    {
+        IlScan.Result scan = IlScan.Scan(typeof(FisherStorageEnsuringCallTests).Assembly, Provisions);
+        string[] found = [.. scan.Calls.Where(static x => x.Key.Type == typeof(FisherStorageEnsuringCallTests).FullName).Select(static x => x.Key.Member).Distinct().Order(StringComparer.Ordinal)];
+
+        found.Should().Contain(["RunSql", "RunSqlAsync", "CreateStorageConnection", "ApplyAllAsync", "ReleaseConnectionPoolAsync", "SequenceFor", "NextInt", "StartAllAsync"]);
+        scan.Calls.Keys.Where(static x => x.Type == typeof(FisherStorageEnsuringCallTests).FullName).Select(static x => x.Target).Distinct()
+            .Should().Contain(["ConnectionSourceExtensions", "IStorageDatabase", "ISequenceSource", "ISequence", "JasperFxAsyncDaemon"]);
+
+        foreach (string member in new[] { "RunSql", "RunSqlAsync", "CreateStorageConnection", "ApplyAllAsync" })
+        {
+            SourceMembers(Strip("await database." + member + "(sql);")).Should().Equal([member], member + " is a listed name in the source scan too");
+        }
+    }
+
+    [Fact]
+    public void The_module_never_constructs_a_SqliteConnection_of_its_own()
+    {
+        IlScan.Result scan = IlScan.Scan(typeof(FisherOptions).Assembly, ConstructsAConnection);
+
+        scan.Unresolved.Should().BeEmpty("a call the scan cannot judge is a failure, never a skip");
+        scan.Calls.Keys.Should().BeEmpty("the module reads through the SQLite module's guarded runner and constructs no connection");
+
+        string[] offenders = [.. SourceFiles().Where(static x => ConstructsInSource(Strip(File.ReadAllText(x)))).Select(static x => Path.GetFileName(x))];
+        offenders.Should().BeEmpty();
+
+        // The scan can see one: a synthetic construction in this assembly, and the source pattern on text.
+        IlScan.Scan(typeof(FisherStorageEnsuringCallTests).Assembly, ConstructsAConnection).Calls.Keys.Select(static x => x.Member).Should().Contain(".ctor");
+        ConstructsInSource(Strip("var c = new SqliteConnection(file.Database.ConnectionString);")).Should().BeTrue();
+        ConstructsInSource(Strip("var c = new Microsoft.Data.Sqlite.SqliteConnection(text);")).Should().BeTrue();
+        ConstructsInSource(Strip("var b = new SqliteConnectionStringBuilder(text);")).Should().BeFalse("a builder opens nothing");
+        ConstructsInSource(Strip("// new SqliteConnection(text)")).Should().BeFalse();
+    }
+
+    private static bool ConstructsAConnection(MethodBase target) => target is ConstructorInfo && target.DeclaringType == typeof(Microsoft.Data.Sqlite.SqliteConnection);
+
+    private static bool ConstructsInSource(string stripped) =>
+        Regex.IsMatch(stripped, @"\bnew\s+(?:Microsoft\s*\.\s*Data\s*\.\s*Sqlite\s*\.\s*)?SqliteConnection\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
     [Fact]
     public void The_daemon_types_are_banned_whole_so_that_a_control_names_its_call_in_the_allow_list()
@@ -512,6 +604,30 @@ public partial class FisherStorageEnsuringCallTests
         public static void InheritedAddInitializer(global::Fisher.Storage.FisherDatabase database) => database.AddInitializer(null!);
 
         public static object[] InheritedPureMembers(global::Fisher.Storage.FisherDatabase database) => [database.Describe(), database.Identifier, database.Id, database.TenantIds, database.AutoCreate];
+
+        // REVIEW-4F F1: each new ban fires.
+        public static Task BannedRunSqlAsync(global::Fisher.Storage.FisherDatabase database) => Weasel.Core.ConnectionSourceExtensions.RunSqlAsync(database, "delete from fi_event_progression");
+
+#pragma warning disable CS0618 // the synchronous form is obsolete in Weasel, and exactly why a call of it must fire
+        public static void BannedRunSql(global::Fisher.Storage.FisherDatabase database) => Weasel.Core.ConnectionSourceExtensions.RunSql(database, "delete from fi_event_progression");
+#pragma warning restore CS0618
+
+        public static Task BannedStorageRunSql(Weasel.Storage.IStorageDatabase database) => database.RunSqlAsync("delete from fi_event_progression");
+
+        public static System.Data.Common.DbConnection BannedStorageConnection(Weasel.Storage.IStorageDatabase database) => database.CreateStorageConnection();
+
+        public static Task BannedReleasePool(global::Fisher.Storage.FisherDatabase database) => database.ReleaseConnectionPoolAsync().AsTask();
+
+        public static Task BannedApplyAll(global::Fisher.Storage.FisherDatabase database, System.Data.Common.DbConnection connection, Weasel.Core.SchemaMigration migration) =>
+            database.Migrator.ApplyAllAsync(connection, migration, JasperFx.AutoCreate.All);
+
+        public static object BannedSequence(Weasel.Core.Sequences.ISequenceSource source) => source.SequenceFor(typeof(object));
+
+        public static int BannedSequenceNext(Weasel.Core.Sequences.ISequence sequence) => sequence.NextInt();
+
+        public static Task BannedDaemonBase(global::Fisher.Events.Daemon.FisherProjectionDaemon daemon) => daemon.StartAllAsync();
+
+        public static Microsoft.Data.Sqlite.SqliteConnection ConstructsOne(string connectionString) => new(connectionString);
 
         public static int Harmless(Namesake namesake) => namesake.DatabaseFor("x");
     }

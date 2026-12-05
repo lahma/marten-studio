@@ -50,8 +50,10 @@ internal sealed class FisherWriteGate
     }
 
     /// <summary>
-    /// Requires <paramref name="capability" />, asks both policies and resolves the scope with the capability named. Every refusal is audited, against the scope that was refused; what the
-    /// resolution itself cannot find (<see cref="KeyNotFoundException" />, <see cref="StudioStoreUnavailableException" />) is the caller's to audit as a refused write.
+    /// Requires <paramref name="capability" />, asks both policies and resolves the scope with the capability named. <b>Every refusal is audited here, against the scope that was refused, and then
+    /// thrown</b>: the capability's, each policy's, and what the resolution cannot find (<see cref="KeyNotFoundException" />, <see cref="StudioStoreUnavailableException" />: a file that is not
+    /// there, a database or store that is not known, a store that will not build). <b>A caller must not audit any of these again</b> - one refusal is one ring entry - and audits only what happens
+    /// after the gate returned.
     /// </summary>
     /// <param name="capability">The capability the write needs.</param>
     /// <param name="requested">What the visitor selected.</param>
@@ -61,6 +63,8 @@ internal sealed class FisherWriteGate
     /// <param name="cancellationToken">Cancels the resolution.</param>
     /// <exception cref="StudioCapabilityDeniedException">The capability is off.</exception>
     /// <exception cref="StudioNotAuthorizedException">A policy refused.</exception>
+    /// <exception cref="KeyNotFoundException">The file does not exist, the database or the tenant is not known, or the store is not registered: audited, then thrown with the studio's own sentence.</exception>
+    /// <exception cref="StudioStoreUnavailableException">The store could not be built: audited, then thrown.</exception>
     public async ValueTask<FisherResolvedScope> AuthorizeAsync(
         StudioCapability capability,
         StudioScope requested,
@@ -100,6 +104,12 @@ internal sealed class FisherWriteGate
         catch (StudioNotAuthorizedException)
         {
             audit.RecordScopeDenied(effective, DatabaseAccess.WritePolicyName(settings), action, target, capability);
+            throw;
+        }
+        catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
+        {
+            // Nothing was changed, and the entry says so: the sentence is the studio's own (FisherScope's and the resolver's), never the host's words.
+            audit.Record(action, target, succeeded: false, StudioLogValue.CapText(exception.Message), capability, effective);
             throw;
         }
     }

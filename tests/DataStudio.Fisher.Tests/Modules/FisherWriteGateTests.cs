@@ -100,7 +100,7 @@ public class FisherWriteGateTests
     }
 
     [Fact]
-    public async Task A_file_that_does_not_exist_is_never_opened_and_the_gate_lets_the_caller_audit_the_refusal()
+    public async Task A_file_that_does_not_exist_is_never_opened_and_the_gate_audits_the_refusal_itself()
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         await file.StopStoreAsync();
@@ -115,6 +115,12 @@ public class FisherWriteGateTests
             .Should().ThrowAsync<KeyNotFoundException>();
 
         File.Exists(missing).Should().BeFalse("a file that does not exist is never opened, so never created");
+
+        // REVIEW-4F F2: the gate audits what it cannot resolve itself, once, in the studio's own sentence: a caller adds nothing.
+        StudioActionLogEntry entry = Entries(scope).Should().ContainSingle().Subject;
+        entry.Succeeded.Should().BeFalse();
+        entry.Capability.Should().Be("EditDocuments");
+        entry.Message.Should().Be(FisherWords.DatabaseNotCreated("gone.db", "gone.db", "default"));
         FisherFileProof.Of(file.Folder).Should().BeEquivalentTo(before);
     }
 
