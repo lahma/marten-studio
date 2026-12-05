@@ -61,6 +61,7 @@ public class FisherStoreInfoServiceTests
         database.Identity.Should().Be("store.db");
         database.Name.Should().Be("store.db");
         database.Error.Should().BeNull();
+        database.Remark.Should().BeNull("a file that exists has nothing to say beside its name (UI-5 N3)");
 
         FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
     }
@@ -106,7 +107,9 @@ public class FisherStoreInfoServiceTests
 
         store.IsAvailable.Should().BeTrue();
         store.ServerVersion.Should().BeNull("a file that is not there is never opened to ask it");
-        store.Databases.Should().ContainSingle().Which.Name.Should().Be("later.db");
+        DatabaseOverview database = store.Databases.Should().ContainSingle().Subject;
+        database.Name.Should().Be("later.db");
+        database.Remark.Should().Be(FisherWords.NoFileYet, "UI-5 N3: a tenant whose file is absent says so beside its name");
         files.Entries().Should().Equal(before);
     }
 

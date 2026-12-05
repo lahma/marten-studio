@@ -2,6 +2,7 @@ using Bunit;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using DataStudio.Fisher.Services;
 using DataStudio.Fisher.Tests.Sql;
 using DataStudio.Fisher.Tests.Support;
 using DataStudio.StoreKit.Components.Pages;
@@ -72,6 +73,46 @@ public sealed class FisherKitWithoutSlotsTests
         page.Markup.Should().NotContain("Server", "a file is on no server, so the Stores page draws no server column");
         page.FindAll(".ms-stores-check-all, .ms-stores-check, .ms-stores-health").Should().BeEmpty();
         page.FindAll("tr.ms-table-row a").Select(static x => x.TextContent.Trim()).Should().NotContain("Health");
+    }
+
+    /// <summary>UI-5 N3: the card's heading names the store once, and a file that exists has no remark beside its name.</summary>
+    [Fact]
+    public async Task The_stores_page_names_a_store_once_and_remarks_nothing_on_a_file_that_exists()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await using FisherComponentContext context = await ContextAsync(file);
+
+        context.Navigate("studio/fisher/stores");
+        IRenderedComponent<Stores> page = context.Render<Stores>();
+
+        page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().ContainSingle());
+        page.Find(".ms-stores-store .ms-section-title").TextContent.Replace("Current", string.Empty, StringComparison.Ordinal).Trim().Should().Be("Default");
+        page.FindAll(".ms-stores-store .ms-section-key").Should().BeEmpty();
+        page.FindAll(".ms-database-remark").Should().BeEmpty();
+    }
+
+    /// <summary>UI-5 N3: a tenant whose file does not exist is listed with the module's remark beside its name, on the Stores page and on the Overview's database card.</summary>
+    [Fact]
+    public async Task A_database_whose_file_does_not_exist_says_so_beside_its_name_on_the_stores_page_and_the_overview()
+    {
+        using TempFiles files = new();
+        using FisherComponentContext context = await FisherKitPagesContext.Create(
+            options => options.Connection(files.ConnectionStringFor("later.db")),
+            options => options.Capabilities = new FisherCapabilities { BrowseDatabase = true }).ReadyAsync();
+
+        context.Navigate("studio/fisher/stores");
+        IRenderedComponent<Stores> stores = context.Render<Stores>();
+
+        stores.WaitForAssertion(() => stores.FindAll("tr.ms-table-row").Should().ContainSingle());
+        stores.Find("tr.ms-table-row .ms-database-remark").TextContent.Trim().Should().Be(FisherWords.NoFileYet);
+        stores.Find("tr.ms-table-row td:nth-child(2)").TextContent.Should().StartWith("later.db");
+
+        context.Navigate("studio/fisher");
+        IRenderedComponent<Overview> overview = context.Render<Overview>();
+
+        overview.WaitForAssertion(() => overview.FindAll(".ms-database-card").Should().ContainSingle());
+        overview.Find(".ms-database-card .ms-database-remark").TextContent.Trim().Should().Be(FisherWords.NoFileYet);
+        files.Entries().Should().BeEmpty("the pages never create the file");
     }
 
     [Fact]

@@ -69,7 +69,11 @@
             <section class="ms-section ms-stores-store" @key="store.Key">
                 <h2 class="ms-section-title">
                     @store.DisplayName
-                    <code class="ms-section-key">@store.Key</code>
+                    @* The key is drawn beside the name only when it reads differently (the Overview's rule, written once in StoreNaming). *@
+                    @if (StoreNaming.ShowsKeyBesideName(store.DisplayName, store.Key))
+                    {
+                        <code class="ms-section-key">@store.Key</code>
+                    }
                     @if (IsCurrent(store))
                     {
                         <span class="ms-chip ms-stores-current">Current</span>
@@ -94,6 +98,8 @@
                                 @store.Tenancy.Words
                                 @if (store.Tenancy.Kind != StoreTenancyKind.Single && !HasPerTenantData(store))
                                 {
+                                    @* The words are a phrase without a full stop, and Blazor trims the whitespace between a text and an element: the separator is written out, as an expression, so it is kept. *@
+                                    @(StoreNaming.SentenceEnd(store.Tenancy.Words))
                                     <span class="ms-muted ms-stores-tenant-is-database">Each tenant is a database here; choose one in the header.</span>
                                 }
                             </span>
@@ -167,7 +173,13 @@
                                             {
                                                 <td class="ms-table-cell ms-table-cell-mono">@database.Server</td>
                                             }
-                                            <td class="ms-table-cell ms-table-cell-mono">@database.Name</td>
+                                            <td class="ms-table-cell ms-table-cell-mono">
+                                                @database.Name
+                                                @if (database.Remark is { Length: > 0 } remark)
+                                                {
+                                                    <span class="ms-muted ms-database-remark">@remark</span>
+                                                }
+                                            </td>
                                             @if (Slots.StoresHealthCell is { } healthCell)
                                             {
                                                 <DynamicComponent Type="healthCell" Parameters="@StoresHealthCellSlot.Parameters(new StudioScope(store.Key, database.Identity, null), database.Identity, glanceRefresh, checks)" />

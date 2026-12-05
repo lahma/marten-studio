@@ -435,6 +435,9 @@ no event storage yet
 [NoEventYet]
 no event yet
 
+[NoFileYet]
+No file yet: the application creates it when it first writes for this tenant. The studio never does.
+
 [NotAFisherSource]
 Data Studio's Fisher module declares the objects of a Fisher store only.
 

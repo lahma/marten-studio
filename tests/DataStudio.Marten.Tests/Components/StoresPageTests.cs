@@ -120,7 +120,7 @@ public class StoresPageTests
         await using StudioComponentContext context = new();
         context.StoreInfo
             .WithDatabases("default", "Default", "db-a")
-            .WithUnavailableStore("broken", "Broken", "no connection string was configured " + new string('x', 5_000));
+            .WithUnavailableStore("broken", "Broken store", "no connection string was configured " + new string('x', 5_000));
 
         IRenderedComponent<Stores> page = context.Render<Stores>();
 
@@ -210,6 +210,59 @@ public class StoresPageTests
 
         sections[1].QuerySelectorAll(".ms-stores-tenants-link").Should().BeEmpty("no conjoined type and no conjoined events: nothing per tenant to show");
         sections[1].QuerySelector(".ms-stores-tenant-is-database")!.TextContent.Trim().Should().Be("Each tenant is a database here; choose one in the header.");
+    }
+
+    /// <summary>UI-5 N3: the card's heading names a store once ("Default" under the key "default"), and draws the key when it reads differently; the Overview applies the same rule.</summary>
+    [Fact]
+    public async Task A_key_that_reads_as_the_display_name_is_not_drawn_beside_it_and_a_different_one_is()
+    {
+        await using StudioComponentContext context = new();
+        context.StoreInfo.WithDatabases("default", "Default", "db-a").WithDatabases("master", "Main store", "db-b");
+
+        IRenderedComponent<Stores> page = context.Render<Stores>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-stores-store").Should().HaveCount(2));
+
+        IElement[] sections = [.. page.FindAll(".ms-stores-store")];
+        sections[0].QuerySelector(".ms-section-title")!.TextContent.Replace("Current", string.Empty, StringComparison.Ordinal).Trim().Should().Be("Default");
+        sections[0].QuerySelectorAll(".ms-section-key").Should().BeEmpty();
+        sections[1].QuerySelector(".ms-section-key")!.TextContent.Trim().Should().Be("master");
+    }
+
+    /// <summary>UI-5 N3: the tenancy's words and the note after them are two sentences, not "configuredEach tenant ...".</summary>
+    [Fact]
+    public async Task The_tenancy_cell_of_a_database_per_tenant_store_reads_as_two_sentences()
+    {
+        await using StudioComponentContext context = new();
+        context.StoreInfo.WithDatabases("without", "Without", "db-b");
+        context.StoreInfo.Stores[0] = context.StoreInfo.Stores[0] with { ConjoinedDocumentTypes = 0 };
+
+        IRenderedComponent<Stores> page = context.Render<Stores>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-stores-store").Should().ContainSingle());
+        string cell = string.Join(' ', page.Find(".ms-stores-tenancy .ms-kv-value").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+
+        cell.Should().Be("A database per tenant, configured. Each tenant is a database here; choose one in the header.");
+    }
+
+    /// <summary>UI-5 N3: a remark the module computed for a database is drawn after its name, in the Name cell; a database with none draws no remark.</summary>
+    [Fact]
+    public async Task A_remark_of_a_database_is_drawn_after_its_name()
+    {
+        await using StudioComponentContext context = new();
+        context.StoreInfo.WithDatabases("default", "Default", "with-remark", "plain");
+        context.StoreInfo.Stores[0] = context.StoreInfo.Stores[0] with
+        {
+            Databases = [.. context.StoreInfo.Stores[0].Databases.Select(static x => x.Identity == "with-remark" ? x with { Remark = "No file yet." } : x)],
+        };
+
+        IRenderedComponent<Stores> page = context.Render<Stores>();
+
+        page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().HaveCount(2));
+
+        IElement[] rows = [.. page.FindAll("tr.ms-table-row")];
+        rows[0].QuerySelector("td:nth-child(3) .ms-database-remark")!.TextContent.Trim().Should().Be("No file yet.");
+        rows[1].QuerySelectorAll(".ms-database-remark").Should().BeEmpty();
     }
 
     [Fact]
