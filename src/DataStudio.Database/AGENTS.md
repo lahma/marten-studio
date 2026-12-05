@@ -8,7 +8,7 @@ The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the produ
 
 **D51 — Two modules that do the same thing share a kit, and a host runs one database module.** `DataStudio.Database.Core` (no ASP.NET Core, no driver)
 holds what the engines and the database kit share: the store, database and tenant scope, the source seam over `DbConnection`, the browser's model, the
-words (`DatabaseText`) and settings (`IDatabaseCoreSettings`) every database module answers, the shared log events (`DatabaseLog`) and the version
+words (`DatabaseText`) and settings (`IDatabaseCoreSettings`) every database module answers, the shared log events (`DatabaseLog`), the health history's pure types (`DataStudio.Database.Services.Health`, which the store kit reads the lag history through, D53) and the version
 guard. `DataStudio.Database` (the database kit: the shell, the core and ASP.NET Core only) holds the pages and services every database module shows. A
 kit's pages are compiled at the kit's own root (`/database`) and served at the segment of the module that brings it (`StudioDescriptor.PagesSegment`); a
 page knows its module by its assembly, so a kit serves one module per process, and **a host adds one database module**: Postgres, Marten, SQLite or

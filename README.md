@@ -80,7 +80,7 @@ A host runs one database module (Marten, Postgres or SQLite), and Kafka beside i
 dotnet add package DataStudio.Marten --prerelease
 ```
 
-The twelve packages are released together at one version and pin each other exactly, so upgrade them together. Any release
+The thirteen packages are released together at one version and pin each other exactly, so upgrade them together. Any release
 may change what your code compiles against, so pin the version you tested
 ([docs/stability.md](https://github.com/lahma/marten-studio/blob/main/docs/stability.md)). Depending on the module, they need
 `Marten` (floor `10.0.0-rc.4`, below 11), `Npgsql` (floor `9.0.4`), `Microsoft.Data.Sqlite.Core` (floor `8.0.0`, no native SQLite), `Confluent.Kafka` (floor `2.14.0`) or `Dekaf` (floor
