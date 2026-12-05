@@ -2,7 +2,7 @@
 SQLite keeps no body for an aggregate or any other function: a function is code in the application.
 
 [BrowseCapabilityDenial]
-The rows of every object here need FisherOptions.Capabilities.BrowseDatabase.
+The rows of objects Fisher does not own need FisherOptions.Capabilities.BrowseDatabase.
 
 [BrowseEmptyListDenial]
 No schema is browsable here: a SQLite database has one, main, and it is not listed.
@@ -14,7 +14,7 @@ Your account may not browse the database here. The source policy (FisherOptions.
 Your account may not browse the database here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this data source and database.
 
 [ConfigurationDeclaresTables]
-false
+true
 
 [ConsoleAlreadyExplain]
 This statement is an EXPLAIN already. Run sends it as it is, and the Explain button explains a statement that is not one.
@@ -41,7 +41,7 @@ This plan is larger than the studio draws.
 Planned in {0}; nothing ran.
 
 [DefinitionCapabilityDenial]
-The definitions of the objects here need FisherOptions.Capabilities.ViewDefinitions or FisherOptions.Capabilities.BrowseDatabase.
+The definitions of objects Fisher does not own need FisherOptions.Capabilities.ViewDefinitions or FisherOptions.Capabilities.BrowseDatabase.
 
 [EngineName]
 SQLite
@@ -107,7 +107,7 @@ false
 false
 
 [HasObjectOwners]
-false
+true
 
 [HasTenants]
 false
@@ -125,7 +125,7 @@ Its definition names a table the host hides from the studio, so it is not shown.
 SQLite refused a read
 
 [InboundStoreDocumentReason]
-A store's document table: its rows are read through the store's own screens.
+A Fisher document table: its rows are never read raw.
 
 [IndexStatisticsNote]
 Sizes are known only where this SQLite has the dbstat table, and they are as of the last time the file was written. A SQLite index keeps no scan counters; ANALYZE refreshes the row estimates.
@@ -167,7 +167,7 @@ It belongs to another data source, and the source policy (FisherOptions.StoreAut
 It belongs to another data source, and the write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that data source.
 
 [OutboundStoreDocumentReason]
-A store's document: open it in the store's own screens.
+A Fisher document: its table's rows are never read raw.
 
 [OwnSchemaFlag]
 (null)
@@ -176,10 +176,10 @@ A store's document: open it in the store's own screens.
 (null)
 
 [OwnerFilterOtherTitle]
-Everything else: this application's objects
+Only what Fisher does not own: this application's own objects, and other libraries'
 
 [OwnerFilterStoreTitle]
-Only the objects a store library keeps in this database, whose rows are never read here
+Only what Fisher owns: its document tables, its event store, its projections' tables and its own bookkeeping
 
 [RelationshipCountSource]
 sqlite_stat1
@@ -245,31 +245,31 @@ data source
 the data source's
 
 [StoreDefinitionDenial]
-The definitions of a store library's own objects here need FisherOptions.Capabilities.BrowseDatabase: FisherOptions.Capabilities.ViewDefinitions covers the host's own objects only.
+The definitions of Fisher's own objects here need FisherOptions.Capabilities.BrowseDatabase: FisherOptions.Capabilities.ViewDefinitions covers the host's own objects only.
 
 [StoreDependencyDenial]
-This view reads a table a store library keeps for itself, whose rows are never read here.
+This view reads a table Fisher keeps for itself, whose rows are never read here.
 
 [StoreDocumentRowsDenial]
-A store's document table is read through the store's own screens, never raw.
+A Fisher document table's rows are never read raw.
 
 [StoreEventStoreRowsDenial]
-A store's event tables are read through the store's own screens, never raw.
+Fisher's event store tables are never read raw.
 
 [StoreInfrastructureRowsDenial]
-A store's own bookkeeping tables are never browsed raw.
+Fisher's own bookkeeping tables are never browsed raw.
 
 [StoreInternalTitle]
-A store library's own object. Its rows are never read here.
+Fisher's own bookkeeping. Its rows are never read here.
 
 [StoreName]
-the store library
+Fisher
 
 [StoreNotice]
 (null)
 
 [StoreOwnObjects]
-a store library's own objects
+Fisher's own objects
 
 [StrictTableTitle]
 A STRICT table: SQLite enforces each column's declared type, and refuses a value of another type instead of converting it

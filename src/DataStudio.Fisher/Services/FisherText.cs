@@ -5,7 +5,8 @@ namespace DataStudio.Fisher.Services;
 
 /// <summary>
 /// The Fisher module's words: every sentence the shared studio says in the module's own (<see cref="DatabaseText" />). The pages the module brings are the SQLite module's, so the words
-/// are SQLite's, spelled with this module's options type and the name of its store policy, which is what a host reads to set an option.
+/// are SQLite's, spelled with this module's options type and the name of its store policy, which is what a host reads to set an option, and with the store's name: Fisher's objects have
+/// owners, and its configuration declares its tables (<see cref="SqliteStoreFacts" />).
 /// </summary>
 /// <remarks>
 /// The actor of a sentence is Data Studio, never a module, and no sentence names another module's product or driver (<c>ProductNamesTests</c>, <c>FisherWordsTests</c>).
@@ -19,7 +20,10 @@ internal static class FisherText
     public const string ScopePolicyOptionName = "StoreAuthorizationPolicy";
 
     /// <summary>The Fisher module's words: the one instance.</summary>
-    public static DatabaseText Instance { get; } = SqliteText.Create(OptionsName, ScopePolicyOptionName);
+    public static DatabaseText Instance { get; } = SqliteText.Create(
+        OptionsName,
+        ScopePolicyOptionName,
+        new SqliteStoreFacts("Fisher", HasObjectOwners: true, ConfigurationDeclaresTables: true));
 }
 
 /// <summary>
