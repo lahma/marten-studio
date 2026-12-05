@@ -10,9 +10,12 @@ place where the operation happens, and recorded whether it succeeded or not.
 The Postgres module, which the Marten module is built on, runs the same way against the `NpgsqlDataSource`s an
 application registered. It has no mutating operation at all: its four capabilities are reads authorized like writes. The
 Kafka module reads the clusters the application's own credentials can describe, and never writes
-([kafka.md](kafka.md)). Everything below holds for the Marten and Postgres modules unless a section says otherwise;
-[The Postgres module](#the-postgres-module) says what differs, and the Kafka module's own rules (its policies, its redaction,
-its limits) are in [kafka.md](kafka.md).
+([kafka.md](kafka.md)). The SQLite module reads the SQLite databases the application registered, and never writes either; its guard is not the Postgres
+module's, because SQLite has no read-only transaction and no statement timeout, and runs in the application's own process: the connection is the guard
+([sqlite.md](sqlite.md#the-guard), D52), the console runs one statement on it under limits and is refused on a SQLite older than 3.50.2
+([sqlite.md](sqlite.md#the-sql-console)), and what is audited is the same set of reads authorized like writes. Everything below holds for the Marten and
+Postgres modules unless a section says otherwise; [The Postgres module](#the-postgres-module) says what differs, [The SQLite module](#the-sqlite-module) what the
+SQLite module's security model is, and the Kafka module's own rules (its policies, its redaction, its limits) are in [kafka.md](kafka.md).
 
 This page is the long form of the READMEs' *Security model and limits*. It says what the studio
 guarantees, what it merely makes harder, and what you have to configure yourself.
@@ -608,9 +611,29 @@ The Postgres module has the same three layers, the same switches and the same st
   wherever the host chooses. On the page the counts are under the source policy and the application names under
   `ViewDatabaseActivity`.
 
+## The SQLite module
+
+The SQLite module has the three layers and the switches of the others (`SqliteOptions.SourceAuthorizationPolicy` against a `SqliteResource(Source, Database, Capability)`,
+which has no tenant; `WriteAuthorizationPolicy`; `ReadOnly`), three capabilities that are all reads authorized like writes (`RunSql`, `BrowseDatabase`, `ViewDefinitions`),
+and no mutating operation at all. What differs is the guard, because SQLite is a library in the application's own process:
+
+- **The connection is the guard (D52).** Every statement, a visitor's console statement included, runs on a connection of the studio's own, never one of the host's:
+  opened `Mode=ReadOnly` and never pooled, with `PRAGMA query_only` on, an authorizer that allows only reads and denies `ATTACH` and `DETACH` (which also stops
+  `VACUUM INTO`), a 2 s busy timeout, a 64 MiB value limit (64 KiB in the console) and an interrupt at `QueryTimeout`. Nothing parses SQL to decide what is safe.
+- **The console runs one statement,** prepared under the authorizer, with a statement of at most 32 KiB and at most 100 columns in a result or an intermediate row; it is refused before any connection is
+  made on a SQLite older than 3.50.2 (CVE-2025-6965) or one whose version cannot be read, and there is no override. Functions the application registers for its whole
+  process are reachable from it as from any connection of that process; `load_extension()` is refused.
+- **What is audited.** A rows read, a definition, the sizes measurement and every console statement are in the Activity ring and in the application's log
+  (the console's statement whole up to 32 KB as 9204 and 9205, in the ring cut to one line of 200 characters), written on failure and refusal as well as on success.
+  The host's connection string is never shown, logged or audited.
+
+[sqlite.md](sqlite.md) is the long form.
+
 ## The SQL console
 
-`RunSql` is off by default like every other capability. What makes the console safe when it *is* on is
+This section is the Postgres module's, and the Marten module's over its databases; the SQLite module's console has a guard of its own ([above](#the-sqlite-module)).
+
+`RunSql` is off by default like every other capability. What makes the Postgres console safe when it *is* on is
 the transaction, not the parser.
 
 ### What the database guarantees

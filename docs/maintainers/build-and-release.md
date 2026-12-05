@@ -344,7 +344,10 @@ None of these can be done from this repository, and the first tag will fail with
    seven 2.0 ids (`DataStudio`, `DataStudio.Postgres`, `DataStudio.Postgres.Diagnostics`, `DataStudio.Marten`,
    `DataStudio.Kafka`, `DataStudio.Kafka.Core`, `DataStudio.Kafka.Wolverine`), 3.0's eighth, `DataStudio.Kafka.Confluent`, and its ninth, `DataStudio.Kafka.Dekaf`, need no policy of their own. Before
    the tag that first pushes an id, confirm that the id is unowned on nuget.org (search with `semVerLevel=2.0.0`, or a prerelease is not found): the 2.0 ids before 2.0.0's
-   first tag, `DataStudio.Kafka.Confluent` before 3.0.0-preview.1 (whose push it then made under the policy) and `DataStudio.Kafka.Dekaf` before 3.0.0-preview.2 (unowned on 2026-11-30).
+   first tag, `DataStudio.Kafka.Confluent` before 3.0.0-preview.1 (whose push it then made under the policy) and `DataStudio.Kafka.Dekaf` before 3.0.0-preview.2 (unowned on 2026-11-30), and `DataStudio.Database.Core`, `DataStudio.Database` and `DataStudio.Sqlite` before 3.0.0-preview.6, whose
+   push is their first: nuget.org's flat container answered 404 for each of the three on 2026-12-05 (and 200 for `DataStudio.Postgres`), so they were unowned then. **Check that each new id is free
+   (and that the trusted publishing policy covers it) before the tag that first publishes it**: `Publish` pushes in dependency order and stops at the first failure, so an id someone else owns
+   leaves a partial release on nuget.org that no re-run can complete.
 2. **GitHub → Settings → Environments → `nuget`**, with a deployment branch/tag policy of `v*`. This is the
    second claim the nuget.org policy matches on, and it is what keeps a workflow run from a branch out of
    the publishing path.

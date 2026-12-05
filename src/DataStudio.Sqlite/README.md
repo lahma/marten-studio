@@ -105,19 +105,23 @@ service layer, asked of your write policy by name, and written to the audit log)
 SQLite has no read-only transaction and no statement timeout, so **the connection is the guard**. Every statement the studio runs,
 a visitor's console statement included, runs on a connection of the studio's own, never one of yours: opened `Mode=ReadOnly`, never
 pooled, with `PRAGMA query_only` on, an authorizer that allows only reads and denies `ATTACH` (which also stops `VACUUM INTO`), a
-2 s busy timeout so a read never holds your writer for long, a 64 MiB value limit and an interrupt that stops a statement that runs
+2 s busy timeout (a studio read waits for your writer for at most that long; how long a read holds it off is `QueryTimeout`'s), a 64 MiB value limit and an interrupt that stops a statement that runs
 past `QueryTimeout`. Nothing parses SQL to decide what is safe.
 
 ## The SQL console
 
-One statement at a time, on that connection, inside the application's own process, with `EXPLAIN QUERY PLAN` drawn as a tree. `QueryTimeout`
-stops a statement between rows, not inside one, so a single row is bounded by limits instead: a value the console builds or reads is at most 1 MiB
-(the browser reads up to 64 MiB), a result has at most 100 columns and a function call at most 127 arguments. Functions the application registers for its whole process
+One statement at a time, on that connection, inside the application's own process, with `EXPLAIN QUERY PLAN` drawn as a tree. SQLite checks the
+interrupt while it works through a statement, so `QueryTimeout` stops a running statement, a long `count(*)` included; what it cannot stop is one function call that builds one
+value (a long `printf`, a large `replace`), and the limits bound that: the console's connection reads the schema first and then lowers its own limits, so a value it builds or reads is
+at most 64 KiB (it shows at most 1,024 characters of a cell; a larger stored value is not selected, while `length()` still answers, and the browser, which reads up to 64 MiB, shows its start),
+a statement is at most 32 KiB, and a result or an intermediate row has at most 100 columns (a `select` through a view wider than that is refused in the console; the browser reads it).
+At these limits the memory a statement can make SQLite use stays under about 300 MB. Functions the application registers for its whole process
 are reachable from the console as from any connection; `load_extension()` itself is refused. **The console is refused on a SQLite older
 than 3.50.2** (CVE-2025-6965, memory corruption through a query with more aggregate terms than the columns available), or one whose
 version cannot be read, before any connection is made. There is no override, and a distribution that backported the fix to an older
 SQLite is refused by version all the same: update the bundle your application runs. The studio's own pages, which build their
-statements, are not affected.
+statements, are not affected by that refusal; the database browser has a floor of its own, **SQLite 3.37** (`pragma_table_list`), below which its pages say so and the Overview,
+Connection and Storage pages keep working.
 
 ## What it never does
 

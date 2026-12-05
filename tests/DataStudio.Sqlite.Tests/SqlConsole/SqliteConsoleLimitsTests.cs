@@ -176,7 +176,7 @@ public sealed class SqliteConsoleLimitsTests
 
         SqliteConsoleRunner.MaxValueBytes.Should().Be(1024 * 1024);
         SqliteWords.ConsoleValueTooLarge.Should().Contain("1 MiB");
-        SqliteText.Instance.ConsoleNote.Should().Contain("1 MiB").And.Contain("100 columns").And.Contain("between rows");
+        SqliteText.Instance.ConsoleNote.Should().Contain("1 MiB").And.Contain("100 columns").And.Contain("is interrupted").And.Contain("one function call that builds one value").And.NotContain("between rows");
         SqliteConsoleRunner.MaxResultColumns.Should().Be(100);
         SqliteConsoleRunner.MaxFunctionArguments.Should().Be(127);
         SqliteReadConnection.MaxValueBytes.Should().BeGreaterThan(SqliteConsoleRunner.MaxValueBytes);

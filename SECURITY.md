@@ -3,7 +3,7 @@
 ## Supported versions
 
 Data Studio's packages ship together, at one version, each pinned exactly to the ones below it: `DataStudio`,
-`DataStudio.Postgres.Diagnostics`, `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Kafka.Core`, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Dekaf` (from 3.0),
+`DataStudio.Database.Core` and `DataStudio.Database` (from 3.0), `DataStudio.Postgres.Diagnostics`, `DataStudio.Postgres`, `DataStudio.Marten`, `DataStudio.Sqlite` (from 3.0), `DataStudio.Kafka.Core`, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Dekaf` (from 3.0),
 `DataStudio.Kafka` and `DataStudio.Kafka.Wolverine`. Security fixes are made in the latest release line only.
 
 | Version | Supported |
@@ -29,7 +29,7 @@ is ready; you are credited in the advisory unless you ask not to be.
 Data Studio is an admin UI that runs inside your own application, with its data sources, stores, Kafka credentials and
 roles. What it guards, and how, is written down in [docs/security.md](docs/security.md), and for the Kafka module in
 [docs/kafka.md](docs/kafka.md): each module's three authorization layers, the capabilities (all off by default), the two
-read-only switches, the read-only transaction under the SQL console, the audit, and what is masked from whom.
+read-only switches, the read-only transaction under the Postgres SQL console, the SQLite module's read-only connection (D52, [docs/sqlite.md](docs/sqlite.md#the-guard)) and its console's version refusal, the audit, and what is masked from whom.
 
 A report that the studio lets a visitor do what those documents say a host's configuration allowed (a capability the host
 turned on, a policy that admits everybody) is a configuration question rather than a vulnerability. One where the studio

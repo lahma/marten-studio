@@ -539,10 +539,10 @@
             {
                 values.Add(new KeyValuePair<string, string>(key.LinkedColumns[i], value));
             }
-            else if (HasNoKeyValue(page, row, key.Columns[i]))
+            else if (NamesNoKeyValue(page, row, key.Columns[i]))
             {
-                // A part that is not NULL and that the engine cannot name (a blob, an infinity) or that the server cut (it is not the value) would be left out, and the rows this link filters to
-                // would be more than the key names: no link.
+                // A part that the engine cannot name (a blob, an infinity), that the server cut (it is not the value) or that is NULL would be left out, and the rows this link filters to
+                // would be more than the key names: no link. A composite key with a NULL part references nothing (MATCH SIMPLE), so there is no row to show.
                 return null;
             }
         }
@@ -571,15 +571,15 @@
             "Show the rows of " + key.Table + " where " + filter);
     }
 
-    /// <summary>Whether the column's cell holds a value that is not NULL and names no key value: one the server cut (it is not the value), or one the engine says so of (a blob's cell, a stored infinity).</summary>
-    private bool HasNoKeyValue(TableRowPage page, TableRow row, string column)
+    /// <summary>Whether the column's cell names no key value: it is NULL (a composite key with a NULL part references nothing), the server cut it (it is not the value), or the engine says so of it (a blob's cell, a stored infinity).</summary>
+    private bool NamesNoKeyValue(TableRowPage page, TableRow row, string column)
     {
         for (int i = 0; i < page.Columns.Count && i < row.Cells.Count; i++)
         {
             if (string.Equals(page.Columns[i].Name, column, StringComparison.Ordinal))
             {
                 SqlCell cell = row.Cells[i];
-                return cell.Kind != SqlCellKind.Null && (cell.IsTruncated || Engine.KeyFromCell(cell) is null);
+                return cell.Kind == SqlCellKind.Null || cell.IsTruncated || Engine.KeyFromCell(cell) is null;
             }
         }
 

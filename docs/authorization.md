@@ -19,7 +19,7 @@ nobody.
    three resources are unrelated on purpose, and no module falls back to another's policy: a handler written for one is
    never handed another's resource.
 3. **A module's write policy** - *each mutating call*, against the same resource with the capability name attached:
-   `WriteAuthorizationPolicy` on the Marten and Postgres modules (it falls back to the module's resource policy when you
+   `WriteAuthorizationPolicy` on the Marten, Postgres and SQLite modules (it falls back to the module's resource policy when you
    configure only one), and `KafkaOptions.CapabilityAuthorizationPolicy` on the Kafka module (it falls back to the cluster
    policy).
 

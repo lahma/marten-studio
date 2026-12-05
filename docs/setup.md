@@ -14,7 +14,7 @@ Data Studio is twelve packages, released together at one version.
 | `DataStudio.Sqlite` | The SQLite module, for any application that registers a `DbDataSource` over SQLite; brings no native SQLite | `.AddSqlite()` | `/studio/sqlite/…` |
 | `DataStudio.Postgres.Diagnostics` | The findings in your own code, with no UI and no ASP.NET Core: a worker, a job host, a shared library | `services.AddPostgresDiagnostics()` | none |
 | `DataStudio.Database` | The pages and services the database modules share (the database browser, the query page, Relationships, the scope selector); brought by `DataStudio.Postgres`, `DataStudio.Marten` and `DataStudio.Sqlite` | none: take a database module | none |
-| `DataStudio.Database.Core` | What the diagnostics engine and the database pages share, with no ASP.NET Core and no database driver; brought by `DataStudio.Postgres.Diagnostics` | none: take the package that needs it | none |
+| `DataStudio.Database.Core` | What the diagnostics engine and the database pages share, with no ASP.NET Core and no database driver; brought by `DataStudio.Postgres.Diagnostics` and by the database kit, so by every database module | none: take the package that needs it | none |
 | `DataStudio.Kafka` | The Kafka module, over the application's own Kafka credentials; needs no database module | `.AddKafka()` | `/studio/kafka/…` |
 | `DataStudio.Kafka.Core` | The Kafka engine, with no ASP.NET Core and no Kafka client; brought by `DataStudio.Kafka` | none: take `DataStudio.Kafka` | none |
 | `DataStudio.Kafka.Confluent` | The Kafka engine's Confluent.Kafka driver: the client the Kafka module reads with. A Kafka host takes it, or the Dekaf driver, beside `DataStudio.Kafka` | `kafka.AddCluster(...)` or `kafka.UseConfluent()` | none |
@@ -27,7 +27,7 @@ browser, Sessions, the health advisor and its pages, the SQL console, Relationsh
 Otherwise take `DataStudio.Postgres` alone: it references Npgsql and no Marten, JasperFx or Weasel package, and browses
 the application's own data sources. If the application keeps its data in SQLite, take `DataStudio.Sqlite`: it references
 `Microsoft.Data.Sqlite.Core` and no native SQLite, so the library the application runs is the one that reads. A host runs one database
-module, and `.AddSqlite()` beside `.AddPostgres()` or `.AddMarten()` is refused. If the application has Kafka, add `DataStudio.Kafka` beside either, or alone: a host
+module, and `.AddSqlite()` beside `.AddPostgres()` or `.AddMarten()` is refused. If the application has Kafka, add `DataStudio.Kafka` beside any of the three, or alone: a host
 with only Kafka gets no Postgres module, no engine and no Npgsql. And if all you want is the health advisor's findings in
 your own code - a worker that mails a daily summary, a shared library - take `DataStudio.Postgres.Diagnostics` alone, the
 engine the Postgres module is built on, which has no ASP.NET Core in it

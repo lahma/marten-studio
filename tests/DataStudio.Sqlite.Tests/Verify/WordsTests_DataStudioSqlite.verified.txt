@@ -29,7 +29,7 @@ SQLite has no notices to raise.
 Explain draws this statement's query plan here - as does an EXPLAIN QUERY PLAN you type.
 
 [ConsoleNote]
-One statement at a time, on a connection that only reads: the file is opened read-only (a shared-memory database cannot be), `PRAGMA query_only` is on, and an authorizer refuses anything that writes, attaches a database or loads code. No value over 1 MiB and no result of over 100 columns is read. A statement that runs past the query timeout is interrupted between rows, never inside one. The row cap stops the reader; no `limit` is ever appended to what you typed. Explain draws the statement's query plan as SQLite plans it, and nothing runs.
+One statement at a time, on a connection that only reads: the file is opened read-only (a shared-memory database cannot be), `PRAGMA query_only` is on, and an authorizer refuses anything that writes, attaches a database or loads code. No value over 1 MiB and no result of over 100 columns is read. A statement that runs past the query timeout is interrupted, a long scan or count included; what cannot be interrupted is one function call that builds one value, which the limits bound. The row cap stops the reader; no `limit` is ever appended to what you typed. Explain draws the statement's query plan as SQLite plans it, and nothing runs.
 
 [ConsolePlanNotATree]
 This plan's lines do not form a tree, so it cannot be drawn.
