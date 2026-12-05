@@ -22,6 +22,32 @@ The sixth preview of 3.0.
 - **Breaking:** the log categories of the services that moved are `DataStudio.Database.*` (for example
   `DataStudio.Database.Services.StudioState`); a host that filters logs on a `DataStudio.Postgres.*` category of one of them filters on
   `DataStudio.Database` too, or on `DataStudio`.
+- **New package: `DataStudio.Sqlite`, the SQLite module** (`.AddSqlite()`, the twelfth package, at the family's one version): Data Studio for an application
+  that registers a `DbDataSource` over SQLite, or lists a set of SQLite databases itself (`AddDatabaseSource`, a file per tenant). It shows the overview, the
+  tables, views, indexes and triggers and their rows, Relationships, the Connection page (the connection string's settings one by one, never the string) and the
+  Storage page (the file, its pages and free space, and the tables' sizes measured on demand with `dbstat`). Every capability (`BrowseDatabase`,
+  `ViewDefinitions`, `RunSql`) is off by default, authorized like a write and audited; the module never writes, never connects at registration and brings no
+  native SQLite: it references `Microsoft.Data.Sqlite.Core` (floor `8.0.0`), never `Microsoft.Data.Sqlite` or a bundle, so the library your application runs
+  is the one that reads. A host runs one database module (`.AddSqlite()` beside `.AddPostgres()` or `.AddMarten()` is refused). See `docs/sqlite.md`.
+- SQLite: every statement the studio runs, a visitor's console statement included, runs on a connection of its own that can only read: opened read-only and
+  never pooled, with `PRAGMA query_only` on, an authorizer that denies everything but reads (and `ATTACH`, which also stops `VACUUM INTO`), a 2 s busy
+  timeout, a 64 MiB value limit and an interrupt at `QueryTimeout`. A private `:memory:` database is refused, saying why.
+- SQLite: the SQL console, one statement at a time, read-only on that connection, with a 1 MiB value limit (a larger stored value is not selected in the
+  console; `length()` and `substr()` still work), a 100-column and a 127-argument limit, and `EXPLAIN QUERY PLAN` drawn as a tree; there is no
+  `EXPLAIN ANALYZE` and no notice channel, so it has neither. `QueryTimeout` stops a statement between rows, not inside one. **It is refused on a SQLite older than 3.50.2** (CVE-2025-6965), or one whose version cannot be read, before any
+  connection is made, and there is no override: a distribution that backported the fix to an older SQLite is refused by version too, so update the SQLite your
+  application runs.
+- SQLite: a row key, cursor or locator in an address carries the value's storage class (SQLite types a value, not a column), a primary key is the row key only
+  where it cannot be NULL, and any other rowid table is read by `rowid`, with a note that `VACUUM` may renumber the rowids of a table with no
+  `INTEGER PRIMARY KEY`. A trigger has no function and no state, so its grid has neither column. A failed read is titled in SQLite's own words, and its code chip
+  says "SQLite result code" where Postgres says "SQLSTATE".
+- The SQL console's Explain button says what the module plans the statement with: `EXPLAIN QUERY PLAN` for SQLite, `EXPLAIN (FORMAT JSON)` for Postgres and
+  Marten, which is what it said before.
+- **Fix, every database module:** the "Show the rows" link of a foreign-key cell is no longer offered when any part of a composite key is cut on the server
+  (as it is not for a blob part): the link would have filtered on the other parts alone and shown more rows than the key names.
+- The build adds `--sqlite-version` (env `SQLITE_VERSION`: `floor`, `latest` or an exact version), as it has for Marten, Npgsql, Confluent.Kafka and Dekaf;
+  `Pack` packs `DataStudio.Sqlite` at the `Microsoft.Data.Sqlite.Core` floor only and asserts its nuspec (exact pins on `DataStudio`, `DataStudio.Database.Core`
+  and `DataStudio.Database`, the floor, no bundle). Nothing about the other packages changes.
 
 # 3.0.0-preview.5
 

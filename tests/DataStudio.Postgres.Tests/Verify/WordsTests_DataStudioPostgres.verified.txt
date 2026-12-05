@@ -118,8 +118,14 @@ There is no example to offer.
 [ExamplesIntro]
 Catalog reads that run against any database. Click one to load it.
 
+[ExplainTitle]
+Plans the statement with EXPLAIN (FORMAT JSON) and draws the plan. Nothing runs.
+
 [ExportSourceNoun]
 data source
+
+[FailureCodeTitle]
+SQLSTATE
 
 [FewerConnectionsRemedyCode]
 // Fewer connections per process, in the connection string each data source is built from:

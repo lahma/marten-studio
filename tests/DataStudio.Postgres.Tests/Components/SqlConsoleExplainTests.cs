@@ -41,6 +41,7 @@ public class SqlConsoleExplainTests
         context.SqlConsole.Next = Plan("15-offset-plain");
 
         var panel = context.Render<SqlConsolePanel>();
+        panel.Find(".ms-query-explain").GetAttribute("title").Should().Contain("EXPLAIN (FORMAT JSON)", "the Postgres words say what Postgres plans the statement with");
         panel.Find("#ms-query-sql").Change("select * from t order by id offset 150000 limit 10");
         await panel.InvokeAsync(() => panel.Find(".ms-query-explain").Click());
 

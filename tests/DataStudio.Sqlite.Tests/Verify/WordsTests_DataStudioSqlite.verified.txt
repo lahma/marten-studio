@@ -61,6 +61,12 @@ There is no example to offer.
 [ExamplesIntro]
 Catalog reads that run against any SQLite database. Click one to load it.
 
+[ExplainTitle]
+Plans the statement with EXPLAIN QUERY PLAN and draws the plan. Nothing runs.
+
+[FailureCodeTitle]
+SQLite result code
+
 [FilterValuesHaveKinds]
 true
 
@@ -389,6 +395,36 @@ The factory returned no data source.
 
 [FactoryReturnedNoDatabaseSource]
 The factory returned no database source.
+
+[FailureBusyTitle]
+The database is busy
+
+[FailureCannotOpenTitle]
+The database file could not be opened
+
+[FailureDamagedTitle]
+The database file is damaged
+
+[FailureLockedTitle]
+The table is locked
+
+[FailureNoModuleTitle]
+The virtual table's module is not built into this SQLite
+
+[FailureRefusedByGuardTitle]
+The studio's read guard refused the statement
+
+[FailureTableChangedTitle]
+The table changed under this page
+
+[FailureTimedOutTitle]
+The read timed out
+
+[FailureTitleOther]
+The read failed
+
+[FailureValueTooLargeTitle]
+A value is too large to read
 
 [FreePagesSentence]
 Free pages are reused by later writes, and only VACUUM (or incremental_vacuum when auto_vacuum is incremental) gives them back to the file system.

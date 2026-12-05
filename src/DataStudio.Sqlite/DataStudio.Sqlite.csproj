@@ -5,13 +5,14 @@
     <RootNamespace>DataStudio.Sqlite</RootNamespace>
     <PackageId>DataStudio.Sqlite</PackageId>
     <Title>Data Studio for SQLite</Title>
-    <!-- Not packable yet: the package is packed once it has a module to register (AddSqlite, its pages), and the packet that adds them turns this on together
-         with its README, its package validation and the Pack assertions (the exact pins of DataStudio and DataStudio.Database.Core, the pack-only-at-the-floor guard).
-         Until then it is a project of this repository and nothing a host can take. -->
-    <IsPackable>false</IsPackable>
+    <IsPackable>true</IsPackable>
     <Product>Data Studio</Product>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>sqlite;database;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
     <Description>The SQLite pages of Data Studio: an embeddable Blazor Server admin UI for the SQLite databases an ASP.NET Core application already registers.</Description>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- A new id has no release to compare with (3.0.0-preview.6 is its first): no baseline until the release that follows, as DataStudio.Database and DataStudio.Database.Core have. -->
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
     <!-- Selects the conditional Microsoft.Data.Sqlite.Core PackageVersion row in Directory.Packages.props (AGENTS.md D3). -->
     <DataStudioSqlitePinsSqlite>true</DataStudioSqlitePinsSqlite>
   </PropertyGroup>
@@ -20,6 +21,11 @@
     <IsTrimmable>false</IsTrimmable>
     <IsAotCompatible>false</IsAotCompatible>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../icon.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
@@ -49,11 +55,49 @@
   </ItemGroup>
 
   <!--
+    The SQLite module depends on exactly its own DataStudio, DataStudio.Database.Core and DataStudio.Database: `DataStudio [x.y.z]`, `DataStudio.Database.Core [x.y.z]` and
+    `DataStudio.Database [x.y.z]` in the nuspec, not NuGet's default `>= x.y.z`. The assemblies are one program split in files - each of the three grants this assembly its
+    internals - so a module beside another build of any of them is a MissingMethodException on the first internal signature that moved. The same mechanism, for the same reason, as
+    DataStudioPostgresPinsDiagnosticsExactly in src/DataStudio.Postgres/DataStudio.Postgres.csproj (GenerateNuspec hands PackTask @(_ProjectReferencesWithVersions); bracketing each
+    version after _GetProjectReferenceVersions is the whole change; both names are NuGet-private, so the build's Pack target also asserts the nuspec text). A host that ends up
+    with another build anyway is stopped at startup by Internal/SqliteVersionGuard.cs.
+  -->
+  <Target Name="DataStudioSqlitePinsShellExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio'))' == ''"
+           Text="DataStudio.Sqlite must depend on exactly its own DataStudio build, and pack found no DataStudio project reference to pin." />
+  </Target>
+
+  <Target Name="DataStudioSqlitePinsCoreExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Database.Core'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Database.Core'))' == ''"
+           Text="DataStudio.Sqlite must depend on exactly its own DataStudio.Database.Core build, and pack found no DataStudio.Database.Core project reference to pin." />
+  </Target>
+
+  <Target Name="DataStudioSqlitePinsDatabaseKitExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Database'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Database'))' == ''"
+           Text="DataStudio.Sqlite must depend on exactly its own DataStudio.Database build, and pack found no DataStudio.Database project reference to pin." />
+  </Target>
+
+  <!--
     The package is packed at the Microsoft.Data.Sqlite.Core floor and nowhere else - the same refusal, for the same reason, as PostgresPackOnlyAtTheNpgsqlFloor in
     src/DataStudio.Postgres/DataStudio.Postgres.csproj: a nupkg packed after a restore at another version would say `Microsoft.Data.Sqlite.Core >= <that>` and raise every host's.
     Two checks, because the property is not what NuGet packs from: the dependency range comes from project.assets.json, so a restore at another version followed by a pack with
     no-restore would pass a property-only check. The library key "Microsoft.Data.Sqlite.Core/<floor>", quotes included (" in the pattern), must be in that file. No assets file is
-    a refusal, not a pass. Not exercised until the package is packable (IsPackable above), and the packet that turns that on adds the build's own Pack refusal.
+    a refusal, not a pass. The build's own Pack refusal (Build.Sqlite.cs) fails first and names the Fallout parameter; this is the refusal for a bare `dotnet pack`.
   -->
   <Target Name="SqlitePackOnlyAtTheSqliteFloor" BeforeTargets="GenerateNuspec">
     <PropertyGroup>

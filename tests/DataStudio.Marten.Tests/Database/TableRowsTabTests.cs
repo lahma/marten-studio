@@ -352,6 +352,49 @@ public class TableRowsTabTests
         Query(href, "q").Should().Be("sched_name = QuartzScheduler job_name = job-1");
     }
 
+    [Fact]
+    public async Task A_foreign_key_with_a_part_the_server_cut_offers_no_link_because_it_would_match_more_rows_than_the_key_names()
+    {
+        await using var context = await RowUiData.ContextAsync();
+
+        const string ForeignKey = "fk_pair";
+
+        DatabaseObjectDetail detail = FakeDatabaseObjects.Detail(FakeTableRows.Schema, FakeTableRows.Table) with
+        {
+            ForeignKeysOut =
+            [
+                new DatabaseForeignKeyInfo(
+                    ForeignKey,
+                    FakeTableRows.Schema, FakeTableRows.Table, ["part_a", "part_b"],
+                    FakeTableRows.Schema, "pairs", ["a", "b"],
+                    true, null, true, "no action", "no action"),
+            ],
+        };
+
+        // Two rows with no key of their own: the first has its part_a cut on the server (it is not the value), the second has both parts whole.
+        context.TableRows.Page = RowUiData.PageOf(
+            [
+                RowUiData.Column("part_a", 1, "text"),
+                RowUiData.Column("part_b", 2, "text", references: [new TableRowColumnReference(ForeignKey, FakeTableRows.Schema, "pairs")]),
+            ],
+            [
+                new TableRow(null, "(0,1)", [RowUiData.Text("one…", truncated: true, fullLength: 5000), RowUiData.Text("two")]),
+                new TableRow(null, "(0,2)", [RowUiData.Text("one"), RowUiData.Text("two")]),
+            ],
+            key: null,
+            mode: TableRowPagingMode.Locator,
+            schema: FakeTableRows.Schema,
+            name: FakeTableRows.Table);
+
+        var tab = RowUiData.RenderTab(context, detail: detail);
+
+        Cell(tab, 0, "part_b").QuerySelector("a.ms-row-fk-link").Should().BeNull("a filter on part_b alone would show the parent's rows of every part_a");
+
+        string href = Cell(tab, 1, "part_b").QuerySelector("a.ms-row-fk-link")!.GetAttribute("href")!;
+
+        Query(href, "q").Should().Be("a = one b = two");
+    }
+
     // ----------------------------------------------------------------------------------------------
     // Paging
     // ----------------------------------------------------------------------------------------------
@@ -549,6 +592,7 @@ public class TableRowsTabTests
 
         IElement failure = tab.Find(".ms-row-state-failed");
         failure.GetAttribute("data-sqlstate").Should().Be(sqlState);
+        failure.QuerySelector(".ms-row-state-code")!.GetAttribute("title").Should().Be("SQLSTATE", "the Postgres words call the engine's code its SQLSTATE");
         failure.QuerySelector(".ms-row-state-title")!.TextContent.Should().StartWith(title);
         failure.QuerySelector(".ms-row-state-text")!.TextContent.Should().Be(sentence);
 

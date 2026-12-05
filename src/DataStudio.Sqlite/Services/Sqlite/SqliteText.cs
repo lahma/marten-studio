@@ -58,6 +58,8 @@ internal sealed class SqliteText : DatabaseText
             "One statement at a time, on a connection that only reads: the file is opened read-only, `PRAGMA query_only` is on, and an authorizer refuses anything that writes, attaches a database or loads code. "
             + "A statement that runs past the query timeout is interrupted. The row cap stops the reader; no `limit` is ever appended to what you typed. "
             + "Explain draws the statement's query plan as SQLite plans it, and nothing runs.",
+        ExplainTitle = "Plans the statement with EXPLAIN QUERY PLAN and draws the plan. Nothing runs.",
+        FailureCodeTitle = "SQLite result code",
         ConsoleNoNotices = "SQLite has no notices to raise.",
         ConsoleNoPlan = "Explain draws this statement's query plan here - as does an EXPLAIN QUERY PLAN you type.",
         ConsolePlannedStatus = "Planned in {0}; nothing ran.",
@@ -518,6 +520,38 @@ internal static class SqliteWords
 
     /// <summary>A virtual table whose module this library does not have.</summary>
     public static string ReadNoSuchModule => "This is a virtual table whose module this SQLite library does not have, so it cannot be read.";
+
+    // The titles of a failed read (IDatabaseEngine.FailureTitle), one for each kind of failure the engine tells apart.
+
+    /// <summary>The title of a read that found the database busy.</summary>
+    public static string FailureBusyTitle => "The database is busy";
+
+    /// <summary>The title of a read that found a table locked.</summary>
+    public static string FailureLockedTitle => "The table is locked";
+
+    /// <summary>The title of a read the studio interrupted at its time limit.</summary>
+    public static string FailureTimedOutTitle => "The read timed out";
+
+    /// <summary>The title of a statement the studio's read guard refused.</summary>
+    public static string FailureRefusedByGuardTitle => "The studio's read guard refused the statement";
+
+    /// <summary>The title of a read of a value past the connection's limit.</summary>
+    public static string FailureValueTooLargeTitle => "A value is too large to read";
+
+    /// <summary>The title of a read of a damaged file, or one that is no database.</summary>
+    public static string FailureDamagedTitle => "The database file is damaged";
+
+    /// <summary>The title of a read of a file that could not be opened.</summary>
+    public static string FailureCannotOpenTitle => "The database file could not be opened";
+
+    /// <summary>The title of a read of a table that changed under the page.</summary>
+    public static string FailureTableChangedTitle => "The table changed under this page";
+
+    /// <summary>The title of a read of a virtual table whose module this library does not have.</summary>
+    public static string FailureNoModuleTitle => "The virtual table's module is not built into this SQLite";
+
+    /// <summary>The title of any other failed read.</summary>
+    public static string FailureTitleOther => "The read failed";
 
     /// <summary>A value larger than the connection's limit.</summary>
     public static string ReadValueTooLarge => "A value is larger than the 64 MiB the studio reads.";

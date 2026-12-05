@@ -5,7 +5,7 @@ What each page of each module shows, and what it needs to show it.
 ## Screens
 
 Each module's pages are under a segment of their own below the mount: `/studio/marten/…`, `/studio/postgres/…` and
-`/studio/kafka/…`. The shell has two of its own, the front page and Activity. A 404 is what an address that names none of
+`/studio/sqlite/…` and `/studio/kafka/…`. The shell has two of its own, the front page and Activity. A 404 is what an address that names none of
 them gets: there are no aliases for another spelling. Below, the shell's screens come first, then the Marten module's, then
 the Postgres module's (which a Marten host shows over the databases of its stores, and says so where the pages differ), and
 then the Kafka module's.
@@ -382,6 +382,12 @@ dominating the statement. Where the studio suggests an index - under a plan, or
 in LINQ mode's and the Documents list's index advice - **What if?** plans the statement again with that one index
 imagined by [hypopg](https://github.com/HypoPG/hypopg), and draws the plan now and the plan with the index side by side.
 It creates nothing, and needs hypopg installed in the database, which is your decision; the studio never installs it.
+
+### The SQLite module
+
+The SQLite module's pages are under `/studio/sqlite/…`: the overview, the tables, views, indexes and triggers of the application's
+own SQLite databases and their rows, Relationships, the Connection and Storage pages, and, behind `RunSql`, the SQL console. It reads and
+never writes. [sqlite.md](sqlite.md) is its long form.
 
 ### The Kafka module
 

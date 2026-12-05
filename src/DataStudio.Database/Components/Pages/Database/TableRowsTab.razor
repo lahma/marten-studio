@@ -589,7 +589,7 @@
                 @Engine.FailureTitle(error, shown.RowSecurity)
                 @if (error.SqlState.Length > 0)
                 {
-                    <span class="ms-row-state-code" title="SQLSTATE">@error.SqlState</span>
+                    <span class="ms-row-state-code" title="@Settings.Text.FailureCodeTitle">@error.SqlState</span>
                 }
             </p>
             <p class="ms-row-state-text">@error.Sentence</p>

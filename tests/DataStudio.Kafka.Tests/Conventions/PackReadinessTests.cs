@@ -104,8 +104,8 @@ public class PackReadinessTests
             .And.Contain("const string KafkaPackageId = \"DataStudio.Kafka\";")
             .And.Contain("const string KafkaWolverinePackageId = \"DataStudio.Kafka.Wolverine\";");
 
-        // Pack's loop runs the ten projects in dependency order, the five Kafka ones after the family's.
-        publish.Should().MatchRegex(@"MartenProject,\s*KafkaCoreProject, KafkaConfluentProject, KafkaDekafProject, KafkaProject, KafkaWolverineProject");
+        // Pack's loop runs the twelve projects in dependency order, the five Kafka ones after the family's (the SQLite module's included).
+        publish.Should().MatchRegex(@"MartenProject, SqliteProject,\s*KafkaCoreProject, KafkaConfluentProject, KafkaDekafProject, KafkaProject, KafkaWolverineProject");
     }
 
     /// <summary>All ten packages have one version, the CHANGELOG's: no project sets a version, a package version or a label of its own.</summary>

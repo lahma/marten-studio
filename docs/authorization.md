@@ -75,7 +75,7 @@ public sealed record MartenStoreResource(
 ```
 
 One handler answers for the scope selector, the page frame and every data call. The Postgres module's
-`PostgresResource(SourceName, DatabaseIdentifier, Capability)` has no tenant, and `KafkaTopicResource(Cluster, TenantId,
+`PostgresResource(SourceName, DatabaseIdentifier, Capability)` has no tenant, `SqliteResource(Source, Database, Capability)` is the same shape for a SQLite database, and `KafkaTopicResource(Cluster, TenantId,
 Topic, Capability)` names a topic. This example is *illustrative* - it is not compiled from the sample, which uses plain
 claim policies:
 
@@ -148,7 +148,8 @@ set the option exactly as it was.
 Every module has capabilities of its own, **all `false` by default**: a freshly mapped studio is a read-only browser. The
 Marten module has fourteen, all turned on by `MartenCapabilities.All()`. The Postgres module has four, all reads authorized
 like writes - `RunSql`, `BrowseDatabase`, `ViewDefinitions` and `ViewDatabaseActivity`, which mean what the table below says
-of them - and `PostgresCapabilities.All()` turns them on. The Kafka module has four (`SearchRecords`, `ReadPayloads`,
+of them - and `PostgresCapabilities.All()` turns them on. The SQLite module has three, also reads authorized like writes - `RunSql`, `BrowseDatabase` and `ViewDefinitions` - turned on by
+`SqliteCapabilities.All()` ([sqlite.md](sqlite.md#capabilities)). The Kafka module has four (`SearchRecords`, `ReadPayloads`,
 `ExportRecords` and `LiveTail`), turned on by `KafkaCapabilities.All()` and described in [kafka.md](kafka.md).
 The Marten module's:
 

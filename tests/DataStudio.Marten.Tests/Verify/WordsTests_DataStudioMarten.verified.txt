@@ -119,8 +119,14 @@ This store has no document type to build an example from.
 [ExamplesIntro]
 Built from this store's own aliases and tables. Click one to load it.
 
+[ExplainTitle]
+Plans the statement with EXPLAIN (FORMAT JSON) and draws the plan. Nothing runs.
+
 [ExportSourceNoun]
 store
+
+[FailureCodeTitle]
+SQLSTATE
 
 [FewerConnectionsRemedyCode]
 // Fewer connections per process - every data source Marten builds from a connection string:

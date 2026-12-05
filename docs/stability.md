@@ -37,7 +37,7 @@ These are about safety, not about compatibility, and no release trades them away
   that is not an addition moves `schemaVersion`; a reader should ignore keys it does not know.
 - **Capability names**, and which operations a capability covers, as long as nothing is turned on that was off.
 - **Log categories**, which follow the names of internal types, and the event id ranges a package uses for new events.
-- **Page addresses** (`/studio/marten/...`, `/studio/postgres/...`, `/studio/kafka/...`): a page can move. A pasted link is kept working where that is
+- **Page addresses** (`/studio/marten/...`, `/studio/postgres/...`, `/studio/sqlite/...`, `/studio/kafka/...`): a page can move. A pasted link is kept working where that is
   cheap.
 - **Markup and CSS**: the studio's HTML, its `ms-` classes and its design tokens are not a theming surface. A host must
   not style the studio from its own stylesheet; the studio never styles the host.
@@ -55,6 +55,7 @@ These are about safety, not about compatibility, and no release trades them away
 | .NET | `net10.0` | .NET 10; on .NET 11.0 (GA, 11.0.0) the studio runs in a Release build of the host and in a Debug build with the 11 SDK. On .NET 11 the circuit starts only for a visitor the `FallbackPolicy` admits; an `AllowAnonymous()` mapping under a fail-closed policy is the usual case (dotnet/aspnetcore#69624, open): see [Hosting notes](setup.md#hosting-notes) |
 | Marten (the Marten module) | 10.x from 10.0.0-rc.4 (Marten 9 needs Data Studio 2) | 10.0.0-rc.4 on every build |
 | Npgsql (the Postgres module, Diagnostics) | from 9.0.4 | 9.0.4 and 11.0.0 (a Marten 10 host runs 11.0.0) |
+| Microsoft.Data.Sqlite.Core (the SQLite module) | from 8.0.0, with no native SQLite of its own; the console needs a SQLite 3.50.2 or later | 8.0.0, 9.0.0, 10.0.0 and 10.0.15 |
 | Confluent.Kafka (the Kafka module) | from 2.14.0 | 2.14.0 and 2.16.0; no version is free of librdkafka's fault with a consumer group read across a broker restart ([kafka.md](kafka.md#when-a-broker-goes-away)) |
 | Apache Kafka | 3.9 and 4.x | `apache/kafka` 3.9.2 and 4.4.0, the classic consumer protocol on both and Kafka 4's own on 4.4.0 |
 | WolverineFx.Kafka (`DataStudio.Kafka.Wolverine`) | 7.x from 7.0.0-rc.4 (Wolverine 6 needs Data Studio 2); a Wolverine 7 listener needs Kafka 4.0 or later | 7.0.0-rc.4 |

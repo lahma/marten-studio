@@ -18,7 +18,7 @@ build/                                   The Fallout orchestrator. `build/` is a
   Build.cs                               CHANGELOG-driven version, Clean, test projects, release notes
   Build.CI.GitHubActions.cs              The four [GitHubActions] attributes every workflow comes from
   Build.Browsers.cs                      The Playwright install target, and Test's dependency on it (D19)
-  Build.Publish.cs                       Pack (the eleven packages, one version) + the in-build nuget.org OIDC token exchange (D15)
+  Build.Publish.cs                       Pack (the twelve packages, one version) + the in-build nuget.org OIDC token exchange (D15)
   Build.Marten.cs                        --marten-version: the floor, the latest-tested Marten or an exact one (D3)
   Build.Npgsql.cs                        --npgsql-version and NpgsqlPass, the Postgres module's latest-Npgsql pass (D30)
   Build.Confluent.cs                     --confluent-version: the Kafka module's floor, latest-tested Confluent.Kafka or an exact one (D36)
@@ -90,7 +90,7 @@ src/DataStudio.Postgres.Diagnostics/Services/  The engine's own log events (Stud
                                          (the scope types, the log throttle, the capping of a visitor's value and the events the database kit raises, DatabaseLog, are in src/DataStudio.Database.Core/Services/)
 src/DataStudio.Postgres/Services/             the Postgres module's services, by area below (state, authorization, the capability guard and the action log are the kit's, in src/DataStudio.Database/Services/)
 
-src/DataStudio.Sqlite/                        The SQLite module's Razor Class Library (not packable yet): the public registration (AddSqlite), its options, capabilities and resource,
+src/DataStudio.Sqlite/                        The SQLite module's Razor Class Library (packed from 3.0.0-preview.6): the public registration (AddSqlite), its options, capabilities and resource,
                                          the read guard, the sources and the overview, on the shell, DataStudio.Database.Core, the database kit and Microsoft.Data.Sqlite.Core alone (SqliteFenceTests)
 src/DataStudio.Sqlite/Components/             The module's own Razor imports
 src/DataStudio.Sqlite/Components/Pages/       The module's own pages: the overview, Connection and Storage (the console's page is the kit's)
