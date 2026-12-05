@@ -50,6 +50,17 @@ internal sealed class SqliteText : DatabaseText
         StoreOwnObjects = "a store library's own objects",
         ExamplesIntro = "Catalog reads that run against any SQLite database. Click one to load it.",
         ExamplesEmpty = "There is no example to offer.",
+        RunSqlUnavailable = "Running SQL is not available here.",
+        ConsoleNote =
+            "One statement at a time, on a read-only connection with a statement timeout. "
+            + "The row cap stops the reader; no `limit` is ever appended to what you typed.",
+        ConsoleNoNotices = "SQLite raised no notices.",
+        ConsoleNoPlan = "Explain draws this statement's plan here.",
+        ConsolePlannedStatus = "Planned in {0}; nothing ran.",
+        ConsoleAnalyzedStatus = "Ran under EXPLAIN ANALYZE in {0}, and rolled back.",
+        ConsoleAlreadyExplain =
+            "This statement is an EXPLAIN already. Run sends it as it is, and the Explain button explains a statement that is not one.",
+        ConsolePlanTooLarge = "This plan is larger than the studio draws.",
         RelationshipTableKey = "A foreign key - declared in the table's definition.",
         RelationshipTableCaption =
             "Every foreign key between the tables on the diagram, with the end that points, the end pointed at, the columns, "

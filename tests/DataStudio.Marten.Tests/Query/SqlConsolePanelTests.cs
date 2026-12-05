@@ -10,7 +10,6 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 
 using MartenQueryBody = DataStudio.Marten.Components.Pages.Query.Query;
-using DataStudio.Postgres.Components.Pages.Query;
 using DataStudio.Database.Components.Pages;
 using DataStudio.Database.Components.Pages.Query;
 
@@ -40,7 +39,7 @@ public class SqlConsolePanelTests
     private sealed class QueryServices(FakeQueryService instance) : IServiceProvider
     {
         public object? GetService(Type requested) =>
-            requested == typeof(IQueryService) || requested == typeof(ISqlConsoleService) ? instance : null;
+            requested == typeof(IQueryService) || requested == typeof(ISqlConsoleService) || requested == typeof(DataStudio.Database.Services.Query.IDatabaseConsoleService) ? instance : null;
     }
 
     [Fact]

@@ -1,0 +1,58 @@
+@using DataStudio.Database.Services.Query
+
+@*
+    A plan the engine gave as lines with parents - SQLite's EXPLAIN QUERY PLAN is four text columns - drawn as the nesting it describes. Each line's
+    text is the engine's, verbatim; the studio adds nothing to it and judges nothing in it (a module with a richer viewer names its own
+    plan component, D32). The tree is laid out within bounds (ConsolePlanTree): a visitor chooses the statement, and a plan past them is
+    not drawn.
+*@
+
+@if (roots is null)
+{
+    <p class="ms-muted ms-query-no-plan">@Settings.Text.ConsolePlanTooLarge</p>
+}
+else
+{
+    <ul class="ms-query-plan-tree" aria-label="Query plan">
+        @foreach (ConsolePlanTreeNode root in roots)
+        {
+            @Branch(root)
+        }
+    </ul>
+}
+
+@code {
+    private IReadOnlyList<ConsolePlanTreeNode>? roots;
+
+    [Inject]
+    private IDatabaseSettings Settings { get; set; } = default!;
+
+    /// <summary>The plan's lines (<c>IReadOnlyList&lt;ConsolePlanNode&gt;</c>), a parent before its children. <see cref="object" /> because a component's parameter is public and the lines' type is not.</summary>
+    [Parameter]
+    public object? Nodes { get; set; }
+
+    protected override void OnParametersSet() =>
+        roots = ConsolePlanTree.TryBuild(Nodes as IReadOnlyList<ConsolePlanNode> ?? []);
+
+    // At most ConsolePlanTree.MaxDepth levels, so this recursion is bounded by the layout and never by the visitor.
+    private static RenderFragment Branch(ConsolePlanTreeNode node) => builder =>
+    {
+        builder.OpenElement(0, "li");
+        builder.AddAttribute(1, "class", "ms-query-plan-line");
+        builder.AddContent(2, node.Text);
+
+        if (node.Children.Count > 0)
+        {
+            builder.OpenElement(3, "ul");
+
+            foreach (ConsolePlanTreeNode child in node.Children)
+            {
+                builder.AddContent(4, Branch(child));
+            }
+
+            builder.CloseElement();
+        }
+
+        builder.CloseElement();
+    };
+}

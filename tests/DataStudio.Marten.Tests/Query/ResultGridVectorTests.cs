@@ -7,8 +7,6 @@ using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Components.Web;
 
-using DataStudio.Postgres.Components.Pages.Query;
-using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Sources;
 
 using MartenQueryBody = DataStudio.Marten.Components.Pages.Query.Query;
@@ -198,6 +196,6 @@ public class ResultGridVectorTests
     private sealed class QueryServices(FakeQueryService instance) : IServiceProvider
     {
         public object? GetService(Type requested) =>
-            requested == typeof(DataStudio.Marten.Services.Query.IQueryService) || requested == typeof(ISqlConsoleService) ? instance : null;
+            requested == typeof(DataStudio.Marten.Services.Query.IQueryService) || requested == typeof(ISqlConsoleService) || requested == typeof(DataStudio.Database.Services.Query.IDatabaseConsoleService) ? instance : null;
     }
 }

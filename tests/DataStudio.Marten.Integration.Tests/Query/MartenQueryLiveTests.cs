@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Query;
 using System.Text.Json;
 
 using DataStudio.Services;
@@ -13,7 +14,6 @@ using Npgsql;
 using NpgsqlTypes;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Marten.Integration.Tests.Query;
 

@@ -89,6 +89,8 @@ internal sealed class PostgresComponentContext : BunitContext
         Services.AddSingleton<ISessionActivityService>(Sessions);
         Services.AddSingleton<DataStudio.Postgres.Services.Storage.IStorageService>(Storage);
         Services.AddSingleton<ISqlConsoleService>(SqlConsole);
+        Services.AddSingleton<DataStudio.Database.Services.Query.IDatabaseConsoleService>(SqlConsole);
+        Services.AddSingleton<DataStudio.Database.Services.Query.IDatabaseConsoleEngine, DataStudio.Postgres.Services.Query.PostgresConsoleEngine>();
         PlanFacts = new FakePlanFacts();
         Services.AddSingleton<IPlanFactsService>(PlanFacts);
         Services.AddSingleton<IPostgresServerReader>(new FakeServerReader());

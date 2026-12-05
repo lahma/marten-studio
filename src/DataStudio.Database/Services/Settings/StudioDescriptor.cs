@@ -69,6 +69,21 @@ internal sealed class StudioDescriptor : DiagnosticsDescriptor
     public Func<StudioDescriptor, StudioScope?, string?>? SessionsLink { get; init; }
 
     /// <summary>
+    /// The component that draws a plan an engine returns as JSON, in the console's Plan tab and in the plan a query page shows, or
+    /// <see langword="null" /> when the module has none: the kit then draws a plan as the tree of text the engine gave. Its parameters are
+    /// <c>Json</c> (the plan, a string), <c>Caption</c> (a line under it, a string), <c>Statement</c> (the statement an Explain button planned, a
+    /// string, for a what-if) and <c>WhatIf</c> (an object the page hands over). The Postgres module names its plan view (D32).
+    /// </summary>
+    public Type? PlanComponent { get; init; }
+
+    /// <summary>
+    /// The address of the module's plan page for a statement in the editor, or <see langword="null" /> where the module has none (or the
+    /// statement is too long for an address) - the console's "Open in Plan" link is drawn only when this answers an address. Pure: it
+    /// builds a relative URL and does no IO.
+    /// </summary>
+    public Func<StudioDescriptor, StudioScope?, string, string?>? PlanLink { get; init; }
+
+    /// <summary>
     /// Whether a schema is one of the database's own - never browsable, however <c>BrowsableSchemas</c> is written - as the module's database says
     /// (the Postgres module: <c>pg_*</c> and <c>information_schema</c>). Pure.
     /// </summary>

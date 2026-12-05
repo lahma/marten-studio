@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Query;
 using DataStudio.Services.Settings;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services.Sources;
@@ -153,6 +154,11 @@ internal static class StudioCoreRegistration
 
         // The SQL console. Scoped like every data service, and registered once under both names: the interface forwards to
         // the one console of the circuit, which a studio's own query service may also use.
+        // The SQL console (D51): the gate, audit and log are the kit's, the Postgres engine is the guarded session. The module's service is the
+        // kit's console plus the plan and the what-if, and answers the kit's own interface so the panel asks the one thing.
+        services.TryAddSingleton<IDatabaseConsoleEngine, PostgresConsoleEngine>();
+        services.TryAddScoped<IDatabaseConsoleService>(static provider => provider.GetRequiredService<ISqlConsoleService>());
+        DatabaseKitRegistration.AddDatabaseConsole(services);
         services.TryAddScoped<SqlConsoleService>();
         services.TryAddScoped<ISqlConsoleService>(static provider => provider.GetRequiredService<SqlConsoleService>());
 

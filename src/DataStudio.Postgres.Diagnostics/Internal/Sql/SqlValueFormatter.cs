@@ -10,10 +10,10 @@ namespace DataStudio.Postgres.Internal.Sql;
 internal sealed record SqlValueFormatterOptions
 {
     /// <summary>The longest a non-JSON cell may be before it is cut.</summary>
-    public int MaxCellLength { get; init; } = 1024;
+    public int MaxCellLength { get; init; } = ConsoleCellCaps.DefaultMaxCellLength;
 
     /// <summary>The longest a <c>json</c>/<c>jsonb</c> cell may be before it is cut. 4 KiB by default.</summary>
-    public int MaxJsonLength { get; init; } = 4 * 1024;
+    public int MaxJsonLength { get; init; } = ConsoleCellCaps.DefaultMaxJsonLength;
 
     /// <summary>
     /// The longest a pgvector value (<c>vector</c>, <c>halfvec</c>, <c>sparsevec</c>) may be before it is cut: 64 Ki characters,
@@ -30,10 +30,10 @@ internal sealed record SqlValueFormatterOptions
     public long MaxVectorResultLength { get; init; } = 8 * 1024 * 1024;
 
     /// <summary>How many bytes of a <c>bytea</c> value are rendered as hex.</summary>
-    public int MaxBinaryBytes { get; init; } = 32;
+    public int MaxBinaryBytes { get; init; } = ConsoleCellCaps.DefaultMaxBinaryBytes;
 
     /// <summary>How many elements of an array are rendered.</summary>
-    public int MaxArrayElements { get; init; } = 50;
+    public int MaxArrayElements { get; init; } = ConsoleCellCaps.DefaultMaxArrayElements;
 }
 
 /// <summary>

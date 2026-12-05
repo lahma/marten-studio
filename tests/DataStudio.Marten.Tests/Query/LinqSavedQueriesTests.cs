@@ -36,7 +36,7 @@ public class LinqSavedQueriesTests
     private sealed class Services(FakeQueryService queries, FakeLinqQueryService linq) : IServiceProvider
     {
         public object? GetService(Type requested) =>
-            requested == typeof(IQueryService) || requested == typeof(DataStudio.Postgres.Services.Sources.ISqlConsoleService) ? queries
+            requested == typeof(IQueryService) || requested == typeof(DataStudio.Postgres.Services.Sources.ISqlConsoleService) || requested == typeof(DataStudio.Database.Services.Query.IDatabaseConsoleService) ? queries
             : requested == typeof(ILinqQueryService) ? linq
             : null;
     }

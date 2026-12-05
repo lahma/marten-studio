@@ -65,6 +65,16 @@ internal static class PlanLinks
         return StudioScopeQuery.Append(url, scope, descriptor.SourceQueryParameter);
     }
 
+    /// <summary>
+    /// The console's "Open in Plan" address for a statement (<c>StudioDescriptor.PlanLink</c>): the page with the statement in it, or <see langword="null" /> for one
+    /// too long to travel in an address, which is left out rather than cut.
+    /// </summary>
+    /// <param name="descriptor">The studio's descriptor: its source parameter.</param>
+    /// <param name="scope">The scope to carry, or <see langword="null" />.</param>
+    /// <param name="statement">The statement in the editor.</param>
+    public static string? ForStatement(StudioDescriptor descriptor, StudioScope? scope, string statement) =>
+        statement.Length <= MaxUrlStatementLength ? ToPlan(descriptor, scope, statement) : null;
+
     /// <summary>A mode's name in the address.</summary>
     public static string ModeKey(PlanMode mode) => mode switch
     {

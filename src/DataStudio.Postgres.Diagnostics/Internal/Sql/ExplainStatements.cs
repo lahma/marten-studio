@@ -1,20 +1,6 @@
+using DataStudio.Database.Services.Query;
+
 namespace DataStudio.Postgres.Internal.Sql;
-
-/// <summary>How the SQL console is asked to run a statement: as it is, or explained (X1).</summary>
-internal enum SqlExplain
-{
-    /// <summary>As typed.</summary>
-    None,
-
-    /// <summary><c>EXPLAIN (FORMAT JSON)</c> of it: planned, never run.</summary>
-    Plan,
-
-    /// <summary>
-    /// <c>EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)</c> of it: run, inside the console's read-only transaction and under its
-    /// <c>statement_timeout</c>, and measured (K1).
-    /// </summary>
-    Analyze,
-}
 
 /// <summary>
 /// The SQL console's plan statements (X1): the prefixes its Explain buttons put in front of a statement, and the column a plan

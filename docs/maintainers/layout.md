@@ -37,7 +37,7 @@ src/DataStudio.Database/Components/      The scope query and the kit's component
 src/DataStudio.Database/Components/Layout/  The scope selector, the scope host and gate and the header's Find box
 src/DataStudio.Database/Components/Pages/   The kit's front page and the Query page, which renders the module's own body
 src/DataStudio.Database/Components/Pages/Database/  The database browser: the object lists, the object and row detail, and the rows' grid, filter and columns
-src/DataStudio.Database/Components/Pages/Query/     The SQL console's editor, examples, result grid and saved queries
+src/DataStudio.Database/Components/Pages/Query/     The SQL console: its panel, editor, examples, result grid, stats strip, plan tree, saved queries and the Query page every database module but Marten renders
 src/DataStudio.Database/Components/Pages/Relationships/  The relationship graph, its table, legend and neighbourhood
 src/DataStudio.Database/Components/Shared/  Building blocks that name a database type: the SQL views and disclosure, chips, the refusal and not-authorized notices
 src/DataStudio.Database/Services/        State, authorization, the capability guard, the audit scope and gate, the action log and the scope catalog
@@ -45,7 +45,7 @@ src/DataStudio.Database/Services/Database/   The browser's links, per-circuit st
                                          (the catalog source, the engine) its pages and services read through
 src/DataStudio.Database/Services/Find/       Find by id: the query, the service and its contributor seam
 src/DataStudio.Database/Services/Live/       The live-update log's database half, the since-mark clock and the rail's scope half (a module's rail derives from it; the plain one badges nothing)
-src/DataStudio.Database/Services/Query/      The console's saved queries, export, caret, modes and error reading
+src/DataStudio.Database/Services/Query/      The console's gate, audit and log (DatabaseConsoleService) over the module's engine seam (IDatabaseConsoleEngine), its models and plan tree, and saved queries, export, caret and modes
 src/DataStudio.Database/Services/Relationships/  The relationship graph's model, layout and diagram
 src/DataStudio.Database/Services/Settings/  The module as a module of the shell, its descriptor, the kit's settings seam, the bounds every module's options share and its one registration
 src/DataStudio.Database/Services/Sources/   The source resolver and the seams a module fills (nav indicators, relationship nodes)
@@ -214,7 +214,7 @@ tests/DataStudio.Marten.Tests/Verify/         The approved API baseline; never h
 
 src/DataStudio.Marten/Services/Query/         Search grammar, index advisor, the document list request, LINQ mode
 src/DataStudio.Postgres.Diagnostics/Services/Query/  The scan of an EXPLAIN plan for the relations it reads, which the statement checks take
-src/DataStudio.Postgres/Services/Query/       The SQL console service, export, saved queries, error text, index
+src/DataStudio.Postgres/Services/Query/       The Postgres console engine (the guard and the read-only session behind the kit's console), its SQLSTATE sentences, the plan and what-if service, export, saved queries, index
                                          verdicts and search chips; the plan reader and the plan insights (X1); the
                                          what-if engine and its hypothetical indexes (X2)
 tests/DataStudio.Marten.Tests/Json/           Unit and bUnit tests for the JSON toolkit
@@ -244,7 +244,7 @@ src/DataStudio.Database.Core/Services/Database/ The database browser's model (ob
                                          masker, the catalog facts (the neutral records every catalog source returns, and their cache), the classifier seam and the declarations a browser reads
 src/DataStudio.Database.Core/Services/Schema/  What a store's configuration declares, as the browser reads it, and the number formatting and SQL tokenizer the screens and the engine's checks share
 src/DataStudio.Database.Core/Services/Settings/ What the kit and the engines read of a module's options: the core settings seam, the module's words (DatabaseText) and the descriptor
-src/DataStudio.Database.Core/Services/Query/   The shapes of a console result: cells, columns and errors
+src/DataStudio.Database.Core/Services/Query/   The shapes of a console result: cells, columns and errors, how a statement is explained, and the caps on one cell
 src/DataStudio.Database.Core/Services/Live/    The single-flight snapshot cache every reader shares (D10)
 src/DataStudio.Database.Core/Services/Sources/ The neutral source seam: databases, the source provider, the resolved source
 src/DataStudio.Postgres/Services/Live/         The database's rail, the nav indicators and the per-circuit since-marks (the live loop's log words are the kit's)
@@ -287,8 +287,8 @@ tests/DataStudio.Marten.Integration.Tests/Connection/  Live Postgres: UseNpgsqlD
 src/DataStudio.Marten/Components/Shared/       The Marten module's building blocks: RecordSearchLinkButton (D-CORR 8), the module's search from a record screen
 src/DataStudio.Marten/Components/Pages/Documents/  The documents browser: collections rail, list, detail
 src/DataStudio.Marten/Components/Pages/Query/  The Marten query body: the mode switch and LINQ mode
-src/DataStudio.Postgres/Components/Pages/Query/  The query parts that read plans: stats, the SQL console panel, the plan view and the What if? panel
-                                         (the editor, result grid, saved queries and examples are the kit's)
+src/DataStudio.Postgres/Components/Pages/Query/  The query parts that read plans: the plan view, the plan tab the kit's console draws it with, and the What if? panel
+                                         (the SQL console panel, stats strip, editor, result grid, saved queries and examples are the kit's)
 tests/DataStudio.Marten.Tests/Query/            Composer, guard, export, saved queries, the page - no database
 tests/DataStudio.Marten.Integration.Tests/Query/  Live Postgres: Marten where-clause mode and the SQL console; LINQ's and
                                          Documents' what-if on a hypopg server

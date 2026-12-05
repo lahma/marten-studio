@@ -1,0 +1,74 @@
+@using DataStudio.Database.Services
+@using DataStudio.Postgres.Services.Query
+@using DataStudio.Postgres.Services.Sources
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+@inject StudioState State
+
+@*
+    The Postgres module's plan, in the kit's console and query pages: the descriptor's PlanComponent (D32). Every Postgres plan is still drawn
+    through QueryPlanReader and PlanView; this only hands them what the kit has - the plan's JSON, a caption, the statement an Explain button
+    planned (for X2's what-if, planned again through the console's own gate) and whatever what-if the page brought of its own.
+*@
+
+<PlanView Json="@Json" Caption="@Caption" Label="Query plan" WhatIf="@EffectiveWhatIf()" />
+
+@code {
+    private string? shownJson;
+    private string? shownStatement;
+    private WhatIfSource? own;
+
+    /// <summary>The plan, as <c>EXPLAIN (FORMAT JSON)</c> returned it.</summary>
+    [Parameter]
+    public string? Json { get; set; }
+
+    /// <summary>A line under the plan's summary, saying what kind of plan it is.</summary>
+    [Parameter]
+    public string? Caption { get; set; }
+
+    /// <summary>The statement an Explain button planned, or <see langword="null" /> for a plan that is not one of the console's.</summary>
+    [Parameter]
+    public string? Statement { get; set; }
+
+    /// <summary>A what-if the page brought of its own (a <c>WhatIfSource</c>), or <see langword="null" />.</summary>
+    [Parameter]
+    public object? WhatIf { get; set; }
+
+    // X2: the what-if for the plan on screen - one per plan, so the panel under the plan keeps what it compared until the next run replaces it.
+    private object? EffectiveWhatIf()
+    {
+        if (WhatIf is not null)
+        {
+            return WhatIf;
+        }
+
+        if (Statement is not { } planned)
+        {
+            own = null;
+            shownJson = null;
+            shownStatement = null;
+
+            return null;
+        }
+
+        if (!ReferenceEquals(Json, shownJson) || !string.Equals(planned, shownStatement, StringComparison.Ordinal))
+        {
+            shownJson = Json;
+            shownStatement = planned;
+            own = new WhatIfSource
+            {
+                RunAsync = async (index, token) =>
+                {
+                    StudioScope? scope = State.ActiveScope;
+
+                    // The console is asked only when a what-if is pressed: a plan the page brought its own what-if for needs none.
+                    return scope is null
+                        ? WhatIfResult.NotCompared(index, "Not compared: no database is selected.")
+                        : await Services.GetRequiredService<ISqlConsoleService>().WhatIfAsync(scope, planned, index, token);
+                },
+            };
+        }
+
+        return own;
+    }
+}

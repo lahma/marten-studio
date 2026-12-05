@@ -213,7 +213,7 @@ internal sealed class QueryService : IQueryService
 
         if (!clauseGuard.Allowed)
         {
-            SqlRejection rejected = SqlRejection.FromGuard(clauseGuard);
+            SqlRejection rejected = clauseGuard.ToRejection();
             ComposedQuery refusedShape = QuerySqlComposer.Compose(
                 table, request.WhereClause, limit, tenantId, request.IncludeDeleted);
 

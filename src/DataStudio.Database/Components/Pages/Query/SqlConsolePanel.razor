@@ -1,35 +1,29 @@
-@using DataStudio.Database.Components.Pages.Query
 @using DataStudio.Database.Components.Shared
 @using DataStudio.Database.Services
 @using DataStudio.Database.Services.Query
 @using DataStudio.Database.Services.Settings
 @using System.Globalization
-@using DataStudio.Postgres.Internal.Sql
-@using DataStudio.Postgres.Services.Live
-@using DataStudio.Postgres.Services.Query
-@using DataStudio.Postgres.Services.Settings
-@using DataStudio.Postgres.Services.Sources
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
 @implements IAsyncDisposable
-@inject ISqlConsoleService SqlConsole
+@inject IDatabaseConsoleService SqlConsole
+@inject IDatabaseConsoleEngine Engine
 @inject StudioState State
 @inject StudioCapabilityGuard Capabilities
 @inject StudioAuthorization Authorization
 @inject ToastService Toasts
 @inject IJSRuntime JsRuntime
-@inject IStudioSettings Settings
+@inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
 
 @*
     The SQL console: arbitrary SQL against the whole database, so it is gated on RunSql, resolved with write-policy
     semantics against the database as a whole - never the tenant on screen, which nothing puts into a typed
-    statement (SqlConsoleService.SqlScope) - checked by the statement guard, run inside a read-only transaction
+    statement (DatabaseConsoleService.SqlScope) - checked by the statement guard, run inside a read-only transaction
     and audited statement by statement (D13). The README says it plainly: grant RunSql to people you would give
     psql to.
 
-    Shared by every studio: the Marten module's Query page renders it as its SQL tab, and a studio with no document
-    types renders it as its whole Query page. The page that hosts it keeps its state (SqlConsoleSession), so a tab
+    Shared by every database module: the Marten module's Query page renders it as its SQL tab, and a module with no document
+    types renders it as its whole Query page (DatabaseSqlQuery). What only one engine knows - its guard, its Explain prefix, its
+    error codes, its examples - is the module's IDatabaseConsoleEngine; its words are the module's DatabaseText. The page that hosts it keeps its state (SqlConsoleSession), so a tab
     switch does not lose the statement or the last result, and hears about runs and saves through callbacks - its
     deep link and its saved-query drawer are its own. The service refuses whatever this renders (hard rule 5);
     hiding the editor is a convenience.
@@ -53,7 +47,7 @@
     else
     {
         @* The panel's own question, asked of the same tenant-less scope the service resolves
-           (SqlConsoleService.SqlScope), so the console shown and the console run never disagree.
+           (DatabaseConsoleService.SqlScope), so the console shown and the console run never disagree.
            Said, not enforced: the service refuses regardless (hard rule 5). *@
         <WriteRefusal Refused="@(!mayRunSql)" Capability="@nameof(StudioCapability.RunSql)" />
 
@@ -79,25 +73,32 @@
                      ErrorPosition="Current.ErrorPosition"
                      Status="@Current.Status"
                      OnRun="RunAsync"
-                     OnExplain="ExplainAsync"
-                     OnExplainAnalyze="ExplainAnalyzeAsync"
+                     OnExplain="@ExplainCallback"
+                     OnExplainAnalyze="@ExplainAnalyzeCallback"
                      OnCancel="CancelAsync"
                      OnSave="SaveAsync" />
 
+        @* The module's note, in its own words: a span between backticks is drawn as code. *@
         <p class="ms-muted ms-query-note">
-            One statement at a time, inside <code>BEGIN; SET TRANSACTION READ ONLY</code> with
-            a statement timeout, and the transaction is always rolled back. The row cap stops
-            the reader; no <code>limit</code> is ever appended to what you typed.
-            Explain plans the statement and draws the plan; Explain analyze runs it, in the same
-            read-only transaction, and draws what it did.
+            @foreach ((string text, bool code) in NoteSegments(Settings.Text.ConsoleNote))
+            {
+                if (code)
+                {
+                    <code>@text</code>
+                }
+                else
+                {
+                    <text>@text</text>
+                }
+            }
         </p>
 
-        @if (!string.IsNullOrWhiteSpace(Current.Text) && Current.Text.Length <= PlanLinks.MaxUrlStatementLength)
+        @if (!string.IsNullOrWhiteSpace(Current.Text) && Descriptor.PlanLink?.Invoke(Descriptor, State.ActiveScope, Current.Text) is { } planHref)
         {
             @* X3: the plan analyzer is a page of its own; this carries the statement there. It only fills the editor. *@
             <p class="ms-query-note ms-query-open-plan">
                 <a class="ms-btn ms-btn-sm ms-query-open-plan-link"
-                   href="@PlanLinks.ToPlan(Descriptor, State.ActiveScope, Current.Text)"
+                   href="@planHref"
                    title="Open this statement on the Plan page: its plan drawn as a tree and a table, with what to fix">Open in Plan</a>
             </p>
         }
@@ -109,12 +110,14 @@
                         Truncated="result.Truncated"
                         Sql="@Current.Text"
                         Plan="@result.PlanJson"
+                        PlanTree="@result.PlanTree"
+                        PlanStatement="@Current.Planned"
                         PlanFirst="true"
-                        PlanUnavailable="@(result.PlanUnavailable ?? NoPlan)"
-                        Messages="@result.Notices"
-                        WhatIf="@WhatIfFor(result)" />
+                        PlanUnavailable="@(result.PlanUnavailable ?? Settings.Text.ConsoleNoPlan)"
+                        HasNotices="Engine.HasNotices"
+                        Messages="@result.Notices" />
 
-            @if (result.Succeeded && result.PlanJson is null)
+            @if (result.Succeeded && !result.HasPlan)
             {
                 <div class="ms-query-toolbar ms-query-export">
                     <button type="button" class="ms-btn ms-btn-sm" @onclick="ExportJsonAsync">Export JSON</button>
@@ -140,10 +143,6 @@
 </div>
 
 @code {
-    /// <summary>What the Plan tab says when the statement was not an <c>EXPLAIN (FORMAT JSON)</c>.</summary>
-    internal const string NoPlan =
-        "Explain or Explain analyze draws this statement's plan here - as does an EXPLAIN you type with FORMAT JSON among its options.";
-
     private readonly CancellationTokenSource lifetime = new();
     private readonly SqlConsoleSession ownSession = new();
 
@@ -267,7 +266,7 @@
             return true;
         }
 
-        StudioScope sqlScope = SqlConsoleService.SqlScope(scope);
+        StudioScope sqlScope = DatabaseConsoleService.SqlScope(scope);
 
         return await Authorization.IsAuthorizedAsync(sqlScope, null, token)
             && await Authorization.IsAuthorizedAsync(sqlScope, StudioCapability.RunSql, token);
@@ -315,35 +314,13 @@
         }
     }
 
-    // X2: the what-if for the plan on screen - one per result, so the panel under the plan keeps what it compared until the
-    // next run replaces the plan.
-    private SqlConsoleResult? whatIfResult;
-    private WhatIfSource? whatIf;
+    /// <summary>Explain, when the engine has it: the statement's plan, planned and never run (X1). Unset, the editor draws no button.</summary>
+    private EventCallback<string> ExplainCallback =>
+        Engine.ExplainModes.HasFlag(ConsoleExplainModes.Plan) ? EventCallback.Factory.Create<string>(this, ExplainAsync) : default;
 
-    /// <summary>
-    /// The plan's "What if?", for a plan an Explain button drew: the statement it planned, planned again through the console's
-    /// own gate (<see cref="ISqlConsoleService.WhatIfAsync" />) - never for a typed EXPLAIN, whose statement is not one to wrap.
-    /// </summary>
-    private WhatIfSource? WhatIfFor(SqlConsoleResult result)
-    {
-        if (!ReferenceEquals(result, whatIfResult))
-        {
-            whatIfResult = result;
-            string? planned = Current.Planned;
-            whatIf = planned is null ? null : new WhatIfSource
-            {
-                RunAsync = async (index, token) =>
-                {
-                    StudioScope? scope = State.ActiveScope;
-                    return scope is null
-                        ? WhatIfResult.NotCompared(index, "Not compared: no database is selected.")
-                        : await SqlConsole.WhatIfAsync(scope, planned, index, token);
-                },
-            };
-        }
-
-        return whatIf;
-    }
+    /// <summary>Explain analyze, when the engine has it. Unset, the editor draws no button.</summary>
+    private EventCallback<string> ExplainAnalyzeCallback =>
+        Engine.ExplainModes.HasFlag(ConsoleExplainModes.Analyze) ? EventCallback.Factory.Create<string>(this, ExplainAnalyzeAsync) : default;
 
     private Task RunAsync(string text) => RunAsync(text, SqlExplain.None);
 
@@ -377,7 +354,7 @@
             SqlConsoleResult result = await SqlConsole.RunSqlAsync(scope, new SqlConsoleRequest(session.Text) { Explain = explain }, cts.Token);
 
             session.Result = result;
-            session.Planned = explain != SqlExplain.None && result.PlanJson is not null ? session.Text : null;
+            session.Planned = explain != SqlExplain.None && result.HasPlan ? session.Text : null;
 
             if (result.Rejection is { } rejection)
             {
@@ -388,17 +365,16 @@
             {
                 session.Error = Describe(error);
 
-                // Postgres counts from one, in the statement it was sent; the editor's caret convention is zero-based, in
-                // the statement as typed - which an Explain button sent behind a prefix of its own.
-                int position = error.Position - 1 - Prefix(explain).Length;
-                session.ErrorPosition = error.Position > 0 && position >= 0 ? position : -1;
+                // The caret convention is zero-based, in the statement as typed; the engine knows how its own position counts, and what an
+                // Explain button put in front of the statement.
+                session.ErrorPosition = Engine.ErrorOffset(error, Engine.Wrap(string.Empty, explain));
             }
             else
             {
                 session.Status = explain switch
                 {
-                    SqlExplain.Plan => "Planned in " + Milliseconds(result.Duration) + "; nothing ran.",
-                    SqlExplain.Analyze => "Ran under EXPLAIN ANALYZE in " + Milliseconds(result.Duration) + ", and rolled back.",
+                    SqlExplain.Plan => string.Format(CultureInfo.InvariantCulture, Settings.Text.ConsolePlannedStatus, Milliseconds(result.Duration)),
+                    SqlExplain.Analyze => string.Format(CultureInfo.InvariantCulture, Settings.Text.ConsoleAnalyzedStatus, Milliseconds(result.Duration)),
                     _ => Summary(result.Rows.Count, result.Duration),
                 };
 
@@ -417,7 +393,7 @@
         }
         catch (StudioNotAuthorizedException)
         {
-            session.Error = SqlConsoleService.SqlRefusedMessage;
+            session.Error = DatabaseConsoleService.SqlRefusedMessage;
         }
         catch (Exception exception)
         {
@@ -561,12 +537,23 @@
     private static string Milliseconds(TimeSpan duration) =>
         duration.TotalMilliseconds.ToString("0.##", CultureInfo.InvariantCulture) + " ms";
 
-    /// <summary>What an Explain button put in front of the statement, which a Postgres error's position counts.</summary>
-    private static string Prefix(SqlExplain explain) => ExplainStatements.Wrap(string.Empty, explain);
+    /// <summary>The note's text and which spans of it are code: the ones between backticks.</summary>
+    private static IEnumerable<(string Text, bool Code)> NoteSegments(string note)
+    {
+        string[] parts = note.Split('`');
+
+        for (int index = 0; index < parts.Length; index++)
+        {
+            if (parts[index].Length > 0)
+            {
+                yield return (parts[index], index % 2 == 1);
+            }
+        }
+    }
 
     private string Describe(SqlError error)
     {
-        string? headline = QuerySqlErrors.Describe(error, Settings.QueryTimeout, Settings.Text);
+        string? headline = Engine.DescribeError(error, Settings.QueryTimeout, Settings.Text);
 
         return headline is null
             ? QuerySqlErrors.Summarize(error)

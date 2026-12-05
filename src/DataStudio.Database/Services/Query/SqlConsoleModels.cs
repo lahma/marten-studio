@@ -1,33 +1,28 @@
-using DataStudio.Database.Services.Query;
-using DataStudio.Postgres.Internal.Sql;
-
-namespace DataStudio.Postgres.Services.Query;
+namespace DataStudio.Database.Services.Query;
 
 /// <summary>What the SQL console was asked to run.</summary>
 /// <param name="Statement">
-/// The statement as typed. Never rewritten before it is sent - but for <see cref="Explain" />, which puts
-/// <c>EXPLAIN (… FORMAT JSON)</c> in front of it once the guard has let it through.
+/// The statement as typed. Never rewritten before it is sent - but for <see cref="Explain" />, which the engine puts its plan prefix in front
+/// of once the guard has let it through.
 /// </param>
 internal sealed record SqlConsoleRequest(string Statement)
 {
     /// <summary>
-    /// Whether to run it as typed, plan it, or plan and run it (<c>EXPLAIN ANALYZE</c>, K1) - the console's Explain buttons
-    /// (X1). <see cref="SqlExplain.None" /> by default.
+    /// Whether to run it as typed, plan it, or plan and run it - the console's Explain buttons (X1, K1). <see cref="SqlExplain.None" /> by default.
     /// </summary>
     public SqlExplain Explain { get; init; }
 }
 
 /// <summary>
-/// What the SQL console came back with, including the two ways it can refuse before Postgres sees
-/// anything.
+/// What the SQL console came back with, including the two ways it can refuse before the engine sees anything.
 /// </summary>
-/// <param name="Columns">The columns, with the Postgres type of each for the grid header.</param>
-/// <param name="Rows">The rows, already formatted and capped by <see cref="SqlValueFormatter" />.</param>
+/// <param name="Columns">The columns, with the type of each for the grid header.</param>
+/// <param name="Rows">The rows, already formatted and capped by the engine.</param>
 /// <param name="Truncated">Whether the reader was stopped at the row cap.</param>
 /// <param name="RowLimit">The row cap that was in force.</param>
 /// <param name="Duration">How long the statement took.</param>
-/// <param name="Notices">Anything Postgres raised as a notice, for the Messages tab.</param>
-/// <param name="Error">The Postgres error, when there was one.</param>
+/// <param name="Notices">Anything the engine raised as a notice, for the Messages tab.</param>
+/// <param name="Error">The engine's error, when there was one.</param>
 /// <param name="Rejection">The guard's refusal, when the statement was never sent.</param>
 internal sealed record SqlConsoleResult(
     IReadOnlyList<SqlResultColumn> Columns,
@@ -39,17 +34,23 @@ internal sealed record SqlConsoleResult(
     SqlError? Error,
     SqlRejection? Rejection)
 {
-    /// <summary>Whether the statement ran and Postgres was happy with it.</summary>
+    /// <summary>Whether the statement ran and the engine was happy with it.</summary>
     public bool Succeeded => Error is null && Rejection is null;
 
     /// <summary>
-    /// The plan, whole, when the statement was an <c>EXPLAIN (FORMAT JSON)</c> - typed, or asked for by an Explain button -
-    /// for the plan view (X1). The grid's cell of it is capped; this is not.
+    /// The plan, whole, when the statement was an <c>EXPLAIN (FORMAT JSON)</c> - typed, or asked for by an Explain button - for the module's
+    /// own plan view (X1). The grid's cell of it is capped; this is not.
     /// </summary>
     public string? PlanJson { get; init; }
 
+    /// <summary>The plan, as a tree of text the kit draws itself, when the engine's plan is not JSON (<see cref="ConsolePlanNode" />).</summary>
+    public IReadOnlyList<ConsolePlanNode>? PlanTree { get; init; }
+
     /// <summary>Why a plan the statement returned is not drawn - it is larger than the studio draws - or <see langword="null" />.</summary>
     public string? PlanUnavailable { get; init; }
+
+    /// <summary>Whether the result is a plan, drawn as one: the grid is not shown beside it.</summary>
+    public bool HasPlan => PlanJson is not null || PlanTree is not null;
 
     /// <summary>The result of a statement the guard refused.</summary>
     public static SqlConsoleResult Refused(SqlRejection rejection, int rowLimit) =>
@@ -100,9 +101,8 @@ internal sealed class SqlConsoleSession
 /// The statement guard's refusal, as a value the editor can point at.
 /// </summary>
 /// <remarks>
-/// <see cref="Position" /> is a zero-based character offset into the statement - the same convention
-/// <see cref="SqlGuardResult" /> uses - so the editor can show the offending character with a caret under
-/// it rather than only saying that something was wrong.
+/// <see cref="Position" /> is a zero-based character offset into the statement, so the editor can show the offending character with a caret
+/// under it rather than only saying that something was wrong.
 /// </remarks>
 /// <param name="Reason">Which rule refused it, for the tests and the log.</param>
 /// <param name="Message">What to tell the person who typed it.</param>
@@ -110,7 +110,11 @@ internal sealed class SqlConsoleSession
 /// <param name="Position">Where in the statement the problem is, zero-based.</param>
 internal sealed record SqlRejection(string Reason, string Message, string? Token, int Position)
 {
-    /// <summary>Adapts the guard's own answer. Unknown reasons keep working: the name is carried as text.</summary>
-    public static SqlRejection FromGuard(SqlGuardResult result) =>
-        new(result.Reason.ToString(), result.Message, result.Token, result.Position);
+    /// <summary>Adapts an engine's guard answer.</summary>
+    public static SqlRejection From(ConsoleGuardResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        return new SqlRejection(result.Reason, result.Message, result.Token, result.Position);
+    }
 }

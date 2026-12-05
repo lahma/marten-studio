@@ -120,7 +120,7 @@ internal sealed class FakeQueryService : IQueryService, ISqlConsoleService
                 return new MartenQueryResult(
                     request.Alias, [], string.Empty, [], TimeSpan.Zero, 50, true, null,
                     ExplainResult.Unavailable("The clause was never sent."), null, string.Empty,
-                    SqlRejection.FromGuard(guard));
+                    guard.ToRejection());
             }
         }
 

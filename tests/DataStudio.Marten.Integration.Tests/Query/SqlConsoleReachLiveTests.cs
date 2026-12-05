@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Query;
 using DataStudio.Services;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Database.Services;

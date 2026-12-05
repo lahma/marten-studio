@@ -1,10 +1,10 @@
+using DataStudio.Database.Services.Query;
 using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Integration.Tests.Query;

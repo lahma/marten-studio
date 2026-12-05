@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Query;
 using System.Security.Claims;
 
 using Microsoft.AspNetCore.Authorization;

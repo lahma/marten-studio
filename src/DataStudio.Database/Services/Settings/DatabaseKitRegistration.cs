@@ -1,6 +1,7 @@
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Find;
 using DataStudio.Database.Services.Live;
+using DataStudio.Database.Services.Query;
 using DataStudio.Database.Services.Relationships;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Services;
@@ -63,6 +64,22 @@ internal static class DatabaseKitRegistration
         // TryAddEnumerable, and a module with none draws no box. The relation kind is the kit's own class but needs the object service, so AddDatabaseBrowser
         // registers it beside that service.
         services.TryAddScoped<FindService>();
+    }
+
+    /// <summary>
+    /// Registers the SQL console's gate, audit and log (<see cref="DatabaseConsoleService" />, D51), which runs a statement through the module's
+    /// <see cref="IDatabaseConsoleEngine" />. <b>Only a module that registers an engine calls it</b>, after registering it, so a host with the kit
+    /// and no console still builds. A module that answers <see cref="IDatabaseConsoleService" /> itself (the Postgres module's adapter, which adds
+    /// the plan and the what-if) registers that first and keeps the answer.
+    /// </summary>
+    /// <param name="services">The application's service collection.</param>
+    public static void AddDatabaseConsole(IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        // Scoped, like the gate it stands behind: the resolver and the audit are about one circuit.
+        services.TryAddScoped<DatabaseConsoleService>();
+        services.TryAddScoped<IDatabaseConsoleService>(static provider => provider.GetRequiredService<DatabaseConsoleService>());
     }
 
     /// <summary>

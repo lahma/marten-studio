@@ -1,3 +1,4 @@
+using DataStudio.Database.Components.Pages.Query;
 using DataStudio.Database.Components.Pages;
 using DataStudio.Postgres.Components.Pages;
 using DataStudio.Database.Services.Settings;
@@ -69,7 +70,9 @@ internal static class PostgresDescriptor
         ],
         Navigation = Navigation,
         Summary = "The health, storage and structure of the application's PostgreSQL databases.",
-        QueryComponent = typeof(PostgresQuery),
+        QueryComponent = typeof(DatabaseSqlQuery),
+        PlanComponent = typeof(PostgresPlanTab),
+        PlanLink = PlanLinks.ForStatement,
         SourceQueryParameter = "store",
         SourceNoun = "data source",
         SourceLabel = "Database",

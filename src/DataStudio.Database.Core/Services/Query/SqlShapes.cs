@@ -66,7 +66,7 @@ internal sealed record SqlResultColumn(string Name, string TypeName)
 }
 
 /// <summary>A database error, as values rather than as an exception.</summary>
-/// <param name="SqlState">The five-character SQLSTATE, for example <c>25006</c> or <c>57014</c>.</param>
+/// <param name="SqlState">The engine's own code for it: a five-character SQLSTATE (<c>25006</c>, <c>57014</c>), or a result-code name where the engine has those.</param>
 /// <param name="MessageText">The database's own message.</param>
 /// <param name="Position">The one-based character position in the statement, or zero.</param>
 /// <param name="Detail">The database's detail line, when there is one.</param>

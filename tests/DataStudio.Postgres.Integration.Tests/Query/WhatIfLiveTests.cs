@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Query;
 using System.Collections.Concurrent;
 
 using DataStudio.Services;
