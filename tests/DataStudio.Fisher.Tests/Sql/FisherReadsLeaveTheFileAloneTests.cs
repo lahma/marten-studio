@@ -125,10 +125,10 @@ public class FisherReadsLeaveTheFileAloneTests
 
         foreach (FisherTableInfo table in schema.NaturalKeyTables)
         {
-            all.Add(FisherNaturalKeyQueries.BuildPage(table, null, null, 100));
-            all.Add(FisherNaturalKeyQueries.BuildPage(table, tenant, "1", 100));
-            all.Add(FisherNaturalKeyQueries.BuildByKey(table, "1", tenant));
-            all.Add(FisherNaturalKeyQueries.BuildForStream(table, streamId, tenant));
+            all.Add(FisherNaturalKeyQueries.BuildPage(schema, table, null, null, 100));
+            all.Add(FisherNaturalKeyQueries.BuildPage(schema, table, tenant, "1", 100));
+            all.Add(FisherNaturalKeyQueries.BuildByKey(schema, table, "1", tenant));
+            all.Add(FisherNaturalKeyQueries.BuildForStream(schema, table, streamId, tenant));
         }
 
         return all.OfType<FisherStatement>();

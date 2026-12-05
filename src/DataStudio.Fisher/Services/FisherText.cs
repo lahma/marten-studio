@@ -91,6 +91,19 @@ internal static class FisherWords
     /// <param name="count">How many databases are listed.</param>
     public static string DatabasesListingCapped(int count) =>
         "Only the first " + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " databases of the store are listed.";
+
+    /// <summary>
+    /// A stream read asked for no tenant where the streams are keyed by tenant. A programmer's refusal, never a visitor's sentence: a service asks which tenant first
+    /// (<c>FisherStreamQueries.BuildTenantsOfStream</c>) and passes the one it was told.
+    /// </summary>
+    public static string StreamNeedsOneTenant => "A stream of a conjoined store is read for one tenant: two tenants may use one stream id.";
+
+    /// <summary>
+    /// A one-document read asked for no tenant where the table is keyed by tenant. A programmer's refusal, never a visitor's sentence: the caller passes the tenant of the row it was told,
+    /// because the same id is one document of each tenant.
+    /// </summary>
+    public static string DocumentNeedsOneTenant => "A document of a conjoined store is read for one tenant: two tenants may use one document id.";
+
     /// <summary>
     /// What a table with Fisher's own prefix is called when no registered store declares it any more: the configuration that made it is gone, and the table is not the application's.
     /// </summary>

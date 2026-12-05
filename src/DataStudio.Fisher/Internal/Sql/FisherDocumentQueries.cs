@@ -1,3 +1,5 @@
+using DataStudio.Fisher.Services;
+
 namespace DataStudio.Fisher.Internal.Sql;
 
 /// <summary>Which soft-deleted rows a document read shows.</summary>
@@ -28,7 +30,7 @@ internal static class FisherDocumentQueries
     private static readonly HashSet<string> KnownColumns = new(StringComparer.OrdinalIgnoreCase)
     {
         "id", "tenant_id", "data", "dotnet_type", "doc_type", "last_modified", "is_deleted", "deleted_at", "guid_version", "revision",
-        "created_at", "correlation_id", "causation_id", "last_modified_by", "headers", "data_bytes",
+        "created_at", "correlation_id", "causation_id", "last_modified_by", "headers", "data#bytes",
     };
 
     /// <summary>One page of the table, ordered by id (then tenant), after <paramref name="afterId" />.</summary>
@@ -89,11 +91,17 @@ internal static class FisherDocumentQueries
         return writer.Build();
     }
 
-    /// <summary>One document by id, with its whole JSON; with no tenant on a conjoined table, the one of the lowest tenant id.</summary>
+    /// <summary>One document by id, with its whole JSON, for one tenant.</summary>
+    /// <exception cref="InvalidOperationException">The table is keyed by tenant and no tenant was given: one id is one document of each tenant, and no tenant's is the first.</exception>
     public static FisherStatement? BuildOne(FisherTableInfo table, object id, string? tenantId)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(id);
+
+        if (table.IsTenantKeyed && tenantId is null)
+        {
+            throw new InvalidOperationException(FisherWords.DocumentNeedsOneTenant);
+        }
 
         if (!table.HasAll("id", "data"))
         {
@@ -159,7 +167,7 @@ internal static class FisherDocumentQueries
             row.Text("id") ?? string.Empty,
             row.Text("tenant_id"),
             row.Text("data"),
-            row.Long("data_bytes"),
+            row.Long(FisherSqlText.SizeColumn("data")),
             row.Text("dotnet_type"),
             row.Text("doc_type"),
             row.Moment("last_modified"),

@@ -393,6 +393,9 @@ Data Studio's Fisher module declares the objects of a Fisher store only.
 [ApplySchemaAction]
 Apply schema changes
 
+[DocumentNeedsOneTenant]
+A document of a conjoined store is read for one tenant: two tenants may use one document id.
+
 [OtherDeclarationsUnreadable]
 The configuration of a registered Fisher store could not be read. The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
 
@@ -446,6 +449,9 @@ None of it has been run: producing this reads the file's catalog and writes to a
 
 [SourceNotListed]
 The store's tenants come from a source of the application's own, which Data Studio does not ask to list: only the default tenant is shown.
+
+[StreamNeedsOneTenant]
+A stream of a conjoined store is read for one tenant: two tenants may use one stream id.
 
 [DatabaseNotCreated("<database>", "<file>", "<storeKey>")]
 The database '<database>' of store '<storeKey>' has not been created: its file '<file>' does not exist yet, and Data Studio never creates one.
