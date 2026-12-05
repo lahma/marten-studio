@@ -356,9 +356,10 @@ public class SqliteReadGuardTests
             },
             CancellationToken.None);
 
-        // No busy timeout at all: a lock the studio's connection still held would refuse the writer at once (SQLITE_BUSY), so the write succeeding is the proof that the call
-        // ended with its connection - and it says nothing of how fast any thread was scheduled.
-        using SqliteConnection host = new("Data Source=" + path + ";Pooling=False;Default Timeout=0");
+        // A one-second busy timeout, never 0: in Microsoft.Data.Sqlite "Default Timeout=0" means retry for ever, so the bug this guards, returning, would hang the run and not fail it.
+        // A lock the studio's connection still held would refuse the writer (SQLITE_BUSY) after that second, so the write succeeding is the proof that the call ended with its
+        // connection - and it says nothing of how fast any thread was scheduled.
+        using SqliteConnection host = new("Data Source=" + path + ";Pooling=False;Default Timeout=1");
         host.Open();
 
         long before = TestDatabase.Scalar(host, "SELECT count(*) FROM t");

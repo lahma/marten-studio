@@ -334,6 +334,14 @@ internal sealed class DatabaseCatalog
         CancellationToken cancellationToken = default) =>
         source.ReadViewDefinitionAsync(database, schema, name, cancellationToken);
 
+    /// <summary>A table's definition, where the engine keeps one. Not cached, for the same reason.</summary>
+    public Task<CatalogDefinition?> TableDefinitionAsync(
+        IStudioDatabase database,
+        string schema,
+        string name,
+        CancellationToken cancellationToken = default) =>
+        source.ReadTableDefinitionAsync(database, schema, name, cancellationToken);
+
     /// <summary>One routine overload's definition. Not cached.</summary>
     public Task<CatalogDefinition?> RoutineDefinitionAsync(
         IStudioDatabase database,

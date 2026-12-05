@@ -91,6 +91,23 @@ internal sealed class StudioDescriptor : DiagnosticsDescriptor
     public required Func<StudioScope, string?, object> CreateResource { get; init; }
 
     /// <summary>
+    /// The kinds of object the module's database has, as the browser's tabs and the rail's counts draw them, in the order they are drawn. Every kind by default
+    /// (Postgres and Marten); SQLite has tables, views and triggers and draws those only. A link that asks for another kind opens the first.
+    /// </summary>
+    public IReadOnlyList<DatabaseObjectCategory> ObjectCategories { get; init; } = AllObjectCategories;
+
+    /// <summary>Every kind of object the browser can draw, in the order the tabs list them.</summary>
+    public static IReadOnlyList<DatabaseObjectCategory> AllObjectCategories { get; } =
+    [
+        DatabaseObjectCategory.Tables,
+        DatabaseObjectCategory.Views,
+        DatabaseObjectCategory.Functions,
+        DatabaseObjectCategory.Triggers,
+        DatabaseObjectCategory.Sequences,
+        DatabaseObjectCategory.Types,
+    ];
+
+    /// <summary>
     /// The keyboard shortcuts only this studio's pages answer to (1.2), listed on the shortcut sheet after
     /// <see cref="StudioShortcuts.Shared" />: the Marten module's document list and document editor. Empty for a studio with none, so a
     /// The Postgres module host is never told about a key that does nothing on its pages.

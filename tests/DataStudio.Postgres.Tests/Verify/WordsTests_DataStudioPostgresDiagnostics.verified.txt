@@ -101,6 +101,9 @@ data source
 // Fewer connections per process, in the connection string each data source is built from:
 Maximum Pool Size=50
 
+[FilterValuesHaveKinds]
+false
+
 [FindHint]
 An exact table or view name, or a statement's queryid
 
@@ -118,6 +121,9 @@ This view reads a foreign table - directly, or through a partition or an inherit
 
 [GenericPlanPlaceholders]
  are placeholders; a filter that needs its constant to match an expression index, or a partial index's WHERE clause, cannot use that index in that plan, so a sequential scan filtering on one does not show that the table lacks an index.
+
+[HasObjectComments]
+true
 
 [HasVisitors]
 false
@@ -149,6 +155,9 @@ A document table of another store: its rows are read through that store's own sc
 [IndexStatisticsNote]
 Sizes are estimates as of the last VACUUM, ANALYZE or build. Scans count since the database's statistics were last reset; Storage says when. Last scan needs PostgreSQL 16.
 
+[InternalTableTitle]
+
+
 [JitRemedyCode]
 // In the connection string the data source is built from:
 Options=-c jit=off
@@ -167,6 +176,9 @@ Tables in the browsable schemas
 
 [JudgedTablesRead]
 the tables in the browsable schemas
+
+[KnowsRelationSizes]
+true
 
 [LeaderTimeoutClause]
 
@@ -378,6 +390,9 @@ Your account may not see who is using this database. The write policy (PostgresD
 [SettingsReadOn]
 on a connection from the data source - so a value set for its role, its database or in its connection string is the one its sessions run with
 
+[ShadowTableTitle]
+
+
 [SharedDataSourceRemedyCode]
 // One NpgsqlDataSource for the process: register it once ...
 services.AddNpgsqlDataSource(connectionString);
@@ -453,11 +468,17 @@ This database holds a Marten store; browse its documents on the Marten pages, wh
 [StoreOwnObjects]
 Marten's own objects
 
+[StrictTableTitle]
+
+
 [StrongerLockExamples]
 a migration's ALTER TABLE, a TRUNCATE
 
 [StudioCostCovers]
 health checks, the SQL console, the database browser, Sessions, Maintenance, Storage, Replication, Server and the relationship reads
+
+[TablesHaveDefinitions]
+false
 
 [TempSpillCause]
 It is usually an ORDER BY no index covers, or a large aggregation
@@ -498,6 +519,9 @@ which has no ordering (no default btree operator class)
 [VirtualGeneratedColumnTitle]
 A virtual generated column (PostgreSQL 18): computed from the others when it is read, and not stored
 
+[VirtualTableTitle]
+
+
 [WithheldDependencyDenial]
 It reads from a schema you cannot see.
 
@@ -506,6 +530,9 @@ Some of its rows are stored in a partition or child table in a schema you cannot
 
 [WithheldDescendantViewDenial]
 This view reads a table some of whose rows are stored in a partition or child table in a schema you cannot see, so its rows are not shown.
+
+[WithoutRowIdTitle]
+
 
 [ZeroedPageRows]
 including rows that other rows, or other systems, still point at

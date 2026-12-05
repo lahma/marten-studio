@@ -1,3 +1,5 @@
+using DataStudio.Database.Components.Pages;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Services.Settings;
 using DataStudio.Sqlite.Components.Pages;
@@ -14,8 +16,9 @@ namespace DataStudio.Sqlite.Services.Sqlite;
 /// spelling; what a visitor reads is the label, "Database".
 /// </para>
 /// <para>
-/// <b>Its pages are this assembly's alone, for now.</b> The database kit's pages (the browser, rows, the console's page, Relationships and the home that renders
-/// <see cref="StudioDescriptor.HomeComponent" />) join the list, served at this module's segment, with the packet that brings the services they read.
+/// <b>Its pages are this assembly's and the database kit's.</b> The kit's pages (the browser, an object, a row, the console's page, Relationships and the home that renders
+/// <see cref="StudioDescriptor.HomeComponent" />) are compiled at the kit's own root, <c>/database</c>, and served at this module's segment, the arrangement of every database module (D51):
+/// <c>{mount}/sqlite/database</c>, <c>{mount}/sqlite/relationships</c>, <c>{mount}/sqlite/query</c>, and the module's own home at <c>{mount}/sqlite</c>.
 /// </para>
 /// </remarks>
 internal static class SqliteDescriptor
@@ -42,8 +45,12 @@ internal static class SqliteDescriptor
         ProductName = "SQLite",
         PageAssemblies =
         [
+            // The database kit's pages, served at this module's segment (D51).
+            new StudioPageAssembly(typeof(StudioHome).Assembly, "/database", ServedAt: SqliteRoutes.Root),
             new StudioPageAssembly(typeof(SqliteOverview).Assembly, PageRoot),
         ],
+        // SQLite has tables, views and triggers: no functions (its functions are code in the application), no sequences and no types.
+        ObjectCategories = [DatabaseObjectCategory.Tables, DatabaseObjectCategory.Views, DatabaseObjectCategory.Triggers],
         PagesSegment = SqliteRoutes.Root,
         HomeComponent = typeof(SqliteOverview),
         Shortcuts = SqliteShortcuts.Groups,
@@ -61,7 +68,7 @@ internal static class SqliteDescriptor
         CreateResource = static (scope, capability) => new SqliteResource(scope.StoreKey, scope.DatabaseId, capability),
     };
 
-    /// <summary>The sidebar: Overview, and the database section's Connection and Storage. Activity is the shell's own.</summary>
+    /// <summary>The sidebar: Overview, and the database section's Tables, Connection, Relationships and Storage. Activity is the shell's own.</summary>
     private static IReadOnlyList<StudioNavSection> Navigation(IDatabaseSettings studio) =>
     [
         new("Data",
@@ -70,7 +77,9 @@ internal static class SqliteDescriptor
         ]),
         new("Database",
         [
+            new("Tables", SqliteRoutes.Page("database"), "table", Title: "Tables, views and triggers"),
             new("Connection", SqliteRoutes.Page("database/connection"), "plug", Title: "How the application connects: its connection string's settings, where the file is and what the library says of it"),
+            new("Relationships", SqliteRoutes.Page("relationships"), "graph"),
             new("Storage", SqliteRoutes.Page("storage"), "storage", Title: "The file's size, its pages, its free space and its largest tables"),
         ]),
     ];

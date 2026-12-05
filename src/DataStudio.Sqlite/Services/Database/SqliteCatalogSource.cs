@@ -138,6 +138,13 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
             cancellationToken);
 
     /// <inheritdoc />
+    public Task<CatalogDefinition?> ReadTableDefinitionAsync(IStudioDatabase database, string schema, string name, CancellationToken cancellationToken) =>
+        RunAsync(
+            database,
+            connection => string.Equals(schema, Main, StringComparison.OrdinalIgnoreCase) && SqliteCatalogQueries.ReadSchemaSql(connection, "table", name) is { } sql ? new CatalogDefinition(sql) : null,
+            cancellationToken);
+
+    /// <inheritdoc />
     public Task<CatalogDefinition?> ReadRoutineDefinitionAsync(
         IStudioDatabase database,
         string schema,
@@ -279,7 +286,7 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
             Name: row.Name,
             Kind: isView ? DatabaseObjectKind.View : DatabaseObjectKind.Table,
             EstimatedRows: isView || isVirtual ? null : row.StatRows,
-            SizeBytes: 0,
+            SizeBytes: null,
             RowSecurity: false,
             Populated: true,
             Unlogged: false,
@@ -295,7 +302,8 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
                 row.Strict,
                 module,
                 row.Type == "shadow" ? ShadowOf(row.Name, virtualTables) : null,
-                row.Name.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase)));
+                row.Name.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase),
+                !isView && !isVirtual && row.WithoutRowId));
     }
 
     /// <summary>The virtual table a shadow table belongs to: SQLite names them <c>&lt;virtual&gt;_&lt;part&gt;</c>, so the longest virtual table whose name leads this one's.</summary>

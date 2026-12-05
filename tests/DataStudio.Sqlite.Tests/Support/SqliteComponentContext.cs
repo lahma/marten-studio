@@ -59,6 +59,17 @@ internal sealed class SqliteComponentContext : BunitContext
     /// <summary>The Activity ring: what a mutating or write-like read would have been written to.</summary>
     public StudioActivity Activity => Services.GetRequiredService<StudioActivity>();
 
+    /// <summary>The address the circuit is at, so that a page reads its query string as it would in the browser.</summary>
+    public string CurrentUri => Services.GetRequiredService<NavigationManager>().Uri;
+
+    /// <summary>Moves the circuit to <paramref name="relativeUri" />, below the base address.</summary>
+    /// <param name="relativeUri">The address, as the browser's bar spells it.</param>
+    public SqliteComponentContext Navigate(string relativeUri)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(relativeUri);
+        return this;
+    }
+
     /// <summary>The scope selector initialized over the real source provider.</summary>
     public async Task<SqliteComponentContext> ReadyAsync()
     {

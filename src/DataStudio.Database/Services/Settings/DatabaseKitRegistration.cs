@@ -88,6 +88,10 @@ internal static class DatabaseKitRegistration
         // Relationships: the foreign-key graph and its reads, over the module's catalog source. What only a store's own tables change in the graph is the module's
         // rules; a module that registers none gets the kit's no-op default, in which a table is a table.
         services.TryAddSingleton<IRelationshipGraphRules>(RelationshipGraphRules.None);
+
+        // What Relationships' reads remember between circuits: the core's single-flight cache, a fact about the database. The Postgres engine registers it as well, which TryAdd keeps one of; a
+        // module with no engine behind it (SQLite) has it from here.
+        services.TryAddSingleton<StudioSnapshotCache>();
         services.TryAddScoped<RelationshipReads>();
         services.TryAddScoped<IRelationshipDataService, RelationshipDataService>();
 

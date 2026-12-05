@@ -461,8 +461,9 @@
         return LoadDefinitionIfShownAsync();
     }
 
-    private static bool HasStoredDefinition(DatabaseObjectKind kind) =>
-        kind is DatabaseObjectKind.View or DatabaseObjectKind.MaterializedView;
+    private bool HasStoredDefinition(DatabaseObjectKind kind) =>
+        kind is DatabaseObjectKind.View or DatabaseObjectKind.MaterializedView
+        || (kind == DatabaseObjectKind.Table && Settings.Text.TablesHaveDefinitions);
 
     private CancellationToken ResetCancellation()
     {
@@ -631,6 +632,11 @@
             }
             else
             {
+                @if (relation.Kind == DatabaseObjectKind.Table)
+                {
+                    <p class="ms-muted ms-db-view-note">The statement this table was created with, as the database keeps it.</p>
+                }
+
                 @if (relation.Kind == DatabaseObjectKind.View)
                 {
                     <p class="ms-muted ms-db-view-note">A view keeps no rows: every read of it runs @(relation.DefinitionAvailable ? "this query" : "its query").</p>

@@ -26,7 +26,7 @@ internal sealed record CatalogList<T>(IReadOnlyList<T> Items, bool Truncated)
 /// the engine has no estimate: a view, a foreign table, or a table never analysed or vacuumed (<c>-1</c> on
 /// PG 14+, <c>0</c> with no analyse or vacuum on record on PG 13).
 /// </param>
-/// <param name="SizeBytes"><c>relpages</c> times the block size, summed over the leaves for a partitioned table. An estimate.</param>
+/// <param name="SizeBytes"><c>relpages</c> times the block size, summed over the leaves for a partitioned table. An estimate; <see langword="null" /> where the engine does not know a relation's size (an engine whose catalog read never measures one), which a page shows as unknown and never as zero.</param>
 /// <param name="RowSecurity"><c>relrowsecurity</c>.</param>
 /// <param name="Populated"><c>relispopulated</c>; <see langword="false" /> only for a materialized view never refreshed.</param>
 /// <param name="Unlogged">Whether <c>relpersistence</c> is <c>u</c>.</param>
@@ -50,7 +50,7 @@ internal sealed record CatalogRelation(
     string Name,
     DatabaseObjectKind Kind,
     long? EstimatedRows,
-    long SizeBytes,
+    long? SizeBytes,
     bool RowSecurity,
     bool Populated,
     bool Unlogged,
@@ -73,7 +73,8 @@ internal sealed record CatalogRelation(
 /// <param name="VirtualModule">The module behind a virtual table, or <see langword="null" />.</param>
 /// <param name="ShadowOf">The virtual table a shadow table belongs to, or <see langword="null" />.</param>
 /// <param name="Internal">Whether the engine keeps the relation for itself (its own bookkeeping tables).</param>
-internal sealed record RelationStorage(bool HasRowId, bool Strict, string? VirtualModule, string? ShadowOf, bool Internal);
+/// <param name="WithoutRowId">Whether the table is stored by its primary key and has no row id at all (<c>WITHOUT ROWID</c>) - which is not the same as having a row id a column hides.</param>
+internal sealed record RelationStorage(bool HasRowId, bool Strict, string? VirtualModule, string? ShadowOf, bool Internal, bool WithoutRowId = false);
 
 /// <summary>One function, procedure, aggregate or window function.</summary>
 /// <param name="Schema">Its schema.</param>

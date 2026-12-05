@@ -167,11 +167,19 @@ internal static class RowFilterGrammar
     }
 
     /// <summary>A term as its chip reads.</summary>
-    public static string Describe(RowFilterTerm term)
+    public static string Describe(RowFilterTerm term) => Describe(term, valuesHaveKinds: false);
+
+    /// <summary>
+    /// A term as its chip reads. Where the engine's values have kinds of their own (<c>DatabaseText.FilterValuesHaveKinds</c>), a value the visitor wrote in quotes keeps them: <c>k = "5"</c> is a
+    /// text and <c>k = 5</c> a number, they match different rows, and the chip must not draw them alike.
+    /// </summary>
+    /// <param name="term">The term.</param>
+    /// <param name="valuesHaveKinds">Whether the engine binds a quoted value as a text and an unquoted one as a number.</param>
+    public static string Describe(RowFilterTerm term, bool valuesHaveKinds)
     {
         ArgumentNullException.ThrowIfNull(term);
 
-        return Format(term.Column, term.Operator, term.Value);
+        return Format(term.Column, term.Operator, term.Value, quote: valuesHaveKinds && term.ValueQuoted);
     }
 
     /// <summary>An operator as the grammar spells it.</summary>

@@ -24,7 +24,8 @@ namespace DataStudio.Sqlite.Services.Database;
 /// </para>
 /// <para>
 /// <b>The withhold judgement is always <see cref="RowSizeJudgement.Probe" />.</b> A table with no <c>sqlite_stat1</c> row has no size the catalog gives, and the file's pages are
-/// not a table's, so the bounded probe (<c>limit 1 offset threshold</c>) decides, on the call's own connection. A reference check that fails fails alone: a failed read does not abort
+/// not a table's, so the bounded probe (<c>limit 1 offset threshold</c>) decides, on the call's own connection - and the kit's list runs it inside the one call that then reads the page
+/// (REVIEW-2E F8), so a withheld check never costs a second connection or a second <c>QueryTimeout</c>. A reference check that fails fails alone: a failed read does not abort
 /// SQLite's transaction, so no savepoint is needed.
 /// </para>
 /// </remarks>
@@ -256,7 +257,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
             return left < budget.PerStatement ? left : budget.PerStatement;
         }
 
-        private static (bool, T, TableRowError?) NotStarted<T>(ReferenceBudget budget) => (false, default!, new TableRowError(string.Empty, budget.Sentence, null));
+        private static (bool, T, TableRowError?) NotStarted<T>(ReferenceBudget budget) => (false, default!, new TableRowError(string.Empty, budget.Sentence, null, NotRun: true));
         /// <inheritdoc />
         public Task<RowPageRead> ReadRowsAsync(IRowStatement statement, TableRowCaps caps, CancellationToken cancellationToken)
         {
@@ -388,6 +389,11 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
                 T value = SqliteStatementLimit.Run(connection, limit, timeProvider, () => Scalar<T>(statement));
                 return Task.FromResult<(bool, T, TableRowError?)>((true, value, null));
             }
+            catch (StudioSourceTimeoutException) when (limit < budget.PerStatement)
+            {
+                // What the call had left stopped it, not the check's own limit: it is not checked for want of time, charged nothing, and says so in the budget's words.
+                return Task.FromResult(NotStarted<T>(budget));
+            }
             catch (StudioSourceTimeoutException exception)
             {
                 // The per-check limit fired, not QueryTimeout: the sentence names the limit that did, and the check is charged its whole limit.
@@ -435,6 +441,10 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
             {
                 bool above = SqliteStatementLimit.Run(connection, limit, timeProvider, () => Probe(schema, name, threshold));
                 return Task.FromResult<(bool, bool, TableRowError?)>((true, above, null));
+            }
+            catch (StudioSourceTimeoutException) when (limit < budget.PerStatement)
+            {
+                return Task.FromResult(NotStarted<bool>(budget));
             }
             catch (StudioSourceTimeoutException exception)
             {
@@ -487,12 +497,17 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
                     (byte[]) reader.GetValue(layout.ValueOrdinal),
                     length,
                     overBudget ? Math.Min(caps.Binary, Math.Max(caps.OverBudget / 2, 1)) : caps.Binary,
-                    "x'");
+                    "x'",
+                    "'");
             }
 
             int cap = kind == SqlCellKind.Json ? caps.Json : caps.Text;
+            SqlCell text = TableRowService.TextCell(reader.GetString(layout.ValueOrdinal), length, overBudget ? Math.Min(cap, caps.OverBudget) : cap, kind);
 
-            return TableRowService.TextCell(reader.GetString(layout.ValueOrdinal), length, overBudget ? Math.Min(cap, caps.OverBudget) : cap, kind);
+            // A real's text is SQLite's own print, which keeps 15 digits: the value itself, in the form that reads back as the same double, rides beside it. An infinity has no such form.
+            return typeOf == "real" && layout.RealOrdinal >= 0 && !reader.IsDBNull(layout.RealOrdinal) && reader.GetDouble(layout.RealOrdinal) is var real && double.IsFinite(real)
+                ? text with { Exact = real.ToString("R", CultureInfo.InvariantCulture) }
+                : text;
         }
     }
 }
