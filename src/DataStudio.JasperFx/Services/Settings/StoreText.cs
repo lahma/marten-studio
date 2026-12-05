@@ -263,6 +263,15 @@ internal abstract class StoreText
     /// <summary>What the Dead letters page says when the host hides the dead-letter type.</summary>
     public abstract string DeadLettersHidden { get; }
 
+    /// <summary>What the grouped view says, in the type column, of a group whose event is no longer in the events table.</summary>
+    public abstract string DeadLetterGroupTypeMissing { get; }
+
+    /// <summary>What a skip is refused with, and the skip button's hover says, on a store whose event skipping is off; it names the setting.</summary>
+    public abstract string SkippingOffMessage { get; }
+
+    /// <summary>What a skip is refused with, and the skip button's hover says, on a store whose events table has no column to record a skip in.</summary>
+    public abstract string NoSkipColumnMessage { get; }
+
 
     // ---- Stream compaction and rewind ----
 

@@ -1,4 +1,4 @@
-namespace DataStudio.Marten.Services.Events;
+namespace DataStudio.StoreKit.Services.Events;
 
 /// <summary>What the Event types screen shows of the health advisor.</summary>
 /// <remarks>

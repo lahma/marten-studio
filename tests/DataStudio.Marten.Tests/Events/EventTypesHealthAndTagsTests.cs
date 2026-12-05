@@ -1,8 +1,7 @@
 using Bunit;
 
-using DataStudio.Marten.Components.Pages.Events;
+using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Health;
 
@@ -124,6 +123,26 @@ public class EventTypesHealthAndTagsTests
 
         page.WaitForAssertion(() => page.Markup.Should().Contain("not registered"));
         page.FindAll(".ms-event-types-health").Should().BeEmpty();
+    }
+
+    /// <summary>The error's Retry reads the advisor's cache again, as the page's own read did before the banner became a slot of its own (REVIEW-3C, finding 2).</summary>
+    [Fact]
+    public async Task Retry_after_a_failed_read_reads_the_advisors_cache_again()
+    {
+        CachedHealth health = new() { Cached = [E05()] };
+        using StudioComponentContext context = await ContextAsync(health, static data =>
+            data.TypesWithoutCounts = EventTypeList.Failed(new EventDataError("the read failed", "08006", CanRetry: true)));
+
+        IRenderedComponent<EventTypes> page = context.Render<EventTypes>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-error-alert button").Should().ContainSingle());
+        page.WaitForAssertion(() => health.CachedReads.Should().NotBeEmpty());
+        int before = health.CachedReads.Count;
+
+        page.Find(".ms-error-alert button").Click();
+
+        page.WaitForAssertion(() => health.CachedReads.Count.Should().BeGreaterThan(before));
+        health.ReportRequests.Should().Be(0);
     }
 
     /// <summary>A banner is a decoration: one that cannot be read is no banner, never a broken page.</summary>

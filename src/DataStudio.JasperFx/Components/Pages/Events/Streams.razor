@@ -1,18 +1,13 @@
 @using DataStudio.Database.Services
-@page "/marten/events/streams"
+@page "/store/events/streams"
 @using System.Globalization
-@using Microsoft.Extensions.Options
-@using DataStudio.Marten.Services
-@using DataStudio.Marten.Services.Events
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
 @implements IAsyncDisposable
 @inject IEventDataService Events
 @inject StudioState State
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
 @inject NavigationManager Navigation
-@inject IOptions<MartenOptions> Options
+@inject IStoreSettings Settings
 
 <PageTitle>Streams</PageTitle>
 
@@ -147,7 +142,7 @@
         <div class="ms-empty">
             <p class="ms-empty-title">This store has no event storage yet</p>
             <p class="ms-empty-description">
-                Marten creates <code>mt_streams</code> and <code>mt_events</code> the first time something
+                @Settings.StoreText.EngineName creates <code>@Settings.StoreText.StreamsTable</code> and <code>@Settings.StoreText.EventsTable</code> the first time something
                 appends an event, or when the schema is created up front. Nothing has yet.
             </p>
         </div>

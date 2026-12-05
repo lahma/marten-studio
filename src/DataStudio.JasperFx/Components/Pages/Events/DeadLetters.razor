@@ -1,14 +1,8 @@
 @using DataStudio.Database.Components.Shared
 @using DataStudio.Database.Services
-@page "/marten/events/dead-letters"
+@page "/store/events/dead-letters"
 @using System.Globalization
-@using Microsoft.Extensions.Options
 @using DataStudio.Components.Json
-@using DataStudio.Marten.Services
-@using DataStudio.Marten.Services.Events
-@using DataStudio.Marten.Services.Projections
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
 @implements IAsyncDisposable
 @inject IEventDataService Events
 @inject IProjectionDataService ProjectionData
@@ -17,7 +11,7 @@
 @inject StudioAuthorization Authorization
 @inject ToastService Toasts
 @inject NavigationManager Navigation
-@inject IOptions<MartenOptions> Options
+@inject IStoreSettings Settings
 
 <PageTitle>Dead letters</PageTitle>
 
@@ -27,7 +21,7 @@
     </div>
 
     <p class="ms-muted">
-        An event the async daemon could not apply, recorded by Marten as a
+        An event the async daemon could not apply, recorded by @Settings.StoreText.EngineName as a
         <code>DeadLetterEvent</code> document in the event store's own schema. The projection is still
         stopped or still skipping: discarding the record forgets the failure, it does not fix it.
     </p>
@@ -37,14 +31,14 @@
     @if (Hidden)
     {
         <div class="ms-empty ms-dead-letters-hidden">
-            <p class="ms-empty-title">@DeadLetterVisibility.HiddenMessage</p>
+            <p class="ms-empty-title">@Settings.StoreText.DeadLettersHidden</p>
         </div>
     }
     else
     {
     @if (!IsGroupedView && shape is { ParksFailures: true })
     {
-        <p class="ms-muted ms-dl-parked-notice">@DeadLetterParking.Notice</p>
+        <p class="ms-muted ms-dl-parked-notice">@Settings.StoreText.DeadLetterParkingNotice</p>
     }
     <DeadLetterViewBar Grouped="@IsGroupedView" Group="@Group" />
     @if (IsGroupedView)
@@ -187,7 +181,7 @@
                                             {
                                                 <p class="ms-muted">
                                                     Event #@row.EventSequence.ToString(CultureInfo.InvariantCulture) is no
-                                                    longer in <code>mt_events</code>, or this tenant cannot see it.
+                                                    longer in <code>@Settings.StoreText.EventsTable</code>, or this tenant cannot see it.
                                                 </p>
                                             }
                                             else
@@ -355,7 +349,7 @@
                 <p class="ms-muted ms-rewind-one-tenant">
                     This store numbers events per tenant, so this rewinds tenant
                     <code>@pendingRewind?.TenantId</code> alone: the daemon stops that tenant's agents of this
-                    projection, moves that tenant's progression back and starts them again, and Marten deletes
+                    projection, moves that tenant's progression back and starts them again, and @Settings.StoreText.EngineName deletes
                     this projection's dead letters for that tenant at or above that sequence - so the record you
                     are looking at goes away whether or not the replay succeeds. Every other tenant's agents,
                     progression and dead letters are left as they are. The rows are rewritten in place rather
@@ -365,7 +359,7 @@
             else
             {
                 <p class="ms-muted">
-                    Marten deletes this projection's dead letters at or above that sequence as part of the
+                    @Settings.StoreText.EngineName deletes this projection's dead letters at or above that sequence as part of the
                     rewind - every tenant's, not only the ones listed here - so the record you are looking at
                     goes away whether or not the replay succeeds. The rows are rewritten in place rather than
                     dropped: this is a rewind, not a rebuild.
@@ -427,10 +421,10 @@
     /// (<see cref="DeadLetterVisibility" />), or said by the service. The service refuses either way; this is what
     /// keeps a page reached by its address from reading anything and from offering what it would refuse.
     /// </summary>
-    private bool Hidden => !DeadLetterVisibility.IsVisible(Options.Value.IsDocumentTypeVisible, out _) || page?.IsHidden == true;
+    private bool Hidden => !DeadLetterVisibility.IsVisible(Settings.IsDocumentTypeVisible, out _) || page?.IsHidden == true;
 
     /// <summary>
-    /// Whether <see cref="MartenOptions.WriteAuthorizationPolicy" /> lets <em>this</em> visitor
+    /// Whether the module's write authorization policy (<see cref="IDatabaseSettings.WritePolicy" />) lets <em>this</em> visitor
     /// discard, skip or rewind in the scope on screen.
     /// </summary>
     /// <remarks>
@@ -513,7 +507,7 @@
     private string SkipTitle(DeadLetterRow row) => !mayManage
         ? ManageRefusal
         : !SupportsSkipping
-            ? shape is { SkippingEnabled: false } ? EventDataService.SkippingOffMessage : EventDataService.NoSkipColumnMessage
+            ? shape is { SkippingEnabled: false } ? Settings.StoreText.SkippingOffMessage : Settings.StoreText.NoSkipColumnMessage
             : PerTenantSequences
                 ? $"Marks tenant {row.TenantId}'s event skipped so the daemon steps over it; no other tenant's event of that number moves"
                 : "Marks the event skipped so the daemon steps over it";
@@ -625,7 +619,7 @@
         {
             if (!TenantRewind.IsAddressable(row.TenantId))
             {
-                return StreamCompactionRules.RewindTenantNotAddressable(MartenStoreText.Instance, row.TenantId);
+                return StreamCompactionRules.RewindTenantNotAddressable(Settings.StoreText, row.TenantId);
             }
 
             return RunsTenantAgent(row)
@@ -811,7 +805,7 @@
         }
 
         // A hidden type is read by nothing on this page - not the shape, not the list, not the projections.
-        if (!DeadLetterVisibility.IsVisible(Options.Value.IsDocumentTypeVisible, out _))
+        if (!DeadLetterVisibility.IsVisible(Settings.IsDocumentTypeVisible, out _))
         {
             page = DeadLetterPage.Hidden;
             shape = null;

@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Marten.Components.Pages.Projections;
 
-using EventTypesPage = DataStudio.Marten.Components.Pages.Events.EventTypes;
+using EventTypesPage = DataStudio.StoreKit.Components.Pages.Events.EventTypes;
 using ProjectionsPage = DataStudio.Marten.Components.Pages.Projections.Projections;
 
 namespace DataStudio.Marten.Tests.Events;
@@ -198,7 +198,7 @@ public class EventFlowLinksTests
         await context.ReadyAsync();
         context.Navigate("studio/marten/events/flow");
 
-        IRenderedComponent<DataStudio.Marten.Components.Pages.Events.EventFlow> page = context.Render<DataStudio.Marten.Components.Pages.Events.EventFlow>();
+        IRenderedComponent<DataStudio.StoreKit.Components.Pages.Events.EventFlow> page = context.Render<DataStudio.StoreKit.Components.Pages.Events.EventFlow>();
 
         page.Find("tr[data-source='Orders'] a.ms-flow-source-link").GetAttribute("href").Should().StartWith("marten/projections?").And.EndWith("#projection-Orders");
     }
@@ -317,7 +317,7 @@ public class EventFlowLinksTests
         await context.ReadyAsync();
         context.Navigate("studio/marten/events/flow");
 
-        IRenderedComponent<DataStudio.Marten.Components.Pages.Events.EventFlow> page = context.Render<DataStudio.Marten.Components.Pages.Events.EventFlow>();
+        IRenderedComponent<DataStudio.StoreKit.Components.Pages.Events.EventFlow> page = context.Render<DataStudio.StoreKit.Components.Pages.Events.EventFlow>();
 
         page.Find("tr[data-source='Member'] a.ms-flow-source-link").GetAttribute("href").Should().EndWith("#projection-Outer");
         page.Find("tr[data-source='Inner'] a.ms-flow-source-link").GetAttribute("href").Should().EndWith("#projection-Outer");

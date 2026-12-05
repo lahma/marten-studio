@@ -1,6 +1,6 @@
 @using System.Globalization
 @using DataStudio.Components.Json
-@using DataStudio.Postgres.Components.Shared
+@inject IStoreSettings Settings
 @* Aggregate time travel: what this stream's aggregate looked like at version N.
 
    The version stepper runs 1..Version and is also driven by clicking an event on the timeline, which is
@@ -110,7 +110,7 @@
 
         <p class="ms-time-travel-note">
             The aggregate is replayed on demand: the stream's events up to this version are folded by
-            Marten's own aggregator and serialized with this store's own serializer. Nothing is written and
+            @Settings.StoreText.OwnAggregator and serialized with this store's own serializer. Nothing is written and
             no projection is run. The studio reads the events without creating or migrating any table; an
             <code>Apply</code> method that loads other documents does so through the session it is handed,
             as your code wrote it.
@@ -119,8 +119,7 @@
         @if (FoldsOnlyTheTenant)
         {
             <p class="ms-time-travel-note ms-time-travel-tenant-note" role="note">
-                Folds only the events appended under this tenant, as the timeline shows; Marten's own aggregate folds
-                every event of the stream. Choose All tenants to replay it as Marten does.
+                @Settings.StoreText.TimeTravelTenantNote
             </p>
         }
     }

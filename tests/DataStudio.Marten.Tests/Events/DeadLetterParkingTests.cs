@@ -2,6 +2,7 @@ using JasperFx.Events.Daemon;
 
 using Marten;
 
+using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Events;
 
 namespace DataStudio.Marten.Tests.Events;
@@ -53,6 +54,6 @@ public class DeadLetterParkingTests
     [Fact]
     public void The_sentence_names_the_setting_and_where_the_failures_are()
     {
-        DeadLetterParking.Notice.Should().Contain("Projections.Errors.ApplyErrors").And.Contain("SerializationErrors").And.Contain("parked identities");
+        MartenStoreText.Instance.DeadLetterParkingNotice.Should().Contain("Projections.Errors.ApplyErrors").And.Contain("SerializationErrors").And.Contain("parked identities");
     }
 }

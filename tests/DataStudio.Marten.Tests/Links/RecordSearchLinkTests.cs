@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 using DocumentPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
-using StreamPage = DataStudio.Marten.Components.Pages.Events.StreamDetail;
+using StreamPage = DataStudio.StoreKit.Components.Pages.Events.StreamDetail;
 using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 
 namespace DataStudio.Marten.Tests.Links;

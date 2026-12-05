@@ -6,12 +6,6 @@ namespace DataStudio.Marten.Services;
 /// </summary>
 internal static class MartenStoreWordsExtensions
 {
-    extension(DeadLetterGroupText)
-    {
-        /// <summary>What a group whose events are all skipped, or none of which this scope can see, says on its button.</summary>
-        public static string NothingLeft => MartenStoreText.Instance.DeadLetterNothingLeft;
-    }
-
     extension(DeadLetterVisibility)
     {
         /// <summary>
@@ -27,11 +21,7 @@ internal static class MartenStoreWordsExtensions
         /// The key as one line, for the audit entry and the list's filter chip: <c>projection:shard, event type, exception
         /// type, "fingerprint"</c>, a missing part named as missing.
         /// </summary>
-        public string Describe() =>
-            (key.ProjectionName ?? "(no projection)") + ":" + (key.ShardName ?? "(no shard)")
-            + ", event " + (key.EventType ?? MartenStoreText.Instance.DeadLetterNotInEvents)
-            + ", " + (key.ExceptionType ?? "(no exception type)")
-            + ", " + (key.Fingerprint is null ? "(no message)" : "\"" + key.Fingerprint + "\"");
+        public string Describe() => key.Describe(MartenStoreText.Instance);
     }
 
     extension(RecentStreams streams)

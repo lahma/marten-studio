@@ -2,7 +2,7 @@ using Bunit;
 
 using JasperFx.Events.Projections;
 
-using DataStudio.Marten.Components.Pages.Events;
+using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
@@ -280,7 +280,7 @@ public class DeadLettersTests
 
         IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
 
-        page.Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(DeadLetterParking.Notice)
+        page.Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkingNotice)
             .And.Contain("Projections.Errors.ApplyErrors").And.Contain("parked identities");
     }
 

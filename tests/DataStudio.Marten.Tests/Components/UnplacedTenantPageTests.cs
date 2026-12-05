@@ -14,7 +14,7 @@ using DataStudio.Database.Services;
 
 using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
-using StreamDetail = DataStudio.Marten.Components.Pages.Events.StreamDetail;
+using StreamDetail = DataStudio.StoreKit.Components.Pages.Events.StreamDetail;
 using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 using DataStudio.Database.Components;
 

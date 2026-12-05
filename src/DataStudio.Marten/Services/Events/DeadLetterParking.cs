@@ -9,9 +9,6 @@ namespace DataStudio.Marten.Services.Events;
 /// </summary>
 internal static class DeadLetterParking
 {
-    /// <summary>The one sentence the Dead letters page says when failures park, with the setting named: the module's own words (<c>StoreText.DeadLetterParkingNotice</c>), which the pages that have not yet read the settings' words take from here.</summary>
-    internal static string Notice => MartenStoreText.Instance.DeadLetterParkingNotice;
-
     /// <summary>Whether either kind of failing event is parked rather than skipped on this store.</summary>
     /// <param name="options">The store's options.</param>
     public static bool Parks(IReadOnlyStoreOptions options)

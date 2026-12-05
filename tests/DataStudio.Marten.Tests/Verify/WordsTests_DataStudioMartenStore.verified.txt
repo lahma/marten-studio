@@ -40,6 +40,9 @@ No estimate in this scope: pg_class.reltuples counts every tenant's tags, and th
 [DaemonModeTitle]
 MartenOptions cannot change this: it is the host's AddAsyncDaemon setting
 
+[DeadLetterGroupTypeMissing]
+not in mt_events
+
 [DeadLetterNotInEvents]
 (not in mt_events)
 
@@ -124,6 +127,9 @@ Postgres has never analysed this table
 [NoAggregateYet]
 There is no aggregate yet: Marten's aggregator has produced nothing from the events up to this one.
 
+[NoSkipColumnMessage]
+This store does not record skipped events: mt_events has no is_skipped column. Marking an event as skipped would have nothing to write to.
+
 [NoStoreAuthorized]
 This application registered no Marten store that you are authorized to see.
 
@@ -207,6 +213,9 @@ PostgreSQL has not analysed this table yet, so only the lowest and highest ids w
 
 [ShapeTableMissing]
 Marten has not created this table in this database yet, so there is nothing to check.
+
+[SkippingOffMessage]
+This store does not skip events: StoreOptions.Events.EnableEventSkippingInProjectionsOrSubscriptions is off, so the daemon would still apply an event marked as skipped. Marking it would change nothing.
 
 [SoftDeletedBadgeTitle]
 Soft-deleted: still in the table, hidden from Marten's own queries

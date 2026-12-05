@@ -2,17 +2,12 @@
 @using DataStudio.Database.Services
 @using DataStudio.Database.Services.Database
 @using DataStudio.Database.Services.Settings
-@page "/marten/events/flow"
+@page "/store/events/flow"
 @using System.Globalization
-@using Microsoft.Extensions.Options
-@using DataStudio.Marten.Services.Events
-@using DataStudio.Postgres.Services.Database
-@using DataStudio.Postgres.Services.Settings
 @implements IDisposable
 @inject IEventDataService Events
 @inject StudioState State
-@inject IOptions<MartenOptions> Options
-@inject IStudioSettings Settings
+@inject IStoreSettings Settings
 @inject IStudioLinks Links
 @inject StudioDescriptor Descriptor
 @inject NavigationManager Navigation
@@ -78,7 +73,7 @@
             </div>
             <label class="ms-flow-own-toggle" title="Archived and Compacted&lt;T&gt;: every single-stream projection reads them, so they are off the picture until asked for">
                 <input type="checkbox" checked="@includeOwn" @onchange="OnOwnChangedAsync" />
-                <span>Marten's own events</span>
+                <span>@Settings.StoreText.OwnEventsLabel</span>
             </label>
         </div>
     }
@@ -220,7 +215,7 @@
                             @if (model.EventTypes.Any(static x => x.IsStoreOwn))
                             {
                                 <tr class="ms-flow-group-row" @key="@("g:own")">
-                                    <th scope="rowgroup" colspan="4">Marten's own events</th>
+                                    <th scope="rowgroup" colspan="4">@Settings.StoreText.OwnEventsLabel</th>
                                 </tr>
                                 @foreach (FlowEventType type in model.EventTypes.Where(static x => x.IsStoreOwn))
                                 {

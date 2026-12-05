@@ -10,4 +10,3 @@ global using DataStudio.StoreKit.Services.Settings;
 global using DataStudio.StoreKit.Services.Shapes;
 global using DataStudio.StoreKit.Services.Tenants;
 global using DataStudio.StoreKit.Components.Slots;
-global using DataStudio.StoreKit.Components.Pages.Events;

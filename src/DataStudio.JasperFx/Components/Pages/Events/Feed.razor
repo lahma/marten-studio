@@ -1,22 +1,13 @@
 @using DataStudio.Database.Services
-@page "/marten/events/feed"
+@page "/store/events/feed"
 @using System.Globalization
-@using Microsoft.Extensions.Options
-@using DataStudio.Postgres.Services.Settings
-@using DataStudio.Marten.Services
-@using DataStudio.Marten.Services.Events
-@using DataStudio.Marten.Services.Live
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
-@using DataStudio.Postgres.Services.Live
 @implements IAsyncDisposable
 @inject IEventDataService Events
 @inject StudioState State
 @inject NavigationManager Navigation
 @inject IJSRuntime JsRuntime
 @inject StudioLiveUpdatesFactory LiveFactory
-@inject IOptions<MartenOptions> Options
-@inject IStudioSettings StudioSettings
+@inject IStoreSettings StudioSettings
 @inject StudioCapabilityGuard Capabilities
 
 <PageTitle>Event feed</PageTitle>
@@ -190,9 +181,7 @@
     /// the honest two-branch sentence fits in one.
     /// </para>
     /// </remarks>
-    private const string HighWaterTitle =
-        "select last_value from the event store's mt_events_sequence (0 until it has handed one out) - or, on a store with "
-        + "tenant-partitioned events, coalesce(max(seq_id), 0) from mt_events";
+    private string HighWaterTitle => StudioSettings.StoreText.HighWaterTitle;
 
     private readonly CancellationTokenSource pageCancellation = new();
     private readonly List<EventRow> rows = [];

@@ -1,13 +1,8 @@
 @using DataStudio.Database.Components.Shared
 @using DataStudio.Database.Services
-@page "/marten/events/streams/s"
+@page "/store/events/streams/s"
 @using System.Globalization
-@using Microsoft.Extensions.Options
-@using DataStudio.Marten.Services
-@using DataStudio.Marten.Services.Events
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
-@using DataStudio.Postgres.Services.Settings
+@using DataStudio.StoreKit.Components.Shared
 @implements IAsyncDisposable
 @inject IEventDataService Events
 @inject StudioState State
@@ -17,8 +12,7 @@
 @inject StudioAuthorization Authorization
 @inject ToastService Toasts
 @inject NavigationManager Navigation
-@inject IOptions<MartenOptions> Options
-@inject IStudioSettings Settings
+@inject IStoreSettings Settings
 
 <PageTitle>Stream</PageTitle>
 
@@ -98,9 +92,7 @@
                 <div class="ms-alert-content">
                     <p>This stream is archived.</p>
                     <p class="ms-muted">
-                        Its events are still here and are still replayable, but Marten's LINQ queries skip
-                        them unless a query asks for archived events, and the async daemon does not feed
-                        them to projections.
+                        @Settings.StoreText.ArchivedStreamNote
                     </p>
                 </div>
             </div>
@@ -119,8 +111,7 @@
             else
             {
                 <p class="ms-muted">
-                    Archiving marks the stream and all of its events archived. It is a write, it is
-                    audited, and Marten has no un-archive operation.
+                    @Settings.StoreText.ArchiveNote
                 </p>
                 @* Disabled rather than hidden for a visitor the write policy refuses: "this studio can
                    archive streams and your account may not" is a different fact from "this studio cannot
@@ -299,7 +290,7 @@
    enforces. Every sentence in it is something Marten's own compaction code does - StreamCompactionRules. *@
 @if (compaction is { IsOffered: true } dialogPlan)
 {
-    IReadOnlyList<string> facts = StreamCompactionRules.WhatHappens(MartenStoreText.Instance, dialogPlan);
+    IReadOnlyList<string> facts = StreamCompactionRules.WhatHappens(Settings.StoreText, dialogPlan);
 
     <ConfirmDialog IsOpen="compactDialogOpen"
                    Title="Compact this stream?"
@@ -321,13 +312,13 @@
         else if (FoldFor(dialogPlan) is { Outcome: CompactionFoldOutcome.FoldsToNothing })
         {
             <div class="ms-alert ms-alert-warning ms-compact-fold ms-compact-fold-nothing" role="status">
-                @StreamCompactionRules.FoldsToNothing(MartenStoreText.Instance, dialogPlan.AggregateName ?? "the aggregate", dialogPlan.Version)
+                @StreamCompactionRules.FoldsToNothing(Settings.StoreText, dialogPlan.AggregateName ?? "the aggregate", dialogPlan.Version)
             </div>
         }
         else if (FoldFor(dialogPlan) is { Outcome: CompactionFoldOutcome.NotChecked } notChecked)
         {
             <div class="ms-alert ms-alert-warning ms-compact-fold ms-compact-fold-unchecked" role="status">
-                @StreamCompactionRules.FoldNotChecked(MartenStoreText.Instance, dialogPlan.AggregateName ?? "the aggregate", notChecked)
+                @StreamCompactionRules.FoldNotChecked(Settings.StoreText, dialogPlan.AggregateName ?? "the aggregate", notChecked)
             </div>
         }
 
@@ -368,7 +359,7 @@
     private long lastVersionLoaded;
 
     /// <summary>
-    /// Whether <see cref="MartenOptions.WriteAuthorizationPolicy" /> lets <em>this</em> visitor
+    /// Whether the module's write authorization policy (<see cref="IDatabaseSettings.WritePolicy" />) lets <em>this</em> visitor
     /// archive a stream in the scope on screen.
     /// </summary>
     /// <remarks>
@@ -515,9 +506,7 @@
         ? null
         : EventLinks.ToStep(State.ActiveScope, Id ?? string.Empty, SelectedAggregate, SelectedVersion);
 
-    private string ArchiveMessage =>
-        $"Archiving marks stream {Id} and every one of its events as archived. Marten has no un-archive " +
-        "operation, so this cannot be undone from here.";
+    private string ArchiveMessage => Settings.StoreText.ArchiveMessage(Id ?? string.Empty);
 
     private string TypeHref(string eventType) =>
         EventLinks.ToFeedForType(State.ActiveScope, eventType);
@@ -548,14 +537,11 @@
         ? null
         : snapshot.Reason switch
         {
-            AggregateMissingReason.StreamArchived =>
-                "This stream is archived, and Marten's stream fetch never returns archived events - so "
-                + "replaying it produces nothing whatever the aggregate does. That is Marten's own "
-                + "behaviour, not a limitation of this screen.",
+            AggregateMissingReason.StreamArchived => Settings.StoreText.AggregateStreamArchived,
             AggregateMissingReason.VersionPastEnd =>
-                $"This stream ends at version {snapshot.StreamVersion?.ToString(CultureInfo.InvariantCulture) ?? "?"}, "
-                + $"and version {snapshot.Version.ToString(CultureInfo.InvariantCulture)} is past it. Marten "
-                + "returns nothing rather than the last state it had.",
+                Settings.StoreText.AggregateVersionPastEnd(
+                    snapshot.StreamVersion?.ToString(CultureInfo.InvariantCulture) ?? "?",
+                    snapshot.Version.ToString(CultureInfo.InvariantCulture)),
             AggregateMissingReason.StreamMissing =>
                 "There is no such stream in this scope any more - it may have been archived, or it may "
                 + "belong to another tenant.",
@@ -1086,7 +1072,7 @@
         }
 
         return FoldFor(plan) is { Outcome: CompactionFoldOutcome.FoldsToNothing }
-            ? StreamCompactionRules.NothingToCompact(MartenStoreText.Instance, plan.AggregateName ?? "the aggregate", plan.Version)
+            ? StreamCompactionRules.NothingToCompact(Settings.StoreText, plan.AggregateName ?? "the aggregate", plan.Version)
             : null;
     }
 
