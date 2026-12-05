@@ -1,0 +1,69 @@
+using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
+using DataStudio.Postgres.Services.Database;
+
+namespace DataStudio.Postgres.Tests.Database;
+
+/// <summary>
+/// What the shared kit's SQLite-driven features must never change for Postgres (REVIEW-2E R7): the locator is <c>ctid</c> and it never opens a row - a row moves with every update, so a link to
+/// one names nothing for long - and a key, as the engine carries and shows it, is the text it always was, in every place the kit asks.
+/// </summary>
+public class EngineInvariantsTests
+{
+    private static readonly PostgresEngine Engine = PostgresEngine.ForRole();
+
+    private static CatalogRelation Relation(DatabaseObjectKind kind) =>
+        new(1, "legacy", "things", kind, 10, 8192, false, true, false, true, 0, null, null, false);
+
+    [Theory]
+    [InlineData("Table")]
+    [InlineData("MaterializedView")]
+    public void The_locator_is_ctid_and_a_ctid_never_opens_a_row(string kind)
+    {
+        RowLocator locator = Engine.LocatorFor(Relation(Enum.Parse<DatabaseObjectKind>(kind)))!;
+
+        locator.Name.Should().Be("ctid");
+        Engine.LocatorName.Should().Be("ctid");
+        locator.Stable.Should().BeFalse();
+        locator.OpensRows.Should().BeFalse("a ctid moves with every update: a row page, its cells and its references would name the wrong row after one");
+    }
+
+    [Theory]
+    [InlineData("View")]
+    [InlineData("PartitionedTable")]
+    [InlineData("ForeignTable")]
+    public void A_relation_that_is_not_a_plain_table_has_no_locator_at_all(string kind) =>
+        Engine.LocatorFor(Relation(Enum.Parse<DatabaseObjectKind>(kind))).Should().BeNull();
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("5")]
+    [InlineData("i:5")]
+    [InlineData("t:x'00ff'")]
+    [InlineData("x'00ff'")]
+    [InlineData("(0,1)")]
+    [InlineData("QuartzScheduler")]
+    [InlineData("a b \"c\" 'd'")]
+    public void A_key_value_is_whatever_it_is_and_is_shown_and_written_in_a_filter_exactly_as_it_is(string key)
+    {
+        Engine.IsKeyValue(key).Should().BeTrue("Postgres binds a key by the column's own type, so no text is a stranger to it");
+        Engine.PresentKey(key).Should().Be(new KeyPresentation(key, false), "no storage class to strip and nothing to quote");
+    }
+
+    [Theory]
+    [InlineData("42", "Number")]
+    [InlineData("2.5", "Number")]
+    [InlineData("Inf", "Number")]
+    [InlineData("true", "Boolean")]
+    [InlineData("x'cafe' (2 bytes)", "Text")]
+    [InlineData("hello", "Text")]
+    public void A_cells_key_is_its_text_as_it_is(string text, string kindName)
+    {
+        SqlCellKind kind = Enum.Parse<SqlCellKind>(kindName);
+
+        Engine.KeyFromCell(new SqlCell(text, kind, false, text.Length)).Should().Be(text);
+
+        // A cell that carries an exact value (an engine whose print is shorter than the value) does not change what Postgres says: its text is exact.
+        Engine.KeyFromCell(new SqlCell(text, kind, false, text.Length, Exact: "0.30000000000000004")).Should().Be(text);
+    }
+}

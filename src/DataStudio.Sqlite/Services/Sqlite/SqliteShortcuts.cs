@@ -3,15 +3,23 @@ using DataStudio.Services;
 namespace DataStudio.Sqlite.Services.Sqlite;
 
 /// <summary>
-/// The keyboard shortcuts of the components that live in the SQLite module, listed by the database module (<c>DatabaseStudioModule</c>) after the shell's own, so that a host with no
-/// SQLite module reads no shortcut it does not have. A line here is written from a handler, never from memory (<c>ShortcutSheetMatchesHandlersTests</c>).
+/// The keyboard shortcuts of the database kit's components that this module shows, listed by the database module (<c>DatabaseStudioModule</c>) after the shell's own, so that a host
+/// with no SQLite module reads no shortcut it does not have. A line here is written from a handler, never from memory (<c>ShortcutSheetMatchesHandlersTests</c>,
+/// <c>SqliteShortcutsTests</c>).
 /// </summary>
 /// <remarks>
-/// <b>None yet.</b> The module's own pages - the overview, Connection and Storage - answer to no key of their own, and the components that do (the SQL editor, the row grids) are the
-/// database kit's and arrive with the packets that bring their pages. A group is added here in the same change as the handler it lists.
+/// The row grids answer to a key (<c>RowGrid.OnRowKeyAsync</c>). The SQL editor and the plan view are not here: the module has no console page yet and no plan.
 /// </remarks>
 internal static class SqliteShortcuts
 {
     /// <summary>The groups, in the order the sheet lists them after the shell's own.</summary>
-    public static IReadOnlyList<StudioShortcutGroup> Groups { get; } = [];
+    public static IReadOnlyList<StudioShortcutGroup> Groups { get; } =
+    [
+        new(
+            "Table rows (a row has focus)",
+            [
+                new StudioShortcut("Space", "Open or close the row in place"),
+                new StudioShortcut("Enter", "Open the row's detail page, for a row that has one"),
+            ]),
+    ];
 }

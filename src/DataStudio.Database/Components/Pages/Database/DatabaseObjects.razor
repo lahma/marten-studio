@@ -78,7 +78,7 @@
                 }
 
                 <nav class="ms-tabs ms-db-kind-tabs" aria-label="Kinds of object">
-                    @foreach (DatabaseObjectCategory category in DatabasePresentation.Categories)
+                    @foreach (DatabaseObjectCategory category in Descriptor.ObjectCategories)
                     {
                         int count = CountOf(category);
 
@@ -232,7 +232,7 @@
         ? "None in the schemas shown"
         : FoundSchema is { } shown ? "None in " + shown : null;
 
-    private DatabaseObjectCategory Category => DatabaseLinks.ParseKind(KindParameter);
+    private DatabaseObjectCategory Category => DatabasePresentation.ParseKind(KindParameter, Descriptor);
 
     private DatabaseOwnerFilter Owner => DatabaseLinks.ParseOwner(OwnerParameter);
 

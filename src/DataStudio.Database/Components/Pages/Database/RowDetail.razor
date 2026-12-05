@@ -536,6 +536,13 @@
         }
 
         string? raw = isNull ? null : column.KeyPosition is not null && KeyDictionary.TryGetValue(column.Name, out string? keyed) ? keyed : Engine.KeyFromCell(cell);
+
+        // A value that is not NULL and from which the engine could form no key (a stored infinity) names nothing to filter by: no link, never "is null" for a value that is not.
+        if (!isNull && raw is null)
+        {
+            return null;
+        }
+
         string filter = RowPresentation.FilterFor(column.Name, raw, Engine);
 
         return (DatabaseLinks.ToRows(Descriptor, State.ActiveScope, Schema ?? string.Empty, Name ?? string.Empty, filter), filter);
@@ -551,7 +558,12 @@
     private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> CopyItems(TableRowDetail row, IReadOnlyList<KeyValuePair<string, string>> shown)
     {
         string json = RowPresentation.RowJson(row.Columns, row.Cells);
-        string keyText = RowPresentation.KeyFilter(shown, Engine);
+
+        // A row opened by its locator (SQLite's rowid) has no column to filter by: the Rows tab's filter refuses "rowid = 5", so the key that is copied is the locator as the address writes it.
+        bool byLocator = row.Key is not { Count: > 0 } && shown.Count == 1 && string.Equals(shown[0].Key, Engine.LocatorName, StringComparison.Ordinal);
+        string keyText = byLocator
+            ? DatabaseLinks.KeyParameterPrefix + shown[0].Key + "=" + shown[0].Value
+            : RowPresentation.KeyFilter(shown, Engine);
 
         List<(string Label, string? Detail, Func<Task> OnSelect)> items =
         [

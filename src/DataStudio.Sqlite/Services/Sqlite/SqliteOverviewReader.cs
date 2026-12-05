@@ -81,8 +81,8 @@ internal sealed class SqliteOverviewReader : ISqliteOverviewReader
             SqliteOverviewFacts facts = await runner.RunAsync(database, SqliteOverviewQueries.Read, cancellationToken).ConfigureAwait(false);
 
             // The file SQLite opened, as it reports it: never the host's Data Source resolved against this process's directory.
-            long? file = Measure(facts.MainFile, database.IsInMemory, suffix: string.Empty);
-            long? wal = Measure(facts.MainFile, database.IsInMemory, suffix: "-wal");
+            long? file = SqlitePageSource.FileSize(facts.MainFile, database.IsInMemory, suffix: string.Empty);
+            long? wal = SqlitePageSource.FileSize(facts.MainFile, database.IsInMemory, suffix: "-wal");
 
             return new SqliteOverviewRead(database.FilePath, database.IsInMemory, file, wal, facts, null);
         }
@@ -95,25 +95,6 @@ internal sealed class SqliteOverviewReader : ISqliteOverviewReader
             }
 
             return new SqliteOverviewRead(database.FilePath, database.IsInMemory, null, null, null, SqliteWords.OverviewUnreadable(SqliteHostFailure.Words(exception)));
-        }
-    }
-
-    /// <summary>The size of the file beside the database's, or <see langword="null" /> when it is not there or there is no file (a memory database reports an empty path). The file system's answer; no byte is read.</summary>
-    private static long? Measure(string path, bool inMemory, string suffix)
-    {
-        if (inMemory || path.Length == 0)
-        {
-            return null;
-        }
-
-        try
-        {
-            FileInfo info = new(path + suffix);
-            return info.Exists ? info.Length : null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return null;
         }
     }
 }

@@ -327,7 +327,7 @@ public sealed class SqliteTypedKeyTests : IDisposable
         engine.KeyFromCell(new SqlCell("2.5", SqlCellKind.Number, false, 3)).Should().Be("r:2.5");
         engine.KeyFromCell(new SqlCell("5", SqlCellKind.Text, false, 1)).Should().Be("t:5", "a text is a text whatever it looks like");
         engine.KeyFromCell(new SqlCell("1", SqlCellKind.Boolean, false, 1)).Should().Be("i:1");
-        engine.KeyFromCell(new SqlCell("x'cafe (2 bytes)", SqlCellKind.Binary, false, 2)).Should().BeNull("a blob's cell shows its first bytes, never the value");
+        engine.KeyFromCell(new SqlCell("x'cafe' (2 bytes)", SqlCellKind.Binary, false, 2)).Should().BeNull("a blob's cell shows its first bytes, never the value");
         engine.KeyFromCell(SqlCell.Null).Should().BeNull();
     }
 

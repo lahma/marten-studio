@@ -500,10 +500,12 @@ internal static class DatabaseObjectAssembler
             relation.ForeignServer,
             relation.Readable,
             rows,
-            isView
+            // A view's query, or - where the engine keeps one (SQLite's CREATE TABLE text) - a table's own definition: the same two ways in, the same gate.
+            (isView || (kind == DatabaseObjectKind.Table && gate.Text.TablesHaveDefinitions))
                 && refusal is not { Allowed: false }
                 && !dependenciesUnknown
-                && gate.DefinitionAccess(relation.Schema, ownership).Allowed);
+                && gate.DefinitionAccess(relation.Schema, ownership).Allowed,
+            relation.Storage);
     }
 
     private static IEnumerable<DatabaseObjectSummary> Relations(

@@ -88,6 +88,17 @@ internal interface IDatabaseCatalogSource
     Task<CatalogDefinition?> ReadViewDefinitionAsync(IStudioDatabase database, string schema, string name, CancellationToken cancellationToken);
 
     /// <summary>
+    /// A table's definition - the text it was created with - or <see langword="null" /> where the engine keeps none (Postgres, and the default) or there is no such table. Asked only
+    /// where <c>DatabaseText.TablesHaveDefinitions</c> says the engine has one.
+    /// </summary>
+    /// <param name="database">The resolved database.</param>
+    /// <param name="schema">Its schema.</param>
+    /// <param name="name">Its name.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    Task<CatalogDefinition?> ReadTableDefinitionAsync(IStudioDatabase database, string schema, string name, CancellationToken cancellationToken) =>
+        Task.FromResult<CatalogDefinition?>(null);
+
+    /// <summary>
     /// Every foreign key with either end in <paramref name="schemas" />, bounded by <paramref name="cap" />: the one read Relationships draws its
     /// edges from, shared by every visitor.
     /// </summary>

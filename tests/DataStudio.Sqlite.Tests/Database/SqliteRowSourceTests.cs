@@ -250,7 +250,7 @@ public sealed class SqliteRowSourceTests : IDisposable
             (SqlCellKind.Number, "42"),
             (SqlCellKind.Number, "2.5"),
             (SqlCellKind.Text, "text"),
-            (SqlCellKind.Binary, "x'cafe (2 bytes)"),
+            (SqlCellKind.Binary, "x'cafe' (2 bytes)"),
             (SqlCellKind.Null, "NULL"));
         page.Rows[3].Cells[0].FullLength.Should().Be(2);
     }
@@ -452,6 +452,39 @@ public sealed class SqliteRowSourceTests : IDisposable
 
         outcome.Stopped!.Sentence.Should().Be(budget.TimeoutSentence);
         outcome.Next.Should().BeTrue("an interrupt is addressed to the statement that was running and to no other");
+    }
+
+    [Fact]
+    public async Task A_check_the_calls_remaining_time_stops_is_not_checked_and_charged_nothing_and_never_said_to_have_used_the_limit_it_was_given()
+    {
+        // The call has one second; each check is given five: it is the call that runs out first, not the check's own limit.
+        using ServiceProvider short_ = SqliteHost.Build(static o => o.QueryTimeout = TimeSpan.FromSeconds(1));
+        SqliteRowSource source = new(short_.GetRequiredService<IDatabaseSettings>());
+        ReferenceBudget budget = Budget(TimeSpan.FromSeconds(5));
+        budget.Start();
+        SqliteRowStatement runaway = new(
+            "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT count(*) FROM c",
+            [],
+            SqliteRowLayout.Scalar);
+
+        await using IDatabaseRowSession session = source.Begin(database.Database);
+
+        (TableRowError? Stopped, TableRowError? Later) outcome = await session.InTransactionAsync(
+            500,
+            null,
+            async (transaction, token) =>
+            {
+                (bool _, long _, TableRowError? stopped) = await transaction.TryScalarAsync<long>(runaway, null!, budget, token);
+                (bool _, bool _, TableRowError? later) = await transaction.TryScalarAsync<bool>(source.BuildExists("main", "o", ["id"], ["i:1"]), null!, budget, token);
+                return (stopped, later);
+            },
+            Token);
+
+        outcome.Stopped!.NotRun.Should().BeTrue();
+        outcome.Stopped.Sentence.Should().Be(budget.Sentence, "the budget's words, not 'took longer than the 5 s each check is given'");
+        outcome.Stopped.Sentence.Should().NotContain("each reference check is given");
+        budget.Spent.Should().BeFalse("nothing was charged: the clock is what counts, and it is a second into ten");
+        outcome.Later!.NotRun.Should().BeTrue("there is no time left to start the next check, and that is a value too");
     }
 
     [Fact]

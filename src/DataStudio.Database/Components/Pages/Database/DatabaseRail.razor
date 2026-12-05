@@ -246,7 +246,7 @@
 
     private IReadOnlyList<DatabaseSchemaSummary> Schemas => OverviewModel?.Schemas ?? [];
 
-    private DatabaseObjectCategory Category => DatabaseLinks.ParseKind(Kind);
+    private DatabaseObjectCategory Category => DatabasePresentation.ParseKind(Kind, Descriptor);
 
     private string StoreKey => State.ActiveScope?.StoreKey ?? "default";
 
@@ -454,7 +454,7 @@
 
         return string.Join(
             " · ",
-            DatabasePresentation.Categories.Select(category =>
+            Descriptor.ObjectCategories.Select(category =>
                 DatabasePresentation.CountOf(category, scope.Sum(x => x.CountOf(category)))));
     }
 

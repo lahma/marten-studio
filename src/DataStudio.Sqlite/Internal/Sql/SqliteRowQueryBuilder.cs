@@ -19,7 +19,8 @@ internal sealed record SqliteRowParameter(string Name, object Value);
 /// <param name="TypeOrdinal">The ordinal of <c>typeof(value)</c>: what the value in this row is, which the declared type does not say.</param>
 /// <param name="ValueOrdinal">The value's (or its cut text's) ordinal.</param>
 /// <param name="LengthOrdinal">The ordinal of the value's length in bytes.</param>
-internal sealed record SqliteCellLayout(string Column, string Type, int TypeOrdinal, int ValueOrdinal, int LengthOrdinal);
+/// <param name="RealOrdinal">The ordinal of the value itself where it is a real (SQLite prints one to 15 digits, so a link built from the cell needs the number), or -1 for a statement that does not select it.</param>
+internal sealed record SqliteCellLayout(string Column, string Type, int TypeOrdinal, int ValueOrdinal, int LengthOrdinal, int RealOrdinal = -1);
 
 /// <summary>What a reader of a built statement needs to know about its select list.</summary>
 /// <param name="KeyColumns">The row key's columns, in key order.</param>
@@ -405,7 +406,10 @@ internal static class SqliteRowQueryBuilder
         int value = items.Add("case typeof(" + reference + ") when 'blob' then substr(" + reference + ", 1, " + bytes + ") else substr(" + reference + ", 1, " + chars + ") end");
         int length = items.Add("length(cast(" + reference + " as blob))");
 
-        return new SqliteCellLayout(column.Name, column.Type, type, value, length);
+        // A real's own value beside its text: SQLite prints a real to 15 digits, and a link built from the cell must name the value the row holds.
+        int real = items.Add("case typeof(" + reference + ") when 'real' then " + reference + " end");
+
+        return new SqliteCellLayout(column.Name, column.Type, type, value, length, real);
     }
 
     private static string Keyset(TableRowListSpec spec, TableRowCursor cursor, Parameters parameters)

@@ -364,9 +364,16 @@
         return order;
     }
 
-    /// <summary>The column whose cell links to row detail: the key's first, when the relation has a key.</summary>
+    /// <summary>
+    /// The column whose cell links to row detail: the key's first, when the relation has a key - or, for a relation with none whose engine opens a row by its locator (SQLite's
+    /// <c>rowid</c>), the first column shown, so that the row's page is a link and not only the Enter key.
+    /// </summary>
     private static int LinkColumn(TableRowPage page, IReadOnlyList<int> order) =>
-        page.RowKey is not null && order.Count > 0 && page.Columns[order[0]].KeyPosition is not null ? order[0] : -1;
+        order.Count == 0
+            ? -1
+            : page.RowKey is not null
+                ? page.Columns[order[0]].KeyPosition is not null ? order[0] : -1
+                : page.LocatorOpensRows ? order[0] : -1;
 
     private static string HeaderClass(TableRowColumn column, bool sticky) =>
         "ms-row-col"

@@ -37,6 +37,9 @@ There is no example to offer.
 [ExamplesIntro]
 Catalog reads that run against any SQLite database. Click one to load it.
 
+[FilterValuesHaveKinds]
+true
+
 [FindHint]
 An exact table or view name
 
@@ -52,6 +55,9 @@ No index on the pointing table leads with the key's columns, so every delete fro
 [ForeignViewDenial]
 This view reads a foreign table, so reading its rows would reach another server, and they are never read.
 
+[HasObjectComments]
+false
+
 [HiddenDependencyDenial]
 This view reads a table the host hides from the studio, so its rows and its query are not shown.
 
@@ -66,6 +72,12 @@ A store's document table: its rows are read through the store's own screens.
 
 [IndexStatisticsNote]
 Sizes are known only where this SQLite has the dbstat table, and they are as of the last time the file was written. A SQLite index keeps no scan counters; ANALYZE refreshes the row estimates.
+
+[InternalTableTitle]
+A table SQLite keeps for itself (its name starts with sqlite_): bookkeeping such as the statistics ANALYZE writes
+
+[KnowsRelationSizes]
+false
 
 [ModulePages]
 the SQLite pages
@@ -160,6 +172,9 @@ SQLite has no sequences to read.
 [SequenceNoPrivilegeUnnamed]
 The role the studio reads as has neither SELECT nor USAGE on it.
 
+[ShadowTableTitle]
+A shadow table: storage a virtual table keeps for itself. Its rows are the module's, shown here as they are stored
+
 [SourceNoun]
 data source
 
@@ -193,6 +208,12 @@ the store library
 [StoreOwnObjects]
 a store library's own objects
 
+[StrictTableTitle]
+A STRICT table: SQLite enforces each column's declared type, and refuses a value of another type instead of converting it
+
+[TablesHaveDefinitions]
+true
+
 [TemporalForeignKeyTitle]
 A temporal foreign key: its last column is a range, and the referenced table must cover that whole range, by one row or several, for the same other columns.
 
@@ -217,6 +238,9 @@ which cannot be ordered
 [VirtualGeneratedColumnTitle]
 A virtual generated column: computed from the others when it is read, and not stored
 
+[VirtualTableTitle]
+A virtual table: its rows come from a module of SQLite, not from a b-tree of its own. Reading it asks the module, which may be slow or may not be built into this library
+
 [WithheldDependencyDenial]
 It reads from a schema you cannot see.
 
@@ -225,6 +249,9 @@ Some of its rows are stored in a partition or child table in a schema you cannot
 
 [WithheldDescendantViewDenial]
 This view reads a table some of whose rows are stored in a partition or child table in a schema you cannot see, so its rows are not shown.
+
+[WithoutRowIdTitle]
+A WITHOUT ROWID table: it has no rowid and is stored by its primary key, so its rows are walked and opened by that key
 
 [BrowseReadOnlyDenial("SqliteOptions.ReadOnly")]
 SqliteOptions.ReadOnly is true, which turns SqliteOptions.Capabilities.BrowseDatabase off with every other capability of the SQLite pages.

@@ -41,7 +41,11 @@ internal enum SqlCellKind
 /// The value's full length in characters (or bytes, for <see cref="SqlCellKind.Binary"/>), so the UI can
 /// say how much it is not showing.
 /// </param>
-internal sealed record SqlCell(string Text, SqlCellKind Kind, bool IsTruncated, int FullLength)
+/// <param name="Exact">
+/// The value at full precision where <paramref name="Text" /> is the engine's own, shorter print of it (an engine that prints a real to 15 digits), so that a link built from the cell names the value the row
+/// holds. <see langword="null" /> for every other cell, and for every cell of an engine whose text is exact.
+/// </param>
+internal sealed record SqlCell(string Text, SqlCellKind Kind, bool IsTruncated, int FullLength, string? Exact = null)
 {
     /// <summary>The rendering of SQL <c>NULL</c>.</summary>
     public static SqlCell Null { get; } = new("NULL", SqlCellKind.Null, false, 0);

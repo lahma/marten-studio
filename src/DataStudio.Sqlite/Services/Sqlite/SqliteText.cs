@@ -80,6 +80,21 @@ internal sealed class SqliteText : DatabaseText
         IndexStatisticsNote =
             "Sizes are known only where this SQLite has the dbstat table, and they are as of the last time the file was written. A SQLite index keeps no scan counters; ANALYZE refreshes the row estimates.",
 
+        // What the browser draws for SQLite: its catalog read never measures a table (that reads every page of it), it has no object comments, and it keeps the text each table was
+        // created with. How a table is stored is said in a badge, in these words.
+        FilterValuesHaveKinds = true,
+        KnowsRelationSizes = false,
+        HasObjectComments = false,
+        TablesHaveDefinitions = true,
+        StrictTableTitle = "A STRICT table: SQLite enforces each column's declared type, and refuses a value of another type instead of converting it",
+        WithoutRowIdTitle =
+            "A WITHOUT ROWID table: it has no rowid and is stored by its primary key, so its rows are walked and opened by that key",
+        VirtualTableTitle =
+            "A virtual table: its rows come from a module of SQLite, not from a b-tree of its own. Reading it asks the module, which may be slow or may not be built into this library",
+        ShadowTableTitle =
+            "A shadow table: storage a virtual table keeps for itself. Its rows are the module's, shown here as they are stored",
+        InternalTableTitle = "A table SQLite keeps for itself (its name starts with sqlite_): bookkeeping such as the statistics ANALYZE writes",
+
         // What SQLite has no such thing as. Nothing below is reachable in this module today - it has no temporal keys, no foreign tables or partitions, no other store,
         // no document types and no function a view could call - so each is a neutral sentence that is true if it is ever shown.
         TemporalKeyTitle = "A temporal key: its last column is a range, and two rows with the same other columns may not have overlapping ranges.",

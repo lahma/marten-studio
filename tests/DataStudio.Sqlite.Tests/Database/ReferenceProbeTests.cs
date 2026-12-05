@@ -88,6 +88,19 @@ public sealed class ReferenceProbeTests : IDisposable
     }
 
     [Fact]
+    public async Task A_check_the_call_had_no_time_left_to_run_is_not_checked_and_never_failed()
+    {
+        ScriptedTransaction transaction = new() { ScalarsNotRun = true };
+        List<TableRowService.InboundCheck> inbound = [Pending("child", Child("child", indexed: true))];
+
+        TableRowReferences references = await ReadAsync(Service(new ScriptedRowSource()), transaction, inbound, Budget());
+
+        RowInboundReference reference = references.Inbound.Should().ContainSingle().Which;
+        reference.State.Should().Be(RowInboundState.NotChecked, "the same cause shows the same state wherever it is found: a spent budget is not checked");
+        reference.Reason.Should().Be("Not checked: no time left");
+    }
+
+    [Fact]
     public async Task A_probe_that_fails_is_that_checks_value_and_the_checks_after_it_still_run()
     {
         ScriptedTransaction transaction = new() { FailProbeOf = "child2" };
@@ -225,6 +238,9 @@ public sealed class ReferenceProbeTests : IDisposable
 
         public string? FailProbeOf { get; set; }
 
+        /// <summary>Whether every scalar answers that its check was not run for want of the call's time.</summary>
+        public bool ScalarsNotRun { get; set; }
+
         public List<long> Thresholds { get; } = [];
 
         public Task<IReadOnlyDictionary<string, string?>?> ReadKeyAsync(IRowStatement statement, IReadOnlyList<string> wanted, CancellationToken cancellationToken)
@@ -251,6 +267,12 @@ public sealed class ReferenceProbeTests : IDisposable
         public Task<(bool Ok, T Value, TableRowError? Error)> TryScalarAsync<T>(IRowStatement statement, DatabaseGate gate, ReferenceBudget budget, CancellationToken cancellationToken)
         {
             Calls.Add(((FakeStatement) statement).Sql);
+
+            if (ScalarsNotRun)
+            {
+                return Task.FromResult<(bool, T, TableRowError?)>((false, default!, new TableRowError(string.Empty, "Not checked: no time left", null, NotRun: true)));
+            }
+
             return Task.FromResult<(bool, T, TableRowError?)>((true, (T) Convert.ChangeType(3L, typeof(T), System.Globalization.CultureInfo.InvariantCulture), null));
         }
 

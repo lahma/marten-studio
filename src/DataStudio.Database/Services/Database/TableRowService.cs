@@ -249,23 +249,43 @@ internal sealed class TableRowService : ITableRowService
                 LocatorOpensRows = plan.SelectLocator && engine.LocatorFor(relation)?.OpensRows == true,
             };
 
-            if (!request.RunAnyway
-                && await ShouldWithholdAsync(session, grant, verdict, value.ExactCountThreshold, cancellationToken).ConfigureAwait(false) is { } withheld)
+            // The withhold decision is made on the page's own call (REVIEW-2E F8): what the catalog already says decides it before any statement runs, and only an engine that
+            // sizes a relation by a probe asks one, inside the same guarded call that then reads the page - one connection, one budget, one transaction.
+            WithholdPlan withhold = request.RunAnyway ? default : PlanWithhold(grant, verdict, value.ExactCountThreshold);
+
+            if (withhold.Reason is { } early)
             {
-                return page with { State = TableRowPageState.Withheld, Reason = withheld };
+                return page with { State = TableRowPageState.Withheld, Reason = early };
             }
 
-            (List<TableRow> rows, List<string?> sortValues, bool shortened) = await session
-                .InTransactionAsync(
+            (string? probed, List<TableRow> rows, List<string?> sortValues, bool shortened) = await session
+                .InTransactionAsync<(string?, List<TableRow>, List<string?>, bool)>(
                     pageSize + 1,
                     null,
                     async (transaction, token) =>
                     {
+                        if (withhold.NeedsProbe)
+                        {
+                            bool large = await transaction
+                                .IsAboveThresholdAsync(grant.Relation.Relation.Schema, grant.Relation.Relation.Name, ProbeThreshold(value.ExactCountThreshold), token)
+                                .ConfigureAwait(false);
+
+                            if (ShouldWithhold(grant.Relation.Relation, verdict, value.ExactCountThreshold, settings.Text, large) is { } reason)
+                            {
+                                return (reason, [], [], false);
+                            }
+                        }
+
                         RowPageRead batch = await transaction.ReadRowsAsync(read, TableRowCaps.List, token).ConfigureAwait(false);
-                        return (batch.Rows, batch.SortValues, batch.Shortened);
+                        return (null, batch.Rows, batch.SortValues, batch.Shortened);
                     },
                     cancellationToken)
                 .ConfigureAwait(false);
+
+            if (probed is not null)
+            {
+                return page with { State = TableRowPageState.Withheld, Reason = probed };
+            }
 
             bool hasMore = rows.Count > pageSize;
 
@@ -996,7 +1016,7 @@ internal sealed class TableRowService : ITableRowService
                         ? "The row it names does not exist."
                         : settings.Text.RowNamedByUnvalidatedKeyMissing,
             }
-            : reference with { State = RowReferenceState.Failed, Reason = error!.Sentence };
+            : reference with { State = error!.NotRun ? RowReferenceState.NotChecked : RowReferenceState.Failed, Reason = error.Sentence };
     }
 
     private async Task<RowInboundReference> ResolveInboundAsync(
@@ -1079,7 +1099,7 @@ internal sealed class TableRowService : ITableRowService
 
         if (!ok)
         {
-            return reference with { State = RowInboundState.Failed, Reason = error!.Sentence };
+            return reference with { State = error!.NotRun ? RowInboundState.NotChecked : RowInboundState.Failed, Reason = error.Sentence };
         }
 
         bool more = counted >= DatabaseBrowserLimits.InboundCap;
@@ -1100,15 +1120,17 @@ internal sealed class TableRowService : ITableRowService
         return new SqlCell(truncated ? text + "…" : text, kind, truncated, fullBytes);
     }
 
-    /// <summary>A binary cell: the first bytes as hex after the engine's own prefix (Postgres: <c>\x</c>), and the length.</summary>
+    /// <summary>A binary cell: the first bytes as hex between the engine's own prefix and suffix (Postgres: <c>\x</c> and nothing; SQLite: <c>x'</c> and <c>'</c>), and the length.</summary>
     /// <param name="prefix">The bytes kept.</param>
     /// <param name="fullBytes">The value's whole length.</param>
     /// <param name="cap">The most bytes shown.</param>
     /// <param name="hexPrefix">What the engine writes before a binary value's hex digits.</param>
-    internal static SqlCell BinaryCell(byte[] prefix, int fullBytes, int cap, string hexPrefix)
+    /// <param name="hexSuffix">What it writes after them - the closing quote of a blob literal - after the cut mark and before the length.</param>
+    internal static SqlCell BinaryCell(byte[] prefix, int fullBytes, int cap, string hexPrefix, string hexSuffix = "")
     {
         ArgumentNullException.ThrowIfNull(prefix);
         ArgumentNullException.ThrowIfNull(hexPrefix);
+        ArgumentNullException.ThrowIfNull(hexSuffix);
 
         int shown = Math.Min(prefix.Length, cap);
         bool truncated = fullBytes > shown;
@@ -1124,7 +1146,7 @@ internal sealed class TableRowService : ITableRowService
             text.Append('…');
         }
 
-        text.Append(" (").Append(fullBytes.ToString(CultureInfo.InvariantCulture)).Append(" bytes)");
+        text.Append(hexSuffix).Append(" (").Append(fullBytes.ToString(CultureInfo.InvariantCulture)).Append(" bytes)");
 
         return new SqlCell(text.ToString(), SqlCellKind.Binary, truncated, fullBytes);
     }
@@ -1358,7 +1380,7 @@ internal sealed class TableRowService : ITableRowService
                 ? (IndexVerdictLevel.Red, "A substring match reads the text of every row; no index serves it.")
                 : IndexVerdict(detail, term.Column, text);
 
-            chips.Add(new SearchChip(SearchChipKind.Predicate, RowFilterGrammar.Describe(term), level, reason, null));
+            chips.Add(new SearchChip(SearchChipKind.Predicate, RowFilterGrammar.Describe(term, text.FilterValuesHaveKinds), level, reason, null));
             filterLevel = level > filterLevel ? level : filterLevel;
         }
 
@@ -1425,46 +1447,44 @@ internal sealed class TableRowService : ITableRowService
             : (IndexVerdictLevel.Red, "No index covers " + column + "; filtering or sorting on it reads every row.");
     }
 
+    /// <summary>What the catalog's facts alone say of a withheld read: its reason, or that only a probe can tell.</summary>
+    /// <param name="Reason">Why the read is withheld, or <see langword="null" /> for nothing yet.</param>
+    /// <param name="NeedsProbe">Whether the engine can size the relation only by the bounded probe, which then runs on the read's own call.</param>
+    internal readonly record struct WithholdPlan(string? Reason, bool NeedsProbe);
+
     /// <summary>
-    /// Why a read is withheld until "Run anyway", or <see langword="null" />: the relation is above the studio's <c>ExactCountThreshold</c>
-    /// option (or, with no estimate, is judged large) and a filter or sort column is one no index serves.
+    /// Why a read is withheld until "Run anyway", decided from the catalog's facts without a statement: a filter or sort column no index serves over a relation that is above the
+    /// studio's <c>ExactCountThreshold</c> option or - with no estimate - judged large by the engine. A relation the engine can size only by a probe is neither: the plan says so and the
+    /// probe runs inside the call that reads the page (it is never a call of its own).
     /// </summary>
-    /// <param name="session">The read's own session: a probe, when one is needed, runs on it and on no other.</param>
     /// <param name="grant">The grant the read runs under.</param>
     /// <param name="verdict">The filter's and sort's verdict.</param>
     /// <param name="threshold">The studio's <c>ExactCountThreshold</c> option.</param>
-    /// <param name="cancellationToken">Cancels the probe, when one is needed.</param>
-    private async Task<string?> ShouldWithholdAsync(
-        IDatabaseRowSession session,
-        DatabaseRowGrant grant,
-        RowFilterVerdict verdict,
-        long threshold,
-        CancellationToken cancellationToken)
+    internal WithholdPlan PlanWithhold(DatabaseRowGrant grant, RowFilterVerdict verdict, long threshold)
     {
         CatalogRelation relation = grant.Relation.Relation;
 
         if (verdict.FilterLevel != IndexVerdictLevel.Red && verdict.SortLevel != IndexVerdictLevel.Red)
         {
-            return null;
+            return default;
         }
 
         if (relation.Kind is not (DatabaseObjectKind.Table or DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.MaterializedView))
         {
-            return null;
+            return default;
         }
 
-        bool large = relation.EstimatedRows is not null
-            || await NoEstimateIsLargeAsync(
-                    rowSource,
-                    relation,
-                    () => session.InTransactionAsync(
-                        1,
-                        null,
-                        (transaction, token) => transaction.IsAboveThresholdAsync(relation.Schema, relation.Name, ProbeThreshold(threshold), token),
-                        cancellationToken))
-                .ConfigureAwait(false);
+        if (relation.EstimatedRows is not null)
+        {
+            return new WithholdPlan(ShouldWithhold(relation, verdict, threshold, settings.Text, largeWithoutEstimate: true), false);
+        }
 
-        return ShouldWithhold(relation, verdict, threshold, settings.Text, large);
+        return rowSource.JudgeSize(relation) switch
+        {
+            RowSizeJudgement.Large => new WithholdPlan(ShouldWithhold(relation, verdict, threshold, settings.Text, largeWithoutEstimate: true), false),
+            RowSizeJudgement.Small => default,
+            _ => new WithholdPlan(null, true),
+        };
     }
 
     /// <summary>

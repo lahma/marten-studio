@@ -5,12 +5,14 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Live;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Services.Settings;
 using DataStudio.Sqlite;
 using DataStudio.Sqlite.Internal;
+using DataStudio.Sqlite.Services.Database;
 using DataStudio.Sqlite.Services.Sources;
 using DataStudio.Sqlite.Services.Sqlite;
 
@@ -119,6 +121,17 @@ public static class SqliteDataStudioBuilderExtensions
 
         // The database's half of the rail (D34): its links carry the scope and two entries follow the scope's state. There is nothing to badge.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IStudioModuleRail, PlainDatabaseModuleRail>());
+
+        // The database browser: the catalog source and the engine are singletons (what they say is a fact about the database, and the kit's catalog caches it for every circuit), the row
+        // source is scoped, like the gate it stands behind. The kit's catalog, gate, object service, row service, Relationships and Find's relation kind read through them (D51); the
+        // module registers no graph rules, so a table is a table. Registered before AddDatabaseBrowser, which a host with no such source never calls.
+        services.TryAddSingleton<IDatabaseEngine>(SqliteEngine.Instance);
+        services.TryAddSingleton<IDatabaseCatalogSource, SqliteCatalogSource>();
+        services.TryAddScoped<IDatabaseRowSource, SqliteRowSource>();
+
+        // Who owns what: nobody - a SQLite source declares no store, so every object is the application's own, and its one schema is the source's.
+        services.TryAddScoped<IDatabaseDeclarationsSource, SqliteDatabaseDeclarationsSource>();
+        DatabaseKitRegistration.AddDatabaseBrowser(services);
 
         // The overview's read: scoped, like every data service, behind the scope policy alone.
         services.TryAddScoped<ISqliteOverviewReader, SqliteOverviewReader>();

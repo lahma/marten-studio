@@ -295,6 +295,43 @@ internal class DatabaseText
     /// <summary>The tooltip of a relation's estimated size.</summary>
     public required string EstimatedSizeTitle { get; init; }
 
+    /// <summary>
+    /// Whether the engine's catalog read says how big a relation is. <see langword="false" /> where it never measures one (measuring one reads every page of a table), and then the
+    /// browser draws no Size column, offers no sort by size and says nothing of a size in a header - a size the engine does not know is never "0 B".
+    /// </summary>
+    public bool KnowsRelationSizes { get; init; } = true;
+
+    /// <summary>
+    /// Whether the engine binds a filter value by the kind the visitor wrote it as - a quoted value is a text, an unquoted one a number - and not by the column's own type. <see langword="true" /> and the filter's chips keep the quotes, so <c>k = "5"</c> and <c>k = 5</c> do not look alike while matching different rows.
+    /// </summary>
+    public bool FilterValuesHaveKinds { get; init; }
+
+    /// <summary>Whether the engine keeps a comment on an object. <see langword="false" /> where it does not, and then the browser draws no Comment column.</summary>
+    public bool HasObjectComments { get; init; } = true;
+
+    /// <summary>
+    /// Whether the engine keeps the text a table was created with, which the Definition tab then shows beside a view's query under the same two ways in
+    /// (<c>ViewDefinitions</c> or <c>BrowseDatabase</c>). <see langword="false" /> where it does not, and then the tab says a table has no definition.
+    /// </summary>
+    public bool TablesHaveDefinitions { get; init; }
+
+    // Where an engine says how it stores a relation (RelationStorage), a badge says what that changes. The titles are the engine's own words; an engine that fills no storage draws none.
+
+    /// <summary>The title of the badge on a table whose column types the engine enforces (<c>STRICT</c>).</summary>
+    public string StrictTableTitle { get; init; } = string.Empty;
+
+    /// <summary>The title of the badge on a table that has no row id and is stored by its primary key (<c>WITHOUT ROWID</c>).</summary>
+    public string WithoutRowIdTitle { get; init; } = string.Empty;
+
+    /// <summary>The title of the badge on a virtual table, whose label names its module.</summary>
+    public string VirtualTableTitle { get; init; } = string.Empty;
+
+    /// <summary>The title of the badge on a shadow table, whose label names the virtual table it belongs to.</summary>
+    public string ShadowTableTitle { get; init; } = string.Empty;
+
+    /// <summary>The title of the badge on a table the engine keeps for its own bookkeeping.</summary>
+    public string InternalTableTitle { get; init; } = string.Empty;
+
     /// <summary>The name of the catalog an estimate is read from, in the Relationships screen's note: <c>counts are pg_class estimates</c>.</summary>
     public required string RelationshipCountSource { get; init; }
 

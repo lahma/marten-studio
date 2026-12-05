@@ -120,6 +120,12 @@ internal sealed class SqliteEngine : IDatabaseEngine
 
             case SqlCellKind.Number:
             case SqlCellKind.Boolean:
+                // A real carries its value at full precision beside the print, which keeps 15 digits.
+                if (cell.Exact is { } exact)
+                {
+                    return "r:" + exact;
+                }
+
                 // What a cell of a number shows is SQLite's own print: an integer has no point, a real has one or an exponent.
                 return long.TryParse(cell.Text, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out long whole)
                     ? SqliteValues.Integer(whole)

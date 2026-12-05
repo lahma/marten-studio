@@ -54,6 +54,35 @@
                 break;
         }
 
+        @* How the engine stores it (SQLite): each is a fact that changes what a read of it means, in the engine's own words. *@
+        @if (relation.Storage is { } storage)
+        {
+            @if (storage.Strict)
+            {
+                <span class="ms-db-badge" title="@Settings.Text.StrictTableTitle">STRICT</span>
+            }
+
+            @if (storage.WithoutRowId)
+            {
+                <span class="ms-db-badge" title="@Settings.Text.WithoutRowIdTitle">WITHOUT ROWID</span>
+            }
+
+            @if (storage.VirtualModule is { } module)
+            {
+                <span class="ms-db-badge" title="@Settings.Text.VirtualTableTitle">virtual · @module</span>
+            }
+
+            @if (storage.ShadowOf is { } shadowOf)
+            {
+                <span class="ms-db-badge" title="@Settings.Text.ShadowTableTitle">shadow · @shadowOf</span>
+            }
+
+            @if (storage.Internal)
+            {
+                <span class="ms-db-badge" title="@Settings.Text.InternalTableTitle">internal</span>
+            }
+        }
+
         @if (relation.Unlogged)
         {
             <span class="ms-db-badge" title="Unlogged: not written to the WAL, emptied after a crash, and not replicated">unlogged</span>
@@ -102,6 +131,7 @@
     /// <summary>Whether any badge below applies - the same conditions, in the same order.</summary>
     private static bool HasBadges(DatabaseRelationSummary relation) =>
         relation.Kind is DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.ForeignTable or DatabaseObjectKind.MaterializedView
+        || relation.Storage is { } storage && (storage.Strict || storage.WithoutRowId || storage.VirtualModule is not null || storage.ShadowOf is not null || storage.Internal)
         || relation.Unlogged
         || relation.RowSecurity
         || !relation.Readable

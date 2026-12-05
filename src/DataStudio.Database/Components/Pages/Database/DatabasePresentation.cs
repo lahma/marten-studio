@@ -91,16 +91,22 @@ internal static class DatabasePresentation
             ? CountOf(DatabaseObjectCategory.Tables, tables)
             : CountOf(DatabaseObjectCategory.Tables, tables) + ", " + CountOf(DatabaseObjectCategory.Views, views);
 
-    /// <summary>Every kind tab, in the order they are drawn.</summary>
-    public static IReadOnlyList<DatabaseObjectCategory> Categories { get; } =
-    [
-        DatabaseObjectCategory.Tables,
-        DatabaseObjectCategory.Views,
-        DatabaseObjectCategory.Functions,
-        DatabaseObjectCategory.Triggers,
-        DatabaseObjectCategory.Sequences,
-        DatabaseObjectCategory.Types,
-    ];
+    /// <summary>
+    /// The kind tab a link asks for, or the first the module draws when the module has no such kind (SQLite has no functions, sequences or types): a link written by hand, or for another
+    /// module, opens the browser rather than an empty tab that is not there.
+    /// </summary>
+    /// <param name="token">The <c>?kind=</c> value.</param>
+    /// <param name="descriptor">The module's descriptor: the kinds it draws.</param>
+    public static DatabaseObjectCategory ParseKind(string? token, StudioDescriptor descriptor)
+    {
+        ArgumentNullException.ThrowIfNull(descriptor);
+
+        DatabaseObjectCategory asked = DatabaseLinks.ParseKind(token);
+
+        return descriptor.ObjectCategories.Contains(asked)
+            ? asked
+            : descriptor.ObjectCategories.Count > 0 ? descriptor.ObjectCategories[0] : DatabaseObjectCategory.Tables;
+    }
 
     /// <summary>
     /// A relation's row estimate (D8): <c>~1,204</c>, "not analyzed" when Postgres has none for a table,
@@ -144,7 +150,13 @@ internal static class DatabasePresentation
     {
         ArgumentNullException.ThrowIfNull(relation);
 
-        return relation.SizeBytes <= 0 && HasNoOwnRows(relation.Kind) ? "—" : SchemaFormat.Bytes(relation.SizeBytes);
+        // A size the engine does not know is unknown, never "0 B".
+        if (relation.SizeBytes is not { } size)
+        {
+            return "—";
+        }
+
+        return size <= 0 && HasNoOwnRows(relation.Kind) ? "—" : SchemaFormat.Bytes(size);
     }
 
     /// <summary>A number, grouped, culture-invariant.</summary>

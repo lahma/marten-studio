@@ -538,6 +538,34 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                     : DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, notFound);
             }
 
+            case DatabaseObjectKind.Table:
+            {
+                // An engine that keeps the text a table was created with (SQLite): the same two ways in as for a view's query, and a table reads nothing but itself.
+                CatalogRelationDetail? detail = await catalog
+                    .RelationAsync(resolved.Target, schema, name, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (detail is null || detail.Relation.Kind != DatabaseObjectKind.Table)
+                {
+                    return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, notFound);
+                }
+
+                DatabaseObjectDetail shown = DatabaseObjectAssembler.Detail(gate, detail);
+
+                if (shown.Relation is null)
+                {
+                    return DatabaseObjectDefinition.Unavailable(reference, shown.Refusal, shown.Reason ?? notFound);
+                }
+
+                CatalogDefinition? table = await catalog
+                    .TableDefinitionAsync(resolved.Target, schema, name, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return table?.Sql is { } tableSql
+                    ? new DatabaseObjectDefinition(reference, gate.Redact(tableSql), null, DatabaseRefusal.None, null)
+                    : DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, notFound);
+            }
+
             case DatabaseObjectKind.Function:
             case DatabaseObjectKind.Procedure:
             case DatabaseObjectKind.WindowFunction:
@@ -656,6 +684,7 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
     /// <summary>Why a kind has no definition here, or <see langword="null" /> when it has one.</summary>
     internal static string? NotApplicable(DatabaseObjectKind kind, DatabaseText text) => kind switch
     {
+        DatabaseObjectKind.Table when text.TablesHaveDefinitions => null,
         DatabaseObjectKind.Table or DatabaseObjectKind.PartitionedTable or DatabaseObjectKind.ForeignTable =>
             "A table has no definition beyond its columns, keys and indexes, which its detail shows.",
         DatabaseObjectKind.Sequence => "A sequence has no definition beyond the settings its row shows.",

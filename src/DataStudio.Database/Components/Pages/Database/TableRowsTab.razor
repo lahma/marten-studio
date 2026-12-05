@@ -14,6 +14,7 @@
 @inject StudioState State
 @inject NavigationManager Navigation
 @inject IDatabaseSettings Settings
+@inject IDatabaseEngine Engine
 @inject StudioDescriptor Descriptor
 @inject IJSRuntime JsRuntime
 
@@ -347,6 +348,21 @@
 
     private bool Accepted => Browser.HasAcceptedRead(Schema, Name, url.Filter, url.Sort, url.Direction);
 
+    /// <summary>
+    /// What row detail's previous and next walk: each row's key - or, on a page of a relation with no key whose engine opens a row by its locator (SQLite's <c>rowid</c>), the locator, written as
+    /// the row's own link writes it.
+    /// </summary>
+    private IReadOnlyList<IReadOnlyList<KeyValuePair<string, string>>> PageKeys(TableRowPage read) =>
+    [
+        .. read.Rows
+            .Select(row => row.Key is { Count: > 0 } key
+                ? RowPresentation.KeyPairs(key, read.RowKey)
+                : read.LocatorOpensRows && row.Locator is { } locator
+                    ? [new KeyValuePair<string, string>(Engine.LocatorName, locator)]
+                    : (IReadOnlyList<KeyValuePair<string, string>>?) null)
+            .OfType<IReadOnlyList<KeyValuePair<string, string>>>(),
+    ];
+
     private async Task LoadAsync()
     {
         if (State.ActiveScope is not { } scope || string.IsNullOrWhiteSpace(Schema) || string.IsNullOrWhiteSpace(Name))
@@ -375,7 +391,7 @@
                 Browser.RememberPage(
                     Schema,
                     Name,
-                    [.. read.Rows.Where(static x => x.Key is { Count: > 0 }).Select(x => RowPresentation.KeyPairs(x.Key!, read.RowKey))],
+                    PageKeys(read),
                     CurrentRelativeUrl());
 
                 foreignKeys = await ForeignKeysAsync(scope, read, token);

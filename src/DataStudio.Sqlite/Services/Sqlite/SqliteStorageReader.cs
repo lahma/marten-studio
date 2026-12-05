@@ -2,9 +2,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
-using DataStudio.Services;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.Sqlite.Services.Sources;
 
@@ -73,7 +73,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
     private readonly IOptions<SqliteOptions> options;
     private readonly ILogger<SqliteStorageReader> logger;
     private readonly StudioCapabilityGuard capabilities;
-    private readonly StudioAuthorization authorization;
+    private readonly DatabaseAccess access;
     private readonly StudioActionLog audit;
     private readonly IDatabaseSettings settings;
     private readonly TimeProvider timeProvider;
@@ -83,7 +83,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
         IOptions<SqliteOptions> options,
         ILogger<SqliteStorageReader> logger,
         StudioCapabilityGuard capabilities,
-        StudioAuthorization authorization,
+        DatabaseAccess access,
         StudioActionLog audit,
         IDatabaseSettings settings,
         TimeProvider? timeProvider = null)
@@ -92,7 +92,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(capabilities);
-        ArgumentNullException.ThrowIfNull(authorization);
+        ArgumentNullException.ThrowIfNull(access);
         ArgumentNullException.ThrowIfNull(audit);
         ArgumentNullException.ThrowIfNull(settings);
 
@@ -100,7 +100,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
         this.options = options;
         this.logger = logger;
         this.capabilities = capabilities;
-        this.authorization = authorization;
+        this.access = access;
         this.audit = audit;
         this.settings = settings;
         this.timeProvider = timeProvider ?? TimeProvider.System;
@@ -125,9 +125,9 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
 
             // The files are measured at the path SQLite itself reports for main (an absolute one, with a URI's escapes decoded), never at the host's Data Source resolved against this
             // process's directory; a memory database reports none. The file system answers, and no byte is read.
-            long? file = Measure(facts.FilePath, database.IsInMemory, string.Empty);
-            long? wal = Measure(facts.FilePath, database.IsInMemory, "-wal");
-            long? shm = Measure(facts.FilePath, database.IsInMemory, "-shm");
+            long? file = SqlitePageSource.FileSize(facts.FilePath, database.IsInMemory, string.Empty);
+            long? wal = SqlitePageSource.FileSize(facts.FilePath, database.IsInMemory, "-wal");
+            long? shm = SqlitePageSource.FileSize(facts.FilePath, database.IsInMemory, "-shm");
 
             return new SqliteStorageRead(null, database.FilePath, database.IsInMemory, file, wal, shm, facts, null, timeProvider.GetUtcNow());
         }
@@ -153,52 +153,19 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
         StudioScope tenantless = scope with { TenantId = null };
         string target = StudioLogValue.Cap(scope.DatabaseId) ?? string.Empty;
 
-        // 1. The capability, before anybody is asked who is asking.
-        try
-        {
-            capabilities.Require(StudioCapability.BrowseDatabase);
-        }
-        catch (StudioCapabilityDeniedException denied)
-        {
-            audit.RecordCapabilityDenied(denied, SqliteWords.MeasureAction, target);
+        // 1 to 3. The capability, the source policy, the write policy and the scope resolved with the capability named: the kit's own gate for a read authorized like BrowseDatabase, so
+        // the two cannot drift. It audits every refusal itself (the capability's, each policy's, a source that is not there); this reader only says them in the module's words.
+        DatabaseBrowseGrant grant = await access.RequireBrowseAsync(scope, SqliteWords.MeasureAction, target, cancellationToken).ConfigureAwait(false);
 
-            return Refused(
-                denied.Reason == CapabilityDenialReason.ReadOnly
-                    ? SqliteWords.MeasureReadOnly(settings.ReadOnlyOption(), capabilities.EveryCapabilityOff)
-                    : SqliteWords.MeasureCapabilityOff(denied.CapabilityOption));
+        if (grant.Resolved is null)
+        {
+            return Refused(RefusalSentence(grant));
         }
 
-        // 2. The two policies, of the database as a whole (a database has no tenant), asked one at a time.
-        if (!await authorization.IsAuthorizedAsync(tenantless, capability: null, cancellationToken).ConfigureAwait(false))
+        if (grant.Resolved.Target is not SqliteDatabase database)
         {
-            audit.RecordScopeDenied(tenantless, settings.ScopePolicy ?? "(none)", SqliteWords.MeasureAction, target, StudioCapability.BrowseDatabase);
-            return Refused(SqliteWords.StorageNotAuthorized);
-        }
-
-        if (!await authorization.IsAuthorizedAsync(tenantless, StudioCapability.BrowseDatabase, cancellationToken).ConfigureAwait(false))
-        {
-            audit.RecordScopeDenied(tenantless, WritePolicyName(), SqliteWords.MeasureAction, target, StudioCapability.BrowseDatabase);
-            return Refused(SqliteWords.MeasureNotAuthorized);
-        }
-
-        // 3. The scope, resolved with the capability named (the resolver asks both policies again, as the one place a scope is looked up).
-        (SqliteDatabase? database, string? refusal) = await SqlitePageSource.ResolveAsync(
-            resolver, tenantless, SqliteWords.MeasureNotAuthorized, cancellationToken, nameof(StudioCapability.BrowseDatabase)).ConfigureAwait(false);
-
-        if (database is null)
-        {
-            string sentence = refusal ?? SqliteWords.ReadsOnlyItsOwnDatabases;
-
-            if (string.Equals(sentence, SqliteWords.MeasureNotAuthorized, StringComparison.Ordinal))
-            {
-                audit.RecordScopeDenied(tenantless, WritePolicyName(), SqliteWords.MeasureAction, target, StudioCapability.BrowseDatabase);
-            }
-            else
-            {
-                audit.Record(SqliteWords.MeasureAction, target, succeeded: false, sentence, StudioCapability.BrowseDatabase, tenantless);
-            }
-
-            return Refused(sentence);
+            audit.Record(SqliteWords.MeasureAction, target, succeeded: false, SqliteWords.ReadsOnlyItsOwnDatabases, StudioCapability.BrowseDatabase, tenantless);
+            return Refused(SqliteWords.ReadsOnlyItsOwnDatabases);
         }
 
         // 4. The measurement, audited on failure as on success.
@@ -259,7 +226,15 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
 
     private SqliteTableSizesRead Refused(string sentence) => new(sentence, null, null, timeProvider.GetUtcNow());
 
-    private string WritePolicyName() => settings.WritePolicy ?? settings.ScopePolicy ?? "(none)";
+    /// <summary>What the page says of a grant the kit's gate refused, in the module's words.</summary>
+    private string RefusalSentence(DatabaseBrowseGrant grant) => grant.Refusal switch
+    {
+        DatabaseRefusal.ReadOnly => SqliteWords.MeasureReadOnly(settings.ReadOnlyOption(), capabilities.EveryCapabilityOff),
+        DatabaseRefusal.CapabilityOff => SqliteWords.MeasureCapabilityOff(settings.CapabilityOption(StudioCapability.BrowseDatabase)),
+        DatabaseRefusal.StorePolicy => SqliteWords.StorageNotAuthorized,
+        DatabaseRefusal.WritePolicy => SqliteWords.MeasureNotAuthorized,
+        _ => grant.Reason ?? SqliteWords.ReadsOnlyItsOwnDatabases,
+    };
 
     private void Debug(Exception exception, string what, SqliteDatabase database)
     {
@@ -267,25 +242,6 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
         if (logger.IsEnabled(LogLevel.Debug))
         {
             logger.LogDebug(exception, "Data Studio could not read the SQLite {What} of database {DatabaseId}", what, database.Identity);
-        }
-    }
-
-    /// <summary>The size of the file beside the database's, or <see langword="null" /> when it is not there or there is no file. The file system's answer; no byte is read.</summary>
-    private static long? Measure(string path, bool inMemory, string suffix)
-    {
-        if (inMemory || path.Length == 0)
-        {
-            return null;
-        }
-
-        try
-        {
-            FileInfo info = new(path + suffix);
-            return info.Exists ? info.Length : null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return null;
         }
     }
 }

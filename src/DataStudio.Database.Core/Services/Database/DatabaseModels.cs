@@ -465,7 +465,7 @@ internal abstract record DatabaseObjectSummary(
 /// <param name="Comment">Its comment.</param>
 /// <param name="Quotable">Whether its schema and name can be quoted.</param>
 /// <param name="EstimatedRows"><c>reltuples</c>, or <see langword="null" /> when the database has no estimate.</param>
-/// <param name="SizeBytes">An estimate from <c>relpages</c>.</param>
+/// <param name="SizeBytes">An estimate from <c>relpages</c>, or <see langword="null" /> where the engine does not know it (shown as unknown, never as zero).</param>
 /// <param name="HasPrimaryKey">Whether it has a primary key.</param>
 /// <param name="ForeignKeysOut">Its foreign keys, those into a hidden type's table excepted.</param>
 /// <param name="ForeignKeysIn">Foreign keys pointing at it from tables this visitor may see.</param>
@@ -480,7 +480,8 @@ internal abstract record DatabaseObjectSummary(
 /// <param name="ForeignServer">For a foreign table, the server's name - and nothing else about it.</param>
 /// <param name="Readable">Whether the reading role (<c>SqlConsoleRole</c>, or the store's) may select from it.</param>
 /// <param name="Rows">Whether this visitor may read its rows, and why not.</param>
-/// <param name="DefinitionAvailable">For a view or materialized view, whether this visitor may read its query.</param>
+/// <param name="DefinitionAvailable">For a view or materialized view, whether this visitor may read its query; for a table, whether the engine keeps its definition and this visitor may read it.</param>
+/// <param name="Storage">How the engine stores it, where that matters (<see cref="RelationStorage" />); <see langword="null" /> for an engine with nothing to say.</param>
 internal sealed record DatabaseRelationSummary(
     DatabaseObjectKind Kind,
     string Schema,
@@ -489,7 +490,7 @@ internal sealed record DatabaseRelationSummary(
     string? Comment,
     bool Quotable,
     long? EstimatedRows,
-    long SizeBytes,
+    long? SizeBytes,
     bool HasPrimaryKey,
     int ForeignKeysOut,
     int ForeignKeysIn,
@@ -500,7 +501,8 @@ internal sealed record DatabaseRelationSummary(
     string? ForeignServer,
     bool Readable,
     DatabaseRowAccess Rows,
-    bool DefinitionAvailable)
+    bool DefinitionAvailable,
+    RelationStorage? Storage = null)
     : DatabaseObjectSummary(Kind, Schema, Name, Ownership, Comment, Quotable);
 
 /// <summary>A function, procedure, aggregate or window function.</summary>

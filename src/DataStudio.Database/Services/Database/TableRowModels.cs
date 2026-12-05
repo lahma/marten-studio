@@ -319,7 +319,11 @@ internal sealed record TableRowRequest
 /// <param name="SqlState">The engine's code for the error, as text (Postgres: the five-character SQLSTATE), or empty for a failure that never reached the engine.</param>
 /// <param name="Sentence">What happened, in plain words, naming the option that governs it where one does.</param>
 /// <param name="EngineMessage">The engine's (or its driver's) own message.</param>
-internal sealed record TableRowError(string SqlState, string Sentence, string? EngineMessage);
+/// <param name="NotRun">
+/// Whether the check never ran to an answer for want of the call's time - it was not started, or the call's remaining time stopped it - which a reference shows as not checked
+/// (<see cref="Sentence" /> is the budget's), exactly as a check the budget had already spent: a value, never a failure.
+/// </param>
+internal sealed record TableRowError(string SqlState, string Sentence, string? EngineMessage, bool NotRun = false);
 
 /// <summary>One foreign key a column is part of, as the column header shows it.</summary>
 /// <param name="ForeignKey">The constraint name.</param>

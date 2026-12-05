@@ -73,7 +73,7 @@ public sealed class SqliteCatalogSourceTests : IDisposable
             relation.Comment.Should().BeNull();
             relation.ForeignDescendant.Should().BeFalse();
             relation.DescendantSchemas.Should().BeNull();
-            relation.SizeBytes.Should().Be(0, "a size is measured on the Storage page when a visitor asks: reading dbstat reads every page");
+            relation.SizeBytes.Should().BeNull("a size is unknown, never zero: it is measured on the Storage page when a visitor asks, and reading dbstat reads every page");
             relation.Kind.Should().BeOneOf(DatabaseObjectKind.Table, DatabaseObjectKind.View);
             relation.Storage.Should().NotBeNull();
         }

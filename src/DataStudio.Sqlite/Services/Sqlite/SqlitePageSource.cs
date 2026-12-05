@@ -47,4 +47,29 @@ internal static class SqlitePageSource
             return (null, exception.Message);
         }
     }
+
+    /// <summary>
+    /// The size of the file beside the database's - <paramref name="suffix" /> is <c>-wal</c> or <c>-shm</c>, or empty for the database file itself - or <see langword="null" /> when it is not
+    /// there or there is no file (a memory database reports an empty path). The file system's answer; no byte is read.
+    /// </summary>
+    /// <param name="path">The database's path, as SQLite reports it.</param>
+    /// <param name="inMemory">Whether the database is a memory database.</param>
+    /// <param name="suffix">What follows the path.</param>
+    public static long? FileSize(string path, bool inMemory, string suffix)
+    {
+        if (inMemory || path.Length == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            FileInfo info = new(path + suffix);
+            return info.Exists ? info.Length : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
 }

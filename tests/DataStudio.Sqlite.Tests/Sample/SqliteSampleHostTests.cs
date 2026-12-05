@@ -20,7 +20,17 @@ public sealed class SqliteSampleHostSerial;
 [Collection(SqliteSampleProcess.CollectionName)]
 public class SqliteSampleHostTests
 {
-    private static readonly string[] Pages = ["/studio/sqlite/database/connection", "/studio/sqlite/storage"];
+    private static readonly string[] Pages =
+    [
+        "/studio/sqlite/database/connection",
+        "/studio/sqlite/storage",
+        "/studio/sqlite",
+        "/studio/sqlite/database",
+        "/studio/sqlite/database/object?schema=main&name=customers",
+        "/studio/sqlite/database/object?schema=main&name=customers&tab=rows",
+        "/studio/sqlite/database/row?schema=main&name=customers&key.id=i:1",
+        "/studio/sqlite/relationships",
+    ];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -43,6 +53,7 @@ public class SqliteSampleHostTests
             {
                 using HttpResponseMessage response = await client.GetAsync(new Uri(page, UriKind.Relative), Token);
 
+                TestContext.Current.SendDiagnosticMessage("{0} -> {1}", page, (int) response.StatusCode);
                 response.StatusCode.Should().Be(HttpStatusCode.OK, page + " for the default source. Log: " + host.Log);
             }
 

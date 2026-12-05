@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 
+using DataStudio.Database.Components.Pages;
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Services.Settings;
 using DataStudio.Sqlite.Components.Pages;
@@ -20,8 +22,12 @@ public class SqliteDescriptorTests
         Descriptor.Key.Should().Be("sqlite");
         Descriptor.ProductName.Should().Be("SQLite");
         Descriptor.PagesSegment.Should().Be("sqlite");
-        Descriptor.PageAssemblies.Should().ContainSingle().Which.Should().Be(new StudioPageAssembly(typeof(SqliteOverview).Assembly, "/sqlite"));
+        Descriptor.PageAssemblies.Should().HaveCount(2);
+        Descriptor.PageAssemblies[0].Should().Be(new StudioPageAssembly(typeof(StudioHome).Assembly, "/database", ServedAt: "sqlite"), "the kit's pages, compiled at /database and served here");
         Descriptor.PageAssemblies[0].Segment.Should().Be("sqlite");
+        Descriptor.PageAssemblies[1].Should().Be(new StudioPageAssembly(typeof(SqliteOverview).Assembly, "/sqlite"));
+        Descriptor.PageAssemblies[1].Segment.Should().Be("sqlite");
+        Descriptor.ObjectCategories.Should().Equal(DatabaseObjectCategory.Tables, DatabaseObjectCategory.Views, DatabaseObjectCategory.Triggers);
         Descriptor.HomeComponent.Should().Be<SqliteOverview>();
         Descriptor.QueryComponent.Should().Be<SqliteQueryUnavailable>();
     }
@@ -37,11 +43,11 @@ public class SqliteDescriptorTests
     }
 
     [Fact]
-    public void It_has_no_sessions_page_no_health_checks_and_no_shortcut_of_its_own_yet()
+    public void It_has_no_sessions_page_no_health_checks_and_only_the_row_grids_shortcuts()
     {
         Descriptor.SessionsLink.Should().BeNull();
         Descriptor.HealthCheckAssemblies.Should().BeEmpty();
-        Descriptor.Shortcuts.Should().BeEmpty("a shortcut is listed in the change that adds its handler");
+        Descriptor.Shortcuts.Should().ContainSingle().Which.Title.Should().Be("Table rows (a row has focus)", "a shortcut is listed in the change that adds its handler: the kit's row grid is the one this module shows");
         Descriptor.ExtraShortcuts.Should().BeEmpty();
     }
 
@@ -65,7 +71,7 @@ public class SqliteDescriptorTests
     }
 
     [Fact]
-    public void The_sidebar_has_the_overview_and_the_two_database_pages_below_the_module_segment()
+    public void The_sidebar_has_the_overview_and_the_database_pages_below_the_module_segment()
     {
         using ServiceProvider host = Support.SqliteHost.Build();
         IReadOnlyList<StudioNavSection> navigation = Descriptor.Navigation(host.GetRequiredService<IDatabaseSettings>());
@@ -73,7 +79,11 @@ public class SqliteDescriptorTests
         navigation.Select(static x => x.Title).Should().Equal("Data", "Database");
         navigation[0].Items.Select(static x => (x.Label, x.Route)).Should().Equal(("Overview", "sqlite"));
         navigation[0].Items[0].Exact.Should().BeTrue("the overview sits at the module's home, a prefix of every other page");
-        navigation[1].Items.Select(static x => (x.Label, x.Route)).Should().Equal(("Connection", "sqlite/database/connection"), ("Storage", "sqlite/storage"));
+        navigation[1].Items.Select(static x => (x.Label, x.Route)).Should().Equal(
+            ("Tables", "sqlite/database"),
+            ("Connection", "sqlite/database/connection"),
+            ("Relationships", "sqlite/relationships"),
+            ("Storage", "sqlite/storage"));
         navigation.SelectMany(static x => x.Items).Should().OnlyContain(static x => x.Route!.StartsWith("sqlite", StringComparison.Ordinal));
     }
 

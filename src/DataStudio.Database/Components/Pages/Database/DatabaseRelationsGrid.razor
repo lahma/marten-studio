@@ -26,20 +26,26 @@
                 @Header("name", "Name")
                 @Header("owner", "Owner")
                 @Header("rows", "~Rows", numeric: true)
-                @Header("size", "Size", numeric: true)
+                @if (Settings.Text.KnowsRelationSizes)
+                {
+                    @Header("size", "Size", numeric: true)
+                }
                 @if (!IsViews)
                 {
                     <th scope="col">Key</th>
                     @Header("fk", "Foreign keys")
                 }
-                <th scope="col">Comment</th>
+                @if (Settings.Text.HasObjectComments)
+                {
+                    <th scope="col">Comment</th>
+                }
             </tr>
         </thead>
         <tbody>
             @if (Relations.Count == 0)
             {
                 <tr>
-                    <td class="ms-table-empty" colspan="@(IsViews ? 5 : 7)">@EmptyText</td>
+                    <td class="ms-table-empty" colspan="@ColumnCount">@EmptyText</td>
                 </tr>
             }
 
@@ -52,7 +58,10 @@
                     </td>
                     <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="relation.Ownership" /></td>
                     <td class="ms-db-cell-number" title="@DatabasePresentation.RowsTitle(relation, Settings.Text)">@DatabasePresentation.Rows(relation)</td>
-                    <td class="ms-db-cell-number">@DatabasePresentation.Size(relation)</td>
+                    @if (Settings.Text.KnowsRelationSizes)
+                    {
+                        <td class="ms-db-cell-number">@DatabasePresentation.Size(relation)</td>
+                    }
                     @if (!IsViews)
                     {
                         <td class="ms-db-cell-key">
@@ -78,12 +87,15 @@
                             }
                         </td>
                     }
-                    <td class="ms-db-cell-comment">
-                        @if (relation.Comment is { Length: > 0 } comment)
-                        {
-                            <span class="ms-db-comment" title="@comment">@comment</span>
-                        }
-                    </td>
+                    @if (Settings.Text.HasObjectComments)
+                    {
+                        <td class="ms-db-cell-comment">
+                            @if (relation.Comment is { Length: > 0 } comment)
+                            {
+                                <span class="ms-db-comment" title="@comment">@comment</span>
+                            }
+                        </td>
+                    }
                 </tr>
             }
         </tbody>
@@ -116,6 +128,9 @@
 
     private List<DatabaseRelationSummary> Relations => [.. (List?.Items ?? []).OfType<DatabaseRelationSummary>()];
 
+    /// <summary>The columns drawn: name, owner and the row estimate, then what the engine knows - a size, a key and its foreign keys (not for views), a comment.</summary>
+    private int ColumnCount => 3 + (Settings.Text.KnowsRelationSizes ? 1 : 0) + (IsViews ? 0 : 2) + (Settings.Text.HasObjectComments ? 1 : 0);
+
     private bool IsViews => List?.Query.Category == DatabaseObjectCategory.Views;
 
     private string ObjectHref(DatabaseRelationSummary relation) =>
@@ -130,7 +145,7 @@
             "name" => relations.OrderBy(static x => x.Name, StringComparer.OrdinalIgnoreCase).ThenBy(static x => x.Schema, StringComparer.Ordinal),
             "owner" => relations.OrderBy(static x => x.Ownership.IsStore).ThenBy(x => DatabasePresentation.OwnerLabel(x.Ownership, Settings.Text), StringComparer.OrdinalIgnoreCase).ThenBy(static x => x.Name, StringComparer.Ordinal),
             "rows" => relations.OrderBy(static x => x.EstimatedRows ?? -1).ThenBy(static x => x.Name, StringComparer.Ordinal),
-            "size" => relations.OrderBy(static x => x.SizeBytes).ThenBy(static x => x.Name, StringComparer.Ordinal),
+            "size" => relations.OrderBy(static x => x.SizeBytes ?? -1).ThenBy(static x => x.Name, StringComparer.Ordinal),
             "fk" => relations.OrderBy(static x => x.ForeignKeysOut + x.ForeignKeysIn).ThenBy(static x => x.Name, StringComparer.Ordinal),
             _ => DatabasePresentation.DefaultOrder(relations),
         };

@@ -210,7 +210,7 @@
                                         <a class="ms-mono" href="@DatabaseLinks.ToObject(Descriptor, State.ActiveScope, table.Schema, table.Name)">@DatabaseLinks.QualifiedName(table.Schema, table.Name)</a>
                                     </td>
                                     <td class="ms-num">@(table.EstimatedRows is { } rows ? "~" + rows.ToString("N0", CultureInfo.InvariantCulture) : "not analysed")</td>
-                                    <td class="ms-num">~@SqlCellFormat.Bytes(table.SizeBytes)</td>
+                                    <td class="ms-num">~@SqlCellFormat.Bytes(table.SizeBytes ?? 0)</td>
                                 </tr>
                             }
                         </tbody>
@@ -367,7 +367,7 @@
                 return tables is null ? "..." : "unknown";
             }
 
-            long total = read.Items.OfType<DatabaseRelationSummary>().Sum(static x => x.SizeBytes);
+            long total = read.Items.OfType<DatabaseRelationSummary>().Sum(static x => x.SizeBytes ?? 0);
             return (read.Truncated ? "≥ " : "~") + SqlCellFormat.Bytes(total);
         }
     }

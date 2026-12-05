@@ -92,12 +92,12 @@ internal static class SqlCellFormat
     public static string Bytes(long bytes) => JsonModelBuilder.FormatBytes(Math.Max(bytes, 0));
 
     /// <summary>
-    /// The bytes a <c>\x…</c> cell shows - the first 64 in a grid, more in row detail - or <see langword="null" />
-    /// when the text is not one. What follows the hex (<c>…</c>, <c> (N bytes)</c>) is ignored.
+    /// The bytes a <c>\x…</c> cell (Postgres) or an <c>x'…'</c> cell (SQLite) shows - the first 64 in a grid, more in row detail - or <see langword="null" />
+    /// when the text is not one. What follows the hex (the closing quote, <c>…</c>, <c> (N bytes)</c>) is ignored.
     /// </summary>
     public static byte[]? HexPrefix(string? text)
     {
-        if (text is null || !text.StartsWith("\\x", StringComparison.Ordinal))
+        if (text is null || !(text.StartsWith("\\x", StringComparison.Ordinal) || text.StartsWith("x'", StringComparison.Ordinal)))
         {
             return null;
         }

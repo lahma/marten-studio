@@ -102,6 +102,9 @@ store
 // Fewer connections per process - every data source Marten builds from a connection string:
 opts.ConfigureNpgsqlDataSourceBuilder(b => b.ConnectionStringBuilder.MaxPoolSize = 50);
 
+[FilterValuesHaveKinds]
+false
+
 [FindHint]
 A document or stream id, a natural key, #sequence, an exact table or view name or a queryid
 
@@ -119,6 +122,9 @@ This view reads a foreign table - directly, or through a partition or an inherit
 
 [GenericPlanPlaceholders]
  - the JSON member names Marten writes into its SQL included - are placeholders; a filter on data ->> $n can never use an expression index in that plan, so a sequential scan filtering on one does not show that the table lacks an index.
+
+[HasObjectComments]
+true
 
 [HasVisitors]
 true
@@ -150,6 +156,9 @@ A Marten document table: its rows are browsed in Documents, where tenancy and so
 [IndexStatisticsNote]
 Sizes are estimates as of the last VACUUM, ANALYZE or build. Scans count since the database's statistics were last reset; Storage says when. Last scan needs PostgreSQL 16.
 
+[InternalTableTitle]
+
+
 [JitRemedyCode]
 opts.ConfigureNpgsqlDataSourceBuilder(b =>
     b.ConnectionStringBuilder.Options = ((b.ConnectionStringBuilder.Options ?? string.Empty) + " -c jit=off").Trim());
@@ -168,6 +177,9 @@ Tables the studio judges
 
 [JudgedTablesRead]
 the tables the studio judges
+
+[KnowsRelationSizes]
+true
 
 [LeaderTimeoutClause]
  - but where a Marten HotCold daemon leads from a transaction, the first must be longer than its leader's idle stretch and the second unset for the store's role, or they end that leadership too (K08)
@@ -382,6 +394,9 @@ Your account may not see who is using this database. The write policy (MartenOpt
 [SettingsReadOn]
 on a connection from the store's own data source - so a value set for its role, its database or in its connection string is the one the store's sessions run with
 
+[ShadowTableTitle]
+
+
 [SharedDataSourceRemedyCode]
 // One NpgsqlDataSource for the process: register it once ...
 services.AddNpgsqlDataSource(connectionString);
@@ -459,11 +474,17 @@ Marten
 [StoreOwnObjects]
 Marten's own objects
 
+[StrictTableTitle]
+
+
 [StrongerLockExamples]
 a schema apply, a rebuild's truncate
 
 [StudioCostCovers]
 health checks, the SQL console, the database browser, the Query page, and the schema, relationship, document, event and projection reads; a Marten session the studio opens to write or to steer the daemon is not counted
+
+[TablesHaveDefinitions]
+false
 
 [TempSpillCause]
 In a Marten store it is usually an ORDER BY on a document field no index covers, or a large aggregation
@@ -504,6 +525,9 @@ which has no ordering (no default btree operator class)
 [VirtualGeneratedColumnTitle]
 A virtual generated column (PostgreSQL 18): computed from the others when it is read, and not stored
 
+[VirtualTableTitle]
+
+
 [WithheldDependencyDenial]
 It reads from a schema you cannot see.
 
@@ -512,6 +536,9 @@ Some of its rows are stored in a partition or child table in a schema you cannot
 
 [WithheldDescendantViewDenial]
 This view reads a table some of whose rows are stored in a partition or child table in a schema you cannot see, so its rows are not shown.
+
+[WithoutRowIdTitle]
+
 
 [ZeroedPageRows]
 including a document or an event the store still points at
