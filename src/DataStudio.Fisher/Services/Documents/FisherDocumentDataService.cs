@@ -389,7 +389,14 @@ internal sealed partial class FisherDocumentDataService : IDocumentDataService
         if (!request.UseOffsetPaging && hasMore && read.Count > 0)
         {
             FisherListRow last = read[^1];
-            next = new DocumentKeysetCursor(sort is DocumentColumn.Id ? null : last.SortValue, FisherDocumentQueries.JoinCursorId(last.Id, tenantKeyed ? last.TenantId : null));
+            string? cursorValue = sort switch
+            {
+                DocumentColumn.Id => null,
+                DocumentColumn.JsonPath => FisherDocumentQueries.JsonCursorValue(last.SortType, last.SortValue),
+                _ => last.SortValue,
+            };
+
+            next = new DocumentKeysetCursor(cursorValue, FisherDocumentQueries.JoinCursorId(last.Id, tenantKeyed ? last.TenantId : null));
         }
 
         return shell with

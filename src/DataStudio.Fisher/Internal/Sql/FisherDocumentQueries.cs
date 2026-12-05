@@ -82,7 +82,8 @@ internal sealed record FisherListRequest(
 /// <param name="IsDeleted">Whether the row is soft-deleted.</param>
 /// <param name="SortValue">The sort value as text, or <see langword="null" /> for SQL null and for a list sorted by id.</param>
 /// <param name="Cells">The chosen columns' and properties' values as text, in the order they were asked for.</param>
-internal sealed record FisherListRow(string Id, string? TenantId, string? Json, long JsonBytes, string? DocType, DateTimeOffset? LastModified, bool IsDeleted, string? SortValue, IReadOnlyList<string?> Cells);
+/// <param name="SortType">For a list sorted by a document property, the SQLite type of its value in this row (<c>json_type</c>); otherwise <see langword="null" />.</param>
+internal sealed record FisherListRow(string Id, string? TenantId, string? Json, long JsonBytes, string? DocType, DateTimeOffset? LastModified, bool IsDeleted, string? SortValue, IReadOnlyList<string?> Cells, string? SortType = null);
 
 /// <summary>One row a probe found: the tenant, the subclass alias and whether the row is soft-deleted.</summary>
 /// <param name="TenantId">The tenant, where the table has one.</param>
@@ -306,6 +307,12 @@ internal static class FisherDocumentQueries
             writer.Append(", ");
             AppendSort(writer, table, request.Sort);
             writer.Append(" as ").Identifier(SortColumn);
+
+            // The storage class of a property's value rides beside it: SQLite orders every number before every text, so the next page must compare with a value of the type this one read.
+            if (request.Sort.Kind == FisherSortKind.Json)
+            {
+                writer.Append(", json_type(").Column(Alias, "data").Append(", ").Value(JsonPath(request.Sort.JsonPath ?? []) ?? throw new ArgumentException("A property name that cannot be quoted.", nameof(request))).Append(") as ").Identifier(SortTypeColumn);
+            }
         }
 
         writer.Append("\nfrom ").Append(table.Quoted).Append(" as ").Identifier(Alias).Line("");
@@ -418,7 +425,8 @@ internal static class FisherDocumentQueries
             row.Moment("last_modified"),
             row.Flag("is_deleted") ?? false,
             request.Sort.Kind == FisherSortKind.Id ? null : row.Text(SortColumn),
-            cells);
+            cells,
+            request.Sort.Kind == FisherSortKind.Json ? row.Text(SortTypeColumn) : null);
     }
 
     /// <summary>
@@ -613,18 +621,28 @@ internal static class FisherDocumentQueries
     {
         if (sort.Kind == FisherSortKind.Json)
         {
-            // json_extract answers a number as a number and a string as text: the cursor's value is bound as the type it was read as.
-            if (long.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long whole))
+            // The cursor's value is "<kind>:<text>" (JsonCursorValue): json_extract answers a number as a number and a string as text, and SQLite orders every number before every text, so the
+            // value is bound as the type the last row's property had - "00123" as a string stays a string.
+            if (text.Length < 2 || text[1] != ':')
             {
-                writer.Value(whole);
+                throw new ArgumentException("The cursor's value does not carry its type.", nameof(sort));
             }
-            else if (double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double real) && double.IsFinite(real))
+
+            string value = text[2..];
+
+            switch (text[0])
             {
-                writer.Append("cast(").Value(real.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(" as real)");
-            }
-            else
-            {
-                writer.Value(text);
+                case 'i' when long.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long whole):
+                    writer.Value(whole);
+                    break;
+                case 'r' when double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double real) && double.IsFinite(real):
+                    writer.Append("cast(").Value(real.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(" as real)");
+                    break;
+                case 't':
+                    writer.Value(value);
+                    break;
+                default:
+                    throw new ArgumentException("The cursor's value does not fit the sort property.", nameof(sort));
             }
 
             return;
@@ -633,6 +651,32 @@ internal static class FisherDocumentQueries
         writer.Value(FisherSqlText.ForColumn(sort.Column is { } column ? table.TypeOf(column) : null, text)
             ?? throw new ArgumentException("The cursor's value does not fit the sort column.", nameof(sort)));
     }
+
+    /// <summary>
+    /// A document property's sort value as the keyset cursor carries it: its kind and its text (<c>i:42</c>, <c>r:1.5</c>, <c>t:00123</c>), from the <c>json_type</c> the list read beside it. A property that is
+    /// absent or null has no value to carry (<see langword="null" />), and a boolean is read as the integer <c>json_extract</c> answers.
+    /// </summary>
+    /// <param name="type">The row's <c>json_type</c> of the property.</param>
+    /// <param name="value">The row's sort value as text, or <see langword="null" />.</param>
+    public static string? JsonCursorValue(string? type, string? value)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+
+        string kind = type switch
+        {
+            "integer" or "true" or "false" => "i",
+            "real" => "r",
+            _ => "t",
+        };
+
+        return kind + ":" + value;
+    }
+
+    /// <summary>The alias a list read gives the sort value's <c>json_type</c>.</summary>
+    internal const string SortTypeColumn = "sort#type";
 
     /// <summary>The alias a list read gives the sort value.</summary>
     internal const string SortColumn = "sort#value";
