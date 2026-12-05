@@ -160,8 +160,8 @@ internal sealed partial class FisherEventDataService : IEventDataService
                 HasIsSkipped = false,
                 SkippingEnabled = false,
 
-                // Whether an error policy parks a failing identity is Fisher's configuration, which the studio does not read.
-                ParksFailures = false,
+                // From the store's own options (memory only): Fisher's default error policy parks a failing identity, which records no dead letter, and the page says so.
+                ParksFailures = FisherErrorParking.Parks(resolved.Store.Options),
                 HasBinaryData = events.Has("data_binary"),
                 OptionalColumns = [.. MetadataColumnNames.Where(events.Has)],
                 TenantId = scope.TenantId,

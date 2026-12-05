@@ -176,6 +176,7 @@ public sealed class FisherStoreKitPagesTests
 
         IRenderedComponent<DeadLetters> dead = Page<DeadLetters>(context, "studio/fisher/events/dead-letters");
         dead.WaitForAssertion(() => dead.Markup.Should().Contain("No dead letters"));
+        dead.Markup.Should().Contain("fi_parked_identities", "REVIEW-P404 finding 1: Fisher's default policy parks failures, which write no dead letter, and the page says why it is empty");
         dead.Markup.Should().Contain("Managing dead letters is not available here.", "Fisher offers no dead-letter management: the page says so without naming a capability to set");
     }
 
