@@ -374,7 +374,7 @@
                 <h2 class="ms-section-title">
                     @store.DisplayName
                     @* The key is drawn beside the name only when it says something the name does not: a store called "Default" under the key "default" would read twice. *@
-                    @if (!string.Equals(store.DisplayName, store.Key, StringComparison.OrdinalIgnoreCase))
+                    @if (StoreNaming.ShowsKeyBesideName(store.DisplayName, store.Key))
                     {
                         <code class="ms-section-key">@store.Key</code>
                     }
@@ -442,7 +442,13 @@
                                 <div class="ms-kv">
                                     <div class="ms-kv-row">
                                         <span class="ms-kv-key">Database</span>
-                                        <span class="ms-kv-value ms-mono">@database.Name</span>
+                                        <span class="ms-kv-value ms-mono">
+                                            @database.Name
+                                            @if (database.Remark is { Length: > 0 } remark)
+                                            {
+                                                <span class="ms-muted ms-database-remark">@remark</span>
+                                            }
+                                        </span>
                                     </div>
                                     @if (database.Server is { } server)
                                     {

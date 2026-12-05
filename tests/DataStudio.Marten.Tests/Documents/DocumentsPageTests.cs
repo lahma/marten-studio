@@ -431,7 +431,23 @@ public class DocumentsPageTests
         links[0].Should().Contain("tenant=acme").And.Contain("id=shared");
         links[1].Should().Contain("tenant=globex").And.Contain("id=shared");
         links[2].Should().NotContain("tenant=");
-        page.TextOfAll(".ms-doc-table tbody .ms-recent-tenant").Should().Equal("acme", "globex");
+        page.TextOfAll(".ms-doc-table thead th").Should().Equal("collection", "id", "tenant", "last modified");
+        page.TextOfAll(".ms-doc-table tbody td.ms-recent-tenant").Should().Equal("acme", "globex", string.Empty);
+        page.FindAll(".ms-doc-table tbody a.ms-doc-id").Select(static x => x.TextContent.Trim()).Should().Equal("shared", "shared", "plain");
+    }
+
+    /// <summary>UI-5 N1: rows with no tenant draw no tenant column at all.</summary>
+    [Fact]
+    public void The_recent_pseudo_collection_draws_no_tenant_column_when_no_row_has_a_tenant()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail();
+        context.Data.Recent = [new RecentDocument("customer", "1", new DateTimeOffset(2026, 9, 14, 12, 0, 0, TimeSpan.Zero), 200)];
+
+        var page = Render(context, CollectionAliases.Recent);
+
+        page.TextOfAll(".ms-doc-table thead th").Should().Equal("collection", "id", "last modified");
+        page.FindAll(".ms-recent-tenant").Should().BeEmpty();
     }
 
     /// <summary>

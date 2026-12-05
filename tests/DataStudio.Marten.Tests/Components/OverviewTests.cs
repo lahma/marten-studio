@@ -236,6 +236,25 @@ public class OverviewTests
         page.Find(".ms-section-key").TextContent.Trim().Should().Be("IInvoicingStore");
     }
 
+    /// <summary>UI-5 N3: a remark of a database is drawn after its name on its card, and a database with none draws none.</summary>
+    [Fact]
+    public void A_remark_of_a_database_is_drawn_after_its_name_on_its_card()
+    {
+        using var context = new StudioComponentContext();
+        context.StoreInfo.WithStore(key: "default", displayName: "Default", databaseIdentity: "later");
+        context.StoreInfo.Stores[0] = context.StoreInfo.Stores[0] with
+        {
+            Databases = [.. context.StoreInfo.Stores[0].Databases.Select(static x => x with { Remark = "No file yet." })],
+        };
+
+        var page = context.Render<Overview>();
+
+        page.Find(".ms-database-card .ms-database-remark").TextContent.Trim().Should().Be("No file yet.");
+
+        context.StoreInfo.Stores[0] = context.StoreInfo.Stores[0] with { Databases = [.. context.StoreInfo.Stores[0].Databases.Select(static x => x with { Remark = null })] };
+        context.Render<Overview>().FindAll(".ms-database-remark").Should().BeEmpty();
+    }
+
     /// <summary>UI-4 D5: a store called "Default" under the key "default" is named once, and a database on a server still shows the server.</summary>
     [Fact]
     public void A_key_that_reads_as_the_display_name_is_not_drawn_twice_and_a_server_still_is()

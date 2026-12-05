@@ -16,12 +16,14 @@ namespace DataStudio.StoreKit.Services;
 /// What went wrong reading this one, or <see langword="null" />. A database that cannot be reached breaks
 /// its own region of the page and nothing else (plan section 4.8).
 /// </param>
+/// <param name="Remark">What the module says about this database beside its name (a file that does not exist yet), computed by the module, or <see langword="null" /> for none.</param>
 internal sealed record DatabaseOverview(
     string Identity,
     string Name,
     string? Server,
     IReadOnlyList<string> SchemaNames,
-    string? Error);
+    string? Error,
+    string? Remark = null);
 
 /// <summary>The event store's configuration, as three facts a person can act on.</summary>
 internal sealed record EventStoreFacts(

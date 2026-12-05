@@ -233,7 +233,7 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
 
             foreach (FisherFile file in visible)
             {
-                databases.Add(new DatabaseOverview(file.Identity, file.FileName.Length == 0 ? file.Identity : file.FileName, Server: null, schemaNames, null));
+                databases.Add(new DatabaseOverview(file.Identity, file.FileName.Length == 0 ? file.Identity : file.FileName, Server: null, schemaNames, null, file.Exists ? null : FisherWords.NoFileYet));
             }
 
             return (databases, visible.Find(static x => x.Exists));
