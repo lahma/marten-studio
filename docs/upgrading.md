@@ -64,7 +64,8 @@ level or template moved.
 **One more package under the Marten module** (from `3.0.0-preview.6`). `DataStudio.Marten` brings `DataStudio.JasperFx`, the store kit that holds the pages and services
 an event-store module shares (documents, events, projections, tenants and stores), at exactly its own version; reference it yourself nowhere, and pin it
 nowhere else in a central `PackageVersion` (`AddMarten()` refuses to start beside another build, and says so). It has no public API, and no address, word or audit entry moved. What did move is
-a log category: events 9207 (`ProjectionRebuildStarted`) and 9208 (`ProjectionRebuildFinished`), and the error log of a failed operation such as a rebuild, now log under
+a log category: events 9207 (`ProjectionRebuildStarted`) and 9208 (`ProjectionRebuildFinished`), the error log of a failed operation such as a rebuild, and the Debug
+line of a record search link that failed, now log under
 `DataStudio.StoreKit.*` (for example `DataStudio.StoreKit.Services.Projections.StudioOperationTracker`), where they logged under `DataStudio.Marten.*`: a `Logging:LogLevel` entry for one of those categories needs
 one for `DataStudio.StoreKit` beside it, or one for `DataStudio`. Their ids, levels and templates are unchanged, so match on the event id where you can.
 
