@@ -24,10 +24,12 @@
         opens and the save waits for somebody to have read it. From Marten 9.53 the same holds when
         Marten's own preview of the save disagrees with the round trip or refuses the edit.
 
-      * The version travels with the edit. `PreviewAsync` reports the row's `mt_version`/revision as it
-        was when the editor opened, and `SaveAsync` is given it back as `expectedToken`. A row somebody
-        else wrote in between comes back as `Conflict`, never as a lost update - and the conflict carries
-        the *current* token, so "overwrite" is one round trip rather than a retry loop.
+      * The version travels with the edit. The probe the page takes when Edit is pressed reports the row's
+        `mt_version`/revision as it was then, and every save of this edit is given that version back as
+        `expectedToken` - not the one the save's own preview reads, which a write made while the editor was
+        open would already have moved (task r6j4). A row somebody else wrote in between comes back as
+        `Conflict`, never as a lost update; only Overwrite, after that conflict, carries the version the
+        other writer left, so "overwrite" is one round trip rather than a retry loop.
 
       * Nothing here decides whether the write is allowed. The service does that, and it does it again
         for a circuit that has been open since before the capability was turned off.
@@ -115,9 +117,15 @@
     [Parameter]
     public EventCallback OnCancelled { get; set; }
 
-    /// <summary>The token the save is checked against, as the probe reported it.</summary>
+    /// <summary>The token a save of this edit is checked against: the version the probe reported when Edit was pressed.</summary>
     private DocumentConcurrencyToken Token =>
         (Model as WritePreview)?.CurrentToken ?? DocumentConcurrencyToken.None;
+
+    /// <summary>
+    /// What a save of this edit is checked against: the version the editor opened on. Only when the probe knew none does the save fall
+    /// back to the version its own preview read, which still catches a write between that preview and the save.
+    /// </summary>
+    private DocumentConcurrencyToken OpenedOn(WritePreview ready) => Token.IsKnown ? Token : ready.CurrentToken;
 
     /// <summary>
     /// The Save button states the price when a preview has found one. Before any preview it just says
@@ -175,7 +183,7 @@
             return;
         }
 
-        await CommitAsync(built, built.HasDrops);
+        await CommitAsync(built, built.HasDrops, OpenedOn(built));
     }
 
     /// <summary>The dialog's confirm button: the acknowledgement, and then the write.</summary>
@@ -189,7 +197,7 @@
         }
 
         acknowledgedJson = edited;
-        await CommitAsync(ready, ready.HasDrops);
+        await CommitAsync(ready, ready.HasDrops, OpenedOn(ready));
     }
 
     private void CloseDialog() => dialogOpen = false;
@@ -250,7 +258,8 @@
     /// <summary>The scope the current <see cref="preview" /> was built under (1.2-FINAL-FIX-3).</summary>
     private StudioScope? previewScope;
 
-    private async Task CommitAsync(WritePreview ready, bool acknowledgeDrops)
+    /// <summary>Writes the edit, checked against <paramref name="expected" />: the version the editor opened on, or after a conflict the one the other writer left.</summary>
+    private async Task CommitAsync(WritePreview ready, bool acknowledgeDrops, DocumentConcurrencyToken expected)
     {
         // The scope the preview was built under, and only if it is still the page's: a click can land while a scope change is still
         // being announced, before the page has closed the editor.
@@ -267,8 +276,6 @@
 
         try
         {
-            DocumentConcurrencyToken expected = ready.CurrentToken.IsKnown ? ready.CurrentToken : Token;
-
             WriteResult result = await Writes.SaveAsync(
                 scope,
                 Alias,
@@ -340,7 +347,9 @@
         }
 
         acknowledgedJson = edited;
-        await CommitAsync(rebuilt, rebuilt.HasDrops);
+
+        // The overwrite is the one save that carries the version it has just read: the visitor saw the conflict and chose to write over it.
+        await CommitAsync(rebuilt, rebuilt.HasDrops, rebuilt.CurrentToken.IsKnown ? rebuilt.CurrentToken : Token);
     }
 
     private async Task CancelAsync()
