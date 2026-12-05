@@ -79,7 +79,10 @@ under the authorizer, and SQLite's own prepare tail, never a splitter of the stu
 audit are the kit's (D13, D51). A SQLite older than 3.50.2 (CVE-2025-6965), or one whose version cannot be read, refuses every run and plan
 before a connection is made, after the capability and the scope are asked, so a visitor without `RunSql` never learns the version; there is no
 override. A visitor reads SQLite's own message for `SQLITE_ERROR`, `SQLITE_AUTH`, `SQLITE_INTERRUPT` and `SQLITE_TOOBIG`, and a sentence only for
-every other code, which can carry a path. Values are capped before they are copied, and the plan is the kit's neutral tree.
+every other code, which can carry a path. A statement's memory is bounded by its own length: the console's connection reads the schema first,
+then allows no value over 64 KiB, no statement over 32 KiB and no row, subquery, view or set of aggregate terms over 100 columns (about 280 MB
+for the longest statement, measured; REVIEW-2H), and the browser's connection keeps its 64 MiB. Values are capped before they are copied, and the
+plan is the kit's neutral tree.
 
 ## D27
 
