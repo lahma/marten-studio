@@ -3,6 +3,7 @@ using DataStudio.Services.Settings;
 
 using Microsoft.Extensions.Options;
 using DataStudio.Database.Services;
+using DataStudio.StoreKit.Services.Settings;
 
 namespace DataStudio.Marten.Services;
 
@@ -14,10 +15,11 @@ namespace DataStudio.Marten.Services;
 /// startup is seen by every shared component. What belongs to the shell - the mount, the title, the entry policy, the poll interval - is answered
 /// from the shell's settings; <see cref="ReadOnly" /> is either switch's (the shell's turns every module's capabilities off, this module's only its own).
 /// </remarks>
-internal sealed class MartenSettings : IStudioSettings
+internal sealed class MartenSettings : IStudioSettings, IStoreSettings
 {
     private readonly IOptions<MartenOptions> options;
     private readonly IShellSettings shell;
+    private MappedThresholds? mappedThresholds;
 
     /// <summary>The settings over <paramref name="options" />, answering the shell's members from <paramref name="shell" />, the container's own.</summary>
     public MartenSettings(IOptions<MartenOptions> options, IShellSettings shell)
@@ -32,6 +34,34 @@ internal sealed class MartenSettings : IStudioSettings
 
     /// <summary><see cref="MartenOptions.ProjectionThresholds" />, as frozen at startup, for the daemon checks (D03, D04).</summary>
     internal IReadOnlyDictionary<string, ProjectionLagThreshold> ProjectionThresholds => Value.ProjectionLagThresholdsByName;
+
+    /// <inheritdoc />
+    public TimeSpan RebuildShardTimeout => Value.RebuildShardTimeout;
+
+    /// <inheritdoc />
+    /// <remarks>The public <see cref="ProjectionLagThreshold" /> mapped onto the kit's own record, once for each set of thresholds the options hold (they are frozen at startup).</remarks>
+    public IReadOnlyDictionary<string, StoreLagThreshold> ProjectionLagThresholds
+    {
+        get
+        {
+            IReadOnlyDictionary<string, ProjectionLagThreshold> source = Value.ProjectionLagThresholdsByName;
+
+            if (mappedThresholds is { } known && ReferenceEquals(known.Source, source))
+            {
+                return known.Mapped;
+            }
+
+            MappedThresholds fresh = new(
+                source,
+                source.ToDictionary(static x => x.Key, static x => new StoreLagThreshold(x.Value.WarningBehind, x.Value.CriticalBehind), StringComparer.Ordinal));
+            mappedThresholds = fresh;
+
+            return fresh.Mapped;
+        }
+    }
+
+    /// <inheritdoc />
+    public StoreText StoreText => MartenStoreText.Instance;
 
     /// <inheritdoc />
     public string ProductName => shell.ProductName;
@@ -174,4 +204,6 @@ internal sealed class MartenSettings : IStudioSettings
     /// </summary>
     internal static string CapabilityOption(StudioCapability capability) =>
         nameof(MartenOptions) + ".Capabilities." + capability;
+
+    private sealed record MappedThresholds(IReadOnlyDictionary<string, ProjectionLagThreshold> Source, IReadOnlyDictionary<string, StoreLagThreshold> Mapped);
 }

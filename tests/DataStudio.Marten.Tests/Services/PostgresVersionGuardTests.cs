@@ -424,6 +424,10 @@ public class PostgresVersionGuardTests
         healthCheck.Should().NotBeNull();
         PostgresMembersIn(services).Should().Contain(static x => x.Contains(nameof(StudioCoreRegistration), StringComparison.Ordinal));
         PostgresMembersIn(healthCheck).Should().Contain(static x => x.Contains("HealthExportRunner", StringComparison.Ordinal));
+
+        // The store kit is inside the scan too (P301-F1): AddMartenServices calls its registration, which only a scan that counts the kit's assembly can see.
+        PostgresMembersIn(services).Should().Contain(static x => x.Contains(nameof(DataStudio.StoreKit.Services.StoreKitRegistration), StringComparison.Ordinal));
+        PostgresMembersIn(AddMarten).Should().NotContain(static x => x.Contains("StoreKit", StringComparison.Ordinal), "AddMarten's own body names no store-kit type");
     }
 
     [Fact]

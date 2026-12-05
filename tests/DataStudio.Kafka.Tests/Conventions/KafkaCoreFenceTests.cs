@@ -29,7 +29,7 @@ public class KafkaCoreFenceTests
     private static readonly string[] ForbiddenExactInCore = ["DataStudio", "DataStudio.Kafka"];
 
     /// <summary>The projects the engine may never reference, exactly or below: The Marten module, the database module and the engine under it, the Kafka adapter and the samples.</summary>
-    private static readonly string[] ForbiddenDottedInCore = ["DataStudio.Marten", "DataStudio.Postgres", "DataStudio.Database", "DataStudio.Kafka.Wolverine", "DataStudio.Kafka.Confluent", "DataStudio.Sample"];
+    private static readonly string[] ForbiddenDottedInCore = ["DataStudio.Marten", "DataStudio.Postgres", "DataStudio.Database", "DataStudio.StoreKit", "DataStudio.JasperFx", "DataStudio.Kafka.Wolverine", "DataStudio.Kafka.Confluent", "DataStudio.Sample"];
 
     /// <summary>What the shell and the database and Marten studios may never reference, by prefix: the client and the adapter's package.</summary>
     private static readonly string[] ForbiddenFamiliesInStudios = ["Confluent", "librdkafka", "Wolverine"];

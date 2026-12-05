@@ -135,6 +135,9 @@ internal class StudioComponentContext : BunitContext
         Services.AddSingleton<DataStudio.Postgres.Services.Health.HealthMutes>();
         Services.AddSingleton<DataStudio.Postgres.Services.Health.HealthAlerts>();
 
+        // P301-F1: the store kit's holes, filled as AddMarten() fills them, so the pages that host a slot (the health banners) draw what they drew before.
+        Services.AddSingleton(DataStudio.Marten.Components.Slots.MartenStoreSlots.Instance);
+
         // 1.1-NP3: the Overview's one line about the connection, and Database > Connection itself.
         Connection = new FakeConnectionInsightService();
         Services.AddSingleton<DataStudio.Postgres.Services.Connection.IConnectionInsightService>(Connection);

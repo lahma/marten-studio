@@ -48,11 +48,11 @@ public class PostgresFenceTests
     private const string TestProject = "DataStudio.Postgres.Tests";
 
     /// <summary>
-    /// The prefixes of the Marten family: Marten itself and every package it brings, the Marten module (<c>DataStudio.Marten</c>, which is also the prefix of its
+    /// The prefixes of the Marten family: Marten itself and every package it brings, the store kit (<c>DataStudio.JasperFx</c>, which the prefix <c>JasperFx</c> alone would not catch), the Marten module (<c>DataStudio.Marten</c>, which is also the prefix of its
     /// tests) and the Marten samples (<c>DataStudio.Sample.Marten</c>, which is also the prefix of the demo domain). Never a bare <c>DataStudio</c>: the shell
     /// and the module below are named exactly, and a prefix they satisfy would fence them out.
     /// </summary>
-    private static readonly string[] MartenFamily = ["Marten", "JasperFx", "Weasel", "DataStudio.Marten", "DataStudio.Sample.Marten"];
+    private static readonly string[] MartenFamily = ["Marten", "JasperFx", "Weasel", "DataStudio.Marten", "DataStudio.Sample.Marten", "DataStudio.JasperFx"];
 
     /// <summary>Whether a package id or an assembly name is in the Marten family - <c>Marten*</c>, <c>JasperFx*</c>, <c>Weasel*</c>.</summary>
     internal static bool IsMartenFamily(string name) =>
@@ -243,6 +243,7 @@ public class PostgresFenceTests
     [InlineData("DataStudio.Marten.Tests", true)]
     [InlineData("DataStudio.Sample.Marten", true)]
     [InlineData("DataStudio.Sample.Marten.Domain", true)]
+    [InlineData("DataStudio.JasperFx", true)]
     [InlineData("JasperFx", true)]
     [InlineData("JasperFx.Events", true)]
     [InlineData("jasperfx.events", true)]

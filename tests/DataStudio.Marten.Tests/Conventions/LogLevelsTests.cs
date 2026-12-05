@@ -542,7 +542,7 @@ public class LogLevelsTests
     }
 
     /// <summary>
-    /// <see cref="EventFiles" /> is every file that declares a part of <c>StudioLog</c>, <c>DatabaseLog</c>, <c>MartenLog</c>, <c>ShellLiveLog</c> or
+    /// <see cref="EventFiles" /> is every file that declares a part of <c>StudioLog</c>, <c>DatabaseLog</c>, <c>MartenLog</c>, <c>StoreLog</c>, <c>ShellLiveLog</c> or
     /// <c>SqliteLog</c> - so a partial named otherwise, or put in another folder, fails here rather than going unscanned.
     /// </summary>
     [Fact]
@@ -675,6 +675,7 @@ public class LogLevelsTests
         ("src/DataStudio.Postgres.Diagnostics/Services", "StudioLog"),
         ("src/DataStudio.Database.Core/Services", "DatabaseLog"),
         ("src/DataStudio.Marten/Services", "MartenLog"),
+        ("src/DataStudio.JasperFx/Services", "StoreLog"),
         ("src/DataStudio/Services", "ShellLiveLog"),
         ("src/DataStudio.Sqlite/Services/Sources", "SqliteLog"),
     ];

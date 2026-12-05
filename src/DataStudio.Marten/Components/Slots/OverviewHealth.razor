@@ -1,0 +1,25 @@
+@using DataStudio.StoreKit.Components.Slots
+
+@* A stub: draws nothing until the packet that moves the page this slot belongs to fills it with the Overview's health tile and region. Its parameters are the kit's contract (StoreOverviewHealthSlot); the page hosts this component through StoreSlots.OverviewHealth. *@
+
+@code {
+    /// <summary>The store the Overview shows; <see langword="null" /> draws nothing.</summary>
+    [Parameter]
+    public string? StoreKey { get; set; }
+
+    /// <summary>The database id.</summary>
+    [Parameter]
+    public string DatabaseId { get; set; } = string.Empty;
+
+    /// <summary>The tenant id, or <see langword="null" />.</summary>
+    [Parameter]
+    public string? TenantId { get; set; }
+
+    /// <summary>Which part to draw: <see cref="StoreOverviewHealthSlot.Tile" /> or <see cref="StoreOverviewHealthSlot.Region" />.</summary>
+    [Parameter]
+    public string Part { get; set; } = StoreOverviewHealthSlot.Tile;
+
+    /// <summary>A number the page raises whenever it wants the report read again (its poll tick).</summary>
+    [Parameter]
+    public long Refresh { get; set; }
+}

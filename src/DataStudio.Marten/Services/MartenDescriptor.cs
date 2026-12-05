@@ -1,13 +1,12 @@
 using System.Collections.Frozen;
 
 using DataStudio.Database.Services.Settings;
-using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
-using DataStudio.Database.Services.Live;
+using DataStudio.StoreKit;
 using DataStudio.Postgres.Services.Maintenance;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Replication;
@@ -15,6 +14,7 @@ using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Statements;
 using DataStudio.Postgres.Services.Storage;
 using DataStudio.Services.Settings;
+using DataStudio.StoreKit.Services;
 
 namespace DataStudio.Marten.Services;
 
@@ -34,17 +34,17 @@ internal static class MartenDescriptor
     /// <summary>The query-string parameter a store key travels under.</summary>
     public const string SourceQueryParameter = "store";
 
-    /// <summary>The Stores page's address below the mount (1.2).</summary>
-    public const string StoresRoute = MartenRoutes.Root + "/stores";
+    /// <summary>The Stores page's address below the mount (1.2), from the store kit's routes.</summary>
+    public static string StoresRoute => StoreRoutes.StoresRoute;
 
-    /// <summary>The Tenants page's address below the mount (1.2).</summary>
-    public const string TenantsRoute = MartenRoutes.Root + "/tenants";
+    /// <summary>The Tenants page's address below the mount (1.2), from the store kit's routes.</summary>
+    public static string TenantsRoute => StoreRoutes.TenantsRoute;
 
-    /// <summary>The dead-letter entry's badge key.</summary>
-    public const string DeadLettersBadge = "dead-letters";
+    /// <summary>The dead-letter entry's badge key: the store kit's.</summary>
+    public const string DeadLettersBadge = StoreNavigation.DeadLettersBadge;
 
-    /// <summary>The projections entry's badge key.</summary>
-    public const string ProjectionsBadge = "projections";
+    /// <summary>The projections entry's badge key: the store kit's.</summary>
+    public const string ProjectionsBadge = StoreNavigation.ProjectionsBadge;
 
     /// <summary>The source kinds the Marten module's own health checks run against: a Marten store, and nothing else.</summary>
     internal static IReadOnlySet<StudioSourceKind> MartenStoreOnly { get; } =
@@ -66,6 +66,8 @@ internal static class MartenDescriptor
         PageAssemblies =
         [
             new StudioPageAssembly(typeof(Components.Pages.Overview).Assembly, PageRoot),
+            // The store kit's pages, compiled at its own root and served at this module's segment (unchanged addresses). It serves none until the first moves in.
+            new StudioPageAssembly(typeof(StoreKitAssembly).Assembly, "/store", ServedAt: MartenRoutes.Root),
             // The database kit's pages, served at the segment the Postgres module serves them at (unchanged addresses), and the Postgres module's own.
             new StudioPageAssembly(typeof(DataStudio.Database.Components.Pages.StudioHome).Assembly, "/database", ServedAt: PostgresRoutes.Root),
             new StudioPageAssembly(typeof(DataStudio.Postgres.Components.Pages.PostgresOverview).Assembly, "/" + PostgresRoutes.Root),
@@ -102,24 +104,9 @@ internal static class MartenDescriptor
     /// <summary>The sidebar, as it has been since 0.3.0's database section.</summary>
     private static IReadOnlyList<StudioNavSection> Navigation(IDatabaseSettings studio) =>
     [
-        new("Data",
+        new(StoreNavigation.DataTitle,
         [
-            new("Overview", MartenRoutes.Root, "grid") { Exact = true },
-
-            // 1.2 (SCOPE-1): every store the visitor may see, drawn only while there are two or more - the header's store picker's own
-            // test. A single-store host never sees it; the address still works and shows the one store.
-            new("Stores", StoresRoute, "grid", Title: "Every store you may see: whether it builds, its tenancy, its databases and their health")
-            {
-                ShownWhen = DatabaseRailConditions.SeveralSources,
-            },
-
-            // 1.2 (SCOPE-2): the tenants the visitor may address, drawn where the header draws a tenant picker: a store with anything tenanted
-            // per row (TenantDiscovery.IsTenantScopeRelevant, which the scope state already holds as ShowTenantSelector).
-            new("Tenants", TenantsRoute, "list", Title: "The tenants you may address, where each lives and how big it is")
-            {
-                ShownWhen = DatabaseRailConditions.TenantSelector,
-            },
-            new("Documents", DocumentLinks.Root, "doc"),
+            .. StoreNavigation.DataItems(),
 
             // Query stays whatever RunSql says (issue #37): besides the SQL console it hosts Mode A, a typed where clause that
             // needs no capability, and LINQ mode, which has its own (RunLinqQueries).
@@ -142,20 +129,8 @@ internal static class MartenDescriptor
             new("Connection", DataStudio.Postgres.Services.Connection.ConnectionLinks.Route, "plug", Title: "How the store connects: its Npgsql settings, where each came from, what the server saw and what to change"),
             new("Relationships", PostgresRoutes.Page("relationships"), "graph"),
         ]),
-        new("Events",
-        [
-            new("Streams", EventLinks.StreamsRoute, "stream"),
-            new("Feed", EventLinks.FeedRoute, "feed"),
-            new("Event types", EventLinks.EventTypesRoute, "tag"),
-            new("Event flow", EventLinks.EventFlowRoute, "flow", Title: "Which projections read each event type, and what they write"),
-
-            // Absent while the host hides DeadLetterEvent (DeadLetterVisibility, failing closed): a hidden document type
-            // is absent (D27), as the Overview's tile is, and the page it would link to says why if reached by address.
-            new("Dead letters", EventLinks.DeadLettersRoute, "alert", DeadLettersBadge)
-            {
-                IsShown = shell => DeadLetterVisibility.IsVisible(studio.IsDocumentTypeVisible, out _),
-            },
-        ]),
+        // Streams, the feed, event types, the event flow and dead letters: the store kit's, the same for every store module.
+        StoreNavigation.EventsSection(() => DeadLetterVisibility.IsVisible(studio.IsDocumentTypeVisible, out _)),
         new("Operations",
         [
             // Health is first in its section: it is where a person starts when something is wrong, and its
@@ -171,7 +146,7 @@ internal static class MartenDescriptor
 
             // W5-R2: the shared Replication page, after Storage (W5-index §4).
             new("Replication", ReplicationLinks.Route, "replication", Title: "Slots, standbys, the archiver, WAL, checkpoints and I/O"),
-            new("Projections", EventLinks.ProjectionsRoute, "projection", ProjectionsBadge),
+            new("Projections", StoreRoutes.ProjectionsRoute, "projection", ProjectionsBadge),
 
             // Schema deliberately carries no badge. Finding drift costs a CreateMigrationAsync, which is
             // a schema-building call that hard rule 14 keeps off every navigation path - so drift stays

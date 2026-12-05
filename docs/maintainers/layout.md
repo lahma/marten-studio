@@ -53,7 +53,11 @@ src/DataStudio.Database/Services/Settings/  The module as a module of the shell,
 src/DataStudio.Database/Services/Sources/   The source resolver and the seams a module fills (nav indicators, relationship nodes)
 src/DataStudio.JasperFx/                 The store kit, a Razor Class Library under every event-store module: the pages and services they share (documents, streams and events,
                                          projections and the async daemon, tenants and stores), with no store library, no Weasel and no database driver. Built on the shell, DataStudio.Database.Core,
-                                         DataStudio.Database and JasperFx.Events alone (StoreKitFenceTests); its namespace is DataStudio.StoreKit (a DataStudio.JasperFx would shadow JasperFx.*). It holds only its package and an anchor type so far; every type is internal
+                                         DataStudio.Database and JasperFx.Events alone (StoreKitFenceTests); its namespace is DataStudio.StoreKit (a DataStudio.JasperFx would shadow JasperFx.*). It holds its package, its seams and an anchor type so far (the pages and services move in); every type is internal
+src/DataStudio.JasperFx/Components/       The kit's components
+src/DataStudio.JasperFx/Components/Slots/  The slots: the holes the kit's pages leave for a module's own components (StoreSlots) and the base class each slot's component derives from, which holds its parameters
+src/DataStudio.JasperFx/Services/         The kit's services: its routes (StoreRoutes), its log events, its sidebar entries and its one registration
+src/DataStudio.JasperFx/Services/Settings/  The kit's settings seam (IStoreSettings) and the words a store module says in its own voice (StoreText)
 src/DataStudio.Postgres.Diagnostics/          The diagnostics engine, with no ASP.NET Core: the health sweep and its
                                          checks, the facts readers, the sources, the settings seam and IPostgresDiagnostics.
                                          References no Marten, no Marten module and no web stack (PostgresFenceTests,
@@ -117,6 +121,7 @@ src/DataStudio.Fisher/Services/               What makes the module itself: its 
 src/DataStudio.Marten/                        The Marten Razor Class Library: public API, the store-facing services,
                                          pages and checks, and Internal/; references the Postgres module
 src/DataStudio.Marten/Components/             The component bridges
+src/DataStudio.Marten/Components/Slots/       The components the Marten module fills the store kit's slots with (the health banner and what only the Postgres module can say), and the slots it registers
 src/DataStudio.Marten/Internal/               the duplicated-field enumeration, and the Marten SQL builders below
 src/DataStudio.Marten/Services/               store registry, scope resolver, tenant discovery, the source provider,
                                          descriptor, settings and links, and the bridges onto the shared seams

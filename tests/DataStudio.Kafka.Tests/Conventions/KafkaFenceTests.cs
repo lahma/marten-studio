@@ -22,7 +22,7 @@ public class KafkaFenceTests
     /// <summary>The assemblies and packages the module must never reference, exactly or as a dotted prefix.</summary>
     private static readonly string[] ForbiddenNames =
     [
-        "DataStudio.Marten", "DataStudio.Postgres", "DataStudio.Postgres.Diagnostics", "DataStudio.Database", "DataStudio.Kafka.Wolverine", "DataStudio.Sample",
+        "DataStudio.Marten", "DataStudio.Postgres", "DataStudio.Postgres.Diagnostics", "DataStudio.Database", "DataStudio.StoreKit", "DataStudio.JasperFx", "DataStudio.Kafka.Wolverine", "DataStudio.Sample",
     ];
 
     /// <summary>The third-party families the module must never reference, by the prefix their packages and assemblies share.</summary>

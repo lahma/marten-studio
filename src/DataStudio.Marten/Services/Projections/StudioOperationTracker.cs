@@ -5,6 +5,7 @@ using DataStudio.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using DataStudio.Database.Services;
+using DataStudio.StoreKit.Services;
 
 namespace DataStudio.Marten.Services.Projections;
 

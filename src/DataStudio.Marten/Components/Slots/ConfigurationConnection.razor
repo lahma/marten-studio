@@ -1,0 +1,21 @@
+@using DataStudio.StoreKit.Components.Slots
+
+@* A stub: draws nothing until the packet that moves the page this slot belongs to fills it with the link from the Configuration page to the connection page. Its parameters are the kit's contract (ConfigurationConnectionSlot); the page hosts this component through StoreSlots.ConfigurationConnection. *@
+
+@code {
+    /// <summary>The store the page shows.</summary>
+    [Parameter]
+    public string? StoreKey { get; set; }
+
+    /// <summary>The database id.</summary>
+    [Parameter]
+    public string DatabaseId { get; set; } = string.Empty;
+
+    /// <summary>The tenant id, or <see langword="null" />.</summary>
+    [Parameter]
+    public string? TenantId { get; set; }
+
+    /// <summary>What the link says.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

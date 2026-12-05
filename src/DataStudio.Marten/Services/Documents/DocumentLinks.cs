@@ -9,6 +9,7 @@ using DataStudio.Marten.Services.Query;
 using Microsoft.AspNetCore.WebUtilities;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Query;
+using DataStudio.StoreKit.Services;
 
 namespace DataStudio.Marten.Services.Documents;
 
@@ -25,7 +26,7 @@ namespace DataStudio.Marten.Services.Documents;
 internal static class DocumentLinks
 {
     /// <summary>The documents root.</summary>
-    public const string Root = MartenRoutes.Root + "/documents";
+    public static string Root => StoreRoutes.DocumentsRoute;
 
     /// <summary>The link to the collections rail with nothing selected.</summary>
     public static string ToIndex(StudioScope? scope) =>

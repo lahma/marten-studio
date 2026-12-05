@@ -57,7 +57,7 @@ internal sealed record OrphanedProgressionFacts(
 internal sealed class OrphanedProgressionCheck : HealthCheck<OrphanedProgressionFacts>
 {
     /// <summary>The projections screen, where the rows are listed with the statements that remove them.</summary>
-    internal const string ProjectionsRoute = EventLinks.ProjectionsRoute;
+    internal static string ProjectionsRoute => EventLinks.ProjectionsRoute;
 
     /// <summary>How many rows a finding names in its evidence; the rest are counted.</summary>
     internal const int NamedRows = 10;

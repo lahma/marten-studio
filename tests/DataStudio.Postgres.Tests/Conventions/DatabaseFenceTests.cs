@@ -34,12 +34,12 @@ public class DatabaseFenceTests
         "Npgsql", "Microsoft.Data.Sqlite", "SQLitePCLRaw",
         "Marten", "JasperFx", "Weasel",
         "Confluent", "Dekaf", "Wolverine", "librdkafka",
-        "DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Kafka", "DataStudio.Sqlite", "DataStudio.Fisher",
+        "DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Kafka", "DataStudio.Sqlite", "DataStudio.Fisher", "DataStudio.JasperFx",
     ];
 
     /// <summary>A using directive of, or a qualified name in, a namespace the kit may not bind.</summary>
     private static readonly Regex ForeignName = new(
-        @"(?<![\w.])(?:global::)?(?:Npgsql\w*|Microsoft\.Data\.Sqlite\w*|SQLitePCL\w*|JasperFx|Weasel|Confluent|Dekaf|Wolverine|DataStudio\.(?:Postgres|Marten|Kafka|Sqlite|Fisher))\b",
+        @"(?<![\w.])(?:global::)?(?:Npgsql\w*|Microsoft\.Data\.Sqlite\w*|SQLitePCL\w*|JasperFx|Weasel|Confluent|Dekaf|Wolverine|DataStudio\.(?:Postgres|Marten|Kafka|Sqlite|Fisher|JasperFx|StoreKit))\b",
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(5));
 
@@ -145,6 +145,7 @@ public class DatabaseFenceTests
     [InlineData("DataStudio.Kafka.Core", true)]
     [InlineData("DataStudio.Sqlite", true)]
     [InlineData("DataStudio.Fisher", true)]
+    [InlineData("DataStudio.JasperFx", true)]
     [InlineData("DataStudio", false)]
     [InlineData("DataStudio.Database.Core", false)]
     [InlineData("Microsoft.AspNetCore.Components", false)]

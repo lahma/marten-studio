@@ -243,6 +243,7 @@ internal sealed class LogCapture : ILoggerProvider
     public ILogger CreateLogger(string categoryName) =>
         categoryName.StartsWith("DataStudio.Postgres", StringComparison.Ordinal)
         || categoryName.StartsWith("DataStudio.Database", StringComparison.Ordinal)
+        || categoryName.StartsWith("DataStudio.StoreKit", StringComparison.Ordinal)
         || categoryName.StartsWith("DataStudio.Services", StringComparison.Ordinal)
         || categoryName.StartsWith("DataStudio.Components", StringComparison.Ordinal)
         || categoryName.StartsWith("DataStudio.Sample.Postgres", StringComparison.Ordinal)

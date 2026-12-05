@@ -10,7 +10,7 @@ namespace DataStudio.Marten.Services;
 /// <remarks>
 /// <para>
 /// Moved out of <c>StudioLog.cs</c> by 0.5's split with their ids, levels and message templates unchanged: the schema
-/// apply (9206), projection rebuilds and daemon control (9207-9209), the document round trip (9211), and the
+/// apply (9206), projection rebuilds and daemon control (9207 and 9209; 9208, the rebuild's end, is the store kit's <c>StoreLog</c>), the document round trip (9211), and the
 /// operational anomalies of the daemon, the shard tracker, the projection summary and the event store (9212,
 /// 9215-9218). The LINQ events (9260-9264) are in <c>MartenLog.Query.cs</c>.
 /// </para>
@@ -32,9 +32,6 @@ internal static partial class MartenLog
 
     [LoggerMessage(EventId = 9207, Level = LogLevel.Information, Message = "Data Studio user {User} started a rebuild of projection {Projection} in store {StoreKey}, database {DatabaseId}")]
     public static partial void ProjectionRebuildStartedRaw(this ILogger logger, string user, string projection, string storeKey, string databaseId);
-
-    [LoggerMessage(EventId = 9208, Level = LogLevel.Information, Message = "Rebuild of projection {Projection} in store {StoreKey}, database {DatabaseId} finished after {ElapsedMilliseconds} ms: {Outcome}")]
-    public static partial void ProjectionRebuildFinished(this ILogger logger, string projection, string storeKey, string databaseId, long elapsedMilliseconds, string outcome);
 
     [LoggerMessage(EventId = 9209, Level = LogLevel.Information, Message = "Data Studio user {User} requested daemon control {Operation} on {Target} in store {StoreKey}, database {DatabaseId}")]
     public static partial void DaemonControlRequestedRaw(this ILogger logger, string user, string operation, string target, string storeKey, string databaseId);

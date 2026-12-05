@@ -51,6 +51,7 @@ public class StudioRouteTableTests
     {
         MartenSpine.Descriptor.PageAssemblies.Should().Equal(
             new StudioPageAssembly(typeof(DataStudio.Marten.Components.Pages.Overview).Assembly, "/marten"),
+            new StudioPageAssembly(typeof(DataStudio.StoreKit.StoreKitAssembly).Assembly, "/store", ServedAt: "marten"),
             new StudioPageAssembly(typeof(StudioHome).Assembly, "/database", ServedAt: "postgres"),
             new StudioPageAssembly(typeof(DataStudio.Postgres.Components.Pages.PostgresOverview).Assembly, "/postgres"));
 

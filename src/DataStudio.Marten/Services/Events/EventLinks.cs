@@ -6,7 +6,7 @@ using JasperFx.Events;
 
 using DataStudio.Marten.Services.Query;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services;
+using DataStudio.StoreKit.Services;
 
 namespace DataStudio.Marten.Services.Events;
 
@@ -31,28 +31,28 @@ namespace DataStudio.Marten.Services.Events;
 internal static class EventLinks
 {
     /// <summary>The streams list, relative to the studio root.</summary>
-    public const string StreamsRoute = MartenRoutes.Root + "/events/streams";
+    public static string StreamsRoute => StoreRoutes.StreamsRoute;
 
     /// <summary>One stream's detail page.</summary>
-    public const string StreamDetailRoute = MartenRoutes.Root + "/events/streams/s";
+    public static string StreamDetailRoute => StoreRoutes.StreamDetailRoute;
 
     /// <summary>The projection stepper over one stream (M1).</summary>
-    public const string StreamStepperRoute = MartenRoutes.Root + "/events/streams/step";
+    public static string StreamStepperRoute => StoreRoutes.StreamStepperRoute;
 
     /// <summary>The global feed.</summary>
-    public const string FeedRoute = MartenRoutes.Root + "/events/feed";
+    public static string FeedRoute => StoreRoutes.FeedRoute;
 
     /// <summary>The event types screen.</summary>
-    public const string EventTypesRoute = MartenRoutes.Root + "/events/types";
+    public static string EventTypesRoute => StoreRoutes.EventTypesRoute;
 
     /// <summary>The event flow screen (1.2): which projections read each event type, and what they write.</summary>
-    public const string EventFlowRoute = MartenRoutes.Root + "/events/flow";
+    public static string EventFlowRoute => StoreRoutes.EventFlowRoute;
 
     /// <summary>The projections screen, which lists every registration by name.</summary>
-    public const string ProjectionsRoute = MartenRoutes.Root + "/projections";
+    public static string ProjectionsRoute => StoreRoutes.ProjectionsRoute;
 
     /// <summary>The dead letters screen.</summary>
-    public const string DeadLettersRoute = MartenRoutes.Root + "/events/dead-letters";
+    public static string DeadLettersRoute => StoreRoutes.DeadLettersRoute;
 
     /// <summary>The query-string key the store travels under.</summary>
     public const string StoreKey = "store";
@@ -220,7 +220,7 @@ internal static class EventLinks
         To(FeedRoute, scope, [new("tag", EventTagFilter.Format(tagType, value))]);
 
     /// <summary>The Query page's address below the mount: the Postgres module's page, which a Marten host serves with the store's three modes.</summary>
-    public const string QueryRoute = PostgresRoutes.Root + "/query";
+    public static string QueryRoute => StoreRoutes.QueryRoute;
 
     /// <summary>
     /// A link to the Query page's LINQ tab over the event log (1.1): <c>?mode=linq&amp;target=events&amp;predicate=…</c>. It fills
