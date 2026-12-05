@@ -879,9 +879,7 @@ internal static class OrphanWording
                 projection + " is registered, and no longer runs this shard.",
             OrphanReason.NotAsync =>
                 projection + " is registered inline or live: the async daemon does not run it, so nothing advances this row.",
-            OrphanReason.TenantRowWithoutPartitioning =>
-                "One tenant's row of " + projection + ", and this store does not number its events per tenant "
-                + "(Events.UseTenantPartitionedEvents is off): its daemon runs the store-global agent only.",
+            OrphanReason.TenantRowWithoutPartitioning => text.TenantRowWithoutPartitioning(projection),
             _ => text.UnclaimedShardName,
         };
     }
