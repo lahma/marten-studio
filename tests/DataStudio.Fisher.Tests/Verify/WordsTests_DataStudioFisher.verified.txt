@@ -534,6 +534,9 @@ Shown with BrowseDatabase: see the note above the table.
 [VolumesWritePolicyRefused]
 your account's write policy does not allow it for this database
 
+[WriteBulkCancelledStem]
+Cancelled after 
+
 [WriteEditNotJsonAudit]
 The edit is not valid JSON.
 
@@ -702,11 +705,17 @@ The table is not in this file yet: Fisher creates it with the event store's sche
 [WriteAlreadyDeleted]
 The document is already soft-deleted; nothing was changed.
 
+[WriteBulkCancelledInFlight]
+The delete was cancelled while this document was being deleted, so it is not known whether it went: look at the document.
+
 [WriteBulkNotAtomic]
 Fisher deletes one document at a time, so each id has its own outcome.
 
 [WriteBulkNotAttempted]
 Not attempted: an earlier document of this selection could not be deleted. Fisher deletes one document at a time, so the ones before it are deleted.
+
+[WriteBulkNotAttemptedCancelled]
+Not attempted: the delete was cancelled before it reached this document.
 
 [WriteDeletedWhileOpen]
 The document was deleted while it was open, so there was nothing to save over.
@@ -1017,6 +1026,9 @@ Tenant volumes read: 3 tenants.
 [VolumesWithheld("<option>", "<why>")]
 Counts and last events compare tenants with one another, and each is a count over the whole table, so they are shown with <option> on, and your account's write policy allowing it for this database (<why>).
 
+[WriteBulkCancelled(3)]
+Cancelled after 3 deleted; Fisher commits each document on its own, so those stay deleted.
+
 [WriteBulkFailed("<exceptionType>")]
 The delete failed (<exceptionType>); this document was not deleted.
 
@@ -1047,6 +1059,9 @@ Nothing was written: database '<database>' of Fisher store '<storeKey>' (file '<
 [WriteNotSoftDeleted("<alias>")]
 '<alias>' is not soft-deleted, so a deleted document of this type is gone and there is nothing to bring back.
 
+[WriteProjectionOwned("<id>")]
+This document is written by its projection from the events of stream '<id>': Fisher stores its revision as the version of that stream, and an edit would move the revision one past it. Change the events, or rebuild the projection.
+
 [WriteRefusedByTheStore("<exceptionType>", "<message>")]
 Fisher refused the write (<exceptionType>): <message> Nothing was written.
 
@@ -1060,7 +1075,7 @@ The document's own type ('<discriminator>', of '<typeName>') is not one this app
 Fisher store '<storeKey>' does not offer the writes Data Studio makes through it. Nothing was written.
 
 [WriteTableNotCreated("<alias>", "<file>")]
-The table of '<alias>' has not been created in file '<file>', and Fisher would create it to write: Data Studio never creates one. Apply the schema first (the Schema page). Nothing was written.
+The table of '<alias>' has not been created in file '<file>', and Fisher would create it to write (or refuse, where the store's AutoCreate is None): Data Studio never creates one. Apply the schema first (the Schema page). Nothing was written.
 
 [WriteTenancyIsNotKnown("<storeKey>")]
 Nothing was written: Fisher store '<storeKey>' places its tenants with a tenancy of the application's own, and Data Studio cannot tell which file a write would reach.
