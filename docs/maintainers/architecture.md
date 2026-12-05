@@ -380,8 +380,10 @@ and `IRelationshipGraphRules` (what a store hides from the graph; none by defaul
 locator opens a row (its page, its cells, its references) only where the engine says it is stable enough (`RowLocator.OpensRows`: SQLite's `rowid`, never
 Postgres's `ctid`, which an update moves). What a module's catalog has and lacks reaches the pages as neutral facts, never as a test of which module it is:
 the object categories it lists (`StudioDescriptor.ObjectCategories`), whether it knows a relation's size, keeps object comments or a table's own definition
-(`DatabaseText.KnowsRelationSizes`, `HasObjectComments`, `TablesHaveDefinitions`, the last read through `IDatabaseCatalogSource.ReadTableDefinitionAsync`), and
-whether a filter's values carry a kind (`FilterValuesHaveKinds`); a size it does not know is unknown, never zero. A list's withhold probe runs inside the page's
+(`DatabaseText.KnowsRelationSizes`, `HasObjectComments`, `TablesHaveDefinitions`, the last read through `IDatabaseCatalogSource.ReadTableDefinitionAsync`), whether
+a filter's values carry a kind (`FilterValuesHaveKinds`) and whether its triggers call functions (`HasTriggerFunctions`); a size it does not know is unknown,
+never zero, and a trigger with no function is no function, never a withheld one. A failure is titled in the engine's words (`IDatabaseEngine.FailureTitle`):
+the kit and the core hold no SQLSTATE (`KitNeutralityTests`). A list's withhold probe runs inside the page's
 one guarded read. The console was the second: its gate, audit and log are the kit's (`DatabaseConsoleService`, the gate written once), its guard
 is the module's (`IDatabaseConsoleEngine`, registered before `DatabaseKitRegistration.AddDatabaseConsole`), and a plan is drawn by the module's own
 component where its descriptor names one (`PlanComponent`: Postgres's `PlanView`, D32) or else as the kit's neutral tree. A module registers them and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
