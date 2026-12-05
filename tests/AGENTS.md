@@ -8,7 +8,7 @@ The [root AGENTS.md](../AGENTS.md) applies here as everywhere: what the product 
 
 **D16 — xunit.v3 3.2.2 and Verify.XunitV3 32.0.0, ten test projects all matching `*.Tests`.**
 `tests/DataStudio.Tests` (the shell), `tests/DataStudio.Postgres.Tests` (which also holds the database core's and kit's), `tests/DataStudio.Marten.Tests`, `tests/DataStudio.Sqlite.Tests` (the SQLite module, on real
-files; its `Browser/` folder walks the SQLite sample in Chromium and skips locally without it, D19), `tests/DataStudio.Fisher.Tests` (the Fisher module, on real Fisher files, no Docker), `tests/DataStudio.Kafka.Tests` (a Kafka-only host) and `tests/DataStudio.Kafka.Wolverine.Tests` are fast and need no Docker; the three `*.Integration.Tests` (Marten,
+files; its `Browser/` folder walks the SQLite sample in Chromium and skips locally without it, D19), `tests/DataStudio.Fisher.Tests` (the Fisher module, on real Fisher files, no Docker; its `Browser/` folder walks the Fisher sample in Chromium and skips locally without it, D19), `tests/DataStudio.Kafka.Tests` (a Kafka-only host) and `tests/DataStudio.Kafka.Wolverine.Tests` are fast and need no Docker; the three `*.Integration.Tests` (Marten,
 Postgres, Kafka) need Testcontainers, and the Marten and Postgres ones also need Playwright. All ten match the glob in
 `ITest.TestProjects`. The pins are load-bearing: see the package budget in [build/AGENTS.md](../build/AGENTS.md). Full text: [testing.md](../docs/maintainers/testing.md#d16).
 
