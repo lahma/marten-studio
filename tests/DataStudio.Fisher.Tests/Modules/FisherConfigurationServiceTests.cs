@@ -114,13 +114,57 @@ public class FisherConfigurationServiceTests
         using ServiceProvider host = Host(file.FilePath, tenanted: false, secret: true);
 
         StudioConfiguration configuration = await DescribeAsync(host);
-        string rendered = JsonSerializer.Serialize(configuration);
+        // The string values themselves, not their JSON text: JSON escapes a backslash, so on Windows a path would never be found in it.
+        List<string> values = [];
+        StringsOf(configuration, values);
 
-        rendered.Should().NotContain(Secret).And.NotContain("Password").And.NotContain("Data Source").And.NotContain(file.FilePath).And.NotContain(file.Folder);
+        // The walk finds a path where there is one, so that finding none means something.
+        List<string> probe = [];
+        StringsOf(new ConfiguredDatabase("x", "SQLite", file.Folder, null, file.FilePath, "main", []), probe);
+        probe.Should().Contain(file.FilePath).And.Contain(file.Folder);
+        values.Should().Contain("store.db", "the walk reaches the database's own fields");
+
+        values.Should().NotContain(static x => x.Contains(Secret, StringComparison.Ordinal))
+            .And.NotContain(static x => x.Contains("Password", StringComparison.OrdinalIgnoreCase))
+            .And.NotContain(static x => x.Contains("Data Source", StringComparison.OrdinalIgnoreCase))
+            .And.NotContain(x => x.Contains(file.FilePath, StringComparison.OrdinalIgnoreCase))
+            .And.NotContain(x => x.Contains(file.Folder, StringComparison.OrdinalIgnoreCase));
         ConfiguredDatabase database = configuration.Store.Databases.Should().ContainSingle().Subject;
         database.Engine.Should().Be("SQLite");
         database.DatabaseName.Should().Be("store.db");
         database.Server.Should().Be(Path.GetFileName(file.Folder), "the folder by its own name, never its path");
+    }
+
+    /// <summary>Every string reachable through the public properties and the collections of a model, however deep.</summary>
+    private static void StringsOf(object? value, List<string> into)
+    {
+        switch (value)
+        {
+            case null:
+                return;
+            case string text:
+                into.Add(text);
+                return;
+            case System.Collections.IEnumerable items:
+                foreach (object? item in items)
+                {
+                    StringsOf(item, into);
+                }
+
+                return;
+        }
+
+        Type type = value.GetType();
+
+        if (type.IsPrimitive || type.IsEnum || type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true)
+        {
+            return;
+        }
+
+        foreach (System.Reflection.PropertyInfo property in type.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance).Where(static x => x.GetIndexParameters().Length == 0))
+        {
+            StringsOf(property.GetValue(value), into);
+        }
     }
 
     [Fact]

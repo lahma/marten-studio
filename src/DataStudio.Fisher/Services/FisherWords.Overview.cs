@@ -37,7 +37,7 @@ internal static partial class FisherWords
     /// <summary>The databases of a store could not be listed; the exception's type, never its words.</summary>
     /// <param name="exceptionType">The exception's type name.</param>
     public static string DatabasesCouldNotBeListed(string exceptionType) =>
-        "The databases of this store could not be listed (" + exceptionType + "): the application's own log says why.";
+        "The databases of this store could not be listed (" + exceptionType + "): the server log says why (event 9213).";
 
     // ---- The Tenants page ----
 
@@ -127,6 +127,9 @@ internal static partial class FisherWords
     /// <param name="tenants">How many tenants were read.</param>
     public static string VolumesRead(int tenants) => "Tenant volumes read: " + tenants.ToString(CultureInfo.InvariantCulture) + " tenants.";
 
+    /// <summary>The audit ring's outcome for the footer's read, when no tenant of its database was on the page.</summary>
+    public const string VolumesFooterRead = "Whole-table counts of the collections no tenant owns read.";
+
     /// <summary>The audit ring's outcome for a read that failed.</summary>
     public const string VolumesReadFailed = "Tenant volumes could not be read.";
 
@@ -135,7 +138,7 @@ internal static partial class FisherWords
     /// <summary>The databases of the store could not be described.</summary>
     /// <param name="exceptionType">The exception's type name.</param>
     public static string DatabasesNotDescribed(string exceptionType) =>
-        "The files of this store could not be listed (" + exceptionType + "): the application's own log says why.";
+        "The files of this store could not be listed (" + exceptionType + "): Data Studio's Debug log says why.";
 
     /// <summary>The note on a command timeout.</summary>
     public const string CommandTimeoutNote = "How long Fisher lets one command run, in seconds. Data Studio's own reads run under FisherOptions.QueryTimeout instead.";

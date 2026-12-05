@@ -257,6 +257,36 @@ internal sealed record ShapeItemResult(string TypeName, string? FullTypeName, Sh
 /// </summary>
 internal static class FisherShapeRoundTrip
 {
+    /// <summary>
+    /// The concrete subclass of <paramref name="root" /> that a row's <c>dotnet_type</c> (a type's full name) names, found in the root's assembly first and then in every assembly already loaded, as the
+    /// editor's write target finds it: a subclass declared in another assembly is no "unknown subclass" in the check and writable in the editor.
+    /// </summary>
+    private static Type? FindLoaded(Type root, string fullName)
+    {
+        if (fullName.Contains('[', StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        int comma = fullName.IndexOf(',', StringComparison.Ordinal);
+        string typeName = (comma < 0 ? fullName : fullName[..comma]).Trim();
+
+        if (root.Assembly.GetType(typeName, throwOnError: false) is { } own && root.IsAssignableFrom(own))
+        {
+            return own;
+        }
+
+        foreach (System.Reflection.Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            if (assembly.GetType(typeName, throwOnError: false) is { IsAbstract: false, IsInterface: false } type && root.IsAssignableFrom(type))
+            {
+                return type;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Round-trips one document.</summary>
     /// <param name="serializer">The store's serializer.</param>
     /// <param name="mapping">The collection's mapping.</param>
@@ -282,9 +312,9 @@ internal static class FisherShapeRoundTrip
         // A hierarchy's row names its concrete type; one this build no longer has (or that is no subclass of the collection's) is unknown, and that is the item's finding.
         if (!string.IsNullOrWhiteSpace(docType))
         {
-            Type? found = dotnetType is { Length: > 0 } ? root.Assembly.GetType(dotnetType, throwOnError: false) : null;
+            Type? found = dotnetType is { Length: > 0 } ? FindLoaded(root, dotnetType) : null;
 
-            if (found is null || !root.IsAssignableFrom(found))
+            if (found is null)
             {
                 return new ShapeItemResult(root.Name, root.FullName, ShapeFailureDescriber.Of(ShapeFailureKind.UnknownSubclass, nameof(ArgumentOutOfRangeException), docType), []);
             }

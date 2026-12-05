@@ -48,6 +48,16 @@ public class FisherDocumentShapeCheckTests
         await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
     }
 
+    private static async Task RewriteWhereAsync(string file, string table, string assignments, string where)
+    {
+        SqliteConnection.ClearAllPools();
+        await using SqliteConnection connection = new("Data Source=" + file + ";Pooling=False");
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "update \"" + table + "\" set " + assignments + " where " + where;
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task A_collection_that_fits_is_checked_whole_with_what_the_scope_leaves_out_said()
     {
@@ -87,6 +97,28 @@ public class FisherDocumentShapeCheckTests
         finding.Path.Should().Be("$.zzLegacy");
         finding.Count.Should().Be(2, "both live customers carry it; the soft-deleted one is not read");
         JsonSerializer.Serialize(result).Should().NotContain("old\"", "the check holds paths, kinds, counts and ids and never a value");
+    }
+
+    [Fact]
+    public async Task A_subclass_declared_in_another_loaded_assembly_is_checked_as_the_editor_would_write_it()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await file.StopStoreAsync();
+
+        // A subclass of Animal that lives in an assembly of its own (a dynamic one, which is loaded and so found by the editor's write target).
+        System.Reflection.Emit.AssemblyBuilder assembly = System.Reflection.Emit.AssemblyBuilder.DefineDynamicAssembly(new System.Reflection.AssemblyName("FisherShapeElsewhere"), System.Reflection.Emit.AssemblyBuilderAccess.Run);
+        System.Reflection.Emit.TypeBuilder builder = assembly.DefineDynamicModule("module").DefineType("Elsewhere.Lynx", System.Reflection.TypeAttributes.Public | System.Reflection.TypeAttributes.Class, typeof(Animal));
+        builder.DefineDefaultConstructor(System.Reflection.MethodAttributes.Public);
+        Type lynx = builder.CreateType();
+
+        await RewriteWhereAsync(file.FilePath, "fi_doc_animal", "dotnet_type = 'Elsewhere.Lynx', doc_type = 'lynx'", "doc_type = 'cat'");
+        using ServiceProvider host = Host(file.FilePath);
+
+        ShapeCheckResult result = await CheckAsync(host, "animal");
+
+        lynx.Assembly.Should().NotBeSameAs(typeof(Animal).Assembly);
+        result.Types.SelectMany(static x => x.Failures).Should().BeEmpty("the type is found in the loaded assembly; searching the root's assembly alone calls it an unknown subclass");
+        result.Types.Select(static x => x.TypeName).Should().Contain("Lynx");
     }
 
     [Fact]

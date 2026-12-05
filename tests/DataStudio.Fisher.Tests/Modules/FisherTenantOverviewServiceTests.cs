@@ -239,6 +239,14 @@ public class FisherTenantOverviewServiceTests
         TenantRow later = overview.Rows.Single(static x => x.TenantId == "later");
         later.Documents.Title.Should().Contain("has not been created");
         File.Exists(files.FileNamed("later.db")).Should().BeFalse();
+
+        // The audit: exactly one failed entry, for the tenant whose file is missing (the gate audits that refusal), and one success for each file that exists.
+        StudioActionLogEntry[] entries = Entries(scope);
+        StudioActionLogEntry missing = entries.Where(static x => !x.Succeeded).Should().ContainSingle().Subject;
+        string.Join(" / ", missing.Scope.Label).Should().Contain("later");
+        missing.Capability.Should().Be("BrowseDatabase");
+        entries.Where(static x => x.Succeeded).Select(static x => string.Join(" / ", x.Scope.Label)).Should().HaveCount(2)
+            .And.Contain(static x => x.Contains("acme", StringComparison.Ordinal)).And.Contain(static x => x.Contains("globex", StringComparison.Ordinal));
     }
 
     private static Action<StoreOptions> ConfigureTenantFiles(TempFiles files, bool withLater = true) =>
