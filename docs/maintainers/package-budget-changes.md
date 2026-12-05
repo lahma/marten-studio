@@ -1075,3 +1075,8 @@ version (`DataStudioStoreKitPinsShellExactly`, `DataStudioStoreKitPinsCoreExactl
 pinning, the assets pack that carries `blazor.web.js`; `Pack` asserts that exact set. `DataStudio.Marten` is packed with an exact dependency on the kit (`DataStudioMartenPinsStoreKitExactly`), and `AddMarten()`'s startup version guard
 checks it beside the shell, the core, the database kit and the Postgres module. The id is new, so package validation has no release to compare with and its baseline is empty until the release after the first.
 Exit: the floor rises for a bug, a missing member or an advisory below it, or when a store module the kit serves asks for more (*The rule for floors*).
+
+**2026-12-05 — `Microsoft.Playwright` is also referenced by `tests/DataStudio.Sqlite.Tests`; no new package, no version moved (P208).** The SQLite module's browser suite (`tests/DataStudio.Sqlite.Tests/Browser/`)
+walks `samples/DataStudio.Sample.Sqlite` in Chromium, as the Marten and Postgres integration suites walk theirs, and it needs no Docker (the sample runs on SQLite files in a throwaway folder), so it lives beside the module's fast
+tests and D16's nine projects stay nine. The row `1.62.0` is the one already in the budget; only its "used by" column grows by that project. The browser install target keeps taking `playwright.ps1` from the Marten integration
+project (one Chromium for every suite), and the suite skips with the install command where Chromium is missing and fails on CI (D19).
