@@ -21,19 +21,18 @@ public class StoreSharedReadTests
         public void Advance(TimeSpan by) => now += by;
     }
 
-    private static Func<Task<int>> Reading(int[] counter) => () => Task.FromResult(++counter[0]);
+    private static Task<object> Reading() => Task.FromResult(new object());
 
     [Fact]
     public async Task Two_instances_on_one_tick_make_one_read()
     {
         StoreSharedRead shared = new(new Clock());
-        int[] reads = [0];
 
-        int tile = await shared.ReadAsync(A, 1, 0, Interval, Reading(reads));
-        int region = await shared.ReadAsync(A, 1, 0, Interval, Reading(reads));
+        object tile = await shared.ReadAsync(A, 1, 0, Interval, Reading);
+        object region = await shared.ReadAsync(A, 1, 0, Interval, Reading);
 
-        reads[0].Should().Be(1);
-        region.Should().Be(tile);
+        shared.Started.Should().Be(1);
+        region.Should().BeSameAs(tile);
     }
 
     [Fact]
@@ -41,44 +40,58 @@ public class StoreSharedReadTests
     {
         Clock clock = new();
         StoreSharedRead shared = new(clock);
-        int[] reads = [0];
-        await shared.ReadAsync(A, 1, 0, Interval, Reading(reads));
+        await shared.ReadAsync(A, 1, 0, Interval, Reading);
 
         clock.Advance(TimeSpan.FromSeconds(5));
-        await shared.ReadAsync(A, 2, 0, Interval, Reading(reads));
-        await shared.ReadAsync(A, 2, 0, Interval, Reading(reads));
-        reads[0].Should().Be(1, "the report is not older than the interval");
+        await shared.ReadAsync(A, 2, 0, Interval, Reading);
+        await shared.ReadAsync(A, 2, 0, Interval, Reading);
+        shared.Started.Should().Be(1, "the report is not older than the interval");
 
         clock.Advance(TimeSpan.FromSeconds(60));
-        await shared.ReadAsync(A, 3, 0, Interval, Reading(reads));
-        await shared.ReadAsync(A, 3, 0, Interval, Reading(reads));
-        reads[0].Should().Be(2, "one read for the tile and the region, however many instances ask");
+        await shared.ReadAsync(A, 3, 0, Interval, Reading);
+        await shared.ReadAsync(A, 3, 0, Interval, Reading);
+        shared.Started.Should().Be(2, "one read for the tile and the region, however many instances ask");
     }
 
     [Fact]
     public async Task A_reload_reads_at_once_whatever_the_interval()
     {
         StoreSharedRead shared = new(new Clock());
-        int[] reads = [0];
-        await shared.ReadAsync(A, 1, 0, Interval, Reading(reads));
+        await shared.ReadAsync(A, 1, 0, Interval, Reading);
 
-        await shared.ReadAsync(A, 2, 1, Interval, Reading(reads));
-        await shared.ReadAsync(A, 2, 1, Interval, Reading(reads));
+        await shared.ReadAsync(A, 2, 1, Interval, Reading);
+        await shared.ReadAsync(A, 2, 1, Interval, Reading);
 
-        reads[0].Should().Be(2, "the visitor's Refresh is not a tick, and both parts join the one read it started");
+        shared.Started.Should().Be(2, "the visitor's Refresh is not a tick, and both parts join the one read it started");
     }
 
     [Fact]
     public async Task Another_scope_and_a_retry_each_read_again()
     {
         StoreSharedRead shared = new(new Clock());
-        int[] reads = [0];
-        await shared.ReadAsync(A, 1, 0, Interval, Reading(reads));
+        await shared.ReadAsync(A, 1, 0, Interval, Reading);
 
-        await shared.ReadAsync(B, 1, 0, Interval, Reading(reads));
-        reads[0].Should().Be(2, "another database is another report");
+        await shared.ReadAsync(B, 1, 0, Interval, Reading);
+        shared.Started.Should().Be(2, "another database is another report");
 
-        await shared.ReadAsync(B, 1, 0, Interval, Reading(reads), force: true);
-        reads[0].Should().Be(3, "a Retry is never answered with the read that failed");
+        await shared.ReadAsync(B, 1, 0, Interval, Reading, force: true);
+        shared.Started.Should().Be(3, "a Retry is never answered with the read that failed");
+    }
+
+    /// <summary>REVIEW-3F finding 1: the instance that started a read is disposed (its token cancels it), and the other must not be handed that cancelled read for as long as the interval holds.</summary>
+    [Fact]
+    public async Task A_cancelled_read_is_not_handed_to_the_next_instance()
+    {
+        StoreSharedRead shared = new(new Clock());
+        using CancellationTokenSource disposed = new();
+        TaskCompletionSource<object> first = new();
+        Task<object> cancelled = shared.ReadAsync(A, 1, 0, Interval, () => first.Task.WaitAsync(disposed.Token));
+        await disposed.CancelAsync();
+        (await Task.WhenAny(cancelled)).IsCanceled.Should().BeTrue("the premise: the first instance's read was cancelled");
+
+        object answer = await shared.ReadAsync(A, 1, 0, Interval, Reading);
+
+        shared.Started.Should().Be(2, "a cancelled read answers nobody");
+        answer.Should().NotBeNull();
     }
 }

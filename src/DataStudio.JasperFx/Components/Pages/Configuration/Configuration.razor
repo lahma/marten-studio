@@ -59,7 +59,7 @@
                         @* The link's clause is the module's: a store module with no connection page says no more than what it was told. *@
                         @if (Slots.ConfigurationConnection is not null)
                         {
-                            <text> </text>@ConnectionLink("Database › Connection")<text>
+                            @(" ")@ConnectionLink("Database › Connection")<text>
                             explains how each one affects the pool.</text>
                         }
                     </p>

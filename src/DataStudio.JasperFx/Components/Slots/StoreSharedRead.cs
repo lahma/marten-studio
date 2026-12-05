@@ -44,6 +44,7 @@ internal sealed class StoreSharedRead
         if (!force
             && current is { } held
             && held.Task is Task<T> shared
+            && !shared.IsCanceled
             && held.Scope == scope
             && held.Reload == reload
             && (held.Refresh == refresh || now - held.At < interval))

@@ -1424,7 +1424,7 @@ internal sealed partial class EventDataService : IEventDataService
     /// <b>One gate for the dead-letter screen's four paths</b> - the list, the badge's count, Discard and Rewind - so a host
     /// that hides the type, as D27 says a hidden type is hidden, hides it here as well: the list is
     /// <see cref="DeadLetterPage.Hidden" />, the count is no number, and the two writes are refused with
-    /// <c>HiddenMessage</c>. The navigation entry, the Overview tile and the advisor's D06 ask
+    /// <c>StoreText.DeadLettersHidden</c>. The navigation entry, the Overview tile and the advisor's D06 ask
     /// the same question (<see cref="DeadLetterVisibility" />).
     /// </para>
     /// <para>
@@ -1453,7 +1453,7 @@ internal sealed partial class EventDataService : IEventDataService
 
     /// <summary>
     /// Refuses a dead-letter write when the host hides <c>DeadLetterEvent</c>, with the page's own sentence
-    /// (<c>HiddenMessage</c>) - never the type's alias, which a host that re-aliased the type
+    /// (<c>StoreText.DeadLettersHidden</c>) - never the type's alias, which a host that re-aliased the type
     /// it hides would not want printed.
     /// </summary>
     /// <exception cref="InvalidOperationException">The type is hidden; <c>MutateAsync</c> audits it as a refused action.</exception>
