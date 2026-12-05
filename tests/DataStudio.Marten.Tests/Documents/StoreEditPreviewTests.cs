@@ -1,3 +1,6 @@
+using JasperFx.Core.Reflection;
+using JasperFx.Documents;
+
 using Marten;
 
 using DataStudio.Marten.Services;
@@ -30,7 +33,7 @@ public class StoreEditPreviewTests
         string edited = Json(Id, "renamed");
         string roundTrip = store.Options.Serializer().ToJson(new PreviewedThing { Id = Guid.Parse(Id), Name = "renamed" });
 
-        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, typeof(PreviewedThing), Id, edited, roundTrip, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, roundTrip, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Agrees, check.Reason);
         check.Differences.IsEmpty.Should().BeTrue();
@@ -48,7 +51,7 @@ public class StoreEditPreviewTests
         string edited = $$"""{"Id":"{{Id}}","Name":"a","Legacy":42}""";
         string roundTrip = store.Options.Serializer().ToJson(new PreviewedThing { Id = Guid.Parse(Id), Name = "a" });
 
-        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, typeof(PreviewedThing), Id, edited, roundTrip, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, roundTrip, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Agrees, check.Reason);
         check.StoreJson.Should().NotContain("Legacy");
@@ -65,7 +68,7 @@ public class StoreEditPreviewTests
         string other = Guid.NewGuid().ToString();
         string edited = Json(other, "a");
 
-        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, typeof(PreviewedThing), Id, edited, edited, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, edited, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Refused);
         check.IsDisagreement.Should().BeTrue();
@@ -84,7 +87,7 @@ public class StoreEditPreviewTests
         string notWhatMartenKeeps = $$"""{"Id":"{{Id}}","Name":"b"}""";
 
         StorePreviewCheck check = await StoreEditPreview.CheckAsync(
-            store, MartenStoreText.Instance, typeof(PreviewedThing), Id, edited, notWhatMartenKeeps, Token);
+            store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, notWhatMartenKeeps, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Disagrees);
         check.IsDisagreement.Should().BeTrue();
@@ -97,12 +100,68 @@ public class StoreEditPreviewTests
         using DocumentStore store = Store();
         string edited = $$$"""{"Id":"{{{Id}}}","Name":{"not":"a string"}}""";
 
-        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, typeof(PreviewedThing), Id, edited, edited, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, NameOf<PreviewedThing>(), Id, edited, edited, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Refused);
         check.Reason.Should().NotBeNullOrWhiteSpace();
         check.Reason!.Length.Should().BeLessThanOrEqualTo(StoreEditPreview.MaxReasonLength + 64);
     }
+
+    /// <summary>
+    /// The type name is the module's to spell. <see cref="PreviewedThing" /> is a nested type, which the CLR full name writes with a plus and JasperFx's <c>FullNameInCode</c> with a dot; Marten's resolver
+    /// reads either, and the Marten module sends the CLR full name it always sent, so this is what a Marten store is asked, unchanged.
+    /// </summary>
+    [Fact]
+    public async Task A_nested_type_is_previewed_by_Marten_under_the_CLR_full_name_the_module_sends()
+    {
+        using DocumentStore store = Store();
+        string edited = Json(Id, "nested");
+        string roundTrip = store.Options.Serializer().ToJson(new PreviewedThing { Id = Guid.Parse(Id), Name = "nested" });
+        string clrName = NameOf<PreviewedThing>();
+
+        clrName.Should().Contain("+", "a nested type's CLR full name carries a plus");
+        typeof(PreviewedThing).FullNameInCode().Should().NotBe(clrName, "the two spellings differ for a nested type, which is why the module chooses");
+
+        StorePreviewCheck sent = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, clrName, Id, edited, roundTrip, Token);
+
+        sent.Verdict.Should().Be(StorePreviewVerdict.Agrees, sent.Reason);
+    }
+
+    /// <summary>The kit hands the store exactly the name it is given - no re-spelling, no fallback to the type - which is what lets another module send the spelling its own store resolves.</summary>
+    [Theory]
+    [InlineData("Some.Namespace.Outer+Nested")]
+    [InlineData("Some.Namespace.Outer.Nested")]
+    public async Task The_name_the_module_gives_is_the_name_the_store_is_asked(string name)
+    {
+        RecordingWriter writer = new();
+
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(writer, MartenStoreText.Instance, name, Id, "{}", "{}", Token);
+
+        writer.Requests.Should().ContainSingle().Which.Should().Be(new DocumentWriteRequest(name, Id, "{}"));
+        check.Verdict.Should().Be(StorePreviewVerdict.Agrees);
+    }
+
+    /// <summary>A store that answers the edit back as it received it.</summary>
+    private sealed class RecordingWriter : IDocumentStoreDiagnosticsWriter
+    {
+        public List<DocumentWriteRequest> Requests { get; } = [];
+
+        public Uri Subject { get; } = new("recording://test");
+
+        public Task<DocumentWriteResult> SaveDocumentJsonAsync(DocumentWriteRequest request, CancellationToken token = default) => throw new NotSupportedException();
+
+        public Task<DocumentWriteResult> DeleteDocumentAsync(DocumentDeleteRequest request, CancellationToken token = default) => throw new NotSupportedException();
+
+        public Task<string> PreviewDocumentJsonAsync(DocumentWriteRequest request, CancellationToken token = default)
+        {
+            Requests.Add(request);
+
+            return Task.FromResult(request.Json);
+        }
+    }
+
+    /// <summary>The spelling the Marten module hands the kit, which is what it handed the store before the name became a parameter.</summary>
+    private static string NameOf<T>() => typeof(T).FullName ?? typeof(T).Name;
 
     private static string Json(string id, string name) => $$"""{"Id":"{{id}}","Name":"{{name}}"}""";
 

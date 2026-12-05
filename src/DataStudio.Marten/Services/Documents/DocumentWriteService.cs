@@ -707,7 +707,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
         }
 
         StorePreviewCheck check = await StoreEditPreview
-            .CheckAsync(resolved.Store, MartenStoreText.Instance, documentType, id, editedJson, roundTrip, cancellationToken)
+            .CheckAsync(resolved.Store, MartenStoreText.Instance, documentType.FullName ?? documentType.Name, id, editedJson, roundTrip, cancellationToken)
             .ConfigureAwait(false);
 
         return preview with { StoreCheck = check };

@@ -19,7 +19,7 @@ namespace DataStudio.StoreKit.Services.Documents;
 /// the module's <see cref="StoreText" />.
 /// </para>
 /// <para>
-/// <b>The type is named by its full CLR name</b> - the concrete type the row's type column names, for a hierarchy,
+/// <b>The type is named by the module</b>, in the spelling its store's resolver reads (the CLR full name, for the first store) - the concrete type the row's type column names, for a hierarchy,
 /// which the store's resolver finds among the root's subclasses and deserializes as itself, exactly as the studio's round
 /// trip does.
 /// </para>
@@ -30,12 +30,12 @@ internal static class StoreEditPreview
     internal const int MaxReasonLength = 600;
 
     /// <summary>
-    /// Asks the store what saving <paramref name="editedJson" /> as <paramref name="documentType" /> would keep, and
+    /// Asks the store what saving <paramref name="editedJson" /> as <paramref name="documentTypeName" /> would keep, and
     /// compares it with <paramref name="studioRoundTrip" />.
     /// </summary>
     /// <param name="store">The store object the document belongs to; the store's own preview is asked when it implements the writer.</param>
     /// <param name="text">The module's words, for the reason a store with no preview gives.</param>
-    /// <param name="documentType">The concrete CLR type the studio's round trip used.</param>
+    /// <param name="documentTypeName">The concrete CLR type the studio's round trip used, spelled the way the store's own resolver reads it: the module chooses the spelling, because a nested type is spelled differently by different resolvers.</param>
     /// <param name="id">The document's id, as the studio addresses it.</param>
     /// <param name="editedJson">The edit.</param>
     /// <param name="studioRoundTrip">What the studio's round trip produced from the same edit.</param>
@@ -43,7 +43,7 @@ internal static class StoreEditPreview
     public static async Task<StorePreviewCheck> CheckAsync(
         object store,
         StoreText text,
-        Type documentType,
+        string documentTypeName,
         string id,
         string editedJson,
         string studioRoundTrip,
@@ -51,7 +51,7 @@ internal static class StoreEditPreview
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(text);
-        ArgumentNullException.ThrowIfNull(documentType);
+        ArgumentNullException.ThrowIfNull(documentTypeName);
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(editedJson);
         ArgumentNullException.ThrowIfNull(studioRoundTrip);
@@ -70,7 +70,7 @@ internal static class StoreEditPreview
         try
         {
             storeJson = await writer
-                .PreviewDocumentJsonAsync(new DocumentWriteRequest(documentType.FullName ?? documentType.Name, id, editedJson), cancellationToken)
+                .PreviewDocumentJsonAsync(new DocumentWriteRequest(documentTypeName, id, editedJson), cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
