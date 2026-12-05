@@ -40,6 +40,7 @@
     <InternalsVisibleTo Include="DataStudio.Postgres" />
     <InternalsVisibleTo Include="DataStudio.Sqlite" />
     <InternalsVisibleTo Include="DataStudio.Fisher" />
+    <InternalsVisibleTo Include="DataStudio.Fisher.Tests" />
     <InternalsVisibleTo Include="DataStudio.Sqlite.Tests" />
     <InternalsVisibleTo Include="DataStudio.Marten" />
     <InternalsVisibleTo Include="DataStudio.Marten.Tests" />

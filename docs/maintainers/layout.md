@@ -106,6 +106,10 @@ src/DataStudio.Sqlite/Services/Database/      The database browser's three seams
 src/DataStudio.Sqlite/Services/Sources/       The sources: the application's SQLite data sources and host-listed databases, the registry and the provider
 src/DataStudio.Sqlite/Services/Sqlite/        What makes the module itself: its descriptor, settings, words, links, routes, shortcuts, options validation, the overview's reader and the Connection and Storage pages'
                                          readers (the connection string described keyword by keyword, the library, the table sizes' fold)
+src/DataStudio.Fisher/                        The Fisher module's Razor Class Library (not packed yet): the public registration (AddFisher), its options, capabilities and resource, which bring the SQLite module's
+                                         pages over a Fisher store's files, on the SQLite module, the shell, DataStudio.Database.Core, the database kit and Fisher alone (FisherFenceTests)
+src/DataStudio.Fisher/Internal/               The version guard
+src/DataStudio.Fisher/Services/               What makes the module itself: its descriptor, settings, words and routes
 
 src/DataStudio.Marten/                        The Marten Razor Class Library: public API, the store-facing services,
                                          pages and checks, and Internal/; references the Postgres module
@@ -163,6 +167,11 @@ tests/DataStudio.Sqlite.Tests/SqlConsole/     The SQL console on real files, thr
 tests/DataStudio.Sqlite.Tests/Sources/        The source provider over DI descriptors and a host's own database sources
 tests/DataStudio.Sqlite.Tests/Support/        The SQLite provider's initialization, the temporary folder, the host's test data sources and a host with the module
 tests/DataStudio.Sqlite.Tests/Verify/         The module's reviewed baselines: its public API and its words
+tests/DataStudio.Fisher.Tests/                The Fisher module's fast suite: no Docker; AddFisher in a host with the shell
+tests/DataStudio.Fisher.Tests/Conventions/    FisherFenceTests: the module's project file, restore graph and built references hold no store, driver or other module; its version guard, its words and its async-void scan
+tests/DataStudio.Fisher.Tests/Modules/        AddFisher: its registration, one database module per host, settings, options and descriptor, in a host with the shell
+tests/DataStudio.Fisher.Tests/Support/        The host the module is registered in, as a web host builds it, with every service validated
+tests/DataStudio.Fisher.Tests/Verify/         The module's reviewed baselines: its public API and its words
 tests/DataStudio.Tests/                       The shell's fast suite: no Docker, no database. It references the DataStudio project and the one module that needs none, DataStudio.Kafka
 tests/DataStudio.Tests/Conventions/           ShellFenceTests: the shell's project file, restore graph and built references hold no driver, Marten or Kafka; this output folder holds none of those but the Kafka module
 tests/DataStudio.Tests/Endpoints/             MapDataStudio and the startup guard, and a host with only the Kafka module (its output folder holds no Npgsql and no DataStudio.Postgres*)
