@@ -455,6 +455,121 @@ public class FisherDocumentWriteServiceTests
     }
 
     [Fact]
+    public async Task A_document_a_projection_writes_is_refused_by_the_service_before_its_row_is_read_and_a_delete_still_goes_through()
+    {
+        using TempFiles files = new();
+        string path = files.FileNamed("store.db");
+        Action<StoreOptions> configure = o =>
+        {
+            FisherStoreFile.Configure(o, path, tenanted: true);
+            o.Schema.For<Booking>().UseNumericRevisions();
+        };
+
+        string alias;
+
+        await using (DocumentStore setup = DocumentStore.For(configure))
+        {
+            await setup.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+            alias = AliasOf<Booking>(setup);
+            await using IDocumentSession session = setup.LightweightSession(FisherStoreFile.Acme);
+            session.Store(new Booking { Id = "b-1", Number = 1, Balance = 5 });
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        SqliteClear();
+        using ServiceProvider host = FisherHost.Build(
+            o => o.Capabilities = new FisherCapabilities { EditDocuments = true, DeleteDocuments = true },
+            services => services.AddFisher(configure));
+        using IServiceScope scope = host.CreateScope();
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        StudioScope acme = new("default", "store.db", FisherStoreFile.Acme);
+        string json = "{\"Id\":\"b-1\",\"Number\":1,\"Balance\":9}";
+        FisherFileProof before = FisherFileProof.Of(files.Path);
+
+        // An id that is not in the table is refused as a projection's document, not as a missing one: nothing was read.
+        foreach (string id in new[] { "b-1", "no-such-booking" })
+        {
+            WritePreview preview = await Writes(scope).PreviewAsync(acme, alias, id, json, ct);
+            WriteResult save = await Writes(scope).SaveAsync(acme, alias, id, json, DocumentConcurrencyToken.ForRevision(1), false, ct);
+
+            preview.Status.Should().Be(WritePreviewStatus.Refused);
+            preview.Reason.Should().Be(FisherWords.WriteProjectionOwned(id));
+            save.Status.Should().Be(WriteStatus.Refused);
+            save.Reason.Should().Be(FisherWords.WriteProjectionOwned(id));
+            save.AuditMessage().Should().Be(ProjectionOwnedDocuments.AuditReason, "the audit does not carry the id a URL gave");
+        }
+
+        Entries(scope, "PreviewDocumentEdit").Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded && x.Message == ProjectionOwnedDocuments.AuditReason);
+        Entries(scope, "EditDocument").Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded && x.Message == ProjectionOwnedDocuments.AuditReason);
+        FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(files.Path));
+
+        // A delete is not an edit: a rebuild recreates the document, and a delete does not touch the revision.
+        (await Writes(scope).DeleteAsync(acme, alias, "b-1", ct)).Outcome.Should().Be(DeleteOutcome.HardDeleted);
+    }
+
+    [Fact]
+    public async Task A_cancelled_bulk_delete_records_what_it_deleted_and_does_not_start_the_rest()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await file.StopStoreAsync();
+        await using DocumentStore app = App(file);
+        string alias = AliasOf<Customer>(app);
+        string[] ids = [Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), Guid.NewGuid().ToString()];
+
+        await using (IDocumentSession session = app.LightweightSession())
+        {
+            session.Store(ids.Select((id, i) => new Customer { Id = Guid.Parse(id), Name = "C" + i, City = "X" }).ToArray());
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        using CancellationTokenSource cancel = new();
+        List<(int Id, string Text)> logged = [];
+        CancellingWriter writer = new((IDocumentStoreDiagnosticsWriter) app, cancel);
+
+        // The wrapper is registered first, so the module finds it as the store's writer: it cancels the token when the first delete has gone.
+        using ServiceProvider host = FisherHost.Build(
+            o => o.Capabilities = new FisherCapabilities { EditDocuments = true, DeleteDocuments = true },
+            services =>
+            {
+                services.AddSingleton<IDocumentStoreDiagnosticsWriter>(writer);
+                services.AddFisher(o => FisherStoreFile.Configure(o, file.FilePath, tenanted: false));
+                services.AddLogging(builder => builder.AddProvider(new RecordingProvider(logged)));
+            });
+        using IServiceScope scope = host.CreateScope();
+
+        BulkDeleteResult result = await Writes(scope).BulkDeleteAsync(Plain, alias, ids, cancel.Token);
+
+        writer.Deletes.Should().Be(1, "the second and the third were never started");
+        result.Accepted.Should().BeTrue();
+        result.Results.Select(static x => x.Outcome).Should().Equal(DeleteOutcome.SoftDeleted, DeleteOutcome.Refused, DeleteOutcome.Refused);
+        result.Results[1].Reason.Should().Be(FisherWords.WriteBulkNotAttemptedCancelled);
+        (await StoredAsync(app, typeof(Customer), ids[0]))!.IsDeleted.Should().BeTrue();
+        (await StoredAsync(app, typeof(Customer), ids[1]))!.IsDeleted.Should().BeFalse();
+
+        StudioActionLogEntry entry = Entries(scope, "BulkDeleteDocuments").Should().ContainSingle("the delete that went is on the record, as on any other exit").Subject;
+        entry.Succeeded.Should().BeFalse();
+        entry.Message.Should().Contain("1 deleted").And.Contain(FisherWords.WriteBulkCancelled(1));
+        logged.Should().Contain(static x => x.Text.Contains("BulkDeleteDocuments", StringComparison.Ordinal) && x.Text.Contains("Cancelled after 1 deleted", StringComparison.Ordinal), "and the application's log says it too");
+    }
+
+    [Fact]
+    public async Task A_collection_is_found_by_its_alias_in_any_case_and_the_missing_table_sentence_says_what_fisher_would_do()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await file.StopStoreAsync();
+        await using DocumentStore app = App(file);
+        using ServiceProvider host = Host(file, withGhost: true);
+        using IServiceScope scope = host.CreateScope();
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string id = file.CustomerId.ToString();
+        string json = (await StoredAsync(app, typeof(Customer), id))!.Json;
+
+        (await Writes(scope).PreviewAsync(Plain, AliasOf<Customer>(app).ToUpperInvariant(), id, json, ct)).Status.Should().Be(WritePreviewStatus.Ready);
+        (await Writes(scope).DeleteAsync(Plain, "GHOST", Guid.NewGuid().ToString(), ct)).Reason.Should().Be(FisherWords.WriteTableNotCreated("GHOST", "store.db"));
+        FisherWords.WriteTableNotCreated("ghost", "store.db").Should().Contain("would create it to write (or refuse, where the store's AutoCreate is None)");
+    }
+
+    [Fact]
     public async Task A_collection_kept_per_tenant_is_written_for_one_tenant_and_never_without_one()
     {
         await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
@@ -535,6 +650,29 @@ public class FisherDocumentWriteServiceTests
         await using DocumentStore read = DocumentStore.For(configure);
         (await StoredAsync(read, typeof(Customer), id.ToString(), "b")).Should().BeNull("the tenant's own file is the one written");
         (await StoredAsync(read, typeof(Customer), id.ToString(), "a")).Should().NotBeNull();
+    }
+
+    /// <summary>Fisher's diagnostics writer with the delete counted, and a token cancelled once the first delete has gone.</summary>
+    private sealed class CancellingWriter(IDocumentStoreDiagnosticsWriter inner, CancellationTokenSource cancel) : IDocumentStoreDiagnosticsWriter
+    {
+        public int Deletes { get; private set; }
+
+        public Uri Subject => inner.Subject;
+
+        public Task<DocumentWriteResult> SaveDocumentJsonAsync(DocumentWriteRequest request, CancellationToken token = default) => inner.SaveDocumentJsonAsync(request, token);
+
+        public Task<DocumentWriteResult> UndeleteDocumentAsync(DocumentUndeleteRequest request, CancellationToken token = default) => inner.UndeleteDocumentAsync(request, token);
+
+        public Task<string> PreviewDocumentJsonAsync(DocumentWriteRequest request, CancellationToken token = default) => inner.PreviewDocumentJsonAsync(request, token);
+
+        public async Task<DocumentWriteResult> DeleteDocumentAsync(DocumentDeleteRequest request, CancellationToken token = default)
+        {
+            DocumentWriteResult result = await inner.DeleteDocumentAsync(request, token);
+            Deletes++;
+            await cancel.CancelAsync();
+
+            return result;
+        }
     }
 
     private static void SqliteClear() => Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
