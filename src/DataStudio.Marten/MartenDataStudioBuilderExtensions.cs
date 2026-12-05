@@ -206,7 +206,8 @@ public static class MartenDataStudioBuilderExtensions
         services.TryAddScoped<IStoreInfoService, StoreInfoService>();
         services.TryAddScoped<DataStudio.StoreKit.Services.Tenants.ITenantOverviewService, DataStudio.Marten.Services.Tenants.TenantOverviewService>();
         services.TryAddScoped<IDocumentDataService, DocumentDataService>();
-        services.TryAddScoped<IDocumentWhatIfService>(static sp => (DocumentDataService) sp.GetRequiredService<IDocumentDataService>());
+        // The Marten module's own what-if seam, which the kit's documents page reaches through the slot. The service holds only what it is given, so it is built by type, never read back from the data seam.
+        services.TryAddScoped<IDocumentWhatIfService, DocumentDataService>();
         services.TryAddScoped<DocumentBrowserState>();
         services.TryAddScoped<IDocumentWriteService, DocumentWriteService>();
         services.TryAddScoped<IEventDataService, EventDataService>();
