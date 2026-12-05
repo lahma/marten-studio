@@ -40,8 +40,6 @@ public class PublicApiTest
             // The same generator options as the other modules' baselines, for the same reasons.
             ExcludeAttributes =
             [
-                // Applied to every assembly that references JasperFx.Events, which Fisher brings: a marker its source generator leaves, not a part of the surface.
-                "JasperFx.Events.Aggregation.JasperFxSourceGeneratorAppliedAttribute",
                 "System.Diagnostics.DebuggerDisplayAttribute",
                 "System.Reflection.AssemblyMetadataAttribute",
                 "System.Runtime.CompilerServices.CompilerGeneratedAttribute",

@@ -75,7 +75,7 @@ internal sealed class SqliteConnectionReader : ISqliteConnectionReader
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        (SqliteDatabase? database, string? refusal) = await SqlitePageSource.ResolveAsync(resolver, scope, SqliteWords.ConnectionNotAuthorized, cancellationToken).ConfigureAwait(false);
+        (SqliteDatabase? database, string? refusal) = await SqlitePageSource.ResolveAsync(resolver, scope, SqliteOptionWords.ConnectionNotAuthorized(settings.OptionsTypeName, settings.Text.ScopePolicyName), cancellationToken).ConfigureAwait(false);
 
         if (database is null)
         {

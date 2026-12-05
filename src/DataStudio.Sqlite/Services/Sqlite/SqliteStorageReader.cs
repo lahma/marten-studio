@@ -106,7 +106,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        (SqliteDatabase? database, string? refusal) = await SqlitePageSource.ResolveAsync(resolver, scope, SqliteWords.StorageNotAuthorized, cancellationToken).ConfigureAwait(false);
+        (SqliteDatabase? database, string? refusal) = await SqlitePageSource.ResolveAsync(resolver, scope, SqliteOptionWords.StorageNotAuthorized(settings.OptionsTypeName, settings.Text.ScopePolicyName), cancellationToken).ConfigureAwait(false);
 
         if (database is null)
         {
@@ -226,8 +226,8 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
     {
         DatabaseRefusal.ReadOnly => SqliteWords.MeasureReadOnly(settings.ReadOnlyOption(), capabilities.EveryCapabilityOff),
         DatabaseRefusal.CapabilityOff => SqliteWords.MeasureCapabilityOff(settings.CapabilityOption(StudioCapability.BrowseDatabase)),
-        DatabaseRefusal.StorePolicy => SqliteWords.StorageNotAuthorized,
-        DatabaseRefusal.WritePolicy => SqliteWords.MeasureNotAuthorized,
+        DatabaseRefusal.StorePolicy => SqliteOptionWords.StorageNotAuthorized(settings.OptionsTypeName, settings.Text.ScopePolicyName),
+        DatabaseRefusal.WritePolicy => SqliteOptionWords.MeasureNotAuthorized(settings.OptionsTypeName),
         _ => grant.Reason ?? SqliteWords.ReadsOnlyItsOwnDatabases,
     };
 
