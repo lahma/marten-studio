@@ -62,6 +62,14 @@ cache). `SqliteHostIsolationTests` and `SqliteReadGuardTests` hold the measureme
 statement fails with `SQLITE_TOOBIG`, "string or blob too big"), although its `length()` and every other column of its row can. The module never shows a value that
 size. Full text of the code's side: `SqliteReadConnection`'s remarks.
 
+*The browser's keys* (REVIEW-2E). SQLite types a value, not a column: a column with no declared type, `BLOB` or `STRICT ANY` can hold the text
+`'5'` and the integer `5` side by side, and a nullable `TEXT PRIMARY KEY` in a rowid table can hold NULL. So every row key, cursor and locator value the
+module hands the kit carries its storage class (`i:` integer, `r:` real in round-trip form, `t:` text, `b:` blob in hex, `n:` null), is bound back by that
+class and never by its look, and is shown without it (`IDatabaseEngine.PresentKey`); a key or cursor of any other form is refused. A primary key is the
+row key only where it cannot be NULL (a `WITHOUT ROWID` table, every key column `NOT NULL`, or the `rowid` alias); any other rowid table walks and opens
+its rows by `rowid`, which may open a row (`RowLocator.OpensRows`, D51), with the note that `VACUUM` may renumber the rowids of a table with no
+`INTEGER PRIMARY KEY`.
+
 ## D27
 
 **D27 — The database browser: one capability, one schema filter, and Marten's tables are never read raw.**

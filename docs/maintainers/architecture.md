@@ -374,9 +374,11 @@ its assembly, so a kit serves **one module per process**, and **a host adds one 
 needs the same service; then its shared half moves to the kit, shaped by both, and the module keeps the reading. The browser was the first: its catalog,
 its gate, its object service, its rows and Relationships are the kit's (`DatabaseCatalog`, `DatabaseAccess`, `DatabaseGate`, `DatabaseObjectService`,
 `TableRowService`, `RelationshipDataService`), over the seams a module answers: `IDatabaseCatalogSource` (the catalog's facts, in the core's neutral `Catalog*`
-records, which no engine's catalog letter reaches, and the foreign keys), `IDatabaseEngine` (its failures, its system schemas, its row locator),
+records, which no engine's catalog letter reaches, and the foreign keys), `IDatabaseEngine` (its failures, its system schemas, its row locator, and how it shows a key),
 `IDatabaseRowSource` (a read session opened after the gate, the statements and their cells, and whether a relation is too large to count without asking)
-and `IRelationshipGraphRules` (what a store hides from the graph; none by default). A module registers them and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
+and `IRelationshipGraphRules` (what a store hides from the graph; none by default). A relation with no row key is walked by its engine's locator, and the
+locator opens a row (its page, its cells, its references) only where the engine says it is stable enough (`RowLocator.OpensRows`: SQLite's `rowid`, never
+Postgres's `ctid`, which an update moves). A module registers them and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
 only what resolves from the kit, the shell and the core, so a module with no browser yet still builds in Development.
 
 *What did not move.* The kits change no address, sentence, log event id or audit entry of the modules they came from. The public-API baselines are as they were; the
