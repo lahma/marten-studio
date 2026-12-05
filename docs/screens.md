@@ -61,8 +61,8 @@ C# record") beside a metadata panel of the row's real columns. With `EditDocumen
 in place and see a **round-trip diff** before saving: Marten has no untyped write path, so the edit is
 deserialized into the CLR type and serialized back, and any property the type does not have is *gone* —
 the dialog lists dropped, changed and added properties and refuses the save until you acknowledge the
-drops. Saves are optimistically concurrent (`UpdateExpectedVersion` / `UpdateRevision`); a row that
-moved comes back as a conflict with nothing written. A save whose JSON carries another id than the document's own is
+drops. Saves are optimistically concurrent (`UpdateExpectedVersion` / `UpdateRevision`) against the version the row had when you pressed
+Edit; a row that moved since comes back as a conflict with nothing written. A save whose JSON carries another id than the document's own is
 refused, naming both, and the dialog also shows what Marten's own preview of the save
 (`PreviewDocumentJsonAsync`) would keep, and holds a save Marten keeps differently or refuses. An **Order** control
 lists a collection newest first by last modified, created or revision, where its table has the column. With
