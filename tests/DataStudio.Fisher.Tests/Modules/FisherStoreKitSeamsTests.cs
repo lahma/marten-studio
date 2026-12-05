@@ -48,8 +48,13 @@ public class FisherStoreKitSeamsTests
             .Which.Message.Should().Contain("FisherOptions.RebuildShardTimeout must be at least one minute");
     }
 
+    /// <summary>
+    /// What the kit's routes hold once the module is registered. The module initializer of this suite (<c>StoreRoutesForFisherTests</c>) assigns the same values before any test runs, so this test passes
+    /// whether or not <c>AddFisher</c> assigns them: that <c>AddFisher</c> does, and after the one-module refusal, is proven by the source check in
+    /// <c>The_eight_hooks_are_called_in_order_and_the_kit_is_not_registered_by_the_module</c>. What this test pins is the values, and that another module's are refused.
+    /// </summary>
     [Fact]
-    public void The_kits_routes_are_assigned_the_module_and_the_sqlite_segment_once()
+    public void The_kits_routes_hold_the_module_and_the_sqlite_segment_and_refuse_another_modules()
     {
         using ServiceProvider host = FisherHost.Build();
 

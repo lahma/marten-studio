@@ -792,5 +792,8 @@ Nothing was written: database '<database>' of Fisher store '<storeKey>' (file '<
 [WriteTenancyIsNotKnown("<storeKey>")]
 Nothing was written: Fisher store '<storeKey>' places its tenants with a tenancy of the application's own, and Data Studio cannot tell which file a write would reach.
 
+[WriteTenantIsAmbiguous("<tenant>", "<storeKey>")]
+Nothing was written: tenant '<tenant>' of Fisher store '<storeKey>' is held by more than one file under ids that differ only in case, Fisher resolves tenants without regard to case, and Data Studio cannot tell which file a write would reach.
+
 [WriteTenantIsNotInThisFile("<tenant>", "<file>", "<storeKey>")]
 Nothing was written: tenant '<tenant>' is not a tenant of file '<file>' in Fisher store '<storeKey>', and Fisher writes the file of the tenant it is given.

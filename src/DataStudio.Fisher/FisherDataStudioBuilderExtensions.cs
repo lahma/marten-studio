@@ -47,8 +47,8 @@ public static class FisherDataStudioBuilderExtensions
     /// <returns>The same builder, so calls can be chained.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="builder" /> is null.</exception>
     /// <exception cref="InvalidOperationException">
-    /// Another database module is already added to this builder's services, or the application carries a newer DataStudio, DataStudio.Sqlite, DataStudio.Database.Core or
-    /// DataStudio.Database than the one this package was built with, or another build of the same version.
+    /// Another database module is already added to this builder's services, or the application carries a newer DataStudio, DataStudio.Sqlite, DataStudio.Database.Core,
+    /// DataStudio.Database or DataStudio.JasperFx than the one this package was built with, or another build of the same version.
     /// </exception>
     public static DataStudioBuilder AddFisher(
         this DataStudioBuilder builder,

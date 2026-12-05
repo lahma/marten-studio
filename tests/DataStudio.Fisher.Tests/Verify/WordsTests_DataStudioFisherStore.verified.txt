@@ -23,7 +23,7 @@ The column and the JSON disagree. A generated column is computed from the JSON, 
 SQLite type
 
 [CompactionArchivedBeforeRead]
-Nothing was compacted: the stream was archived before Fisher read it, and Fisher's stream fetch never returns archived events.
+Nothing was compacted: fi_streams.compacted_version did not move.
 
 [CompactionArchivedReason]
 This stream is archived, and the studio does not offer to compact an archived stream.
@@ -38,7 +38,7 @@ No archiver runs: Fisher copies the folded events anywhere only when the caller 
 This stream's aggregate type is not one this store registers a single-stream projection for, so Fisher has nothing it can fold the stream into here.
 
 [CompactionTagTablesRefuse]
-This store keeps DCB tags in tag tables, and each tag row references its event by a foreign key: if an event before the last carries a tag, SQLite may refuse the delete, and then nothing changes.
+This store keeps DCB tags in tag tables. Fisher deletes the tag rows of the folded events before the events themselves, so a tagged stream compacts like any other.
 
 [ConjoinedCall]
 MultiTenanted()
@@ -170,7 +170,7 @@ From the host's own code, through Fisher - database is this database's FisherDat
 These rows are in fi_event_progression, and nothing this store registers advances them: each was written by a projection that has since been renamed, removed or given a new version, or by a subscription that was removed. Whether to remove one is the host's decision: Data Studio removes one only where the host enabled Capabilities.CorrectProgression and the write policy allows this visitor to change this database as a whole, after a confirmation. Fisher's own IEventDatabase.DeleteProjectionProgressByShardNameAsync removes a row by its exact name, registered or not. A projection registered again under the same name and version resumes from its row's position rather than replaying from the first event.
 
 [OrphanSqlNote]
-It removes one progression row in this database and nothing else: the documents and tables the projection wrote stay. Fisher's call first ensures the event store's storage, as every write to it does. Run it once the rename or removal has shipped, in the database this page is about. A row the daemon may still read has none here.
+It removes one progression row in this database and nothing else: the documents and tables the projection wrote stay. Fisher's call deletes the row on the file's own connection and leaves a missing table as it is. Run it once the rename or removal has shipped, in the database this page is about. A row the daemon may still read has none here.
 
 [OwnAggregator]
 Fisher's own aggregator
@@ -248,7 +248,7 @@ This stream is archived, and Fisher's stream read never returns archived events 
 The stepper stops here. Fisher's aggregate of this stream at this version, or any later one, is this failure, so nothing after it is folded. The aggregate before it is shown below.
 
 [StepperTenantNote]
-Folds only the events appended under this tenant, as the stream's timeline shows; Fisher's own aggregate folds every event of the stream. Choose All tenants to step it as Fisher folds it.
+Folds the events appended under this tenant, as the stream's timeline shows. On a conjoined Fisher store a stream belongs to one tenant, so this is how Fisher folds it.
 
 [StopDrainUnbounded]
 Stopping waits for each agent to finish what it is processing, with no time limit: DaemonSettings.StopAndDrainTimeout is not positive, so a page that never finishes holds the stop with it. Delivery is at-least-once, so a side effect outside Fisher's session can happen twice.
@@ -260,7 +260,7 @@ Stopping waits for each agent to finish what it is processing, with no time limi
 StoreOptions
 
 [StoredSizeTitle]
-length(data) - the byte length of the stored JSON text
+length(cast(data as blob)) - the byte length of the stored JSON text
 
 [StreamsTable]
 fi_streams
@@ -278,7 +278,7 @@ fi_dcb_tag_version
  This store numbers its events across every tenant, so there is one mark per database and no tenant has a mark of its own.
 
 [TimeTravelTenantNote]
-Folds only the events appended under this tenant, as the timeline shows; Fisher's own aggregate folds every event of the stream. Choose All tenants to replay it as Fisher does.
+Folds the events appended under this tenant, as the timeline shows. On a conjoined Fisher store a stream belongs to one tenant, so this is Fisher's own aggregate of the stream.
 
 [TooLargeNotice]
 Too large to scan: reading the most recently changed documents ran past the studio's query timeout. Fisher declares no index on last_modified, so a collection of any size is sorted in full to answer this - opts.Schema.For<T>().IndexLastModified() on the large ones fixes it.
@@ -293,7 +293,7 @@ SQLite has no stored functions, so Fisher writes this collection with statements
 guid_version
 
 [AggregateVersionPastEnd("<streamVersion>", "<version>")]
-This stream ends at version <streamVersion>, and version <version> is past it. Fisher returns nothing rather than the last state it had.
+This stream ends at version <streamVersion>, and version <version> is past it, so there is no state of the stream at that version.
 
 [ArchiveMessage("<id>")]
 Archiving marks stream <id> and every one of its events as archived. This studio has no un-archive operation, so this cannot be undone from here; Fisher's UnArchiveStream, called from the application's own code, undoes it.
@@ -302,7 +302,7 @@ Archiving marks stream <id> and every one of its events as archived. This studio
 <runtimeName> overrides <overridden>, which Fisher hands a whole batch of events at once - so each step is folded from the stream's first event, as Fisher's own aggregate of the stream up to it would be.
 
 [BulkSoftDeleteMessage("<alias>")]
-'<alias>' is soft-deleted, so these rows stay in the table and Fisher's own queries stop returning them. Each one can be undeleted from its own page.
+'<alias>' is soft-deleted, so these rows stay in the table and Fisher's own queries stop returning them. Each one can be undeleted from its own page. Fisher deletes one document at a time, so each id has its own outcome.
 
 [CompactionBoundedAt("<version>")]
 Only what this dialog describes is folded: Fisher is told to stop at version <version>, so an event appended after the dialog opened stays as it is, after the snapshot.
@@ -395,19 +395,19 @@ await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("a\"b
 The row <name> was already gone when Fisher's call was about to be made, so nothing was removed.
 
 [RemoveOrphanMessage("<name>", null, null)]
-This removes the row <name> from fi_event_progression in this database, and nothing else: the documents and tables the projection wrote stay. Fisher's call first ensures the event store's storage under the store's AutoCreate, as every write to it does. Remove it once the rename or removal has shipped: an instance still running the old deployment may write it again. A projection registered again under this name and version would resume from its position rather than replay from the first event.
+This removes the row <name> from fi_event_progression in this database, and nothing else: the documents and tables the projection wrote stay. Fisher's call deletes the row on the file's own connection and leaves a missing table as it is. Remove it once the rename or removal has shipped: an instance still running the old deployment may write it again. A projection registered again under this name and version would resume from its position rather than replay from the first event.
 
 [RemoveOrphanMessage("<name>", "<databaseAutoCreate>", "<lastWritten>")]
-This removes the row <name> from fi_event_progression in this database, and nothing else: the documents and tables the projection wrote stay. Fisher's call first ensures the event store's storage under the store's AutoCreate (<databaseAutoCreate> for this database), as every write to it does. The row was last written <lastWritten>. Remove it once the rename or removal has shipped: an instance still running the old deployment may write it again. A projection registered again under this name and version would resume from its position rather than replay from the first event.
+This removes the row <name> from fi_event_progression in this database, and nothing else: the documents and tables the projection wrote stay. Fisher's call deletes the row on the file's own connection and leaves a missing table as it is. The row was last written <lastWritten>. Remove it once the rename or removal has shipped: an instance still running the old deployment may write it again. A projection registered again under this name and version would resume from its position rather than replay from the first event.
 
 [RewindTenantNotAddressable("<tenant>")]
 Tenant <tenant>'s agents are named with its id, and with a ':' in it that name does not read back as this tenant's: the daemon would stop the tenant's agents and Fisher would then refuse the rewind, leaving them stopped. Data Studio does not rewind subscriptions for this tenant.
 
 [ShapeEventColumnsMissing("<schema>", ["<column>"])]
-<schema>.fi_events has no column <column>, which this store's configuration reads. Apply the pending change from the Schema screen, then check again.
+<schema>_fi_events has no column <column>, which this store's configuration reads. Apply the pending change from the Schema screen, then check again.
 
 [ShapeEventColumnsMissing("<schema>", ["<column 1>", "<column 2>"])]
-<schema>.fi_events has no columns <column 1>, <column 2>, which this store's configuration reads. Apply the pending change from the Schema screen, then check again.
+<schema>_fi_events has no columns <column 1>, <column 2>, which this store's configuration reads. Apply the pending change from the Schema screen, then check again.
 
 [ShapeUnknownSubclass("<head>", "<detail>", "<typeName>")]
 <head> name the subclass `<detail>`, which `<typeName>` no longer registers: Fisher cannot load them.
@@ -443,13 +443,13 @@ Fisher did not recognise the subscription '<projection>' for tenant <tenantId>, 
 No index on <table> leads with value - Fisher declares its primary key (value, seq_id) that way, so this file differs from the store's configuration - and the filter reads the whole tag table.
 
 [TaggedStreamRefused(null)]
-SQLite refused to delete the folded events: they carry DCB tags, and a tag table references each tagged event by a foreign key with no cascade. Nothing was changed - Fisher's compaction is one transaction.
+The database refused to delete the folded events, which carry DCB tags kept in a tag table. Fisher deletes a folded event's tag rows with it, so this is not expected: check the stream before compacting it again.
 
 [TaggedStreamRefused("<table>")]
-SQLite refused to delete the folded events: they carry DCB tags, and <table> references each tagged event by a foreign key with no cascade. Nothing was changed - Fisher's compaction is one transaction.
+The database refused to delete the folded events, which carry DCB tags kept in <table>. Fisher deletes a folded event's tag rows with it, so this is not expected: check the stream before compacting it again.
 
 [TagsDeferred("<table>", 1234567)]
-Tags are not shown yet: <table> holds more than 1,234,567 rows (FisherOptions.ExactCountThreshold), and a tag table is keyed by value rather than by event, so finding one page's tags reads the whole table. Load them to pay that once, for the events on the page now; events that arrive later are shown without tags until you load again.
+Tags are not shown yet: <table> holds more than 1,234,567 rows (FisherOptions.ExactCountThreshold). Load them to read the tags of the events on the page now; events that arrive later are shown without tags until you load again.
 
 [TenantPartitionedMark("<tenant>")]
  This store numbers its events across every tenant, so tenant <tenant> has no mark of its own.

@@ -133,17 +133,19 @@ internal sealed class FisherWriteGate
     {
         ArgumentNullException.ThrowIfNull(resolved);
 
-        return WhichFile(FisherTenancyReader.KindOf(resolved.Store), resolved.File, resolved.TenantId, resolved.StoreKey);
+        return WhichFile(FisherTenancyReader.KindOf(resolved.Store), resolved.File, resolved.Files, resolved.TenantId, resolved.StoreKey);
     }
 
     /// <summary>The rule W-T over its facts, which a test supplies: the tenancy's kind, the file, the tenant selected and the store's key.</summary>
     /// <param name="kind">How the store spreads its data over files.</param>
     /// <param name="file">The file the scope resolved to.</param>
+    /// <param name="files">Every file of the store's listing, <paramref name="file" /> among them.</param>
     /// <param name="tenantId">The tenant the visitor selected, or <see langword="null" />.</param>
     /// <param name="storeKey">The store's key.</param>
-    internal static string? WhichFile(FisherTenancyKind kind, FisherFile file, string? tenantId, string storeKey)
+    internal static string? WhichFile(FisherTenancyKind kind, FisherFile file, IReadOnlyList<FisherFile> files, string? tenantId, string storeKey)
     {
         ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(files);
 
         switch (kind)
         {
@@ -154,6 +156,13 @@ internal sealed class FisherWriteGate
             case FisherTenancyKind.Separate or FisherTenancyKind.Dynamic:
                 // No tenant selected is the default tenant's file; a tenant is its own file's (or a shared one's). The file must list the tenant Fisher will be given.
                 string effective = tenantId ?? JasperFx.StorageConstants.DefaultTenantId;
+
+                // Fisher resolves a tenant without regard to case, so two files that hold tenants differing only in case are one tenant to it, and it answers from whichever it resolved first:
+                // which file a write would reach cannot be told, and nothing is written (REVIEW-4F F5).
+                if (files.Count(x => x.TenantIds.Contains(effective, StringComparer.OrdinalIgnoreCase)) > 1)
+                {
+                    return FisherWords.WriteTenantIsAmbiguous(StudioLogValue.Cap(effective), storeKey);
+                }
 
                 return file.TenantIds.Contains(effective, StringComparer.Ordinal)
                     ? null

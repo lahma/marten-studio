@@ -17,6 +17,12 @@ internal static partial class FisherWords
     public static string WriteTenantIsNotInThisFile(string tenant, string file, string storeKey) =>
         "Nothing was written: tenant '" + tenant + "' is not a tenant of file '" + file + "' in Fisher store '" + storeKey + "', and Fisher writes the file of the tenant it is given.";
 
+    /// <summary>Two files that hold the same tenant but for its case: Fisher resolves tenants without regard to case, and the studio cannot tell which file a write would reach.</summary>
+    /// <param name="tenant">The tenant, escaped and bounded.</param>
+    /// <param name="storeKey">The store's key.</param>
+    public static string WriteTenantIsAmbiguous(string tenant, string storeKey) =>
+        "Nothing was written: tenant '" + tenant + "' of Fisher store '" + storeKey + "' is held by more than one file under ids that differ only in case, Fisher resolves tenants without regard to case, and Data Studio cannot tell which file a write would reach.";
+
     /// <summary>A store whose tenancy is the application's own: the studio cannot tell which file a write reaches.</summary>
     /// <param name="storeKey">The store's key.</param>
     public static string WriteTenancyIsNotKnown(string storeKey) =>
