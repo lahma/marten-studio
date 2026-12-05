@@ -22,6 +22,14 @@ public class PayloadReviewFixTests
 {
     private const int Limit = 64 * 1024;
 
+    /// <summary>
+    /// The decode limit of the growth tests. The bound is twice the decode limit, whatever it is, so a small one tests the same rule over a value
+    /// of a few hundred characters: a pattern runs over it in microseconds, far inside <see cref="PayloadPatterns.MatchTimeout" />. At the real
+    /// limit the value was 40,000 characters and 20,000 matches, and on a loaded machine one 100 ms pause of the thread inside a match made the
+    /// pattern time out first: the value was still withheld, but for its timeout, not its growth.
+    /// </summary>
+    private const int GrowthLimit = 256;
+
     private static RecordValue Detect(string text, int maxDecode = Limit) =>
         ValueDetector.DetectValue(Json(text), new ValueDetection(Payload, null, maxDecode, maxDecode, new DecodeCounters(), null, KafkaRedactor.DenyListOnly));
 
@@ -86,28 +94,38 @@ public class PayloadReviewFixTests
     [Fact]
     public void A_pattern_that_grows_a_text_past_twice_the_decode_limit_withholds_it()
     {
-        RecordValue text = Detect(string.Concat(Enumerable.Repeat("1 ", 20_000)));
+        // 200 characters, inside the decode limit; masking each digit makes it more than 2,000, past twice the limit.
+        RecordValue text = Detect(string.Concat(Enumerable.Repeat("1 ", 100)), GrowthLimit);
         IKafkaRedactor redactor = new KafkaRedactor(Rules(static r => r.Pattern("1", "digit")));
 
         text.Cut.Should().BeFalse();
 
-        RedactedValue? redacted = PayloadRedactor.Apply(text, redactor, Unhurried, Limit);
+        RedactedValue? redacted = PayloadRedactor.Apply(text, redactor, Unhurried, GrowthLimit);
 
         redacted!.WithheldBy.Should().Be("pattern digit");
         redacted.Failure.Should().Be(PayloadRedactionFailure.NotApplicable);
         redacted.ExceptionKind.Should().Be("GrowthException");
 
-        RecordValue json = Detect("{\"a\":\"" + string.Concat(Enumerable.Repeat("1 ", 20_000)) + "\"}");
+        RecordValue json = Detect("{\"a\":\"" + string.Concat(Enumerable.Repeat("1 ", 100)) + "\"}", GrowthLimit);
 
-        PayloadRedactor.Apply(json, redactor, Unhurried, Limit)!.WithheldBy.Should().Be("pattern digit");
+        json.Cut.Should().BeFalse();
+
+        RedactedValue? redactedJson = PayloadRedactor.Apply(json, redactor, Unhurried, GrowthLimit);
+
+        redactedJson!.WithheldBy.Should().Be("pattern digit");
+        redactedJson.ExceptionKind.Should().Be("GrowthException");
     }
 
     [Fact]
     public void Masking_that_stays_inside_twice_the_decode_limit_is_kept()
     {
-        RecordValue text = Detect(string.Concat(Enumerable.Repeat("1 ", 1_000)));
+        // Ten masks make 20 characters about 240, inside twice the limit.
+        RecordValue text = Detect(string.Concat(Enumerable.Repeat("1 ", 10)), GrowthLimit);
 
-        PayloadRedactor.Apply(text, new KafkaRedactor(Rules(static r => r.Pattern("1", "digit"))), Unhurried, Limit)!.WithheldBy.Should().BeNull();
+        RedactedValue? redacted = PayloadRedactor.Apply(text, new KafkaRedactor(Rules(static r => r.Pattern("1", "digit"))), Unhurried, GrowthLimit);
+
+        redacted!.WithheldBy.Should().BeNull();
+        redacted.MaskedBy.Should().Equal("pattern digit");
     }
 
     // ---- 3: the match budget counts the masks
