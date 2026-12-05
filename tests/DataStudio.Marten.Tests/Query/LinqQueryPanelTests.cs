@@ -64,7 +64,7 @@ public class LinqQueryPanelTests
         List<string> locations = [];
         navigation.LocationChanged += (_, args) => locations.Add(args.Location);
 
-        page.Find("#ms-query-linq-where").Change("Total > 5");
+        await page.Find("#ms-query-linq-where").ChangeAsync(new ChangeEventArgs { Value = "Total > 5" });
         locations.Should().BeEmpty("an edited box keeps its draft and does not touch the address");
 
         await page.FindComponent<LinqQueryPanel>().InvokeAsync(() => page.FindComponent<LinqQueryPanel>().Instance.RunFromOrderByAsync("Total desc"));

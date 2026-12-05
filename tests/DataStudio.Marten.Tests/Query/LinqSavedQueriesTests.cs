@@ -9,6 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 using QueryPage = DataStudio.Marten.Components.Pages.Query.Query;
 using DataStudio.Database.Components.Pages.Query;
 using DataStudio.Database.Services.Query;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace DataStudio.Marten.Tests.Query;
 
@@ -298,7 +300,7 @@ public class LinqSavedQueriesTests
     }
 
     [Fact]
-    public void Importing_into_the_LINQ_drawer_takes_LINQ_entries_only_and_the_other_drawers_take_none_of_them()
+    public async Task Importing_into_the_LINQ_drawer_takes_LINQ_entries_only_and_the_other_drawers_take_none_of_them()
     {
         using StudioComponentContext context = new();
 
@@ -321,9 +323,9 @@ public class LinqSavedQueriesTests
         IRenderedComponent<SavedQueryDrawer> sql = context.Render<SavedQueryDrawer>(parameters =>
             parameters.Add(x => x.StoreKey, Store).Add(x => x.Mode, "Sql"));
 
-        sql.FindAll("button").Single(static x => x.TextContent.Trim() == "Import").Click();
-        sql.Find("#ms-query-import").Change(SavedQueryStore.Serialize([new SavedQuery("A LINQ one", QueryMode.Linq, "order", "Total > 5", null)]));
-        sql.FindAll("button").Last(static x => x.TextContent.Trim() == "Import").Click();
+        await sql.FindAll("button").Single(static x => x.TextContent.Trim() == "Import").ClickAsync(new MouseEventArgs());
+        await sql.Find("#ms-query-import").ChangeAsync(new ChangeEventArgs { Value = SavedQueryStore.Serialize([new SavedQuery("A LINQ one", QueryMode.Linq, "order", "Total > 5", null)]) });
+        await sql.FindAll("button").Last(static x => x.TextContent.Trim() == "Import").ClickAsync(new MouseEventArgs());
 
         sql.Find(".ms-query-drawer-message").TextContent.Should().Contain("not a list of queries");
         sql.FindAll(".ms-query-drawer-saved .ms-query-drawer-pick").Should().BeEmpty("a LINQ entry is not offered to the SQL console");

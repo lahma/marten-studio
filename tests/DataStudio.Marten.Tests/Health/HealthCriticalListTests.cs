@@ -7,6 +7,7 @@ using Microsoft.JSInterop;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Postgres.Components.Pages.Health;
 using DataStudio.Postgres.Services.Health;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace DataStudio.Marten.Tests.Health;
 
@@ -223,7 +224,7 @@ public class HealthCriticalListTests
         var page = context.Render<HealthPage>();
         page.WaitForAssertion(() => page.FindAll(".ms-health-critical-link").Should().ContainSingle(), TimeSpan.FromSeconds(5));
 
-        page.Find(".ms-health-critical-link").Click();
+        await page.Find(".ms-health-critical-link").ClickAsync(new MouseEventArgs());
 
         page.FindAll(".ms-health-critical-link").Should().ContainSingle();
         page.FindAll(".ms-alert-error").Should().BeEmpty();
