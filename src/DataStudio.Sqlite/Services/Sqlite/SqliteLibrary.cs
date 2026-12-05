@@ -72,12 +72,15 @@ internal static class SqliteLibrary
     {
         try
         {
+            // The provider is set by SqliteConnection's static initialization: run it first, so that a page that is the process's first SQLite use names the library it will load.
+            System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(Microsoft.Data.Sqlite.SqliteConnection).TypeHandle);
+
             string? name = raw.GetNativeLibraryName();
             return string.IsNullOrWhiteSpace(name) ? null : name;
         }
-        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or NullReferenceException)
+        catch (Exception)
         {
-            // No provider is set yet: there is nothing to name.
+            // No provider could be set, or SQLitePCLRaw says so in an exception type of its own (at 2.1.6 a plain System.Exception): there is nothing to name.
             return null;
         }
     }

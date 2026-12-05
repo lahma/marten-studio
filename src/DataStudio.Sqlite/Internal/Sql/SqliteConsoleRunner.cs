@@ -27,8 +27,14 @@ namespace DataStudio.Sqlite.Internal.Sql;
 /// </para>
 /// <para>
 /// <b>What a statement the guard refuses looks like.</b> The authorizer runs when SQLite prepares, so a write, an <c>ATTACH</c>, a writing pragma, <c>load_extension()</c> and an
-/// <c>EXPLAIN QUERY PLAN</c> of any of them answer <c>SQLITE_AUTH</c> from the prepare, before a statement exists: the result is an error value and nothing ran. Only an
-/// interrupt is thrown, so that the runner can tell the caller's cancellation from the budget.
+/// <c>EXPLAIN QUERY PLAN</c> of any of them answer <c>SQLITE_AUTH</c> from the prepare, before a statement exists: the result is an error value and nothing ran. <c>VACUUM</c> and
+/// <c>VACUUM INTO</c> are the exception: they prepare, and are refused at their first step by the <c>ATTACH</c> they run inside (measured: no file is written). Only an interrupt is
+/// thrown, so that the runner can tell the caller's cancellation from the budget.
+/// </para>
+/// <para>
+/// <b>One row is bounded in memory by the limits below, and not by the budget.</b> SQLite builds every column of a row before <c>sqlite3_step</c> returns it, and an interrupt is only
+/// looked for between jumps, so no budget stops a row part-built: a statement of a few bytes can ask the host's own process for a gigabyte (REVIEW-2H, F1). Three limits are
+/// set on this call's connection - the console's, which dies with the call; the browser's connection keeps its own - and a result with too many columns is refused after the prepare.
 /// </para>
 /// <para>
 /// <b>The work finishes inside the delegate.</b> Every statement is finalized before it returns, and what it returns is plain data.
@@ -41,6 +47,28 @@ internal static class SqliteConsoleRunner
 
     /// <summary>The state of the error a text with no statement in it answers: not SQLite's.</summary>
     internal const string NoStatementState = "NO_STATEMENT";
+
+    /// <summary>The state of the error a statement with too many result columns answers: not SQLite's.</summary>
+    internal const string TooManyColumnsState = "TOO_MANY_COLUMNS";
+
+    /// <summary>
+    /// <c>SQLITE_LIMIT_LENGTH</c> of the console's connection, in bytes: 1 MiB. No string, blob or row the console builds or reads is longer, so one column costs at most this much of the host's
+    /// memory, and a stored value above it is not selected in the console (<c>length()</c> and <c>substr()</c> still work on it; the browser's connection keeps its 64 MiB, D52). The console
+    /// shows at most 1,024 characters, 4 KB of JSON or 32 blob bytes of any value, so nothing it shows needs more.
+    /// </summary>
+    internal const int MaxValueBytes = 1024 * 1024;
+
+    /// <summary>
+    /// <c>SQLITE_LIMIT_FUNCTION_ARG</c> of the console's connection: 127, SQLite's long-standing default, so any schema that loads on an older SQLite still loads here (a generated
+    /// column's expression is checked against it when the schema is read), while an expression of a statement a visitor types is held to it.
+    /// </summary>
+    internal const int MaxFunctionArguments = 127;
+
+    /// <summary>
+    /// The most columns a console result may have: 100, checked with <c>sqlite3_column_count</c> after the prepare and before the first step. It is not <c>SQLITE_LIMIT_COLUMN</c>, which SQLite
+    /// also checks while it reads the host's own schema, so a lower one would make every console statement fail on a table with more columns than the limit.
+    /// </summary>
+    internal const int MaxResultColumns = 100;
 
     private const int Ok = 0;
     private const int Row = 100;
@@ -67,6 +95,10 @@ internal static class SqliteConsoleRunner
 
         try
         {
+            // Before anything is prepared: the schema is read on the first prepare, and the limits are the console's from then on.
+            raw.sqlite3_limit(db, raw.SQLITE_LIMIT_LENGTH, MaxValueBytes);
+            raw.sqlite3_limit(db, raw.SQLITE_LIMIT_FUNCTION_ARG, MaxFunctionArguments);
+
             int rc = raw.sqlite3_prepare_v2(db, sent, out statement, out string tail);
 
             if (rc != Ok)
@@ -77,6 +109,14 @@ internal static class SqliteConsoleRunner
             if (statement is null || statement.IsInvalid)
             {
                 return Failed(new SqlError(NoStatementState, SqliteWords.ConsoleNoStatement, 0, null, null), watch);
+            }
+
+            // Before the tail is asked and before anything steps: a row of this many columns is the memory the limits above multiply.
+            int columns = raw.sqlite3_column_count(statement);
+
+            if (columns > MaxResultColumns)
+            {
+                return Failed(new SqlError(TooManyColumnsState, SqliteWords.ConsoleTooManyColumns(columns, MaxResultColumns), 0, null, null), watch);
             }
 
             // SQLite's own tail: whatever follows the first statement, prepared and never run. Nothing but whitespace, comments and semicolons prepares to no statement.

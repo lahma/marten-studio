@@ -33,6 +33,13 @@ internal static class SqliteConsoleErrors
 
         string state = SqliteResultCodes.Name(primary, resultCode);
 
+        // The console's connection reads a function of at most 127 arguments (SqliteConsoleRunner.MaxFunctionArguments), and SQLite reports a host schema that has one with more as a malformed
+        // schema, SQLITE_CORRUPT: the sentence says what is so. The message is read to choose the sentence and is never said.
+        if (primary == SqliteResultCodes.Corrupt && message is not null && message.Contains("too many arguments", StringComparison.OrdinalIgnoreCase))
+        {
+            return new SqlError(state, SqliteWords.ConsoleSchemaFunctionLimit(Internal.Sql.SqliteConsoleRunner.MaxFunctionArguments), 0, null, null);
+        }
+
         return new SqlError(state, Says(primary, message) ?? Sentence(primary, state), 0, null, null);
     }
 
@@ -61,9 +68,10 @@ internal static class SqliteConsoleErrors
 
         return error.SqlState switch
         {
-            "SQLITE_AUTH" => SqliteWords.ConsoleRefusedByGuard,
+            // A write the authorizer denied, or a transaction that would take the write lock (BEGIN IMMEDIATE, refused as read-only): the guard says no.
+            "SQLITE_AUTH" or "SQLITE_READONLY" => SqliteWords.ConsoleRefusedByGuard,
             "SQLITE_INTERRUPT" => SqliteWords.ConsoleTimedOut(text.OptionName("QueryTimeout"), Seconds(timeout)),
-            "SQLITE_TOOBIG" => SqliteWords.ReadValueTooLarge,
+            "SQLITE_TOOBIG" => SqliteWords.ConsoleValueTooLarge,
             _ => null,
         };
     }
