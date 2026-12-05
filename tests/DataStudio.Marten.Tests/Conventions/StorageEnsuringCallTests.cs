@@ -632,7 +632,9 @@ public class StorageEnsuringCallTests
     /// <summary>Every source call the shipped tree makes, counted by file and member.</summary>
     private static Dictionary<(string File, string Member), int> SourceCalls()
     {
-        string[] files = SourceScanner.ShippedSourceFiles();
+        // Not the Fisher module's, which has a scan of its own over its own banned list (FisherStorageEnsuringCallTests, D54): it calls Fisher's and JasperFx's members of these names only where it
+        // names each call and what gates it.
+        string[] files = [.. SourceScanner.ShippedSourceFiles().Where(static x => !SourceScanner.Relative(x).StartsWith("src/DataStudio.Fisher/", StringComparison.Ordinal))];
         files.Should().NotBeEmpty("scanning nothing would pass for the wrong reason");
 
         Dictionary<(string File, string Member), int> found = new();

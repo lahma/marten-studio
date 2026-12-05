@@ -381,8 +381,14 @@ The role 'example_role' (FisherOptions.SqlConsoleRole) has neither SELECT nor US
 
 # FisherWords (what the module says itself)
 
+[AdvanceHighWaterMarkAction]
+AdvanceHighWaterMark
+
 [AppendModeValue]
 Fisher's
+
+[CancelOperationAction]
+CancelOperation
 
 [CaptionArchived]
 includes archived events
@@ -392,6 +398,9 @@ includes soft-deleted documents
 
 [CommandTimeoutNote]
 How long Fisher lets one command run, in seconds. Data Studio's own reads run under FisherOptions.QueryTimeout instead.
+
+[CorrectProgressionAction]
+CorrectProgression
 
 [EventsNotPerTenant]
 The event store is not kept per tenant.
@@ -438,6 +447,9 @@ not reported
 [OtherStoreTable]
 It is another Fisher store's table in this file: Data Studio shows its rows when you browse that store, never from here.
 
+[PauseDaemonAction]
+PauseDaemon
+
 [PlacementOwnDatabase]
 Own database
 
@@ -447,11 +459,29 @@ A database shared with other tenants
 [PlacementSharedTables]
 Shared tables
 
+[RebuildProjectionAction]
+RebuildProjection
+
+[RemoveOrphanAction]
+RemoveOrphanedProgression
+
+[RestartHighWaterAgentAction]
+RestartHighWaterAgent
+
+[ResumeDaemonAction]
+ResumeDaemon
+
 [ShapeSampleIsTheFirst]
 Only the first documents by id were read: a collection larger than the sample is not checked in its middle or at its end.
 
 [SharedRowTitle]
 whole-table counts of the collections no tenant owns
+
+[StartAgentAction]
+StartAgent
+
+[StopAgentAction]
+StopAgent
 
 [TenancyConjoined]
 Tenants in one database, in shared tables
@@ -513,6 +543,9 @@ The edit changes the document's id, so it was refused.
 [ApplySchemaAction]
 Apply schema changes
 
+[ControlDone]
+Done.
+
 [CursorInvalid]
 The page the address names is not one this list issued: open the collection again.
 
@@ -546,6 +579,12 @@ the stream is not offered for compaction
 [FoldCheckNotRead]
 the studio cannot read this stream's events the way Fisher does
 
+[HighWaterNotExplained]
+Fisher numbers its events from the events table's own key, so no open transaction can hold a gap, and a SQLite file has no sessions or locks to ask: there is nothing to explain here.
+
+[NoSuchOperation]
+No such operation in this scope.
+
 [NoTagTableToFilterOn]
 There is no tag table to filter on.
 
@@ -557,6 +596,12 @@ That is not a usable stream id: this store identifies its streams by GUID.
 
 [NotAvailableYet]
 This is not available for a Fisher store yet.
+
+[OrphanRemoved]
+Removed one row of fi_event_progression.
+
+[OrphanStillThere]
+Fisher's removal returned, and the progression row is still in fi_event_progression.
 
 [OtherDeclarationsUnreadable]
 The configuration of a registered Fisher store could not be read. The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
@@ -690,6 +735,42 @@ the 3-second budget for this page was spent before this was read
 [CollectionNotCreated("<alias>", "<table>")]
 Collection '<alias>' has no table in this database yet: Fisher creates '<table>' the first time it stores a document of the type, and Data Studio never creates one.
 
+[ControlFailed("<exceptionType>")]
+Failed (<exceptionType>).
+
+[CorrectionEveryFile("<storeKey>")]
+every database of Fisher store '<storeKey>'
+
+[CorrectionNeedsAHeldFile("<database>", "<storeKey>")]
+Nothing was changed: database '<database>' of Fisher store '<storeKey>' is a file whose tenant is registered while the process runs, and resolving its database for a write would register that tenant. Correct progression from the application's own code.
+
+[CorrectionNeedsAKnownTenancy("<storeKey>")]
+Nothing was changed: Fisher store '<storeKey>' places its tenants while the process runs or with a tenancy of the application's own, and correcting progression would reach files the studio cannot name first.
+
+[CorrectionNoEventStore("<storeKey>")]
+Nothing was changed: Fisher registered no event store for Fisher store '<storeKey>' in this container.
+
+[CorrectionOneFile("<database>")]
+database '<database>'
+
+[CorrectionOutcome("<reach>")]
+Progression was pulled back to the highest real sequence in <reach>.
+
+[DaemonExternallyManaged("<storeKey>")]
+The async projections of Fisher store '<storeKey>' are run by an external system (its daemon mode is ExternallyManaged), so starting, stopping and rebuilding them belong to that system and are not offered here.
+
+[DaemonHosted("<storeKey>")]
+The application's projection coordinator runs the async daemon of Fisher store '<storeKey>' in this process.
+
+[DaemonNoCoordinator("<storeKey>")]
+No projection coordinator is registered in this process for Fisher store '<storeKey>': its async daemon, if there is one, runs in another process, or the application did not call AddAsyncDaemon(). The progress below is read from the file either way.
+
+[DaemonNoneForFile("<database>", "<storeKey>")]
+The application's projection coordinator has no daemon for database '<database>' of Fisher store '<storeKey>': its daemons exist only once the host has started, and only for the files the store runs.
+
+[DaemonNotLookedFor("<database>", "<storeKey>")]
+Data Studio does not look for the daemon of database '<database>' of Fisher store '<storeKey>': its tenancy builds the file's database when it is asked, and asking the coordinator for the daemon of a database it has none for makes it look for new tenants and start their projections. The progress below is read from the file.
+
 [DatabaseNotCreated("<database>", "<file>", "<storeKey>")]
 The database '<database>' of store '<storeKey>' has not been created: its file '<file>' does not exist yet, and Data Studio never creates one.
 
@@ -741,6 +822,9 @@ the fold threw <exceptionType>
 [FoldOverBudget("<what>", "<seconds>")]
 <what> took longer than the studio's query timeout (<seconds> s), so it was stopped. Each window folds every event before it; a stream this long, or a projection this slow, needs a longer FisherOptions.QueryTimeout.
 
+[HighWaterAdvanceOutcome("<outcome>", 1234, 5678, 9012)]
+<outcome>: the mark was 1234 and is 5678, 9012 sequences skipped.
+
 [IdMalformed("<alias>", "<idType>")]
 The id is not <idType>, which is what the ids of '<alias>' are.
 
@@ -759,11 +843,38 @@ No Fisher store is registered under '<key>'.
 [OffsetTooLarge(3)]
 The list will not skip more than 3 rows: page by the keyset instead.
 
+[OperationAsked("<operationId>")]
+Asked operation <operationId> to stop.
+
+[OperationNoLongerRunning("<operationId>")]
+Operation <operationId> was no longer running.
+
+[OrphanRemovalNeedsAHeldFile("<database>", "<row>")]
+The row <row> was not removed: database '<database>' is a file whose tenant is registered while the process runs, and resolving its database for a write would register that tenant.
+
+[OrphanRemovedMessage("<row>")]
+Removed the progression row <row>.
+
 [OtherStoreNotBuiltNamed("<storeKey>", "<reason>")]
 Fisher store '<storeKey>': <reason> The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
 
 [ReadFailed("<exceptionType>")]
 The read failed (<exceptionType>): the application's own log says why.
+
+[RebuildAlreadyRunning("<operationId>")]
+Already running as operation <operationId>; nothing was started.
+
+[RebuildAlreadyRunningElsewhere("<projection>")]
+<projection> is already being rebuilt on this daemon, by something other than Data Studio. Nothing was started; the projections screen shows it as rebuilding until the daemon says it has finished.
+
+[RebuildCompletedNoLoop("<projection>")]
+Completed. Fisher's coordinator has no loop to start <projection>'s shards again; start them from the Start buttons.
+
+[RebuildNotHandedBack("<projection>")]
+ Nothing was started again: the shards of <projection> are as the rebuild left them.
+
+[RebuildStarted("<operationId>", "<timeout>")]
+Started as operation <operationId>; per-shard timeout <timeout>.
 
 [RegistryNotCreated("<file>")]
 The tenant registry has not been created: its file '<file>' or its tenants table does not exist yet, and Data Studio never creates one.
@@ -834,6 +945,21 @@ The tenant '<tenant>' of this file is suspended, so Fisher will not give out its
 [ShapeCheckRefused("<exceptionType>")]
 Fisher or the reader refused a step (<exceptionType>).
 
+[StartAgentNotRunning("<shard>", "<status>", "<failure>")]
+<shard> was not started: the daemon has an agent for it, and it is <status> after <failure>.
+
+[StartDaemonRefused("<shard>", "<explanation>")]
+<shard>: <explanation>
+
+[StartNotRegistered("<shard>")]
+<shard> was not started: it is not an async projection, subscription or shard this store registers.
+
+[StartRefusedRebuildingByDaemon("<shard>")]
+<shard> was not started: its projection is being rebuilt on this daemon right now, and the daemon refuses a continuous start until the rebuild finishes.
+
+[StartRefusedRebuildingByStudio("<shard>", "<projection>", "<operationId>")]
+<shard> was not started: Data Studio is rebuilding <projection> (operation <operationId>), and a continuous agent started now would run beside the replay. Start it once the rebuild has finished.
+
 [StepDeadLettersNotRead("<why>")]
 The dead letters that name these events could not be read: <why>
 
@@ -849,6 +975,9 @@ Fisher store '<key>' could not be built, or its databases listed; the server log
 [SubclassOf("<alias>")]
 A subclass of '<alias>', stored in its table.
 
+[SummaryUnreadable("<exceptionType>")]
+The projections could not be read (<exceptionType>).
+
 [TablesLeftOut(3)]
 counted over the first 16 document tables; 3 more were not counted
 
@@ -860,6 +989,9 @@ Index-backed: the primary key of <table> leads with value, so the filter reads o
 
 [TenantListIncomplete(3)]
 Only the tenants in the first 3 tables that carry a tenant are listed, so the list may be incomplete: type the tenant to use one that is not in it.
+
+[UnknownProjection("<projectionName>")]
+This store has no projection named '<projectionName>'.
 
 [UnknownTagType("<name>", "<registered>")]
 This store registers no tag type called '<name>'. Registered: <registered>.

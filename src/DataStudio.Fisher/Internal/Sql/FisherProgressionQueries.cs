@@ -72,6 +72,28 @@ internal static class FisherProgressionQueries
         return writer.Build();
     }
 
+    /// <summary>The start floors stored for one projection, every tenant's: the empty tenant is the store-global floor. No statement when the file has no floors table.</summary>
+    /// <param name="schema">The file's tables.</param>
+    /// <param name="projectionName">The projection's name, which is <c>ShardName.Name</c>: the floors are keyed by it without the version.</param>
+    public static FisherStatement? BuildFloors(FisherSchema schema, string projectionName)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(projectionName);
+
+        FisherTableInfo table = schema.Table(schema.Prefix + "projection_floors");
+
+        if (!table.HasAll("projection_name", "tenant_id", "floor"))
+        {
+            return null;
+        }
+
+        FisherStatementWriter writer = new();
+        writer.Append("select ").Column("f", "tenant_id").Append(" as tenant_id, ").Column("f", "floor").Append(" as floor\nfrom ").Append(table.Quoted).Append(" as ").Identifier("f").Line("");
+        writer.Append("where ").Column("f", "projection_name").Append(" = ").Value(projectionName);
+
+        return writer.Build();
+    }
+
     /// <summary>Maps a row of a progression read.</summary>
     public static FisherProgressionRow Read(FisherRecord row)
     {
