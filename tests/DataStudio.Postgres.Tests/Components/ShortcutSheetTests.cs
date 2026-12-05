@@ -88,7 +88,7 @@ public class ShortcutSheetTests
 
         Does(sheet, "Anywhere").Should().Equal(
             "Show this list (not while typing in a field)",
-            "Find by id: go to the header's box (Cmd+K on a Mac; not while typing in a field)",
+            "Find: go to the header's box (Cmd+K on a Mac; not while typing in a field)",
             "Close this list, or cancel the open dialog");
     }
 

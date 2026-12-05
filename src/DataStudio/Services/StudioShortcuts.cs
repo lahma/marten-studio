@@ -43,7 +43,7 @@ internal static class StudioShortcuts
         "Anywhere",
         [
             new StudioShortcut("?", "Show this list (not while typing in a field)"),
-            new StudioShortcut(["/", "Ctrl+K"], "Find by id: go to the header's box (Cmd+K on a Mac; not while typing in a field)"),
+            new StudioShortcut(["/", "Ctrl+K"], "Find: go to the header's box (Cmd+K on a Mac; not while typing in a field)"),
             new StudioShortcut("Esc", "Close this list, or cancel the open dialog"),
         ]);
 
