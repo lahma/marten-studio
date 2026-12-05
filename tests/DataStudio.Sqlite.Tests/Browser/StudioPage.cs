@@ -14,7 +14,7 @@ namespace DataStudio.Sqlite.Tests.Browser;
 /// response of 400 or more.
 /// </para>
 /// <para>
-/// <b>An expected failure is named by URL</b>, through <see cref="ExpectStatus" />, never by ignoring the class of failure.
+/// <b>Nothing is allowed.</b> No page of this sample answers 400 or more by design (a refusal is words in a 200 page), so there is no way to excuse a response or a console message.
 /// </para>
 /// <para>
 /// <b>Every handler here is synchronous.</b> Playwright's page events are <c>EventHandler&lt;T&gt;</c>, and an <c>async</c> lambda converted to one is an <c>async void</c> with different
@@ -43,7 +43,6 @@ internal sealed class StudioPage : IAsyncDisposable
     private readonly List<string> pageErrors = [];
     private readonly List<string> failedResponses = [];
     private readonly List<string> webSockets = [];
-    private readonly Dictionary<string, int> expected = new(StringComparer.Ordinal);
     private readonly Lock gate = new();
 
     private StudioPage(IBrowserContext context, IPage page, SampleSite host)
@@ -89,7 +88,7 @@ internal sealed class StudioPage : IAsyncDisposable
         }
     }
 
-    /// <summary>Every response of 400 or more that was not expected by URL.</summary>
+    /// <summary>Every response of 400 or more.</summary>
     public IReadOnlyList<string> FailedResponses
     {
         get
@@ -173,17 +172,6 @@ internal sealed class StudioPage : IAsyncDisposable
                     $"Signing in as '{user}' at {host.BaseAddress} timed out at step '{name}' after {timeout.TotalSeconds:0} s. The page is at {page.Url}. The sample host's log, last 30 lines:{Environment.NewLine}{host.LogTail(30)}",
                     exception);
             }
-        }
-    }
-
-    /// <summary>Allows one exact URL to answer <paramref name="status" /> without failing the scenario (the console's own message for it as well, by the same URL).</summary>
-    /// <param name="absoluteUrl">The URL, exactly as the browser will request it.</param>
-    /// <param name="status">The status it is allowed to answer.</param>
-    public void ExpectStatus(string absoluteUrl, int status)
-    {
-        lock (gate)
-        {
-            expected[absoluteUrl] = status;
         }
     }
 
@@ -283,12 +271,6 @@ internal sealed class StudioPage : IAsyncDisposable
 
         lock (gate)
         {
-            // Chromium reports a failed request as a console error located at the request's own URL, so an allowance made by URL covers it here as well.
-            if (expected.Keys.Any(url => message.Location.StartsWith(url, StringComparison.Ordinal)))
-            {
-                return;
-            }
-
             consoleProblems.Add(message.Type + ": " + message.Text + " @ " + message.Location);
         }
     }
@@ -310,11 +292,6 @@ internal sealed class StudioPage : IAsyncDisposable
 
         lock (gate)
         {
-            if (expected.TryGetValue(response.Url, out int allowed) && allowed == response.Status)
-            {
-                return;
-            }
-
             failedResponses.Add(string.Format(CultureInfo.InvariantCulture, "{0} {1}", response.Status, response.Url));
         }
     }
