@@ -50,6 +50,10 @@
     {
         <LoadingSpinner />
     }
+    else if (result?.NotFound is { CollectionNotCreated: true } notCreated)
+    {
+        @RenderNotCreated(notCreated)
+    }
     else if (result?.NotFound is { } missing)
     {
         @RenderNotFound(missing)
@@ -372,6 +376,13 @@
             StateHasChanged();
         }
     }
+
+    private RenderFragment RenderNotCreated(DocumentNotFound missing) =>
+        @<div class="ms-empty">
+            @* An expected state, not a failure: the store creates the table when it first writes a document of the type. *@
+            <div class="ms-alert ms-alert-info ms-doc-not-created" role="status">@missing.Message</div>
+            <p><a class="ms-btn ms-btn-sm" href="@BackHref">Back to @Alias</a></p>
+        </div>;
 
     private RenderFragment RenderNotFound(DocumentNotFound missing) =>
         @<div class="ms-empty">

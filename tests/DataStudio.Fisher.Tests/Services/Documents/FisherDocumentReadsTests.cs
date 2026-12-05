@@ -110,9 +110,11 @@ public class FisherDocumentReadsTests
             DocumentDetailResult detail = await service.GetDocumentAsync(Plain, "ghost", Guid.NewGuid().ToString(), TestContext.Current.CancellationToken);
 
             rail.Find("ghost")!.Count.IsUnavailable.Should().BeTrue();
-            page.State.Should().Be(DocumentListState.Failed);
+            page.State.Should().Be(DocumentListState.NotCreated, "a table nobody created yet is an expected state, not a failure");
             page.Error.Should().Contain("no table in this database yet");
             detail.Found.Should().BeFalse();
+            detail.NotFound!.CollectionNotCreated.Should().BeTrue();
+            detail.NotFound.Message.Should().Contain("no table in this database yet");
             FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
         }
     }

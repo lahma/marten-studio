@@ -117,6 +117,11 @@ public sealed class FisherReadNeverProvisionsBrowserTests(BrowserSuiteFixture fi
                     await ShowsAsync(Content(studio), "has no table in this database yet");
                     await ShowsAsync(Content(studio), "Data Studio never creates one");
 
+                    // It is an expected state: a neutral notice, never an error alert, and nothing to retry.
+                    await VisibleAsync(Content(studio).Locator(".ms-alert-info.ms-doc-not-created[role=status]"));
+                    await HasCountAsync(Content(studio).Locator(".ms-error-alert, [role=alert]"), 0);
+                    await HasCountAsync(Content(studio).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Retry" }), 0);
+
                     await studio.GoAsync(site.ModuleUrl("documents"));
                     await ShowsAsync(Content(studio), AbsentCollection);
 

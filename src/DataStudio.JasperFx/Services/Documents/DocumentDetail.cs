@@ -176,7 +176,11 @@ internal sealed record DocumentDetail
 /// Whether the id itself did not fit the column, which is the case where probing other collections is
 /// worth offering.
 /// </param>
-internal sealed record DocumentNotFound(string Message, string? Sql, bool IdWasMalformed);
+/// <param name="CollectionNotCreated">
+/// Whether the collection's table does not exist in this database yet: an expected state, which the page says as a neutral notice, with no
+/// probe to offer, because there is no document to find.
+/// </param>
+internal sealed record DocumentNotFound(string Message, string? Sql, bool IdWasMalformed, bool CollectionNotCreated = false);
 
 /// <summary>The result of asking for one document: the document, or why not.</summary>
 /// <param name="Detail">The document, when it was found.</param>
@@ -192,6 +196,10 @@ internal sealed record DocumentDetailResult(DocumentDetail? Detail, DocumentNotF
     /// <summary>A document that is not there, or an id that could never have been.</summary>
     public static DocumentDetailResult Missing(string message, string? sql = null, bool malformed = false) =>
         new(null, new DocumentNotFound(message, sql, malformed));
+
+    /// <summary>A collection whose table does not exist in this database yet, so there is no document to find.</summary>
+    public static DocumentDetailResult NotCreated(string message) =>
+        new(null, new DocumentNotFound(message, null, false, CollectionNotCreated: true));
 }
 
 /// <summary>

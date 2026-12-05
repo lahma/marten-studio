@@ -458,6 +458,11 @@
                         <pre class="ms-code"><code>@suggestion</code></pre>
                     }
                 }
+                else if (list.State == DocumentListState.NotCreated)
+                {
+                    @* An expected state, not a failure: the store creates the table when it first writes a document of the type. A neutral notice, with nothing to retry. *@
+                    <div class="ms-alert ms-alert-info ms-doc-not-created" role="status">@list.Error</div>
+                }
                 else if (list.State == DocumentListState.Loaded)
                 {
                     <DocumentTable Model="list"
