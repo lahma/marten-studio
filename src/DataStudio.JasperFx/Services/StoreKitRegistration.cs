@@ -1,5 +1,6 @@
 using DataStudio.Database.Services.Find;
 using DataStudio.Database.Services.Health;
+using DataStudio.Database.Services.Sources;
 using DataStudio.StoreKit.Services.Shapes;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +40,9 @@ internal static class StoreKitRegistration
         services.TryAddSingleton<EventTypeListingCache>();
         services.TryAddSingleton<ShapeCheckCache>();
 
+        // 1.2: the event flow's model, one per store object, rebuilt only when the configuration moved.
+        services.TryAddSingleton<EventFlowCache>();
+
         // Scoped, because each is about one circuit: the documents list's state, and Find by id, whose scoped helper reads the event store's shape once per Find and asks the store policy about the
         // tenants a hit names. Each contributor asks the data service of the page its hit opens, so every probe runs under that page's gates.
         services.TryAddScoped<DocumentBrowserState>();
@@ -46,5 +50,8 @@ internal static class StoreKitRegistration
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, DocumentFindContributor>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, StreamFindContributor>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, EventSequenceFindContributor>());
+
+        // The sidebar's dead-letter count and projections dot, read through the same data services the pages read, so the policies apply to a badge as to its page.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<INavIndicatorContributor, StoreNavIndicatorContributor>());
     }
 }

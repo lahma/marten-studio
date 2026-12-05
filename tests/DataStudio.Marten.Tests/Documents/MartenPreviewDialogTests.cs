@@ -16,7 +16,7 @@ namespace DataStudio.Marten.Tests.Documents;
 /// </summary>
 /// <remarks>
 /// The verdicts are fed in through the fake write service, so these hold at every Marten; what Marten itself answers is
-/// <c>MartenEditPreviewTests</c>' and the live tests'.
+/// <c>StoreEditPreviewTests</c>' and the live tests'.
 /// </remarks>
 public class MartenPreviewDialogTests
 {

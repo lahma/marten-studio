@@ -179,7 +179,7 @@ public class StudioSpineTests
         scoped.GetRequiredService<IHealthTableSource>().Should().BeOfType<MartenHealthTableSource>();
         scoped.GetRequiredService<DataStudio.Postgres.Services.Health.Checks.IHealthTableRemedies>().Should().BeSameAs(MartenHealthRemedyProvider.Instance);
         services.Where(static x => x.ServiceType == typeof(INavIndicatorContributor))
-            .Should().ContainSingle().Which.ImplementationType.Should().Be<MartenNavIndicatorContributor>();
+            .Should().ContainSingle().Which.ImplementationType.Should().Be<StoreNavIndicatorContributor>();
         services.Should().Contain(static x => x.ServiceType == typeof(DataStudio.Postgres.Services.Query.SqlConsoleService)
             && x.ImplementationType == typeof(DataStudio.Postgres.Services.Query.SqlConsoleService));
         services.Should().ContainSingle(static x => x.ServiceType == typeof(ISqlConsoleService))
@@ -397,16 +397,16 @@ public class StudioSpineTests
     [Fact]
     public void The_sidebar_badges_read_as_they_always_have()
     {
-        IReadOnlyDictionary<string, StudioNavBadge> badges = MartenNavBadges.From(1234, projectionsNeedAttention: true, "OrderSummary:All is 5,000 events behind");
+        IReadOnlyDictionary<string, StudioNavBadge> badges = StoreNavBadges.From(1234, projectionsNeedAttention: true, "OrderSummary:All is 5,000 events behind");
 
-        badges[MartenDescriptor.DeadLettersBadge].Should().Be(
+        badges[StoreNavigation.DeadLettersBadge].Should().Be(
             new StudioNavBadge("1,234", "ms-nav-badge-danger", "1,234 events the async daemon could not apply"));
         badges[MartenDescriptor.ProjectionsBadge].Should().Be(
             new StudioNavBadge(string.Empty, "ms-nav-badge-dot ms-nav-badge-warning", "OrderSummary:All is 5,000 events behind"));
 
-        MartenNavBadges.From(1, false, null)[MartenDescriptor.DeadLettersBadge].Title.Should().Be("One event the async daemon could not apply");
-        MartenNavBadges.From(0, false, null).Should().BeEmpty("zero draws no badge");
-        MartenNavBadges.From(null, false, null).Should().BeEmpty("could not tell draws no badge");
+        StoreNavBadges.From(1, false, null)[StoreNavigation.DeadLettersBadge].Title.Should().Be("One event the async daemon could not apply");
+        StoreNavBadges.From(0, false, null).Should().BeEmpty("zero draws no badge");
+        StoreNavBadges.From(null, false, null).Should().BeEmpty("could not tell draws no badge");
     }
 
     [Fact]

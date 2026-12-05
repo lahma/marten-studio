@@ -1,3 +1,5 @@
+using Marten;
+
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Services.Events;
@@ -17,7 +19,10 @@ internal sealed partial class EventDataService
             ResolvedScope resolved = await resolver.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
 
             // A passive configuration read, like the Event types page without counts: no connection, and so no audit entry.
-            return new EventFlowResult(flows.Get(resolved.Store, options.Value.IsDocumentTypeVisible), null);
+            Func<Type, bool>? isVisible = options.Value.IsDocumentTypeVisible;
+            IDocumentStore store = resolved.Store;
+
+            return new EventFlowResult(flows.Get(store, EventFlowGraph.StampOf(store), isVisible, () => EventFlowGraph.Build(store, isVisible)), null);
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {

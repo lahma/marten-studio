@@ -1,5 +1,6 @@
 using DataStudio.Database.Services.Find;
 using DataStudio.Database.Services.Health;
+using DataStudio.Database.Services.Sources;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -54,11 +55,13 @@ public class StoreKitRegistrationTests
             (typeof(DeadLetterGroupCache), ServiceLifetime.Singleton),
             (typeof(EventTypeListingCache), ServiceLifetime.Singleton),
             (typeof(ShapeCheckCache), ServiceLifetime.Singleton),
+            (typeof(EventFlowCache), ServiceLifetime.Singleton),
             (typeof(DocumentBrowserState), ServiceLifetime.Scoped),
             (typeof(IFindScopes), ServiceLifetime.Scoped),
             (typeof(IFindContributor), ServiceLifetime.Scoped),
             (typeof(IFindContributor), ServiceLifetime.Scoped),
             (typeof(IFindContributor), ServiceLifetime.Scoped),
+            (typeof(INavIndicatorContributor), ServiceLifetime.Scoped),
         ];
 
         services.Select(static x => (x.ServiceType, x.Lifetime)).Should().BeEquivalentTo(expected, "twice is the same as once, and nothing the module registers is registered here");

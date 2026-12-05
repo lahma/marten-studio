@@ -1,47 +1,48 @@
 using JasperFx.Documents;
 
-using Marten;
-
 using DataStudio.Database.Services;
 using DataStudio.Services.Json;
 
-namespace DataStudio.Marten.Services.Documents;
+namespace DataStudio.StoreKit.Services.Documents;
 
 /// <summary>
-/// Calls Marten's <c>IDocumentStoreDiagnosticsWriter.PreviewDocumentJsonAsync</c> and compares its answer with the
+/// Calls JasperFx's <c>IDocumentStoreDiagnosticsWriter.PreviewDocumentJsonAsync</c> on the store and compares its answer with the
 /// studio's round trip.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Nothing is read or written.</b> Marten's implementation (v9.53.0, unchanged at v9.57.0) resolves the type name in
+/// <b>Nothing is read or written.</b> The first implementation of the writer (v9.53.0, unchanged at v9.57.0) resolves the type name in
 /// memory, deserializes the edit with the store's own serializer, refuses an id in the JSON that differs from the
 /// requested one, and serializes the document back: no session, no connection, no <c>EnsureStorageExistsAsync</c>
 /// (hard rule 14), and no tenant or database (hard rule 15). A store that is not an
-/// <see cref="IDocumentStoreDiagnosticsWriter" /> answers <see cref="StorePreviewVerdict.Unavailable" />.
+/// <see cref="IDocumentStoreDiagnosticsWriter" /> answers <see cref="StorePreviewVerdict.Unavailable" />, in the words of
+/// the module's <see cref="StoreText" />.
 /// </para>
 /// <para>
-/// <b>The type is named by its full CLR name</b> - the concrete type the row's <c>mt_doc_type</c> names, for a hierarchy,
-/// which Marten's resolver finds among the root's subclasses and deserializes as itself, exactly as the studio's round
+/// <b>The type is named by its full CLR name</b> - the concrete type the row's type column names, for a hierarchy,
+/// which the store's resolver finds among the root's subclasses and deserializes as itself, exactly as the studio's round
 /// trip does.
 /// </para>
 /// </remarks>
-internal static class MartenEditPreview
+internal static class StoreEditPreview
 {
     /// <summary>The longest refusal the dialog prints; a serializer's message can carry a fragment of the document.</summary>
     internal const int MaxReasonLength = 600;
 
     /// <summary>
-    /// Asks Marten what saving <paramref name="editedJson" /> as <paramref name="documentType" /> would keep, and
+    /// Asks the store what saving <paramref name="editedJson" /> as <paramref name="documentType" /> would keep, and
     /// compares it with <paramref name="studioRoundTrip" />.
     /// </summary>
-    /// <param name="store">The store the document belongs to.</param>
+    /// <param name="store">The store object the document belongs to; the store's own preview is asked when it implements the writer.</param>
+    /// <param name="text">The module's words, for the reason a store with no preview gives.</param>
     /// <param name="documentType">The concrete CLR type the studio's round trip used.</param>
     /// <param name="id">The document's id, as the studio addresses it.</param>
     /// <param name="editedJson">The edit.</param>
     /// <param name="studioRoundTrip">What the studio's round trip produced from the same edit.</param>
     /// <param name="cancellationToken">Cancels the preview.</param>
     public static async Task<StorePreviewCheck> CheckAsync(
-        IDocumentStore store,
+        object store,
+        StoreText text,
         Type documentType,
         string id,
         string editedJson,
@@ -49,6 +50,7 @@ internal static class MartenEditPreview
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(documentType);
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(editedJson);
@@ -59,15 +61,15 @@ internal static class MartenEditPreview
             return new StorePreviewCheck
             {
                 Verdict = StorePreviewVerdict.Unavailable,
-                Reason = "This store does not offer Marten's own preview of a save.",
+                Reason = text.PreviewUnavailable,
             };
         }
 
-        string martenJson;
+        string storeJson;
 
         try
         {
-            martenJson = await writer
+            storeJson = await writer
                 .PreviewDocumentJsonAsync(new DocumentWriteRequest(documentType.FullName ?? documentType.Name, id, editedJson), cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -76,19 +78,19 @@ internal static class MartenEditPreview
             return Refused(exception);
         }
 
-        JsonDiffResult differences = RoundTripDiffer.Diff(studioRoundTrip, martenJson);
+        JsonDiffResult differences = RoundTripDiffer.Diff(studioRoundTrip, storeJson);
 
         return new StorePreviewCheck
         {
             Verdict = differences.IsEmpty ? StorePreviewVerdict.Agrees : StorePreviewVerdict.Disagrees,
-            StoreJson = martenJson,
+            StoreJson = storeJson,
             Differences = differences,
         };
     }
 
     private static StorePreviewCheck Refused(Exception exception)
     {
-        // Marten's words can carry what the visitor typed - the edited JSON, its id - so they reach the dialog escaped and
+        // The store's words can carry what the visitor typed - the edited JSON, its id - so they reach the dialog escaped and
         // bounded, as error words reach every refusal (H1; INT-W1), then cut to the dialog's own length.
         string message = StudioLogValue.CapText(exception.Message) ?? string.Empty;
 

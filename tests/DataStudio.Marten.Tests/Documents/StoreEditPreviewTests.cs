@@ -1,6 +1,6 @@
 using Marten;
 
-using DataStudio.Marten.Services.Documents;
+using DataStudio.Marten.Services;
 
 namespace DataStudio.Marten.Tests.Documents;
 
@@ -14,7 +14,7 @@ namespace DataStudio.Marten.Tests.Documents;
 /// connect would come back <see cref="StorePreviewVerdict.Refused" /> with a socket error, never
 /// <see cref="StorePreviewVerdict.Agrees" />.
 /// </remarks>
-public class MartenEditPreviewTests
+public class StoreEditPreviewTests
 {
     private const string DummyConnectionString =
         "Host=marten-studio-preview-test.invalid;Database=none;Username=none;Password=none";
@@ -30,7 +30,7 @@ public class MartenEditPreviewTests
         string edited = Json(Id, "renamed");
         string roundTrip = store.Options.Serializer().ToJson(new PreviewedThing { Id = Guid.Parse(Id), Name = "renamed" });
 
-        StorePreviewCheck check = await MartenEditPreview.CheckAsync(store, typeof(PreviewedThing), Id, edited, roundTrip, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, typeof(PreviewedThing), Id, edited, roundTrip, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Agrees, check.Reason);
         check.Differences.IsEmpty.Should().BeTrue();
@@ -48,7 +48,7 @@ public class MartenEditPreviewTests
         string edited = $$"""{"Id":"{{Id}}","Name":"a","Legacy":42}""";
         string roundTrip = store.Options.Serializer().ToJson(new PreviewedThing { Id = Guid.Parse(Id), Name = "a" });
 
-        StorePreviewCheck check = await MartenEditPreview.CheckAsync(store, typeof(PreviewedThing), Id, edited, roundTrip, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, typeof(PreviewedThing), Id, edited, roundTrip, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Agrees, check.Reason);
         check.StoreJson.Should().NotContain("Legacy");
@@ -65,7 +65,7 @@ public class MartenEditPreviewTests
         string other = Guid.NewGuid().ToString();
         string edited = Json(other, "a");
 
-        StorePreviewCheck check = await MartenEditPreview.CheckAsync(store, typeof(PreviewedThing), Id, edited, edited, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, typeof(PreviewedThing), Id, edited, edited, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Refused);
         check.IsDisagreement.Should().BeTrue();
@@ -83,8 +83,8 @@ public class MartenEditPreviewTests
         string edited = Json(Id, "a");
         string notWhatMartenKeeps = $$"""{"Id":"{{Id}}","Name":"b"}""";
 
-        StorePreviewCheck check = await MartenEditPreview.CheckAsync(
-            store, typeof(PreviewedThing), Id, edited, notWhatMartenKeeps, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(
+            store, MartenStoreText.Instance, typeof(PreviewedThing), Id, edited, notWhatMartenKeeps, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Disagrees);
         check.IsDisagreement.Should().BeTrue();
@@ -97,11 +97,11 @@ public class MartenEditPreviewTests
         using DocumentStore store = Store();
         string edited = $$$"""{"Id":"{{{Id}}}","Name":{"not":"a string"}}""";
 
-        StorePreviewCheck check = await MartenEditPreview.CheckAsync(store, typeof(PreviewedThing), Id, edited, edited, Token);
+        StorePreviewCheck check = await StoreEditPreview.CheckAsync(store, MartenStoreText.Instance, typeof(PreviewedThing), Id, edited, edited, Token);
 
         check.Verdict.Should().Be(StorePreviewVerdict.Refused);
         check.Reason.Should().NotBeNullOrWhiteSpace();
-        check.Reason!.Length.Should().BeLessThanOrEqualTo(MartenEditPreview.MaxReasonLength + 64);
+        check.Reason!.Length.Should().BeLessThanOrEqualTo(StoreEditPreview.MaxReasonLength + 64);
     }
 
     private static string Json(string id, string name) => $$"""{"Id":"{{id}}","Name":"{{name}}"}""";

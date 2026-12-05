@@ -688,7 +688,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
 
     /// <summary>
     /// Builds the preview for a row that is there, once its concrete type is settled, and lays Marten's own preview of
-    /// the same save beside a ready one (<see cref="MartenEditPreview" />: no connection, nothing written).
+    /// the same save beside a ready one (<see cref="StoreEditPreview" />: no connection, nothing written).
     /// </summary>
     private static async Task<WritePreview> PreviewRowAsync(
         WriteTarget writeTarget,
@@ -706,8 +706,8 @@ internal sealed class DocumentWriteService : IDocumentWriteService
             return preview;
         }
 
-        StorePreviewCheck check = await MartenEditPreview
-            .CheckAsync(resolved.Store, documentType, id, editedJson, roundTrip, cancellationToken)
+        StorePreviewCheck check = await StoreEditPreview
+            .CheckAsync(resolved.Store, MartenStoreText.Instance, documentType, id, editedJson, roundTrip, cancellationToken)
             .ConfigureAwait(false);
 
         return preview with { StoreCheck = check };

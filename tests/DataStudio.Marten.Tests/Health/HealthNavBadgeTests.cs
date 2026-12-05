@@ -1,4 +1,3 @@
-using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Events;
 using DataStudio.Marten.Tests.Projections;
 using DataStudio.Marten.Tests.Support;
@@ -168,7 +167,7 @@ public class HealthNavBadgeTests
                 authorization,
                 sources.Resolver(authorization),
                 sources,
-                [new MartenNavIndicatorContributor(events, projections)],
+                [new StoreNavIndicatorContributor(events, projections)],
                 new StudioSnapshotCache(),
                 NullLogger<NavIndicatorService>.Instance,
                 harness.Health);
