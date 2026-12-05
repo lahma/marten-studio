@@ -1,9 +1,11 @@
 using System.Runtime.CompilerServices;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 using DataStudio.Database.Services.Settings;
+using DataStudio.Database.Services.Sources;
 using DataStudio.Fisher;
 using DataStudio.Fisher.Internal;
 using DataStudio.Fisher.Services;
@@ -68,8 +70,19 @@ public static class FisherDataStudioBuilderExtensions
     {
         IServiceCollection services = builder.Services;
 
-        // First, so that an engine registered alone, and a second database module in this container, are refused before anything of this
-        // one is registered: the claim on the source seam is the core's, the module's marker the shell's, and the SQLite module's registration makes both with this module's name.
+        // First, so that an engine registered alone, and a second database module in this container, are refused before anything of this one is registered: the claim on the source
+        // seam is the core's and the module's marker the shell's. The SQLite module's registration below makes both again with this module's name, which changes nothing.
+        StudioSourceSeamClaim.Claim(services, FisherDescriptor.Marker.RegisteredBy, byModule: true, SqliteWords.EngineBesideModule);
+        StudioRegistrationMarker.Claim(services, FisherDescriptor.Marker);
+
+        // What makes this module's source seam its own: the stores it registered, their files and their tenants, in place of the SQLite module's data sources. Registered before the SQLite
+        // module's registration, which only adds its own provider where none is registered (TryAdd), so that the one that answers is this one. Nothing here connects, builds a store or
+        // reads a file: the registry scans the collection on first use, and the reader opens nothing of Fisher's.
+        services.TryAddSingleton(new FisherStoreRegistry(services));
+        services.TryAddSingleton<FisherTenancyReader>();
+        services.TryAddScoped<FisherTenantDiscovery>();
+        services.TryAddScoped<IStudioSourceProvider, FisherSourceProvider>();
+
         // Everything the SQLite pages render with is registered there; what follows is this module's own options.
         SqliteCoreRegistration.Add(
             services,

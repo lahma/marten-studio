@@ -21,3 +21,58 @@ internal static class FisherText
     /// <summary>The Fisher module's words: the one instance.</summary>
     public static DatabaseText Instance { get; } = SqliteText.Create(OptionsName, ScopePolicyOptionName);
 }
+
+/// <summary>
+/// The sentences the Fisher module itself says to a host or a visitor - a store that is not there, a file that has not been created, a tenant registry the studio could not read - as one
+/// place for them to be read, pinned and reworded (<c>FisherWordsTests</c>), beside <see cref="FisherText" />, which holds the words the shared studio says in this module's name.
+/// No sentence names another module's product or driver, and none carries a connection string: a file is named by its path's file name, never by its path.
+/// </summary>
+internal static class FisherWords
+{
+    /// <summary>A store key the registry does not hold.</summary>
+    /// <param name="key">The key, already bounded by the caller where a visitor chose it.</param>
+    public static string NoStoreRegistered(string key) => "No Fisher store is registered under '" + key + "'.";
+
+    /// <summary>A store that would not build; the exception's type, never its words, which may be the host's own.</summary>
+    /// <param name="exceptionType">The exception's type name.</param>
+    public static string StoreCouldNotBeBuilt(string exceptionType) =>
+        "the store could not be built (" + exceptionType + "): the application's own log and its Fisher configuration say why.";
+
+    /// <summary>A database whose file is not there, which the studio shows and never opens.</summary>
+    /// <param name="database">The database's name, escaped and bounded.</param>
+    /// <param name="file">The file's name, without its directory.</param>
+    /// <param name="storeKey">The store's key.</param>
+    public static string DatabaseNotCreated(string database, string file, string storeKey) =>
+        "The database '" + database + "' of store '" + storeKey + "' has not been created: its file '" + file + "' does not exist yet, and Data Studio never creates one.";
+
+    /// <summary>A scope that names a tenant the database does not hold.</summary>
+    /// <param name="tenant">The tenant, escaped and bounded.</param>
+    /// <param name="database">The database's name, escaped and bounded.</param>
+    /// <param name="storeKey">The store's key.</param>
+    public static string NotATenant(string tenant, string database, string storeKey) =>
+        "'" + tenant + "' is not a tenant of database '" + database + "' in Fisher store '" + storeKey + "'.";
+
+    /// <summary>A scope that names a database the store does not hold.</summary>
+    /// <param name="database">The database's name, escaped and bounded.</param>
+    /// <param name="storeKey">The store's key.</param>
+    public static string NoDatabase(string database, string storeKey) =>
+        "Fisher store '" + storeKey + "' has no database with the identity '" + database + "'.";
+
+    /// <summary>The tenant registry's file is not there, so no tenant of it is listed.</summary>
+    /// <param name="file">The registry file's name, without its directory.</param>
+    public static string RegistryNotCreated(string file) =>
+        "The tenant registry has not been created: its file '" + file + "' or its tenants table does not exist yet, and Data Studio never creates one.";
+
+    /// <summary>The tenant registry was handed to Fisher as a data source, so there is no connection string for the studio to read it with.</summary>
+    public static string RegistryNotReadable =>
+        "The tenant registry is not readable by Data Studio: the application gave it to Fisher as a data source and not as a connection string, so its tenants are not listed.";
+
+    /// <summary>The tenant registry could not be read this time.</summary>
+    /// <param name="exceptionType">The exception's type name.</param>
+    public static string RegistryReadFailed(string exceptionType) =>
+        "The tenant registry could not be read (" + exceptionType + "), so its tenants are not listed.";
+
+    /// <summary>The store's tenant source is the application's own, which Data Studio does not ask to list its tenants.</summary>
+    public static string SourceNotListed =>
+        "The store's tenants come from a source of the application's own, which Data Studio does not ask to list: only the default tenant is shown.";
+}
