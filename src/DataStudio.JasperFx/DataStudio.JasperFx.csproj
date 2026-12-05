@@ -1,0 +1,96 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <AssemblyName>DataStudio.JasperFx</AssemblyName>
+    <!-- Not DataStudio.JasperFx: a namespace of that name would shadow JasperFx.* (JasperFx.Events, JasperFx.MultiTenancy) for every file in a DataStudio.* namespace that writes it partly qualified. -->
+    <RootNamespace>DataStudio.StoreKit</RootNamespace>
+    <PackageId>DataStudio.JasperFx</PackageId>
+    <Title>Data Studio store kit</Title>
+    <IsPackable>true</IsPackable>
+    <Product>Data Studio</Product>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>eventstore;event-sourcing;projections;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
+    <Description>The pages and services every Data Studio event-store module shares: documents, streams and events, projections and the async daemon, tenants and stores. A host does not reference it: a store module (DataStudio.Marten) brings it.</Description>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- A new id has no release to compare with (3.0.0-preview.6 is the last before its first): no baseline until the release that follows, as DataStudio.Database has. -->
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
+    <!-- Selects the conditional JasperFx.Events PackageVersion row in Directory.Packages.props (AGENTS.md D3). -->
+    <DataStudioStoreKitPinsJasperFx>true</DataStudioStoreKitPinsJasperFx>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../icon.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- The event-store vocabulary the models this kit takes are written in: JasperFx.Events (it brings JasperFx), at the floor Marten 10 and Fisher 2 both declare. No store library
+       (Marten, Fisher), no Weasel, no driver. StoreKitFenceTests holds that at this file, the restore graph and the built references. -->
+  <ItemGroup>
+    <PackageReference Include="JasperFx.Events" />
+  </ItemGroup>
+
+  <!-- The shell this kit draws into, the database core and the database kit under it: nothing else. No store library, no database driver, no Kafka client, no other module.
+       DataStudio.JasperFx is packed with an exact dependency on each of the three. -->
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio/DataStudio.csproj" />
+    <ProjectReference Include="../DataStudio.Database.Core/DataStudio.Database.Core.csproj" />
+    <ProjectReference Include="../DataStudio.Database/DataStudio.Database.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DataStudio.Marten" />
+    <InternalsVisibleTo Include="DataStudio.Marten.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Marten.Integration.Tests" />
+  </ItemGroup>
+
+  <!--
+    The kit depends on exactly its own DataStudio, DataStudio.Database.Core and DataStudio.Database: `[x.y.z]` for each in the nuspec, not NuGet's default `>= x.y.z`. The assemblies
+    are one program split in files - each of the three grants this assembly its internals - so a kit beside another build of any is a MissingMethodException on the first internal
+    signature that moved. The same mechanism, for the same reason, as DataStudioDatabasePinsShellExactly in src/DataStudio.Database/DataStudio.Database.csproj (GenerateNuspec hands
+    PackTask @(_ProjectReferencesWithVersions); bracketing each version after _GetProjectReferenceVersions is the whole change; both names are NuGet-private, so the build's Pack
+    target also asserts the nuspec text). A host that ends up with another build anyway is stopped at startup by the module's version guard.
+  -->
+  <Target Name="DataStudioStoreKitPinsShellExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio'))' == ''"
+           Text="DataStudio.JasperFx must depend on exactly its own DataStudio build, and pack found no DataStudio project reference to pin." />
+  </Target>
+
+  <Target Name="DataStudioStoreKitPinsCoreExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Database.Core'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Database.Core'))' == ''"
+           Text="DataStudio.JasperFx must depend on exactly its own DataStudio.Database.Core build, and pack found no DataStudio.Database.Core project reference to pin." />
+  </Target>
+
+  <Target Name="DataStudioStoreKitPinsDatabaseKitExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Database'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Database'))' == ''"
+           Text="DataStudio.JasperFx must depend on exactly its own DataStudio.Database build, and pack found no DataStudio.Database project reference to pin." />
+  </Target>
+
+</Project>

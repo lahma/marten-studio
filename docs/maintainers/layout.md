@@ -51,6 +51,9 @@ src/DataStudio.Database/Services/Query/      The console's gate, audit and log (
 src/DataStudio.Database/Services/Relationships/  The relationship graph's model, layout and diagram
 src/DataStudio.Database/Services/Settings/  The module as a module of the shell, its descriptor, the kit's settings seam, the bounds every module's options share and its one registration
 src/DataStudio.Database/Services/Sources/   The source resolver and the seams a module fills (nav indicators, relationship nodes)
+src/DataStudio.JasperFx/                 The store kit, a Razor Class Library under every event-store module: the pages and services they share (documents, streams and events,
+                                         projections and the async daemon, tenants and stores), with no store library, no Weasel and no database driver. Built on the shell, DataStudio.Database.Core,
+                                         DataStudio.Database and JasperFx.Events alone (StoreKitFenceTests); its namespace is DataStudio.StoreKit (a DataStudio.JasperFx would shadow JasperFx.*). It holds only its package and an anchor type so far; every type is internal
 src/DataStudio.Postgres.Diagnostics/          The diagnostics engine, with no ASP.NET Core: the health sweep and its
                                          checks, the facts readers, the sources, the settings seam and IPostgresDiagnostics.
                                          References no Marten, no Marten module and no web stack (PostgresFenceTests,

@@ -99,7 +99,7 @@ public class SqlitePackReadinessTests
         sqlite.Should().BeGreaterThan(Array.FindIndex(items, static x => x.Contains("ShellPackageId", StringComparison.Ordinal)));
 
         publish.Should().Contain("AssertPackingAtTheSqliteFloor();", "Pack refuses a Microsoft.Data.Sqlite.Core that is not the floor before it packs anything");
-        publish.Should().Contain("DatabaseCoreProject, DiagnosticsProject, ShellProject, DatabaseKitProject, PostgresProject, MartenProject, SqliteProject,");
+        publish.Should().Contain("DatabaseCoreProject, DiagnosticsProject, ShellProject, DatabaseKitProject, PostgresProject, StoreKitProject, MartenProject, SqliteProject,");
         publish.Should().Contain(".SetProperty(SqliteVersionProperty, SqliteFloor)", "said explicitly, so that an environment variable of that name cannot change what is packed");
     }
 
