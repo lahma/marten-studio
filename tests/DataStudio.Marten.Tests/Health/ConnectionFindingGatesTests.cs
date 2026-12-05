@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Services;
 using DataStudio.Postgres.Services.Database;
 

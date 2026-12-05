@@ -1,7 +1,7 @@
 using System.Globalization;
 
 using DataStudio.Database.Services.Database;
-using DataStudio.Postgres.Services.Health;
+using DataStudio.Database.Services.Health;
 
 namespace DataStudio.Postgres.Services.Database;
 

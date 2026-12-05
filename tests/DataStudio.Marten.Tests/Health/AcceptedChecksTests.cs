@@ -1,4 +1,5 @@
 using Bunit;
+using DataStudio.Database.Services.Health;
 
 using DataStudio.Marten.Components.Pages;
 using DataStudio.Marten.Services.Configuration;

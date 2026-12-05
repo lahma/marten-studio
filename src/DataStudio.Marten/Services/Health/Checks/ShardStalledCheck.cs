@@ -1,4 +1,5 @@
 using System.Globalization;
+using DataStudio.Database.Services.Health;
 
 using DataStudio.Marten.Services.Projections;
 using DataStudio.Postgres.Services.Health;

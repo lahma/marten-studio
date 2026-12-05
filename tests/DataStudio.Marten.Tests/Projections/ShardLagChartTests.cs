@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DataStudio.Database.Services.Health;
 
 using AngleSharp.Dom;
 
@@ -9,7 +10,6 @@ using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 
-using DataStudio.Postgres.Services.Health;
 
 using Page = DataStudio.Marten.Components.Pages.Projections.Projections;
 

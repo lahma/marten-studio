@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using DataStudio.Database.Services.Health;
 
 namespace DataStudio.Postgres.Services.Health;
 

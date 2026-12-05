@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
+using DataStudio.Database.Services.Health;
 
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;

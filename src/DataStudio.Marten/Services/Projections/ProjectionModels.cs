@@ -1,10 +1,10 @@
 using System.Globalization;
+using DataStudio.Database.Services.Health;
 
 using JasperFx.Events.Projections;
 
 using Marten;
 
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Services.Projections;

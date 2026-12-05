@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Tests.Support;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;

@@ -1,4 +1,5 @@
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Health;
 
 namespace DataStudio.Postgres.Services.Health.Checks;
 

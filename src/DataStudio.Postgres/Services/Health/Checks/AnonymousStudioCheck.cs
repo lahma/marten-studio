@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Internal;
 using DataStudio.Services.Settings;
 

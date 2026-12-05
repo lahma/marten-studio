@@ -1,4 +1,5 @@
 using AngleSharp.Dom;
+using DataStudio.Database.Services.Health;
 
 using Bunit;
 

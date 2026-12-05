@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using DataStudio.Database.Services.Health;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;

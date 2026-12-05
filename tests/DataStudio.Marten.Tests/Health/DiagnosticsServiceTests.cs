@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;

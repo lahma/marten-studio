@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Query;
 using System.Reflection;
 using System.Text;

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using DataStudio.Database.Services.Health;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;

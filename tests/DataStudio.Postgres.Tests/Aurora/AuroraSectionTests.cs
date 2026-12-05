@@ -1,4 +1,5 @@
 using Bunit;
+using DataStudio.Database.Services.Health;
 
 using DataStudio.Postgres.Components.Pages.Server;
 using DataStudio.Postgres.Components.Shared;
