@@ -20,8 +20,9 @@ namespace DataStudio.Sqlite.Services.Sqlite;
 /// <remarks>
 /// <para>
 /// The module supplies what makes it itself: its <see cref="StudioRegistrationMarker" />, its <see cref="StudioDescriptor" /> and its <see cref="IDatabaseSettings" />, which one
-/// instance of its own options answers. The options themselves, and their validation, are the caller's: nothing here reads <see cref="SqliteOptions" /> but the default source provider
-/// that <c>AddSqlite()</c> relies on, and a module that answers the seams itself registers its own before it calls this, so that its provider is the one that answers.
+/// instance of its own options answers. The options themselves, and their validation, are the caller's: nothing here reads <see cref="SqliteOptions" /> but the SQLite module's own source
+/// provider that <c>AddSqlite()</c> relies on. A module that answers the source seam itself passes the registration of its own provider (<c>registerSources</c>), which is then the only
+/// provider of the container: the SQLite module's provider and its registry are not registered under that module's marker, so a host's own SQLite data source is never one of its sources.
 /// </para>
 /// <para>
 /// <b>Nothing here changes how the host behaves.</b> Every service is registered with <c>TryAdd</c>, so an application that registered its own first is the one that answers.
@@ -34,12 +35,17 @@ internal static class SqliteCoreRegistration
     /// <param name="marker">The module being registered; a different database module already registered is refused.</param>
     /// <param name="descriptor">The module's descriptor.</param>
     /// <param name="settings">How the module's settings are built from the container: one instance, live over its options and the shell's settings.</param>
+    /// <param name="registerSources">
+    /// The registration of the module's own source provider, called after the claims and in place of the SQLite module's: <see langword="null" /> registers the SQLite module's, over the
+    /// application's own data sources.
+    /// </param>
     /// <exception cref="InvalidOperationException">Another database module, or an engine alone, is already registered in this container.</exception>
     public static void Add(
         IServiceCollection services,
         StudioRegistrationMarker marker,
         StudioDescriptor descriptor,
-        Func<IServiceProvider, IDatabaseSettings> settings)
+        Func<IServiceProvider, IDatabaseSettings> settings,
+        Action<IServiceCollection>? registerSources = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(marker);
@@ -47,9 +53,23 @@ internal static class SqliteCoreRegistration
         ArgumentNullException.ThrowIfNull(settings);
 
         // First, so that an engine registered alone (which registers the same source seam) and a second database module in this container are refused before
-        // anything of this one is registered: the claim on the seam is the core's, the module's marker the shell's.
-        StudioSourceSeamClaim.Claim(services, marker.RegisteredBy, byModule: true, SqliteWords.EngineBesideModule);
-        StudioRegistrationMarker.Claim(services, marker);
+        // anything of this one is registered: the claim on the seam is the core's, the module's marker the shell's. Both or neither: a refusal leaves the collection as it found it.
+        int registered = services.Count;
+
+        try
+        {
+            StudioSourceSeamClaim.Claim(services, marker.RegisteredBy, byModule: true, SqliteWords.EngineBesideModule);
+            StudioRegistrationMarker.Claim(services, marker);
+        }
+        catch (InvalidOperationException)
+        {
+            while (services.Count > registered)
+            {
+                services.RemoveAt(services.Count - 1);
+            }
+
+            throw;
+        }
 
         // The database's own descriptor, as itself: the static instance, never composed.
         services.TryAddSingleton(descriptor);
@@ -64,12 +84,21 @@ internal static class SqliteCoreRegistration
         // What the database kit's pages render with: the scope, authorization, capability and audit services, the browser's per-circuit memory, the module itself and Find.
         DatabaseKitRegistration.AddDatabaseKit(services);
 
-        // The registry captures this collection and scans it lazily, on first use: the registration may be called before the application registers its data source, and a scan
-        // now would find nothing. A singleton built by the container, so the provider it is handed is the root one - what the default source and every factory resolve from.
-        services.TryAddSingleton(provider => new SqliteSourceRegistry(services, provider, provider.GetService<TimeProvider>()));
+        if (registerSources is not null)
+        {
+            // The module answers the source seam itself, over what it owns: the SQLite module's registry and provider are not registered, so nothing of the application's own data sources
+            // is a source of this module.
+            registerSources(services);
+        }
+        else
+        {
+            // The registry captures this collection and scans it lazily, on first use: the registration may be called before the application registers its data source, and a scan
+            // now would find nothing. A singleton built by the container, so the provider it is handed is the root one - what the default source and every factory resolve from.
+            services.TryAddSingleton(provider => new SqliteSourceRegistry(services, provider, provider.GetService<TimeProvider>()));
 
-        // The source provider is scoped, as the seam asks: its refresh generation is the circuit's.
-        services.TryAddScoped<IStudioSourceProvider, SqliteSourceProvider>();
+            // The source provider is scoped, as the seam asks: its refresh generation is the circuit's.
+            services.TryAddScoped<IStudioSourceProvider, SqliteSourceProvider>();
+        }
 
         // The shared seams only a UI has, answered for SQLite: no document, event or projection screen to link to.
         services.TryAddSingleton<IStudioLinks>(SqliteLinks.Instance);

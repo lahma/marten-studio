@@ -30,6 +30,43 @@ public class FisherSourceProviderTests
         files.Entries().Should().BeEmpty("registering the module and resolving its services opens nothing");
     }
 
+    /// <summary>
+    /// Under the Fisher module the SQLite pages' sources are the stores' files and nothing else: a SQLite data source the application also registered is never one of them, and
+    /// the SQLite module's own provider and registry are not in the container.
+    /// </summary>
+    [Fact]
+    public async Task A_sqlite_data_source_of_the_application_is_never_a_source_under_the_Fisher_module()
+    {
+        using TempFiles files = new();
+        using ServiceProvider host = FisherHost.Build(register: services =>
+        {
+            services.AddFisher(options => options.Connection(files.ConnectionStringFor("main.db")));
+            services.AddSingleton<System.Data.Common.DbDataSource>(new Weasel.Sqlite.SqliteDataSource(files.ConnectionStringFor("other.db")));
+            services.AddKeyedSingleton<System.Data.Common.DbDataSource>("reports", new Weasel.Sqlite.SqliteDataSource(files.ConnectionStringFor("reports.db")));
+        });
+        using IServiceScope scope = host.CreateScope();
+        IStudioSourceProvider provider = scope.ServiceProvider.GetRequiredService<IStudioSourceProvider>();
+        CancellationToken ct = TestContext.Current.CancellationToken;
+
+        provider.Should().BeOfType<FisherSourceProvider>();
+        host.GetService<SqliteSourceRegistry>().Should().BeNull("the SQLite module's registry of the application's data sources is not registered under the Fisher module");
+
+        StudioSourceRegistration registration = provider.Registrations().Should().ContainSingle().Subject;
+        registration.Should().Be(new StudioSourceRegistration("default", "Default", StudioSourceKind.Store));
+        provider.TryResolve(registration, out IStudioSource? source).IsAvailable.Should().BeTrue();
+        (await source!.DatabasesAsync(ct)).Select(static x => x.Identity).Should().Equal("main.db");
+
+        List<string> listed = [];
+        await foreach (StudioListedDatabase database in provider.ListUnattendedAsync(ct))
+        {
+            listed.Add(database.Source.Key + ":" + database.DatabaseId);
+        }
+
+        listed.Should().Equal("default:main.db");
+        (await provider.ResolveUnattendedAsync("reports", string.Empty, ct)).Outcome.Should().Be(StudioUnattendedOutcome.NotFound);
+        files.Entries().Should().BeEmpty();
+    }
+
     [Fact]
     public async Task It_lists_exactly_the_stores_and_their_files_and_creates_nothing()
     {
