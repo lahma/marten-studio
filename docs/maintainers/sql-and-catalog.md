@@ -8,7 +8,9 @@ This is the full text of D13 (the Postgres SQL console), D52 (the SQLite module'
 capability like any other. What makes it safe is `SET TRANSACTION READ ONLY` plus `statement_timeout` and
 an optional `SET LOCAL ROLE`, not the statement parser — the parser exists to produce a nicer error
 message, and treating it as the security boundary is how these features get CVEs. `README.md` says it
-plainly: grant it to people you would give `psql` to.
+plainly: grant it to people you would give `psql` to. Since 3.0 the console's gate, audit and log are the database kit's
+(`DatabaseConsoleService`, D51) and this guard is the Postgres module's engine (`PostgresConsoleEngine`), so a second module brings
+its own guard and never weakens this one.
 
 **The describe (1.2).** `ReadOnlySqlSession.ReadAsync` first runs the statement with `CommandBehavior.SchemaOnly` (Npgsql
 sends Parse, Describe(statement) and Sync, never Bind or Execute; read at v9.0.4 and v10.0.3), inside the console's
