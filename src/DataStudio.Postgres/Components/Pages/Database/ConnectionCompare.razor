@@ -22,7 +22,8 @@
     no copy past the call: the textarea is not bound (it is read from the browser when Compare is pressed, in chunks well under the
     circuit's 32 KB receive limit - PlanPaste's hand-over), the chunks are assembled into a buffer that is emptied as the call
     returns, and what stays on the page is the service's answer, which holds redacted records and the names of keywords.
-    Clear throws the textarea away (a new element) and the answer with it; leaving the page disposes both.
+    Clear throws the textarea away (a new element) and the answer with it, one still on its way included; leaving the page
+    disposes both.
 
     A refusal says a keyword's name and never its value. "Npgsql could not read this connection string" says nothing more.
 
@@ -140,6 +141,10 @@
         showAll = false;
         self ??= DotNetObjectReference.Create(this);
 
+        // Clear pressed while the text is on its way throws this comparison away. The button is disabled then, but a click the
+        // browser sent before it drew that still reaches the server, and the answer must not come back after the box has gone.
+        int started = generation;
+
         try
         {
             StudioScope? scope = State.ActiveScope;
@@ -162,9 +167,9 @@
                 return;
             }
 
-            if (disposed)
+            if (disposed || generation != started)
             {
-                // The page went while the text was on its way: nothing is kept, nothing is sent on.
+                // The page went, or Clear was pressed, while the text was on its way: nothing is kept, nothing is sent on.
                 received = new StringBuilder();
                 return;
             }
@@ -182,7 +187,8 @@
             else
             {
                 // The text is an argument and is dropped by the service; the buffer is emptied below, whatever happens.
-                result = await Comparer.CompareAsync(scope, received.ToString(), lifetime.Token);
+                ConnectionCompareView answer = await Comparer.CompareAsync(scope, received.ToString(), lifetime.Token);
+                result = generation == started ? answer : null;
             }
         }
         catch (OperationCanceledException)
@@ -191,7 +197,7 @@
         catch (Exception exception)
         {
             // On the page, not only in a log: a failure the visitor cannot see is a button that does nothing. The type only.
-            failure = "The comparison failed (" + exception.GetType().Name + ").";
+            failure = generation == started ? "The comparison failed (" + exception.GetType().Name + ")." : null;
         }
         finally
         {
