@@ -52,6 +52,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DataStudio.Sqlite.Tests" />
+    <InternalsVisibleTo Include="DataStudio.Fisher" />
+    <InternalsVisibleTo Include="DataStudio.Fisher.Tests" />
   </ItemGroup>
 
   <!--

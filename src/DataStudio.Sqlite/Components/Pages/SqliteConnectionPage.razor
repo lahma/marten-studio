@@ -1,11 +1,10 @@
 @page "/sqlite/database/connection"
 @using System.Globalization
-@using Microsoft.Extensions.Options
 @using DataStudio.Sqlite.Internal.Sql
 @implements IAsyncDisposable
 @inject ISqliteConnectionReader Reader
 @inject StudioState State
-@inject IOptions<SqliteOptions> Options
+@inject IDatabaseSettings Settings
 @inject NavigationManager Navigation
 
 @*
@@ -272,7 +271,7 @@
     private SqliteConnectionRead? read;
     private string? error;
 
-    private string Seconds => SqliteReadConnection.Seconds(Options.Value.QueryTimeout);
+    private string Seconds => SqliteReadConnection.Seconds(Settings.QueryTimeout);
 
     protected override void OnInitialized() => State.ScopeChanged += OnScopeChangedAsync;
 

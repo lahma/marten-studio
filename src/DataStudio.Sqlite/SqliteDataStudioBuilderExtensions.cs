@@ -1,20 +1,12 @@
 using System.Runtime.CompilerServices;
 
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
-using DataStudio.Database.Services;
-using DataStudio.Database.Services.Database;
-using DataStudio.Database.Services.Live;
-using DataStudio.Database.Services.Query;
 using DataStudio.Database.Services.Settings;
-using DataStudio.Database.Services.Sources;
 using DataStudio.Services.Settings;
 using DataStudio.Sqlite;
 using DataStudio.Sqlite.Internal;
-using DataStudio.Sqlite.Services.Database;
-using DataStudio.Sqlite.Services.Sources;
 using DataStudio.Sqlite.Services.Sqlite;
 
 namespace DataStudio;
@@ -77,22 +69,15 @@ public static class SqliteDataStudioBuilderExtensions
     {
         IServiceCollection services = builder.Services;
 
-        // First, so that an engine registered alone (which registers the same source seam) and a second database module in this container are refused before
-        // anything of this one is registered: the claim on the seam is the core's, the module's marker the shell's.
-        StudioSourceSeamClaim.Claim(services, SqliteDescriptor.Marker.RegisteredBy, byModule: true, SqliteWords.EngineBesideModule);
-        StudioRegistrationMarker.Claim(services, SqliteDescriptor.Marker);
-
-        // The database's own descriptor, as itself: the static instance, never composed.
-        services.TryAddSingleton(SqliteDescriptor.Instance);
-
-        // The module's settings answer the kit's interface: one instance, live over the options and the shell's settings.
-        services.TryAddSingleton<IDatabaseSettings>(static provider => new SqliteSettings(
-            provider.GetRequiredService<IOptions<SqliteOptions>>(),
-            provider.GetRequiredService<IShellSettings>()));
-
-        // One process-wide memory of which anomalies have already been reported, so a failure on a path every open page polls is a Warning once per source, database and
-        // exception type per ten minutes and Debug in between. The host's TimeProvider when it registered one, the system clock when not.
-        services.TryAddSingleton(static provider => new StudioLogThrottle(provider.GetService<TimeProvider>() ?? TimeProvider.System));
+        // First, so that an engine registered alone and a second database module in this container are refused before anything of this one is registered. Everything the
+        // SQLite pages render with is registered there (and a module built on this one calls the same method); what follows is this module's options.
+        SqliteCoreRegistration.Add(
+            services,
+            SqliteDescriptor.Marker,
+            SqliteDescriptor.Instance,
+            static provider => new SqliteSettings(
+                provider.GetRequiredService<IOptions<SqliteOptions>>(),
+                provider.GetRequiredService<IShellSettings>()));
 
         // The bounds the options share with every database module, then this module's own: the names its sources go by.
         OptionsBuilder<SqliteOptions> optionsBuilder = services
@@ -106,45 +91,6 @@ public static class SqliteDataStudioBuilderExtensions
         {
             optionsBuilder.Configure(configure);
         }
-
-        // What the database kit's pages render with: the scope, authorization, capability and audit services, the browser's per-circuit memory, the module itself and Find.
-        DatabaseKitRegistration.AddDatabaseKit(services);
-
-        // The registry captures this collection and scans it lazily, on first use: the registration may be called before the application registers its data source, and a scan
-        // now would find nothing. A singleton built by the container, so the provider it is handed is the root one - what the default source and every factory resolve from.
-        services.TryAddSingleton(provider => new SqliteSourceRegistry(services, provider, provider.GetService<TimeProvider>()));
-
-        // The source provider is scoped, as the seam asks: its refresh generation is the circuit's.
-        services.TryAddScoped<IStudioSourceProvider, SqliteSourceProvider>();
-
-        // The shared seams only a UI has, answered for SQLite: no document, event or projection screen to link to.
-        services.TryAddSingleton<IStudioLinks>(SqliteLinks.Instance);
-
-        // The database's half of the rail (D34): its links carry the scope and two entries follow the scope's state. There is nothing to badge.
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IStudioModuleRail, PlainDatabaseModuleRail>());
-
-        // The database browser: the catalog source and the engine are singletons (what they say is a fact about the database, and the kit's catalog caches it for every circuit), the row
-        // source is scoped, like the gate it stands behind. The kit's catalog, gate, object service, row service, Relationships and Find's relation kind read through them (D51); the
-        // module registers no graph rules, so a table is a table. Registered before AddDatabaseBrowser, which a host with no such source never calls.
-        services.TryAddSingleton<IDatabaseEngine>(SqliteEngine.Instance);
-        services.TryAddSingleton<IDatabaseCatalogSource, SqliteCatalogSource>();
-        services.TryAddScoped<IDatabaseRowSource, SqliteRowSource>();
-
-        // Who owns what: nobody - a SQLite source declares no store, so every object is the application's own, and its one schema is the source's.
-        services.TryAddScoped<IDatabaseDeclarationsSource, SqliteDatabaseDeclarationsSource>();
-        DatabaseKitRegistration.AddDatabaseBrowser(services);
-
-        // The SQL console: the kit's gate, audit and log (D51) over this module's engine - the one statement on the guarded connection (D52), the Explain prefix and the library check. The
-        // engine is a singleton (it keeps the library's version once read); the kit's service is scoped, like the gate it stands behind.
-        services.TryAddSingleton<IDatabaseConsoleEngine>(static provider => new SqliteConsoleEngine(provider.GetService<TimeProvider>(), null));
-        DatabaseKitRegistration.AddDatabaseConsole(services);
-
-        // The overview's read: scoped, like every data service, behind the scope policy alone.
-        services.TryAddScoped<ISqliteOverviewReader, SqliteOverviewReader>();
-
-        // The Connection and Storage pages' reads: scoped as well, behind the scope policy alone (neither page is a read authorized like a write).
-        services.TryAddScoped<ISqliteConnectionReader, SqliteConnectionReader>();
-        services.TryAddScoped<ISqliteStorageReader, SqliteStorageReader>();
     }
 
     /// <summary>The options every database module shares, as the shared validation reads them.</summary>
