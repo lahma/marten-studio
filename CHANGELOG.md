@@ -33,7 +33,7 @@ The sixth preview of 3.0.
   never pooled, with `PRAGMA query_only` on, an authorizer that denies everything but reads (and `ATTACH`, which also stops `VACUUM INTO`), a 2 s busy
   timeout, a 64 MiB value limit and an interrupt at `QueryTimeout`. A private `:memory:` database is refused, saying why.
 - SQLite: the SQL console, one statement at a time, read-only on that connection, with a 1 MiB value limit (a larger stored value is not selected in the
-  console; `length()` and `substr()` still work), a 100-column and a 127-argument limit, and `EXPLAIN QUERY PLAN` drawn as a tree; there is no
+  console; `length()` still answers for it), a 100-column and a 127-argument limit, and `EXPLAIN QUERY PLAN` drawn as a tree; there is no
   `EXPLAIN ANALYZE` and no notice channel, so it has neither. `QueryTimeout` stops a statement between rows, not inside one. **It is refused on a SQLite older than 3.50.2** (CVE-2025-6965), or one whose version cannot be read, before any
   connection is made, and there is no override: a distribution that backported the fix to an older SQLite is refused by version too, so update the SQLite your
   application runs.

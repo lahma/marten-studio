@@ -206,9 +206,12 @@ types shares the process's memory and CPU with the application. `QueryTimeout` s
 connection only (the browser's own connection keeps its 64 MiB value limit, and reads values up to that size):
 
 - **a value the console builds or reads is at most 1 MiB.** A larger stored value is not selected in the console (the statement fails
-  with `SQLITE_TOOBIG`); `length()` and `substr()` of it still work, so its size and its parts can be read;
-- **a result has at most 100 columns**;
-- **a function call has at most 127 arguments.**
+  with `SQLITE_TOOBIG`); `length()` of it still answers, and the database browser's pages show its start, but `substr()` cannot cut it
+  (SQLite loads the whole value first);
+- **a result has at most 100 columns**: a statement with more is refused before it runs;
+- **a function call has at most 127 arguments.** A table, view or trigger of the database that itself uses a function with more
+  arguments makes the console refuse to run on that database, with a sentence saying so; the database is not damaged, and the browser
+  reads it.
 
 **Extensions and functions the application registers.** Anything the application registers for its whole process (a loadable extension
 it initialised at start, a function added to every connection) is reachable from the console as from any connection of that process; the
