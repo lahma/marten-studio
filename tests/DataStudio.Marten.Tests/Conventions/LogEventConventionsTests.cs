@@ -10,13 +10,13 @@ public class LogEventConventionsTests
     [Fact]
     public void Every_event_id_is_declared_exactly_once_across_src()
     {
-        LogEventScan.AssertEveryIdIsDeclaredOnce("src/DataStudio.Marten", "src/DataStudio.Postgres.Diagnostics");
+        LogEventScan.AssertEveryIdIsDeclaredOnce("src/DataStudio.Marten", "src/DataStudio.JasperFx", "src/DataStudio.Postgres.Diagnostics");
     }
 
     [Fact]
     public void No_log_template_names_a_modules_product()
     {
-        LogEventScan.AssertNoTemplateNamesAProduct("src/DataStudio.Marten", "src/DataStudio.Postgres", "src/DataStudio.Postgres.Diagnostics");
+        LogEventScan.AssertNoTemplateNamesAProduct("src/DataStudio.Marten", "src/DataStudio.JasperFx", "src/DataStudio.Postgres", "src/DataStudio.Postgres.Diagnostics");
     }
 
     /// <summary>The scan's anti-vacuity half: it finds an attribute and a direct call, and ignores one in a comment.</summary>

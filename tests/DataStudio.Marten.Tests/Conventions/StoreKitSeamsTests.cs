@@ -4,7 +4,12 @@ using DataStudio.Marten.Components.Slots;
 using DataStudio.Marten.Services;
 using DataStudio.StoreKit;
 
+using DataStudio.Postgres.Services.Settings;
+
+using Marten;
+
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Tests.Conventions;
 
@@ -87,7 +92,7 @@ public class StoreKitSeamsTests
         kit.ServedAt.Should().Be("marten");
     }
 
-    /// <summary>Every slot the module fills derives from the kit's contract for it, and the kit's <c>Parameters</c> names exactly the contract's parameters.</summary>
+    /// <summary>Every slot the module fills declares exactly the parameters of the kit's contract for it, and the kit's <c>Parameters</c> names exactly the contract's parameters.</summary>
     [Fact]
     public void Every_slot_component_honours_the_kits_contract()
     {
@@ -154,5 +159,51 @@ public class StoreKitSeamsTests
     public void The_kits_history_capacity_is_the_engines()
     {
         DaemonThresholds.HistorySamples.Should().Be(DataStudio.Postgres.Services.Health.HealthHistory.Capacity);
+    }
+
+    /// <summary>The kit's seam is a service of the container: <c>IStoreSettings</c> resolves, and is the very object the module's other settings seams are.</summary>
+    [Fact]
+    public async Task The_store_kits_settings_are_registered_and_are_the_modules_one_settings_object()
+    {
+        ServiceCollection services = new();
+        services.AddLogging();
+        services.AddAuthorizationCore();
+        services.AddMarten(static options => options.Connection("Host=marten-studio-registration.invalid;Database=none;Username=none;Password=none"));
+        services.AddDataStudio().AddMarten();
+
+        await using ServiceProvider provider = services.BuildServiceProvider();
+
+        IStoreSettings store = provider.GetRequiredService<IStoreSettings>();
+
+        store.Should().BeSameAs(provider.GetRequiredService<IStudioSettings>());
+        store.Should().BeSameAs(provider.GetRequiredService<IStoreSettings>(), "a singleton");
+    }
+
+    /// <summary>
+    /// A refused <c>AddMarten()</c> leaves nothing behind: the kit's routes are assigned after the one-database-module refusal in <c>AddMartenServices</c>, not before it. The values are the same in every host
+    /// of the process, so the order is what the source says.
+    /// </summary>
+    [Fact]
+    public void The_kits_routes_are_assigned_after_the_one_database_module_refusal()
+    {
+        string source = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "MartenDataStudioBuilderExtensions.cs"));
+
+        int refusal = source.IndexOf("StudioCoreRegistration.Add(", StringComparison.Ordinal);
+        int configure = source.IndexOf("StoreRoutes.Configure(", StringComparison.Ordinal);
+
+        refusal.Should().BePositive();
+        configure.Should().BeGreaterThan(refusal, "the refusal comes first, so a refused AddMarten() assigns no process-wide route");
+    }
+
+    /// <summary>Beside <c>AddPostgres()</c> the refusal is the one-database-module one, whatever the kit's routes hold.</summary>
+    [Fact]
+    public void A_refused_AddMarten_says_the_database_module_reason()
+    {
+        ServiceCollection services = new();
+        services.AddDataStudio().AddPostgres();
+
+        Action add = () => services.AddDataStudio().AddMarten();
+
+        add.Should().Throw<InvalidOperationException>().Which.Message.Should().NotContain("kit's routes");
     }
 }

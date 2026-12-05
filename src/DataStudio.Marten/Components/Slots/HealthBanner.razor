@@ -94,15 +94,24 @@
     [Parameter]
     public long Refresh { get; set; }
 
-    /// <summary>Raised with an <c>IReadOnlyList&lt;StoreHealthFinding&gt;</c> of what was read.</summary>
+    /// <summary>
+    /// Raised with each finding's code, title and subject when what was read for the scope the slot is given first arrives, and whenever the codes it read change - never for a re-read that found the same,
+    /// so a poll that changes nothing re-renders the slot alone and not the page that hosts it.
+    /// </summary>
     [Parameter]
-    public EventCallback<object> OnFindings { get; set; }
+    public EventCallback<IReadOnlyList<(string Code, string Title, string? Subject)>> OnFindings { get; set; }
 
     private StudioScope? scope => StoreSlotScope.Read(StoreKey, DatabaseId, TenantId);
 
     private readonly CancellationTokenSource disposal = new();
     private IReadOnlyList<HealthReportFinding> findings = [];
     private (StudioScope? Scope, string Codes, long Refresh)? loadedFor;
+
+    // The codes OnFindings last carried for the current scope; null until the first report for it.
+    private string? reportedCodes;
+
+    // The read in flight: a newer one cancels it, and a result that is no longer the current read's is dropped.
+    private CancellationTokenSource? current;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -113,18 +122,38 @@
             return;
         }
 
+        bool scopeChanged = loadedFor is not { } before || before.Scope != wanted.Scope;
+
         loadedFor = wanted;
+        current?.Cancel();
+
+        if (scopeChanged)
+        {
+            // Another scope's findings are never drawn under this one's: they go before the read starts, and the page is told of it when the new read arrives.
+            findings = [];
+            reportedCodes = null;
+        }
 
         if (scope is not { } read)
         {
+            current = null;
             findings = [];
+
+            if (reportedCodes is { Length: > 0 })
+            {
+                await ReportAsync();
+            }
 
             return;
         }
 
+        CancellationTokenSource reading = CancellationTokenSource.CreateLinkedTokenSource(disposal.Token);
+        current = reading;
+        IReadOnlyList<HealthReportFinding> found;
+
         try
         {
-            findings = await Health.CachedFindingsAsync(read, Codes, disposal.Token);
+            found = await Health.CachedFindingsAsync(read, Codes, reading.Token);
         }
         catch (OperationCanceledException)
         {
@@ -135,10 +164,41 @@
             // A banner is a decoration: one that could not be read is no banner, never a broken page - and no banner is never a claim that the store is healthy.
             // Debug: the page loses only a decoration, and the advisor logs its own failures where they happen.
             Logger.LogDebug(exception, "Data Studio could not read the health advisor's cached findings for a banner");
-            findings = [];
+            found = [];
+        }
+        finally
+        {
+            if (ReferenceEquals(current, reading))
+            {
+                current = null;
+            }
+
+            reading.Dispose();
         }
 
-        IReadOnlyList<StoreHealthFinding> reported = [.. findings.Select(static x => new StoreHealthFinding(x.Code, x.Finding.Title, x.Finding.Subject))];
+        if (reading.IsCancellationRequested)
+        {
+            // A newer read - another scope, other codes, a new Refresh - cancelled this one and owns the slot now, whether or not the service honoured the token.
+            return;
+        }
+
+        findings = found;
+        await ReportAsync();
+    }
+
+    private async Task ReportAsync()
+    {
+        string codes = string.Join('|', findings.Select(static x => x.Code));
+
+        if (string.Equals(reportedCodes, codes, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        reportedCodes = codes;
+
+        IReadOnlyList<(string Code, string Title, string? Subject)> reported =
+            [.. findings.Select(static x => (x.Code, x.Finding.Title, x.Finding.Subject))];
 
         await OnFindings.InvokeAsync(reported);
     }

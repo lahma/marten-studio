@@ -125,22 +125,25 @@ public class ProjectionsHealthPageTests
 
     /// <summary>
     /// The backstop for criterion 5 that does not depend on a fake: the screen's own code and the projections service never
-    /// name the calls that sweep or read the lock table, and the screen does name the cache-only read (so the scan is
-    /// reading the right files, and would notice the read being renamed away).
+    /// name the calls that sweep or read the lock table, and neither does the banner slot that reads D01 and D02 for it
+    /// (the page hosts it; since the kit's seams it is the slot, not the page, that reads), which does name the cache-only read (so the scan is reading the right files, and would notice the read being
+    /// renamed away - the page's own D08 read does not stand in for it).
     /// </summary>
     [Fact]
     public void The_projections_screen_and_service_never_name_a_sweep_or_a_lock_table_read()
     {
         string page = File.ReadAllText(Conventions.RepositoryRoot.Combine("src/DataStudio.Marten/Components/Pages/Projections/Projections.razor"));
+        string banner = File.ReadAllText(Conventions.RepositoryRoot.Combine("src/DataStudio.Marten/Components/Slots/HealthBanner.razor"));
         string[] service = [.. Directory.GetFiles(Conventions.RepositoryRoot.Combine("src/DataStudio.Marten/Services/Projections"), "*.cs").Select(File.ReadAllText)];
 
-        foreach (string source in (string[]) [page, .. service])
+        foreach (string source in (string[]) [page, banner, .. service])
         {
             source.Should().NotContain("GetReportAsync").And.NotContain("HealthSweepCache").And.NotContain("HealthSweeper.SweepAsync")
                 .And.NotContain("HealthDaemonQueries.DaemonLocks");
         }
 
-        page.Should().Contain("CachedFindingsAsync", "the banners are read from the advisor's cache");
+        banner.Should().Contain("CachedFindingsAsync", "the banners are read from the advisor's cache");
+        banner.Should().NotContain("Sweep", "the slot never starts a sweep on the poll");
     }
 
     // ---- The banners --------------------------------------------------------------------------------------------
