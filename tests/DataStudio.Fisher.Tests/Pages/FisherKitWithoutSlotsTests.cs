@@ -47,6 +47,13 @@ public sealed class FisherKitWithoutSlotsTests
         IRenderedComponent<Overview> page = context.Render<Overview>();
 
         page.WaitForAssertion(() => page.FindAll(".ms-overview-store").Should().ContainSingle());
+
+        // UI-4 D6: the store's heading names it once ("Default" under the key "default" read "DEFAULT DEFAULT"), and its database card names a file, not a server.
+        page.Find(".ms-overview-store .ms-section-title").TextContent.Trim().Should().Be("Default");
+        page.FindAll(".ms-overview-store .ms-section-key").Should().BeEmpty();
+        page.Find(".ms-overview-store").GetAttribute("data-store").Should().Be("default");
+        page.Find(".ms-database-card").TextContent.Should().Contain("store.db").And.NotContain("Server");
+
         page.FindAll(".ms-overview-health-tile").Should().BeEmpty();
         page.FindAll("section.ms-overview-health").Should().BeEmpty();
     }
@@ -61,7 +68,8 @@ public sealed class FisherKitWithoutSlotsTests
         IRenderedComponent<Stores> page = context.Render<Stores>();
 
         page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().ContainSingle());
-        page.FindAll("th").Select(static x => x.TextContent.Trim()).Should().Equal("Database", "Server", "Name", "Links");
+        page.FindAll("th").Select(static x => x.TextContent.Trim()).Should().Equal("Database", "Name", "Links");
+        page.Markup.Should().NotContain("Server", "a file is on no server, so the Stores page draws no server column");
         page.FindAll(".ms-stores-check-all, .ms-stores-check, .ms-stores-health").Should().BeEmpty();
         page.FindAll("tr.ms-table-row a").Select(static x => x.TextContent.Trim()).Should().NotContain("Health");
     }
@@ -77,6 +85,12 @@ public sealed class FisherKitWithoutSlotsTests
             context.Render<DataStudio.StoreKit.Components.Pages.Configuration.Configuration>();
 
         page.WaitForAssertion(() => page.FindAll("#config-connections .ms-config-row").Should().NotBeEmpty());
+
+        // UI-4 D5: a database is a file here, identified by the fields a file has, and the table has no server and no port column.
+        string intro = string.Join(' ', page.Find(".ms-schema-note").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        intro.Should().EndWith("identified here by its identity, engine, file name and schema.").And.NotContain("server, port");
+        page.Find("[aria-label='Databases table'] table").QuerySelectorAll("th").Select(static x => x.TextContent.Trim())
+            .Should().Equal("Identity", "Engine", "Database", "Schema", "Tenants");
 
         string sentence = string.Join(' ', page.Find("#config-connections").PreviousElementSibling!.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
 

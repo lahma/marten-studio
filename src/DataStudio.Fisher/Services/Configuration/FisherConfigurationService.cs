@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
+using DataStudio.Fisher.Services.Projections;
 using DataStudio.StoreKit.Services;
 using DataStudio.StoreKit.Services.Configuration;
 
@@ -27,6 +28,7 @@ internal sealed class FisherConfigurationService : IConfigurationService
     private readonly FisherTenancyReader reader;
     private readonly StudioAuthorization authorization;
     private readonly IStoreInfoService storeInfo;
+    private readonly IServiceProvider provider;
     private readonly ILogger<FisherConfigurationService> logger;
 
     /// <summary>The service a container builds.</summary>
@@ -35,18 +37,21 @@ internal sealed class FisherConfigurationService : IConfigurationService
         FisherTenancyReader reader,
         StudioAuthorization authorization,
         IStoreInfoService storeInfo,
+        IServiceProvider provider,
         ILogger<FisherConfigurationService> logger)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(authorization);
         ArgumentNullException.ThrowIfNull(storeInfo);
+        ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(logger);
 
         this.scope = scope;
         this.reader = reader;
         this.authorization = authorization;
         this.storeInfo = storeInfo;
+        this.provider = provider;
         this.logger = logger;
     }
 
@@ -63,7 +68,7 @@ internal sealed class FisherConfigurationService : IConfigurationService
 
         return new StudioConfiguration(
             store,
-            FisherConfigurationDescriber.DescribeEvents(resolved.Store.Options),
+            FisherConfigurationDescriber.DescribeEvents(resolved.Store, FisherDaemonAccessor.ConfiguredModeOf(resolved.Registration, resolved.Store, provider)),
             FisherConfigurationDescriber.DescribeDocumentTypes(resolved.Store),
             await SqliteVersionAsync(resolved.StoreKey, cancellationToken).ConfigureAwait(false))
         {

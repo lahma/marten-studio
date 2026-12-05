@@ -43,7 +43,17 @@ internal static class FisherDescriptor
     /// </summary>
     private static IReadOnlyList<StudioNavSection> Navigation(IReadOnlyList<StudioNavSection> sqlite, IDatabaseSettings studio) =>
     [
-        new(StoreNavigation.DataTitle, StoreNavigation.DataItems()),
+        new(StoreNavigation.DataTitle,
+        [
+            .. StoreNavigation.DataItems(),
+
+            // Query is the SQLite module's SQL console over the file (the same page its own rail opens), drawn while RunSql is effectively on, as the SQLite module's own rail does (issue #37):
+            // a visitor who reaches it by address with the capability off still reads the notice.
+            new StudioNavItem("Query", SqliteRoutes.Page("query"), "query", Title: "The SQL console")
+            {
+                IsShown = _ => StudioNavConditions.RunSqlEnabled(studio),
+            },
+        ]),
         .. sqlite.Where(static section => section.Title == "Database").Select(static section => section with
         {
             Items =

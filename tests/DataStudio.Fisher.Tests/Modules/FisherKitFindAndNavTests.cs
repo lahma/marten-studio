@@ -147,6 +147,36 @@ public sealed class FisherKitFindAndNavTests
         }
     }
 
+    /// <summary>UI-4 D6: the box offers what it finds on a Fisher store - ids as well as table names - and says the table names are exact, as they are on every database module.</summary>
+    [Fact]
+    public void The_find_box_is_called_by_what_it_finds_on_a_store()
+    {
+        DataStudio.Database.Services.Settings.DatabaseText text = DataStudio.Fisher.Services.FisherText.Instance;
+
+        text.FindLabel.Should().Be("Find by id");
+        text.FindHint.Should().Contain("document or stream id").And.Contain("exact table or view name");
+    }
+
+    /// <summary>UI-4 D6: Query is in the rail while the SQL console's capability is effectively on, and out of it otherwise, as the SQLite module's own rail does.</summary>
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    public void The_Query_entry_is_drawn_exactly_while_the_SQL_console_is_on(bool runSql, bool readOnly, bool shown)
+    {
+        using ServiceProvider host = FisherHost.Build(o =>
+        {
+            o.Capabilities = new FisherCapabilities { RunSql = runSql };
+            o.ReadOnly = readOnly;
+        });
+        DataStudio.Database.Services.Settings.IDatabaseSettings settings = host.GetRequiredService<DataStudio.Database.Services.Settings.IDatabaseSettings>();
+
+        DataStudio.Services.Settings.StudioNavItem query = DataStudio.Fisher.Services.FisherDescriptor.Instance.Navigation(settings)[0].Items.Single(static x => x.Label == "Query");
+
+        query.IsShown.Should().NotBeNull();
+        query.IsShown!(settings).Should().Be(shown);
+    }
+
     /// <summary>The descriptor's sidebar draws the kit's sections in order, and its Projections entry carries the badge key the contributor fills.</summary>
     [Fact]
     public void The_sidebar_has_the_kits_sections_the_modules_schema_entry_and_the_badge_keys()
@@ -157,7 +187,8 @@ public sealed class FisherKitFindAndNavTests
         IReadOnlyList<DataStudio.Services.Settings.StudioNavSection> sections = DataStudio.Fisher.Services.FisherDescriptor.Instance.Navigation(settings);
 
         sections.Select(static x => x.Title).Should().Equal("Data", "Database", "Events", "Operations", "System");
-        sections[0].Items.Select(static x => x.Label).Should().Equal("Overview", "Stores", "Tenants", "Documents");
+        sections[0].Items.Select(static x => x.Label).Should().Equal("Overview", "Stores", "Tenants", "Documents", "Query");
+        sections[0].Items[4].Route.Should().Be("sqlite/query", "the SQL console is the SQLite module's page over the file");
         sections[1].Items.Select(static x => x.Label).Should().Equal("Tables", "Connection", "Relationships", "Storage", "Schema");
         sections[2].Items.Select(static x => x.Label).Should().Equal("Streams", "Feed", "Event types", "Event flow", "Dead letters");
         sections[3].Items.Should().ContainSingle().Which.BadgeKey.Should().Be(StoreNavigation.ProjectionsBadge);

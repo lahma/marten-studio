@@ -55,6 +55,9 @@ No estimate in this scope: pg_class.reltuples counts every tenant's tags, and th
 [DaemonModeTitle]
 MartenOptions cannot change this: it is the host's AddAsyncDaemon setting
 
+[DatabaseIdentityFields]
+server, port, name and schema
+
 [DeadLetterGroupTypeMissing]
 not in mt_events
 

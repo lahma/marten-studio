@@ -82,7 +82,7 @@ public class ConfigurationLiveTests(PostgresFixture fixture)
         {
             yield return database.Identity;
             yield return database.Engine;
-            yield return database.Server;
+            yield return database.Server ?? string.Empty;
             yield return database.DatabaseName;
             yield return database.Schema;
 

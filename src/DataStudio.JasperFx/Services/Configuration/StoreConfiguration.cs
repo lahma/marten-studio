@@ -39,7 +39,7 @@ internal sealed record ConfigurationValue(string Name, string Value, string Memb
 /// </remarks>
 /// <param name="Identity">Marten's <c>DatabaseId.Identity</c>, which is the key every studio URL uses.</param>
 /// <param name="Engine">The database engine, as JasperFx reports it.</param>
-/// <param name="Server">The server host name.</param>
+/// <param name="Server">The server host name, or <see langword="null" /> for a database that is not on a server (a file): the page then draws no server and no port.</param>
 /// <param name="Port">The port, when the descriptor knows one.</param>
 /// <param name="DatabaseName">The database name.</param>
 /// <param name="Schema">The schema or namespace the store owns in it.</param>
@@ -47,7 +47,7 @@ internal sealed record ConfigurationValue(string Name, string Value, string Memb
 internal sealed record ConfiguredDatabase(
     string Identity,
     string Engine,
-    string Server,
+    string? Server,
     int? Port,
     string DatabaseName,
     string Schema,

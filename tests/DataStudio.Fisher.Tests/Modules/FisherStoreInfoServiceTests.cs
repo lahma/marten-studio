@@ -76,7 +76,7 @@ public class FisherStoreInfoServiceTests
         string rendered = System.Text.Json.JsonSerializer.Serialize(store);
 
         rendered.Should().NotContain(file.FilePath).And.NotContain(file.Folder).And.NotContain("Data Source", "a connection string is a secret");
-        store.Databases.Single().Server.Should().Be(Path.GetFileName(file.Folder), "the server column says the folder by its own name, never its path");
+        store.Databases.Single().Server.Should().BeNull("a file is on no server: its folder is not drawn as one");
     }
 
     [Fact]

@@ -55,6 +55,9 @@ No estimate in this scope: sqlite_stat1 counts every tenant's tags, and this eve
 [DaemonModeTitle]
 FisherOptions cannot change this: it is the host's AddAsyncDaemon setting
 
+[DatabaseIdentityFields]
+identity, engine, file name and schema
+
 [DeadLetterGroupTypeMissing]
 not in fi_events
 

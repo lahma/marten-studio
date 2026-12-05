@@ -261,7 +261,7 @@ public class ConfigurationDescriberTests
         }
 
         ConfiguredDatabase database = ConfigurationDescriber.DescribeDatabase(Store().Storage.Database.Describe());
-        rendered.AddRange([database.Identity, database.Engine, database.Server, database.DatabaseName, database.Schema]);
+        rendered.AddRange([database.Identity, database.Engine, database.Server ?? string.Empty, database.DatabaseName, database.Schema]);
         rendered.AddRange(database.TenantIds);
 
         EventStoreConfiguration events = ConfigurationDescriber.DescribeEvents(Options.Events);

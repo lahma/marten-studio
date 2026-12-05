@@ -117,6 +117,42 @@ internal sealed class FisherDaemonAccessor
         return coordinator.GetType().Name.StartsWith("FisherDaemonHostedService", StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The mode the application configured for the daemon of <paramref name="store" />, from configuration alone (no coordinator is built, no file is read). Fisher keeps no mode of its own
+    /// for <c>AddAsyncDaemon(DaemonMode.Solo)</c>: it registers its coordinator and leaves the settings alone, so the coordinator is the first thing asked; then <c>DaemonSettings.AsyncMode</c>
+    /// and <c>Projections.AsyncMode</c>, whichever says more than <see cref="DaemonMode.Disabled" />. Nothing registered and nothing set is <see cref="DaemonMode.Disabled" />.
+    /// </summary>
+    /// <param name="registration">The store's registration, to find its coordinator.</param>
+    /// <param name="store">The store.</param>
+    /// <param name="provider">The container.</param>
+    internal static DaemonMode ConfiguredModeOf(FisherStoreRegistration registration, IDocumentStore store, IServiceProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(registration);
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(provider);
+
+        DaemonMode settings = Read(() => store.Options.DaemonSettings.AsyncMode, DaemonMode.Disabled);
+
+        if (settings == DaemonMode.ExternallyManaged)
+        {
+            return settings;
+        }
+
+        IProjectionCoordinator? coordinator = FisherStoreRegistry.FindCoordinator(registration, provider);
+
+        if (coordinator is not null && IsFisherCoordinator(coordinator))
+        {
+            return DaemonMode.Solo;
+        }
+
+        if (settings != DaemonMode.Disabled)
+        {
+            return settings;
+        }
+
+        return ModeOf(store) ?? DaemonMode.Disabled;
+    }
+
     /// <summary>The configured daemon mode, or <see langword="null" /> where it could not be read.</summary>
     /// <param name="store">The store.</param>
     internal static DaemonMode? ModeOf(IDocumentStore store)

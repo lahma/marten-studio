@@ -81,6 +81,9 @@ internal sealed class MartenStoreText : StoreText
     public override string ServerLabel => "PostgreSQL";
 
     /// <inheritdoc />
+    public override string DatabaseIdentityFields => "server, port, name and schema";
+
+    /// <inheritdoc />
     public override string ColumnTypeHeader => "Postgres type";
 
     /// <inheritdoc />

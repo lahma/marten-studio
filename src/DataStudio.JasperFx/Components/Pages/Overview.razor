@@ -370,10 +370,14 @@
     {
         @foreach (StoreOverview store in overview.Stores)
         {
-            <section class="ms-section ms-overview-store" @key="store.Key">
+            <section class="ms-section ms-overview-store" data-store="@store.Key" @key="store.Key">
                 <h2 class="ms-section-title">
                     @store.DisplayName
-                    <code class="ms-section-key">@store.Key</code>
+                    @* The key is drawn beside the name only when it says something the name does not: a store called "Default" under the key "default" would read twice. *@
+                    @if (!string.Equals(store.DisplayName, store.Key, StringComparison.OrdinalIgnoreCase))
+                    {
+                        <code class="ms-section-key">@store.Key</code>
+                    }
                 </h2>
 
                 @if (!store.IsAvailable)
@@ -440,10 +444,14 @@
                                         <span class="ms-kv-key">Database</span>
                                         <span class="ms-kv-value ms-mono">@database.Name</span>
                                     </div>
-                                    <div class="ms-kv-row">
-                                        <span class="ms-kv-key">Server</span>
-                                        <span class="ms-kv-value ms-mono">@database.Server</span>
-                                    </div>
+                                    @if (database.Server is { } server)
+                                    {
+                                        @* A database that is a file has no server, and the row is not drawn (the module says so by leaving it null). *@
+                                        <div class="ms-kv-row">
+                                            <span class="ms-kv-key">Server</span>
+                                            <span class="ms-kv-value ms-mono">@server</span>
+                                        </div>
+                                    }
                                     <div class="ms-kv-row">
                                         <span class="ms-kv-key">Schemas</span>
                                         <span class="ms-kv-value ms-mono">@(database.SchemaNames.Count == 0 ? "none" : string.Join(", ", database.SchemaNames))</span>

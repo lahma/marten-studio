@@ -2,6 +2,8 @@ using System.Text.Json;
 
 using Fisher;
 
+using JasperFx.Events.Daemon;
+
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
@@ -65,6 +67,22 @@ public class FisherConfigurationServiceTests
         configuration.Events.Metadata.Should().HaveCount(4);
         configuration.Events.Daemon.Should().Contain(static x => x.Name == "Async mode");
         FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
+    }
+
+    /// <summary>UI-4 D5: the card counts the projections the Projections page lists, and names the mode the application registered rather than the settings' default.</summary>
+    [Theory]
+    [InlineData(true, "Solo")]
+    [InlineData(false, "Disabled")]
+    public async Task The_event_store_card_counts_the_registered_projections_and_names_the_daemon_the_application_registered(bool daemon, string mode)
+    {
+        using FisherProjectionFile file = await FisherProjectionFile.CreateAsync();
+        using ServiceProvider host = file.Host(daemon);
+
+        StudioConfiguration configuration = await DescribeAsync(host);
+
+        configuration.Events.ProjectionCount.Should().Be(1, "Booking is the one projection the file's store registers, as the Projections page lists it");
+        configuration.Events.Daemon.Single(static x => x.Name == "Async mode").Value.Should().Be(mode);
+        configuration.Events.Daemon.Single(static x => x.Name == "Slow polling time").Member.Should().Be("StoreOptions.Projections.SlowPollingTime");
     }
 
     [Fact]
@@ -132,7 +150,8 @@ public class FisherConfigurationServiceTests
         ConfiguredDatabase database = configuration.Store.Databases.Should().ContainSingle().Subject;
         database.Engine.Should().Be("SQLite");
         database.DatabaseName.Should().Be("store.db");
-        database.Server.Should().Be(Path.GetFileName(file.Folder), "the folder by its own name, never its path");
+        database.Server.Should().BeNull("a file is on no server, and its folder is not shown as one");
+        database.Port.Should().BeNull();
     }
 
     /// <summary>Every string reachable through the public properties and the collections of a model, however deep.</summary>
@@ -211,7 +230,7 @@ public class FisherConfigurationServiceTests
         IReadOnlyList<DocumentTypeConfiguration> types = FisherConfigurationDescriber.DescribeDocumentTypes(store);
         FisherFile described = new("never.db", files.ConnectionStringFor("never.db") + ";Password=" + Secret, [], isShared: false, isDisabled: false);
 
-        JsonSerializer.Serialize(new object[] { card, types, FisherConfigurationDescriber.DescribeEvents(store.Options), FisherConfigurationDescriber.DescribeDatabase(described) })
+        JsonSerializer.Serialize(new object[] { card, types, FisherConfigurationDescriber.DescribeEvents(store, DaemonMode.Disabled), FisherConfigurationDescriber.DescribeDatabase(described) })
             .Should().NotContain(Secret).And.NotContain(files.Path);
         types.Should().ContainSingle().Which.Table.Should().Be("fi_doc_customer");
         files.Entries().Should().BeEmpty("describing opens nothing");

@@ -236,6 +236,21 @@ public class OverviewTests
         page.Find(".ms-section-key").TextContent.Trim().Should().Be("IInvoicingStore");
     }
 
+    /// <summary>UI-4 D5: a store called "Default" under the key "default" is named once, and a database on a server still shows the server.</summary>
+    [Fact]
+    public void A_key_that_reads_as_the_display_name_is_not_drawn_twice_and_a_server_still_is()
+    {
+        using var context = new StudioComponentContext();
+        context.StoreInfo.WithStore(key: "default", displayName: "Default");
+
+        var page = context.Render<Overview>();
+
+        page.Find(".ms-overview-store .ms-section-title").TextContent.Trim().Should().Be("Default");
+        page.FindAll(".ms-overview-store .ms-section-key").Should().BeEmpty();
+        page.Find(".ms-overview-store").GetAttribute("data-store").Should().Be("default");
+        page.Find(".ms-database-card").TextContent.Should().Contain("Server");
+    }
+
     // -----------------------------------------------------------------------------------------------
     // The scope's own tiles: the six numbers about the database the selector is pointed at.
     // -----------------------------------------------------------------------------------------------
