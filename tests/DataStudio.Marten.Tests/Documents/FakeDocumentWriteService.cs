@@ -47,6 +47,12 @@ internal sealed class FakeDocumentWriteService : IDocumentWriteService
     /// <summary>What a save answers once the queue is empty.</summary>
     public WriteResult Save { get; set; } = WriteResult.Saved(Token(2), Ready());
 
+    /// <summary>
+    /// When set, the row's version now: a save whose expected version differs answers a conflict carrying it, as the real service does under its
+    /// row lock; one that matches answers <see cref="Save" />. Queued answers still come first.
+    /// </summary>
+    public DocumentConcurrencyToken? Current { get; set; }
+
     /// <summary>What a delete answers.</summary>
     public DeleteResult Delete { get; set; } = DeleteResult.SoftDeleted("customer", "id");
 
@@ -134,7 +140,12 @@ internal sealed class FakeDocumentWriteService : IDocumentWriteService
             return Task.FromException<WriteResult>(Failure);
         }
 
-        return Task.FromResult(Saves.Count > 0 ? Saves.Dequeue() : Save);
+        if (Saves.Count > 0)
+        {
+            return Task.FromResult(Saves.Dequeue());
+        }
+
+        return Task.FromResult(Current is { } current && expectedToken != current ? WriteResult.Conflict(current) : Save);
     }
 
     public Task<DeleteResult> DeleteAsync(
