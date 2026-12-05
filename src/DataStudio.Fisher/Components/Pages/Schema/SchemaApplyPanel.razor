@@ -35,7 +35,7 @@ else
     <button type="button"
             class="ms-button ms-button-danger ms-schema-apply"
             data-action="apply"
-            disabled="@(busy || !HasSql || FileName.Length == 0 || !mayApply)"
+            disabled="@(busy || !HasSql || FileName.Length == 0 || ConfirmationPhrase.Length == 0 || !mayApply)"
             title="@ApplyTitle"
             @onclick="OpenApplyAsync">
         Apply @(HasSql ? ObjectCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + " change(s)" : "changes")
@@ -70,7 +70,7 @@ else
 <ConfirmDialog IsOpen="@applyOpen"
                Title="Apply schema changes"
                Message="@ConfirmMessage"
-               ConfirmationPhrase="@FileName"
+               ConfirmationPhrase="@ConfirmationPhrase"
                OnConfirm="ApplyAsync"
                OnCancel="CancelApply" />
 
@@ -89,6 +89,10 @@ else
     /// <summary>The file's name, which the visitor types to confirm.</summary>
     [Parameter]
     public string FileName { get; set; } = string.Empty;
+
+    /// <summary>What the visitor types to confirm: the file's name and the store and database it belongs to; empty when there is no file to apply to.</summary>
+    [Parameter]
+    public string ConfirmationPhrase { get; set; } = string.Empty;
 
     /// <summary>Whether a preview with SQL is on screen.</summary>
     [Parameter]
@@ -114,7 +118,9 @@ else
     {
         get
         {
-            string message = $"This runs {ObjectCount} schema change(s) against {FileName} - the whole file, every tenant's tables included, whichever tenant is selected. "
+            StudioScope? named = applyScope ?? State.ActiveScope;
+            string where = named is null ? string.Empty : $" (store {named.StoreKey}, database {named.DatabaseId})";
+            string message = $"This runs {ObjectCount} schema change(s) against {FileName}{where} - the whole file, every tenant's tables included, whichever tenant is selected. "
                 + "It rewrites the file and cannot be undone from here.";
 
             return RuntimeTenant is { Length: > 0 } tenant ? message + " " + FisherWords.SchemaDynamicTenantNote(tenant) : message;

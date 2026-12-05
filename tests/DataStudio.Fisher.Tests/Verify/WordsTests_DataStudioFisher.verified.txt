@@ -415,16 +415,16 @@ The tenant registry is not readable by Data Studio: the application gave it to F
 Cancelled while applying; the migration runs as separate statements, so part of it may have been applied.
 
 [SchemaApplyCaution]
-The migration rewrites the file. Fisher's migration for SQLite can rebuild a table - create it again, copy its rows across and replace the old one, with foreign keys switched off meanwhile - and it can drop a column or an index the options do not declare. Read the SQL above; the preview is the whole of what runs. Take a copy of the file first if you cannot afford to lose it.
+The migration rewrites the file. Fisher's migration for SQLite can rebuild a table - create it again, copy its rows across and replace the old one, with foreign keys switched off meanwhile - and it can drop a column or an index the options do not declare. Read the SQL above: a rebuild is wrapped in a transaction with a foreign-key check that the preview does not list statement by statement. Take a copy of the file first if you cannot afford to lose it.
 
 [SchemaApplyNote]
-Applying runs Fisher's own migration for this one file, with AutoCreate.CreateOrUpdate: the same mode the preview was rendered in, so what runs is what you read. It never uses AutoCreate.All.
+Applying runs Fisher's own migration for this one file, with AutoCreate.CreateOrUpdate, the mode the preview was rendered in. It never uses AutoCreate.All. The SQL above is what the migration plans for the file as it is now: Fisher works the migration out again on its own connection when you apply, and that connection also sets the file's own settings, so a journal mode of WAL may be written to a file that was not using it.
 
 [SchemaCheckNote]
 Nothing on this page runs until you press a button. Check schema compares the file with the options; Preview migration renders the SQL Fisher's own migration would run, without running it.
 
 [SchemaConfirmationMismatch]
-The typed confirmation did not match the database file's name.
+The typed confirmation did not match the file, the store and the database it was asked for.
 
 [SchemaLead]
 This file against this application's Fisher options: what the options declare for the store (its event store, its document types and its projections' tables) and what the file holds. Checking reads the file's catalog on Data Studio's own read-only connection and changes nothing; a file that does not exist is not created.
@@ -446,6 +446,9 @@ differs, and Fisher's migration will refuse to change it
 
 [SchemaObjectMissing]
 missing from the file
+
+[SchemaObjectRebuilt]
+differs, and Fisher's migration will rebuild it in place (create it again and copy its rows across)
 
 [SchemaPreviewNotCreated]
 There is no file to compare, so there is nothing to preview: Data Studio never creates one.
@@ -501,11 +504,20 @@ The schema could not be checked: <reason>
 [SchemaCheckStopped("<seconds>")]
 The check was stopped after <seconds> seconds (FisherOptions.QueryTimeout); the file was not changed.
 
+[SchemaConfirmationPhrase("<storeKey>", "<database>", "<file>")]
+<file> in <storeKey>/<database>
+
 [SchemaDiffers(3)]
 3 of the objects the options declare are missing from the file or differ from it.
 
 [SchemaDynamicTenantNote("<tenant>")]
 This file belongs to the runtime tenant '<tenant>'. Applying asks Fisher for that tenant's database, and Fisher keeps the tenant registered in the running process afterwards.
+
+[SchemaFisherOtherFile("<file>")]
+Fisher's tenancy names another file for this tenant than '<file>' (it keeps the databases it has already resolved), so nothing was changed. Restart the application or refresh its tenants, then check again.
+
+[SchemaLookupFailed("<exceptionType>")]
+Fisher could not give out the database for this file (<exceptionType>), so nothing was changed.
 
 [SchemaNoFisherDatabase("<file>")]
 The store has no database for the file '<file>' that Data Studio can ask Fisher to change.
@@ -518,6 +530,9 @@ The file '<file>' does not exist yet: nothing was opened, and Data Studio never 
 
 [SchemaTenantNotExisting("<tenant>")]
 The tenant source does not report a file for the tenant '<tenant>', so Data Studio will not ask Fisher for its database: that would register it.
+
+[SchemaTenantSuspended("<tenant>")]
+The tenant '<tenant>' of this file is suspended, so Fisher will not give out its database and nothing was changed. Resume the tenant in the application first.
 
 [StoreCouldNotBeBuilt("<exceptionType>")]
 the store could not be built (<exceptionType>): the application's own log and its Fisher configuration say why.

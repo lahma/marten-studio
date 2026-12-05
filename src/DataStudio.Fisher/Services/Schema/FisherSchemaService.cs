@@ -31,7 +31,7 @@ namespace DataStudio.Fisher.Services.Schema;
 /// </para>
 /// <para>
 /// <b>Apply uses <c>AutoCreate.CreateOrUpdate</c>, never <c>All</c>, and nothing here says it is additive:</b> the migration for SQLite rebuilds tables and can drop what the options do not
-/// declare (<see cref="FisherWords.SchemaApplyCaution" />). The preview is rendered with the same mode, so what a person reads is what runs.
+/// declare (<see cref="FisherWords.SchemaApplyCaution" />). The preview is rendered with the same mode; Fisher works the migration out again on its own connection when it applies (<see cref="FisherWords.SchemaApplyNote" />).
 /// </para>
 /// <para>
 /// <b>The order of an apply</b> is <c>QueryService</c>'s (hard rule 5): the capability, then the store policy and the write policy - asked one at a time, so the refusal and event 9203 name the
@@ -41,9 +41,6 @@ namespace DataStudio.Fisher.Services.Schema;
 /// </remarks>
 internal sealed class FisherSchemaService : IFisherSchemaService
 {
-    /// <summary>How much of the migration's SQL goes into the audit entry and the log message.</summary>
-    private const int AuditedSqlLength = 4000;
-
     private readonly IDatabaseSettings settings;
     private readonly StudioSourceResolver resolver;
     private readonly StudioCapabilityGuard capabilities;
@@ -105,10 +102,10 @@ internal sealed class FisherSchemaService : IFisherSchemaService
 
         if (found.NotCreated)
         {
-            return new FisherSchemaCheck(null, FisherSchemaStatus.NotCreated, new FisherSchemaFileFacts(file.FileName, null, null, RuntimeTenantOf(found)), found.Host, 0, [], FisherWords.SchemaNotCreated(file.FileName));
+            return new FisherSchemaCheck(null, FisherSchemaStatus.NotCreated, new FisherSchemaFileFacts(file.FileName, null, null, RuntimeTenantOf(found), PhraseOf(found)), found.Host, 0, [], FisherWords.SchemaNotCreated(file.FileName));
         }
 
-        FisherSchemaFileFacts facts = new(file.FileName, SqlitePageSource.FileSize(found.Database!.FilePath, found.Database.IsInMemory, string.Empty), found.Read?.Facts, RuntimeTenantOf(found));
+        FisherSchemaFileFacts facts = new(file.FileName, SqlitePageSource.FileSize(found.Database!.FilePath, found.Database.IsInMemory, string.Empty), found.Read?.Facts, RuntimeTenantOf(found), PhraseOf(found));
 
         if (found.Read is null)
         {
@@ -209,46 +206,46 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
         {
             // A file that is not there, a store that will not build: nothing was changed, and the entry says so.
-            audit.Record(FisherWords.ApplySchemaAction, target, succeeded: false, exception.Message, StudioCapability.ApplySchemaChanges, whole);
-
-            return Failed(exception.Message);
+            return await RefusedAsync(scope, target, exception.Message, whole).ConfigureAwait(false);
         }
 
+        // Past both policies every outcome that is not a success is one entry in the ring and one event 9802, so that a refusal is as findable in the log as a change (hard rule 5).
         if (resolved.Target is not SqliteDatabase database)
         {
-            audit.Record(FisherWords.ApplySchemaAction, target, succeeded: false, SqliteWords.ReadsOnlyItsOwnDatabases, StudioCapability.ApplySchemaChanges, whole);
-
-            return Failed(SqliteWords.ReadsOnlyItsOwnDatabases);
+            return await RefusedAsync(scope, target, SqliteWords.ReadsOnlyItsOwnDatabases, whole).ConfigureAwait(false);
         }
 
         target = StudioLogValue.Cap(database.Identity) ?? target;
-        (IDocumentStore? store, FisherFile? file) = await FindFileAsync(resolved.Source.Key, database.Identity, cancellationToken).ConfigureAwait(false);
+        (IDocumentStore? store, FisherFile? file, string storeKey) = await FindFileAsync(resolved.Source.Key, database.Identity, cancellationToken).ConfigureAwait(false);
 
         if (store is null || file is null)
         {
-            string missing = FisherWords.NoDatabase(StudioLogValue.Cap(database.Identity) ?? string.Empty, resolved.Source.Key);
-            audit.Record(FisherWords.ApplySchemaAction, target, succeeded: false, missing, StudioCapability.ApplySchemaChanges, whole);
-
-            return Failed(missing);
+            return await RefusedAsync(scope, target, FisherWords.NoDatabase(StudioLogValue.Cap(database.Identity) ?? string.Empty, resolved.Source.Key), whole).ConfigureAwait(false);
         }
 
-        // 3. What the visitor typed: the file's name. The dialog checks this too; this is the check that counts, because a Blazor circuit is a long-lived object a client can drive.
-        if (file.FileName.Length == 0)
+        // 3. Nothing applies to a memory database, however it is spelled (the connection string's parsed settings say, never an empty name): Fisher would migrate the running application's own
+        //    live database, and there is no file for the visitor to have read.
+        if (IsMemory(file, database))
         {
-            audit.Record(FisherWords.ApplySchemaAction, target, succeeded: false, FisherWords.SchemaNoFileToApply, StudioCapability.ApplySchemaChanges, whole);
-
-            return Failed(FisherWords.SchemaNoFileToApply);
+            return await RefusedAsync(scope, target, FisherWords.SchemaNoFileToApply, whole).ConfigureAwait(false);
         }
 
-        if (!string.Equals(confirmation?.Trim(), file.FileName, StringComparison.Ordinal))
+        // A suspended tenant's file: Fisher would refuse to give out its database, and the listing already knows. Refused before Fisher is asked.
+        if (file.IsDisabled)
         {
-            string message = FisherWords.SchemaConfirmationMismatch;
-            audit.Record(FisherWords.ApplySchemaAction, target, succeeded: false, message, StudioCapability.ApplySchemaChanges, whole);
-
-            throw new InvalidOperationException(message);
+            return await RefusedAsync(scope, target, FisherWords.SchemaTenantSuspended(StudioLogValue.Cap(FisherSchemaApplier.TenantOf(file)) ?? string.Empty), whole).ConfigureAwait(false);
         }
 
-        // 4. Everything past the confirmation runs on a token of this method's own, never the caller's: the migration is a sequence of statements, and a closed tab or a dropped socket is not a
+        // 4. What the visitor typed: the file's name, with the store and database it belongs to. The dialog checks this too; this is the check that counts, because a Blazor circuit is a long-lived
+        //    object a client can drive, and because it is what refuses a confirmation read for one file when the scope is another's - two files can share a name.
+        if (!string.Equals(confirmation?.Trim(), FisherWords.SchemaConfirmationPhrase(storeKey, file.Identity, file.FileName), StringComparison.Ordinal))
+        {
+            await RefusedAsync(scope, target, FisherWords.SchemaConfirmationMismatch, whole).ConfigureAwait(false);
+
+            throw new InvalidOperationException(FisherWords.SchemaConfirmationMismatch);
+        }
+
+        // 5. Everything past the confirmation runs on a token of this method's own, never the caller's: the migration is a sequence of statements, and a closed tab or a dropped socket is not a
         //    decision to abandon one somebody has typed a file's name to start. The rendered script is inside the same boundary, because it is the audit record of what ran.
         using CancellationTokenSource applying = new();
         string user = await authorization.UserNameAsync().ConfigureAwait(false);
@@ -266,10 +263,8 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         {
             // Nothing has been changed: the file could not be read to say what the migration would do.
             Debug(exception, "schema apply preview", database.Identity);
-            string reason = FisherWords.SchemaCheckFailed(SqliteHostFailure.Words(exception));
-            audit.Record(FisherWords.ApplySchemaAction, target, succeeded: false, reason, StudioCapability.ApplySchemaChanges, whole);
 
-            return Failed(reason);
+            return await RefusedAsync(scope, target, FisherWords.SchemaCheckFailed(SqliteHostFailure.Words(exception)), whole).ConfigureAwait(false);
         }
 
         int objectCount = examined.Migration.Deltas.Count(static x => x.Difference != SchemaPatchDifference.None);
@@ -282,22 +277,28 @@ internal sealed class FisherSchemaService : IFisherSchemaService
             return new FisherSchemaApplyResult(true, SchemaPatchDifference.None.ToString(), 0, nothing);
         }
 
-        (FisherDatabase? fisherDatabase, string? refusal) = FisherSchemaApplier.Find(store, file);
+        // 6. The database Fisher gives out for the file. Fisher keeps a tenant's database once it has resolved it, so it is compared with the file that was confirmed before anything is changed.
+        FisherDatabase? fisherDatabase;
+        string? refusal;
+
+        try
+        {
+            (fisherDatabase, refusal) = FisherSchemaApplier.Find(store, file);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Debug(exception, "schema apply lookup", database.Identity);
+
+            return await RefusedAsync(scope, target, FisherWords.SchemaLookupFailed(exception.GetType().Name), whole).ConfigureAwait(false);
+        }
 
         if (fisherDatabase is null)
         {
-            string reason = refusal ?? FisherWords.SchemaNoFisherDatabase(file.FileName);
-            audit.Record(FisherWords.ApplySchemaAction, target, succeeded: false, reason, StudioCapability.ApplySchemaChanges, whole);
-
-            return Failed(reason);
+            return await RefusedAsync(scope, target, refusal ?? FisherWords.SchemaNoFisherDatabase(file.FileName), whole).ConfigureAwait(false);
         }
 
+        // The SQL is escaped and bounded once, here: the ring keeps this text as it is.
         string auditedSql = StudioLogValue.CapText(sql.Length == 0 ? "(no statements)" : sql) ?? string.Empty;
-
-        if (auditedSql.Length > AuditedSqlLength)
-        {
-            auditedSql = auditedSql[..AuditedSqlLength];
-        }
 
         try
         {
@@ -334,17 +335,41 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         }
     }
 
-    /// <summary>The runtime tenant an apply on this file would register in the running process: the first of the file's tenants, escaped and bounded, for a store whose tenants come from a source.</summary>
+    /// <summary>
+    /// A refusal or a failure before anything was changed, past both policies: one ring entry and one event 9802, so that the log answers for it as it does for a change. The sentence is the
+    /// studio's own and is what the page shows; no exception's words are in it.
+    /// </summary>
+    private async Task<FisherSchemaApplyResult> RefusedAsync(StudioScope scope, string target, string reason, StudioScope whole)
+    {
+        audit.Record(FisherWords.ApplySchemaAction, target, succeeded: false, reason, StudioCapability.ApplySchemaChanges, whole);
+        logger.SchemaChangeApplied(await authorization.UserNameAsync().ConfigureAwait(false), scope.StoreKey, scope.DatabaseId, "REFUSED: " + StudioLogValue.CapText(reason));
+
+        return Failed(reason);
+    }
+
+    /// <summary>The runtime tenant an apply on this file registers in the running process - the one <see cref="FisherSchemaApplier.TenantOf" /> names, escaped and bounded - for a store whose tenants come from a source.</summary>
     private static string? RuntimeTenantOf(Examination found) =>
         found.Store is { } store && found.File is { } file && FisherTenancyReader.KindOf(store) == FisherTenancyKind.Dynamic
-            ? StudioLogValue.Cap(file.TenantIds.Count > 0 ? file.TenantIds[0] : file.Identity)
+            ? StudioLogValue.Cap(FisherSchemaApplier.TenantOf(file))
             : null;
+
+    /// <summary>What the visitor types to apply this file: its name and the store and database it belongs to (<see cref="FisherWords.SchemaConfirmationPhrase" />).</summary>
+    /// <remarks>Empty for a database that has no file to apply to (a memory database), so the panel offers nothing the service would refuse.</remarks>
+    private static string PhraseOf(Examination found) =>
+        IsMemory(found.File!, found.Database)
+            ? string.Empty
+            : FisherWords.SchemaConfirmationPhrase(found.StoreKey, found.File!.Identity, found.File.FileName);
+
+    /// <summary>Whether there is no file on disk behind the database: a memory database in any spelling, decided from the connection string's parsed settings, or no data source at all.</summary>
+    private static bool IsMemory(FisherFile file, SqliteDatabase? database) =>
+        (database?.IsInMemory ?? false) || file.Database.IsInMemory || file.Database.FilePath.Length == 0 || file.FileName.Length == 0;
 
     private static FisherSchemaApplyResult Failed(string message) => new(false, SchemaPatchDifference.Invalid.ToString(), 0, message);
 
     /// <summary>What a check or a preview read: where the file is, what the host declares, and what the guarded connection said.</summary>
     private sealed record Examination(
         string? Refusal,
+        string StoreKey,
         IDocumentStore? Store,
         FisherFile? File,
         SqliteDatabase? Database,
@@ -358,6 +383,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         StudioScope whole = scope with { TenantId = null };
         IDocumentStore? store;
         FisherFile? file;
+        string storeKey;
         SqliteDatabase? database;
 
         try
@@ -370,7 +396,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
             }
 
             database = resolvedDatabase;
-            (store, file) = await FindFileAsync(resolved.Source.Key, database.Identity, cancellationToken).ConfigureAwait(false);
+            (store, file, storeKey) = await FindFileAsync(resolved.Source.Key, database.Identity, cancellationToken).ConfigureAwait(false);
         }
         catch (StudioNotAuthorizedException)
         {
@@ -380,10 +406,10 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         {
             // The resolver authorized the scope before it looked anything up, so what it could not find is the visitor's to hear about. A file that is simply not there is a result, not an
             // error: it is shown, and never opened.
-            (store, file) = await FindFileAsync(whole.StoreKey, whole.DatabaseId, cancellationToken).ConfigureAwait(false);
+            (store, file, storeKey) = await FindFileAsync(whole.StoreKey, whole.DatabaseId, cancellationToken).ConfigureAwait(false);
 
             return store is not null && file is { Exists: false }
-                ? new Examination(null, store, file, file.Database, HostFacts(store), NotCreated: true, null, null)
+                ? new Examination(null, storeKey, store, file, file.Database, HostFacts(store), NotCreated: true, null, null)
                 : Refused(exception.Message);
         }
         catch (StudioStoreUnavailableException exception)
@@ -403,7 +429,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
             SqliteStatementRunner runner = new(settings.QueryTimeout, timeProvider);
             FisherSchemaCatalog.Examined read = await FisherSchemaCatalog.ExamineAsync(runner, database, FisherSchemaCatalog.Declared(store), cancellationToken).ConfigureAwait(false);
 
-            return new Examination(null, store, file, database, host, NotCreated: false, read, null);
+            return new Examination(null, storeKey, store, file, database, host, NotCreated: false, read, null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -412,25 +438,25 @@ internal sealed class FisherSchemaService : IFisherSchemaService
         catch (StudioSourceTimeoutException)
         {
             return new Examination(
-                null, store, file, database, host, NotCreated: false, null,
+                null, storeKey, store, file, database, host, NotCreated: false, null,
                 FisherWords.SchemaCheckStopped(SqliteReadConnection.Seconds(settings.QueryTimeout)));
         }
         catch (Exception exception)
         {
             Debug(exception, "schema check", database.Identity);
 
-            return new Examination(null, store, file, database, host, NotCreated: false, null, FisherWords.SchemaCheckFailed(SqliteHostFailure.Words(exception)));
+            return new Examination(null, storeKey, store, file, database, host, NotCreated: false, null, FisherWords.SchemaCheckFailed(SqliteHostFailure.Words(exception)));
         }
     }
 
-    private static Examination Refused(string reason) => new(reason, null, null, null, null, NotCreated: false, null, null);
+    private static Examination Refused(string reason) => new(reason, string.Empty, null, null, null, null, NotCreated: false, null, null);
 
     /// <summary>The store and the file a scope names, listed without registering or creating anything; both <see langword="null" /> when either cannot be found.</summary>
-    private async Task<(IDocumentStore? Store, FisherFile? File)> FindFileAsync(string storeKey, string databaseId, CancellationToken cancellationToken)
+    private async Task<(IDocumentStore? Store, FisherFile? File, string StoreKey)> FindFileAsync(string storeKey, string databaseId, CancellationToken cancellationToken)
     {
         if (registry.Find(storeKey) is not { } registration || !registry.TryResolve(registration, services, out IDocumentStore? store).IsAvailable || store is null)
         {
-            return (null, null);
+            return (null, null, storeKey);
         }
 
         try
@@ -441,13 +467,13 @@ internal sealed class FisherSchemaService : IFisherSchemaService
                 ? (listing.Files.Count > 0 ? listing.Files[0] : null)
                 : listing.Files.FirstOrDefault(x => string.Equals(x.Identity, databaseId, StringComparison.OrdinalIgnoreCase));
 
-            return (store, file);
+            return (store, file, registration.Key);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             Debug(exception, "schema listing", storeKey);
 
-            return (null, null);
+            return (null, null, storeKey);
         }
     }
 

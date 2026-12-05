@@ -174,16 +174,59 @@ public class FisherSchemaPageTests
 
         await page.InvokeAsync(() => page.Find("[data-action='apply']").Click());
         page.WaitForElement(".ms-confirm-dialog", Wait);
-        page.Find(".ms-confirm-dialog .ms-confirm-label code").TextContent.Should().Be("store.db");
-        page.Find(".ms-confirm-dialog p").TextContent.Should().Contain("rewrites the file").And.Contain("every tenant's tables included");
+        page.Find(".ms-confirm-dialog .ms-confirm-label code").TextContent.Should().Be("store.db in default/store.db");
+        page.Find(".ms-confirm-dialog p").TextContent.Should().Contain("rewrites the file").And.Contain("every tenant's tables included").And.Contain("store default, database store.db");
 
-        await page.InvokeAsync(() => page.Find("#ms-confirm-input").Input("store.db"));
+        await page.InvokeAsync(() => page.Find("#ms-confirm-input").Input("store.db in default/store.db"));
         await page.InvokeAsync(() => page.Find(".ms-confirm-actions .ms-button-danger").Click());
 
         page.WaitForElement("[data-state='applied']", Wait);
         page.Find("[data-state='applied']").TextContent.Should().StartWith("Applied to 'store.db'");
         page.WaitForAssertion(() => page.Find("[data-badge='status']").TextContent.Should().Be("Matches the options"), Wait);
         context.Activity.GetLatest(10).Should().Contain(static x => x.Action == FisherWords.ApplySchemaAction && x.Succeeded);
+    }
+
+    [Fact]
+    public async Task Switching_the_database_throws_the_check_and_the_preview_away_and_the_second_file_is_read_afresh()
+    {
+        using TempFiles files = new();
+        Directory.CreateDirectory(files.FileNamed("a"));
+        Directory.CreateDirectory(files.FileNamed("b"));
+        files.Touch("b/store.db");
+        (FisherComponentContext context, IRenderedComponent<Schema> page) = await RenderAsync(
+            options =>
+            {
+                options.Events.TenancyStyle = JasperFx.MultiTenancy.TenancyStyle.Conjoined;
+                options.MultiTenantedDatabases(tenants => tenants
+                    .AddTenant("a", files.ConnectionStringFor("a/store.db"))
+                    .AddTenant("b", files.ConnectionStringFor("b/store.db")));
+                options.Schema.For<Sighting>();
+            },
+            ApplyAllowed);
+        await using FisherComponentContext _ = context;
+
+        // File a does not exist: the check says so.
+        await context.State.SetScopeAsync("default", "a", null, Xunit.TestContext.Current.CancellationToken);
+        await page.InvokeAsync(() => page.Find("[data-action='check']").Click());
+        page.WaitForAssertion(() => page.Find("[data-badge='status']").TextContent.Should().Be("Not created"), Wait);
+
+        // File b, of the same name, is a different file: the page starts again, with nothing of a's on it.
+        await context.State.SetScopeAsync("default", "b", null, Xunit.TestContext.Current.CancellationToken);
+        page.WaitForAssertion(() => page.Find("[data-badge='status']").TextContent.Should().Be("Not checked"), Wait);
+        page.WaitForElement("[data-state='not-checked']", Wait);
+        page.FindAll("[data-section='compare']").Should().BeEmpty();
+
+        await page.InvokeAsync(() => page.Find("[data-action='preview']").Click());
+        page.WaitForElement("[data-section='preview'] .ms-sql-body", Wait);
+        page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeFalse();
+        page.Find("[data-fact='file'] .ms-kv-value").TextContent.Should().Be("store.db");
+        page.Find("[data-badge='status']").TextContent.Should().Be("Differs from the options");
+
+        // And back: b's preview and its Apply do not stay on a's page.
+        await context.State.SetScopeAsync("default", "a", null, Xunit.TestContext.Current.CancellationToken);
+        page.WaitForAssertion(() => page.Find("[data-badge='status']").TextContent.Should().Be("Not checked"), Wait);
+        page.FindAll("[data-section='preview']").Should().BeEmpty();
+        page.Find("[data-action='apply']").HasAttribute("disabled").Should().BeTrue("there is no preview to apply for this file");
     }
 
     [Fact]

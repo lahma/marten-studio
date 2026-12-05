@@ -1,4 +1,5 @@
 using DataStudio.Database.Services;
+using DataStudio.Sqlite.Services.Sources;
 
 using Fisher;
 using Fisher.Storage;
@@ -31,16 +32,85 @@ internal static class FisherSchemaApplier
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(file);
 
+        FisherDatabase? database;
+
         if (store.Tenancy is DynamicTenancy dynamic)
         {
-            string? tenant = file.TenantIds.FirstOrDefault(id => dynamic.Source.TryFindExisting(id, out _));
+            string tenant = TenantOf(file);
+            string shown = StudioLogValue.Cap(tenant);
 
-            return tenant is null
-                ? (null, FisherWords.SchemaTenantNotExisting(StudioLogValue.Cap(file.TenantIds.Count > 0 ? file.TenantIds[0] : file.Identity)))
-                : (store.Tenancy.ExistingDatabaseFor(tenant), null);
+            if (file.IsDisabled)
+            {
+                return (null, FisherWords.SchemaTenantSuspended(shown));
+            }
+
+            if (!dynamic.Source.TryFindExisting(tenant, out _))
+            {
+                return (null, FisherWords.SchemaTenantNotExisting(shown));
+            }
+
+            try
+            {
+                database = store.Tenancy.ExistingDatabaseFor(tenant);
+            }
+            catch (JasperFx.MultiTenancy.DisabledTenantException)
+            {
+                // A source reports a suspended tenant whose file is there as existing (it asks for the file only), and Fisher refuses it afterwards.
+                return (null, FisherWords.SchemaTenantSuspended(shown));
+            }
+            catch (JasperFx.MultiTenancy.UnknownTenantIdException)
+            {
+                return (null, FisherWords.SchemaTenantNotExisting(shown));
+            }
+        }
+        else
+        {
+            database = file.FixedDatabase;
         }
 
-        return file.FixedDatabase is { } found ? (found, null) : (null, FisherWords.SchemaNoFisherDatabase(file.FileName));
+        if (database is null)
+        {
+            return (null, FisherWords.SchemaNoFisherDatabase(file.FileName));
+        }
+
+        // Fisher answers from the databases it has already resolved, and a tenant that moved since is still the old file there: the one it returns has to be the one the visitor read.
+        return IsFile(database, file) ? (database, null) : (null, FisherWords.SchemaFisherOtherFile(file.FileName));
+    }
+
+    /// <summary>
+    /// The tenant an apply on <paramref name="file" /> asks Fisher about, and so the one it registers in a dynamic store: the first of the file's tenants, or the file's identity when it lists none.
+    /// The page names this tenant before the apply, and <see cref="Find" /> asks for it, so the two cannot differ.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    public static string TenantOf(FisherFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        return file.TenantIds.Count > 0 ? file.TenantIds[0] : file.Identity;
+    }
+
+    /// <summary>Whether Fisher's <paramref name="database" /> is on the file <paramref name="file" /> names: both connection strings' data sources, as full paths.</summary>
+    private static bool IsFile(FisherDatabase database, FisherFile file)
+    {
+        string actual = new SqliteDatabase(file.Identity, database.ConnectionString, null).FilePath;
+        string confirmed = file.Database.FilePath;
+
+        if (actual.Length == 0 || confirmed.Length == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            return string.Equals(
+                Path.GetFullPath(actual),
+                Path.GetFullPath(confirmed),
+                OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Applies the options' schema to the file under <c>AutoCreate.CreateOrUpdate</c>, never <c>All</c>.</summary>
