@@ -118,7 +118,8 @@ statement that refers to one many times, a few hundred bytes long, can make the 
 statement, a long scan, sort or count included; it cannot interrupt the building of one row's values, nor SQLite's preparing of a statement. A statement can also make SQLite write temporary files (a sort
 that spills, a large recursive query) in the system's temporary folder for as long as `QueryTimeout` allows; a lower `SqliteOptions.QueryTimeout` bounds them. **Grant `RunSql` only to people you trust with the application's process itself**
 (more than the Postgres module's console asks: there the server runs the statement). Functions the application registers for its whole process
-are reachable from the console as from any connection; `load_extension()` itself is refused. **The console is refused on a SQLite older
+are reachable from the console as from any connection; `load_extension()` itself is refused. A host can put a ceiling on SQLite's memory in its process
+(`SQLitePCL.raw.sqlite3_hard_heap_limit64`, which holds for the application's own statements too, [docs/sqlite.md](https://github.com/lahma/marten-studio/blob/main/docs/sqlite.md#the-sql-console)): it ends such a statement in under half a second. **The console is refused on a SQLite older
 than 3.50.2** (CVE-2025-6965, memory corruption through a query with more aggregate terms than the columns available), or one whose
 version cannot be read, before any connection is made. There is no override, and a distribution that backported the fix to an older
 SQLite is refused by version all the same: update the bundle your application runs. The studio's own pages, which build their

@@ -85,7 +85,14 @@ into each reference, so a statement of a few hundred bytes that refers to one ma
 no limit of a connection bounds that. `QueryTimeout` interrupts a running statement, a long scan, sort or count included, and cannot interrupt the building of one row's values or a prepare; a
 statement's temporary files (a spilling sort, a large recursive query) last as long as `QueryTimeout` allows. So the contract is: the console runs in the application's own process, and `RunSql` is granted
 only to people trusted with that process, more than the Postgres console asks (there the server runs the statement). Values are capped before they are copied, and the
-plan is the kit's neutral tree.
+plan is the kit's neutral tree. **No containment in the module (task p9dr, 2026-12-05), measured on SQLite 3.53.3** against REVIEW-2H's shapes A (1,650 bytes: 2,849 MB, 2 s)
+and B (511 bytes: 2,066 MB, 16 s, most of it preparing). Turning SQLite's query flattener off (`sqlite3_test_control(SQLITE_TESTCTRL_OPTIMIZATIONS)`) closes both but not
+the class: push-down then carries a `WHERE` term down a chain of subqueries (427 bytes: past 3 GiB), and with push-down off too a result-column alias used in `WHERE`
+still copies its expression into each use (4,145 bytes: one row for 6.45 s, which no interrupt reaches). That call also goes through a testing interface, variadic (Apple's arm64
+passes those arguments on the stack), into whichever native SQLite the host loaded, and would make the console's plans differ from the application's. A progress handler is
+not called while one row is built or a statement prepared, so it stops neither. A child process cannot open the host's in-memory databases and would load the host's
+native SQLite a second time. SQLite's hard heap limit ends every shape measured in under half a second (256 MiB: `SQLITE_NOMEM`, A in 0.32 s and B in 0.44 s), but it is
+process-wide and bounds the application's own statements too, so the module never sets it and docs/sqlite.md tells a host how.
 
 ## D27
 

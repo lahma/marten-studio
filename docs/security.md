@@ -624,7 +624,8 @@ and no mutating operation at all. What differs is the guard, because SQLite is a
   statement:** SQLite copies the expression a `WITH` table or a subquery stands for into each reference, so a statement that refers to one many times, a few hundred bytes long, can make the
   application's process allocate gigabytes and hold a processor for seconds, and `QueryTimeout` cannot interrupt the building of one row's values or SQLite's preparing of a statement; a statement
   can also make SQLite write temporary files for as long as `QueryTimeout` allows. **Grant `RunSql` on the SQLite module only to people you trust with the application's process itself:** that asks more than the
-  Postgres console does, where the database server runs the statement and the application does not. It is refused before any connection is
+  Postgres console does, where the database server runs the statement and the application does not. A host can put a ceiling on SQLite's memory in its process, which ends
+  such a statement in under half a second and holds for the application's own statements too ([sqlite.md](sqlite.md#the-sql-console)). It is refused before any connection is
   made on a SQLite older than 3.50.2 (CVE-2025-6965) or one whose version cannot be read, and there is no override. Functions the application registers for its whole
   process are reachable from it as from any connection of that process; `load_extension()` is refused.
 - **What is audited.** A rows read, a definition, the sizes measurement and every console statement are in the Activity ring and in the application's log
