@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Page = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace DataStudio.Marten.Tests.Projections;
 
@@ -285,16 +286,19 @@ public class ProjectionsHealthPageTests
         IRenderedComponent<Page> page = context.Render<Page>();
         page.WaitForAssertion(() => health.CachedReads.Should().BePositive());
 
-        RebuildWarningOf(page, "DailySales").Should().Contain("DailySales is being rebuilt somewhere");
-        RebuildWarningOf(page, "Another").Should().BeNull();
+        (await RebuildWarningOfAsync(page, "DailySales")).Should().Contain("DailySales is being rebuilt somewhere");
+        (await RebuildWarningOfAsync(page, "Another")).Should().BeNull();
 
         health.Cached = [Shown("D08", HealthSeverity.Warning, "Another is being rebuilt somewhere", "Another")];
         int before = health.CachedReads;
-        page.Find(".ms-projections-refresh").Click();
-        page.WaitForAssertion(() => health.CachedReads.Should().BeGreaterThan(before));
 
-        page.WaitForAssertion(() => RebuildWarningOf(page, "Another").Should().Contain("Another is being rebuilt somewhere"));
-        RebuildWarningOf(page, "DailySales").Should().BeNull("that rebuild is over, and the dialog does not warn about it");
+        // Awaited: the banner's read answers at once here, so when the click's render is done the page holds the new D08 subject, and the
+        // dialog is opened once rather than inside a wait's check (task gth5).
+        await page.Find(".ms-projections-refresh").ClickAsync(new MouseEventArgs());
+        health.CachedReads.Should().BeGreaterThan(before, "the premise: the refresh read the advisor again");
+
+        (await RebuildWarningOfAsync(page, "Another")).Should().Contain("Another is being rebuilt somewhere");
+        (await RebuildWarningOfAsync(page, "DailySales")).Should().BeNull("that rebuild is over, and the dialog does not warn about it");
     }
 
     /// <summary>
@@ -335,15 +339,16 @@ public class ProjectionsHealthPageTests
     }
 
     /// <summary>The text of the D08 warning in the rebuild dialog of one projection, or <see langword="null" /> when the dialog has none; the dialog is closed again.</summary>
-    private static string? RebuildWarningOf(IRenderedComponent<Page> page, string projection)
+    private static async Task<string?> RebuildWarningOfAsync(IRenderedComponent<Page> page, string projection)
     {
-        page.FindAll("tr").First(row => row.TextContent.Contains(projection, StringComparison.Ordinal)).QuerySelector(".ms-projection-rebuild")!.Click();
-        page.WaitForElement(".ms-confirm-dialog");
+        await page.FindAll("tr").First(row => row.TextContent.Contains(projection, StringComparison.Ordinal)).QuerySelector(".ms-projection-rebuild")!
+            .ClickAsync(new MouseEventArgs());
+        await page.WaitForElementAsync(".ms-confirm-dialog");
 
         string? warning = page.FindAll(".ms-rebuild-health-warning") is [{ } first, ..] ? first.TextContent : null;
 
-        page.Find(".ms-confirm-actions .ms-button:not(.ms-button-danger)").Click();
-        page.WaitForAssertion(() => page.FindAll(".ms-confirm-dialog").Should().BeEmpty());
+        await page.Find(".ms-confirm-actions .ms-button:not(.ms-button-danger)").ClickAsync(new MouseEventArgs());
+        await page.WaitForAssertionAsync(() => page.FindAll(".ms-confirm-dialog").Should().BeEmpty());
 
         return warning;
     }
