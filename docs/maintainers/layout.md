@@ -258,6 +258,8 @@ src/DataStudio.Database.Core/Services/         The store, database and tenant sc
                                          the events the database kit raises (DatabaseLog) and the failure of a host's source in words (StudioHostFailure)
 src/DataStudio.Database.Core/Services/Database/ The database browser's model (objects, owners, refusals, columns, keys, indexes), the pgvector shapes and parser, the withheld-names
                                          masker, the catalog facts (the neutral records every catalog source returns, and their cache), the classifier seam and the declarations a browser reads
+src/DataStudio.Database.Core/Services/Health/  The health history's pure types: a sample, its parts, a trend, the view a check or the lag screens read, the gate a series is written at, a statement shown
+                                         as "Show SQL", and the bound on how many databases keep state (the history's store, the sweep and the checks are the engine's)
 src/DataStudio.Database.Core/Services/Schema/  What a store's configuration declares, as the browser reads it, and the number formatting and SQL tokenizer the screens and the engine's checks share
 src/DataStudio.Database.Core/Services/Settings/ What the kit and the engines read of a module's options: the core settings seam, the module's words (DatabaseText) and the descriptor
 src/DataStudio.Database.Core/Services/Query/   The shapes of a console result: cells, columns and errors, how a statement is explained, and the caps on one cell

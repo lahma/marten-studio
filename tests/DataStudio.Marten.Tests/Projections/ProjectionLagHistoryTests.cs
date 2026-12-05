@@ -1,6 +1,6 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Services.Projections;
 
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Tests.Projections;
 

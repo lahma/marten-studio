@@ -1,4 +1,4 @@
-namespace DataStudio.Postgres.Services.Health;
+namespace DataStudio.Database.Services.Health;
 
 /// <summary>Something that keeps state per database, and forgets a database when <see cref="HealthDatabaseBound" /> says so.</summary>
 internal interface IPerDatabaseState
@@ -17,19 +17,19 @@ internal interface IPerDatabaseState
 /// <para>
 /// <b>Why.</b> The sweep cache (a slot per database and kind), the history (sixty samples a database, and V1's first-seen map
 /// for T14 inside it) and the statement checks' text cache (up to 256 texts of 4,096 characters a database) each grow by one
-/// entry per database ever swept. With Marten that was "what visitors opened"; with a host's database source (issue #8 G11),
+/// entry per database ever swept. With a store module that was "what visitors opened"; with a host's database source (issue #8 G11),
 /// the export's rotation and a host's nightly loop over the diagnostics API, it is every tenant - up to hundreds of megabytes
 /// of statement texts alone.
 /// </para>
 /// <para>
-/// <b>Used is swept or read.</b> A database is touched by every sweep of it (<see cref="HealthSweeper" />) and every read of the
-/// sweep cache for it (<see cref="HealthSweepCache.GetAsync" />), so a page open on a database keeps it, whatever the export's
+/// <b>Used is swept or read.</b> A database is touched by every sweep of it (<c>HealthSweeper</c>) and every read of the
+/// sweep cache for it (<c>HealthSweepCache.GetAsync</c>), so a page open on a database keeps it, whatever the export's
 /// rotation sweeps beside it. A database evicted and swept again starts its history from scratch, which the Health page says
 /// as it always has ("Watching for under a minute").
 /// </para>
 /// <para>
 /// Each participant registers itself when it is built; the bound forgets outside its own lock, so a participant's lock is
-/// never taken under it. A sweep running for an evicted database keeps its slot (<see cref="HealthSweepCache" />), and its
+/// never taken under it. A sweep running for an evicted database keeps its slot (<c>HealthSweepCache</c>), and its
 /// database is the most recently touched anyway.
 /// </para>
 /// </remarks>

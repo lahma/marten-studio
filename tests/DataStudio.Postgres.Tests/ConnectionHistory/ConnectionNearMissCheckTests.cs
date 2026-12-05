@@ -1,4 +1,5 @@
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Aurora;
 using DataStudio.Postgres.Services.ConnectionHistory;
 using DataStudio.Postgres.Services.Diagnostics;

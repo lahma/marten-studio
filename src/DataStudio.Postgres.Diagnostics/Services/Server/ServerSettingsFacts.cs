@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using DataStudio.Database.Services.Health;
 
 using Microsoft.Extensions.Logging;
 

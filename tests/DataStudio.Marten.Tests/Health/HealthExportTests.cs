@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DataStudio.Database.Services.Health;
 
 using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Postgres.Services.Health.Export;

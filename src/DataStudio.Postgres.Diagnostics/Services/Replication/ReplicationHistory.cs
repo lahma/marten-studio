@@ -1,4 +1,4 @@
-using DataStudio.Postgres.Services.Health;
+using DataStudio.Database.Services.Health;
 
 namespace DataStudio.Postgres.Services.Replication;
 

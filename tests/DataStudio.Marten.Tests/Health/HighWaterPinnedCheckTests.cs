@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using JasperFx.Events.Daemon;
 
 using DataStudio.Marten.Services.Health.Checks;

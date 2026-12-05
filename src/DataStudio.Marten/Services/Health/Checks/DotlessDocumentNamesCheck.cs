@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using Marten;
 using Marten.Schema;
 

@@ -1,4 +1,5 @@
 using Bunit;
+using DataStudio.Database.Services.Health;
 
 using DataStudio.Marten.Tests.Health;
 

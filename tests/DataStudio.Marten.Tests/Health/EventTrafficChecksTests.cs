@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using JasperFx.Events;
 
 using DataStudio.Marten.Internal.Sql;

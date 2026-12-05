@@ -1,4 +1,5 @@
 using System.Reflection;
+using DataStudio.Database.Services.Health;
 
 using DataStudio.Services;
 using DataStudio.Marten.Tests.Health;

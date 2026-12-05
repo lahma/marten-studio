@@ -1,4 +1,5 @@
 using System.Globalization;
+using DataStudio.Database.Services.Health;
 
 using Microsoft.Extensions.DependencyInjection;
 

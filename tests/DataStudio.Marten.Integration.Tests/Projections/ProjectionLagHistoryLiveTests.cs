@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using JasperFx.Events.Projections;
 
 using DataStudio.Marten.Integration.Tests.Health;
@@ -8,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 

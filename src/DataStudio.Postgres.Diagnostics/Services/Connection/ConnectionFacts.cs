@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.ExceptionServices;
+using DataStudio.Database.Services.Health;
 
 using Microsoft.Extensions.DependencyInjection;
 

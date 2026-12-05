@@ -1,4 +1,5 @@
 using System.Text;
+using DataStudio.Database.Services.Health;
 
 using DataStudio.Services;
 using JasperFx.Events.Projections;

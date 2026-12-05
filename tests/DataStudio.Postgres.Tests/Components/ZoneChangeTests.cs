@@ -1,10 +1,10 @@
 using System.Globalization;
+using DataStudio.Database.Services.Health;
 
 using Bunit;
 
 using DataStudio.Components.Layout;
 using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Tests.Replication;
