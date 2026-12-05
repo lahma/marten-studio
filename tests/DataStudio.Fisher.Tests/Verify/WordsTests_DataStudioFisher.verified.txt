@@ -504,6 +504,12 @@ Shown with BrowseDatabase: see the note above the table.
 [VolumesWritePolicyRefused]
 your account's write policy does not allow it for this database
 
+[WriteEditNotJsonAudit]
+The edit is not valid JSON.
+
+[WriteIdChangedAudit]
+The edit changes the document's id, so it was refused.
+
 [ApplySchemaAction]
 Apply schema changes
 
@@ -608,6 +614,36 @@ There is no such stream in this scope to search.
 
 [StreamNeedsOneTenant]
 A stream of a conjoined store is read for one tenant: two tenants may use one stream id.
+
+[WriteAlreadyDeleted]
+The document is already soft-deleted; nothing was changed.
+
+[WriteBulkNotAtomic]
+Fisher deletes one document at a time, so each id has its own outcome.
+
+[WriteBulkNotAttempted]
+Not attempted: an earlier document of this selection could not be deleted. Fisher deletes one document at a time, so the ones before it are deleted.
+
+[WriteDeletedWhileOpen]
+The document was deleted while it was open, so there was nothing to save over.
+
+[WriteDocumentIsDeleted]
+The document is soft-deleted, and saving over it would bring it back with the edit. Undelete it first, or leave it.
+
+[WriteMovedUnderTheWrite]
+The document changed while the write was being made, so Fisher refused it. Nothing was changed; reload the document.
+
+[WriteNoVersionColumn]
+This collection keeps no version column, so Fisher checks the save against a hash of the stored row instead: a change to the row since it was opened is still refused.
+
+[WriteNoVersionOnTheEdit]
+This edit did not carry the document's version, so it could not be checked against a concurrent change. Reopen the document and apply the edit again.
+
+[WriteNotDeleted]
+The document was not deleted; nothing was changed.
+
+[WriteVersionUnreadable]
+This row's version cannot be read, so the save cannot be checked against a concurrent change and will be refused.
 
 [BudgetSpentTitle(3)]
 the 3-second budget for this page was spent before this was read
@@ -786,8 +822,50 @@ Tenant volumes read: 3 tenants.
 [VolumesWithheld("<option>", "<why>")]
 Counts and last events compare tenants with one another, and each is a count over the whole table, so they are shown with <option> on, and your account's write policy allowing it for this database (<why>).
 
+[WriteBulkFailed("<exceptionType>")]
+The delete failed (<exceptionType>); this document was not deleted.
+
+[WriteBulkTooMany(3, 5)]
+3 documents is more than the 5 this screen will delete at once. Narrow the selection, or use a migration.
+
+[WriteEditBuiltNothing("<typeName>")]
+The edit deserialized to nothing at all as '<typeName>'.
+
+[WriteEditNotJson("<where>", "<message>")]
+That is not valid JSON<where>: <message>
+
+[WriteIdChanged("<from>", "<to>")]
+The edit changes the document's id from '<from>' to '<to>'. Saving it would write the document under '<to>' - overwriting the document with that id, or creating one - and leave '<from>' as it is. Change the id back: Data Studio does not move a document to another id.
+
+[WriteIdNotValid("<alias>", "<id>")]
+'<id>' is not an id that '<alias>' can have, so there is no such document.
+
+[WriteNeedsATenant("<alias>")]
+'<alias>' keeps one document of each id for every tenant, and Data Studio changes one tenant's at a time: select a tenant first. Nothing was written.
+
 [WriteNeedsTheTenantOfThisFile("<database>", "<file>", "<storeKey>")]
 Nothing was written: database '<database>' of Fisher store '<storeKey>' (file '<file>') is not the default tenant's file, and Fisher writes the file of the tenant it is given - the default tenant's when none is selected. Select the tenant whose file this is.
+
+[WriteNoSuchCollection("<alias>", "<storeKey>")]
+'<alias>' is not a document collection of Fisher store '<storeKey>'. Nothing was written.
+
+[WriteNotSoftDeleted("<alias>")]
+'<alias>' is not soft-deleted, so a deleted document of this type is gone and there is nothing to bring back.
+
+[WriteRefusedByTheStore("<exceptionType>", "<message>")]
+Fisher refused the write (<exceptionType>): <message> Nothing was written.
+
+[WriteRefusedByTheStoreAudit("<exceptionType>")]
+Fisher refused the write (<exceptionType>).
+
+[WriteRowTypeUnknown("<typeName>", "<discriminator>")]
+The document's own type ('<discriminator>', of '<typeName>') is not one this application has loaded, so the edit cannot be worked out. Nothing was written.
+
+[WriteStoreHasNoWriter("<storeKey>")]
+Fisher store '<storeKey>' does not offer the writes Data Studio makes through it. Nothing was written.
+
+[WriteTableNotCreated("<alias>", "<file>")]
+The table of '<alias>' has not been created in file '<file>', and Fisher would create it to write: Data Studio never creates one. Apply the schema first (the Schema page). Nothing was written.
 
 [WriteTenancyIsNotKnown("<storeKey>")]
 Nothing was written: Fisher store '<storeKey>' places its tenants with a tenancy of the application's own, and Data Studio cannot tell which file a write would reach.
@@ -797,3 +875,24 @@ Nothing was written: tenant '<tenant>' of Fisher store '<storeKey>' is held by m
 
 [WriteTenantIsNotInThisFile("<tenant>", "<file>", "<storeKey>")]
 Nothing was written: tenant '<tenant>' is not a tenant of file '<file>' in Fisher store '<storeKey>', and Fisher writes the file of the tenant it is given.
+
+[WriteTypeCouldNotBeBuilt("<typeName>", "<where>", "<message>")]
+'<typeName>' could not be built from this JSON<where>: <message>
+
+[WriteTypeCouldNotBeBuiltAudit("<typeName>", "<where>", "<exceptionType>")]
+'<typeName>' could not be built from this JSON<where> (<exceptionType>).
+
+[WriteTypeCouldNotBeSerialized("<typeName>", "<message>")]
+'<typeName>' could not be serialized back: <message>
+
+[WriteTypeCouldNotBeSerializedAudit("<typeName>", "<exceptionType>")]
+'<typeName>' could not be serialized back (<exceptionType>).
+
+[WriteUndeleteNotSupported("<alias>")]
+Fisher cannot undelete a document of '<alias>'. Nothing was changed.
+
+[WriteVersionColumnMissing("<alias>", "<file>", "<column>")]
+The table of '<alias>' in file '<file>' has no '<column>' column that the store's configuration declares, so a write could not be checked against a concurrent change. Apply the schema first (the Schema page). Nothing was written.
+
+[WriteWouldDrop("<typeName>", 3, "<paths>")]
+Saving would drop 3 properties that '<typeName>' has no member for: <paths>. Nothing was saved.
