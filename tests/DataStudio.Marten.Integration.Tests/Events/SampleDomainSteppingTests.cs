@@ -43,7 +43,7 @@ public class SampleDomainSteppingTests
         ];
 
         IAggregateFolder folder = AggregateStreamInvoker.FolderFor(typeof(SampleEvents.OrderSummary));
-        var walk = new AggregateWalk(folder, session, store.Options.Serializer(), stream);
+        var walk = AggregateStepping.WalkOf(folder, session, store.Options.Serializer(), stream);
 
         walk.Mode.Should().Be(AggregateStepMode.EventByEvent);
 

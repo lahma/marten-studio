@@ -148,8 +148,7 @@ public class AggregateSteppingTests
             Event(stream, 4, new StepCredited(7)),
         ];
 
-        var walk = new AggregateWalk(
-            AggregateStreamInvoker.FolderFor(typeof(StepTally)), session, store.Options.Serializer(), stream);
+        var walk = AggregateStepping.WalkOf(AggregateStreamInvoker.FolderFor(typeof(StepTally)), session, store.Options.Serializer(), stream);
 
         walk.Mode.Should().Be(AggregateStepMode.EventByEvent, "nothing about the projection says otherwise until the event");
 
@@ -195,7 +194,7 @@ public class AggregateSteppingTests
         await using IQuerySession session = store.QuerySession();
         Guid stream = Guid.NewGuid();
 
-        var walk = new AggregateWalk(AggregateStreamInvoker.FolderFor(type), session, store.Options.Serializer(), stream);
+        var walk = AggregateStepping.WalkOf(AggregateStreamInvoker.FolderFor(type), session, store.Options.Serializer(), stream);
 
         (await walk.FeedAsync(Event(stream, 1, new StepOpened("acme")), Token)).Kind.Should().Be(WalkOutcomeKind.Folded);
         (await walk.FeedAsync(Event(stream, 2, new StepCredited(5)), Token)).Kind.Should().Be(WalkOutcomeKind.Folded);
@@ -226,7 +225,7 @@ public class AggregateSteppingTests
         await using IQuerySession session = store.QuerySession();
         Guid stream = Guid.NewGuid();
 
-        var walk = new AggregateWalk(AggregateStreamInvoker.FolderFor(type), session, store.Options.Serializer(), stream);
+        var walk = AggregateStepping.WalkOf(AggregateStreamInvoker.FolderFor(type), session, store.Options.Serializer(), stream);
         (await walk.FeedAsync(Event(stream, 1, new StepOpened("acme")), Token)).Kind.Should().Be(WalkOutcomeKind.Folded);
 
         using var spent = new CancellationTokenSource();
@@ -256,8 +255,7 @@ public class AggregateSteppingTests
         await using IQuerySession session = store.QuerySession();
         Guid stream = Guid.NewGuid();
 
-        var walk = new AggregateWalk(
-            AggregateStreamInvoker.FolderFor(typeof(StepTally)), session, store.Options.Serializer(), stream, limit: 3);
+        var walk = AggregateStepping.WalkOf(AggregateStreamInvoker.FolderFor(typeof(StepTally)), session, store.Options.Serializer(), stream, limit: 3);
 
         for (int version = 1; version <= 3; version++)
         {
@@ -357,7 +355,7 @@ public class AggregateSteppingTests
     private static async Task<IReadOnlyList<string?>> WalkAsync(
         DocumentStore store, IQuerySession session, Type type, Guid stream, IReadOnlyList<IEvent> events)
     {
-        var walk = new AggregateWalk(AggregateStreamInvoker.FolderFor(type), session, store.Options.Serializer(), stream);
+        var walk = AggregateStepping.WalkOf(AggregateStreamInvoker.FolderFor(type), session, store.Options.Serializer(), stream);
         List<string?> stepped = [];
 
         foreach (IEvent next in events)

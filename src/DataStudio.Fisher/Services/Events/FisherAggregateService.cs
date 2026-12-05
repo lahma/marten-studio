@@ -31,7 +31,7 @@ namespace DataStudio.Fisher.Services.Events;
 /// </para>
 /// <para>
 /// <b>Bounded.</b> A window is <see cref="StepWindowSize" /> events, read a page at a time with a limit; the events before it are streamed past the fold and never held, except for a projection folded
-/// from the start, which keeps at most <see cref="FisherAggregateWalk.FromTheStartLimit" />. A replay holds at most <see cref="MaxReplayEvents" />. Every call runs under the studio's query timeout and
+/// from the start, which keeps at most <see cref="AggregateWalk.FromTheStartLimit" />. A replay holds at most <see cref="MaxReplayEvents" />. Every call runs under the studio's query timeout and
 /// running past it is a value on the page.
 /// </para>
 /// </remarks>
@@ -279,12 +279,12 @@ internal sealed class FisherAggregateService
         string typed = (path ?? string.Empty).Trim();
         long after = Math.Max(0, afterVersion);
 
-        if (!FisherStepPaths.TryParse(typed, out IReadOnlyList<JsonPathSegment> segments))
+        if (!StepPaths.TryParse(typed, out IReadOnlyList<JsonPathSegment> segments))
         {
             return new StepSearch { Path = typed, AfterVersion = after, Refusal = FisherWords.StepSearchNeedsAPath };
         }
 
-        string display = FisherStepPaths.Display(segments);
+        string display = StepPaths.Display(segments);
 
         try
         {
@@ -583,7 +583,7 @@ internal sealed class FisherAggregateService
     {
         long from = ((target - 1) / StepWindowSize * StepWindowSize) + 1;
         StoreOptions options = source.Resolved.Store.Options;
-        FisherAggregateWalk walk = new(source.Folder, options, source.StreamId);
+        AggregateWalk walk = FisherAggregateFolders.WalkOf(source.Folder, options, source.StreamId);
         StepRun run = new() { Mode = walk.Mode, ModeReason = walk.ModeReason };
 
         // The events before the window, streamed past the fold and never held.
@@ -591,16 +591,16 @@ internal sealed class FisherAggregateService
         {
             await foreach (IEvent before in ReadStepEventsAsync(source, 0, from - 1, null, cancellationToken).ConfigureAwait(false))
             {
-                FisherWalkOutcome outcome = await walk.FeedAsync(before, cancellationToken).ConfigureAwait(false);
+                WalkOutcome outcome = await walk.FeedAsync(before, cancellationToken).ConfigureAwait(false);
                 run.LastBefore = before.Version;
 
-                if (outcome.Kind == FisherWalkOutcomeKind.Failed)
+                if (outcome.Kind == WalkOutcomeKind.Failed)
                 {
                     run.PrefixFailure = before.Version;
                     return run;
                 }
 
-                if (outcome.Kind == FisherWalkOutcomeKind.Refused)
+                if (outcome.Kind == WalkOutcomeKind.Refused)
                 {
                     return run.Refused(walk, outcome.Refusal!, before.Version);
                 }
@@ -621,16 +621,16 @@ internal sealed class FisherAggregateService
         for (int index = 0; index < Math.Min(StepWindowSize, window.Count); index++)
         {
             IEvent next = window[index];
-            FisherWalkOutcome outcome = await walk.FeedAsync(next, cancellationToken).ConfigureAwait(false);
+            WalkOutcome outcome = await walk.FeedAsync(next, cancellationToken).ConfigureAwait(false);
 
-            if (outcome.Kind == FisherWalkOutcomeKind.Refused)
+            if (outcome.Kind == WalkOutcomeKind.Refused)
             {
                 return run.Refused(walk, outcome.Refusal!, next.Version);
             }
 
             AggregateStep step = Step(options, next);
 
-            if (outcome.Kind == FisherWalkOutcomeKind.Failed)
+            if (outcome.Kind == WalkOutcomeKind.Failed)
             {
                 run.Steps.Add(step with { Failure = outcome.Failure });
                 run.StoppedAt = next.Version;
@@ -653,48 +653,48 @@ internal sealed class FisherAggregateService
     /// <summary>The walk for the search: to the version, then on until the value at the path differs or a fold throws.</summary>
     private async Task<StepSearch> SearchAsync(StepSource source, long after, IReadOnlyList<JsonPathSegment> segments, string display, CancellationToken cancellationToken)
     {
-        FisherAggregateWalk walk = new(source.Folder, source.Resolved.Store.Options, source.StreamId);
+        AggregateWalk walk = FisherAggregateFolders.WalkOf(source.Folder, source.Resolved.Store.Options, source.StreamId);
         StepSearch found = new() { Path = display, AfterVersion = after };
 
         if (after > 0)
         {
             await foreach (IEvent before in ReadStepEventsAsync(source, 0, after, null, cancellationToken).ConfigureAwait(false))
             {
-                FisherWalkOutcome outcome = await walk.FeedAsync(before, cancellationToken).ConfigureAwait(false);
+                WalkOutcome outcome = await walk.FeedAsync(before, cancellationToken).ConfigureAwait(false);
 
-                if (outcome.Kind == FisherWalkOutcomeKind.Failed)
+                if (outcome.Kind == WalkOutcomeKind.Failed)
                 {
                     // The stepper stops there, so nothing after it changes anything it can show.
                     return found with { FoundVersion = before.Version, FoundFailure = true };
                 }
 
-                if (outcome.Kind == FisherWalkOutcomeKind.Refused)
+                if (outcome.Kind == WalkOutcomeKind.Refused)
                 {
                     return found with { Refusal = outcome.Refusal };
                 }
             }
         }
 
-        string value = FisherStepPaths.ValueAt(walk.StateJson(), segments);
+        string value = StepPaths.ValueAt(walk.StateJson(), segments);
         long? scanned = null;
         int count = 0;
 
         await foreach (IEvent next in ReadStepEventsAsync(source, after, null, StepSearchLimit, cancellationToken).ConfigureAwait(false))
         {
             count++;
-            FisherWalkOutcome outcome = await walk.FeedAsync(next, cancellationToken).ConfigureAwait(false);
+            WalkOutcome outcome = await walk.FeedAsync(next, cancellationToken).ConfigureAwait(false);
 
-            if (outcome.Kind == FisherWalkOutcomeKind.Failed)
+            if (outcome.Kind == WalkOutcomeKind.Failed)
             {
                 return found with { FoundVersion = next.Version, FoundFailure = true };
             }
 
-            if (outcome.Kind == FisherWalkOutcomeKind.Refused)
+            if (outcome.Kind == WalkOutcomeKind.Refused)
             {
                 return found with { Refusal = outcome.Refusal, ScannedThrough = scanned };
             }
 
-            if (!string.Equals(FisherStepPaths.ValueAt(walk.StateJson(), segments), value, StringComparison.Ordinal))
+            if (!string.Equals(StepPaths.ValueAt(walk.StateJson(), segments), value, StringComparison.Ordinal))
             {
                 return found with { FoundVersion = next.Version };
             }
@@ -875,7 +875,7 @@ internal sealed class FisherAggregateService
 
         public long? RefusedAt { get; set; }
 
-        public StepRun Refused(FisherAggregateWalk walk, string reason, long version)
+        public StepRun Refused(AggregateWalk walk, string reason, long version)
         {
             Refusal = reason;
             RefusedAt = version;
