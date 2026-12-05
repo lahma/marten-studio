@@ -152,6 +152,7 @@ src/DataStudio.Postgres/Services/Postgres/    The Postgres module's own: its set
                                          and the Overview's server read
 tests/DataStudio.Postgres.Tests/              The Postgres module's fast suite: no Docker, and no Marten anywhere in its graph
 tests/DataStudio.Sqlite.Tests/                The SQLite module's fast suite: no Docker; a SQLite file per test in a temporary folder
+tests/DataStudio.Sqlite.Tests/Browser/        The SQLite sample walked in Chromium (no Docker, no database server; skipped with a reason where Chromium is missing, D19): the module's pages, the kit's browser, the console, the Activity page and a viewer, each with no console error or failed request, and the proof that a read never writes
 tests/DataStudio.Sqlite.Tests/Conventions/    SqliteFenceTests: the module's project file, restore graph and built references hold no bundle, driver, store or other module; its version guard and its words
 tests/DataStudio.Sqlite.Tests/Database/       The browser's catalog source, engine and row source on real files: every catalog fact, a page by key, by rowid and by offset, each value type, the probe, a row's references, the failure words, and the library floor
 tests/DataStudio.Sqlite.Tests/Guard/          D52's four layers on real files: the authorizer's allowlist, the read connection and the statement runner; the SQL text for display
