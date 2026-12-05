@@ -45,6 +45,29 @@ internal static class FisherEventTypeQueries
         return writer.Build();
     }
 
+    /// <summary>
+    /// Whether an index of <paramref name="table" /> leads with <paramref name="column" />: a primary key or an index whose first column it is. One row when it does, none when it does not - a read of
+    /// SQLite's own catalog (<c>pragma_table_info</c>, <c>pragma_index_list</c>, <c>pragma_index_info</c>), which creates nothing.
+    /// </summary>
+    /// <param name="table">The table.</param>
+    /// <param name="column">The column.</param>
+    public static FisherStatement? BuildLeadsAnIndex(FisherTableInfo table, string column)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentException.ThrowIfNullOrEmpty(column);
+
+        if (!table.Created)
+        {
+            return null;
+        }
+
+        FisherStatementWriter writer = new();
+        writer.Append("select 1 where exists (select 1 from pragma_table_info(").Value(table.Name).Append(") where name = ").Value(column).Append(" and pk = 1)\n")
+            .Append("   or exists (select 1 from pragma_index_list(").Value(table.Name).Append(") as l, pragma_index_info(l.name) as i where i.seqno = 0 and i.name = ").Value(column).Append(")");
+
+        return writer.Build();
+    }
+
     /// <summary>Maps a row of <see cref="BuildTypes" />.</summary>
     public static FisherEventTypeRow Read(FisherRecord row)
     {

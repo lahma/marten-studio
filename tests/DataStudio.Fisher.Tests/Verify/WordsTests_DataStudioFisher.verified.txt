@@ -519,6 +519,18 @@ The page the address names is not one this list issued: open the collection agai
 [DocumentNeedsOneTenant]
 A document of a conjoined store is read for one tenant: two tenants may use one document id.
 
+[EventShapeNotChecked]
+Checking how the stored events read back into their types is not available for this store yet: the studio does not open a Fisher session to deserialize them, and it has no other way to.
+
+[EventsNotAuthorized]
+Not authorized for this store, database or tenant.
+
+[FlowSubscriptionsUnavailable]
+Subscriptions could not be read from this store's options.
+
+[FlowUnreadableInput]
+The studio cannot read which event types this declares, so it is shown as fed every event.
+
 [FoldCheckNoEvents]
 the studio's read found no events to fold
 
@@ -533,6 +545,18 @@ the stream is not offered for compaction
 
 [FoldCheckNotRead]
 the studio cannot read this stream's events the way Fisher does
+
+[NoTagTableToFilterOn]
+There is no tag table to filter on.
+
+[NoTagTypes]
+This store registers no DCB tag types, so there are no tags to filter on.
+
+[NotAStreamId]
+That is not a usable stream id: this store identifies its streams by GUID.
+
+[NotAvailableYet]
+This is not available for a Fisher store yet.
 
 [OtherDeclarationsUnreadable]
 The configuration of a registered Fisher store could not be read. The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
@@ -612,8 +636,23 @@ Name a value of the aggregate to watch - a path such as total, items[0].sku or $
 [StepSearchNoSuchStream]
 There is no such stream in this scope to search.
 
+[StreamNeedsATenant]
+More than one tenant has a stream with this id: choose a tenant to read it.
+
 [StreamNeedsOneTenant]
 A stream of a conjoined store is read for one tenant: two tenants may use one stream id.
+
+[TagRowsCounted]
+Counted exactly: SQLite has not analysed this table, and it is small.
+
+[TagRowsEstimated]
+Estimated from sqlite_stat1.
+
+[TagRowsNotCounted]
+SQLite has not analysed this table and it is too large to count here, so there is no number.
+
+[TagTableNotCreatedNote]
+The table is not in this file yet: Fisher creates it with the event store's schema.
 
 [WriteAlreadyDeleted]
 The document is already soft-deleted; nothing was changed.
@@ -683,6 +722,15 @@ Event 1234 (<eventType>) is an event type the store upcasts before a projection 
 
 [EventNotMapped(1234, "<eventType>")]
 Event 1234 (<eventType>) is not mapped in this process: its stored .NET type is not one of the store's event types here. It is not folded, and the studio does not register it on the application's store to find out.
+
+[FlowCouldNotDescribe("<exceptionType>")]
+could not describe its event types: <exceptionType>
+
+[FlowCouldNotDescribeWrites("<exceptionType>")]
+could not describe what it writes: <exceptionType>
+
+[FlowCouldNotListMembers("<exceptionType>")]
+could not list its members: <exceptionType>
 
 [FoldCheckOverBudget("<seconds>")]
 it took longer than the studio's query timeout of <seconds> s
@@ -804,8 +852,17 @@ A subclass of '<alias>', stored in its table.
 [TablesLeftOut(3)]
 counted over the first 16 document tables; 3 more were not counted
 
+[TagTableIndexBacked("<table>")]
+Index-backed: the primary key of <table> leads with value, so the filter reads only that value's rows.
+
+[TagTableNotInFile("<type>", "<table>")]
+<table> is not in this file yet, so no event carries a <type> tag.
+
 [TenantListIncomplete(3)]
 Only the tenants in the first 3 tables that carry a tenant are listed, so the list may be incomplete: type the tenant to use one that is not in it.
+
+[UnknownTagType("<name>", "<registered>")]
+This store registers no tag type called '<name>'. Registered: <registered>.
 
 [VolumesCapabilityOff(false)]
 the capability is off

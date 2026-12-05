@@ -131,6 +131,93 @@ internal static class FisherEventQueries
         return writer.Build();
     }
 
+    /// <summary>
+    /// The feed as the Feed page asks for it: newest first, narrowed by event types, one stream, a time window and one tag value, before a sequence. A page of the feed never joins the streams.
+    /// </summary>
+    /// <param name="schema">The file's tables.</param>
+    /// <param name="query">What to read.</param>
+    public static FisherStatement? BuildFeedPage(FisherSchema schema, FisherFeedQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(query);
+        FisherTableInfo events = schema.Events;
+
+        if (!events.HasAll("seq_id", "stream_id", "version", "data", "type"))
+        {
+            return null;
+        }
+
+        FisherStatementWriter writer = new();
+        Columns(writer, schema, withStreamType: false, query.MaxInlineBytes);
+        writer.Append("\nfrom ").Append(events.Quoted).Append(" as ").Identifier(Alias).Line("");
+        writer.Line("where 1 = 1");
+        AppendFilters(writer, schema, query.TenantId, type: null, query.IncludeArchived);
+
+        if (query.EventTypes.Count > 0)
+        {
+            writer.Append("  and ").Column(Alias, "type").Append(" in (");
+
+            for (int i = 0; i < query.EventTypes.Count; i++)
+            {
+                writer.Append(i == 0 ? string.Empty : ", ").Value(query.EventTypes[i]);
+            }
+
+            writer.Line(")");
+        }
+
+        if (query.StreamId is not null)
+        {
+            writer.Append("  and ").Column(Alias, "stream_id").Append(" = ").Value(query.StreamId).Line("");
+        }
+
+        if (query.From is { } from && events.Has("timestamp"))
+        {
+            writer.Append("  and ").Column(Alias, "timestamp").Append(" >= ").Value(from).Line("");
+        }
+
+        if (query.To is { } to && events.Has("timestamp"))
+        {
+            writer.Append("  and ").Column(Alias, "timestamp").Append(" < ").Value(to).Line("");
+        }
+
+        if (query.Tag is { } tag)
+        {
+            FisherTagQueries.AppendEventFilter(writer, tag.Table, tag.Value);
+        }
+
+        if (query.BeforeSeq is { } before)
+        {
+            writer.Append("  and ").Column(Alias, "seq_id").Append(" < ").Value(before).Line("");
+        }
+
+        writer.Append("order by ").Column(Alias, "seq_id").Line(" desc");
+        writer.Append("limit ").Value(FisherSqlText.Limit(query.Limit));
+
+        return writer.Build();
+    }
+
+    /// <summary>
+    /// How many rows <paramref name="table" /> holds, counted up to <paramref name="cap" />: the bounded exact count the estimates fall back to for a table <c>ANALYZE</c> never counted. A table the file
+    /// lacks answers <see langword="null" />.
+    /// </summary>
+    /// <param name="table">Any table of the file.</param>
+    /// <param name="cap">The most rows counted, bounded.</param>
+    public static FisherStatement? BuildBoundedTableCount(FisherTableInfo table, int cap)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+
+        if (!table.Created)
+        {
+            return null;
+        }
+
+        FisherStatementWriter writer = new();
+        writer.Line("select count(*) as n from (").Append("select 1 from ").Append(table.Quoted).Line("");
+        writer.Append("limit ").Value(FisherSqlText.Limit(cap, int.MaxValue)).Append(")");
+
+        return writer.Build();
+    }
+
     /// <summary>One event by its global sequence, with its whole body.</summary>
     public static FisherStatement? BuildBySequence(FisherSchema schema, long seqId, string? tenantId, bool withStreamType)
     {
@@ -315,3 +402,31 @@ internal static class FisherEventQueries
         }
     }
 }
+
+/// <summary>A tag value to keep: the tag table and the value as the visitor typed it.</summary>
+/// <param name="Table">The tag table, with its columns settled against the file.</param>
+/// <param name="Value">The value, as text.</param>
+internal sealed record FisherTagPredicate(FisherTableInfo Table, string Value);
+
+/// <summary>What <see cref="FisherEventQueries.BuildFeedPage" /> reads.</summary>
+/// <param name="TenantId">The scope's tenant, or <see langword="null" />.</param>
+/// <param name="EventTypes">Only these event type aliases; empty keeps every type.</param>
+/// <param name="StreamId">Only this stream, typed, or <see langword="null" />.</param>
+/// <param name="From">Only events at or after this moment.</param>
+/// <param name="To">Only events before this moment.</param>
+/// <param name="IncludeArchived">Whether archived events are shown.</param>
+/// <param name="Tag">Only events that carry this tag value, or <see langword="null" />.</param>
+/// <param name="BeforeSeq">Only sequences below this, or <see langword="null" /> for the newest page.</param>
+/// <param name="MaxInlineBytes">The most bytes of a JSON body the page brings back.</param>
+/// <param name="Limit">The page's size, bounded.</param>
+internal sealed record FisherFeedQuery(
+    string? TenantId,
+    IReadOnlyList<string> EventTypes,
+    object? StreamId,
+    DateTimeOffset? From,
+    DateTimeOffset? To,
+    bool IncludeArchived,
+    FisherTagPredicate? Tag,
+    long? BeforeSeq,
+    int MaxInlineBytes,
+    int Limit);
