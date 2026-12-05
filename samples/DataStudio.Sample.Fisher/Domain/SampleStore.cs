@@ -132,7 +132,7 @@ public static class SampleStore
     /// </summary>
     /// <param name="options">The store's options.</param>
     /// <param name="folder">The sample's folder.</param>
-    /// <param name="createSchema">Whether Fisher may build what it needs, or must never write.</param>
+    /// <param name="createSchema">Whether Fisher may build what it needs, or must never write. Never writing includes never making a directory: over a folder somebody configured the tenants are named by connection string, because a directory source makes its directory when the store is built.</param>
     public static void ConfigureAudit(StoreOptions options, string folder, bool createSchema)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -141,9 +141,21 @@ public static class SampleStore
         options.StoreName = "Audit";
         options.AutoCreateSchemaObjects = createSchema ? AutoCreate.All : AutoCreate.None;
 
-        options.MultiTenantedDatabases(tenants => tenants
-            .InDirectory(Path.Combine(folder, AuditFolder))
-            .AddTenants([.. AuditTenantIds]));
+        string audit = Path.Combine(folder, AuditFolder);
+
+        options.MultiTenantedDatabases(tenants =>
+        {
+            if (createSchema)
+            {
+                tenants.InDirectory(audit).AddTenants([.. AuditTenantIds]);
+                return;
+            }
+
+            foreach (string id in AuditTenantIds)
+            {
+                tenants.AddTenant(id, "Data Source=" + Path.Combine(audit, id + ".db"));
+            }
+        });
 
         options.Schema.For<AuditNote>()
             .Metadata(m =>
