@@ -130,6 +130,9 @@ the store's tenancy
 [LastModifiedColumn]
 last_modified
 
+[LinqPathLabel]
+Copy Fisher LINQ path
+
 [LiveDocumentsTitle]
 Only the live documents - what Fisher itself returns
 

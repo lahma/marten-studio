@@ -104,7 +104,8 @@
                           Label="@($"{SelectedTypeLabel} at version {Version.ToString(CultureInfo.InvariantCulture)}")"
                           AutoExpandDepth="2"
                           ShowSearch="false"
-                          DownloadFileName="@($"{SelectedTypeLabel}-v{Version.ToString(CultureInfo.InvariantCulture)}.json")" />
+                          DownloadFileName="@($"{SelectedTypeLabel}-v{Version.ToString(CultureInfo.InvariantCulture)}.json")"
+                          @attributes="JsonCopyOffers.Of(Settings, Settings.StoreText.LinqPathLabel)" />
             </div>
         }
 

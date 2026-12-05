@@ -159,7 +159,8 @@
                               DocumentType="detail.ClrType"
                               NamingPolicy="detail.NamingPolicy"
                               Label="@($"{Alias} {detail.Id}")"
-                              DownloadFileName="@FileName(detail)" />
+                              DownloadFileName="@FileName(detail)"
+                              @attributes="JsonCopyOffers.Of(Settings, Settings.StoreText.LinqPathLabel)" />
                 }
             </div>
 

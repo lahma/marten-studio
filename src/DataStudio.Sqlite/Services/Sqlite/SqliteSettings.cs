@@ -124,6 +124,9 @@ internal sealed class SqliteSettings : IDatabaseSettings
     public string DatabaseHomeRoute => SqliteRoutes.Root;
 
     /// <inheritdoc />
+    public JsonCopyDialect JsonCopyDialect => JsonCopyDialect.ExtractFunctions;
+
+    /// <inheritdoc />
     /// <remarks>
     /// "Source" once <c>AddDataSource</c> or <c>AddDatabaseSource</c> named one - the only configurations with a source picker, and the ones where a host source's database picker,
     /// "Database", sits beside it - and otherwise the descriptor's "Database", which names the one data source in the unavailable and refusal sentences.

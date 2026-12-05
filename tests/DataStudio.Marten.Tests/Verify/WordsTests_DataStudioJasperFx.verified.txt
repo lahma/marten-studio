@@ -130,6 +130,9 @@
 [LastModifiedColumn]
 <LastModifiedColumn>
 
+[LinqPathLabel]
+<LinqPathLabel>
+
 [LiveDocumentsTitle]
 <LiveDocumentsTitle>
 

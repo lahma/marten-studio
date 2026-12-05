@@ -9,6 +9,7 @@ namespace DataStudio.Marten.Tests.Conventions;
 internal sealed class FixedStoreText : StoreText
 {
     public override string EngineName => "<EngineName>";
+    public override string? LinqPathLabel => "<LinqPathLabel>";
     public override string OwnAggregator => "<OwnAggregator>";
     public override string OwnEventsLabel => "<OwnEventsLabel>";
     public override string OwnEventsPrefix => "<OwnEventsPrefix>";

@@ -47,7 +47,8 @@ else if (IsKind(SqlCellView.JsonKind))
                   ShowSearch="false"
                   AutoExpandDepth="1"
                   MaxVisibleRows="400"
-                  DownloadFileName="@(Column + ".json")" />
+                  DownloadFileName="@(Column + ".json")"
+                  @attributes="JsonCopyOffers.Of(Settings)" />
         @WholeNote()
     }
     else
@@ -298,7 +299,8 @@ else
                           ShowSearch="false"
                           AutoExpandDepth="1"
                           MaxVisibleRows="400"
-                          DownloadFileName="@(Column + ".json")" />
+                          DownloadFileName="@(Column + ".json")"
+                          @attributes="JsonCopyOffers.Of(Settings)" />
                 @WholeNote()
                 break;
 

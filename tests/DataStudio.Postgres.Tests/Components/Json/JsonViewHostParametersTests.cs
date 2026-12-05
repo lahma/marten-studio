@@ -1,12 +1,14 @@
 using Bunit;
 
 using DataStudio.Components.Json;
+using DataStudio.Database.Components.Pages.Database;
 
 namespace DataStudio.Postgres.Tests.Components.Json;
 
 /// <summary>
 /// The three parameters a host that is not a Postgres studio sets on <c>JsonView</c> (the Kafka module shows a Kafka value with it): no download, no Postgres
-/// expressions in the node menu, and a "Copy as search" the host answers. Their defaults leave both studios as they were.
+/// expressions in the node menu, and a "Copy as search" the host answers. Their defaults offer no database expression and no LINQ path (P402-J): a page says which database it
+/// reads, and the Postgres module's pages say Postgres.
 /// </summary>
 public class JsonViewHostParametersTests
 {
@@ -34,18 +36,36 @@ public class JsonViewHostParametersTests
     }
 
     [Fact]
-    public void Postgres_items_are_hidden_when_asked()
+    public void Database_items_are_offered_only_when_asked()
     {
         using PostgresComponentContext context = new();
 
-        IRenderedComponent<JsonView> standard = Render(context);
+        IRenderedComponent<JsonView> standard = Render(context, p => p.Add(x => x.ShowPostgresCopyItems, true).Add(x => x.LinqPathLabel, "Copy Marten LINQ path"));
         OpenMenuOfId(standard);
         standard.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent).Should().Equal(
             "Copy value", "Copy JSONPath", "Copy Postgres expression", "Copy Postgres #>> path", "Copy Marten LINQ path", "Copy containment filter");
 
-        IRenderedComponent<JsonView> plain = Render(context, p => p.Add(x => x.ShowPostgresCopyItems, false));
+        IRenderedComponent<JsonView> plain = Render(context);
         OpenMenuOfId(plain);
         plain.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent).Should().Equal("Copy value", "Copy JSONPath");
+    }
+
+    /// <summary>P402-J: the Postgres module's row page speaks Postgres: the expressions and the containment filter of today, and no LINQ path, which belongs to a store.</summary>
+    [Fact]
+    public void A_json_value_of_a_Postgres_row_offers_the_Postgres_expressions_and_no_LINQ_path()
+    {
+        using PostgresComponentContext context = new();
+
+        IRenderedComponent<RowValue> value = context.Render<RowValue>(p => p
+            .Add(x => x.Column, "payload")
+            .Add(x => x.Kind, "json")
+            .Add(x => x.Text, Sample));
+
+        value.FindAll(".ms-json-key")[1].Click();
+        value.WaitForAssertion(() => value.Find(".ms-copy-menu-path").TextContent.Should().Be("customer"));
+
+        value.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent).Should().Equal(
+            "Copy value", "Copy JSONPath", "Copy Postgres expression", "Copy Postgres #>> path", "Copy containment filter");
     }
 
     [Fact]

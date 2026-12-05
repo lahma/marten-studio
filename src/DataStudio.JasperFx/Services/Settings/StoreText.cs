@@ -23,6 +23,12 @@ internal abstract class StoreText
     /// <summary>The store library's name, as a sentence says it: <c>Marten</c>.</summary>
     public abstract string EngineName { get; }
 
+    /// <summary>
+    /// The JSON viewer's menu item that copies a node as the store's LINQ member path, in full (<c>Copy Marten LINQ path</c>), or <see langword="null" /> for a store
+    /// whose LINQ takes no such path: the item is then not offered.
+    /// </summary>
+    public abstract string? LinqPathLabel { get; }
+
     /// <summary>The store's own aggregator, as the time-travel and stepper notes name it.</summary>
     public abstract string OwnAggregator { get; }
 
