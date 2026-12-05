@@ -136,6 +136,9 @@
                     List<DatabaseOverview> shown = ShownOf(store);
                     int more = ReadableDatabases(store).Count - shown.Count;
 
+                    @* A database that is a file has no server: its column is left out when none of the rows has one. *@
+                    bool anyServer = shown.Any(static x => x.Server is not null);
+
                     @if (shown.Count > 0)
                     {
                         <TableScroll Label="@("Databases of " + store.DisplayName)">
@@ -143,7 +146,10 @@
                                 <thead>
                                     <tr>
                                         <th>Database</th>
-                                        <th>Server</th>
+                                        @if (anyServer)
+                                        {
+                                            <th>Server</th>
+                                        }
                                         <th>Name</th>
                                         @if (Slots.StoresHealthCell is not null)
                                         {
@@ -157,7 +163,10 @@
                                     {
                                         <tr class="ms-table-row" @key="database.Identity">
                                             <td class="ms-table-cell ms-table-cell-mono">@database.Identity</td>
-                                            <td class="ms-table-cell ms-table-cell-mono">@database.Server</td>
+                                            @if (anyServer)
+                                            {
+                                                <td class="ms-table-cell ms-table-cell-mono">@database.Server</td>
+                                            }
                                             <td class="ms-table-cell ms-table-cell-mono">@database.Name</td>
                                             @if (Slots.StoresHealthCell is { } healthCell)
                                             {

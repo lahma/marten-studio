@@ -83,6 +83,12 @@ internal abstract class StoreText
     /// <summary>What the Overview and Stores name the database server.</summary>
     public abstract string ServerLabel { get; }
 
+    /// <summary>
+    /// What a database is identified by on the Configuration page, as the sentence's list says it (<c>server, port, name and schema</c>): the fields the module's databases have, which a
+    /// database file does not share with a database server.
+    /// </summary>
+    public abstract string DatabaseIdentityFields { get; }
+
     /// <summary>The Configuration page's header of a duplicated field's column type.</summary>
     public abstract string ColumnTypeHeader { get; }
 

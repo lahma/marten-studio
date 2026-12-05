@@ -8,7 +8,9 @@ namespace DataStudio.StoreKit.Services;
 /// says the store's databases could not be listed, which has no database to name.
 /// </param>
 /// <param name="Name">The database name.</param>
-/// <param name="Server">The server it lives on. Never a connection string.</param>
+/// <param name="Server">
+/// The server it lives on, never a connection string; <see langword="null" /> for a database that is not on a server (a file), which the pages then draw no server for.
+/// </param>
 /// <param name="SchemaNames">Every schema this store owns objects in.</param>
 /// <param name="Error">
 /// What went wrong reading this one, or <see langword="null" />. A database that cannot be reached breaks
@@ -17,7 +19,7 @@ namespace DataStudio.StoreKit.Services;
 internal sealed record DatabaseOverview(
     string Identity,
     string Name,
-    string Server,
+    string? Server,
     IReadOnlyList<string> SchemaNames,
     string? Error);
 

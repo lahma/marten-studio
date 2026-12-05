@@ -7,6 +7,7 @@ using JasperFx.MultiTenancy;
 using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
+using DataStudio.Fisher.Services.Projections;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.StoreKit.Services;
 using DataStudio.StoreKit.Services.Projections;
@@ -25,7 +26,7 @@ namespace DataStudio.Fisher.Services;
 /// or a file the visitor may not see is absent from the page rather than drawn with a refusal. The questions go to <see cref="StudioAuthorization" /> directly because the listing is a sweep.
 /// </para>
 /// <para>
-/// <b>A file is named by its file name.</b> A <see cref="DatabaseOverview" /> carries the file's name and the name of the folder it is in as the server, never a path, and never a
+/// <b>A file is named by its file name.</b> A <see cref="DatabaseOverview" /> carries the file's name and no server (a file is on none), never a path, and never a
 /// connection string (D33). A file that does not exist is listed, and is never opened: its card has no version to read.
 /// </para>
 /// <para>
@@ -132,7 +133,7 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(provider);
 
-        DaemonMode mode = store.Options.DaemonSettings.AsyncMode;
+        DaemonMode mode = FisherDaemonAccessor.ConfiguredModeOf(registration, store, provider);
 
         if (mode == DaemonMode.ExternallyManaged)
         {
@@ -232,7 +233,7 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
 
             foreach (FisherFile file in visible)
             {
-                databases.Add(new DatabaseOverview(file.Identity, file.FileName.Length == 0 ? file.Identity : file.FileName, ServerOf(file), schemaNames, null));
+                databases.Add(new DatabaseOverview(file.Identity, file.FileName.Length == 0 ? file.Identity : file.FileName, Server: null, schemaNames, null));
             }
 
             return (databases, visible.Find(static x => x.Exists));
@@ -245,14 +246,6 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
 
             return ([new DatabaseOverview(string.Empty, string.Empty, string.Empty, [], FisherWords.DatabasesCouldNotBeListed(exception.GetType().Name))], null);
         }
-    }
-
-    /// <summary>The folder a file is in, by its own name and never by its path: what the Stores page's server column says for a file.</summary>
-    private static string ServerOf(FisherFile file)
-    {
-        string path = file.Database.FilePath;
-
-        return path.Length == 0 ? string.Empty : Path.GetFileName(Path.GetDirectoryName(path)) ?? string.Empty;
     }
 
     /// <summary>

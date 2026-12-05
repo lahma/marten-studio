@@ -28,6 +28,7 @@ internal sealed class FixedStoreText : StoreText
     public override string DocTypeColumn => "<DocTypeColumn>";
     public override string VersionColumn => "<VersionColumn>";
     public override string ServerLabel => "<ServerLabel>";
+    public override string DatabaseIdentityFields => "<DatabaseIdentityFields>";
     public override string ColumnTypeHeader => "<ColumnTypeHeader>";
     public override string RegistrationCall => "<RegistrationCall>";
     public override string ScopePolicyOption => "<ScopePolicyOption>";

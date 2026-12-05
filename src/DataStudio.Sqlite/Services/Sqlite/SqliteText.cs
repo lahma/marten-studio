@@ -44,8 +44,9 @@ internal sealed class SqliteText : DatabaseText
         OptionsTypeName = optionsName,
         ModulePages = "the SQLite pages",
         ScopeDeniedEntry = "Not authorized for this data source or database.",
-        FindHint = "An exact table or view name",
-        FindLabel = "Find a table or view",
+        // A module with a store library over these pages finds that store's ids too (its documents, streams and events: the store kit's Find contributors), so its box is "Find by id".
+        FindHint = store is null ? "An exact table or view name" : "A document or stream id, a natural key, #sequence or an exact table or view name",
+        FindLabel = store is null ? "Find a table or view" : "Find by id",
         OnlySchemaName = "main",
         FilterComparisonLead = "a comparison by the kind of the value you write: a bare number is a number, a quoted value is a text, and",
         FilterComparisonCode = "\"007\"",

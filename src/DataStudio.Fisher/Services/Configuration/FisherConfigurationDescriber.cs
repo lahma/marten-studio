@@ -2,12 +2,16 @@ using System.Globalization;
 using System.Reflection;
 
 using Fisher;
+using Fisher.Projections;
 using Fisher.Storage;
+
+using JasperFx.Events.Daemon;
 
 using Weasel.Core;
 using Weasel.Sqlite.Tables;
 
 using DataStudio.Fisher.Services.Database;
+using DataStudio.Fisher.Services.Projections;
 using DataStudio.StoreKit.Services.Configuration;
 
 namespace DataStudio.Fisher.Services.Configuration;
@@ -120,18 +124,18 @@ internal static class FisherConfigurationDescriber
     {
         ArgumentNullException.ThrowIfNull(file);
 
-        string path = file.Database.FilePath;
-        string folder = path.Length == 0 ? string.Empty : Path.GetFileName(Path.GetDirectoryName(path)) ?? string.Empty;
-
-        return new ConfiguredDatabase(file.Identity, "SQLite", folder, null, file.FileName.Length == 0 ? file.Identity : file.FileName, file.Database.IsInMemory ? string.Empty : "main", [.. file.TenantIds]);
+        // A file is on no server and has no port: no server is carried, and the page draws neither column. The folder's name stays out of the page too (it said "server" for a directory).
+        return new ConfiguredDatabase(file.Identity, "SQLite", null, null, file.FileName.Length == 0 ? file.Identity : file.FileName, file.Database.IsInMemory ? string.Empty : "main", [.. file.TenantIds]);
     }
 
     /// <summary>Describes the event-store card.</summary>
-    /// <param name="options">The store's options.</param>
-    public static EventStoreConfiguration DescribeEvents(StoreOptions options)
+    /// <param name="store">The store: its options, and the projections it registers.</param>
+    /// <param name="mode">The daemon mode the application configured (<see cref="FisherDaemonAccessor.ConfiguredModeOf" />).</param>
+    public static EventStoreConfiguration DescribeEvents(IDocumentStore store, DaemonMode mode)
     {
-        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(store);
 
+        StoreOptions options = store.Options;
         EventStoreOptions events = options.Events;
 
         List<ConfigurationValue> values =
@@ -152,18 +156,22 @@ internal static class FisherConfigurationDescriber
             new("User name", YesNo(events.EnableUserName), "StoreOptions.Events.EnableUserName"),
         ];
 
-        JasperFx.Events.Daemon.DaemonSettings daemon = options.DaemonSettings;
+        // The daemon's rows are read where the Projections page reads them (the mode from what the application registered, the timings from StoreOptions.Projections), so that the two pages agree.
+        FisherProjectionOptions daemon = options.Projections;
 
         List<ConfigurationValue> daemonValues =
         [
-            new("Async mode", daemon.AsyncMode.ToString(), "StoreOptions.DaemonSettings.AsyncMode"),
-            new("Slow polling time", daemon.SlowPollingTime.ToString("c", CultureInfo.InvariantCulture), "StoreOptions.DaemonSettings.SlowPollingTime"),
-            new("Fast polling time", daemon.FastPollingTime.ToString("c", CultureInfo.InvariantCulture), "StoreOptions.DaemonSettings.FastPollingTime"),
-            new("Stale sequence threshold", daemon.StaleSequenceThreshold.ToString("c", CultureInfo.InvariantCulture), "StoreOptions.DaemonSettings.StaleSequenceThreshold"),
-            new("Stop and drain timeout", daemon.StopAndDrainTimeout.ToString("c", CultureInfo.InvariantCulture), "StoreOptions.DaemonSettings.StopAndDrainTimeout"),
+            new("Async mode", mode.ToString(), "AddAsyncDaemon(DaemonMode)"),
+            new("Slow polling time", daemon.SlowPollingTime.ToString("c", CultureInfo.InvariantCulture), "StoreOptions.Projections.SlowPollingTime"),
+            new("Fast polling time", daemon.FastPollingTime.ToString("c", CultureInfo.InvariantCulture), "StoreOptions.Projections.FastPollingTime"),
+            new("Stale sequence threshold", daemon.StaleSequenceThreshold.ToString("c", CultureInfo.InvariantCulture), "StoreOptions.Projections.StaleSequenceThreshold"),
+            new("Stop and drain timeout", daemon.StopAndDrainTimeout.ToString("c", CultureInfo.InvariantCulture), "StoreOptions.Projections.StopAndDrainTimeout"),
         ];
 
-        return new EventStoreConfiguration(values, metadata, daemonValues, options.EventGraph.AllKnownEventTypes().Count, ProjectionCount: 0);
+        // The same list the Projections page draws its rows from, so the card cannot say "0 projections" over five rows.
+        int projections = FisherProjectionModel.RegisteredProjectionsOf(store).Count;
+
+        return new EventStoreConfiguration(values, metadata, daemonValues, options.EventGraph.AllKnownEventTypes().Count, projections);
     }
 
     /// <summary>One card per registered document type, ordered by alias.</summary>

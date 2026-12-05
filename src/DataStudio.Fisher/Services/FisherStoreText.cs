@@ -98,6 +98,9 @@ internal sealed class FisherStoreText : StoreText
     public override string ServerLabel => "SQLite";
 
     /// <inheritdoc />
+    public override string DatabaseIdentityFields => "identity, engine, file name and schema";
+
+    /// <inheritdoc />
     public override string ColumnTypeHeader => "SQLite type";
 
     /// <inheritdoc />

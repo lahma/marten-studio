@@ -83,10 +83,10 @@ country = "FI" id > 100
 true
 
 [FindHint]
-An exact table or view name
+A document or stream id, a natural key, #sequence or an exact table or view name
 
 [FindLabel]
-Find a table or view
+Find by id
 
 [FindNamesScopeLikeThePickers]
 true

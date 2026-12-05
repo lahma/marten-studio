@@ -55,6 +55,9 @@
 [DaemonModeTitle]
 <DaemonModeTitle>
 
+[DatabaseIdentityFields]
+<DatabaseIdentityFields>
+
 [DeadLetterGroupTypeMissing]
 <DeadLetterGroupTypeMissing>
 

@@ -63,6 +63,8 @@ The sixth preview of 3.0.
   no Postgres expression, containment filter or Marten LINQ path; the Postgres module's plan and snapshot views no longer offer a Marten LINQ path.
 - **Fix, Marten module:** on a conjoined store with no tenant selected, the Documents page's recent list no longer fails when two tenants hold a
   document of the same id: each row carries its tenant, shows it, and links to that tenant's document (every release since 0.1).
+- The Marten module's Overview names a store once: its key is drawn beside the display name only when the two read differently, so the default
+  store's heading reads "Default" rather than "Default default".
 - **Fix, Postgres module:** Clear in the Connection page's "Compare a connection string", pressed while the pasted text is still on its way to the
   server, throws that comparison away. Before, a click the browser sent before it drew the disabled button still reached the server, the cleared text
   was compared all the same, and its answer appeared under the emptied box.

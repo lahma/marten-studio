@@ -16,7 +16,7 @@
     <p class="ms-schema-note">
         Everything below is what this application told @Settings.StoreText.EngineName, read back out. Data Studio never changes
         it, and never shows a connection string or a credential - a database is identified here by its
-        server, port, name and schema.
+        @Settings.StoreText.DatabaseIdentityFields.
     </p>
 
     @if (loading)
@@ -86,14 +86,20 @@
                 }
                 else
                 {
+                    @* A database that is a file has no server and no port: both columns are left out when no database of the store has a server. *@
+                    bool anyServer = configuration.Store.Databases.Any(static x => x.Server is not null);
+
                     <TableScroll Label="Databases table">
                         <table class="ms-table">
                             <thead>
                                 <tr>
                                     <th>Identity</th>
                                     <th>Engine</th>
-                                    <th>Server</th>
-                                    <th>Port</th>
+                                    @if (anyServer)
+                                    {
+                                        <th>Server</th>
+                                        <th>Port</th>
+                                    }
                                     <th>Database</th>
                                     <th>Schema</th>
                                     <th>Tenants</th>
@@ -105,8 +111,11 @@
                                     <tr class="ms-table-row" @key="database.Identity">
                                         <td class="ms-table-cell ms-table-cell-mono">@database.Identity</td>
                                         <td class="ms-table-cell">@database.Engine</td>
-                                        <td class="ms-table-cell ms-table-cell-mono">@database.Server</td>
-                                        <td class="ms-table-cell ms-num">@(database.Port?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "default")</td>
+                                        @if (anyServer)
+                                        {
+                                            <td class="ms-table-cell ms-table-cell-mono">@database.Server</td>
+                                            <td class="ms-table-cell ms-num">@(database.Port?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "default")</td>
+                                        }
                                         <td class="ms-table-cell ms-table-cell-mono">@database.DatabaseName</td>
                                         <td class="ms-table-cell ms-table-cell-mono">@database.Schema</td>
                                         <td class="ms-table-cell ms-table-cell-mono">@(database.TenantIds.Count == 0 ? "-" : string.Join(", ", database.TenantIds))</td>

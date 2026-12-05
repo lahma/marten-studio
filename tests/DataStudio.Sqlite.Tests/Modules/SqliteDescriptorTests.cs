@@ -79,7 +79,7 @@ public class SqliteDescriptorTests
         IReadOnlyList<StudioNavSection> navigation = Descriptor.Navigation(host.GetRequiredService<IDatabaseSettings>());
 
         navigation.Select(static x => x.Title).Should().Equal("Data", "Database");
-        navigation[0].Items.Select(static x => (x.Label, x.Route)).Should().Equal(("Overview", "sqlite"));
+        navigation[0].Items.Select(static x => (x.Label, x.Route)).Should().Equal(("Overview", "sqlite"), ("Query", "sqlite/query"));
         navigation[0].Items[0].Exact.Should().BeTrue("the overview sits at the module's home, a prefix of every other page");
         navigation[1].Items.Select(static x => (x.Label, x.Route)).Should().Equal(
             ("Tables", "sqlite/database"),
@@ -87,6 +87,26 @@ public class SqliteDescriptorTests
             ("Relationships", "sqlite/relationships"),
             ("Storage", "sqlite/storage"));
         navigation.SelectMany(static x => x.Items).Should().OnlyContain(static x => x.Route!.StartsWith("sqlite", StringComparison.Ordinal));
+    }
+
+    /// <summary>UI-4 D6: the console's door is in the rail while RunSql is effectively on (as the Postgres module's is, issue #37) and out of it otherwise; the page keeps its notice for an address.</summary>
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    public void The_Query_entry_is_drawn_exactly_while_the_SQL_console_is_on(bool runSql, bool readOnly, bool shown)
+    {
+        using ServiceProvider host = Support.SqliteHost.Build(o =>
+        {
+            o.Capabilities = new SqliteCapabilities { RunSql = runSql };
+            o.ReadOnly = readOnly;
+        });
+        IDatabaseSettings settings = host.GetRequiredService<IDatabaseSettings>();
+
+        StudioNavItem query = Descriptor.Navigation(settings)[0].Items.Single(static x => x.Label == "Query");
+
+        query.IsShown.Should().NotBeNull();
+        query.IsShown!(settings).Should().Be(shown);
     }
 
     [Fact]
