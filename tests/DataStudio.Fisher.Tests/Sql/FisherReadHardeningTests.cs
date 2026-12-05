@@ -1,4 +1,5 @@
 using DataStudio.Fisher.Internal.Sql;
+using DataStudio.Fisher.Tests.Support;
 using DataStudio.Sqlite.Internal.Sql;
 
 using Microsoft.Data.Sqlite;
@@ -75,7 +76,7 @@ public class FisherReadHardeningTests
 
         try
         {
-            await using (SqliteConnection setup = new("Data Source=" + path + ";Pooling=False"))
+            await using (SqliteConnection setup = new(UnpooledSqlite.For(path)))
             {
                 await setup.OpenAsync(TestContext.Current.CancellationToken);
                 await using SqliteCommand create = setup.CreateCommand();
@@ -96,7 +97,7 @@ public class FisherReadHardeningTests
             statement.Text.Split("\"data_bytes\"").Length.Should().Be(2, "once, not twice");
 
             List<FisherDocumentRow> rows = await new SqliteStatementRunner(TimeSpan.FromSeconds(30)).RunAsync(
-                "Data Source=" + path, connection => FisherReads.Rows(connection, statement, FisherDocumentQueries.Read), TestContext.Current.CancellationToken);
+                UnpooledSqlite.For(path), connection => FisherReads.Rows(connection, statement, FisherDocumentQueries.Read), TestContext.Current.CancellationToken);
 
             FisherDocumentRow small = rows.Single(static x => x.Id == "small");
             FisherDocumentRow large = rows.Single(static x => x.Id == "large");
@@ -109,7 +110,6 @@ public class FisherReadHardeningTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             Directory.Delete(folder, recursive: true);
         }
     }

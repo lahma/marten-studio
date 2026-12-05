@@ -47,7 +47,7 @@ internal sealed class FisherProjectionFile : IDisposable
     /// <param name="sliceIndexed">Whether to register the slice-indexed <c>Orders</c> projection too.</param>
     public static void Configure(StoreOptions options, string file, bool sliceIndexed = false)
     {
-        options.Connection("Data Source=" + file);
+        options.Connection(UnpooledSqlite.For(file));
         options.Events.StreamIdentity = StreamIdentity.AsString;
         options.Projections.Snapshot<Booking>(SnapshotLifecycle.Async);
 
@@ -79,8 +79,6 @@ internal sealed class FisherProjectionFile : IDisposable
 
             await session.SaveChangesAsync();
         }
-
-        SqliteConnection.ClearAllPools();
 
         return file;
     }
@@ -182,8 +180,6 @@ internal sealed class FisherProjectionFile : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
-
         try
         {
             Directory.Delete(Folder, recursive: true);
@@ -228,7 +224,6 @@ internal sealed class RunningDaemon : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await coordinator.StopAsync(CancellationToken.None);
-        SqliteConnection.ClearAllPools();
     }
 }
 

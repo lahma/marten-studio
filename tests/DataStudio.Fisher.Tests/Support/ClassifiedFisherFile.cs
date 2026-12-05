@@ -64,7 +64,7 @@ internal sealed class ClassifiedFisherFile : IAsyncDisposable
 
     public string FilePath => Path.Combine(Folder, "store.db");
 
-    public string ConnectionString => "Data Source=" + FilePath;
+    public string ConnectionString => UnpooledSqlite.For(FilePath);
 
     /// <summary>The prefix of Fisher's tables for this file's schema name.</summary>
     public string Prefix => SchemaName is null ? "fi_" : SchemaName + "_fi_";
@@ -74,7 +74,7 @@ internal sealed class ClassifiedFisherFile : IAsyncDisposable
 
     public static void Configure(StoreOptions options, string file, string? schemaName, bool withGhost)
     {
-        options.Connection("Data Source=" + file);
+        options.Connection(UnpooledSqlite.For(file));
 
         if (schemaName is not null)
         {
@@ -120,7 +120,7 @@ internal sealed class ClassifiedFisherFile : IAsyncDisposable
             await session.SaveChangesAsync();
         }
 
-        await using (SqliteConnectionScope connection = new("Data Source=" + path))
+        await using (SqliteConnectionScope connection = new(UnpooledSqlite.For(path)))
         {
             connection.Execute("create table " + ApplicationTable + " (id integer primary key, body text)");
             connection.Execute("insert into " + ApplicationTable + " (body) values ('hello')");
@@ -152,7 +152,6 @@ internal sealed class ClassifiedFisherFile : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Store.DisposeAsync();
-        SqliteConnection.ClearAllPools();
 
         try
         {

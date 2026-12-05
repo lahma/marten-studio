@@ -478,7 +478,6 @@ public class SqlitePageReadersTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             File.Delete(absolute);
         }
     }

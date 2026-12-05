@@ -149,7 +149,6 @@ public class FisherTenancyReaderTests
         await registry.AddTenantAsync("two", files.ConnectionStringFor("two.db"), TestContext.Current.CancellationToken);
         await registry.DisableTenantAsync("two", TestContext.Current.CancellationToken);
         files.Touch("one.db");
-        SqliteConnection.ClearAllPools();
         string[] before = files.Entries();
 
         FisherTenancyListing listing = await Reader.ListAsync("default", store, TestContext.Current.CancellationToken);
@@ -171,7 +170,6 @@ public class FisherTenancyReaderTests
         using TempFiles files = new();
         await using DocumentStore store = RegistryStore(files, out MasterTableTenantSource registry, schemaName: "reporting");
         await registry.AddTenantAsync("one", files.ConnectionStringFor("one.db"), TestContext.Current.CancellationToken);
-        SqliteConnection.ClearAllPools();
 
         FisherTenancyListing listing = await Reader.ListAsync("default", store, TestContext.Current.CancellationToken);
 

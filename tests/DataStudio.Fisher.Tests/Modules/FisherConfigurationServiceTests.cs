@@ -32,7 +32,7 @@ public class FisherConfigurationServiceTests
 
                 if (secret)
                 {
-                    o.Connection("Data Source=" + file + ";Password=" + Secret);
+                    o.Connection(UnpooledSqlite.For(file) + ";Password=" + Secret);
                 }
             });
         });

@@ -40,8 +40,7 @@ public class FisherDocumentShapeCheckTests
     /// <summary>Changes the stored JSON of every row of a table, as an old version of the application would have left it. Done on a plain connection of the test's own.</summary>
     private static async Task RewriteAsync(string file, string table, string json)
     {
-        SqliteConnection.ClearAllPools();
-        await using SqliteConnection connection = new("Data Source=" + file + ";Pooling=False");
+        await using SqliteConnection connection = new(UnpooledSqlite.For(file));
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using SqliteCommand command = connection.CreateCommand();
         command.CommandText = "update \"" + table + "\" set data = " + json;
@@ -50,8 +49,7 @@ public class FisherDocumentShapeCheckTests
 
     private static async Task RewriteWhereAsync(string file, string table, string assignments, string where)
     {
-        SqliteConnection.ClearAllPools();
-        await using SqliteConnection connection = new("Data Source=" + file + ";Pooling=False");
+        await using SqliteConnection connection = new(UnpooledSqlite.For(file));
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using SqliteCommand command = connection.CreateCommand();
         command.CommandText = "update \"" + table + "\" set " + assignments + " where " + where;

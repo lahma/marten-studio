@@ -1,5 +1,3 @@
-using Microsoft.Data.Sqlite;
-
 namespace DataStudio.Fisher.Tests.Support;
 
 /// <summary>
@@ -23,7 +21,7 @@ internal sealed class TempFiles : IDisposable
 
     /// <summary>The connection string for a file in the directory, as a host writes one.</summary>
     /// <param name="name">The file's name.</param>
-    public string ConnectionStringFor(string name) => new SqliteConnectionStringBuilder { DataSource = FileNamed(name) }.ToString();
+    public string ConnectionStringFor(string name) => UnpooledSqlite.For(FileNamed(name));
 
     /// <summary>Everything below the directory, files and directories, relative and in order.</summary>
     public string[] Entries() =>
@@ -39,9 +37,7 @@ internal sealed class TempFiles : IDisposable
 
     public void Dispose()
     {
-        // Fisher pools its connections: release the files before they are deleted.
-        SqliteConnection.ClearAllPools();
-
+        // The connection strings of ConnectionStringFor are unpooled: nothing holds the files, and no pool is cleared.
         try
         {
             Directory.Delete(Path, recursive: true);
