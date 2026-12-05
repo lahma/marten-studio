@@ -241,7 +241,7 @@ public class StudioRegistrationTests
         (typeof(IStoreInfoService), ServiceLifetime.Scoped, How.Type, typeof(StoreInfoService)),
         (typeof(DataStudio.StoreKit.Services.Tenants.ITenantOverviewService), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Tenants.TenantOverviewService)),
         (typeof(IDocumentDataService), ServiceLifetime.Scoped, How.Type, typeof(DocumentDataService)),
-        (typeof(IDocumentWhatIfService), ServiceLifetime.Scoped, How.Factory, typeof(IDocumentWhatIfService)),
+        (typeof(IDocumentWhatIfService), ServiceLifetime.Scoped, How.Type, typeof(DocumentDataService)),
         (typeof(DocumentBrowserState), ServiceLifetime.Scoped, How.Type, typeof(DocumentBrowserState)),
         (typeof(IDocumentWriteService), ServiceLifetime.Scoped, How.Type, typeof(DocumentWriteService)),
         (typeof(IEventDataService), ServiceLifetime.Scoped, How.Type, typeof(EventDataService)),
@@ -347,7 +347,6 @@ public class StudioRegistrationTests
         [typeof(IStudioSettings)] = typeof(MartenSettings),
         [typeof(IDatabaseSettings)] = typeof(MartenSettings),
         [typeof(IStoreSettings)] = typeof(MartenSettings),
-        [typeof(IDocumentWhatIfService)] = typeof(DocumentDataService),
         [typeof(StudioLogThrottle)] = typeof(StudioLogThrottle),
         [typeof(IStudioRuntime)] = typeof(MartenHealthRuntime),
 
