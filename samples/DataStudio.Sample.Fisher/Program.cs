@@ -1,0 +1,165 @@
+using System.Net;
+using System.Security.Claims;
+
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication.Cookies;
+
+using Fisher;
+
+using JasperFx.Events.Daemon;
+
+using DataStudio;
+using DataStudio.Fisher;
+using DataStudio.Sample.Fisher;
+using DataStudio.Sample.Fisher.Auth;
+using DataStudio.Sample.Fisher.Domain;
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// No silent fallback to somebody's files: either something configured a folder, or the sample writes its own stores into a throwaway folder (D18's spirit).
+string? configured = builder.Configuration["FisherSample:Folder"];
+SampleFolder? folder = null;
+string folderPath;
+
+if (string.IsNullOrWhiteSpace(configured))
+{
+    folder = SampleFolder.Create();
+
+    // Only the sample's own folder is ever removed, and only when the process ends - whether the host stopped or never started.
+    SampleFolder created = folder;
+    AppDomain.CurrentDomain.ProcessExit += (_, _) => created.Remove();
+    folderPath = folder.Path;
+
+    Console.WriteLine(folder.Banner());
+}
+else
+{
+    // Stores somebody configured are opened as they are: the sample writes nothing to them - no seeding, no schema, no daemon, and the studio is read-only over them.
+    folderPath = Path.GetFullPath(configured);
+    Console.WriteLine("Data Studio Fisher sample: reading the stores in FisherSample:Folder (" + folderPath + "), as they are. The sample writes nothing there.");
+}
+
+bool ownFolder = folder is not null;
+
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/login";
+        options.AccessDeniedPath = "/login";
+        options.Cookie.Name = "fisher-studio-sample";
+    });
+
+builder.Services.AddSamplePolicies();
+
+#region readme_register
+// The application's own stores: what a host registers anyway. Data Studio finds them by itself and renders what they are configured with.
+FisherConfigurationExpression primary = builder.Services.AddFisher(options => SampleStore.Configure(options, folderPath, createSchema: ownFolder));
+
+// The async daemon of the primary store alone, so the secondary one shows that no daemon is registered for it. A folder somebody configured gets no daemon: it would write.
+if (ownFolder)
+{
+    primary.AddAsyncDaemon(DaemonMode.Solo);
+}
+
+builder.Services.AddFisherStore<IAuditStore>(options => SampleStore.ConfigureAudit(options, folderPath, createSchema: ownFolder));
+
+builder.Services
+    .AddDataStudio(studio =>
+    {
+        // Who gets in: the shell evaluates it against the host's own authorization, and never authenticates anybody itself.
+        studio.AuthorizationPolicy = SamplePolicies.Studio;
+    })
+    .AddFisher(options =>
+    {
+        // Who may use each capability: the module evaluates it against the host's own authorization. The write policy is asked about each capability by name.
+        options.WriteAuthorizationPolicy = SamplePolicies.StudioCapability;
+
+        // Every capability is off until the host says otherwise; `All()` is the one-line, greppable opt-in. Over a folder somebody configured the studio is read-only whatever the
+        // capabilities say.
+        options.Capabilities = FisherCapabilities.All();
+        options.ReadOnly = !ownFolder;
+    });
+#endregion
+
+// Outside the README's snippet on purpose: the header's "Back to application" link, to the sample's own landing page.
+builder.Services.Configure<DataStudioOptions>(static options => options.ApplicationPath = "/");
+
+WebApplication app = builder.Build();
+
+if (ownFolder)
+{
+    // Through Fisher, before the host starts: the daemon finds the events when it does. A failure leaves no folder behind: ProcessExit does not run for a crash.
+    try
+    {
+        await DemoSeed.WriteAsync(app.Services.GetRequiredService<IDocumentStore>(), app.Services.GetRequiredService<IAuditStore>());
+    }
+    catch
+    {
+        folder!.Remove();
+        throw;
+    }
+}
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseAntiforgery();
+app.MapStaticAssets();
+
+#region readme_map
+app.MapDataStudio().RequireAuthorization(SamplePolicies.Studio);
+#endregion
+
+app.MapLogin();
+
+app.MapGet("/", (HttpContext context, IAntiforgery antiforgery) =>
+{
+    ClaimsPrincipal user = context.User;
+    string who = user.Identity?.IsAuthenticated == true
+        ? $"Signed in as <strong>{WebUtility.HtmlEncode(user.Identity.Name)}</strong> with {WebUtility.HtmlEncode(string.Join(", ", user.FindAll(SamplePolicies.ScopeClaim).Select(claim => claim.Value)))}."
+        : "Not signed in.";
+
+    AntiforgeryTokenSet tokens = antiforgery.GetAndStoreTokens(context);
+    string stores = ownFolder
+        ? "the primary store (<code>orders.db</code>: conjoined tenants <code>acme</code> and <code>globex</code>) and the <code>Audit</code> store, a file for each of the tenants <code>north</code> and <code>south</code> and none for <code>west</code>"
+        : "the stores under <code>FisherSample:Folder</code>, as they are: the sample writes nothing there";
+
+    context.Response.ContentType = "text/html; charset=utf-8";
+    return context.Response.WriteAsync($$"""
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <title>Data Studio Fisher sample</title>
+          <link rel="icon" href="data:," />
+          <style>
+            body { font-family: system-ui, sans-serif; margin: 3rem auto; max-width: 48rem; line-height: 1.5; padding: 0 1rem; }
+            code { background: #f1f5f9; padding: .1rem .3rem; border-radius: 3px; }
+          </style>
+        </head>
+        <body>
+          <h1>Data Studio Fisher sample</h1>
+          <p>{{who}}</p>
+          <ul>
+            <li><a href="/studio">Open Data Studio</a> &mdash; mounted at <code>/studio</code>, over {{stores}}</li>
+            <li><a href="/login">Sign in</a> as <code>admin</code>, <code>ops</code> or <code>viewer</code> (the password is the user name)</li>
+          </ul>
+          <form method="post" action="/logout">
+            <input type="hidden" name="{{LoginEndpoints.AntiforgeryFieldName}}" value="{{WebUtility.HtmlEncode(tokens.RequestToken)}}" />
+            <button type="submit">Sign out</button>
+          </form>
+        </body>
+        </html>
+        """);
+}).AllowAnonymous();
+
+try
+{
+    await app.RunAsync();
+}
+finally
+{
+    // The host has stopped, or never started (a port in use): either way the sample's own folder goes, and nothing else.
+    folder?.Remove();
+}
