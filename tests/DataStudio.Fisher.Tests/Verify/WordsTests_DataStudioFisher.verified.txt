@@ -390,6 +390,9 @@ The store's tenants come from a source of the application's own, which Data Stud
 [DatabaseNotCreated("<database>", "<file>", "<storeKey>")]
 The database '<database>' of store '<storeKey>' has not been created: its file '<file>' does not exist yet, and Data Studio never creates one.
 
+[DatabasesListingCapped(3)]
+Only the first 3 databases of the store are listed.
+
 [NoDatabase("<database>", "<storeKey>")]
 Fisher store '<storeKey>' has no database with the identity '<database>'.
 
@@ -407,3 +410,9 @@ The tenant registry could not be read (<exceptionType>), so its tenants are not 
 
 [StoreCouldNotBeBuilt("<exceptionType>")]
 the store could not be built (<exceptionType>): the application's own log and its Fisher configuration say why.
+
+[StoreNotReached("<key>")]
+Fisher store '<key>' could not be built, or its databases listed; the server log says why (event 9210 or 9213).
+
+[TenantListIncomplete(3)]
+Only the tenants in the first 3 tables that carry a tenant are listed, so the list may be incomplete: type the tenant to use one that is not in it.

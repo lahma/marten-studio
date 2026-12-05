@@ -32,12 +32,18 @@ internal static class FisherTenantQueries
     /// <summary>The <c>like</c> pattern, with <c>\</c> as the escape, that matches the document tables of one logical schema.</summary>
     internal static string DocumentTablePattern(string? schemaName) => EscapeLike(PrefixFor(schemaName)) + "doc\\_%";
 
+    /// <summary>The tables a read of tenant ids goes through, and whether the file has more than it reads.</summary>
+    /// <param name="Names">At most <see cref="MaxTenantedTables" /> tables, the streams table first.</param>
+    /// <param name="IsTruncated">Whether the file has more tenanted tables than <paramref name="Names" /> holds, so that a tenant whose rows sit only in those is not among the ones found.</param>
+    internal sealed record TenantedTableList(IReadOnlyList<string> Names, bool IsTruncated);
+
     /// <summary>
-    /// The tables of the file that can hold tenant ids: the streams table and the document tables, each only when the file says it has a <c>tenant_id</c> column. Streams first.
+    /// The tables of the file that can hold tenant ids: the streams table and the document tables, each only when the file says it has a <c>tenant_id</c> column. Streams first, then
+    /// by name; one more than <see cref="MaxTenantedTables" /> is read, so that a file with more is known to have more.
     /// </summary>
     /// <param name="connection">The studio's guarded connection to the file, open.</param>
     /// <param name="schemaName">The store's <c>DatabaseSchemaName</c>.</param>
-    internal static IReadOnlyList<string> TenantedTables(SqliteConnection connection, string? schemaName)
+    internal static TenantedTableList TenantedTables(SqliteConnection connection, string? schemaName)
     {
         ArgumentNullException.ThrowIfNull(connection);
 
@@ -54,7 +60,7 @@ internal static class FisherTenantQueries
             """;
         command.Parameters.AddWithValue("$streams", StreamsTable(schemaName));
         command.Parameters.AddWithValue("$documents", DocumentTablePattern(schemaName));
-        command.Parameters.AddWithValue("$limit", MaxTenantedTables);
+        command.Parameters.AddWithValue("$limit", MaxTenantedTables + 1);
 
         List<string> tables = [];
         using SqliteDataReader reader = command.ExecuteReader();
@@ -63,7 +69,13 @@ internal static class FisherTenantQueries
             tables.Add(reader.GetString(0));
         }
 
-        return tables;
+        bool truncated = tables.Count > MaxTenantedTables;
+        if (truncated)
+        {
+            tables.RemoveRange(MaxTenantedTables, tables.Count - MaxTenantedTables);
+        }
+
+        return new TenantedTableList(tables, truncated);
     }
 
     /// <summary>
@@ -99,6 +111,8 @@ internal static class FisherTenantQueries
 
     /// <summary>
     /// The tenants of the file by its tenant columns, capped at <see cref="TenantList.MaxListedTenants" />, or <see cref="TenantList.Unavailable" /> when the file has no tenanted table.
+    /// The list is <em>truncated</em> - and the selector becomes a free-text box - when the file has more tenants than that, or more tenanted tables than <see cref="MaxTenantedTables" />:
+    /// a tenant whose rows sit only in the tables not read is then not refused as unknown.
     /// </summary>
     /// <param name="connection">The studio's guarded connection to the file, open.</param>
     /// <param name="schemaName">The store's <c>DatabaseSchemaName</c>.</param>
@@ -106,7 +120,9 @@ internal static class FisherTenantQueries
     {
         ArgumentNullException.ThrowIfNull(connection);
 
-        if (DistinctTenantIds(TenantedTables(connection, schemaName)) is not { } statement)
+        TenantedTableList tables = TenantedTables(connection, schemaName);
+
+        if (DistinctTenantIds(tables.Names) is not { } statement)
         {
             return TenantList.Unavailable;
         }
@@ -130,7 +146,7 @@ internal static class FisherTenantQueries
             ids.RemoveRange(TenantList.MaxListedTenants, ids.Count - TenantList.MaxListedTenants);
         }
 
-        return new TenantList(ids, truncated, TenantListSource.Queried);
+        return new TenantList(ids, truncated || tables.IsTruncated, TenantListSource.Queried);
     }
 
     private static string EscapeLike(string text) =>

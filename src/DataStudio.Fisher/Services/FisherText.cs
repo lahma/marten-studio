@@ -29,6 +29,11 @@ internal static class FisherText
 /// </summary>
 internal static class FisherWords
 {
+    /// <summary>A store that could not be built, or whose databases could not be listed, said of a sweep with no visitor.</summary>
+    /// <param name="key">The store's key.</param>
+    public static string StoreNotReached(string key) =>
+        "Fisher store '" + key + "' could not be built, or its databases listed; the server log says why (event 9210 or 9213).";
+
     /// <summary>A store key the registry does not hold.</summary>
     /// <param name="key">The key, already bounded by the caller where a visitor chose it.</param>
     public static string NoStoreRegistered(string key) => "No Fisher store is registered under '" + key + "'.";
@@ -71,6 +76,17 @@ internal static class FisherWords
     /// <param name="exceptionType">The exception's type name.</param>
     public static string RegistryReadFailed(string exceptionType) =>
         "The tenant registry could not be read (" + exceptionType + "), so its tenants are not listed.";
+
+    /// <summary>The tenants of a database found in its tenant columns are only some of them: the database has more tenanted tables than the studio reads.</summary>
+    /// <param name="tables">How many tables are read.</param>
+    public static string TenantListIncomplete(int tables) =>
+        "Only the tenants in the first " + tables.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        + " tables that carry a tenant are listed, so the list may be incomplete: type the tenant to use one that is not in it.";
+
+    /// <summary>A listing of a store's databases cut at the studio's bound.</summary>
+    /// <param name="count">How many databases are listed.</param>
+    public static string DatabasesListingCapped(int count) =>
+        "Only the first " + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " databases of the store are listed.";
 
     /// <summary>The store's tenant source is the application's own, which Data Studio does not ask to list its tenants.</summary>
     public static string SourceNotListed =>

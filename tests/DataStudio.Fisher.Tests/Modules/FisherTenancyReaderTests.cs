@@ -231,8 +231,12 @@ public class FisherTenancyReaderTests
         tenants.Source.Should().Be(TenantListSource.Queried);
     }
 
+    /// <summary>
+    /// A store that keeps no tenant in its rows is never asked: its streams table has a tenant column all the same, and a file with a stream in it answers the default tenant, which
+    /// is no tenant of the store's. The source's own gate keeps that out of the selector.
+    /// </summary>
     [Fact]
-    public async Task A_store_that_keeps_no_tenant_in_its_rows_finds_none()
+    public async Task A_store_that_keeps_no_tenant_in_its_rows_is_never_asked_for_them_though_its_file_holds_a_tenant_column()
     {
         using TempFiles files = new();
         await using DocumentStore store = DocumentStore.For(options =>
@@ -242,11 +246,67 @@ public class FisherTenancyReaderTests
             options.Schema.For<Sighting>();
         });
         await store.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+        await using (IDocumentSession session = store.LightweightSession())
+        {
+            session.Events.StartStream(Guid.NewGuid(), new SightingRecorded("one"));
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
 
         FisherTenancyReader.KeepsRowsPerTenant(store).Should().BeFalse();
 
         FisherFile file = (await Reader.ListAsync("default", store, TestContext.Current.CancellationToken)).Files.Single();
-        (await Reader.DiscoverRowTenantsAsync("default", store, file, TestContext.Current.CancellationToken)).Ids.Should().BeEmpty("the one tenant column Fisher always has holds no tenant here");
+        (await Reader.DiscoverRowTenantsAsync("default", store, file, TestContext.Current.CancellationToken)).Ids.Should().Equal([StorageConstants.DefaultTenantId], "the reader reads what the file says");
+
+        FisherSource source = new(new FisherStoreRegistration("default", "Default", typeof(IDocumentStore)), store, Reader, new FisherTenantDiscovery(Reader));
+        source.ShowsTenantSelector.Should().BeFalse();
+        IReadOnlyList<DataStudio.Database.Services.Sources.IStudioDatabase> databases = await source.DatabasesAsync(TestContext.Current.CancellationToken);
+        (await source.DiscoverTenantsAsync(databases[0], databases, TestContext.Current.CancellationToken)).Should().BeSameAs(TenantList.Unavailable);
+    }
+
+    /// <summary>A file with more tenanted tables than the studio reads says so, so that a tenant whose rows sit only in the later ones is not refused as unknown.</summary>
+    [Fact]
+    public async Task A_file_with_more_tenanted_tables_than_are_read_is_a_truncated_list_and_one_with_exactly_that_many_is_not()
+    {
+        using TempFiles files = new();
+        await using (SqliteConnection connection = new(files.ConnectionStringFor("many.db")))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            Execute(connection, "create table fi_streams (id text, tenant_id text)");
+
+            // The streams table and fifteen document tables are the sixteen the studio reads; the last of these seventeen is the one it does not.
+            for (int i = 1; i <= FisherTenantQueries.MaxTenantedTables; i++)
+            {
+                Execute(connection, "create table fi_doc_t" + i.ToString("00", System.Globalization.CultureInfo.InvariantCulture) + " (id text, tenant_id text)");
+            }
+
+            Execute(connection, "insert into fi_doc_t01 values ('a', 'early')");
+            Execute(connection, "insert into fi_doc_t16 values ('z', 'late')");
+
+            TenantList truncated = FisherTenantQueries.Discover(connection, null);
+            truncated.IsTruncated.Should().BeTrue("the sixteenth document table is the seventeenth tenanted table");
+            truncated.Ids.Should().Equal("early");
+            TenantList.IsAcceptable(truncated, "late").Should().BeTrue("a tenant the studio could not look for is not refused as unknown");
+
+            FisherTenantQueries.TenantedTables(connection, null).Should().Match<FisherTenantQueries.TenantedTableList>(x => x.IsTruncated && x.Names.Count == FisherTenantQueries.MaxTenantedTables && x.Names[0] == "fi_streams");
+        }
+
+        await using (SqliteConnection connection = new(files.ConnectionStringFor("many.db")))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            Execute(connection, "drop table fi_doc_t16");
+
+            TenantList whole = FisherTenantQueries.Discover(connection, null);
+            whole.IsTruncated.Should().BeFalse("sixteen tenanted tables are all of them");
+            whole.Ids.Should().Equal("early");
+            TenantList.IsAcceptable(whole, "late").Should().BeFalse();
+        }
+    }
+
+    private static void Execute(SqliteConnection connection, string sql)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
     }
 
     /// <summary>The table naming the studio reads tenants through is Fisher's own, under the default schema and under a named one.</summary>
@@ -278,7 +338,7 @@ public class FisherTenancyReaderTests
         await using (SqliteConnection connection = new(files.ConnectionStringFor("names.db")))
         {
             await connection.OpenAsync(TestContext.Current.CancellationToken);
-            tables.AddRange(FisherTenantQueries.TenantedTables(connection, store.Options.DatabaseSchemaName));
+            tables.AddRange(FisherTenantQueries.TenantedTables(connection, store.Options.DatabaseSchemaName).Names);
         }
 
         tables.Should().Contain(prefix + "streams").And.Contain(prefix + "doc_sighting");
