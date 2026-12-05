@@ -1,7 +1,6 @@
 @using DataStudio.Database.Services
-@using DataStudio.Marten.Services
-@using DataStudio.Postgres.Services
 @inject StudioCapabilityGuard Capabilities
+@inject IStoreSettings Settings
 
 @*
     The three controls that change a document: Edit, Delete and Undelete.
@@ -99,7 +98,7 @@
     public string? EditRefusal { get; set; }
 
     /// <summary>
-    /// Whether <see cref="MartenOptions.WriteAuthorizationPolicy" /> lets <em>this</em> visitor edit
+    /// Whether <c>MartenOptions.WriteAuthorizationPolicy</c> lets <em>this</em> visitor edit
     /// documents in the scope on screen.
     /// </summary>
     /// <remarks>
@@ -189,6 +188,6 @@
         }
     }
 
-    private static string Requires(StudioCapability capability) =>
-        "Requires " + StudioCapabilityGuard.OptionName(capability);
+    private string Requires(StudioCapability capability) =>
+        "Requires " + Settings.CapabilityOption(capability);
 }

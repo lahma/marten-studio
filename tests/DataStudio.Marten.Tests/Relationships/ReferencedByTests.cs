@@ -4,7 +4,7 @@ using Bunit;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 
-using ReferencedByPanel = DataStudio.Marten.Components.Pages.Documents.ReferencedBy;
+using ReferencedByPanel = DataStudio.StoreKit.Components.Pages.Documents.ReferencedBy;
 using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;

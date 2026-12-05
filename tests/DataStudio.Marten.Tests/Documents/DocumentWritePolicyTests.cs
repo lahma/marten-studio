@@ -8,9 +8,9 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.Extensions.Options;
 
 using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
-using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
-using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
-using WriteActions = DataStudio.Marten.Components.Pages.Documents.DocumentWriteActions;
+using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
+using ListPage = DataStudio.StoreKit.Components.Pages.Documents.Documents;
+using WriteActions = DataStudio.StoreKit.Components.Pages.Documents.DocumentWriteActions;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Documents;

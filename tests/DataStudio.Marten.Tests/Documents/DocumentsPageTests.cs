@@ -24,7 +24,7 @@ public class DocumentsPageTests
             documents: [FakeDocuments.Collection("customer"), FakeDocuments.Collection("order")],
             discovered: [FakeDocuments.Collection("orphan", registered: false)]);
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.TextOfAll(".ms-rail-name").Should().Equal(
         [
@@ -48,7 +48,7 @@ public class DocumentsPageTests
                 subclasses: [FakeDocuments.Collection("car"), FakeDocuments.Collection("truck")]),
         ]);
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.FindAll(".ms-rail-sublist .ms-collection-alias").Select(x => x.TextContent.Trim())
             .Should().Equal("car", "truck");
@@ -66,7 +66,7 @@ public class DocumentsPageTests
             FakeDocuments.Collection("order", count: 5, estimate: false),
         ]);
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.TextOfAll(".ms-rail-badge-count").Should().Equal("~1,234", "5");
     }
@@ -78,7 +78,7 @@ public class DocumentsPageTests
         context.Data.Rail = FakeDocuments.Rail(documents: [FakeDocuments.Collection("customer", count: 1234)]);
         context.Data.ExactCount = DocumentCount.Exact(1200);
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         await page.Find(".ms-rail-action").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
@@ -94,7 +94,7 @@ public class DocumentsPageTests
             FakeDocuments.Collection("order", softDeleted: true, conjoined: true, hierarchy: true),
         ]);
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.FindAll(".ms-rail-flag").Select(x => x.TextContent.Trim())
             .Should().Contain(["D", "T", "H"]);
@@ -106,7 +106,7 @@ public class DocumentsPageTests
         using var context = new DocumentsComponentContext();
         context.Data.Rail = FakeDocuments.Rail(discovered: [FakeDocuments.Collection("orphan", registered: false)]);
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.FindAll(".ms-rail-flag-discovered").Should().NotBeEmpty();
     }
@@ -117,7 +117,7 @@ public class DocumentsPageTests
         using var context = new DocumentsComponentContext();
         context.Data.Rail = CollectionRail.Failed("the database refused the read");
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.Find(".ms-error-alert").TextContent.Should().Contain("the database refused the read");
     }
@@ -128,7 +128,7 @@ public class DocumentsPageTests
         using var context = new DocumentsComponentContext();
         context.Data.Rail = FakeDocuments.Rail();
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.Find(".ms-empty-title").TextContent.Should().Be("Pick a collection");
         page.FindAll(".ms-rail-group").Should().NotBeEmpty();
@@ -510,9 +510,9 @@ public class DocumentsPageTests
         page.Find(".ms-page-header .ms-badge-warning").TextContent.Trim().Should().Be("read-only");
     }
 
-    private static IRenderedComponent<DataStudio.Marten.Components.Pages.Documents.Documents> Render(
+    private static IRenderedComponent<DataStudio.StoreKit.Components.Pages.Documents.Documents> Render(
         DocumentsComponentContext context,
         string alias) =>
-        context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>(
+        context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>(
             parameters => parameters.Add(x => x.Alias, alias));
 }

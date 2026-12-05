@@ -2,18 +2,14 @@
 @using DataStudio.Database.Components.Shared
 @using DataStudio.Database.Services
 @using DataStudio.Database.Services.Relationships
-@page "/marten/documents/{Alias}/doc"
+@page "/store/documents/{Alias}/doc"
 @using System.Text.Json
-@using Microsoft.Extensions.Options
-@using DataStudio.Marten.Services.Documents
+@using DataStudio.StoreKit.Components.Shared
 @using DataStudio.Services.Json
 @using DocumentModel = DataStudio.StoreKit.Services.Documents.DocumentDetail
 @using RelatedModel = DataStudio.StoreKit.Services.Documents.RelatedDocuments
 @using ReferencedByModel = DataStudio.Database.Services.Relationships.ReferencedBy
 @using DataStudio.Components.Json
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
-@using DataStudio.Postgres.Services.Settings
 @implements IAsyncDisposable
 @inject IDocumentDataService Data
 @inject DataStudio.Database.Services.Relationships.IRelationshipDataService RelationshipData
@@ -24,8 +20,7 @@
 @inject StudioAuthorization Authorization
 @inject ToastService Toasts
 @inject NavigationManager Navigation
-@inject IOptions<MartenOptions> Options
-@inject IStudioSettings StudioSettings
+@inject IStoreSettings Settings
 @inject IJSRuntime JsRuntime
 
 @*
@@ -130,8 +125,7 @@
         @if (detail.IsDeleted)
         {
             <div class="ms-alert ms-alert-warning ms-doc-deleted-banner" role="status">
-                This document is soft-deleted: the row is still in the table, and Marten's own queries do
-                not return it.
+                @Settings.StoreText.SoftDeletedBanner
             </div>
         }
 
@@ -356,7 +350,7 @@
                 related = await Data.GetRelatedAsync(scope, Alias, result.Detail!, token);
                 referencedBy = await RelationshipData.GetReferencedByAsync(scope, Alias, Id, token);
                 streamExists = await Data.StreamExistsAsync(scope, Id, token);
-                searchRequest = SearchRequestFor(scope, result.Detail!);
+                searchRequest = SearchRequestFor(scope, result.Detail!, Settings.StoreText.LastModifiedColumn);
             }
         }
         catch (OperationCanceledException)
@@ -434,7 +428,7 @@
     /// It arrives from the query string, so it arrives from whoever wrote the link. See
     /// <see cref="SafeReturnLink" /> for what is accepted and why the rule is an allow-list.
     /// </remarks>
-    private string? SafeFrom => SafeReturnLink.Sanitize(From, StudioSettings);
+    private string? SafeFrom => SafeReturnLink.Sanitize(From, Settings, DocumentLinks.Root);
 
     private string BackHref =>
         SafeFrom ?? DocumentLinks.ToCollection(State.ActiveScope, Alias);
@@ -457,14 +451,14 @@
                 alias,
                 new Dictionary<string, string?>(StringComparer.Ordinal) { ["q"] = filter });
 
-    /// <summary>The metadata column the search window is read from, when the table has it (hard rule 10: every one is optional).</summary>
-    private const string LastModifiedColumn = "mt_last_modified";
-
     /// <summary>
     /// What a module is asked to search for (D-CORR 8.2): the document by the names its type goes by, in the page's scope, within an hour of
-    /// its last modification when the table keeps that column. Only values this page already shows.
+    /// its last modification when the table keeps that column (hard rule 10: every metadata column is optional). Only values this page already shows.
     /// </summary>
-    internal static StudioRecordSearchRequest SearchRequestFor(StudioScope scope, DocumentModel detail)
+    /// <param name="scope">The page's scope.</param>
+    /// <param name="detail">The document.</param>
+    /// <param name="lastModifiedColumn">The store's last-modified column, which the search window is read from.</param>
+    internal static StudioRecordSearchRequest SearchRequestFor(StudioScope scope, DocumentModel detail, string lastModifiedColumn)
     {
         List<string> names = [detail.Alias];
 
@@ -479,7 +473,7 @@
         DateTimeOffset? modified = null;
         foreach (PhysicalColumnValue column in detail.Columns)
         {
-            if (string.Equals(column.Name, LastModifiedColumn, StringComparison.OrdinalIgnoreCase)
+            if (string.Equals(column.Name, lastModifiedColumn, StringComparison.OrdinalIgnoreCase)
                 && column.Value is { } text
                 && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out DateTimeOffset parsed))
             {
@@ -555,11 +549,11 @@
     /// used - it reports true for types that are not soft-deleted at all - and the page has the physical
     /// column list already, so asking the table is both cheaper and harder to get wrong.
     /// </remarks>
-    private static bool IsSoftDeleteType(DocumentModel detail)
+    private bool IsSoftDeleteType(DocumentModel detail)
     {
         foreach (PhysicalColumnValue column in detail.Columns)
         {
-            if (string.Equals(column.Name, "mt_deleted", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(column.Name, Settings.StoreText.DeletedColumn, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -572,7 +566,7 @@
     // referenced-by counts already on the page (DB-6); a soft delete is an update and fires none of them.
     private string DeleteMessage(DocumentModel detail) => IsSoftDeleteType(detail)
         ? $"'{detail.Alias}' is soft-deleted, so this marks the document as deleted: the row stays in " +
-          $"{detail.TableName}, Marten's own queries stop returning it, and it can be undeleted."
+          Settings.StoreText.SoftDeleteDocumentTail(detail.TableName)
         : $"'{detail.Alias}' is not soft-deleted, so this removes the row from {detail.TableName}. " +
           "There is no undo." + (referencedBy.DeleteConsequence() is { } consequence ? " " + consequence : string.Empty);
 

@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
 
-using DocumentPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
+using DocumentPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
 using StreamPage = DataStudio.Marten.Components.Pages.Events.StreamDetail;
 using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 

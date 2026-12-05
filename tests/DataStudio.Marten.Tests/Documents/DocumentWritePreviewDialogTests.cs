@@ -3,9 +3,11 @@ using AngleSharp.Dom;
 using Bunit;
 
 using DataStudio.Components.Shared;
-using DataStudio.Marten.Components.Pages.Documents;
+using DataStudio.Marten.Services;
+using DataStudio.StoreKit.Components.Pages.Documents;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 
 namespace DataStudio.Marten.Tests.Documents;
@@ -23,6 +25,7 @@ public class DocumentWritePreviewDialogTests
     {
         BunitContext context = new();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
+        context.Services.AddSingleton<IStoreSettings>(MartenSettings.Of(new MartenOptions()));
         return context;
     }
 

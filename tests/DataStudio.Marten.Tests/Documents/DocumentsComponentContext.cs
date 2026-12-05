@@ -27,6 +27,7 @@ internal sealed class DocumentsComponentContext : StudioComponentContext
     public DocumentsComponentContext()
     {
         Services.AddSingleton<IDocumentDataService>(Data);
+        Services.AddSingleton<DataStudio.Marten.Services.Documents.IDocumentWhatIfService>(Data);
         Services.AddSingleton<IDocumentWriteService>(Writes);
         Services.AddSingleton(Browser);
 

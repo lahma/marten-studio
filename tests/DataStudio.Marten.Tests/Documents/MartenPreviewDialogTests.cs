@@ -5,7 +5,7 @@ using Bunit;
 
 using DataStudio.Services.Json;
 
-using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
+using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
 using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 
 namespace DataStudio.Marten.Tests.Documents;
@@ -57,7 +57,7 @@ public class MartenPreviewDialogTests
 
         context.Writes.CallsTo("SaveAsync").Should().BeEmpty("a save Marten would refuse is read before it is made");
 
-        IElement section = page.Find(".ms-write-preview-marten");
+        IElement section = page.Find(".ms-write-preview-store");
         section.GetAttribute("data-verdict").Should().Be("Refused");
         section.QuerySelector(".ms-write-preview-title")!.TextContent.Trim().Should().Be("What Marten's own preview keeps");
         section.QuerySelector(".ms-alert-warning")!.TextContent.Should().Contain("does not match the requested id");
@@ -87,7 +87,7 @@ public class MartenPreviewDialogTests
 
         context.Writes.CallsTo("SaveAsync").Should().BeEmpty();
 
-        IElement section = page.Find(".ms-write-preview-marten");
+        IElement section = page.Find(".ms-write-preview-store");
         section.GetAttribute("data-verdict").Should().Be("Disagrees");
         section.TextContent.Should().Contain("keeps something different from the round trip above");
         section.TextContent.Should().Contain("Customer 03");
@@ -108,7 +108,7 @@ public class MartenPreviewDialogTests
         IRenderedComponent<DetailPage> page = Edit(context);
         page.Find(".ms-editor-preview").Click();
 
-        IElement section = page.Find(".ms-write-preview-marten");
+        IElement section = page.Find(".ms-write-preview-store");
         section.QuerySelector(".ms-muted")!.TextContent.Trim().Should().Be(line);
         section.QuerySelectorAll(".ms-alert").Should().BeEmpty();
         page.FindAll(".ms-write-preview-actions button")[1].ClassList.Should().Contain("ms-button-primary");

@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
-using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
+using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
 
 namespace DataStudio.Marten.Tests.Components;
 

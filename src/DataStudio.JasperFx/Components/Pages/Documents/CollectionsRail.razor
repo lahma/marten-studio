@@ -1,6 +1,5 @@
 @using DataStudio.Database.Components.Shared
-@using DataStudio.Marten.Services.Documents
-@using DataStudio.Postgres.Components.Shared
+@inject IStoreSettings Settings
 
 @*
     The left rail. Four bands, always in the same order: what the visitor pinned, the Recent
@@ -130,7 +129,7 @@
                 }
                 @if (collection.Flags.OptimisticConcurrency)
                 {
-                    <span class="ms-rail-flag ms-rail-flag-concurrency" title="Optimistic concurrency: writes check mt_version">C</span>
+                    <span class="ms-rail-flag ms-rail-flag-concurrency" title="@Settings.StoreText.OptimisticConcurrencyFlagTitle">C</span>
                 }
                 @if (collection.Flags.Hierarchy)
                 {
@@ -263,7 +262,7 @@
     }
 
     /// <summary>What the badge says on hover, which is the only place the estimate's provenance fits.</summary>
-    private static string CountTitle(CollectionInfo collection)
+    private string CountTitle(CollectionInfo collection)
     {
         // The count says why it is the only one on offer when there is something to say - refused above
         // ExactCountThreshold, or a never-analysed heap too large to read speculatively - and the two
@@ -275,10 +274,10 @@
 
         if (collection.Count.IsUnknown)
         {
-            return "Postgres has never analysed this table";
+            return Settings.StoreText.NeverAnalysedLabel;
         }
 
-        return collection.Count.IsEstimate ? "Estimated from pg_class.reltuples" : "Exact count";
+        return collection.Count.IsEstimate ? Settings.StoreText.EstimatedCountLabel : "Exact count";
     }
 
     private async Task TogglePinAsync(string alias) => await OnTogglePin.InvokeAsync(alias);

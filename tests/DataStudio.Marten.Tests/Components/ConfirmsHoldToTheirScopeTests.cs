@@ -13,8 +13,8 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
 using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
-using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
-using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
+using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
+using ListPage = DataStudio.StoreKit.Components.Pages.Documents.Documents;
 using ProjectionsPage = DataStudio.Marten.Components.Pages.Projections.Projections;
 
 namespace DataStudio.Marten.Tests.Components;

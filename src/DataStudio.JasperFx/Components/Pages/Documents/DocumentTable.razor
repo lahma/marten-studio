@@ -1,13 +1,9 @@
 @using DataStudio.Database.Services.Query
 @using System.Text.Json
-@using DataStudio.Marten.Services.Documents
 @using DataStudio.Services.Json
-@using DataStudio.Marten.Services.Query
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
-@using DataStudio.Postgres.Services.Query
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
+@inject IStoreSettings Settings
 
 @*
     The document list itself. Sortable headers, an expander per row, and the badges that say what a row is
@@ -120,7 +116,7 @@
 
                                 @if (row.IsDeleted)
                                 {
-                                    <span class="ms-badge ms-badge-deleted" title="Soft-deleted: still in the table, hidden from Marten's own queries">deleted</span>
+                                    <span class="ms-badge ms-badge-deleted" title="@Settings.StoreText.SoftDeletedBadgeTitle">deleted</span>
                                 }
                                 @if (row.TenantId is { Length: > 0 } tenant)
                                 {
@@ -128,7 +124,7 @@
                                 }
                                 @if (row.DocumentTypeAlias is { Length: > 0 } subclass)
                                 {
-                                    <span class="ms-badge ms-badge-subclass" title="mt_doc_type">@subclass</span>
+                                    <span class="ms-badge ms-badge-subclass" title="@Settings.StoreText.DocTypeColumn">@subclass</span>
                                 }
                             }
                             else if (IsTimestamp(header))

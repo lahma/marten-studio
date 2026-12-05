@@ -219,7 +219,7 @@ internal static class StoresHealthCellSlot
     }
 }
 
-/// <summary>The what-if of an index candidate, drawn under a documents list: the module's answer, which the kit's page can only host. Parameters: the scope's three strings; <c>Alias</c>, the collection's alias; and <c>Candidates</c>, what the list's page read, opaque to the kit (the module's own type).</summary>
+/// <summary>The what-if of an index candidate, drawn under a documents list: the module's answer, which the kit's page can only host. Parameters: the scope's three strings; <c>Alias</c>, the collection's alias; <c>Candidates</c>, what the list's page read, opaque to the kit (the module's own type); and <c>Request</c>, the <c>DocumentListRequest</c> the list was read with, which the module plans again (a public parameter cannot name the kit's internal record, so it travels as an object).</summary>
 internal static class DocumentsWhatIfSlot
 {
     /// <summary>The collection's alias.</summary>
@@ -228,17 +228,21 @@ internal static class DocumentsWhatIfSlot
     /// <summary>The candidates the list's page read.</summary>
     public const string Candidates = nameof(Candidates);
 
+    /// <summary>The <c>DocumentListRequest</c> the list was read with.</summary>
+    public const string Request = nameof(Request);
+
     /// <summary>Every parameter the slot's component declares, with its type.</summary>
     public static IReadOnlyDictionary<string, Type> Contract { get; } = new Dictionary<string, Type>(StoreSlotScope.Contract(), StringComparer.Ordinal)
     {
         [Alias] = typeof(string),
         [Candidates] = typeof(IReadOnlyList<object>),
+        [Request] = typeof(object),
     };
 
     /// <summary>The parameters of the slot, as <see cref="DynamicComponent.Parameters" /> takes them.</summary>
-    public static IDictionary<string, object?> Parameters(StudioScope? scope, string? alias, IReadOnlyList<object> candidates)
+    public static IDictionary<string, object?> Parameters(StudioScope? scope, string? alias, IReadOnlyList<object> candidates, DocumentListRequest? request = null)
     {
-        Dictionary<string, object?> parameters = new(StringComparer.Ordinal) { [Alias] = alias, [Candidates] = candidates };
+        Dictionary<string, object?> parameters = new(StringComparer.Ordinal) { [Alias] = alias, [Candidates] = candidates, [Request] = request };
         StoreSlotScope.AddTo(parameters, scope);
 
         return parameters;

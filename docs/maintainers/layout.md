@@ -333,7 +333,6 @@ src/DataStudio.Marten/Services/Connection/     Database > Connection's Marten ha
 tests/DataStudio.Marten.Tests/Connection/      The Marten connection section, its hint notes, the redaction sentinel and the page - no database
 tests/DataStudio.Marten.Integration.Tests/Connection/  Live Postgres: UseNpgsqlDataSource() versus Connection(string), and the hosted
                                          daemon's connections
-src/DataStudio.Marten/Components/Pages/Documents/  The documents browser: collections rail, list, detail
 src/DataStudio.Marten/Components/Pages/Query/  The Marten query body: the mode switch and LINQ mode
 src/DataStudio.Postgres/Components/Pages/Query/  The query parts that read plans: the plan view, the plan tab the kit's console draws it with, and the What if? panel
                                          (the SQL console panel, stats strip, editor, result grid, saved queries and examples are the kit's)

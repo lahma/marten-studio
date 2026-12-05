@@ -1,9 +1,8 @@
 @using DataStudio.Database.Components.Pages.Relationships
+@inject IStoreSettings Settings
 @using DataStudio.Database.Services.Relationships
-@using DataStudio.Marten.Services.Documents
 @using DataStudio.Services.Json
 @using DocumentModel = DataStudio.StoreKit.Services.Documents.DocumentDetail
-@using DataStudio.Postgres.Components.Shared
 
 @*
     "Explain this document" (plan section 3.4, differentiator 6).
@@ -21,11 +20,9 @@
     @if (Detail.DotNetTypeMismatch)
     {
         <div class="ms-alert ms-alert-warning" role="alert">
-            <strong>mt_dotnet_type does not match this mapping.</strong>
+            <strong>@Settings.StoreText.DotNetTypeColumn does not match this mapping.</strong>
             The row says <code>@Detail.StoredDotNetType</code>, while <code>StoreOptions</code> maps this
-            collection to <code>@Detail.ExpectedDotNetType</code>. Marten will deserialize it into the
-            mapped type, so any property the stored type had and the mapped one does not is dropped on the
-            next write.
+            collection to <code>@Detail.ExpectedDotNetType</code>. @Settings.StoreText.DeserializesIntoMappedType
         </div>
     }
 
@@ -60,11 +57,11 @@
                 <span class="ms-kv-key">Upsert function</span>
                 @if (Detail.UpsertFunction is { Length: > 0 } upsert)
                 {
-                    <span class="ms-kv-value ms-mono" title="Marten writes this collection through this function; the studio never calls it directly">@upsert</span>
+                    <span class="ms-kv-value ms-mono" title="@Settings.StoreText.UpsertFunctionTitle">@upsert</span>
                 }
                 else
                 {
-                    <span class="ms-kv-value ms-text-muted" title="Marten 9 generates the write SQL inline and creates no per-document upsert function">none — written with inline SQL</span>
+                    <span class="ms-kv-value ms-text-muted" title="@Settings.StoreText.NoUpsertFunctionTitle">none — written with inline SQL</span>
                 }
             </div>
             <div class="ms-kv-row">
@@ -73,7 +70,7 @@
             </div>
             <div class="ms-kv-row">
                 <span class="ms-kv-key">Stored size</span>
-                <span class="ms-kv-value" title="pg_column_size(data) - the on-disk width of the jsonb value, compression included">@JsonModelBuilder.FormatBytes(Detail.StoredBytes)</span>
+                <span class="ms-kv-value" title="@Settings.StoreText.StoredSizeTitle">@JsonModelBuilder.FormatBytes(Detail.StoredBytes)</span>
             </div>
             <div class="ms-kv-row">
                 <span class="ms-kv-key">id column</span>
@@ -191,11 +188,11 @@
     /// <summary>The document, read back into the type it really is.</summary>
     private DocumentModel Detail => DocumentComponentModel.Read(Model, EmptyDetail);
 
-    private static string AgreementTitle(DuplicatedFieldAgreement field) => field.State switch
+    private string AgreementTitle(DuplicatedFieldAgreement field) => field.State switch
     {
         AgreementState.Agrees => "The column and the JSON agree.",
         AgreementState.Differs =>
-            "The column and the JSON disagree. Something wrote this row without going through Marten's upsert function.",
+            Settings.StoreText.ColumnJsonDisagree,
         _ => "The studio could not resolve which JSON property this column shadows, so it will not judge."
     };
 }
