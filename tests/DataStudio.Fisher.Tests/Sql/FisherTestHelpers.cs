@@ -14,6 +14,10 @@ internal sealed class DocumentStoreScope : IAsyncDisposable
     public static DocumentStoreScope Declaring(FisherStoreFile file, bool withGhost = false, bool withExtraDuplicate = false) =>
         new(DocumentStore.For(o => FisherStoreFile.Configure(o, file.FilePath, tenanted: false, withExtraDuplicate, withGhost)));
 
+    /// <summary>The module-test store declaration over any path: building it opens nothing and creates no file.</summary>
+    public static DocumentStoreScope Over(string path, bool withGhost = false, bool withExtraDuplicate = false) =>
+        new(DocumentStore.For(o => FisherStoreFile.Configure(o, path, tenanted: false, withExtraDuplicate, withGhost)));
+
     public async ValueTask DisposeAsync() => await Store.DisposeAsync();
 }
 
