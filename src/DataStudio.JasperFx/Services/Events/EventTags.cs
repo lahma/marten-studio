@@ -93,11 +93,9 @@ internal sealed record EventTagLoad(EventTagLoadState State, string? Reason = nu
 /// <param name="Suffix">Its table suffix (<c>student</c>), which is also its hstore key.</param>
 /// <param name="SimpleType">The primitive inside it: <c>string</c>, <c>Guid</c>, <c>int</c>, <c>long</c> or <c>short</c>.</param>
 /// <param name="AggregateName">The aggregate it is associated with, when Marten knows one.</param>
-internal sealed record EventTagTypeModel(string Name, string Suffix, Type SimpleType, string? AggregateName)
+/// <param name="Table">The tag table's name, as the store builds it: the module that reads the configuration says it, so that no table name is ever guessed from the suffix.</param>
+internal sealed record EventTagTypeModel(string Name, string Suffix, Type SimpleType, string? AggregateName, string Table)
 {
-    /// <summary>The tag table's name, as the store builds it: the module that reads the configuration says it (<see cref="Suffix" /> until it does).</summary>
-    public string Table { get; init; } = Suffix;
-
     /// <summary>The value type, in words.</summary>
     public string ValueTypeName => SimpleType.Name;
 }

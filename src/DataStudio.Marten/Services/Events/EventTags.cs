@@ -45,10 +45,8 @@ internal static class MartenEventTagModelExtensions
                     registration.TagType.Name,
                     registration.TableSuffix,
                     registration.SimpleType,
-                    aggregate is not null && (isVisible is null || isVisible(aggregate)) ? aggregate.Name : null)
-                {
-                    Table = MartenEventTagNames.TablePrefix + registration.TableSuffix,
-                });
+                    aggregate is not null && (isVisible is null || isVisible(aggregate)) ? aggregate.Name : null,
+                    MartenEventTagNames.TablePrefix + registration.TableSuffix));
             }
 
             return new EventTagModel(
