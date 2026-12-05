@@ -18,7 +18,7 @@ build/                                   The Fallout orchestrator. `build/` is a
   Build.cs                               CHANGELOG-driven version, Clean, test projects, release notes
   Build.CI.GitHubActions.cs              The four [GitHubActions] attributes every workflow comes from
   Build.Browsers.cs                      The Playwright install target, and Test's dependency on it (D19)
-  Build.Publish.cs                       Pack (the thirteen packages, one version) + the in-build nuget.org OIDC token exchange (D15)
+  Build.Publish.cs                       Pack (the fourteen packages, one version) + the in-build nuget.org OIDC token exchange (D15)
   Build.Marten.cs                        --marten-version: the floor, the latest-tested Marten or an exact one (D3)
   Build.Npgsql.cs                        --npgsql-version and NpgsqlPass, the Postgres module's latest-Npgsql pass (D30)
   Build.Dekaf.cs                         --dekaf-version: the Dekaf driver's floor, latest-tested Dekaf or an exact one (D36)
@@ -125,8 +125,8 @@ src/DataStudio.Sqlite/Services/Database/      The database browser's three seams
 src/DataStudio.Sqlite/Services/Sources/       The sources: the application's SQLite data sources and host-listed databases, the registry and the provider
 src/DataStudio.Sqlite/Services/Sqlite/        What makes the module itself: its descriptor, settings, words, links, routes, shortcuts, options validation, the overview's reader and the Connection and Storage pages'
                                          readers (the connection string described keyword by keyword, the library, the table sizes' fold)
-src/DataStudio.Fisher/                        The Fisher module's Razor Class Library (not packed yet): the public registration (AddFisher), its options, capabilities and resource, which bring the SQLite module's
-                                         pages over a Fisher store's files, on the SQLite module, the shell, DataStudio.Database.Core, the database kit and Fisher alone (FisherFenceTests)
+src/DataStudio.Fisher/                        The Fisher module's Razor Class Library and its package README: the public registration (AddFisher), its options, capabilities and resource, which bring the SQLite module's
+                                         pages over a Fisher store's files, on the SQLite module, the store kit, the shell, DataStudio.Database.Core, the database kit and Fisher alone (FisherFenceTests)
 src/DataStudio.Fisher/Components/             The module's own Razor imports
 src/DataStudio.Fisher/Components/Pages/       Holds only Schema/ below: the module's home is the store kit's overview, served at fisher
 src/DataStudio.Fisher/Components/Pages/Schema/  The Schema page (fisher/schema): this file against this host's Fisher options, checked and previewed read-only, and its apply panel

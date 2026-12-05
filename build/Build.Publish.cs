@@ -164,7 +164,9 @@ partial class Build
                     // The Dekaf driver is packed at the Dekaf floor only (KafkaDekafPackOnlyAtTheDekafFloor in its project); said explicitly, like the others.
                     .SetProperty(DekafVersionProperty, DekafFloor)
                     // The SQLite module is packed at the Microsoft.Data.Sqlite.Core floor only (SqlitePackOnlyAtTheSqliteFloor in its project); said explicitly, like the others.
-                    .SetProperty(SqliteVersionProperty, SqliteFloor));
+                    .SetProperty(SqliteVersionProperty, SqliteFloor)
+                    // The Fisher module's range starts at the Fisher floor, which Pack asserts in its nuspec; said explicitly, like the others.
+                    .SetProperty("DataStudioFisherVersion", FisherFloor));
             }
 
             AssertTheReleasePackagesAndNothingElse();
@@ -415,6 +417,7 @@ partial class Build
                 .AddPair("Confluent.Kafka floor", ConfluentFloor)
                 .AddPair("Dekaf floor", DekafFloor)
                 .AddPair("Microsoft.Data.Sqlite.Core floor", SqliteFloor)
+                .AddPair("Fisher floor", FisherFloor)
                 .AddPair("Packages", ReleasePackages.Length.ToString()));
         });
 

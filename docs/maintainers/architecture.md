@@ -99,7 +99,7 @@ only with `DATASTUDIO_KAFKA_SAMPLE_REUSE`.
 
 ## D30
 
-**D30 — One shell, three modules, and an engine you can take alone.** Data Studio is one product in thirteen packages (and a fourteenth project, the Fisher module, built and not packed yet). The shell,
+**D30 — One shell, three modules, and an engine you can take alone.** Data Studio is one product in fourteen packages. The shell,
 **`DataStudio`**, is the chrome every module draws into: the mount, the layout and rail, the front page, the Activity page, the
 authorization of every endpoint, the JSON toolkit, the stylesheet, the script and the assets; it references ASP.NET Core and
 nothing else, so a host with only Kafka gets no Npgsql and no Marten through it (hard rule 16). A **module** is what the shell

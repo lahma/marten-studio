@@ -130,7 +130,7 @@ Fisher's pages are at `/studio/fisher/…`; the SQLite pages the module brings a
 **Stores** (`/fisher/stores`, shown when you may see two or more) lists every store you may see: whether it builds and why not, its tenancy in words, its
 document types and event store, whether this process hosts its daemon, and each database. **Tenants** (`/fisher/tenants`) lists the tenants you may address, where
 each lives (its own file, a shared file or shared tables), and, behind `BrowseDatabase`, the counted rows of each, with a note when the read ran out of its
-budget (the volumes are read on demand and logged as one entry per read, event 9807).
+budget (read when the page opens, within one budget; the first read of a database's volumes in a circuit is one Activity entry and event 9807).
 
 ### Documents
 
@@ -173,8 +173,8 @@ one snapshot and deletes them, behind a typed confirmation that says so; take a 
 
 ### Dead letters
 
-**Dead letters is read-only in Fisher 2.0.0-rc.4, and the module has no capability for it**: Fisher offers no `ManageDeadLetters`, so there is no operation
-for the studio to gate, and the studio writes none of Fisher's tables itself. The page lists the daemon's dead letters with their exception and groups them by cause.
+**Dead letters is read-only in Fisher 2.0.0-rc.4, and the module has no capability for it**: Fisher has no operation to replay, skip or delete a dead
+letter, so there is nothing for the studio to gate, and the studio writes none of Fisher's tables itself. The page lists the daemon's dead letters with their exception and groups them by cause.
 Fisher's default error policy for apply and serialization errors is Park: a failing identity is parked in `fi_parked_identities` (or the projection is paused where
 it cannot be parked) and **no dead letter is written for it**, so those failures are not listed here, and the page says so in one sentence naming the setting.
 
