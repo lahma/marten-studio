@@ -48,6 +48,9 @@ The sixth preview of 3.0.
 - The Activity page shows the scope of a database module with no tenants (Postgres, SQLite) as its source and database, without an `all` tenant; the log
   events and the entries' data are as they were. The copy button beside a table's or view's qualified name says "Copy name", which is what it copies.
 - The keyboard shortcut sheet calls `/` and Ctrl+K "Find", which on the SQLite module finds a table or view by name.
+- **Fix, Marten module:** the document editor checks a save against the version the document had when Edit was pressed. Before, it took
+  the version its own preview read when Save was pressed, so a change the application wrote while the editor was open was overwritten without a
+  conflict (every release since 0.1, with `EditDocuments` on). Only Overwrite, after the conflict, writes over the other change.
 - **Fix, Postgres module:** Clear in the Connection page's "Compare a connection string", pressed while the pasted text is still on its way to the
   server, throws that comparison away. Before, a click the browser sent before it drew the disabled button still reached the server, the cleared text
   was compared all the same, and its answer appeared under the emptied box.
