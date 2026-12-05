@@ -29,7 +29,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
-using DataStudio.Database.Services.Find;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Postgres.Services;
 
@@ -182,14 +181,6 @@ public static class MartenDataStudioBuilderExtensions
         // (StudioCoreRegistration); a finding offers an action only if one is registered here.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHealthFindingAction, LongestStreamsAction>());
 
-        // 1.2-SCOPE-3: Find by id, in Marten's terms. Each kind asks the data service of the page its hit opens (documents, streams and
-        // natural keys, event sequences), so every probe runs under that page's gates; the scoped helper reads the event store's shape
-        // once per Find and asks the store policy about the tenants a hit names.
-        services.TryAddScoped<IFindScopes, FindScopes>();
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, DocumentFindContributor>());
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, StreamFindContributor>());
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, EventSequenceFindContributor>());
-
         // 1.1-NP4: "How Marten uses this connection" on Database > Connection. The data-source registry captures this collection and
         // scans it lazily, like the store registry: AddMarten() is routinely called before AddNpgsqlDataSource().
         services.TryAddSingleton(new MartenDataSourceRegistry(services));
@@ -208,20 +199,13 @@ public static class MartenDataStudioBuilderExtensions
         services.TryAddScoped<IDocumentDataService, DocumentDataService>();
         // The Marten module's own what-if seam, which the kit's documents page reaches through the slot. The service holds only what it is given, so it is built by type, never read back from the data seam.
         services.TryAddScoped<IDocumentWhatIfService, DocumentDataService>();
-        services.TryAddScoped<DocumentBrowserState>();
         services.TryAddScoped<IDocumentWriteService, DocumentWriteService>();
         services.TryAddScoped<IEventDataService, EventDataService>();
-
-        // M3: the grouped dead-letter view's read, one per database and tenant per refresh interval across circuits.
-        services.TryAddSingleton<DeadLetterGroupCache>();
 
         // 1.2: the event flow's model, one per store, rebuilt only when the configuration moved.
         services.TryAddSingleton<EventFlowCache>();
 
-        // 1.2-SHAPE: the shape check - a plain read under the store policy, one check per resolved scope and subject per five
-        // minutes across circuits.
-        services.TryAddSingleton<ShapeCheckCache>();
-        services.TryAddSingleton<EventTypeListingCache>();
+        // 1.2-SHAPE: the shape check - a plain read under the store policy; the kit's cache keeps one check per resolved scope and subject per five minutes across circuits.
         services.TryAddScoped<IDocumentShapeCheck, DocumentShapeCheckService>();
         services.TryAddScoped<IEventShapeCheck, EventShapeCheckService>();
         services.TryAddScoped<ISchemaDataService, SchemaDataService>();
@@ -232,21 +216,13 @@ public static class MartenDataStudioBuilderExtensions
         // is not a second opening.
         services.TryAddScoped<ILinqQueryService, LinqQueryService>();
 
-        // Projections and the async daemon. The three singletons are process-wide on purpose: one tracker
-        // subscription per database however many pages are open, a rebuild that outlives the circuit that
-        // started it, and one record of which coordinators this process has paused - a pause is a fact about
-        // the process, and the circuit that reads it back is rarely the one that issued it.
+        // Projections and the async daemon: the live state is process-wide on purpose, one subscription per database however many pages are open (the kit registers the tracker and the daemon's control state).
         services.TryAddSingleton<StudioLiveState>();
-        services.TryAddSingleton<StudioOperationTracker>();
-        services.TryAddSingleton<DaemonControlState>();
 
         // The D01 Explain's shared read, per store and database, for a minute: a read every circuit shares is one, so it is a singleton like the daemon facts beside it (it screens statements with the
         // Postgres engine, which is why it is the module's and not the kit's DaemonControlState's).
         services.TryAddSingleton<HighWaterExplainCache>();
 
-        // M2: the projections screen's own samples, fed by its single-flight snapshot read and shared by every circuit -
-        // bounded per shard, per database and, through HealthDatabaseBound, per process.
-        services.TryAddSingleton<ProjectionLagHistory>();
         services.TryAddScoped<DaemonAccessor>();
         services.TryAddScoped<IProjectionDataService, ProjectionDataService>();
 

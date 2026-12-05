@@ -57,7 +57,7 @@ public class DeadLetterVisibilityTests
         page.IsHidden.Should().BeTrue();
         page.Rows.Should().BeEmpty();
         page.Error.Should().BeNull("the host's configuration is not a failure");
-        DeadLetterVisibility.HiddenMessage.Should().Be(Hidden);
+        MartenStoreText.Instance.DeadLettersHidden.Should().Be(Hidden);
     }
 
     [Theory]

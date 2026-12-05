@@ -259,6 +259,38 @@ public class OverviewTests
         page.StatCardClasses("Dead letters").Should().Contain("ms-stat-card-danger");
     }
 
+    /// <summary>REVIEW-3E finding 5: the tile and the region are two instances of the health slot, and between them they read the report once.</summary>
+    [Fact]
+    public async Task The_health_tile_and_the_health_region_share_one_read()
+    {
+        using StudioComponentContext context = await ScopedAsync();
+
+        var page = context.Render<Overview>();
+
+        page.WaitForAssertion(() => page.FindAll("section.ms-overview-health").Should().ContainSingle());
+        page.WaitForAssertion(() => context.Health.Requests.Should().NotBeEmpty());
+        page.FindAll(".ms-overview-health-tile").Should().ContainSingle();
+        context.Health.Requests.Should().ContainSingle("the tile and the region ask once between them");
+    }
+
+    /// <summary>REVIEW-3E finding 3: the visitor's Refresh reads the health report again at once, as before the slot - not only once the health interval has passed.</summary>
+    [Fact]
+    public async Task Refresh_reads_the_health_report_again_at_once_for_the_tile_and_the_region_together()
+    {
+        using StudioComponentContext context = await ScopedAsync();
+
+        var page = context.Render<Overview>();
+        page.WaitForAssertion(() => context.Health.Requests.Should().ContainSingle());
+
+        page.Find(".ms-overview-refresh").Click();
+
+        page.WaitForAssertion(() => context.Health.Requests.Should().HaveCount(2, "Refresh asks the advisor again however recently it was read"));
+
+        page.Find(".ms-overview-refresh").Click();
+
+        page.WaitForAssertion(() => context.Health.Requests.Should().HaveCount(3));
+    }
+
     [Fact]
     public async Task Every_tile_links_to_the_page_that_explains_it()
     {

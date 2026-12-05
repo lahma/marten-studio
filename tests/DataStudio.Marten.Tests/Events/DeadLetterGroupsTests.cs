@@ -136,7 +136,7 @@ public class DeadLetterGroupsTests
         query.Group.Should().Be(key);
         query.ProjectionName.Should().Be("OrderSummary", "the list's own filters still apply on top");
 
-        page.Find(".ms-dl-group-filter-key").TextContent.Should().Be(key.Describe());
+        page.Find(".ms-dl-group-filter-key").TextContent.Should().Be(key.Describe(MartenStoreText.Instance));
         page.FindAll("#ms-dl-projection").Should().ContainSingle("the list's own filters are there");
         page.FindAll(".ms-dead-letter-actions").Should().BeEmpty("until a letter is opened, as ever");
         page.Find(".ms-dl-group-filter").TextContent.Should().Contain("Back to the groups").And.Contain("Every dead letter");
@@ -403,7 +403,7 @@ public class DeadLetterGroupsTests
         IElement dialog = page.Find(".ms-confirm-dialog");
         dialog.QuerySelector(".ms-dl-group-plan-count")!.TextContent.Should().Be("37");
         dialog.QuerySelector(".ms-confirm-label code")!.TextContent.Should().Be("37", "the count is the phrase");
-        dialog.TextContent.Should().Contain(group.Key.Describe()).And.Contain("Already skipped");
+        dialog.TextContent.Should().Contain(group.Key.Describe(MartenStoreText.Instance)).And.Contain("Already skipped");
 
         IElement confirm = page.Find(".ms-confirm-actions button.ms-button-danger");
         confirm.IsBlocked().Should().BeTrue("nothing is typed yet");

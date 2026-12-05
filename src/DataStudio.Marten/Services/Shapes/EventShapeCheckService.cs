@@ -429,7 +429,7 @@ internal sealed class EventShapeCheckService : IEventShapeCheck
 
         if (!events.Exists)
         {
-            return ShapeCheckResult.NotChecked(eventType, ShapeCheckText.TableMissing, timeProvider.GetUtcNow());
+            return ShapeCheckResult.NotChecked(eventType, MartenStoreText.Instance.ShapeTableMissing, timeProvider.GetUtcNow());
         }
 
         EventTableInfo table = EventTableInfo.FromColumns(schema, storeOptions.Events.StreamIdentity, events, streams);

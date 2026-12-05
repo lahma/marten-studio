@@ -78,7 +78,7 @@ internal sealed class ProjectionFallingBehindCheck : HealthCheck<ProjectionFalli
 
         foreach (string shard in facts.AsyncShards)
         {
-            ShardTrend trend = ProjectionTrend.Judged(MartenStoreText.Instance, 
+            ShardTrend trend = ProjectionTrend.Judged(MartenStoreText.Instance,
                 LagThresholdResolver.Apply(ProjectionTrend.For(evaluation.History, shard), facts.Configuration.ThresholdOptionFor(shard)),
                 pausedByStudio: inProcess.PausedByStudio is not null,
                 rebuilding: inProcess.IsKnownRebuilding(shard),

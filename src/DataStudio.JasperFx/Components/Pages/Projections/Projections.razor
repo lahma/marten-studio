@@ -22,7 +22,7 @@
     @* D08 for the rebuild dialog: the same slot, drawing nothing - it only reads the advisor's cache and says what it found, and the page words the warning itself. *@
     @if (Slots.HealthBanner is { } rebuildHealth)
     {
-        <DynamicComponent Type="rebuildHealth" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, RebuildCodes, StoreHealthBannerSlot.Silent, null, bannerTick, EventCallback.Factory.Create<IReadOnlyList<(string Code, string Title, string? Subject)>>(this, OnRebuildFindings))" />
+        <DynamicComponent Type="rebuildHealth" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, RebuildCodes, StoreHealthBannerSlot.Silent, null, bannerTick, RebuildFindingsCallback(State.ActiveScope))" />
     }
 
     <div class="ms-page-header">
@@ -64,7 +64,7 @@
 
         @* A database with no event tables is the reason for everything below it reading "never started",
            and it is not the same problem as a daemon nobody is hosting - so it is said first, and the
-           daemon banner stands down. the store creates those tables on the first append or daemon run; the
+           daemon banner stands down. The store creates those tables on the first append or daemon run; the
            studio never creates them from a page (hard rule 14). *@
         @if (!view.HasEventStore)
         {
@@ -114,7 +114,7 @@
            healthy either: absence is "not checked", not "fine". *@
         @if (Slots.HealthBanner is { } healthBanner)
         {
-            <DynamicComponent Type="healthBanner" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, BannerCodes, StoreHealthBannerSlot.Projections, HighWaterActions, bannerTick, EventCallback.Factory.Create<IReadOnlyList<(string Code, string Title, string? Subject)>>(this, OnBannerFindings))" />
+            <DynamicComponent Type="healthBanner" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, BannerCodes, StoreHealthBannerSlot.Projections, HighWaterActions, bannerTick, BannerFindingsCallback(State.ActiveScope))" />
         }
 
         <DaemonStatusCard IsHostedHere="view.Daemon.IsHostedHere"
@@ -779,15 +779,24 @@
     private HashSet<string> bannerCodes = [];
 
     /// <summary>
+    /// The scope the banner slot's last answer is for, which it was given when the page drew it. Never reset on a scope change: a poll that renders the new scope can have its answer arrive before the
+    /// page hears of the change, and an answer is read only while its scope is the one on screen.
+    /// </summary>
+    private StudioScope? bannerScope;
+
+    /// <summary>
     /// Whether the banner slot has said what it read for the scope on screen. Until it has, the page's own no-daemon alert is held back: it stands down
     /// for D02, and one drawn before D02 arrives would flash in and out, and be announced to a screen reader twice. A module with no banner slot has nothing to wait for.
     /// </summary>
-    private bool bannerSettled;
+    private bool BannerSettled => Slots.HealthBanner is null || IsForScreen(bannerScope);
 
-    private bool BannerSettled => Slots.HealthBanner is null || bannerSettled;
-
-    /// <summary>The findings the D08 read last reported for the scope on screen, which the rebuild dialog filters by its projection.</summary>
+    /// <summary>The findings the D08 read last reported, which the rebuild dialog filters by its projection - for the scope in <see cref="rebuildScope" />.</summary>
     private IReadOnlyList<(string Code, string Title, string? Subject)> rebuildFindings = [];
+
+    /// <summary>The scope the D08 read's last answer is for.</summary>
+    private StudioScope? rebuildScope;
+
+    private bool IsForScreen(StudioScope? answeredFor) => answeredFor is not null && answeredFor == State.ActiveScope;
 
     /// <summary>Raised on every poll, so the banner slot reads the advisor's cache again.</summary>
     private long bannerTick;
@@ -1024,9 +1033,6 @@
         // explain the new scope with the old one's facts. The Explain was about that database's sessions.
         agentRefusal = null;
         explanation = null;
-        bannerCodes = [];
-        bannerSettled = false;
-        rebuildFindings = [];
 
         // A confirmation opened under the last scope's header confirms nothing about this one: an intercepted Back or Forward moves the
         // scope and keeps this page, with its dialogs (1.2-FINAL-FIX).
@@ -1286,21 +1292,30 @@
     // ------------------------------------------------------------------------------------------------
 
     private bool HasHealthBanner(string code) =>
-        bannerCodes.Contains(code);
+        IsForScreen(bannerScope) && bannerCodes.Contains(code);
 
-    /// <summary>The banner slot read the cache: remember which codes it drew, for what stands down for them.</summary>
-    private Task OnBannerFindings(IReadOnlyList<(string Code, string Title, string? Subject)> found)
+    /// <summary>The banner slot's callback for the scope the page gave it: the answer is kept with that scope, whichever scope is on screen when it arrives.</summary>
+    private EventCallback<IReadOnlyList<(string Code, string Title, string? Subject)>> BannerFindingsCallback(StudioScope? drawnFor) =>
+        EventCallback.Factory.Create<IReadOnlyList<(string Code, string Title, string? Subject)>>(this, found => OnBannerFindings(drawnFor, found));
+
+    /// <summary>The D08 read's callback for the scope the page gave it.</summary>
+    private EventCallback<IReadOnlyList<(string Code, string Title, string? Subject)>> RebuildFindingsCallback(StudioScope? drawnFor) =>
+        EventCallback.Factory.Create<IReadOnlyList<(string Code, string Title, string? Subject)>>(this, found => OnRebuildFindings(drawnFor, found));
+
+    /// <summary>The banner slot read the cache: remember which codes it drew, and for which scope, for what stands down for them.</summary>
+    private Task OnBannerFindings(StudioScope? drawnFor, IReadOnlyList<(string Code, string Title, string? Subject)> found)
     {
         bannerCodes = [.. found.Select(static x => x.Code)];
-        bannerSettled = true;
+        bannerScope = drawnFor;
 
         return Task.CompletedTask;
     }
 
-    /// <summary>The D08 read arrived: remember what it found, for the rebuild dialog to filter by its projection.</summary>
-    private Task OnRebuildFindings(IReadOnlyList<(string Code, string Title, string? Subject)> found)
+    /// <summary>The D08 read arrived: remember what it found and for which scope, for the rebuild dialog to filter by its projection.</summary>
+    private Task OnRebuildFindings(StudioScope? drawnFor, IReadOnlyList<(string Code, string Title, string? Subject)> found)
     {
         rebuildFindings = found;
+        rebuildScope = drawnFor;
 
         return Task.CompletedTask;
     }
@@ -1498,7 +1513,7 @@
     /// </summary>
     private IReadOnlyList<string> RebuildWarnings(string projectionName) =>
     [
-        .. rebuildFindings
+        .. (IsForScreen(rebuildScope) ? rebuildFindings : [])
             .Where(x => x.Subject is not { } subject
                 || string.Equals(subject, projectionName, StringComparison.OrdinalIgnoreCase)
                 || subject.StartsWith(projectionName + ":", StringComparison.OrdinalIgnoreCase))
@@ -1953,7 +1968,7 @@
             + $"store has here back up: {AffectedDatabases}. Any agent you started or stopped by hand "
             + "while it was paused goes back to whatever the coordinator decides.",
         PendingAction.AdvanceHighWaterMark =>
-            HighWaterAdvanceWording.Message(Text, 
+            HighWaterAdvanceWording.Message(Text,
                 view?.TenantPartitionedEvents == true, State.ActiveScope?.TenantId, view?.DatabaseAutoCreate)
             + (HighWaterAdvanceWording.TenantReach(Text, view?.TenantPartitionedEvents == true, State.ActiveScope?.TenantId)
                 ?? CorrectionReach),

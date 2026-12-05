@@ -96,7 +96,7 @@ internal static class StoreSlotScope
 /// The health banners of one page, read from the health advisor's cache - never a sweep. A banner is a decoration: one that could not be read is no banner, never a broken page, and no banner is never a
 /// claim that the store is healthy. Parameters: the scope's three strings; <c>Codes</c>, the check codes to read and draw; <c>Layout</c>, which page's markup (<see cref="EventTypes" />,
 /// <see cref="Projections" />, or <see cref="Silent" />, which draws nothing and only reports); <c>FindingActions</c>, what the page draws under a finding's banner (its argument is the finding's code);
-/// <c>Refresh</c>, a number the page raises whenever it wants the cache read again; and <c>OnFindings</c>, an <c>EventCallback</c> of <c>IReadOnlyList&lt;(string Code, string Title, string? Subject)&gt;</c> - what the slot read, as the finding's stable code, its title and what it is about (a projection or shard name, or <see langword="null" /> for the database as a whole) - raised when what the slot read for the scope it is given first arrives and whenever its codes change, never on a re-read that found the same.
+/// <c>Refresh</c>, a number the page raises whenever it wants the cache read again; and <c>OnFindings</c>, an <c>EventCallback</c> of <c>IReadOnlyList&lt;(string Code, string Title, string? Subject)&gt;</c> - what the slot read, as the finding's stable code, its title and what it is about (a projection or shard name, or <see langword="null" /> for the database as a whole) - raised when what the slot read for the scope it is given first arrives and whenever what it read changes (any finding's code, subject or title), never on a re-read that found the same.
 /// </summary>
 internal static class StoreHealthBannerSlot
 {
@@ -159,8 +159,9 @@ internal static class StoreHealthBannerSlot
 
 /// <summary>
 /// The Overview's health tile and region: the module's health advisor's answer for the scope, which the kit's page does not read. Parameters: the scope's three strings; <c>Part</c>, <see cref="Tile" /> (the
-/// stat tile of the top row) or <see cref="Region" /> (which instance answered, the three worst unmuted findings and the connection line); and <c>Refresh</c>, a number the page raises whenever it wants the
-/// report read again.
+/// stat tile of the top row) or <see cref="Region" /> (which instance answered, the three worst unmuted findings and the connection line); <c>Refresh</c>, a number the page raises whenever it wants the
+/// report read again (its poll tick, which the slot honours at the module's health interval); <c>Reload</c>, a number only the visitor's Refresh raises, which the slot honours at once; and <c>Shared</c>, the page's
+/// <see cref="StoreSharedRead" /> (an <see cref="object" />), so that the tile and the region make one read between them.
 /// </summary>
 internal static class StoreOverviewHealthSlot
 {
@@ -173,20 +174,28 @@ internal static class StoreOverviewHealthSlot
     /// <summary>Which part to draw.</summary>
     public const string Part = nameof(Part);
 
-    /// <summary>A number the page raises whenever it wants the report read again (its poll tick).</summary>
+    /// <summary>A number the page raises whenever it wants the report read again (its poll tick): the slot reads again only once the module's health interval has passed.</summary>
     public const string Refresh = nameof(Refresh);
+
+    /// <summary>A number only the visitor's Refresh raises: the slot reads again at once, whatever the health interval.</summary>
+    public const string Reload = nameof(Reload);
+
+    /// <summary>The page's <see cref="StoreSharedRead" />, which the tile and the region share so that a tick reads once (an <see cref="object" />: a public component parameter cannot be an internal type).</summary>
+    public const string Shared = nameof(Shared);
 
     /// <summary>Every parameter the slot's component declares, with its type.</summary>
     public static IReadOnlyDictionary<string, Type> Contract { get; } = new Dictionary<string, Type>(StoreSlotScope.Contract(), StringComparer.Ordinal)
     {
         [Part] = typeof(string),
         [Refresh] = typeof(long),
+        [Reload] = typeof(long),
+        [Shared] = typeof(object),
     };
 
     /// <summary>The parameters of the slot, as <see cref="DynamicComponent.Parameters" /> takes them.</summary>
-    public static IDictionary<string, object?> Parameters(StudioScope? scope, string part, long refresh = 0)
+    public static IDictionary<string, object?> Parameters(StudioScope? scope, string part, long refresh = 0, long reload = 0, StoreSharedRead? shared = null)
     {
-        Dictionary<string, object?> parameters = new(StringComparer.Ordinal) { [Part] = part, [Refresh] = refresh };
+        Dictionary<string, object?> parameters = new(StringComparer.Ordinal) { [Part] = part, [Refresh] = refresh, [Reload] = reload, [Shared] = shared };
         StoreSlotScope.AddTo(parameters, scope);
 
         return parameters;

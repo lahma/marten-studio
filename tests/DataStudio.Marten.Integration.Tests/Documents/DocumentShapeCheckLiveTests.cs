@@ -238,7 +238,7 @@ public class DocumentShapeCheckLiveTests(DocumentShapeCheckLiveTests.Fixture fix
         result.Coverage.Should().Be(ShapeCoverage.Sampled);
         result.Examined.Should().Be(2 * ShapeCheckLimits.Edge);
         result.SpreadPart.Should().Be(0);
-        result.CoverageReason.Should().Be(ShapeCheckText.NotAnalysed);
+        result.CoverageReason.Should().Be(MartenStoreText.Instance.ShapeNotAnalysed);
     }
 
     [PostgresFact]

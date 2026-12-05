@@ -106,7 +106,7 @@ internal sealed partial class EventDataService
             // offers what the service refuses. The service asks them all again (hard rule 5).
             if (!DeadLettersVisible(scope))
             {
-                return DeadLetterGroupSkipPlan.Refused(DeadLetterVisibility.HiddenMessage);
+                return DeadLetterGroupSkipPlan.Refused(MartenStoreText.Instance.DeadLettersHidden);
             }
 
             if (SkipNumberingRefusal(resolved) is { } numbering)
@@ -263,7 +263,7 @@ internal sealed partial class EventDataService
     /// that parses is.
     /// </summary>
     internal static string GroupTarget(DeadLetterGroupKey group, long? confirmed) =>
-        group.Describe() + "; " + (confirmed is { } count ? Count(count) + " confirmed" : "no count confirmed");
+        group.Describe(MartenStoreText.Instance) + "; " + (confirmed is { } count ? Count(count) + " confirmed" : "no count confirmed");
 
     /// <summary>The typed confirmation as a count, or <see langword="null" /> when it is not a whole number.</summary>
     internal static long? ConfirmedCount(string? confirmation) =>

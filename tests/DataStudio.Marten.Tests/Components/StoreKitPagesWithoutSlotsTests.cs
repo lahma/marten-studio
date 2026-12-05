@@ -1,6 +1,10 @@
 using Bunit;
 
+using DataStudio.Marten.Services.Configuration;
+using DataStudio.Marten.Tests.Configuration;
 using DataStudio.StoreKit.Components.Pages;
+
+using global::Marten;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -40,6 +44,42 @@ public class StoreKitPagesWithoutSlotsTests
         page.FindAll(".ms-stores-check-all, .ms-stores-check, .ms-stores-health").Should().BeEmpty();
         page.FindAll("tr.ms-table-row a").Select(static x => x.TextContent.Trim()).Should().NotContain("Health");
         context.Health.Glanced.Should().BeEmpty();
+    }
+
+    /// <summary>REVIEW-3E finding 4: the sentence about connecting names the connection page only when the module has one, never "...about connecting.  explains how...".</summary>
+    [Fact]
+    public async Task The_configuration_page_without_a_connection_slot_says_what_it_was_told_and_no_broken_sentence()
+    {
+        using DocumentStore store = DocumentStore.For(static options =>
+        {
+            options.Connection("Host=marten-np4.invalid;Port=5432;Database=np4;Username=svc;Command Timeout=77");
+            options.DatabaseSchemaName = "np4_config";
+        });
+
+        FakeConfigurationService fake = new();
+        fake.Configuration = fake.Configuration with
+        {
+            Store = fake.Configuration.Store with
+            {
+                Connections = ConfigurationDescriber.DescribeConnections((StoreOptions) store.Options, store.Storage.Database),
+            },
+        };
+
+        await using StudioComponentContext context = new(services =>
+        {
+            services.AddSingleton(StoreSlots.None);
+            services.AddSingleton<IConfigurationService>(fake);
+        });
+        context.WithStores("default");
+
+        IRenderedComponent<DataStudio.StoreKit.Components.Pages.Configuration.Configuration> page = context.Render<DataStudio.StoreKit.Components.Pages.Configuration.Configuration>();
+
+        page.WaitForAssertion(() => page.FindAll("#config-connections .ms-config-row").Should().NotBeEmpty());
+
+        string sentence = string.Join(' ', page.Find("#config-connections").PreviousElementSibling!.TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+        sentence.Should().EndWith("about connecting.", "the clause about the connection page is the module's, and this module has none");
+        sentence.Should().NotContain("explains");
+        page.FindAll("a[href*='database/connection']").Should().BeEmpty();
     }
 
     /// <summary>The Health cell's state is the page's: a row is made once and kept, and a Check all failure reaches the page through it.</summary>

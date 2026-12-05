@@ -91,7 +91,7 @@ internal sealed partial class ProjectionDataService
 
             string? refusal =
                 orphan is null ? OrphanWording.RemovalNoLongerOrphan
-                : orphan.Classification is { ReadByDaemon: true } || OrphanWording.MartenCall(orphan.ShardName) is null
+                : orphan.Classification is { ReadByDaemon: true } || MartenStoreText.Instance.OrphanRemovalCall(orphan.ShardName) is null
                     ? OrphanWording.RemovalNotOffered
                 : null;
 

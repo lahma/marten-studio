@@ -12,8 +12,9 @@
 @inject IStudioSettings StudioSettings
 
 @* The Overview's health, in the module's own words and types: the tile of the top row (Part = Tile) and the Health region (Part = Region). Read only once the page is interactive - a sweep is not something a prerender
-   should start, and the circuit right behind it would only start it again - and re-read at the health interval rather than at every tick of the page: the sweep behind it is shared with the Health page and
-   everybody else watching this database. The tile and the region are two instances of this component and each reads the report, which the shared sweep answers from its cache. *@
+   should start, and the circuit right behind it would only start it again - and re-read at the health interval rather than at every tick of the page (the sweep behind it is shared with the Health page and
+   everybody else watching this database), except when the visitor's Refresh raises Reload, which reads at once. The tile and the region are two instances of this component and share one read through the page's
+   Shared, so a tick assembles one report and asks the host's authorization once, not twice. *@
 @if (string.Equals(Part, StoreOverviewHealthSlot.Tile, StringComparison.Ordinal))
 {
     <a class="ms-stat-link ms-overview-health-tile" href="@HealthLinks.ToPage(Scope)">
@@ -93,11 +94,14 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
     private HealthReport? health;
     private string? healthError;
     private bool healthRead;
-    private DateTimeOffset healthReadAt;
     private bool started;
     private bool disposed;
     private StudioScope? loadedFor;
     private long? seenRefresh;
+    private long? seenReload;
+
+    // The page's read, which the tile and the region share; one of this instance's own when the page gives none.
+    private readonly StoreSharedRead ownRead = new();
 
     /// <summary>The store the Overview shows; <see langword="null" /> draws nothing.</summary>
     [Parameter]
@@ -118,6 +122,16 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
     /// <summary>A number the page raises whenever it wants the report read again (its poll tick).</summary>
     [Parameter]
     public long Refresh { get; set; }
+
+    /// <summary>A number only the visitor's Refresh raises: the report is read again at once for it, whatever the health interval.</summary>
+    [Parameter]
+    public long Reload { get; set; }
+
+    /// <summary>The page's <see cref="StoreSharedRead" />, which the tile and the region share (an <see cref="object" />: a public component parameter cannot be an internal type).</summary>
+    [Parameter]
+    public object? Shared { get; set; }
+
+    private StoreSharedRead Read => Shared as StoreSharedRead ?? ownRead;
 
     private StudioScope? Scope => StoreSlotScope.Read(StoreKey, DatabaseId, TenantId);
 
@@ -200,6 +214,7 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
         {
             loadedFor = scope;
             seenRefresh = Refresh;
+            seenReload = Reload;
 
             return;
         }
@@ -209,6 +224,7 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
         {
             loadedFor = scope;
             seenRefresh = Refresh;
+            seenReload = Reload;
             health = null;
             healthRead = false;
             await LoadHealthAsync();
@@ -216,15 +232,14 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
             return;
         }
 
-        // A tick: read again only once the health interval has passed - the sweep behind the report would not have changed any sooner.
-        if (seenRefresh != Refresh)
+        // The visitor's Refresh, or a tick: the shared read decides. A Refresh reads again at once; a tick only once the health interval has passed - the sweep behind the report would not have changed any
+        // sooner - and the other part of the Overview asking on the same tick joins the read that was started.
+        if (seenRefresh != Refresh || seenReload != Reload)
         {
             seenRefresh = Refresh;
+            seenReload = Reload;
 
-            if (DateTimeOffset.UtcNow - healthReadAt >= StudioSettings.EffectiveHealthInterval)
-            {
-                await LoadHealthAsync();
-            }
+            await LoadHealthAsync();
         }
     }
 
@@ -241,14 +256,16 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
         // should start, and the circuit right behind it would only start it again.
         HealthMutes.Changed += OnHealthMutesChangedAsync;
         await HealthMutes.LoadAsync(JsRuntime, disposal.Token);
-        await RefreshHealthAsync();
+        await LoadHealthAsync();
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task OnHealthMutesChangedAsync() => await InvokeAsync(StateHasChanged);
 
+    /// <summary>The region's Retry: a read that is not shared with the last one, which is the one that failed.</summary>
     private async Task RefreshHealthAsync()
     {
-        await LoadHealthAsync();
+        await LoadHealthAsync(force: true);
         await InvokeAsync(StateHasChanged);
     }
 
@@ -256,7 +273,7 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
     /// The health region: the visitor's report, stamped with the scope it was asked for like every other
     /// region, and its failure kept as a value.
     /// </summary>
-    private async Task LoadHealthAsync()
+    private async Task LoadHealthAsync(bool force = false)
     {
         StudioScope? scope = Scope;
         if (scope is null || disposed)
@@ -264,11 +281,15 @@ else if (string.Equals(Part, StoreOverviewHealthSlot.Region, StringComparison.Or
             return;
         }
 
-        healthReadAt = DateTimeOffset.UtcNow;
-
         try
         {
-            HealthReport read = await HealthData.GetReportAsync(scope, HealthReportRequest.Regular, disposal.Token);
+            HealthReport read = await Read.ReadAsync(
+                scope,
+                Refresh,
+                Reload,
+                StudioSettings.EffectiveHealthInterval,
+                () => HealthData.GetReportAsync(scope, HealthReportRequest.Regular, disposal.Token),
+                force);
 
             if (!disposed && Scope == scope)
             {

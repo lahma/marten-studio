@@ -22,7 +22,7 @@ public class LiveStartAfterDisposeTests
     private const string Unwatch = "martenStudio.visibility.unwatch";
 
     [Fact]
-    public async Task The_Overview_left_during_its_first_reads_starts_no_loop_and_ends_no_circuit()
+    public async Task The_Overview_left_during_its_first_reads_ends_every_loop_it_started_and_ends_no_circuit()
     {
         await using StudioComponentContext context = new();
         context.StoreInfo.WithStore();

@@ -3,7 +3,6 @@ global using DataStudio.StoreKit.Services;
 global using DataStudio.StoreKit.Services.Configuration;
 global using DataStudio.StoreKit.Services.Documents;
 global using DataStudio.StoreKit.Services.Events;
-global using DataStudio.StoreKit.Services.Find;
 global using DataStudio.StoreKit.Services.Projections;
 global using DataStudio.StoreKit.Services.Query;
 global using DataStudio.StoreKit.Services.Shapes;
