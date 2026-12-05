@@ -277,17 +277,22 @@ Phase 1 merged to main on 2026-12-04 (PR #130, `45ab97cda`).
 ### Phase 4: the Fisher module
 
 - [ ] 4.1 The package, and a budget entry for `Fisher` at `[2.0.0-rc.4, 3.0.0)`, raised to 2.0.0 at Fisher's GA. The
-  public surface and its baseline, the version guards, and `AddFisher()` refused beside `AddSqlite()`.
-- [ ] 4.2 The store registry (the `IDocumentStore` and every `AddFisherStore<T>` store) and the source provider over
-  `ITenancy`. Tenant discovery for conjoined tenancy, from `fi_streams` and the document tables.
-- [ ] 4.3 The reads, in `src/DataStudio.Fisher/Internal/Sql/`: documents, streams, events, event types, tags, natural
-  keys, dead letters and progression. D54 records 0.1's rule, and `FisherStorageEnsuringCallTests` holds it.
-- [ ] 4.4 The writes and operations, through Fisher and JasperFx, each one gated and audited.
-- [ ] 4.5 Fisher's Configuration and Schema pages.
-- [ ] 4.6 The SQLite module's seams: ownership of the `fi_` tables, relationship nodes, find by document id, stream id
-  and sequence, and nav indicators.
+  public surface and its baseline, the version guards, and `AddFisher()` refused beside `AddSqlite()`. (P401A/A2: all but
+  packing, which is P404's.)
+- [x] 4.2 The store registry (the `IDocumentStore` and every `AddFisherStore<T>` store) and the source provider over
+  `ITenancy`. Tenant discovery for conjoined tenancy, from `fi_streams` and the document tables. (P401B/B2.)
+- [x] 4.3 The reads, in `src/DataStudio.Fisher/Internal/Sql/`: documents, streams, events, event types, tags, natural
+  keys, dead letters and progression. D54 records 0.1's rule, and `FisherStorageEnsuringCallTests` holds it. (P401C/C2/C3;
+  the services behind the store kit's pages, P402-0 to P402-6.)
+- [x] 4.4 The writes and operations, through Fisher and JasperFx, each one gated and audited. (P402-2, P402-5, P402-8; every
+  write passes `FisherWriteGate`, which proves the file from the tenant.)
+- [x] 4.5 Fisher's Configuration and Schema pages. (P401D/D2, P402-6, U2.)
+- [x] 4.6 The SQLite module's seams: ownership of the `fi_` tables, relationship nodes, find by document id, stream id
+  and sequence, and nav indicators. (P401E/E2, P401G, P402-6, P402-7: the store kit's pages served at `fisher`.)
 - [ ] 4.7 `samples/DataStudio.Sample.Fisher`, reusing the Marten sample's events and aggregates where they name no
-  store. `tests/DataStudio.Fisher.Tests` on real files; the browser suite; the CHANGELOG and `docs/fisher.md`.
+  store. `tests/DataStudio.Fisher.Tests` on real files; the browser suite; the CHANGELOG and `docs/fisher.md`. (The sample
+  and the suite: P401F/F2 and every packet since; a real-browser walk, UI-4, fixed in U1 and U2, and walked again in UI-5; the
+  browser suite: P403; the docs, the CHANGELOG and packing: P404.)
 
 ## How it is verified
 
