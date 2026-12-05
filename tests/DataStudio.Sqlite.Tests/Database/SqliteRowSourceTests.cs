@@ -488,16 +488,16 @@ public sealed class SqliteRowSourceTests : IDisposable
     }
 
     /// <summary>
-    /// Task 5jk6, the CI failure of the test above: a check's timer runs on a coarser clock than the stopwatch that measures what the call has left (on Linux the
-    /// timer's due time is truncated to milliseconds and kept on a coarse monotonic clock), so it can stop a check a few milliseconds before the limit has passed by
+    /// Task 5jk6, the CI failure of the test above: a check's timer runs on a coarser clock than the stopwatch that measures what the call has left (the timer's due
+    /// time is truncated to milliseconds and kept on a coarse clock: one kernel tick on Linux, the system timer on Windows), so it can stop a check a few milliseconds before the limit has passed by
     /// the stopwatch. A check stopped by what the call had left means the call's time is gone: the next check must not start in the sliver the early timer left.
-    /// Timers that fire 20 ms early make that sliver on any machine.
+    /// Timers that fire 50 ms early (under the 100 ms margin) make that sliver on any machine.
     /// </summary>
     [Fact]
     public async Task A_check_stopped_by_the_calls_remaining_time_spends_it_even_when_its_timer_fired_early()
     {
         using ServiceProvider short_ = SqliteHost.Build(static o => o.QueryTimeout = TimeSpan.FromSeconds(1));
-        SqliteRowSource source = new(short_.GetRequiredService<IDatabaseSettings>(), new EarlyTimers(TimeSpan.FromMilliseconds(20)));
+        SqliteRowSource source = new(short_.GetRequiredService<IDatabaseSettings>(), new EarlyTimers(TimeSpan.FromMilliseconds(50)));
         ReferenceBudget budget = Budget(TimeSpan.FromSeconds(5));
         budget.Start();
         SqliteRowStatement runaway = new(
@@ -523,11 +523,15 @@ public sealed class SqliteRowSourceTests : IDisposable
         outcome.Later!.NotRun.Should().BeTrue();
     }
 
-    /// <summary>The system's clock, with every timer firing <paramref name="early" /> before its due time: the skew a coarse timer clock makes, made large enough to see.</summary>
+    /// <summary>
+    /// The system's clock, with every timer due later than <paramref name="early" /> firing that much before its due time: the skew a coarse timer clock makes, made
+    /// large enough to see. A timer due sooner keeps its due time, so a short check in the sliver is not stopped by its own timer and the test fails on every run
+    /// without the fix (REVIEW-5JK6).
+    /// </summary>
     private sealed class EarlyTimers(TimeSpan early) : TimeProvider
     {
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
-            System.CreateTimer(callback, state, dueTime > early ? dueTime - early : TimeSpan.Zero, period);
+            System.CreateTimer(callback, state, dueTime > early ? dueTime - early : dueTime, period);
     }
 
     [Fact]
