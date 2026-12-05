@@ -98,10 +98,17 @@ public class NoSchemaBuildingCallTests
         ("src/DataStudio.Marten/Services/Projections/ProjectionDataService.Orphans.cs", "DeleteProjectionProgressByShardNameAsync"),
     ];
 
+    /// <summary>
+    /// The shipped source this rule reads: everything but the Fisher module's, which has a scan of its own over its own banned list (<c>FisherStorageEnsuringCallTests</c>, D54) and calls
+    /// JasperFx's and Fisher's members of the same names (<c>DeleteProjectionProgressByShardNameAsync</c> is the one <c>IEventDatabase</c> declares) only where it names each call and what gates it.
+    /// </summary>
+    private static string[] MartenRuleSourceFiles() =>
+        [.. SourceScanner.ShippedSourceFiles().Where(static x => !SourceScanner.Relative(x).StartsWith("src/DataStudio.Fisher/", StringComparison.Ordinal))];
+
     [Fact]
     public void No_source_file_calls_a_Marten_read_that_migrates_the_event_store()
     {
-        var files = SourceScanner.ShippedSourceFiles();
+        var files = MartenRuleSourceFiles();
 
         files.Should().NotBeEmpty("scanning nothing would pass for the wrong reason");
 
@@ -129,7 +136,7 @@ public class NoSchemaBuildingCallTests
     [Fact]
     public void The_allowed_call_is_still_there_so_the_allow_list_cannot_go_stale()
     {
-        var found = SourceScanner.ShippedSourceFiles().SelectMany(Calls).ToArray();
+        var found = MartenRuleSourceFiles().SelectMany(Calls).ToArray();
 
         foreach ((string file, string member) in AllowedCalls)
         {
