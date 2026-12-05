@@ -56,7 +56,7 @@ internal static partial class FisherWords
     /// <summary>A read that failed for a reason of the file or the statement; never the exception's own words, which may carry the host's.</summary>
     /// <param name="exceptionType">The exception's type name.</param>
     public static string ReadFailed(string exceptionType) =>
-        "The read failed (" + exceptionType + "): the application's own log says why.";
+        "The read failed (" + exceptionType + "): the application's own log has the detail at Debug level.";
 
     /// <summary>The documents of the hierarchy the rail lists under a collection: how it is described to a person who hovers it.</summary>
     /// <param name="alias">The root's alias.</param>

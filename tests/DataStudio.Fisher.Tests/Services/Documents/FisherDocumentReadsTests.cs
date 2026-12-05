@@ -27,9 +27,15 @@ public class FisherDocumentReadsTests
     private static ServiceProvider Host(FisherStoreFile file, bool tenanted = false, Action<FisherOptions>? options = null, bool withGhost = false) =>
         FisherHost.Build(options, services => services.AddFisher(o => FisherStoreFile.Configure(o, file.FilePath, tenanted, withGhost: withGhost)));
 
-    private static async Task<(FisherStoreFile File, ServiceProvider Host, IServiceScope Scope, IDocumentDataService Service)> OpenAsync(bool tenanted = false, Action<FisherOptions>? options = null, bool withGhost = false)
+    private static async Task<(FisherStoreFile File, ServiceProvider Host, IServiceScope Scope, IDocumentDataService Service)> OpenAsync(bool tenanted = false, Action<FisherOptions>? options = null, bool withGhost = false, Func<DocumentStore, Task>? seed = null)
     {
         FisherStoreFile file = tenanted ? await FisherStoreFile.TenantedAsync() : await FisherStoreFile.PlainAsync();
+
+        if (seed is not null)
+        {
+            await seed(file.Store);
+        }
+
         await file.StopStoreAsync();
         ServiceProvider host = Host(file, tenanted, options, withGhost);
         IServiceScope scope = host.CreateScope();
@@ -381,21 +387,32 @@ public class FisherDocumentReadsTests
     [Fact]
     public async Task A_conjoined_row_read_with_no_tenant_asks_which_tenant_and_never_surfaces_the_builders_exception()
     {
-        (FisherStoreFile file, ServiceProvider host, IServiceScope scope, IDocumentDataService service) = await OpenAsync(tenanted: true);
+        (FisherStoreFile file, ServiceProvider host, IServiceScope scope, IDocumentDataService service) = await OpenAsync(
+            tenanted: true,
+            seed: async store =>
+            {
+                // An id only one tenant holds: the read finds its one tenant and reads it, with no tenant selected.
+                await using IDocumentSession session = store.LightweightSession(FisherStoreFile.Acme);
+                session.Store(new Invoice { Id = "only-acme", Total = 5 });
+                await session.SaveChangesAsync();
+            });
         await using (file)
         using (host)
         using (scope)
         {
             DocumentDetailResult both = await service.GetDocumentAsync(Plain, "invoice", "inv-1", TestContext.Current.CancellationToken);
             DocumentDetailResult acme = await service.GetDocumentAsync(Plain with { TenantId = FisherStoreFile.Acme }, "invoice", "inv-1", TestContext.Current.CancellationToken);
-            DocumentDetailResult alone = await service.GetDocumentAsync(Plain, "invoice", "inv-2", TestContext.Current.CancellationToken);
+            DocumentDetailResult bothAgain = await service.GetDocumentAsync(Plain, "invoice", "inv-2", TestContext.Current.CancellationToken);
+            DocumentDetailResult alone = await service.GetDocumentAsync(Plain, "invoice", "only-acme", TestContext.Current.CancellationToken);
             DocumentDetailResult none = await service.GetDocumentAsync(Plain, "invoice", "nobody", TestContext.Current.CancellationToken);
 
             both.Found.Should().BeFalse();
             both.NotFound!.Message.Should().Be(FisherWords.DocumentInSeveralTenants("invoice", "inv-1")).And.NotContain("conjoined");
             acme.Detail!.TenantId.Should().Be(FisherStoreFile.Acme);
             both.NotFound.IdWasMalformed.Should().BeFalse();
-            alone.Found.Should().BeFalse("inv-2 is in both tenants too");
+            bothAgain.Found.Should().BeFalse("inv-2 is in both tenants too");
+            alone.Detail!.TenantId.Should().Be(FisherStoreFile.Acme, "an id one tenant holds names its tenant, and the read goes on");
+            alone.Detail.Json.Should().Contain("only-acme");
             none.NotFound!.Message.Should().Contain("No document with id 'nobody'");
 
             // A type that is not multi-tenanted has one row of an id even in a conjoined store: no tenant needed.
@@ -446,6 +463,81 @@ public class FisherDocumentReadsTests
             (await service.StreamExistsAsync(Plain, "stream-1", TestContext.Current.CancellationToken)).Should().BeTrue();
             (await service.StreamExistsAsync(Plain with { TenantId = FisherStoreFile.Globex }, "stream-1", TestContext.Current.CancellationToken)).Should().BeTrue();
             (await service.StreamExistsAsync(Plain, "stream-2", TestContext.Current.CancellationToken)).Should().BeFalse();
+        }
+    }
+
+    public sealed class Ticket
+    {
+        public Guid Id { get; set; }
+
+        public string Number { get; set; } = string.Empty;
+
+        public int Weight { get; set; }
+    }
+
+    [Fact]
+    public async Task A_json_sort_keeps_its_values_type_in_the_cursor_so_a_numeric_looking_string_pages_as_a_string()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "ds-fisher-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        string path = Path.Combine(folder, "store.db");
+
+        static void Configure(StoreOptions options, string file)
+        {
+            options.Connection("Data Source=" + file);
+            options.Schema.For<Ticket>();
+        }
+
+        await using (DocumentStore store = DocumentStore.For(o => Configure(o, path)))
+        {
+            await store.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+            await using IDocumentSession session = store.LightweightSession();
+
+            // Strings that parse as numbers - order numbers, zip codes - beside the integers of another property.
+            session.Store(
+                new Ticket { Id = Guid.NewGuid(), Number = "00123", Weight = 123 },
+                new Ticket { Id = Guid.NewGuid(), Number = "42", Weight = 42 },
+                new Ticket { Id = Guid.NewGuid(), Number = "7", Weight = 7 });
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+
+        using ServiceProvider host = FisherHost.Build(null, services => services.AddFisher(o => Configure(o, path)));
+        using IServiceScope scope = host.CreateScope();
+        IDocumentDataService service = scope.ServiceProvider.GetRequiredService<IDocumentDataService>();
+        DocumentListRequest request = new() { PageSize = 1, ColumnKeys = ["json:number", "json:weight"] };
+
+        try
+        {
+            List<DocumentRow> up = await AllRowsAsync(service, Plain, "ticket", request with { SortKey = "json:number", Direction = SortDirection.Ascending });
+            List<DocumentRow> down = await AllRowsAsync(service, Plain, "ticket", request with { SortKey = "json:number", Direction = SortDirection.Descending });
+            List<DocumentRow> byWeight = await AllRowsAsync(service, Plain, "ticket", request with { SortKey = "json:weight", Direction = SortDirection.Ascending });
+
+            // Text order: "00123" < "42" < "7". Each page starts after the last row's value as a string, so no row repeats and none is skipped.
+            up.Select(static x => x.SortValue).Should().Equal("00123", "42", "7");
+            down.Select(static x => x.SortValue).Should().Equal("7", "42", "00123");
+
+            // The integers of the other property still page as integers: 7 < 42 < 123, not text order.
+            byWeight.Select(static x => x.SortValue).Should().Equal("7", "42", "123");
+
+            DocumentPage first = await service.ListAsync(Plain, "ticket", request with { SortKey = "json:number", Direction = SortDirection.Ascending }, TestContext.Current.CancellationToken);
+            first.NextCursor!.SortValue.Should().Be("t:00123", "the cursor says the value was a string");
+            (await service.ListAsync(Plain, "ticket", request with { SortKey = "json:number", Cursor = new DocumentKeysetCursor("00123", first.NextCursor.LastId) }, TestContext.Current.CancellationToken))
+                .Error.Should().Be(FisherWords.CursorInvalid, "a cursor with no type is refused in words");
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (IOException)
+            {
+                // A temp folder another test's pool still holds is left for the temp cleaner.
+            }
         }
     }
 
