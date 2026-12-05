@@ -81,9 +81,11 @@ The sixth preview of 3.0.
 - The JSON viewer's copy menu offers the expressions of the page's own database: the SQLite module's pages offer `json_extract` and `->>` paths, and
   no Postgres expression, containment filter or Marten LINQ path; the Postgres module's plan and snapshot views no longer offer a Marten LINQ path.
 - **Fix, Marten module:** on a conjoined store with no tenant selected, the Documents page's recent list no longer fails when two tenants hold a
-  document of the same id: each row carries its tenant, shows it, and links to that tenant's document (every release since 0.1).
-- The Marten module's Overview names a store once: its key is drawn beside the display name only when the two read differently, so the default
-  store's heading reads "Default" rather than "Default default".
+  document of the same id: each row carries its tenant, shows it in a tenant column (drawn when some row has one), and links to that tenant's document
+  (every release since 0.1).
+- The Marten module's Overview and Stores pages name a store once: its key is drawn beside the display name only when the two read differently, so
+  the default store's heading reads "Default" rather than "Default default". On the Stores page, a store's tenancy and the note after it read as two
+  sentences.
 - **Fix, Postgres module:** Clear in the Connection page's "Compare a connection string", pressed while the pasted text is still on its way to the
   server, throws that comparison away. Before, a click the browser sent before it drew the disabled button still reached the server, the cleared text
   was compared all the same, and its answer appeared under the emptied box.
