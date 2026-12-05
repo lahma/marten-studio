@@ -1,0 +1,342 @@
+@page "/fisher/schema"
+@using DataStudio.Fisher.Internal.Sql
+@using DataStudio.Fisher.Services
+@using DataStudio.Fisher.Services.Schema
+@using DataStudio.Sqlite.Internal.Sql
+@using DataStudio.Sqlite.Services.Sqlite
+@implements IAsyncDisposable
+@inject IFisherSchemaService SchemaData
+@inject StudioState State
+
+@*
+    Fisher › Schema: this file against this host's Fisher options - what the options declare for the store (its event store, its document types, its projections' tables) and what the
+    file holds. Per database file, never per store.
+
+    Nothing runs on navigation. Check schema reads the file's catalog and Preview migration renders the SQL Fisher's migration would run, both on Data Studio's own read-only connection
+    (D52): neither changes the file, and a file that does not exist is shown as not created and never opened or created. Apply is the one write, in SchemaApplyPanel, gated in the service.
+*@
+
+<PageTitle>Schema</PageTitle>
+
+<div class="ms-page ms-fisher-schema">
+    <div class="ms-page-header">
+        <h1 class="ms-page-title">Schema</h1>
+    </div>
+
+    <p class="ms-schema-note" data-note="lead">@FisherWords.SchemaLead</p>
+
+    @if (State.ActiveScope is null)
+    {
+        <div class="ms-empty">
+            <p class="ms-empty-title">No database selected</p>
+            <p class="ms-empty-description">Pick a database in the header to compare its file with this application's Fisher options.</p>
+        </div>
+    }
+    else
+    {
+        @* Keyed on the scope: switching store or database has to tear the page down and build it again, because everything on it was read for the old file. *@
+        <div @key="ScopeKey">
+            <div class="ms-schema-toolbar">
+                <span class="@("ms-drift-badge " + BadgeClass)" data-badge="status">@BadgeText</span>
+                <button type="button" class="ms-button ms-button-primary" data-action="check" disabled="@busy" @onclick="CheckAsync">Check schema</button>
+                <button type="button" class="ms-button" data-action="preview" disabled="@busy" @onclick="PreviewAsync">Preview migration</button>
+                <span class="ms-schema-toolbar-spacer"></span>
+                @if (busy)
+                {
+                    <span class="ms-schema-progress">
+                        <span class="ms-spinner ms-spinner-sm"></span>
+                        <span>@progress</span>
+                    </span>
+                }
+            </div>
+
+            @if (error is { Length: > 0 })
+            {
+                <ErrorAlert Message="@error" OnRetry="CheckAsync" />
+            }
+
+            @if (check is null && !previewed)
+            {
+                <div class="ms-empty" data-state="not-checked">
+                    <p class="ms-empty-title">Not checked yet</p>
+                    <p class="ms-empty-description">@FisherWords.SchemaCheckNote</p>
+                </div>
+            }
+
+            @if (check is { Refusal: { Length: > 0 } checkRefusal })
+            {
+                <div class="ms-alert ms-alert-info ms-schema-refusal" role="note" data-state="refused">
+                    <div class="ms-alert-content">
+                        <p>@checkRefusal</p>
+                    </div>
+                </div>
+            }
+            else if (check is not null)
+            {
+                <section class="ms-section" aria-labelledby="schema-compare-title" data-section="compare">
+                    <h2 class="ms-section-title" id="schema-compare-title">This file, and this host's options</h2>
+
+                    <div class="ms-kv">
+                        @if (check.File is { } facts)
+                        {
+                            <div class="ms-kv-row" data-fact="file">
+                                <span class="ms-kv-key">File</span>
+                                <span class="ms-kv-value ms-mono">@facts.FileName</span>
+                            </div>
+                            <div class="ms-kv-row" data-fact="size">
+                                <span class="ms-kv-key">Size on disk</span>
+                                <span class="ms-kv-value">@(facts.SizeBytes is { } size ? size.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " bytes" : "not there")</span>
+                            </div>
+                            @if (facts.Connection is { } connection)
+                            {
+                                <div class="ms-kv-row" data-fact="journal">
+                                    <span class="ms-kv-key">Journal mode</span>
+                                    <span class="ms-kv-value ms-mono">@connection.JournalMode</span>
+                                </div>
+                                <div class="ms-kv-row" data-fact="user-version">
+                                    <span class="ms-kv-key">user_version</span>
+                                    <span class="ms-kv-value ms-mono">@connection.UserVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)</span>
+                                </div>
+                                <div class="ms-kv-row" data-fact="application-id">
+                                    <span class="ms-kv-key">application_id</span>
+                                    <span class="ms-kv-value ms-mono">@connection.ApplicationId.ToString(System.Globalization.CultureInfo.InvariantCulture)</span>
+                                </div>
+                            }
+                        }
+                        @if (check.Host is { } host)
+                        {
+                            <div class="ms-kv-row" data-fact="fisher-version">
+                                <span class="ms-kv-key">Fisher the host runs</span>
+                                <span class="ms-kv-value ms-mono">@host.FisherVersion</span>
+                            </div>
+                            <div class="ms-kv-row" data-fact="store">
+                                <span class="ms-kv-key">Store</span>
+                                <span class="ms-kv-value ms-mono">@host.StoreName</span>
+                            </div>
+                            <div class="ms-kv-row" data-fact="schema-name">
+                                <span class="ms-kv-key">DatabaseSchemaName</span>
+                                <span class="ms-kv-value ms-mono">@host.DatabaseSchemaName</span>
+                            </div>
+                            <div class="ms-kv-row" data-fact="auto-create">
+                                <span class="ms-kv-key">AutoCreateSchemaObjects</span>
+                                <span class="ms-kv-value ms-mono">@host.AutoCreate</span>
+                            </div>
+                        }
+                        <div class="ms-kv-row" data-fact="verdict">
+                            <span class="ms-kv-key">Verdict</span>
+                            <span class="ms-kv-value">@Verdict(check)</span>
+                        </div>
+                    </div>
+
+                    @if (check.Notice is { Length: > 0 } notice)
+                    {
+                        <div class="@("ms-alert " + (check.Status == FisherSchemaStatus.Unreadable ? "ms-alert-warning" : "ms-alert-info"))" role="status" data-note="check">
+                            <div class="ms-alert-content">
+                                <p>@notice</p>
+                            </div>
+                        </div>
+                    }
+
+                    @if (check.Differences.Count > 0)
+                    {
+                        <TableScroll Label="Schema differences table">
+                            <table class="ms-table" data-table="differences">
+                                <thead>
+                                    <tr>
+                                        <th>Object</th>
+                                        <th>Kind</th>
+                                        <th>Difference</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (FisherSchemaObject difference in check.Differences)
+                                    {
+                                        <tr class="ms-table-row" @key="difference.Name">
+                                            <td class="ms-table-cell ms-table-cell-mono">@difference.Name</td>
+                                            <td class="ms-table-cell">@difference.Kind</td>
+                                            <td class="ms-table-cell">@difference.Difference</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </TableScroll>
+                    }
+                </section>
+            }
+
+            @if (previewed && preview is { Refusal: { Length: > 0 } previewRefusal })
+            {
+                <div class="ms-alert ms-alert-info ms-schema-refusal" role="note" data-state="preview-refused">
+                    <div class="ms-alert-content">
+                        <p>@previewRefusal</p>
+                    </div>
+                </div>
+            }
+            else if (previewed && preview is not null)
+            {
+                <section class="ms-section" aria-labelledby="schema-preview-title" data-section="preview">
+                    <h2 class="ms-section-title" id="schema-preview-title">Migration preview</h2>
+
+                    @if (preview.Notice is { Length: > 0 } previewNotice)
+                    {
+                        <div class="ms-alert ms-alert-warning" role="status" data-note="preview">
+                            <div class="ms-alert-content">
+                                <p>@previewNotice</p>
+                            </div>
+                        </div>
+                    }
+
+                    @if (preview.HasSql)
+                    {
+                        <div class="ms-schema-toolbar">
+                            <span class="ms-schema-note">@preview.ObjectCount.ToString(System.Globalization.CultureInfo.InvariantCulture) object(s). @FisherWords.SchemaPreviewNote</span>
+                            <span class="ms-schema-toolbar-spacer"></span>
+                            <SqlActions Text="@preview.Sql" FileName="@DownloadName" />
+                        </div>
+
+                        <SqlText Sql="@preview.Sql" Label="Migration SQL" />
+                    }
+                    else if (preview.Notice is null)
+                    {
+                        <div class="ms-empty" data-state="nothing-to-apply">
+                            <p class="ms-empty-title">Nothing to apply</p>
+                            <p class="ms-empty-description">Fisher has no changes to make to this file: the preview is empty.</p>
+                        </div>
+                    }
+                </section>
+            }
+
+            <SchemaApplyPanel FileName="@FileName"
+                              HasSql="@(preview?.HasSql ?? false)"
+                              ObjectCount="@(preview?.ObjectCount ?? 0)"
+                              RuntimeTenant="@check?.File?.RuntimeTenant"
+                              OnApplied="OnAppliedAsync" />
+        </div>
+    }
+</div>
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+
+    private FisherSchemaCheck? check;
+    private FisherSchemaPreview? preview;
+    private bool previewed;
+    private bool busy;
+    private string progress = string.Empty;
+    private string? error;
+
+    private string ScopeKey
+    {
+        get
+        {
+            StudioScope? scope = State.ActiveScope;
+            return scope is null ? "none" : scope.StoreKey + "|" + scope.DatabaseId;
+        }
+    }
+
+    private string FileName => check?.File?.FileName ?? string.Empty;
+
+    private string DownloadName => "fisher-migration-" + (FileName.Length == 0 ? "schema" : FileName.Replace('/', '-').Replace('\\', '-')) + ".sql";
+
+    private string BadgeClass => check?.Status switch
+    {
+        FisherSchemaStatus.Matches => "ms-drift-badge-ok",
+        FisherSchemaStatus.Differs => "ms-drift-badge-warn",
+        _ => "ms-drift-badge-unknown",
+    };
+
+    private string BadgeText => check?.Status switch
+    {
+        FisherSchemaStatus.Matches => "Matches the options",
+        FisherSchemaStatus.Differs => "Differs from the options",
+        FisherSchemaStatus.NotCreated => "Not created",
+        FisherSchemaStatus.Unreadable => "Could not be checked",
+        _ => "Not checked",
+    };
+
+    private static string Verdict(FisherSchemaCheck result) => result.Status switch
+    {
+        FisherSchemaStatus.Matches => FisherWords.SchemaMatches,
+        FisherSchemaStatus.Differs => FisherWords.SchemaDiffers(result.Differences.Count),
+        FisherSchemaStatus.NotCreated => "Not created",
+        _ => "Not known",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.ScopeChanged += OnScopeChangedAsync;
+
+        // Idempotent, and normally already done by the layout. Called here so the page also works when it is the only thing rendered, which is what a component test does.
+        await State.EnsureInitializedAsync();
+    }
+
+    private Task OnScopeChangedAsync() => InvokeAsync(StateHasChanged);
+
+    private Task CheckAsync() => RunAsync("Reading the catalog...", async token =>
+    {
+        if (State.ActiveScope is { } scope)
+        {
+            check = await SchemaData.CheckAsync(scope, token);
+        }
+    });
+
+    private Task PreviewAsync() => RunAsync("Building the migration...", async token =>
+    {
+        if (State.ActiveScope is { } scope)
+        {
+            preview = await SchemaData.PreviewAsync(scope, token);
+            previewed = true;
+
+            // The file's name is what the apply's confirmation asks for, and a visitor who previews first need not check first.
+            check ??= await SchemaData.CheckAsync(scope, token);
+        }
+    });
+
+    /// <summary>The file has moved, so the two things on screen that described the old one are wrong: read them again.</summary>
+    private Task OnAppliedAsync() => RunAsync("Reading the catalog...", async token =>
+    {
+        if (State.ActiveScope is { } scope)
+        {
+            check = await SchemaData.CheckAsync(scope, token);
+            preview = await SchemaData.PreviewAsync(scope, token);
+            previewed = true;
+        }
+    });
+
+    /// <summary>Runs one action with the progress line up and every failure on screen.</summary>
+    private async Task RunAsync(string message, Func<CancellationToken, Task> action)
+    {
+        busy = true;
+        progress = message;
+        error = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            await action(lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The circuit is going away; there is nobody to tell.
+        }
+        catch (Exception exception)
+        {
+            error = exception.Message;
+        }
+        finally
+        {
+            busy = false;
+            progress = string.Empty;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        State.ScopeChanged -= OnScopeChangedAsync;
+        lifetime.Cancel();
+        lifetime.Dispose();
+
+        return ValueTask.CompletedTask;
+    }
+}

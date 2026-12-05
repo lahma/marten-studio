@@ -114,10 +114,12 @@ src/DataStudio.Fisher/                        The Fisher module's Razor Class Li
                                          pages over a Fisher store's files, on the SQLite module, the shell, DataStudio.Database.Core, the database kit and Fisher alone (FisherFenceTests)
 src/DataStudio.Fisher/Components/             The module's own Razor imports
 src/DataStudio.Fisher/Components/Pages/       The module's own pages: its home, a placeholder that draws the SQLite overview until the store kit's overview replaces it
+src/DataStudio.Fisher/Components/Pages/Schema/  The Schema page (fisher/schema): this file against this host's Fisher options, checked and previewed read-only, and its apply panel
 src/DataStudio.Fisher/Internal/               The version guard; Sql/ below
 src/DataStudio.Fisher/Internal/Sql/           The Fisher module's SQL (hard rule 4), on the SQLite module's read-only connection, never Fisher's own: the reads of documents, streams, events, tags, natural keys, dead letters and progression, tenant discovery and the read of a tenant registry (D54)
 src/DataStudio.Fisher/Services/               What makes the module itself: its descriptor, settings, words and routes; the store registry, the sources over each store's files and tenancy
 src/DataStudio.Fisher/Services/Database/      Which tables of a file are the store's (D27): what each store's options declare (BuildFeatureSchemas), the classifier, the declarations source, the Relationships nodes and rules
+src/DataStudio.Fisher/Services/Schema/        The Schema page's service and models: the check and the preview on the SQLite module's guarded connection, and the one gated apply per database file (D54)
 
 src/DataStudio.Marten/                        The Marten Razor Class Library: public API, the store-facing services,
                                          pages and checks, and Internal/; references the Postgres module
@@ -187,7 +189,8 @@ tests/DataStudio.Sqlite.Tests/Verify/         The module's reviewed baselines: i
 tests/DataStudio.Fisher.Tests/                The Fisher module's fast suite: no Docker; AddFisher in a host with the shell
 tests/DataStudio.Fisher.Tests/Conventions/    FisherFenceTests: the module's project file, restore graph and built references hold no store, driver or other module; its version guard, its words and its async-void scan
 tests/DataStudio.Fisher.Tests/Sample/        The Fisher sample host started as a child process (no Docker): zero-config and configured, the pages for a signed-in admin, its throwaway folder gone once it stops
-tests/DataStudio.Fisher.Tests/Modules/        AddFisher: its registration, one database module per host, settings, options and descriptor, in a host with the shell
+tests/DataStudio.Fisher.Tests/Modules/        AddFisher: its registration, one database module per host, settings, options and descriptor, in a host with the shell; the Schema service's check, preview and gated apply
+tests/DataStudio.Fisher.Tests/Pages/          The module's pages in bUnit, over real Fisher-made files: the Schema page's states and words
 tests/DataStudio.Fisher.Tests/Sql/            The module's reads on real Fisher-made files, and the rule that a read leaves the file alone (D54)
 tests/DataStudio.Fisher.Tests/Support/        The host the module is registered in, as a web host builds it, with every service validated
 tests/DataStudio.Fisher.Tests/Verify/         The module's reviewed baselines: its public API and its words

@@ -59,13 +59,15 @@ internal sealed class FisherFile
     /// <param name="tenantIds">The tenants the tenancy places in this file, in ordinal order; none for a store whose tenants are rows.</param>
     /// <param name="isShared">Whether several tenants share the file.</param>
     /// <param name="isDisabled">Whether the registry has every tenant of the file suspended.</param>
-    public FisherFile(string identity, string connectionString, IReadOnlyList<string> tenantIds, bool isShared, bool isDisabled)
+    /// <param name="fixedDatabase">The Fisher database of the file, for a store whose tenancy holds its databases from construction; <see langword="null" /> for a runtime tenant's file.</param>
+    public FisherFile(string identity, string connectionString, IReadOnlyList<string> tenantIds, bool isShared, bool isDisabled, FisherDatabase? fixedDatabase = null)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(connectionString);
         ArgumentNullException.ThrowIfNull(tenantIds);
 
         Identity = identity;
+        FixedDatabase = fixedDatabase;
         TenantIds = tenantIds;
         IsShared = isShared;
         IsDisabled = isDisabled;
@@ -94,6 +96,12 @@ internal sealed class FisherFile
     /// Whether the file exists now. A memory database has no file to be missing and counts as existing; a store with no file name at all does not.
     /// </summary>
     public bool Exists => Database.IsInMemory || (Database.FilePath.Length > 0 && File.Exists(Database.FilePath));
+
+    /// <summary>
+    /// The Fisher database of this file when the store's tenancy holds its databases from the day it was built (one file, or the files named at configuration): the list the tenancy already
+    /// held, so that finding it registers nothing. <see langword="null" /> for a runtime tenant's file, whose database Fisher builds when it is asked for.
+    /// </summary>
+    public FisherDatabase? FixedDatabase { get; }
 
     /// <summary>Never the connection string.</summary>
     public override string ToString() => "FisherFile " + Identity;
@@ -366,7 +374,7 @@ internal sealed class FisherTenancyReader
     }
 
     private static FisherFile FileOf(FisherDatabase database, string identity, bool shared) =>
-        new(identity, database.ConnectionString, [.. database.TenantIds.Order(StringComparer.Ordinal)], shared, isDisabled: false);
+        new(identity, database.ConnectionString, [.. database.TenantIds.Order(StringComparer.Ordinal)], shared, isDisabled: false, fixedDatabase: database);
 
     /// <summary>A store's only file is named by its file name, which is stable and what a person recognizes; a store with no file name at all is <c>Fisher</c>, as Fisher calls it.</summary>
     private static string SingleIdentity(FisherDatabase database)

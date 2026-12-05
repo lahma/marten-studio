@@ -11,6 +11,7 @@ using DataStudio.Fisher;
 using DataStudio.Fisher.Internal;
 using DataStudio.Fisher.Services;
 using DataStudio.Fisher.Services.Database;
+using DataStudio.Fisher.Services.Schema;
 using DataStudio.Services.Settings;
 using DataStudio.Sqlite.Services.Sqlite;
 
@@ -96,6 +97,9 @@ public static class FisherDataStudioBuilderExtensions
                 sources.TryAddSingleton<IRelationshipGraphRules, FisherRelationshipGraphRules>();
                 sources.TryAddScoped<IRelationshipNodeSource, FisherRelationshipNodeSource>();
             });
+
+        // The Schema page's service: per database file, the check and the preview on the SQLite module's guarded connection and the one gated apply. It opens nothing at registration.
+        services.TryAddScoped<IFisherSchemaService, FisherSchemaService>();
 
         // The bounds the options share with every database module.
         OptionsBuilder<FisherOptions> optionsBuilder = services
