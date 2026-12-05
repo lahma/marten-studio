@@ -34,8 +34,11 @@ internal static partial class FisherWords
     /// <summary>A tenancy that is not one of Fisher's own, or one that could not be read.</summary>
     public const string TenancyCustom = "A tenancy of the application's own";
 
-    /// <summary>A tenant whose file does not exist yet, as the Stores page and the Overview say it beside the file's name.</summary>
-    public const string NoFileYet = "No file yet: the application creates it when it first writes for this tenant. The studio never does.";
+    /// <summary>
+    /// A database whose named file does not exist yet, as the Stores page and the Overview say it beside the file's name. Fisher creates a file the first time anything opens a connection to it, a read-only
+    /// session included, and the studio never opens a file that is not there.
+    /// </summary>
+    public const string NoFileYet = "No file yet: the application creates it the first time it opens it, to read or to write. The studio never does.";
 
     /// <summary>The databases of a store could not be listed; the exception's type, never its words.</summary>
     /// <param name="exceptionType">The exception's type name.</param>

@@ -113,6 +113,18 @@ public class FisherStoreInfoServiceTests
         files.Entries().Should().Equal(before);
     }
 
+    /// <summary>REVIEW-U3 F1: only a file that has a name and does not exist is "not there yet"; a file that exists, and a database with no file name at all, have no remark.</summary>
+    [Fact]
+    public void The_remark_is_for_a_named_file_that_does_not_exist_and_for_nothing_else()
+    {
+        using TempFiles files = new();
+        File.WriteAllBytes(files.FileNamed("there.db"), []);
+
+        FisherStoreInfoService.RemarkOf(new FisherFile("later.db", files.ConnectionStringFor("later.db"), [], isShared: false, isDisabled: false)).Should().Be(FisherWords.NoFileYet);
+        FisherStoreInfoService.RemarkOf(new FisherFile("there.db", files.ConnectionStringFor("there.db"), [], isShared: false, isDisabled: false)).Should().BeNull();
+        FisherStoreInfoService.RemarkOf(new FisherFile("none", "Data Source=", [], isShared: false, isDisabled: false)).Should().BeNull("a store with no file name never has a file to wait for");
+    }
+
     [Fact]
     public async Task A_store_that_will_not_build_is_its_own_region_with_the_exceptions_type_and_never_its_words()
     {
