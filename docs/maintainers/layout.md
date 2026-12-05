@@ -142,6 +142,14 @@ samples/DataStudio.Sample.Sqlite/             The SQLite sample host (D18's spir
                                          and with a configured connection string it never writes. Brings its own native SQLite (the test bundle's row)
 samples/DataStudio.Sample.Sqlite/Auth/        Cookie auth, the three demo users, the studio policy and the per-capability one
 samples/DataStudio.Sample.Sqlite/Properties/  launchSettings.json, fixed at http://localhost:5213
+samples/DataStudio.Sample.Fisher/             The Fisher sample host (D18's spirit): two Fisher stores - a primary one in one file with conjoined tenants and the option variety of Fisher's
+                                         documents, events and projections, and a secondary one with a file per tenant - seeded through Fisher into a throwaway folder it removes;
+                                         with FisherSample:Folder configured it writes nothing and runs no daemon. Its domain is a copy of the Marten sample's store-neutral parts
+samples/DataStudio.Sample.Fisher/Auth/        Cookie auth, the three demo users, the studio policy and the per-capability one
+samples/DataStudio.Sample.Fisher/Domain/      The demo domain and its two stores' configuration (SampleStore); references no studio (D17)
+samples/DataStudio.Sample.Fisher/Domain/Documents/  The demo document types
+samples/DataStudio.Sample.Fisher/Domain/Events/     The demo events, the three projections ported to Fisher, a natural-key aggregate and a flat table
+samples/DataStudio.Sample.Fisher/Properties/  launchSettings.json, fixed at http://localhost:5214
 samples/DataStudio.Sample.Postgres.Worker/           The diagnostics worker: a generic host that references
                                          src/DataStudio.Postgres.Diagnostics alone - no ASP.NET Core, no studio - and logs a
                                          summary of every database's findings at start and every Summary:Interval (D18)
@@ -172,6 +180,7 @@ tests/DataStudio.Sqlite.Tests/Support/        The SQLite provider's initializati
 tests/DataStudio.Sqlite.Tests/Verify/         The module's reviewed baselines: its public API and its words
 tests/DataStudio.Fisher.Tests/                The Fisher module's fast suite: no Docker; AddFisher in a host with the shell
 tests/DataStudio.Fisher.Tests/Conventions/    FisherFenceTests: the module's project file, restore graph and built references hold no store, driver or other module; its version guard, its words and its async-void scan
+tests/DataStudio.Fisher.Tests/Sample/        The Fisher sample host started as a child process (no Docker): zero-config and configured, the pages for a signed-in admin, its throwaway folder gone once it stops
 tests/DataStudio.Fisher.Tests/Modules/        AddFisher: its registration, one database module per host, settings, options and descriptor, in a host with the shell
 tests/DataStudio.Fisher.Tests/Support/        The host the module is registered in, as a web host builds it, with every service validated
 tests/DataStudio.Fisher.Tests/Verify/         The module's reviewed baselines: its public API and its words

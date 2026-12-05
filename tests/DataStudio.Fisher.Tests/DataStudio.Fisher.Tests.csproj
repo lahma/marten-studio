@@ -26,6 +26,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/DataStudio.Fisher/DataStudio.Fisher.csproj" />
+    <!-- Only for FisherSampleHostTests: the sample is built, and started from its own build output as a child process (it needs no Docker), as the SQLite tests do for theirs. -->
+    <ProjectReference Include="../../samples/DataStudio.Sample.Fisher/DataStudio.Sample.Fisher.csproj" />
   </ItemGroup>
 
   <ItemGroup>
