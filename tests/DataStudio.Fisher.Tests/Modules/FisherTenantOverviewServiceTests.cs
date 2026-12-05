@@ -133,7 +133,11 @@ public class FisherTenantOverviewServiceTests
         overview.VolumesShown.Should().BeFalse();
         overview.VolumesWithheldReason.Should().Contain("write policy");
         overview.Rows.Should().OnlyContain(static x => x.Documents.Title == FisherWords.VolumesWithheldCell);
-        Entries(scope).Should().BeEmpty();
+
+        // The write gate audited the refusal itself, once for the database, and the service did not audit it again.
+        StudioActionLogEntry refusal = Entries(scope).Should().ContainSingle().Subject;
+        refusal.Succeeded.Should().BeFalse();
+        refusal.Capability.Should().Be("BrowseDatabase");
     }
 
     [Fact]

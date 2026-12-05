@@ -7,7 +7,6 @@ using JasperFx.MultiTenancy;
 using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
-using DataStudio.Database.Services.Settings;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.StoreKit.Services;
 using DataStudio.StoreKit.Services.Projections;
@@ -40,10 +39,9 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
     private readonly FisherTenancyReader reader;
     private readonly StudioAuthorization authorization;
     private readonly IServiceProvider provider;
-    private readonly IDatabaseSettings settings;
+    private readonly FisherReadSession session;
     private readonly StudioLogThrottle throttle;
     private readonly ILogger<FisherStoreInfoService> logger;
-    private readonly TimeProvider timeProvider;
     private readonly Dictionary<string, string?> versions = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The service a container builds.</summary>
@@ -52,16 +50,15 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
         FisherTenancyReader reader,
         StudioAuthorization authorization,
         IServiceProvider provider,
-        IDatabaseSettings settings,
+        FisherReadSession session,
         StudioLogThrottle throttle,
-        ILogger<FisherStoreInfoService> logger,
-        TimeProvider? timeProvider = null)
+        ILogger<FisherStoreInfoService> logger)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(authorization);
         ArgumentNullException.ThrowIfNull(provider);
-        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(throttle);
         ArgumentNullException.ThrowIfNull(logger);
 
@@ -69,10 +66,9 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
         this.reader = reader;
         this.authorization = authorization;
         this.provider = provider;
-        this.settings = settings;
+        this.session = session;
         this.throttle = throttle;
         this.logger = logger;
-        this.timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -192,7 +188,7 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
             UnavailableMessage: null,
             store.Tenancy.Cardinality,
             mappings.Count,
-            await SqliteVersionAsync(storeKey, firstFile, cancellationToken).ConfigureAwait(false),
+            await SqliteVersionAsync(registration, store, firstFile, cancellationToken).ConfigureAwait(false),
             new EventStoreFacts(
                 options.Events.StreamIdentity.ToString(),
                 FisherWords.AppendModeValue,
@@ -263,8 +259,10 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
     /// The SQLite library's version, read once per store per circuit on the first file that exists, on the studio's guarded connection. A store with no file yet has no version to read, and that is
     /// a value, not an error.
     /// </summary>
-    private async Task<string?> SqliteVersionAsync(string storeKey, FisherFile? file, CancellationToken cancellationToken)
+    private async Task<string?> SqliteVersionAsync(FisherStoreRegistration registration, IDocumentStore store, FisherFile? file, CancellationToken cancellationToken)
     {
+        string storeKey = registration.Key;
+
         if (file is null)
         {
             return null;
@@ -279,8 +277,10 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
 
         try
         {
-            version = await new SqliteStatementRunner(settings.QueryTimeout, timeProvider)
-                .RunAsync(file.Database, static connection => Convert.ToString(SqliteOverviewQueries.Scalar(connection, SqliteCatalogQueries.VersionSql), System.Globalization.CultureInfo.InvariantCulture), cancellationToken)
+            version = await session
+                .ReadAsync(
+                    new FisherResolvedScope(new StudioScope(storeKey, file.Identity, null), registration, store, file, file.Database),
+                    static connection => Convert.ToString(SqliteOverviewQueries.Scalar(connection, SqliteCatalogQueries.VersionSql), System.Globalization.CultureInfo.InvariantCulture), cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
