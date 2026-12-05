@@ -211,6 +211,28 @@ internal static class FisherProjectionModel
     }
 
     /// <summary>
+    /// What the store's configuration says each row of the progression table is: the kit's classifier over the projections and the daemon's shards. Fisher numbers its events store-wide and keeps no
+    /// row per tenant, so a name that carries a tenant is never a shard of one: it is an orphan of the tenant kind.
+    /// </summary>
+    /// <param name="projections">What the store registers.</param>
+    /// <param name="asyncShards">The shards the daemon runs, with whether each gates its side effects behind a prior version.</param>
+    internal static ProgressionRowClassifier ClassifierFor(IReadOnlyList<ProjectionInfo> projections, IReadOnlyList<(ShardName Name, bool GatesSideEffects)> asyncShards) =>
+        ProgressionRowClassifier.From(projections, asyncShards, false, IsBookkeepingRow);
+
+    /// <summary>
+    /// Whether removing this orphan would reach a projection this store registers. Fisher's removal of a row also deletes the parked identities and the slice-index rows of the projection name and
+    /// version the row's name parses to - across every tenant, and the whole slice index - so a row that names a registered projection at its registered version (a tenant's row of a registered
+    /// shard, a shard the projection does not run, a projection that is not async) would empty what that projection's running shards read. A row of another version of it is the old version's alone.
+    /// </summary>
+    /// <param name="row">What the classifier answered.</param>
+    internal static bool RemovalReachesALiveProjection(ProgressionRowClass row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        return row.Kind == ProgressionRowKind.Orphan && row.Projection is not null && row.Reason != OrphanReason.OtherVersion;
+    }
+
+    /// <summary>
     /// Whether a row of the progression table is the store's own bookkeeping rather than a shard: every real shard identity has a colon (<c>Name:ShardKey</c>), so a name without one is not a
     /// shard, whatever the daemon decides to keep there next.
     /// </summary>

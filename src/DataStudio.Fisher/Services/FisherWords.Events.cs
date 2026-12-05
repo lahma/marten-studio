@@ -47,6 +47,9 @@ internal static partial class FisherWords
     /// <summary>A note on the number of a tag table that came from <c>sqlite_stat1</c>.</summary>
     public static string TagRowsEstimated => "Estimated from sqlite_stat1.";
 
+    /// <summary>The event flow could not read the store's document types, so no source lists what it writes.</summary>
+    public static string FlowDocumentTypesUnavailable => "This store's document types could not be read, so what each projection writes is not listed.";
+
     /// <summary>The event flow could not read the daemon's shard list.</summary>
     public static string FlowSubscriptionsUnavailable => "Subscriptions could not be read from this store's options.";
 

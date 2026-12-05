@@ -68,6 +68,18 @@ public sealed class StepTally
     public static StepTally Create(StepLedgerOpened opened) => new();
 }
 
+/// <summary>An aggregate that handles the deposit, so a store that registers it alone is asked about an event type it has not otherwise mapped.</summary>
+public sealed class StepDepositTally
+{
+    public string Id { get; set; } = string.Empty;
+
+    public decimal Total { get; set; }
+
+    public static StepDepositTally Create(StepLedgerOpened opened) => new();
+
+    public void Apply(StepDeposited deposited) => Total += deposited.Amount;
+}
+
 /// <summary>
 /// A Fisher store over a real file with streams for time travel, the stepper and the compaction dialog: one ledger of several shapes, written by Fisher itself, and the same file configured again
 /// (a second store over it) the way a host that upcasts, maps less or has no binary serializer would read it.
@@ -94,6 +106,9 @@ internal sealed class FisherStepFile : IAsyncDisposable
 
         /// <summary>As plain, with no binary serializer for the stamp.</summary>
         NoBinarySerializer,
+
+        /// <summary>Only the deposit tally mapped, as a document and no projection: it handles the deposit, which nothing else here maps until its aggregator is built.</summary>
+        UnmappedButHandled,
     }
 
     private FisherStepFile(string folder, DocumentStore store)
@@ -116,6 +131,13 @@ internal sealed class FisherStepFile : IAsyncDisposable
         if (mode == Mode.Unmapped)
         {
             options.Projections.Snapshot<StepTally>(SnapshotLifecycle.Async);
+
+            return;
+        }
+
+        if (mode == Mode.UnmappedButHandled)
+        {
+            options.Schema.For<StepDepositTally>();
 
             return;
         }

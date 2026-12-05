@@ -74,7 +74,7 @@ internal sealed class OrphanedProgressionCheck : HealthCheck<OrphanedProgression
             throw new HealthCheckUnavailableException(EventStoreRelations.NoEventStoreReason);
         }
 
-        ProgressionRowClassifier classifier = ProgressionRowClassifier.For(
+        ProgressionRowClassifier classifier = MartenProgressionRows.For(
             context.Store, ProjectionDataService.RegisteredProjectionsOf(context.Store));
 
         IReadOnlyList<(string Name, long Sequence, DateTimeOffset? LastUpdated)> rows = await context.Sql

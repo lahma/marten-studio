@@ -17,7 +17,7 @@ public class FisherProjectionModelTests
     private static ProjectionInfo Async(string name, uint version = 1, params string[] shards) =>
         new(name, ProjectionLifecycle.Async, "Projection", version, name, shards.Length == 0 ? [ShardName.Compose(name, "All", null, version).Identity] : shards);
 
-    private static FisherProgressionClassifier Classifier(IReadOnlyList<ProjectionInfo> projections, params (ShardName Name, bool Gates)[] shards) => new(projections, shards);
+    private static ProgressionRowClassifier Classifier(IReadOnlyList<ProjectionInfo> projections, params (ShardName Name, bool Gates)[] shards) => FisherProjectionModel.ClassifierFor(projections, shards);
 
     [Theory]
     [InlineData("HighWaterMark", true)]
@@ -40,7 +40,7 @@ public class FisherProjectionModelTests
         ProjectionInfo composite = Async("Daily") with { MemberShardNames = ["Member:All"] };
         ProjectionInfo inline = new("Inline", ProjectionLifecycle.Inline, "Projection", 1, "Inline", ["Inline:All"]);
         ProjectionInfo versioned = Async("Versioned", version: 2);
-        FisherProgressionClassifier classifier = Classifier([booking, composite, inline, versioned]);
+        ProgressionRowClassifier classifier = Classifier([booking, composite, inline, versioned]);
 
         classifier.Classify("HighWaterMark").Kind.Should().Be(ProgressionRowKind.Bookkeeping);
         classifier.Classify("Booking:All").Should().Be(new ProgressionRowClass(ProgressionRowKind.Shard, "Booking"));

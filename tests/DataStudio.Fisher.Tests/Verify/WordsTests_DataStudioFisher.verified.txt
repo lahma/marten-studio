@@ -567,6 +567,9 @@ Checking how the stored events read back into their types is not available for t
 [EventsNotAuthorized]
 Not authorized for this store, database or tenant.
 
+[FlowDocumentTypesUnavailable]
+This store's document types could not be read, so what each projection writes is not listed.
+
 [FlowSubscriptionsUnavailable]
 Subscriptions could not be read from this store's options.
 

@@ -1,9 +1,6 @@
 using JasperFx.Events.Projections;
-using JasperFx.Events.Subscriptions;
 
-using Marten;
-
-namespace DataStudio.Marten.Services.Projections;
+namespace DataStudio.StoreKit.Services.Projections;
 
 /// <summary>
 /// Which projection, subscription or member a progression row belongs to - or that nothing this store registers advances
@@ -38,20 +35,24 @@ internal sealed class ProgressionRowClassifier
     private readonly Dictionary<string, string> members;
     private readonly Dictionary<string, RegisteredSource> sources;
     private readonly bool tenantPartitionedEvents;
+    private readonly Func<string, bool> isBookkeepingRow;
 
     /// <param name="shards">Every async shard the store registers, by store-global identity.</param>
     /// <param name="sources">Every projection and subscription the store registers, of any lifecycle, and every composite member.</param>
     /// <param name="compositeMembers">Each composite member's store-global identity, and the composite that advances it.</param>
-    /// <param name="tenantPartitionedEvents"><c>Events.UseTenantPartitionedEvents</c>.</param>
+    /// <param name="tenantPartitionedEvents"><c>Events.UseTenantPartitionedEvents</c>, or <see langword="false" /> for a store that keeps no row per tenant.</param>
+    /// <param name="isBookkeepingRow">Whether a row's name is one of the store's own bookkeeping rows, which no projection owns.</param>
     public ProgressionRowClassifier(
         IEnumerable<RegisteredShard> shards,
         IEnumerable<RegisteredSource> sources,
         IReadOnlyDictionary<string, string> compositeMembers,
-        bool tenantPartitionedEvents)
+        bool tenantPartitionedEvents,
+        Func<string, bool> isBookkeepingRow)
     {
         ArgumentNullException.ThrowIfNull(shards);
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(compositeMembers);
+        ArgumentNullException.ThrowIfNull(isBookkeepingRow);
 
         this.shards = new Dictionary<string, RegisteredShard>(StringComparer.OrdinalIgnoreCase);
         foreach (RegisteredShard shard in shards)
@@ -68,6 +69,7 @@ internal sealed class ProgressionRowClassifier
         }
 
         this.tenantPartitionedEvents = tenantPartitionedEvents;
+        this.isBookkeepingRow = isBookkeepingRow;
     }
 
     /// <summary>Every store-global identity it calls registered: the shards and the composite members.</summary>
@@ -80,15 +82,20 @@ internal sealed class ProgressionRowClassifier
     public IReadOnlyList<string> TenantPrefixes => tenantPartitionedEvents ? [.. RegisteredIdentities.Select(static x => x + ":")] : [];
 
     /// <summary>
-    /// The classifier for <paramref name="store" />'s configuration: <c>AllShards()</c>, the registered projections and
-    /// their composites' members.
+    /// The classifier for a store's configuration: the projections the screen lists with their composites' members, and the daemon's own shard list.
     /// </summary>
-    /// <param name="store">The store.</param>
     /// <param name="projections">The projections the screen lists, with each composite's members.</param>
-    public static ProgressionRowClassifier For(IDocumentStore store, IReadOnlyList<ProjectionInfo> projections)
+    /// <param name="asyncShards">Every async shard the daemon lists, with whether each gates its side effects behind a prior version; none for a store whose list cannot be read.</param>
+    /// <param name="tenantPartitionedEvents">Whether the store runs one agent per tenant for each shard.</param>
+    /// <param name="isBookkeepingRow">Whether a row's name is one of the store's own bookkeeping rows.</param>
+    public static ProgressionRowClassifier From(
+        IReadOnlyList<ProjectionInfo> projections,
+        IReadOnlyList<(ShardName Name, bool GatesSideEffects)> asyncShards,
+        bool tenantPartitionedEvents,
+        Func<string, bool> isBookkeepingRow)
     {
-        ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(projections);
+        ArgumentNullException.ThrowIfNull(asyncShards);
 
         List<RegisteredShard> registered = [];
         List<RegisteredSource> sources = [];
@@ -116,7 +123,7 @@ internal sealed class ProgressionRowClassifier
 
         // The daemon's own list last, so a projection's own row above keeps its name, and every subscription and every
         // shard's gate comes from here.
-        foreach ((ShardName name, bool gates) in AsyncShardsOf(store))
+        foreach ((ShardName name, bool gates) in asyncShards)
         {
             registered.Add(new RegisteredShard(name.Identity, name.Name, gates));
             sources.Add(new RegisteredSource(name.Name, ProjectionLifecycle.Async, name.Version));
@@ -131,95 +138,14 @@ internal sealed class ProgressionRowClassifier
                 : shard;
         }
 
-        bool partitioned;
-        try
-        {
-            partitioned = store.Options.Events.UseTenantPartitionedEvents;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            partitioned = false;
-        }
-
-        return new ProgressionRowClassifier(byIdentity.Values, sources, compositeMembers, partitioned);
-    }
-
-    /// <summary>
-    /// Every async shard <c>ProjectionOptions.AllShards()</c> lists, with whether it gates its side effects behind a prior
-    /// version - none for an options object of another shape, whose projections the screen's own list already carries.
-    /// </summary>
-    internal static IReadOnlyList<(ShardName Name, bool GatesSideEffects)> AsyncShardsOf(IDocumentStore store)
-    {
-        try
-        {
-            if (store.Options is StoreOptions concrete)
-            {
-                return [.. concrete.Projections.AllShards().Select(static x => (x.Name, x.Options.GateSideEffectsBehindPriorVersion))];
-            }
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // A store whose shard list cannot be read is classified by its projection list alone.
-        }
-
-        return [];
-    }
-
-    /// <summary>
-    /// The subscriptions <c>ProjectionOptions.AllShards()</c> runs that <c>Projections()</c> does not list - each one
-    /// registered with <c>Events.Subscribe(...)</c> - as rows of the projections screen: async, one row per subscription,
-    /// with its shards.
-    /// </summary>
-    /// <param name="store">The store.</param>
-    /// <param name="listed">The names <c>Projections()</c> already lists, and every composite member's.</param>
-    internal static IReadOnlyList<ProjectionInfo> SubscriptionsOf(IDocumentStore store, IReadOnlyCollection<string> listed)
-    {
-        ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(listed);
-
-        HashSet<string> known = new(listed, StringComparer.OrdinalIgnoreCase);
-
-        try
-        {
-            if (store.Options is not StoreOptions concrete)
-            {
-                return [];
-            }
-
-            return
-            [
-                .. concrete.Projections.AllShards()
-                    .Where(x => !known.Contains(x.Name.Name))
-                    .GroupBy(static x => x.Name.Name, StringComparer.OrdinalIgnoreCase)
-                    .Select(static group =>
-                    {
-                        var first = group.First();
-                        ISubscriptionSource? source = first.Factory as ISubscriptionSource;
-
-                        return new ProjectionInfo(
-                            group.Key,
-                            ProjectionLifecycle.Async,
-                            source?.Type.ToString() ?? "Subscription",
-                            first.Name.Version,
-                            source?.ImplementationType?.Name ?? first.Factory.GetType().Name,
-                            [.. group.Select(static x => x.Name.Identity).Distinct(StringComparer.OrdinalIgnoreCase)])
-                        {
-                            IsSubscription = true,
-                        };
-                    }),
-            ];
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return [];
-        }
+        return new ProgressionRowClassifier(byIdentity.Values, sources, compositeMembers, tenantPartitionedEvents, isBookkeepingRow);
     }
 
     /// <summary>What the row named <paramref name="progressionName" /> is.</summary>
     /// <param name="progressionName">The row's <c>name</c>.</param>
     public ProgressionRowClass Classify(string progressionName)
     {
-        if (ProjectionDataService.IsBookkeepingRow(progressionName))
+        if (isBookkeepingRow(progressionName))
         {
             return new ProgressionRowClass(ProgressionRowKind.Bookkeeping);
         }

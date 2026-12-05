@@ -347,6 +347,39 @@ public class FisherAggregateServiceTests
     }
 
     [Fact]
+    public async Task An_event_type_only_the_aggregate_handles_is_refused_by_time_travel_and_registered_then_folded_by_the_stepper()
+    {
+        FisherStepFile file = await FisherStepFile.CreateAsync();
+        await using (file)
+        {
+            await file.StopStoreAsync();
+            using ServiceProvider host = Host(file, FisherStepFile.Mode.UnmappedButHandled);
+            using IServiceScope scope = host.CreateScope();
+            FisherAggregateService service = ServiceOf(scope);
+            string tally = typeof(StepDepositTally).FullName!;
+            FisherStoreRegistry registry = scope.ServiceProvider.GetRequiredService<FisherStoreRegistry>();
+            IDocumentStore store = registry.TryResolve(registry.Find("default")!, scope.ServiceProvider, out IDocumentStore? resolved).IsAvailable ? resolved! : throw new InvalidOperationException();
+            CancellationToken token = TestContext.Current.CancellationToken;
+
+            store.Options.EventGraph.AllKnownEventTypes().Select(static x => x.EventType).Should().NotContain(typeof(StepDeposited));
+
+            // Time travel reads its events first, so it refuses a type the store has not mapped, and registers nothing.
+            AggregateSnapshot snapshot = await service.AggregateAtVersionAsync(Scope(), "ledger-1", tally, 0, token);
+
+            snapshot.Error!.Message.Should().Contain("is not mapped in this process");
+            store.Options.EventGraph.AllKnownEventTypes().Select(static x => x.EventType).Should().NotContain(typeof(StepDeposited));
+
+            // The stepper asks the aggregator for its shape before it reads an event, and Fisher's aggregator registers the event types the aggregate handles - in this process only, as the
+            // application's own aggregation of the stream does - so the type is mapped by the time its event is read. The studio's own reading registers nothing: the aggregate's types are.
+            StreamStepWindow window = await service.StepAsync(Scope(), "ledger-1", tally, 1, token);
+
+            window.Error.Should().BeNull();
+            window.Steps.Should().NotBeEmpty();
+            store.Options.EventGraph.AllKnownEventTypes().Select(static x => x.EventType).Should().Contain(typeof(StepDeposited), "Fisher's aggregator registered what the aggregate handles");
+        }
+    }
+
+    [Fact]
     public async Task A_conjoined_store_asks_for_a_tenant_and_folds_only_that_tenants_stream()
     {
         (FisherStepFile file, ServiceProvider host, IServiceScope scope, FisherAggregateService service) = await OpenAsync(FisherStepFile.Mode.Tenanted);

@@ -380,7 +380,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
                 liveState.Latest(resolved.StoreKey, resolved.File.Identity),
                 stored.HighWaterMark,
                 stored.Rows,
-                new FisherProgressionClassifier(stored.Projections, FisherProjectionModel.AsyncShardsOf(resolved.Store))),
+                FisherProjectionModel.ClassifierFor(stored.Projections, FisherProjectionModel.AsyncShardsOf(resolved.Store))),
             settings.ProjectionLagThresholds);
 
     /// <summary>
@@ -393,7 +393,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
         IReadOnlyDictionary<string, ShardState> live,
         long highWaterMark,
         IReadOnlyDictionary<string, FisherProgressionRow>? rows,
-        FisherProgressionClassifier? classifier = null)
+        ProgressionRowClassifier? classifier = null)
     {
         ArgumentNullException.ThrowIfNull(projections);
         ArgumentNullException.ThrowIfNull(stored);
@@ -525,7 +525,7 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
                         ProgressionRowClass row = x.Classification ?? new ProgressionRowClass(ProgressionRowKind.Orphan, Reason: OrphanReason.NoSuchProjection);
 
                         // Fisher's removal also deletes the slice index and the parked identities of the version the name belongs to: a row of a registered projection at its registered version has no Remove.
-                        bool reachesAProjection = FisherProgressionClassifier.RemovalReachesALiveProjection(row);
+                        bool reachesAProjection = FisherProjectionModel.RemovalReachesALiveProjection(row);
 
                         return new OrphanedProgressionRow(
                             x.ShardName,

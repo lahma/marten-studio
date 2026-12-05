@@ -20,7 +20,7 @@ internal sealed partial class FisherEventDataService
             IDocumentStore store = resolved.Store;
 
             // A passive read of the configuration, like the Event types page without counts: no connection, no file, and so no audit entry.
-            return new EventFlowResult(flows.Get(store, FisherEventFlow.StampOf(store), settings.IsDocumentTypeVisible, () => FisherEventFlow.Build(store)), null);
+            return new EventFlowResult(flows.Get(store, FisherEventFlow.StampOf(store), settings.IsDocumentTypeVisible, () => FisherEventFlow.Build(store, settings.IsDocumentTypeVisible)), null);
         }
         catch (Exception exception) when (IsReadFailure(exception))
         {

@@ -375,7 +375,7 @@ internal sealed partial class FisherProjectionDataService
                 // Asked again at the call, over the row as the file holds it now: a row that is gone, or that a registered projection claims, is not removed.
                 ProgressionRowClass? classified = row is null
                     ? null
-                    : new FisherProgressionClassifier(FisherProjectionModel.RegisteredProjectionsOf(resolved.Store), FisherProjectionModel.AsyncShardsOf(resolved.Store)).Classify(row.Name);
+                    : FisherProjectionModel.ClassifierFor(FisherProjectionModel.RegisteredProjectionsOf(resolved.Store), FisherProjectionModel.AsyncShardsOf(resolved.Store)).Classify(row.Name);
 
                 if (row is null || classified is not { Kind: ProgressionRowKind.Orphan })
                 {
@@ -389,7 +389,7 @@ internal sealed partial class FisherProjectionDataService
 
                 // Fisher's removal also deletes the parked identities and the slice-index rows of the projection version the name belongs to, for every tenant: for a row that names a registered projection at its
                 // registered version that would empty what the running shards read, so it is refused whatever the visitor confirmed.
-                if (FisherProgressionClassifier.RemovalReachesALiveProjection(classified))
+                if (FisherProjectionModel.RemovalReachesALiveProjection(classified))
                 {
                     return Refuse(FisherWords.OrphanRemovalReachesAProjection(StudioLogValue.Cap(row.Name) ?? string.Empty, StudioLogValue.Cap(classified.Projection) ?? string.Empty));
                 }

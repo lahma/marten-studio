@@ -62,7 +62,10 @@ internal static class FisherReplayEvents
         string? dotNetTypeName = row.Text("dotnet_type");
         Type? resolved = graph.ResolveEventType(dotNetTypeName);
 
-        // Only a type the store already maps: asking for the mapping of any other would register it on the application's store.
+        // Only a type the store already maps: asking for the mapping of any other would register it on the application's store. Time travel reads its events first, so a type the store has not mapped
+        // is refused there. The stepper builds its aggregator before it reads an event (the walk asks for the aggregate's shape), and Fisher's aggregator registers the event types the aggregate
+        // handles, in this process only, as the application's own aggregation of the stream does; a type the aggregate handles is therefore mapped by the time the stepper reads its event, and a
+        // type it does not handle is refused here as in time travel.
         if (resolved is null || !graph.AllKnownEventTypes().Any(x => x.EventType == resolved))
         {
             throw new FisherUnfoldableEventException(FisherWords.EventNotMapped(sequence, shownType));
