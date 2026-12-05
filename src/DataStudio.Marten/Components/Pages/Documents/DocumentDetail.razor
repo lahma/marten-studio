@@ -151,7 +151,7 @@
                     <DocumentEditPane @key="@(detail.Alias + '/' + detail.Id)"
                                       Alias="@detail.Alias"
                                       Id="@detail.Id"
-                                      Json="@Pretty(detail.Json)"
+                                      Json="@Pretty(editProbe?.StoredJson ?? detail.Json)"
                                       Model="editProbe"
                                       OnFinished="FinishEditAsync"
                                       OnCancelled="CancelEditAsync" />
