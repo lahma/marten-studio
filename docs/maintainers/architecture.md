@@ -406,11 +406,11 @@ store kit (the thirteenth package; its namespace is `DataStudio.StoreKit`, becau
 - the **pages**: documents, events, dead letters and the event flow, projections (the screen, the daemon card, the rows, the lag chart and the rebuild dialog), the overview, the stores, the tenants and
   the configuration;
 - their **service interfaces and models** (`IDocumentDataService`, `IEventDataService`, `IProjectionDataService`, the tenant overview's service, and the records they return);
-- the **logic that depends on no store**: the daemon accessor over JasperFx's `IProjectionCoordinator`, the lag history and trend, dead-letter grouping, the operation tracker, the shape-check core and
+- the **logic that depends on no store**: the daemon's topology, thresholds and control state, the lag history and trend, dead-letter grouping, the operation tracker, the shape-check core and
   the route links.
 
-The Marten module keeps what names Marten or Weasel: its SQL (hard rule 4), the implementations of the kit's service interfaces, its store registry and tenancy discovery, its Query body and Schema
-page, its health checks and its configuration describer. The kit is compiled at the root `/store` and served at the segment of the module that brings it (`marten` today, as D51's kit is
+The Marten module keeps what names Marten or Weasel: its SQL (hard rule 4), the implementations of the kit's service interfaces, its store registry and tenancy discovery, its daemon accessor (over
+Marten's own `IProjectionCoordinator`), its Query body and Schema page, its health checks and its configuration describer. The kit is compiled at the root `/store` and served at the segment of the module that brings it (`marten` today, as D51's kit is
 served at `postgres`: `StudioDescriptor.PagesSegment`, D11), so no address moved. A page knows its module by its assembly, so **one store module per process** (D51's rule for kits): a process cannot
 host a Marten module and a Fisher module at once.
 

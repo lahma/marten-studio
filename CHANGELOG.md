@@ -22,6 +22,13 @@ The sixth preview of 3.0.
 - **Breaking:** the log categories of the services that moved are `DataStudio.Database.*` (for example
   `DataStudio.Database.Services.StudioState`); a host that filters logs on a `DataStudio.Postgres.*` category of one of them filters on
   `DataStudio.Database` too, or on `DataStudio`.
+- Another package sits under the Marten module: `DataStudio.JasperFx`, the store kit (the pages and services every event-store module shares: documents,
+  events, dead letters and flow, projections, the overview, stores, tenants and configuration; it references `JasperFx.Events`, floor `3.20.0`, and no
+  store library). `DataStudio.Marten` depends on exactly its own `DataStudio.JasperFx`, and `AddMarten()` refuses to start beside another build of it; a
+  host never references it. Every page keeps its address, and no word, audit entry, log event id or template moves.
+- **Breaking:** events 9207 (`ProjectionRebuildStarted`) and 9208 (`ProjectionRebuildFinished`), and the error log of a failed operation such as a
+  rebuild, log under `DataStudio.StoreKit.*` (for example `DataStudio.StoreKit.Services.Projections.StudioOperationTracker`); a host that filters logs
+  on their `DataStudio.Marten.*` category filters on `DataStudio.StoreKit` too, or on `DataStudio`.
 - **New package: `DataStudio.Sqlite`, the SQLite module** (`.AddSqlite()`, the twelfth package, at the family's one version): Data Studio for an application
   that registers a `DbDataSource` over SQLite, or lists a set of SQLite databases itself (`AddDatabaseSource`, a file per tenant). It shows the overview, the
   tables, views, indexes and triggers and their rows, Relationships, the Connection page (the connection string's settings one by one, never the string) and the
