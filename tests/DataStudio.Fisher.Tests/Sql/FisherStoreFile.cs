@@ -141,9 +141,19 @@ internal sealed class FisherStoreFile : IAsyncDisposable
     }
 
     /// <summary>Applies the options that every variant shares onto a store's configuration.</summary>
-    public static void Configure(StoreOptions options, string file, bool tenanted, bool withExtraDuplicate = false, bool withGhost = false)
+    public static void Configure(StoreOptions options, string file, bool tenanted, bool withExtraDuplicate = false, bool withGhost = false, bool singleTenantedEvents = false)
     {
         options.Connection("Data Source=" + file);
+
+        if (singleTenantedEvents)
+        {
+            // Conjoined documents beside events that are not: Fisher still writes each session's tenant into the streams' rows.
+            options.Events.StreamIdentity = StreamIdentity.AsString;
+            options.Schema.For<Booking>().MultiTenanted();
+            options.Projections.Snapshot<Booking>(SnapshotLifecycle.Inline);
+
+            return;
+        }
 
         if (tenanted)
         {
@@ -250,6 +260,27 @@ internal sealed class FisherStoreFile : IAsyncDisposable
         return file;
     }
 
+    /// <summary>
+    /// A store whose documents are conjoined and whose events are not (<c>TenancyStyle.Single</c>), with two tenants each starting a booking stream: the natural-key table is the one that
+    /// Fisher keys by tenant or not, and the streams' rows carry the session's tenant either way.
+    /// </summary>
+    public static async Task<FisherStoreFile> SingleTenantedEventsAsync()
+    {
+        string folder = NewFolder();
+        DocumentStore store = DocumentStore.For(o => Configure(o, Path.Combine(folder, "store.db"), tenanted: false, singleTenantedEvents: true));
+        FisherStoreFile file = new(folder, store);
+        await store.ApplyAllConfiguredChangesToDatabaseAsync();
+
+        foreach (string tenant in new[] { Acme, Globex })
+        {
+            await using IDocumentSession session = store.LightweightSession(tenant);
+            session.Events.StartStream<Booking>("booking-" + tenant, new Booking_Made(tenant == Acme ? 100 : 200, 5));
+            await session.SaveChangesAsync();
+        }
+
+        return file;
+    }
+
     /// <summary>Runs <paramref name="work" /> on the SQLite module's guarded connection to this file.</summary>
     public Task<T> ReadAsync<T>(Func<SqliteConnection, T> work) =>
         new SqliteStatementRunner(TimeSpan.FromSeconds(30)).RunAsync(ConnectionString, work, CancellationToken.None);
@@ -290,7 +321,13 @@ internal sealed class FisherStoreFile : IAsyncDisposable
             await connection.OpenAsync();
             await using SqliteCommand checkpoint = connection.CreateCommand();
             checkpoint.CommandText = "PRAGMA wal_checkpoint(TRUNCATE)";
-            await checkpoint.ExecuteNonQueryAsync();
+            await using SqliteDataReader result = await checkpoint.ExecuteReaderAsync();
+
+            // (busy, log frames, checkpointed frames): a blocked checkpoint leaves frames in the log, which the copy of the file alone would lack - a stale copy that fails
+            // later and somewhere else, or worse reads fewer rows and passes. The setup refuses it here.
+            (await result.ReadAsync()).Should().BeTrue("a checkpoint answers one row");
+            result.GetInt64(0).Should().Be(0, "the checkpoint was not blocked by another connection");
+            result.GetInt64(1).Should().Be(result.GetInt64(2), "every frame of the log reached the file before it was copied");
         }
 
         await StopStoreAsync();

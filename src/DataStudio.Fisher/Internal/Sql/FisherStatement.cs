@@ -95,7 +95,7 @@ internal sealed class FisherStatementWriter
     }
 
     /// <summary>
-    /// Appends <c>case when length(cast(alias.column as blob)) &lt;= $n then alias.column end as column, length(cast(alias.column as blob)) as column_bytes</c>: the value up to the module's
+    /// Appends <c>case when length(cast(alias.column as blob)) &lt;= $n then alias.column end as column, length(cast(alias.column as blob)) as "column#bytes"</c> (<see cref="FisherSqlText.SizeColumn" />): the value up to the module's
     /// <c>MaxInlineValueBytes</c>, and its size beside it, never the whole of a larger one.
     /// </summary>
     public FisherStatementWriter CappedValue(string? alias, string column, int maxInlineBytes)
@@ -108,7 +108,7 @@ internal sealed class FisherStatementWriter
         Column(alias, column);
         text.Append(" end as ").Append(FisherSqlText.Quote(column)).Append(", length(cast(");
         Column(alias, column);
-        text.Append(" as blob)) as ").Append(FisherSqlText.Quote(column + "_bytes"));
+        text.Append(" as blob)) as ").Append(FisherSqlText.Quote(FisherSqlText.SizeColumn(column)));
 
         return this;
     }

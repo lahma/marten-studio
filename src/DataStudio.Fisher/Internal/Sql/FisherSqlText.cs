@@ -69,6 +69,13 @@ internal static class FisherSqlText
             ? long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long whole) ? whole : null
             : text;
 
+    /// <summary>
+    /// The alias a capped value's size is selected under: the column's name and <c>#bytes</c>. A <c>#</c> is in no name a C# member can snake-case to, so no duplicated field (a generated column the
+    /// document read also selects) can be named the same and be selected twice or dropped from the extras.
+    /// </summary>
+    /// <param name="column">The capped column.</param>
+    internal static string SizeColumn(string column) => column + "#bytes";
+
     /// <summary>The most rows any one read asks for.</summary>
     internal const int MaxRows = 1000;
 

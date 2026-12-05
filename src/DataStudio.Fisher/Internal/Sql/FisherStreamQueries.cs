@@ -1,3 +1,5 @@
+using DataStudio.Fisher.Services;
+
 namespace DataStudio.Fisher.Internal.Sql;
 
 /// <summary>
@@ -78,7 +80,7 @@ internal static class FisherStreamQueries
 
         if (table.IsTenantKeyed && tenantId is null)
         {
-            throw new InvalidOperationException("A stream of a conjoined store is read for one tenant: two tenants may use one stream id.");
+            throw new InvalidOperationException(FisherWords.StreamNeedsOneTenant);
         }
 
         if (!table.HasAll("id", "version", "timestamp", "tenant_id"))

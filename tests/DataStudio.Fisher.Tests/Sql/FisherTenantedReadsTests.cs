@@ -149,14 +149,14 @@ public class FisherTenantedReadsTests : IAsyncLifetime
         booking.Name.Should().Be("app_fi_natural_key_booking");
         booking.IsTenantKeyed.Should().BeTrue();
 
-        FisherNaturalKeyRow acme = (await file.RowsAsync(FisherNaturalKeyQueries.BuildByKey(booking, "100", FisherStoreFile.Acme), FisherNaturalKeyQueries.Read)).Single();
+        FisherNaturalKeyRow acme = (await file.RowsAsync(FisherNaturalKeyQueries.BuildByKey(schema, booking, "100", FisherStoreFile.Acme), FisherNaturalKeyQueries.Read)).Single();
         acme.StreamId.Should().Be("booking-acme");
         acme.TenantId.Should().Be(FisherStoreFile.Acme);
 
-        (await file.RowsAsync(FisherNaturalKeyQueries.BuildByKey(booking, "100", FisherStoreFile.Globex), FisherNaturalKeyQueries.Read)).Should().BeEmpty();
-        (await file.RowsAsync(FisherNaturalKeyQueries.BuildByKey(booking, "abc", null), FisherNaturalKeyQueries.Read)).Should().BeEmpty();
-        (await file.RowsAsync(FisherNaturalKeyQueries.BuildForStream(booking, "booking-globex", FisherStoreFile.Globex), FisherNaturalKeyQueries.Read)).Should().ContainSingle().Which.Value.Should().Be("200");
-        (await file.RowsAsync(FisherNaturalKeyQueries.BuildPage(booking, null, null, 10), FisherNaturalKeyQueries.Read)).Should().HaveCount(2);
-        (await file.RowsAsync(FisherNaturalKeyQueries.BuildPage(booking, null, "100", 10), FisherNaturalKeyQueries.Read)).Should().ContainSingle().Which.Value.Should().Be("200");
+        (await file.RowsAsync(FisherNaturalKeyQueries.BuildByKey(schema, booking, "100", FisherStoreFile.Globex), FisherNaturalKeyQueries.Read)).Should().BeEmpty();
+        (await file.RowsAsync(FisherNaturalKeyQueries.BuildByKey(schema, booking, "abc", null), FisherNaturalKeyQueries.Read)).Should().BeEmpty();
+        (await file.RowsAsync(FisherNaturalKeyQueries.BuildForStream(schema, booking, "booking-globex", FisherStoreFile.Globex), FisherNaturalKeyQueries.Read)).Should().ContainSingle().Which.Value.Should().Be("200");
+        (await file.RowsAsync(FisherNaturalKeyQueries.BuildPage(schema, booking, null, null, 10), FisherNaturalKeyQueries.Read)).Should().HaveCount(2);
+        (await file.RowsAsync(FisherNaturalKeyQueries.BuildPage(schema, booking, null, "100", 10), FisherNaturalKeyQueries.Read)).Should().ContainSingle().Which.Value.Should().Be("200");
     }
 }

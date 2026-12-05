@@ -1,3 +1,5 @@
+using DataStudio.Fisher.Services;
+
 namespace DataStudio.Fisher.Internal.Sql;
 
 /// <summary>
@@ -44,7 +46,7 @@ internal static class FisherEventQueries
 
         if (schema.ConjoinedEvents && tenantId is null)
         {
-            throw new InvalidOperationException("A stream of a conjoined store is read for one tenant: two tenants may use one stream id.");
+            throw new InvalidOperationException(FisherWords.StreamNeedsOneTenant);
         }
 
         if (!events.HasAll("seq_id", "stream_id", "version", "data", "type"))
@@ -209,7 +211,7 @@ internal static class FisherEventQueries
             row.Text("stream_id") ?? string.Empty,
             row.Long("version") ?? 0,
             binary is null ? row.Text("data") : null,
-            binary is null ? row.Long("data_bytes") : null,
+            binary is null ? row.Long(FisherSqlText.SizeColumn("data")) : null,
             binary,
             row.Text("type") ?? string.Empty,
             row.Moment("timestamp"),
