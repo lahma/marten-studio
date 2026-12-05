@@ -9,7 +9,8 @@ namespace DataStudio.Fisher.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// One instance per process, immutable. The module's own segment is <c>fisher</c>, which its page assembly is rooted at and no other module may use; it lists no page of its own yet,
+/// One instance per process, immutable. The sources of the module are the Fisher stores the application registered, each file of them a database (<see cref="FisherSourceProvider" />), and the module's own
+/// seams answer whose each table of a file is (<see cref="DataStudio.Fisher.Services.Database.FisherObjectClassifier" />). The module's own segment is <c>fisher</c>, which its page assembly is rooted at and no other module may use; it lists no page of its own yet,
 /// because the store pages (documents, streams, projections) are the store kit's and the module's own services come with them. What a visitor can open today are the SQLite pages the
 /// module brings - the database browser, Connection, Relationships, Storage and the console - served, as every database module's are (D51), at the segment of the module that brings
 /// them: <c>{mount}/sqlite/…</c>.

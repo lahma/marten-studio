@@ -4,11 +4,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
+using DataStudio.Database.Services.Relationships;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Fisher;
 using DataStudio.Fisher.Internal;
 using DataStudio.Fisher.Services;
+using DataStudio.Fisher.Services.Database;
 using DataStudio.Services.Settings;
 using DataStudio.Sqlite.Services.Sqlite;
 
@@ -87,6 +89,12 @@ public static class FisherDataStudioBuilderExtensions
                 sources.TryAddSingleton<FisherTenancyReader>();
                 sources.TryAddScoped<FisherTenantDiscovery>();
                 sources.TryAddScoped<IStudioSourceProvider, FisherSourceProvider>();
+
+                // Whose each table of a file is (D27): the store's, from what its options declare, or the application's. Registered here, before the SQLite module's own answer (a source that declares
+                // nothing) and the kit's default graph rules, which are registered with TryAdd after this callback runs, so that these are the ones that answer.
+                sources.TryAddScoped<IDatabaseDeclarationsSource, FisherDatabaseDeclarationsSource>();
+                sources.TryAddSingleton<IRelationshipGraphRules, FisherRelationshipGraphRules>();
+                sources.TryAddScoped<IRelationshipNodeSource, FisherRelationshipNodeSource>();
             });
 
         // The bounds the options share with every database module.

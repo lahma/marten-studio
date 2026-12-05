@@ -117,6 +117,7 @@ src/DataStudio.Fisher/Components/Pages/       The module's own pages: its home, 
 src/DataStudio.Fisher/Internal/               The version guard; Sql/ below
 src/DataStudio.Fisher/Internal/Sql/           The Fisher module's SQL (hard rule 4), on the SQLite module's read-only connection, never Fisher's own: the reads of documents, streams, events, tags, natural keys, dead letters and progression, tenant discovery and the read of a tenant registry (D54)
 src/DataStudio.Fisher/Services/               What makes the module itself: its descriptor, settings, words and routes; the store registry, the sources over each store's files and tenancy
+src/DataStudio.Fisher/Services/Database/      Which tables of a file are the store's (D27): what each store's options declare (BuildFeatureSchemas), the classifier, the declarations source, the Relationships nodes and rules
 
 src/DataStudio.Marten/                        The Marten Razor Class Library: public API, the store-facing services,
                                          pages and checks, and Internal/; references the Postgres module
