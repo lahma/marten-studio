@@ -38,7 +38,8 @@ internal sealed class SqliteText : DatabaseText
     /// </summary>
     /// <param name="optionsName">The module's options type, as a host's registration spells it.</param>
     /// <param name="scopePolicyName">The name of the module's option holding the scope policy.</param>
-    internal static SqliteText Create(string optionsName, string scopePolicyName) => new()
+    /// <param name="store">What a module that brings a store library over the SQLite pages answers differently from a plain SQLite host, or <see langword="null" /> for a host that has none.</param>
+    internal static SqliteText Create(string optionsName, string scopePolicyName, SqliteStoreFacts? store = null) => new()
     {
         OptionsTypeName = optionsName,
         ModulePages = "the SQLite pages",
@@ -52,19 +53,28 @@ internal sealed class SqliteText : DatabaseText
         FilterExample = "country = \"FI\" id > 100",
         FindNamesScopeLikeThePickers = true,
         NamedSchemasAreOwn = true,
-        ConfigurationDeclaresTables = false,
+        ConfigurationDeclaresTables = store?.ConfigurationDeclaresTables ?? false,
         OwnSchemaFlag = null,
         OwnSchemaFlagTitle = null,
-        StoreInternalTitle = "A store library's own object. Its rows are never read here.",
+        StoreInternalTitle = Say(store, "A store library's own object. Its rows are never read here.", static name => name + "'s own bookkeeping. Its rows are never read here."),
         StoreNotice = null,
-        OwnerFilterStoreTitle = "Only the objects a store library keeps in this database, whose rows are never read here",
-        OwnerFilterOtherTitle = "Everything else: this application's objects",
-        StoreDependencyDenial = "This view reads a table a store library keeps for itself, whose rows are never read here.",
+        OwnerFilterStoreTitle = Say(
+            store,
+            "Only the objects a store library keeps in this database, whose rows are never read here",
+            static name => "Only what " + name + " owns: its document tables, its event store, its projections' tables and its own bookkeeping"),
+        OwnerFilterOtherTitle = Say(
+            store,
+            "Everything else: this application's objects",
+            static name => "Only what " + name + " does not own: this application's own objects, and other libraries'"),
+        StoreDependencyDenial = Say(
+            store,
+            "This view reads a table a store library keeps for itself, whose rows are never read here.",
+            static name => "This view reads a table " + name + " keeps for itself, whose rows are never read here."),
         BrowseEmptyListDenial = "No schema is browsable here: a SQLite database has one, main, and it is not listed.",
-        StoreName = "the store library",
+        StoreName = store?.Name ?? "the store library",
         EngineName = "SQLite",
         AggregateHasNoBody = "SQLite keeps no body for an aggregate or any other function: a function is code in the application.",
-        StoreOwnObjects = "a store library's own objects",
+        StoreOwnObjects = Say(store, "a store library's own objects", static name => name + "'s own objects"),
         ExamplesIntro = "Catalog reads that run against any SQLite database. Click one to load it.",
         ExamplesEmpty = "There is no example to offer.",
         RunSqlUnavailable = "Running SQL is not available here.",
@@ -104,9 +114,12 @@ internal sealed class SqliteText : DatabaseText
         ScopePolicyName = scopePolicyName,
         ScopePolicyNoun = "source",
         TenantlessScopeClause = string.Empty,
-        BrowseCapabilityDenial = "The rows of every object here need " + optionsName + ".Capabilities.BrowseDatabase.",
-        DefinitionCapabilityDenial =
-            "The definitions of the objects here need " + optionsName + ".Capabilities.ViewDefinitions or " + optionsName + ".Capabilities.BrowseDatabase.",
+        BrowseCapabilityDenial = store is null
+            ? "The rows of every object here need " + optionsName + ".Capabilities.BrowseDatabase."
+            : "The rows of objects " + store.Name + " does not own need " + optionsName + ".Capabilities.BrowseDatabase.",
+        DefinitionCapabilityDenial = store is null
+            ? "The definitions of the objects here need " + optionsName + ".Capabilities.ViewDefinitions or " + optionsName + ".Capabilities.BrowseDatabase."
+            : "The definitions of objects " + store.Name + " does not own need " + optionsName + ".Capabilities.ViewDefinitions or " + optionsName + ".Capabilities.BrowseDatabase.",
 
         // Where the numbers come from: an estimate is sqlite_stat1, which only ANALYZE writes, and a table's size is known only where the dbstat table is compiled in.
         EstimatedRowsTitle = "Estimated from sqlite_stat1 (written by ANALYZE), not counted (D8)",
@@ -123,7 +136,7 @@ internal sealed class SqliteText : DatabaseText
         HasTriggerFunctions = false,
         KnowsRelationSizes = false,
         HasObjectComments = false,
-        HasObjectOwners = false,
+        HasObjectOwners = store?.HasObjectOwners ?? false,
         HasIndexStatistics = false,
         TablesHaveDefinitions = true,
         StrictTableTitle = "A STRICT table: SQLite enforces each column's declared type, and refuses a value of another type instead of converting it",
@@ -156,20 +169,38 @@ internal sealed class SqliteText : DatabaseText
         // What the browser's rows and Relationships say. The store's words are neutral: a plain SQLite source has no store, and nothing here is shown to its visitor today.
         RelationshipUnplacedTarget = "It points at a table this studio does not draw.",
         RelationshipUnplacedSource = "It is on a table this studio does not draw.",
-        StoreDocumentRowsDenial = "A store's document table is read through the store's own screens, never raw.",
-        StoreEventStoreRowsDenial = "A store's event tables are read through the store's own screens, never raw.",
-        StoreInfrastructureRowsDenial = "A store's own bookkeeping tables are never browsed raw.",
+        StoreDocumentRowsDenial = Say(
+            store,
+            "A store's document table is read through the store's own screens, never raw.",
+            static name => "A " + name + " document table's rows are never read raw."),
+        StoreEventStoreRowsDenial = Say(
+            store,
+            "A store's event tables are read through the store's own screens, never raw.",
+            static name => name + "'s event store tables are never read raw."),
+        StoreInfrastructureRowsDenial = Say(
+            store,
+            "A store's own bookkeeping tables are never browsed raw.",
+            static name => name + "'s own bookkeeping tables are never browsed raw."),
         HiddenTableNamedDenial = "Its definition names a table the host hides from the studio, so it is not shown.",
         ForeignKeyUncoveredTitle =
             "No index on the pointing table leads with the key's columns, so every delete from the table it references - and every update of that table's key - "
             + "reads the whole pointing table to find the rows that point at it. SQLite indexes a primary key and a unique constraint by itself, never a foreign key.",
-        OutboundStoreDocumentReason = "A store's document: open it in the store's own screens.",
-        InboundStoreDocumentReason = "A store's document table: its rows are read through the store's own screens.",
+        OutboundStoreDocumentReason = Say(
+            store,
+            "A store's document: open it in the store's own screens.",
+            static name => "A " + name + " document: its table's rows are never read raw."),
+        InboundStoreDocumentReason = Say(
+            store,
+            "A store's document table: its rows are read through the store's own screens.",
+            static name => "A " + name + " document table: its rows are never read raw."),
         RowNamedByUnvalidatedKeyMissing =
             "The row it names does not exist: SQLite checks a foreign key only while foreign keys are enforced, so rows written without them were never checked.",
         UnsortableColumnClause = "which cannot be ordered",
         UncomparableColumnClause = "which cannot be compared",
     };
+
+    /// <summary>A sentence about the store: the neutral one of a host with none, or the one that names the store of a module that has one.</summary>
+    private static string Say(SqliteStoreFacts? store, string neutral, Func<string, string> named) => store is null ? neutral : named(store.Name);
 
     /// <summary>
     /// What a relation the browser cannot read says. In this module that is one thing only: a virtual table whose module this SQLite library does not have, which no
@@ -188,6 +219,16 @@ internal sealed class SqliteText : DatabaseText
     public string HostRefusedReadCode(string resultCode) =>
         HostRefusedReadLead + " (" + resultCode + "); its own words are withheld: the paths and names they may carry could not be checked for you";
 }
+
+/// <summary>
+/// What a module that brings a store library over the SQLite pages (the Fisher module) answers differently from a plain SQLite host: the store's name as a sentence names it, whether its
+/// objects have owners (so that the pages draw the owner badges) and whether its configuration declares tables of its own (so that the owner filter always has two sides and Relationships
+/// speaks of declared keys).
+/// </summary>
+/// <param name="Name">The store's product name, as a sentence names it.</param>
+/// <param name="HasObjectOwners">Whether the browser draws whose each object is.</param>
+/// <param name="ConfigurationDeclaresTables">Whether the module's configuration declares the tables, keys and indexes of its store.</param>
+internal sealed record SqliteStoreFacts(string Name, bool HasObjectOwners, bool ConfigurationDeclaresTables);
 
 /// <summary>
 /// The sentences the SQLite module itself says to a host or a visitor - the refusal of a private memory database, a source that is not there, a factory that answered nothing - as one

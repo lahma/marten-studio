@@ -11,15 +11,15 @@ namespace DataStudio.Fisher.Tests.Conventions;
 /// <summary>
 /// D54: the Fisher module never calls an API of Fisher, JasperFx or Weasel that provisions a file, creates or migrates a table, or registers a tenant - which every "preview" and every read of the store's own
 /// diagnostics does first (MAP-P401 §2.1 and §2.2). A read path that reached one would write because somebody opened a page. The module reads its tables with its own statements, on the SQLite module's
-/// read-only connection, and that is all it does until a gated write names its call here.
+/// read-only connection, and that is all it does but for the one gated write that names its call in <see cref="Allowed" />: the Schema page's apply (<c>ApplySchemaChanges</c>).
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Two layers, one list.</b> The <em>source</em> layer reads <c>src/DataStudio.Fisher</c> after comments and strings are blanked and matches a member access to a listed name, so it can mistake a studio method
 /// of the same name; the <em>compiled</em> layer reads the IL of <c>DataStudio.Fisher.dll</c> and matches a call, a virtual call or a method group whose target is declared in Fisher, JasperFx or Weasel, so it
-/// sees a lambda's body and never a studio method that shares a name. A method token it cannot resolve is a failure, not a skip. Both are held to <see cref="Allowed" />, which holds two pure reads today (the store's
-/// <c>IEventStore.Subject</c>, a uri built from its name, and a directory or in-memory tenant source's <c>AllAsync</c>); 4.4's writes add their own entries, each
-/// named with the capability that gates it.
+/// sees a lambda's body and never a studio method that shares a name. A method token it cannot resolve is a failure, not a skip. Both are held to <see cref="Allowed" />, which holds two pure reads (the store's
+/// <c>IEventStore.Subject</c>, a uri built from its name, and a directory or in-memory tenant source's <c>AllAsync</c>) and the two calls of the Schema page's apply; a write that comes later adds its own
+/// entries, each named with the capability that gates it.
 /// </para>
 /// <para>
 /// <b>What is listed.</b> The names MAP-P401 marks as provisioning or registering - <c>DatabaseFor</c>, <c>ExistingDatabaseFor</c>, <c>RefreshAsync</c>, <c>Tenancy.Default</c> (a dynamic tenancy registers the

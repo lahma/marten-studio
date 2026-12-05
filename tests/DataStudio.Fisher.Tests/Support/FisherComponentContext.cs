@@ -63,6 +63,14 @@ internal sealed class FisherComponentContext : BunitContext
     /// <summary>The Activity ring.</summary>
     public StudioActivity Activity => Services.GetRequiredService<StudioActivity>();
 
+    /// <summary>Moves the circuit to <paramref name="relativeUri" />, below the base address, so that a page reads its query string as it would in the browser.</summary>
+    /// <param name="relativeUri">The address, as the browser's bar spells it.</param>
+    public FisherComponentContext Navigate(string relativeUri)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo(relativeUri);
+        return this;
+    }
+
     /// <summary>The scope selector initialized over the real source provider.</summary>
     public async Task<FisherComponentContext> ReadyAsync()
     {
