@@ -14,6 +14,7 @@ Every module package brings it at exactly its own version, so most hosts never r
 |---|---|---|
 | Postgres | `DataStudio.Postgres` | the PostgreSQL databases an application registers as `NpgsqlDataSource` |
 | Marten | `DataStudio.Marten` | an application's own Marten store (it brings the Postgres pages over the store's databases) |
+| SQLite | `DataStudio.Sqlite` | the SQLite databases an application registers as a `DbDataSource` (it brings no native SQLite) |
 | Kafka | `DataStudio.Kafka` | the Kafka clusters an application already has credentials for |
 
 Install the modules you want; each module pins exactly the shell it was built with.
@@ -23,7 +24,7 @@ using DataStudio;
 
 builder.Services
     .AddDataStudio(studio => studio.AuthorizationPolicy = "ops")
-    .AddPostgres()      // or .AddMarten(...), or .AddKafka(...): one call per module installed
+    .AddPostgres()      // or .AddMarten(...) or .AddSqlite(...): one database module, and .AddKafka(...) beside it
     .AddKafka(kafka => kafka.AddCluster("orders", consumerConfig));
 
 app.MapDataStudio();
@@ -31,7 +32,7 @@ app.MapDataStudio();
 
 The shell has no pages of its own but two: the front page at `/studio`, one tile per module in the order the host added
 them, and Activity at `/studio/activity`; each module's pages are under its own segment (`/studio/postgres`,
-`/studio/marten`, `/studio/kafka`). It references ASP.NET Core and nothing else: no database driver, no Marten, no Kafka
+`/studio/marten`, `/studio/sqlite`, `/studio/kafka`). It references ASP.NET Core and nothing else: no database driver, no Marten, no Kafka
 client. A host that adds the packages and never calls `MapDataStudio()` is the application it was.
 
 MIT licensed. See the repository README for the rest.

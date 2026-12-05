@@ -4,11 +4,11 @@ What each page of each module shows, and what it needs to show it.
 
 ## Screens
 
-Each module's pages are under a segment of their own below the mount: `/studio/marten/…`, `/studio/postgres/…` and
+Each module's pages are under a segment of their own below the mount: `/studio/marten/…`, `/studio/postgres/…`,
 `/studio/sqlite/…` and `/studio/kafka/…`. The shell has two of its own, the front page and Activity. A 404 is what an address that names none of
 them gets: there are no aliases for another spelling. Below, the shell's screens come first, then the Marten module's, then
-the Postgres module's (which a Marten host shows over the databases of its stores, and says so where the pages differ), and
-then the Kafka module's.
+the Postgres module's (which a Marten host shows over the databases of its stores, and says so where the pages differ), then
+the SQLite module's, and then the Kafka module's.
 
 ### The shell
 

@@ -21,6 +21,8 @@ build/                                   The Fallout orchestrator. `build/` is a
   Build.Publish.cs                       Pack (the twelve packages, one version) + the in-build nuget.org OIDC token exchange (D15)
   Build.Marten.cs                        --marten-version: the floor, the latest-tested Marten or an exact one (D3)
   Build.Npgsql.cs                        --npgsql-version and NpgsqlPass, the Postgres module's latest-Npgsql pass (D30)
+  Build.Dekaf.cs                         --dekaf-version: the Dekaf driver's floor, latest-tested Dekaf or an exact one (D36)
+  Build.Sqlite.cs                        --sqlite-version: the SQLite module's floor, latest-tested Microsoft.Data.Sqlite.Core or an exact one (D52)
   Build.Confluent.cs                     --confluent-version: the Kafka module's floor, latest-tested Confluent.Kafka or an exact one (D36)
 build/Extensions/                        Vendored Cake helpers (StringExtensions) - do not edit
 src/                                     The shipped libraries, and nothing else: the shell, the three modules and the engines

@@ -30,24 +30,21 @@ The sixth preview of 3.0.
   native SQLite: it references `Microsoft.Data.Sqlite.Core` (floor `8.0.0`), never `Microsoft.Data.Sqlite` or a bundle, so the library your application runs
   is the one that reads. A host runs one database module (`.AddSqlite()` beside `.AddPostgres()` or `.AddMarten()` is refused). See `docs/sqlite.md`.
 - SQLite: every statement the studio runs, a visitor's console statement included, runs on a connection of its own that can only read: opened read-only and
-  never pooled, with `PRAGMA query_only` on, an authorizer that denies everything but reads (and `ATTACH`, which also stops `VACUUM INTO`), a 2 s busy
+  never pooled, with `PRAGMA query_only` on, an authorizer that allows only reads and denies `ATTACH`, which also stops `VACUUM INTO`, a 2 s busy
   timeout, a 64 MiB value limit and an interrupt at `QueryTimeout`. A private `:memory:` database is refused, saying why.
-- SQLite: the SQL console, one statement at a time, read-only on that connection, with a 1 MiB value limit (a larger stored value is not selected in the
-  console; `length()` still answers for it), a 100-column and a 127-argument limit, and `EXPLAIN QUERY PLAN` drawn as a tree; there is no
-  `EXPLAIN ANALYZE` and no notice channel, so it has neither. `QueryTimeout` stops a statement between rows, not inside one. **It is refused on a SQLite older than 3.50.2** (CVE-2025-6965), or one whose version cannot be read, before any
+- SQLite: the SQL console, one statement at a time, read-only on that connection, with a 64 KiB value limit (it shows at most 1,024 characters of a cell; a larger stored
+  value is not selected, while `length()`, `typeof()` and `octet_length()` still answer), a 32 KiB statement limit and a 100-column limit, set after it has read
+  the schema (a `select` through a view wider than 100 columns is refused in the console; the browser reads it), and `EXPLAIN QUERY PLAN` drawn as a tree; there is no
+  `EXPLAIN ANALYZE` and no notice channel, so it has neither. `QueryTimeout` stops a running statement, a long `count(*)` included; what it cannot stop is one function call that builds one value, which the limits bound. **It is refused on a SQLite older than 3.50.2** (CVE-2025-6965), or one whose version cannot be read, before any
   connection is made, and there is no override: a distribution that backported the fix to an older SQLite is refused by version too, so update the SQLite your
-  application runs.
+  application runs. The database browser needs SQLite 3.37 or later (below it its pages say so; the Overview, Connection and Storage pages keep working).
 - SQLite: a row key, cursor or locator in an address carries the value's storage class (SQLite types a value, not a column), a primary key is the row key only
   where it cannot be NULL, and any other rowid table is read by `rowid`, with a note that `VACUUM` may renumber the rowids of a table with no
   `INTEGER PRIMARY KEY`. A trigger has no function and no state, so its grid has neither column. A failed read is titled in SQLite's own words, and its code chip
   says "SQLite result code" where Postgres says "SQLSTATE".
-- The SQL console's Explain button says what the module plans the statement with: `EXPLAIN QUERY PLAN` for SQLite, `EXPLAIN (FORMAT JSON)` for Postgres and
-  Marten, which is what it said before.
 - **Fix, every database module:** the "Show the rows" link of a foreign-key cell is no longer offered when any part of a composite key is cut on the server
-  (as it is not for a blob part): the link would have filtered on the other parts alone and shown more rows than the key names.
-- The build adds `--sqlite-version` (env `SQLITE_VERSION`: `floor`, `latest` or an exact version), as it has for Marten, Npgsql, Confluent.Kafka and Dekaf;
-  `Pack` packs `DataStudio.Sqlite` at the `Microsoft.Data.Sqlite.Core` floor only and asserts its nuspec (exact pins on `DataStudio`, `DataStudio.Database.Core`
-  and `DataStudio.Database`, the floor, no bundle). Nothing about the other packages changes.
+  (as it is not for a blob part): the link would have filtered on the other parts alone and shown more rows than the key names. A composite key with a NULL part references nothing (MATCH SIMPLE), so it gets no
+  link either.
 
 # 3.0.0-preview.5
 

@@ -20,7 +20,9 @@ dotnet add package DataStudio.Sqlite --prerelease
 The package references `DataStudio` (the shell: the mount, the layout, the front page, Activity and the static assets),
 `DataStudio.Database` (the pages and services the database modules share) and `DataStudio.Database.Core` (what the kit and the
 engines share, with no ASP.NET Core and no driver), each at exactly its own version, and `Microsoft.Data.Sqlite.Core` (floor
-`8.0.0`, tested at 8.0.0, 9.0.0, 10.0.0 and 10.0.15). **No native SQLite comes with it**: the module references
+`8.0.0`, tested at 8.0.0, 9.0.0, 10.0.0 and 10.0.15). **It needs a SQLite of 3.37 or later for the database browser** (`pragma_table_list`),
+and 3.50.2 or later for the SQL console; the Overview, Connection and Storage pages need none ([the browser's own floor](#the-browsers-own-floor),
+[the version refusal](#the-version-refusal)). **No native SQLite comes with it**: the module references
 `Microsoft.Data.Sqlite.Core`, never the `Microsoft.Data.Sqlite` meta package or a `SQLitePCLRaw` bundle, because a bundle would replace
 the library your application already runs (an encryption build such as SQLCipher, or the operating system's). The studio reads
 through whatever SQLite your application initialised. It targets `net10.0` and references no Npgsql, Marten, JasperFx, Weasel or
@@ -139,7 +141,7 @@ module never relies on its own parsing of a statement.
 
 1. **A connection of the studio's own.** It is built from the connection string of the application's data source, every other
    keyword the application set kept (`Password`, `Foreign Keys`, ...), with `Mode=ReadOnly`, `Pooling=False`, a private cache for a
-   file, a 2 s busy timeout (so a read never holds the application's own writer for long) and a 64 MiB value limit (so one
+   file, a 2 s busy timeout (a studio read waits for the application's writer for at most that long; how long a read holds the writer off is `QueryTimeout`'s) and a 64 MiB value limit (so one
    `randomblob(900000000)` cannot make the host process allocate a gigabyte). It is never taken from the host's `DbDataSource`, and
    never pooled.
 2. **`PRAGMA query_only = 1`.**
@@ -190,35 +192,47 @@ size is known only where the library is compiled with the `dbstat` table. The St
 it reads every page of the file, so it runs inside `QueryTimeout`, needs `BrowseDatabase`, is audited whether it completes, fails or
 is refused, and says so plainly when the library has no `dbstat`. The browser's own lists never measure a table.
 
+### The browser's own floor
+
+The database browser (Tables, a table's columns, keys and rows, Relationships and Find) reads the catalog through `pragma_table_list`, which SQLite
+has from **3.37**. On an older library each of those pages says so in one sentence, naming the version it found and the floor, and reads nothing
+else; the Overview, the Connection page and the Storage page read none of it and keep working, and the console is a separate refusal (3.50.2, below). Several
+long-term-support distributions ship a SQLite older than 3.37: update the SQLite your application runs, as for the console.
+
 ## The SQL console
 
 Behind `RunSql`, and the same guard as every other read (the connection above): **one statement at a time** on the studio's own
 read-only connection, prepared under the authorizer. SQLite's own prepare tail, never a splitter of the studio's, says whether a
 second statement follows, and one is refused. A write, `ATTACH`, a writing pragma, `load_extension()` or an `EXPLAIN QUERY PLAN` of
-any of them is refused at prepare, so nothing ran. The row cap (`MaxSqlConsoleRows`) stops the reader and no `limit` is ever appended
+any of them is refused at prepare, so nothing ran. (`VACUUM` is refused at its first step instead, by the `ATTACH` it runs, and nothing is
+written.) The row cap (`MaxSqlConsoleRows`) stops the reader and no `limit` is ever appended
 to what you typed; a statement that runs past `QueryTimeout` is interrupted. **Explain** draws the statement's `EXPLAIN QUERY PLAN` as
 a tree, and nothing runs. SQLite has no `EXPLAIN ANALYZE` and no notice channel, so the console has neither a button nor a tab for
 them.
 
 **What bounds it.** The console runs inside the application's own process, on a read-only connection of its own, so a statement the visitor
-types shares the process's memory and CPU with the application. `QueryTimeout` stops a statement **between rows, not inside one row**:
-`sqlite3_interrupt` is checked as SQLite steps, so a single row is bounded by limits instead. Those limits are set on the console's
-connection only (the browser's own connection keeps its 64 MiB value limit, and reads values up to that size):
+types shares the process's memory and CPU with the application. SQLite checks the interrupt while it works through a statement, so
+`QueryTimeout` stops a running statement, a long `count(*)` included, but not **one function call that builds one value** (a long `printf`, a
+large `replace`); the limits below bound that. The console's connection **reads the database's schema first, and then lowers its own limits** (the
+browser's own connection keeps its 64 MiB value limit and reads values up to that size):
 
-- **a value the console builds or reads is at most 1 MiB.** A larger stored value is not selected in the console (the statement fails
-  with `SQLITE_TOOBIG`); `length()` of it still answers, and the database browser's pages show its start, but `substr()` cannot cut it
-  (SQLite loads the whole value first);
-- **a result has at most 100 columns**: a statement with more is refused before it runs;
-- **a function call has at most 127 arguments.** A table, view or trigger of the database that itself uses a function with more
-  arguments makes the console refuse to run on that database, with a sentence saying so; the database is not damaged, and the browser
-  reads it.
+- **a value the console builds or reads is at most 64 KiB.** The console shows at most 1,024 characters of a cell, so nothing it could show is
+  lost. A larger stored value is not selected in the console (the statement fails with `SQLITE_TOOBIG`), while `length()`, `typeof()` and
+  `octet_length()` of it still answer, and the database browser shows its start;
+- **a statement is at most 32 KiB**;
+- **a result, or an intermediate row, has at most 100 columns.** A `select` through a host view wider than 100 columns is therefore refused in
+  the console; the browser reads it.
+
+**What this bounds.** The memory a statement can make SQLite use grows with the statement's length, and at these limits it stays under about
+300 MB for the longest statement the console accepts.
 
 **Extensions and functions the application registers.** Anything the application registers for its whole process (a loadable extension
 it initialised at start, a function added to every connection) is reachable from the console as from any connection of that process; the
 studio cannot tell such a function from SQLite's own. `load_extension()` itself is refused by the authorizer, and so is `fts3_tokenizer`.
 
 The gate and the audit are the database kit's, as the Postgres console's are: the capability, the scope and the write policy are
-asked, and the statement is recorded in the Activity log (escaped, and kept whole up to the circuit's 32 KB receive bound).
+asked, and the statement is recorded in the Activity log (escaped, on one line, its first 200 characters) and, whole up to the circuit's 32 KB receive
+bound, in the application's own log (events 9204 and 9205).
 
 ### The version refusal
 
@@ -226,12 +240,13 @@ asked, and the statement is recorded in the Activity log (escaped, and kept whol
 > **The console is off on a SQLite older than 3.50.2**, which fixes CVE-2025-6965: memory corruption through a query with more
 > aggregate terms than the columns available, which a statement typed in the console could reach. It is also off where the library's
 > version cannot be read. Every run and plan is refused before a connection is made, after the capability and the scope are asked, so
-> a visitor without `RunSql` never learns the version.
+> a visitor without `RunSql` never reaches the check. (The Overview and Connection pages show the library's version to anyone the source
+> policy admits.)
 
 **There is no override, and a backport does not lift it.** A SQLite below 3.50.2 is refused even when a distribution patched it for
 CVE-2025-6965 (an operating system's package, say): the check is by version, because the studio can read the version and not the patch. Update the SQLite your
 application runs - its `SQLitePCLRaw` bundle, its encryption build, or the system library. The studio's own pages, which build their
-statements, are not affected, and the console's page says which version it found and why it is off.
+statements, are not affected by this refusal (the browser has a floor of its own, [below](#the-browsers-own-floor)), and the console's page says which version it found and why it is off.
 
 ## Options
 
@@ -265,6 +280,8 @@ failed or was refused. A value a visitor could shape reaches the log only escape
 - **It reads, and never writes.** There is no capability that changes a database, a file or a pragma that writes.
 - **No native SQLite is shipped or replaced.** What the library can do - `dbstat`, FTS5, the version - is the application's own
   library's, and the pages say when it cannot.
+- **The browser needs SQLite 3.37 or later, and the console 3.50.2 or later.** On an older library the pages say so; the Overview, Connection
+  and Storage pages need neither.
 - **A private in-memory database cannot be read**, and a shared-cache one is read with table locks for the call.
 - **A value larger than 64 MiB cannot be selected.** The module never shows a value that size.
 - **No health advisor, sessions or statements pages.** SQLite is a library in your process: there is no server, no sessions, no
