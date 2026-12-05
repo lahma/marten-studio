@@ -109,6 +109,12 @@ internal static class FisherWords
     /// </summary>
     public const string LeftOverByRemovedType = "left over by a removed Fisher type";
 
+    /// <summary>What a table of another registered Fisher store, found in a file, is refused with: it is that store's, and its rows are read where that store's own scope applies.</summary>
+    public const string OtherStoreTable = "It is another Fisher store's table in this file: Data Studio shows its rows when you browse that store, never from here.";
+
+    /// <summary>The reason a store gives when it will not say why it could not be built.</summary>
+    public const string UnknownReason = "unknown reason";
+
     /// <summary>The module's declarations are asked about something that is not a Fisher store.</summary>
     public const string NotAFisherSource = "Data Studio's Fisher module declares the objects of a Fisher store only.";
 

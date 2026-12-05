@@ -1,4 +1,5 @@
 using Fisher;
+using Fisher.Storage;
 
 using Weasel.Core;
 using Weasel.Core.Migrations;
@@ -92,6 +93,18 @@ internal static class FisherStoreShapeReader
 
                         break;
                 }
+            }
+        }
+
+        // A tenant registry that lives in a store's own file under a schema name of its own (tenantsx_fi_tenants) carries no store's prefix and holds connection strings: it is the store's, bookkeeping,
+        // and never read raw. Its name is the registry's own pure getter; the registry is never asked to list or build anything.
+        if (store.Tenancy is DynamicTenancy { Source: MasterTableTenantSource registry })
+        {
+            string registryTable = registry.QualifiedTableName.Trim('"');
+
+            if (registryTable.Length > 0)
+            {
+                Add(objects, registryTable, StoreObjectKind.Infrastructure, null);
             }
         }
 
