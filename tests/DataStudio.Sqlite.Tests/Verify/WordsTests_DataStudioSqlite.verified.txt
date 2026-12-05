@@ -29,7 +29,7 @@ SQLite has no notices to raise.
 Explain draws this statement's query plan here - as does an EXPLAIN QUERY PLAN you type.
 
 [ConsoleNote]
-One statement at a time, on a connection that only reads: the file is opened read-only (a shared-memory database cannot be), `PRAGMA query_only` is on, and an authorizer refuses anything that writes, attaches a database or loads code. No value over 1 MiB and no result of over 100 columns is read. A statement that runs past the query timeout is interrupted, a long scan or count included; what cannot be interrupted is one function call that builds one value, which the limits bound. The row cap stops the reader; no `limit` is ever appended to what you typed. Explain draws the statement's query plan as SQLite plans it, and nothing runs.
+One statement at a time, on a connection that only reads: the file is opened read-only (a shared-memory database cannot be), `PRAGMA query_only` is on, and an authorizer refuses anything that writes, attaches a database or loads code. It runs in the application's own process, so it is bounded by what it asks for: no value over 64 KiB, no statement over 32 KiB and no result, subquery or view of over 100 columns is read. A statement that runs past the query timeout is interrupted, a long scan or count included; what cannot be interrupted is one function call that builds one value, which the limits bound. The row cap stops the reader; no `limit` is ever appended to what you typed. Explain draws the statement's query plan as SQLite plans it, and nothing runs.
 
 [ConsolePlanNotATree]
 This plan's lines do not form a tree, so it cannot be drawn.
@@ -394,7 +394,7 @@ There is no statement to run, only comments.
 Refused by the read guard. The SQL console only reads: the connection is read-only, query_only is on and an authorizer allows only reads, so a statement that writes, attaches a database or loads code is refused, and nothing is written.
 
 [ConsoleValueTooLarge]
-A value is larger than the 1 MiB the SQL console reads. Only length() works on it; the database browser's table pages show its start.
+A value is larger than the 64 KiB the SQL console reads. length(), typeof() and octet_length() work on it, and the database browser's table pages show its start.
 
 [FactoryReturnedNoDataSource]
 The factory returned no data source.
@@ -561,17 +561,17 @@ The statement did not finish within <seconds> s and was stopped.
 [ConsoleLibraryTooOld("<version>")]
 The SQL console is off: this application's SQLite is <version>, older than 3.50.2, which fixes CVE-2025-6965 (memory corruption through a query with more aggregate terms than the columns available), and a statement typed here could reach it. The application's SQLite comes from its SQLitePCLRaw bundle, an encryption build or the operating system, and is updated there. The studio's own pages, which build their statements, are not affected.
 
-[ConsoleSchemaFunctionLimit(3)]
-A table, view or trigger of this database uses a function with more than 3 arguments, which the SQL console's connection does not read, so no statement can run here. The database is not damaged, and the database browser's pages read it.
-
 [ConsoleStatementFailed("<code>")]
 SQLite could not run the statement (<code>).
+
+[ConsoleStatementTooLong(3, 5)]
+This statement is longer than the 0 KiB the SQL console reads, or holds a literal longer than 0 KiB. Nothing ran.
 
 [ConsoleTimedOut("<optionName>", "<seconds>")]
 Statement timed out after <seconds> s. <optionName> is what sets that.
 
-[ConsoleTooManyColumns(3, 5)]
-This statement returns 3 columns, and the SQL console returns at most 5: name the columns you want. Nothing ran.
+[ConsoleTooManyColumns(3)]
+A result, a subquery or a view of this statement has more than 3 columns, which the SQL console does not read: name the columns you want, in each. Nothing ran.
 
 [DataSourceCouldNotBeBuilt("<key>")]
 Data source '<key>' could not be built; the server log says why.

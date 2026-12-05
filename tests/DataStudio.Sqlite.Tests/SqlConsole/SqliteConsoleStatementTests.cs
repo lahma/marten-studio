@@ -326,7 +326,7 @@ public sealed class SqliteConsoleStatementTests
         result.Error!.SqlState.Should().Be("SQLITE_TOOBIG");
         result.Error.MessageText.Should().Contain("too big");
         engine.DescribeError(result.Error, TimeSpan.FromSeconds(30), bed.Context.Services.GetService<DataStudio.Database.Services.Settings.IDatabaseSettings>()!.Text)
-            .Should().Be(SqliteWords.ConsoleValueTooLarge).And.Contain("1 MiB");
+            .Should().Be(SqliteWords.ConsoleValueTooLarge).And.Contain("64 KiB");
     }
 
     [Theory]
