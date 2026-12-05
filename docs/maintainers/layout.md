@@ -111,7 +111,8 @@ src/DataStudio.Fisher/                        The Fisher module's Razor Class Li
 src/DataStudio.Fisher/Components/             The module's own Razor imports
 src/DataStudio.Fisher/Components/Pages/       The module's own pages: its home, a placeholder that draws the SQLite overview until the store kit's overview replaces it
 src/DataStudio.Fisher/Internal/               The version guard
-src/DataStudio.Fisher/Services/               What makes the module itself: its descriptor, settings, words and routes
+src/DataStudio.Fisher/Internal/Sql/           The Fisher module's SQL (hard rule 4): tenant discovery for conjoined tenancy and the read of a tenant registry, on the SQLite module's read-only connection
+src/DataStudio.Fisher/Services/               What makes the module itself: its descriptor, settings, words and routes; the store registry, the sources over each store's files and tenancy
 
 src/DataStudio.Marten/                        The Marten Razor Class Library: public API, the store-facing services,
                                          pages and checks, and Internal/; references the Postgres module
