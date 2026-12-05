@@ -82,6 +82,38 @@ public class FisherEventReadsTests
         }
     }
 
+    /// <summary>REVIEW-P404 finding 1: Fisher's default error policy parks a failing identity, so the shape says so and the Dead letters page can explain its empty list.</summary>
+    [Fact]
+    public async Task The_shape_says_failures_are_parked_on_fishers_default_policy()
+    {
+        (FisherStoreFile file, ServiceProvider host, IServiceScope scope, FisherEventDataService events) = await OpenAsync();
+        await using (file)
+        using (host)
+        using (scope)
+        {
+            (await events.DescribeAsync(Plain, Token)).ParksFailures.Should().BeTrue();
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    public async Task The_shape_parks_failures_only_where_the_store_parks_apply_or_serialization_errors(bool parkApply, bool parkSerialization, bool expected)
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = FisherHost.Build(null, services => services.AddFisher(o =>
+        {
+            FisherStoreFile.Configure(o, file.FilePath, tenanted: false);
+            o.Projections.Errors.ApplyErrors = parkApply ? JasperFx.Events.Daemon.ProjectionErrorAction.Park : JasperFx.Events.Daemon.ProjectionErrorAction.Skip;
+            o.Projections.Errors.SerializationErrors = parkSerialization ? JasperFx.Events.Daemon.ProjectionErrorAction.Park : JasperFx.Events.Daemon.ProjectionErrorAction.Skip;
+        }));
+        using IServiceScope scope = host.CreateScope();
+
+        (await Service(scope).DescribeAsync(Plain, Token)).ParksFailures.Should().Be(expected);
+    }
+
     [Fact]
     public async Task The_shape_of_a_conjoined_store_is_conjoined_with_tags_and_a_natural_key()
     {

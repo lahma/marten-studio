@@ -620,9 +620,9 @@ internal sealed partial class FisherProjectionDataService : IProjectionDataServi
             new SkippedErrors(continuous.SkipApplyErrors, continuous.SkipUnknownEvents, continuous.SkipSerializationErrors))
         {
             ContinuousParks = new SkippedErrors(
-                continuous.ApplyErrors == ProjectionErrorAction.Park,
+                FisherErrorParking.ParksApply(continuous),
                 false,
-                continuous.SerializationErrors == ProjectionErrorAction.Park),
+                FisherErrorParking.ParksSerialization(continuous)),
         };
     }
 
