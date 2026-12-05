@@ -164,14 +164,14 @@ The rules that hold in every directory are whole here. The others are in their a
     behaviour is to stop and report the question, never to guess. Full text: hard rule 13.
 
 16. **The fences are the assemblies.** The references run one way: Marten → Postgres → kit → shell, Marten → store kit → kit, shell and core, kit → core, Postgres → engine → core,
-    Sqlite → kit, shell and core, Fisher → Sqlite, kit, shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core, Kafka.Dekaf → Kafka.Core, Kafka.Wolverine → Kafka.Core
+    Sqlite → kit, shell and core, Fisher → Sqlite, store kit, kit, shell and core, Kafka → shell and Kafka.Core, Kafka.Confluent → Kafka.Core, Kafka.Dekaf → Kafka.Core, Kafka.Wolverine → Kafka.Core
     (the core is `DataStudio.Database.Core`, the kit `DataStudio.Database`, the store kit `DataStudio.JasperFx`). **The shell, `src/DataStudio`, references ASP.NET Core and nothing
     else** (`ShellFenceTests`). **The core references no ASP.NET Core, no driver and no `DataStudio.*` project** (`DatabaseCoreFenceTests`);
     **the kit references the shell, the core and ASP.NET Core only**, no driver, no store library, no Kafka client and no other module
     (`DatabaseFenceTests`); **the SQLite module references the shell, the core, the kit and `Microsoft.Data.Sqlite.Core` only**, never a native SQLite
     bundle (`SqliteFenceTests`). **The store kit references the shell, the core, the database kit, ASP.NET Core and `JasperFx.Events` with what it brings only**: no Marten, Weasel, Npgsql,
     `Microsoft.Data.Sqlite*`, Fisher, Postgres module or engine, SQLite module or Kafka, and its source names none of them (`StoreKitFenceTests`). **The Fisher module references the shell, the core, the database kit,
-    the SQLite module, Fisher and what Fisher brings only** (Fisher's own `Microsoft.Data.Sqlite` and e_sqlite3 bundle are allowed through Fisher alone, never through the SQLite module): no Npgsql, Marten, Weasel.Postgresql,
+    the store kit, the SQLite module, Fisher and what Fisher brings only** (Fisher's own `Microsoft.Data.Sqlite` and e_sqlite3 bundle are allowed through Fisher alone, never through the SQLite module): no Npgsql, Marten, Weasel.Postgresql,
     Kafka client, Wolverine or other module (`FisherFenceTests`). **The Postgres module and the engine, `src/DataStudio.Postgres` and
     `src/DataStudio.Postgres.Diagnostics`, reference no Marten, JasperFx or Weasel assembly or package**, directly, through a
     project or transitively: `PostgresFenceTests` holds that line at the project files, the restore graphs, the built
@@ -293,7 +293,7 @@ Full text: [authorization.md](docs/maintainers/authorization.md#d5).
 **D12 — The data seam is internal, across every assembly.** Per-area service interfaces (`IDocumentDataService`,
 `IEventDataService`, …) are internal, with `InternalsVisibleTo` for the test projects and along the references: from the shell, the core and the database kit to
 the store kit and the Fisher module, from the shell to the kit and the modules, from the core to the engine, the kit, the Postgres, Marten and SQLite modules, from the engine to the Postgres and Marten modules, from the
-kit to the Postgres, Marten and SQLite modules, from the Postgres module to the Marten module, from the SQLite module to the Fisher module, from the store kit to the Marten module, and from
+kit to the Postgres, Marten and SQLite modules, from the Postgres module to the Marten module, from the SQLite module to the Fisher module, from the store kit to the Marten and Fisher modules, and from
 `DataStudio.Kafka.Core` to the Kafka module, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Wolverine` (D30). Each package's *registration* surface is
 snapshot-tested: the shell's two static classes and two classes; the Postgres module's one static class, two classes and one record; the Marten
 module's two static classes, two classes and two records; the Kafka module's one static class, two classes and one record; the Fisher module's one static class, two classes and one record; the core's, the database kit's and the store kit's nothing at all; the engine's
@@ -317,7 +317,7 @@ with a fresh Read. Then they Read only the topic document(s) the routing table n
 
 **D30 — One shell, three modules, and an engine you can take alone.** `DataStudio` is the shell every module draws into;
 `DataStudio.Postgres` is the database module, Marten-free (hard rule 16), built on the database kit and its core (D51), and `DataStudio.Marten` is built on it, and on the store kit (D53), through
-`InternalsVisibleTo` and exact version pins, not a public extension API, and `AddMarten()` first runs `PostgresVersionGuard`, which checks the store kit too; `DataStudio.Fisher` (D54) is built on the SQLite module the same way, and `AddFisher()` first runs `FisherVersionGuard` (the SQLite module, the database kit, the core and the shell);
+`InternalsVisibleTo` and exact version pins, not a public extension API, and `AddMarten()` first runs `PostgresVersionGuard`, which checks the store kit too; `DataStudio.Fisher` (D54) is built on the SQLite module the same way, and `AddFisher()` first runs `FisherVersionGuard` (the SQLite module, the store kit, the database kit, the core and the shell);
 `DataStudio.Kafka` (D34) needs no database. The engine, `DataStudio.Postgres.Diagnostics` (health sweep and checks, facts,
 sources, `IPostgresDiagnostics`, the health-check export, `PostgresDiagnosticsOptions` and `AddPostgresDiagnostics`), has no
 ASP.NET Core in it and the same exact-pin discipline one level down: the Postgres module is packed with
