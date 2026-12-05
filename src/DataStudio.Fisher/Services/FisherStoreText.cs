@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Fisher.Internal.Sql;
 using DataStudio.Services.Json;
 using DataStudio.StoreKit.Services.Settings;
 
@@ -164,7 +165,7 @@ internal sealed class FisherStoreText : StoreText
 
     /// <inheritdoc />
     public override string BulkSoftDeleteMessage(string alias) =>
-        $"'{alias}' is soft-deleted, so these rows stay in the table and Fisher's own queries stop returning them. Each one can be undeleted from its own page.";
+        $"'{alias}' is soft-deleted, so these rows stay in the table and Fisher's own queries stop returning them. Each one can be undeleted from its own page. Fisher deletes one document at a time, so each id has its own outcome.";
 
     /// <inheritdoc />
     public override string SoftDeletedBadgeTitle => "Soft-deleted: still in the table, hidden from Fisher's own queries";
@@ -187,7 +188,7 @@ internal sealed class FisherStoreText : StoreText
     public override string NoUpsertFunctionTitle => "Fisher writes through inline statements and creates no per-document upsert function";
 
     /// <inheritdoc />
-    public override string StoredSizeTitle => "length(data) - the byte length of the stored JSON text";
+    public override string StoredSizeTitle => "length(cast(data as blob)) - the byte length of the stored JSON text";
 
     /// <inheritdoc />
     /// <remarks>Not reached: a duplicated field is a generated column on a Fisher table, so it cannot disagree with the JSON it is computed from.</remarks>
@@ -214,10 +215,10 @@ internal sealed class FisherStoreText : StoreText
     // ---- Streams, events and tags ----
 
     /// <inheritdoc />
-    public override string TimeTravelTenantNote => "Folds only the events appended under this tenant, as the timeline shows; Fisher's own aggregate folds every event of the stream. Choose All tenants to replay it as Fisher does.";
+    public override string TimeTravelTenantNote => "Folds the events appended under this tenant, as the timeline shows. On a conjoined Fisher store a stream belongs to one tenant, so this is Fisher's own aggregate of the stream.";
 
     /// <inheritdoc />
-    public override string StepperTenantNote => "Folds only the events appended under this tenant, as the stream's timeline shows; Fisher's own aggregate folds every event of the stream. Choose All tenants to step it as Fisher folds it.";
+    public override string StepperTenantNote => "Folds the events appended under this tenant, as the stream's timeline shows. On a conjoined Fisher store a stream belongs to one tenant, so this is how Fisher folds it.";
 
     /// <inheritdoc />
     public override string ArchivedStreamNote => "Its events are still here and are still replayable, but Fisher's queries skip them unless a query asks for archived events, and the async daemon does not feed them to projections.";
@@ -235,7 +236,7 @@ internal sealed class FisherStoreText : StoreText
 
     /// <inheritdoc />
     public override string AggregateVersionPastEnd(string streamVersion, string version) =>
-        $"This stream ends at version {streamVersion}, and version {version} is past it. Fisher returns nothing rather than the last state it had.";
+        $"This stream ends at version {streamVersion}, and version {version} is past it, so there is no state of the stream at that version.";
 
     /// <inheritdoc />
     public override string StepperStopsHere => "The stepper stops here. Fisher's aggregate of this stream at this version, or any later one, is this failure, so nothing after it is folded. The aggregate before it is shown below.";
@@ -282,7 +283,7 @@ internal sealed class FisherStoreText : StoreText
 
     /// <inheritdoc />
     public override string TagsDeferred(string table, long threshold) =>
-        $"Tags are not shown yet: {table} holds more than {threshold.ToString("N0", CultureInfo.InvariantCulture)} rows (FisherOptions.ExactCountThreshold), and a tag table is keyed by value rather than by event, so finding one page's tags reads the whole table. Load them to pay that once, for the events on the page now; events that arrive later are shown without tags until you load again.";
+        $"Tags are not shown yet: {table} holds more than {threshold.ToString("N0", CultureInfo.InvariantCulture)} rows (FisherOptions.ExactCountThreshold). Load them to read the tags of the events on the page now; events that arrive later are shown without tags until you load again.";
 
     /// <inheritdoc />
     public override string DeleteEventReason(string eventTypeName) =>
@@ -335,10 +336,10 @@ internal sealed class FisherStoreText : StoreText
 
     /// <inheritdoc />
     public override string TaggedStreamRefused(string? table) =>
-        "SQLite refused to delete the folded events: they carry DCB tags, and " + (string.IsNullOrEmpty(table) ? "a tag table" : table) + " references each tagged event by a foreign key with no cascade. Nothing was changed - Fisher's compaction is one transaction.";
+        "The database refused to delete the folded events, which carry DCB tags kept in " + (string.IsNullOrEmpty(table) ? "a tag table" : table) + ". Fisher deletes a folded event's tag rows with it, so this is not expected: check the stream before compacting it again.";
 
     /// <inheritdoc />
-    public override string CompactionArchivedBeforeRead => "Nothing was compacted: the stream was archived before Fisher read it, and Fisher's stream fetch never returns archived events.";
+    public override string CompactionArchivedBeforeRead => "Nothing was compacted: fi_streams.compacted_version did not move.";
 
     /// <inheritdoc />
     public override string CompactionStillAt(string through, bool skipping, string planned) =>
@@ -405,8 +406,8 @@ internal sealed class FisherStoreText : StoreText
         $"Only tenant {tenant}'s stream with this id is touched: every statement Fisher runs is narrowed to that tenant.";
 
     /// <inheritdoc />
-    /// <remarks>Fisher's tag tables reference <c>fi_events(seq_id)</c> by a foreign key; whether its compaction deletes the tag rows first is unconfirmed, so the sentence says only what the schema guarantees.</remarks>
-    public override string CompactionTagTablesRefuse => "This store keeps DCB tags in tag tables, and each tag row references its event by a foreign key: if an event before the last carries a tag, SQLite may refuse the delete, and then nothing changes.";
+    /// <remarks>Not reached: Fisher's compaction deletes the tag rows of the folded events first (<c>DeleteEventsOperation</c>, read at <c>v2.0.0-rc.4</c>), so the kit's plan takes its tag-rows-fold-with-the-events branch.</remarks>
+    public override string CompactionTagTablesRefuse => "This store keeps DCB tags in tag tables. Fisher deletes the tag rows of the folded events before the events themselves, so a tagged stream compacts like any other.";
 
     /// <inheritdoc />
     /// <remarks>Not reached: Fisher skips no event.</remarks>
@@ -478,7 +479,7 @@ internal sealed class FisherStoreText : StoreText
     public override string OrphanCallLead => "From the host's own code, through Fisher - database is this database's FisherDatabase. This is the call the Remove button runs, where CorrectProgression is on:";
 
     /// <inheritdoc />
-    public override string OrphanSqlNote => "It removes one progression row in this database and nothing else: the documents and tables the projection wrote stay. Fisher's call first ensures the event store's storage, as every write to it does. Run it once the rename or removal has shipped, in the database this page is about. A row the daemon may still read has none here.";
+    public override string OrphanSqlNote => "It removes one progression row in this database and nothing else: the documents and tables the projection wrote stay. Fisher's call deletes the row on the file's own connection and leaves a missing table as it is. Run it once the rename or removal has shipped, in the database this page is about. A row the daemon may still read has none here.";
 
     /// <inheritdoc />
     public override string? OrphanRemovalCall(string name) =>
@@ -490,7 +491,7 @@ internal sealed class FisherStoreText : StoreText
 
     /// <inheritdoc />
     public override string RemoveOrphanMessage(string name, string? databaseAutoCreate, string? lastWritten) =>
-        "This removes the row " + name + " from fi_event_progression in this database, and nothing else: the documents and tables the projection wrote stay. Fisher's call first ensures the event store's storage under the store's AutoCreate" + (databaseAutoCreate is { Length: > 0 } auto ? " (" + auto + " for this database)" : string.Empty) + ", as every write to it does. " + (lastWritten is { Length: > 0 } written ? "The row was last written " + written + ". " : string.Empty) + "Remove it once the rename or removal has shipped: an instance still running the old deployment may write it again. A projection registered again under this name and version would resume from its position rather than replay from the first event.";
+        "This removes the row " + name + " from fi_event_progression in this database, and nothing else: the documents and tables the projection wrote stay. Fisher's call deletes the row on the file's own connection and leaves a missing table as it is. " + (lastWritten is { Length: > 0 } written ? "The row was last written " + written + ". " : string.Empty) + "Remove it once the rename or removal has shipped: an instance still running the old deployment may write it again. A projection registered again under this name and version would resume from its position rather than replay from the first event.";
 
     /// <inheritdoc />
     public override string RemovalAlreadyGone(string name) =>
@@ -537,8 +538,9 @@ internal sealed class FisherStoreText : StoreText
         $"{count} `{typeName}` events have no registered type, but `{loaded}` is loaded: Fisher would read these as `{clr}` and register it on first read; register it with `opts.AddEventType<{clr}>()`. Their members are not compared.";
 
     /// <inheritdoc />
+    /// <remarks><paramref name="schema" /> is the store's <c>DatabaseSchemaName</c>: SQLite has the one schema, and Fisher prefixes the table's name instead (<c>fi_events</c>, or <c>&lt;schema&gt;_fi_events</c>).</remarks>
     public override string ShapeEventColumnsMissing(string schema, IReadOnlyList<string> missing) =>
-        $"{schema}.fi_events has no {(missing.Count == 1 ? "column" : "columns")} {string.Join(", ", missing)}, which this store's configuration reads. Apply the pending change from the Schema screen, then check again.";
+        $"{FisherSqlText.Prefix(schema)}events has no {(missing.Count == 1 ? "column" : "columns")} {string.Join(", ", missing)}, which this store's configuration reads. Apply the pending change from the Schema screen, then check again.";
 
     /// <inheritdoc />
     public override string ShapeTableMissing => "Fisher has not created this table in this database yet, so there is nothing to check.";

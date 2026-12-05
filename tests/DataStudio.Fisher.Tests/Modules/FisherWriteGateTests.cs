@@ -1,6 +1,7 @@
 using Fisher;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 using DataStudio.Database.Services;
 using DataStudio.Fisher.Services;
@@ -71,32 +72,36 @@ public class FisherWriteGateTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Each_policy_that_says_no_is_audited_with_the_one_that_refused(bool storePolicy)
+    public async Task Each_policy_that_says_no_is_audited_and_the_one_that_refused_is_the_one_logged(bool storePolicy)
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         await file.StopStoreAsync();
+        CapturingLoggerProvider log = new();
         using ServiceProvider host = Host(
             file,
             options =>
             {
                 options.Capabilities = new FisherCapabilities { EditDocuments = true };
 
-                if (storePolicy)
-                {
-                    options.StoreAuthorizationPolicy = "no";
-                }
-                else
-                {
-                    options.WriteAuthorizationPolicy = "no";
-                }
+                // The store policy refuses, or the store policy passes and the write policy refuses: the name logged with event 9203 is the one that said no.
+                options.StoreAuthorizationPolicy = storePolicy ? "stores-no" : "yes";
+                options.WriteAuthorizationPolicy = storePolicy ? null : "writes-no";
             },
-            services => services.AddAuthorizationBuilder().AddPolicy("no", static policy => policy.RequireAssertion(static _ => false)));
+            services =>
+            {
+                services.AddLogging(builder => builder.AddProvider(log));
+                services.AddAuthorizationBuilder()
+                    .AddPolicy("yes", static policy => policy.RequireAssertion(static _ => true))
+                    .AddPolicy("stores-no", static policy => policy.RequireAssertion(static _ => false))
+                    .AddPolicy("writes-no", static policy => policy.RequireAssertion(static _ => false));
+            });
         using IServiceScope scope = host.CreateScope();
 
         await FluentActions.Awaiting(() => scope.ServiceProvider.GetRequiredService<FisherWriteGate>().AuthorizeAsync(StudioCapability.EditDocuments, Scope, Action, "target", cancellationToken: TestContext.Current.CancellationToken).AsTask())
             .Should().ThrowAsync<StudioNotAuthorizedException>();
 
         Entries(scope).Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        log.Messages.Where(static x => x.Id == 9203).Should().ContainSingle().Which.Text.Should().EndWith("by policy " + (storePolicy ? "stores-no" : "writes-no"));
     }
 
     [Fact]
@@ -151,7 +156,7 @@ public class FisherWriteGateTests
                     return command.ExecuteNonQuery();
                 },
                 ct))
-            .Should().ThrowAsync<Exception>();
+            .Should().ThrowAsync<Microsoft.Data.Sqlite.SqliteException>().Where(static x => x.SqliteErrorCode == 23, "SQLITE_AUTH: the SQLite module's authorizer allows only reads, and refuses the write while it is prepared (D52)");
 
         FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
     }
@@ -159,8 +164,8 @@ public class FisherWriteGateTests
     [Fact]
     public void A_single_file_store_is_always_the_file_fisher_will_pick()
     {
-        FisherWriteGate.WhichFile(FisherTenancyKind.Single, FileOf("store"), null, "default").Should().BeNull();
-        FisherWriteGate.WhichFile(FisherTenancyKind.Single, FileOf("store"), "acme", "default").Should().BeNull();
+        FisherWriteGate.WhichFile(FisherTenancyKind.Single, FileOf("store"), [FileOf("store")], null, "default").Should().BeNull();
+        FisherWriteGate.WhichFile(FisherTenancyKind.Single, FileOf("store"), [FileOf("store")], "acme", "default").Should().BeNull();
     }
 
     [Theory]
@@ -172,19 +177,71 @@ public class FisherWriteGateTests
         FisherFile defaults = FileOf("main", JasperFx.StorageConstants.DefaultTenantId);
         FisherFile acme = FileOf("acme", "acme");
         FisherFile shared = FileOf("pool", "red", "blue");
+        FisherFile[] listing = [defaults, acme, shared];
 
-        FisherWriteGate.WhichFile(kind, defaults, null, "default").Should().BeNull("no tenant is the default tenant's file");
-        FisherWriteGate.WhichFile(kind, acme, "acme", "default").Should().BeNull();
-        FisherWriteGate.WhichFile(kind, shared, "blue", "default").Should().BeNull();
+        FisherWriteGate.WhichFile(kind, defaults, listing, null, "default").Should().BeNull("no tenant is the default tenant's file");
+        FisherWriteGate.WhichFile(kind, acme, listing, "acme", "default").Should().BeNull();
+        FisherWriteGate.WhichFile(kind, shared, listing, "blue", "default").Should().BeNull();
 
-        FisherWriteGate.WhichFile(kind, acme, null, "default").Should().Be(FisherWords.WriteNeedsTheTenantOfThisFile("acme", "acme.db", "default"), "a tenant's own file with no tenant selected is refused, never written elsewhere");
-        FisherWriteGate.WhichFile(kind, acme, "globex", "default").Should().Be(FisherWords.WriteTenantIsNotInThisFile("globex", "acme.db", "default"));
-        FisherWriteGate.WhichFile(kind, defaults, "acme", "default").Should().Be(FisherWords.WriteTenantIsNotInThisFile("acme", "main.db", "default"));
+        FisherWriteGate.WhichFile(kind, acme, listing, null, "default").Should().Be(FisherWords.WriteNeedsTheTenantOfThisFile("acme", "acme.db", "default"), "a tenant's own file with no tenant selected is refused, never written elsewhere");
+        FisherWriteGate.WhichFile(kind, acme, listing, "globex", "default").Should().Be(FisherWords.WriteTenantIsNotInThisFile("globex", "acme.db", "default"));
+        FisherWriteGate.WhichFile(kind, defaults, listing, "acme", "default").Should().Be(FisherWords.WriteTenantIsNotInThisFile("acme", "main.db", "default"));
+    }
+
+    /// <summary>
+    /// REVIEW-4F F5: Fisher resolves tenants without regard to case, so on a case-sensitive file system two files can hold tenants that are one tenant to it (<c>Acme.db</c> and <c>acme.db</c>), and it
+    /// answers from whichever it resolved first. A write to either is refused; the same tenant in one file under two cases, and two tenants that merely look alike, are not.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_tenant_held_by_two_files_under_ids_that_differ_in_case_is_refused_as_ambiguous(bool dynamicTenancy)
+    {
+        FisherTenancyKind kind = dynamicTenancy ? FisherTenancyKind.Dynamic : FisherTenancyKind.Separate;
+        FisherFile upper = FileOf("Acme", "Acme");
+        FisherFile lower = FileOf("acme", "acme");
+        FisherFile other = FileOf("globex", "globex");
+        FisherFile[] listing = [upper, lower, other];
+
+        string ambiguous = FisherWords.WriteTenantIsAmbiguous("Acme", "default");
+
+        FisherWriteGate.WhichFile(kind, upper, listing, "Acme", "default").Should().Be(ambiguous);
+        FisherWriteGate.WhichFile(kind, lower, listing, "acme", "default").Should().Be(FisherWords.WriteTenantIsAmbiguous("acme", "default"));
+        FisherWriteGate.WhichFile(kind, other, listing, "globex", "default").Should().BeNull("a tenant that is held once is not ambiguous");
+
+        // One file that lists a tenant under two cases is one file: Fisher can only write that one.
+        FisherFile both = FileOf("both", "Acme", "acme");
+        FisherWriteGate.WhichFile(kind, both, [both, other], "Acme", "default").Should().BeNull();
     }
 
     [Fact]
     public void A_tenancy_of_the_applications_own_is_refused_because_the_studio_cannot_tell_which_file_a_write_reaches()
     {
-        FisherWriteGate.WhichFile(FisherTenancyKind.Other, FileOf("x"), null, "default").Should().Be(FisherWords.WriteTenancyIsNotKnown("default"));
+        FisherWriteGate.WhichFile(FisherTenancyKind.Other, FileOf("x"), [FileOf("x")], null, "default").Should().Be(FisherWords.WriteTenancyIsNotKnown("default"));
+    }
+
+    /// <summary>A logger provider that keeps what is logged, with the event's id.</summary>
+    private sealed class CapturingLoggerProvider : ILoggerProvider
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<(int Id, string Text)> messages = new();
+
+        public IReadOnlyList<(int Id, string Text)> Messages => [.. messages];
+
+        public ILogger CreateLogger(string categoryName) => new Capturing(messages);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class Capturing(System.Collections.Concurrent.ConcurrentQueue<(int Id, string Text)> sink) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+                sink.Enqueue((eventId.Id, formatter(state, exception)));
+        }
     }
 }

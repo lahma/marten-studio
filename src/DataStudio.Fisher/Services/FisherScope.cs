@@ -14,7 +14,8 @@ namespace DataStudio.Fisher.Services;
 /// <param name="Store">The built store. Read for its options and its tenancy, never opened (D54).</param>
 /// <param name="File">The file the scope names; it exists, or resolution would have refused it.</param>
 /// <param name="Database">The SQLite module's database over <paramref name="File" />, which every read runs on the guarded read-only connection (D52).</param>
-internal sealed record FisherResolvedScope(StudioScope Scope, FisherStoreRegistration Registration, IDocumentStore Store, FisherFile File, SqliteDatabase Database)
+/// <param name="Files">Every file of the store's listing, <paramref name="File" /> among them: what rule W-T asks to know whether another file holds the same tenant.</param>
+internal sealed record FisherResolvedScope(StudioScope Scope, FisherStoreRegistration Registration, IDocumentStore Store, FisherFile File, SqliteDatabase Database, IReadOnlyList<FisherFile> Files)
 {
     /// <summary>The store's key.</summary>
     public string StoreKey => Registration.Key;
@@ -84,9 +85,11 @@ internal sealed class FisherScope
         }
 
         FisherTenancyListing listing = await reader.ListAsync(registration.Key, store, cancellationToken).ConfigureAwait(false);
-        FisherFile file = listing.Files.FirstOrDefault(x => string.Equals(x.Identity, database.Identity, StringComparison.OrdinalIgnoreCase))
+
+        // The file the read runs on: the same identity (ordinally - two files of a case-sensitive file system can differ only in case) and the same connection, never the first that matches without regard to case.
+        FisherFile file = listing.Files.FirstOrDefault(x => string.Equals(x.Identity, database.Identity, StringComparison.Ordinal) && x.Database.Equals(database))
             ?? throw new KeyNotFoundException(FisherWords.NoDatabase(StudioLogValue.Cap(database.Identity) ?? string.Empty, registration.Key));
 
-        return new FisherResolvedScope(resolved.Scope, registration, store, file, database);
+        return new FisherResolvedScope(resolved.Scope, registration, store, file, database, listing.Files);
     }
 }
