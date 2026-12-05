@@ -1,3 +1,5 @@
+using AngleSharp.Dom;
+
 using Bunit;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -254,6 +256,82 @@ public sealed class BrowserPagesTests : IDisposable
         IRenderedComponent<RowDetail> parent = context.Render<RowDetail>();
         parent.WaitForAssertion(() => parent.Markup.Should().Contain("bond"), TimeSpan.FromSeconds(10));
         parent.Markup.Should().NotContain("seven");
+    }
+
+    [Fact]
+    public async Task The_browsers_triggers_have_no_function_and_no_state_to_show_and_their_definitions_open_from_the_page()
+    {
+        await using SqliteComponentContext context = await ContextAsync();
+        context.Navigate("studio/sqlite/database?kind=triggers");
+
+        IRenderedComponent<DatabaseObjects> page = context.Render<DatabaseObjects>();
+        page.WaitForAssertion(() => page.FindAll(".ms-db-triggers tbody tr .ms-db-name").Should().NotBeEmpty(), TimeSpan.FromSeconds(10));
+
+        page.FindAll(".ms-db-triggers thead th").Select(static x => x.TextContent.Trim()).Should().NotContain(["Function", "State"]).And.Contain(["Name", "Table", "Timing", "Events", "Level"]);
+        page.Markup.Should().NotContain("not visible").And.NotContain("does not show you");
+
+        IElement row = page.FindAll(".ms-db-triggers tbody tr").First(static x => x.TextContent.Contains("trg_t_ai", StringComparison.Ordinal));
+        row.QuerySelector(".ms-db-expander")!.GetAttribute("data-definition").Should().BeNull("the definition may be asked for: the gate says yes");
+        row.QuerySelector(".ms-db-expander")!.Click();
+
+        page.WaitForAssertion(() => page.Find(".ms-db-triggers .ms-db-definition-row").TextContent.Should().Contain("CREATE TRIGGER trg_t_ai"), TimeSpan.FromSeconds(10));
+        page.Find(".ms-db-triggers .ms-db-definition-row").TextContent.Should().NotContain("function");
+    }
+
+    [Fact]
+    public async Task A_tables_triggers_tab_is_the_same_grid_with_its_definition_one_click_away()
+    {
+        await using SqliteComponentContext context = await ContextAsync();
+        context.Navigate("studio/sqlite/database/object?schema=main&name=t&tab=triggers");
+
+        IRenderedComponent<ObjectDetail> page = context.Render<ObjectDetail>();
+        page.WaitForAssertion(() => page.FindAll(".ms-db-triggers tbody tr .ms-db-name").Should().NotBeEmpty(), TimeSpan.FromSeconds(10));
+
+        page.FindAll(".ms-db-triggers thead th").Select(static x => x.TextContent.Trim()).Should().NotContain(["Function", "State"]);
+        page.Markup.Should().NotContain("not visible");
+
+        page.FindAll(".ms-db-triggers tbody tr").First(static x => x.TextContent.Contains("trg_t_bu", StringComparison.Ordinal)).QuerySelector(".ms-db-expander")!.Click();
+
+        page.WaitForAssertion(() => page.Find(".ms-db-triggers .ms-db-definition-row").TextContent.Should().Contain("CREATE TRIGGER trg_t_bu"), TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task A_composite_foreign_key_with_a_blob_part_offers_no_link_that_would_match_more_rows_than_the_key_names()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+
+        using (Microsoft.Data.Sqlite.SqliteConnection host = new(TestDatabase.HostString(path)))
+        {
+            host.Open();
+            TestDatabase.Execute(host, "CREATE TABLE pp (a INTEGER, b BLOB, UNIQUE (a, b))");
+            TestDatabase.Execute(host, "CREATE TABLE cc (id INTEGER PRIMARY KEY, a INTEGER, b BLOB, FOREIGN KEY (a, b) REFERENCES pp (a, b))");
+            TestDatabase.Execute(host, "INSERT INTO pp VALUES (1, X'0102'), (1, X'0304')");
+            TestDatabase.Execute(host, "INSERT INTO cc VALUES (1, 1, X'0102')");
+            TestDatabase.Execute(host, "CREATE TABLE pp2 (a INTEGER, b TEXT, UNIQUE (a, b))");
+            TestDatabase.Execute(host, "CREATE TABLE cc2 (id INTEGER PRIMARY KEY, a INTEGER, b TEXT, FOREIGN KEY (a, b) REFERENCES pp2 (a, b))");
+            TestDatabase.Execute(host, "INSERT INTO pp2 VALUES (1, 'x'), (1, 'y')");
+            TestDatabase.Execute(host, "INSERT INTO cc2 VALUES (1, 1, 'x')");
+        }
+
+        await using SqliteComponentContext context = await new SqliteComponentContext(
+            options =>
+            {
+                options.Capabilities = new SqliteCapabilities { BrowseDatabase = true };
+                options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(path)));
+            }).ReadyAsync();
+
+        // The control: with both parts nameable the link is there.
+        context.Navigate("studio/sqlite/database/object?schema=main&name=cc2&tab=rows");
+        IRenderedComponent<ObjectDetail> plain = context.Render<ObjectDetail>();
+        plain.WaitForAssertion(() => plain.FindAll(".ms-row-grid tbody td").Should().NotBeEmpty(), TimeSpan.FromSeconds(10));
+        plain.FindAll("a.ms-row-fk-link").Should().NotBeEmpty("both parts of the key are values the engine can name");
+
+        // A blob is not: leaving it out would filter pp to every row with a = 1, more than the key names.
+        context.Navigate("studio/sqlite/database/object?schema=main&name=cc&tab=rows");
+        IRenderedComponent<ObjectDetail> blob = context.Render<ObjectDetail>();
+        blob.WaitForAssertion(() => blob.FindAll(".ms-row-grid tbody td").Should().NotBeEmpty(), TimeSpan.FromSeconds(10));
+        blob.FindAll("a.ms-row-fk-link").Should().BeEmpty();
     }
 
     [Fact]

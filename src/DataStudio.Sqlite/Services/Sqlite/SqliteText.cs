@@ -94,6 +94,7 @@ internal sealed class SqliteText : DatabaseText
         // What the browser draws for SQLite: its catalog read never measures a table (that reads every page of it), it has no object comments, and it keeps the text each table was
         // created with. How a table is stored is said in a badge, in these words.
         FilterValuesHaveKinds = true,
+        HasTriggerFunctions = false,
         KnowsRelationSizes = false,
         HasObjectComments = false,
         TablesHaveDefinitions = true,

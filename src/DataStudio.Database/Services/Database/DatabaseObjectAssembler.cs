@@ -645,8 +645,9 @@ internal static class DatabaseObjectAssembler
             }
 
             // A trigger's definition names its function, schema and all: one in a withheld schema is not
-            // shown, and neither is the definition that would print it.
-            bool functionVisible = !gate.IsWithheld(trigger.FunctionSchema);
+            // shown, and neither is the definition that would print it. An engine whose triggers call no function (an empty schema
+            // and name) has nothing to withhold: "no function" is a fact of its catalog, never a schema this visitor may not see.
+            bool functionVisible = trigger.FunctionSchema.Length == 0 || !gate.IsWithheld(trigger.FunctionSchema);
 
             yield return new DatabaseTriggerSummary(
                 DatabaseObjectKind.Trigger,

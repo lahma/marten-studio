@@ -147,6 +147,9 @@ This view reads a foreign table - directly, or through a partition or an inherit
 [HasObjectComments]
 true
 
+[HasTriggerFunctions]
+true
+
 [HasVisitors]
 true
 

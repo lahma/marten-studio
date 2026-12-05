@@ -13,6 +13,9 @@ internal sealed class RecordingRowSource(SqliteRowSource inner) : IDatabaseRowSo
     /// <summary>One entry per guarded call, each the reads it held, in order.</summary>
     public List<List<string>> Calls { get; } = [];
 
+    /// <summary>What the bounded probe throws, when a test needs it to fail; <see langword="null" /> to let it run.</summary>
+    public Exception? ProbeFails { get; set; }
+
     public IRowStatement BuildList(TableRowListSpec spec) => inner.BuildList(spec);
 
     public IRowStatement BuildRow(string schema, string name, IReadOnlyList<TableRowColumnRead> columns, IReadOnlyList<string> keyColumns, IReadOnlyList<string> keyValues, string? locator, TableRowCaps caps) =>
@@ -44,9 +47,9 @@ internal sealed class RecordingRowSource(SqliteRowSource inner) : IDatabaseRowSo
     public string? RedactMessage(string? message, IReadOnlySet<string> withheldSchemas, IEnumerable<string?> boundText) => inner.RedactMessage(message, withheldSchemas, boundText);
 
     public async Task<IDatabaseRowSession> BeginReadAsync(DatabaseRowGrant grant, CancellationToken cancellationToken) =>
-        new Session(await inner.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false), Calls);
+        new Session(await inner.BeginReadAsync(grant, cancellationToken).ConfigureAwait(false), Calls, this);
 
-    private sealed class Session(IDatabaseRowSession session, List<List<string>> calls) : IDatabaseRowSession
+    private sealed class Session(IDatabaseRowSession session, List<List<string>> calls, RecordingRowSource owner) : IDatabaseRowSession
     {
         public RowWalkCapabilities WalkCapabilities => session.WalkCapabilities;
 
@@ -55,13 +58,13 @@ internal sealed class RecordingRowSource(SqliteRowSource inner) : IDatabaseRowSo
             List<string> held = [];
             calls.Add(held);
 
-            return session.InTransactionAsync(maxRows, statementTimeout, (transaction, token) => work(new Transaction(transaction, held), token), cancellationToken);
+            return session.InTransactionAsync(maxRows, statementTimeout, (transaction, token) => work(new Transaction(transaction, held, owner), token), cancellationToken);
         }
 
         public ValueTask DisposeAsync() => session.DisposeAsync();
     }
 
-    private sealed class Transaction(IDatabaseRowTransaction transaction, List<string> held) : IDatabaseRowTransaction
+    private sealed class Transaction(IDatabaseRowTransaction transaction, List<string> held, RecordingRowSource owner) : IDatabaseRowTransaction
     {
         public Task<RowPageRead> ReadRowsAsync(IRowStatement statement, TableRowCaps caps, CancellationToken cancellationToken)
         {
@@ -96,6 +99,12 @@ internal sealed class RecordingRowSource(SqliteRowSource inner) : IDatabaseRowSo
         public Task<bool> IsAboveThresholdAsync(string schema, string name, long threshold, CancellationToken cancellationToken)
         {
             held.Add("probe");
+
+            if (owner.ProbeFails is { } failure)
+            {
+                throw failure;
+            }
+
             return transaction.IsAboveThresholdAsync(schema, name, threshold, cancellationToken);
         }
 

@@ -36,8 +36,11 @@
                 <th scope="col">Timing</th>
                 <th scope="col">Events</th>
                 <th scope="col">Level</th>
-                <th scope="col">Function</th>
-                @Header("state", "State")
+                @if (Settings.Text.HasTriggerFunctions)
+                {
+                    <th scope="col">Function</th>
+                    @Header("state", "State")
+                }
                 <th scope="col">Owner</th>
             </tr>
         </thead>
@@ -81,21 +84,24 @@
                     <td>@trigger.Timing</td>
                     <td>@string.Join(" OR ", trigger.Events)</td>
                     <td>@(trigger.ForEachRow ? "row" : "statement")</td>
-                    <td class="ms-db-cell-name">
-                        @if (trigger.FunctionSchema is { } functionSchema && trigger.FunctionName is { } functionName)
-                        {
-                            <a class="ms-db-name"
-                               href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, functionSchema, DatabaseObjectCategory.Functions, nameFilter: functionName)"
-                               title="Show this function on the Functions tab">@(DatabaseLinks.QualifiedName(functionSchema, functionName) + "()")</a>
-                        }
-                        else
-                        {
-                            <span class="ms-db-none" title="Its function is in a schema this studio does not show you">not visible</span>
-                        }
-                    </td>
-                    <td>
-                        <span class="ms-db-state ms-db-state-@StateToken(trigger.EnabledMode)" title="@StateTitle(trigger.EnabledMode)">@StateLabel(trigger.EnabledMode)</span>
-                    </td>
+                    @if (Settings.Text.HasTriggerFunctions)
+                    {
+                        <td class="ms-db-cell-name">
+                            @if (trigger.FunctionSchema is { } functionSchema && trigger.FunctionName is { } functionName)
+                            {
+                                <a class="ms-db-name"
+                                   href="@DatabaseLinks.ToBrowser(Descriptor, State.ActiveScope, functionSchema, DatabaseObjectCategory.Functions, nameFilter: functionName)"
+                                   title="Show this function on the Functions tab">@(DatabaseLinks.QualifiedName(functionSchema, functionName) + "()")</a>
+                            }
+                            else
+                            {
+                                <span class="ms-db-none" title="Its function is in a schema this studio does not show you">not visible</span>
+                            }
+                        </td>
+                        <td>
+                            <span class="ms-db-state ms-db-state-@StateToken(trigger.EnabledMode)" title="@StateTitle(trigger.EnabledMode)">@StateLabel(trigger.EnabledMode)</span>
+                        </td>
+                    }
                     <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="trigger.Ownership" /></td>
                 </tr>
 
@@ -163,7 +169,7 @@
     [Parameter]
     public string EmptyText { get; set; } = "Nothing here.";
 
-    private int ColumnSpan => ShowTable ? 9 : 8;
+    private int ColumnSpan => (ShowTable ? 9 : 8) - (Settings.Text.HasTriggerFunctions ? 0 : 2);
 
     /// <summary>The gate: the list's own, or the one the page handed over.</summary>
     private DatabaseAccessState? AccessState => (Model as DatabaseObjectList)?.Access ?? Access as DatabaseAccessState;

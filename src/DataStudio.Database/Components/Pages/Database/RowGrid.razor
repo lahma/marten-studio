@@ -539,6 +539,11 @@
             {
                 values.Add(new KeyValuePair<string, string>(key.LinkedColumns[i], value));
             }
+            else if (HasNoKeyValue(page, row, key.Columns[i]))
+            {
+                // A part that is not NULL and that the engine cannot name (a blob, an infinity) would be left out, and the rows this link filters to would be more than the key names: no link.
+                return null;
+            }
         }
 
         if (values.Count == key.Columns.Count && key.TargetsParentKey)
@@ -563,6 +568,21 @@
 
         return (DatabaseLinks.ToRows(Descriptor, State.ActiveScope, key.Schema, key.Table, filter),
             "Show the rows of " + key.Table + " where " + filter);
+    }
+
+    /// <summary>Whether the column's cell holds a value that is neither NULL nor cut and still names no key value - the engine says so (a blob's cell, a stored infinity).</summary>
+    private bool HasNoKeyValue(TableRowPage page, TableRow row, string column)
+    {
+        for (int i = 0; i < page.Columns.Count && i < row.Cells.Count; i++)
+        {
+            if (string.Equals(page.Columns[i].Name, column, StringComparison.Ordinal))
+            {
+                SqlCell cell = row.Cells[i];
+                return cell.Kind != SqlCellKind.Null && !cell.IsTruncated && Engine.KeyFromCell(cell) is null;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>A column's raw value on this row: the key's untouched text, or a cell that was neither NULL nor cut.</summary>

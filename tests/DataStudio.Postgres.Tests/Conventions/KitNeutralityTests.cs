@@ -58,6 +58,54 @@ public partial class KitNeutralityTests
             "a new name is a leak of one engine into the kit, and a name that went should leave the list: " + string.Join("; ", found));
     }
 
+    /// <summary>A string literal that is a Postgres SQLSTATE: five characters, in one of the classes Postgres uses (an error class, then three of digits and capitals).</summary>
+    [GeneratedRegex(@"""(?:00|01|02|03|08|09|0A|0B|0F|0L|0P|20|21|22|23|24|25|26|27|28|2B|2D|2F|34|38|39|3B|3D|3F|40|42|44|53|54|55|57|58|72|F0|HV|P0|XX)[0-9A-Z]{3}""", RegexOptions.CultureInvariant)]
+    private static partial Regex SqlStates();
+
+    /// <summary>
+    /// Every SQLSTATE-shaped literal the kit and its core still hold, as <c>file: literal xN</c>, and none is allowed: an engine's table of its own codes is the engine's, which says what a
+    /// failure was (<c>IDatabaseEngine.FailureTitle</c>, the row source's <c>Describe</c>), so a SQLite visitor reads its own words. A literal that really is not a code is listed here
+    /// with its file, so that it is a decision and not an accident.
+    /// </summary>
+    private static readonly string[] KnownSqlStates = [];
+
+    [Fact]
+    public void No_file_of_the_kit_or_its_core_holds_a_postgres_sqlstate_beyond_the_known()
+    {
+        string[] files =
+        [
+            .. Projects.SelectMany(static project =>
+                Directory.EnumerateFiles(RepositoryRoot.Combine("src", project), "*.*", SearchOption.AllDirectories)
+                    .Where(static x => (x.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) || x.EndsWith(".razor", StringComparison.OrdinalIgnoreCase))
+                        && !x.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                        && !x.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal))),
+        ];
+
+        files.Should().HaveCountGreaterThan(100, "a scan of a fraction of the kit passes for the wrong reason");
+
+        string[] found =
+        [
+            .. files
+                .SelectMany(static x => SqlStates().Matches(Code(File.ReadAllText(x))).Select(match => SourceScanner.Relative(x) + ": " + match.Value))
+                .GroupBy(static x => x, StringComparer.Ordinal)
+                .Select(static x => x.Key + " x" + x.Count().ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .Order(StringComparer.Ordinal),
+        ];
+
+        found.Should().Equal(KnownSqlStates.Order(StringComparer.Ordinal), "a Postgres code in the kit is one engine's table in common ground: " + string.Join("; ", found));
+    }
+
+    [Theory]
+    [InlineData("\"42P01\"", true)]
+    [InlineData("\"55P03\"", true)]
+    [InlineData("\"22003\"", true)]
+    [InlineData("\"57014\"", true)]
+    [InlineData("\"SQLITE_BUSY\"", false)]
+    [InlineData("\"12345\"", false)]
+    [InlineData("\"4201\"", false)]
+    public void A_sqlstate_shaped_literal_is_one_of_five_characters_in_a_class_postgres_uses(string literal, bool matches) =>
+        SqlStates().IsMatch(literal).Should().Be(matches);
+
     /// <summary>The files of the SQL console's shared half (P205A): the kit holds the gate, the audit and the panel, and none of the engine's own words.</summary>
     private static readonly string[] ConsoleFiles =
     [

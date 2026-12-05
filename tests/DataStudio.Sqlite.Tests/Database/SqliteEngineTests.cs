@@ -17,6 +17,41 @@ public class SqliteEngineTests
         new(null, "main", "t", kind, null, 0, false, true, false, true, 0, null, null, true, Storage: storage);
 
     [Theory]
+    [InlineData(5, "database is locked", "The database is busy")]
+    [InlineData(6, "database table is locked", "The table is locked")]
+    [InlineData(9, "interrupted", "The read timed out")]
+    [InlineData(23, "not authorized", "The studio's read guard refused the statement")]
+    [InlineData(18, "string or blob too big", "A value is too large to read")]
+    [InlineData(11, "database disk image is malformed", "The database file is damaged")]
+    [InlineData(26, "file is not a database", "The database file is damaged")]
+    [InlineData(14, "unable to open database file", "The database file could not be opened")]
+    [InlineData(1, "no such table: t", "The table changed under this page")]
+    [InlineData(1, "no such column: zz", "The table changed under this page")]
+    [InlineData(1, "no such module: fts9", "The virtual table's module is not built into this SQLite")]
+    [InlineData(1, "near \"x\": syntax error", "The read failed")]
+    [InlineData(10, "disk I/O error", "The read failed")]
+    public void A_failed_reads_headline_is_said_from_the_result_code_the_row_source_described(int code, string message, string title)
+    {
+        using Microsoft.Extensions.DependencyInjection.ServiceProvider host = Support.SqliteHost.Build();
+        SqliteRowSource source = new(Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<DataStudio.Database.Services.Settings.IDatabaseSettings>(host));
+
+        TableRowError described = source.Describe(new SqliteException(message, code), null);
+
+        Engine.FailureTitle(described, rowSecurity: false).Should().Be(title);
+        described.Sentence.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public void A_timeout_of_the_reader_that_is_no_result_code_is_a_timeout_and_an_unknown_failure_is_a_plain_failure()
+    {
+        using Microsoft.Extensions.DependencyInjection.ServiceProvider host = Support.SqliteHost.Build();
+        SqliteRowSource source = new(Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<DataStudio.Database.Services.Settings.IDatabaseSettings>(host));
+
+        Engine.FailureTitle(source.Describe(new TimeoutException(), null), rowSecurity: false).Should().Be("The read timed out");
+        Engine.FailureTitle(source.Describe(new InvalidCastException(), null), rowSecurity: false).Should().Be("The read failed");
+    }
+
+    [Theory]
     [InlineData("temp", true)]
     [InlineData("TEMP", true)]
     [InlineData("main", false)]

@@ -561,9 +561,15 @@ internal sealed class DatabaseObjectService : IDatabaseObjectService
                     .TableDefinitionAsync(resolved.Target, schema, name, cancellationToken)
                     .ConfigureAwait(false);
 
-                return table?.Sql is { } tableSql
-                    ? new DatabaseObjectDefinition(reference, gate.Redact(tableSql), null, DatabaseRefusal.None, null)
-                    : DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, notFound);
+                if (table?.Sql is not { } tableSql)
+                {
+                    return DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.NotFound, notFound);
+                }
+
+                // A REFERENCES clause names another table: one a hidden document type owns is never printed, as in a routine's or a trigger's text.
+                return gate.Classifier.MentionsHiddenTable(tableSql)
+                    ? DatabaseObjectDefinition.Unavailable(reference, DatabaseRefusal.HiddenDependency, settings.Text.HiddenTableNamedDenial)
+                    : new DatabaseObjectDefinition(reference, gate.Redact(tableSql), null, DatabaseRefusal.None, null);
             }
 
             case DatabaseObjectKind.Function:
