@@ -73,7 +73,8 @@ internal sealed class PostgresRowSource : IDatabaseRowSource
         string name,
         IReadOnlyList<string> keyColumns,
         IReadOnlyList<string> keyValues,
-        IReadOnlyList<string> wanted) =>
+        IReadOnlyList<string> wanted,
+        string? locator = null) =>
         TableRowQueryBuilder.BuildKeyRead(schema, name, keyColumns, keyValues, wanted);
 
     /// <inheritdoc />

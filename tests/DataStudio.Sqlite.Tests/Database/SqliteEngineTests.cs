@@ -163,36 +163,95 @@ public class SqliteDdlTests
     }
 }
 
-/// <summary>How a SQLite value travels as text and is bound back as what it was (<see cref="SqliteValues" />).</summary>
+/// <summary>How a SQLite value travels as the text a key is carried in, with its storage class, and is bound back as that class (<see cref="SqliteValues" />).</summary>
 public class SqliteValuesTests
 {
     [Theory]
-    [InlineData("5", typeof(long))]
-    [InlineData("-5", typeof(long))]
-    [InlineData("9223372036854775807", typeof(long))]
-    [InlineData("2.5", typeof(double))]
-    [InlineData("-0.125", typeof(double))]
-    [InlineData("007", typeof(string))]
-    [InlineData("5.0", typeof(string))]
-    [InlineData("1e5", typeof(string))]
-    [InlineData("+5", typeof(string))]
-    [InlineData("5 ", typeof(string))]
-    [InlineData("9223372036854775808", typeof(string))]
-    [InlineData("NaN", typeof(string))]
-    [InlineData("", typeof(string))]
-    [InlineData("hello", typeof(string))]
-    [InlineData("x'00FF'", typeof(byte[]))]
-    [InlineData("X'00ff'", typeof(byte[]))]
-    [InlineData("x''", typeof(byte[]))]
-    public void A_text_is_bound_as_the_number_the_blob_or_the_string_it_was_read_as(string text, Type expected) =>
-        SqliteValues.Bind(text).Should().BeOfType(expected);
+    [InlineData("i:5", typeof(long))]
+    [InlineData("i:-5", typeof(long))]
+    [InlineData("i:9223372036854775807", typeof(long))]
+    [InlineData("r:2.5", typeof(double))]
+    [InlineData("r:5", typeof(double))]
+    [InlineData("r:1E+300", typeof(double))]
+    [InlineData("t:5", typeof(string))]
+    [InlineData("t:", typeof(string))]
+    [InlineData("t:x'00ff'", typeof(string))]
+    [InlineData("t:i:5", typeof(string))]
+    [InlineData("b:00FF10", typeof(byte[]))]
+    [InlineData("b:", typeof(byte[]))]
+    [InlineData("n:", typeof(DBNull))]
+    public void A_key_is_bound_as_the_class_it_carries_never_as_what_its_value_looks_like(string key, Type expected)
+    {
+        SqliteValues.IsKey(key).Should().BeTrue();
+        SqliteValues.Bind(key).Should().BeOfType(expected);
+    }
+
+    [Theory]
+    [InlineData("5")]
+    [InlineData("x'00ff'")]
+    [InlineData("")]
+    [InlineData("i")]
+    [InlineData("i:")]
+    [InlineData("i:five")]
+    [InlineData("i:9223372036854775808")]
+    [InlineData("r:abc")]
+    [InlineData("b:0")]
+    [InlineData("b:0G")]
+    [InlineData("n:x")]
+    [InlineData("z:1")]
+    public void A_value_that_is_no_key_is_refused_and_never_bound(string key)
+    {
+        SqliteValues.IsKey(key).Should().BeFalse();
+        Action bind = () => SqliteValues.Bind(key);
+        bind.Should().Throw<ArgumentException>();
+    }
 
     [Fact]
-    public void A_blobs_bytes_are_those_of_its_hex()
+    public void A_key_is_written_from_a_value_and_read_back_as_the_same_value()
     {
-        ((byte[]) SqliteValues.Bind("x'00FF10'")).Should().Equal(0x00, 0xFF, 0x10);
-        SqliteValues.TryBlob("x'0'", out _).Should().BeFalse("an odd number of hex digits is no blob");
-        SqliteValues.TryBlob("x'0G'", out _).Should().BeFalse();
+        SqliteValues.Bind(SqliteValues.Integer(long.MinValue)).Should().Be(long.MinValue);
+        SqliteValues.Bind(SqliteValues.Real(0.1 + 0.2)).Should().Be(0.1 + 0.2, "SQLite's own text keeps 15 digits; the key keeps them all");
+        SqliteValues.Bind(SqliteValues.Real(5.0)).Should().Be(5.0);
+        SqliteValues.Bind(SqliteValues.Real(-0.0)).Should().Be(-0.0);
+        SqliteValues.Bind(SqliteValues.Text("it's \"x\"")).Should().Be("it's \"x\"");
+        ((byte[]) SqliteValues.Bind(SqliteValues.Blob([0x00, 0xFF, 0x10]))).Should().Equal(0x00, 0xFF, 0x10);
+        SqliteValues.Bind(SqliteValues.NullKey).Should().BeOfType<DBNull>();
+    }
+
+    [Theory]
+    [InlineData("i:5", "5")]
+    [InlineData("r:2.5", "2.5")]
+    [InlineData("t:hello", "hello")]
+    [InlineData("t:5", "5")]
+    [InlineData("b:00FF", "x'00FF'")]
+    [InlineData("n:", "NULL")]
+    [InlineData("junk", "junk")]
+    public void A_key_reads_to_a_visitor_as_its_value_without_its_class(string key, string shown) => SqliteValues.Present(key).Should().Be(shown);
+
+    [Theory]
+    [InlineData("5", false, typeof(long))]
+    [InlineData("-5", false, typeof(long))]
+    [InlineData("2.5", false, typeof(double))]
+    [InlineData("1e5", false, typeof(double))]
+    [InlineData("5", true, typeof(string))]
+    [InlineData("2.5", true, typeof(string))]
+    [InlineData("007", false, typeof(long))]
+    [InlineData("hello", false, typeof(string))]
+    [InlineData("NaN", false, typeof(string))]
+    [InlineData("", false, typeof(string))]
+    [InlineData("x'00FF'", false, typeof(byte[]))]
+    [InlineData("x'00FF'", true, typeof(string))]
+    public void A_filter_value_binds_by_what_the_grammar_parsed_a_quoted_value_is_a_text_and_an_unquoted_one_a_number_or_a_blob_where_it_reads_as_one(string value, bool quoted, Type expected) =>
+        SqliteValues.BindFilter(value, quoted).Should().BeOfType(expected);
+
+    [Fact]
+    public void A_text_that_would_read_as_a_number_or_a_blob_in_a_filter_is_known()
+    {
+        SqliteValues.ReadsAsNumberOrBlob("5").Should().BeTrue();
+        SqliteValues.ReadsAsNumberOrBlob("2.5").Should().BeTrue();
+        SqliteValues.ReadsAsNumberOrBlob("x'00FF'").Should().BeTrue();
+        SqliteValues.ReadsAsNumberOrBlob("hello").Should().BeFalse();
+        SqliteValues.ReadsAsNumberOrBlob("").Should().BeFalse();
     }
 }
 

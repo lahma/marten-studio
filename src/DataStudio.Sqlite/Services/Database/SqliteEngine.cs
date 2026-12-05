@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.Sqlite.Services.Sqlite;
 
@@ -22,7 +23,8 @@ internal sealed class SqliteEngine : IDatabaseEngine
     internal static readonly RowLocator RowId = new(
         SqliteRowQueryBuilder.Locator,
         Stable: false,
-        "A table's rowid is renumbered by VACUUM when the table has no INTEGER PRIMARY KEY, so a position is only good until then.");
+        "VACUUM may renumber the rowids of a table with no INTEGER PRIMARY KEY, so a link to this row is only good until then.",
+        OpensRows: true);
 
     /// <summary>The one instance: it holds no state.</summary>
     public static SqliteEngine Instance { get; } = new();
@@ -83,6 +85,51 @@ internal sealed class SqliteEngine : IDatabaseEngine
                 ? new DatabaseEngineFailureInfo(DatabaseEngineFailure.Unreachable, string.Empty)
                 : new DatabaseEngineFailureInfo(DatabaseEngineFailure.Refused, CodeName(sqlite))
             : DatabaseEngineFailureInfo.Other;
+    }
+
+    /// <inheritdoc />
+    public bool IsKeyValue(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+
+        return SqliteValues.IsKey(key);
+    }
+
+    /// <inheritdoc />
+    public KeyPresentation PresentKey(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+
+        // A text that would read as a number or a blob in a filter is written in quotes there, so the filter finds the text and not the number.
+        bool quote = key.StartsWith("t:", StringComparison.Ordinal) && SqliteValues.ReadsAsNumberOrBlob(key[2..]);
+
+        return new KeyPresentation(SqliteValues.Present(key), quote);
+    }
+
+    /// <inheritdoc />
+    public string? KeyFromCell(SqlCell cell)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+
+        switch (cell.Kind)
+        {
+            case SqlCellKind.Null:
+            case SqlCellKind.Binary:
+                // A blob's cell shows its first bytes and its length, never the value.
+                return null;
+
+            case SqlCellKind.Number:
+            case SqlCellKind.Boolean:
+                // What a cell of a number shows is SQLite's own print: an integer has no point, a real has one or an exponent.
+                return long.TryParse(cell.Text, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out long whole)
+                    ? SqliteValues.Integer(whole)
+                    : double.TryParse(cell.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double real)
+                        ? SqliteValues.Real(real)
+                        : null;
+
+            default:
+                return SqliteValues.Text(cell.Text);
+        }
     }
 
     /// <inheritdoc />

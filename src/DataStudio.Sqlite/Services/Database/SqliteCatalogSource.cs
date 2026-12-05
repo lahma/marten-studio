@@ -314,17 +314,21 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
     private static List<CatalogTrigger> Triggers(SqliteConnection connection, string nameFilter, string table, int limit, string exact) =>
         [.. SqliteCatalogQueries.ReadTriggers(connection, nameFilter, table, exact, limit).Select(Trigger)];
 
+    /// <summary>What a trigger's timing and event are said to be when its text could not be read as a trigger's.</summary>
+    internal const string UnknownTrigger = "unknown";
+
     internal static CatalogTrigger Trigger(SqliteTriggerRow row)
     {
         SqliteTriggerHeader? header = SqliteDdl.TriggerHeader(row.Sql);
 
-        // SQLite triggers fire per row only (it has no FOR EACH STATEMENT), are never disabled and call no function: the function's name is empty.
+        // SQLite triggers fire per row only (it has no FOR EACH STATEMENT), are never disabled and call no function: the function's name is empty. A header this reader could not
+        // read is said to be unknown, never guessed.
         return new CatalogTrigger(
             Main,
             row.Table,
             row.Name,
-            header?.Timing ?? "BEFORE",
-            header?.Events ?? [],
+            header?.Timing ?? UnknownTrigger,
+            header?.Events ?? [UnknownTrigger],
             ForEachRow: true,
             DatabaseTriggerState.Enabled,
             FunctionSchema: string.Empty,
@@ -353,16 +357,25 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
     {
         List<ForeignKeyShape> keys = [];
         Dictionary<string, IReadOnlyList<string>> primaryKeys = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, IReadOnlyList<string>> spellings = new(StringComparer.OrdinalIgnoreCase);
 
         foreach (IGrouping<(string Table, int Id), SqliteForeignKeyRow> group in rows.GroupBy(static x => (x.Table, x.Id)))
         {
             List<SqliteForeignKeyRow> columns = [.. group.OrderBy(static x => x.Seq)];
             string parent = tables.TryGetValue(columns[0].Parent, out string? spelled) ? spelled : columns[0].Parent;
 
-            // A key written with no referenced columns points at the parent's primary key.
+            // A key written with no referenced columns points at the parent's primary key; one that names them is spelled as the parent spells them (SQLite compares names ignoring
+            // case, and the browser compares them exactly).
             IReadOnlyList<string> linked = columns.All(static x => x.To is not null)
-                ? [.. columns.Select(static x => x.To!)]
+                ? [.. columns.Select(x => SpelledAs(connection, parent, x.To!, spellings))]
                 : PrimaryKeyOf(connection, parent, primaryKeys);
+
+            // SQLite takes a key whose far end is no key of the parent - a parent with no declared key, a key of another width - and with foreign keys off (its default) loads data into
+            // it. Such a key's far end is unresolvable: it says so by naming no columns, and no check is made of it.
+            if (linked.Count != columns.Count)
+            {
+                linked = [];
+            }
 
             keys.Add(new ForeignKeyShape(
                 group.Key.Table,
@@ -375,6 +388,18 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
         }
 
         return keys;
+    }
+
+    /// <summary>A column of <paramref name="table" /> as the table spells it, or as it was written when the table has none of that name.</summary>
+    private static string SpelledAs(SqliteConnection connection, string table, string column, Dictionary<string, IReadOnlyList<string>> cache)
+    {
+        if (!cache.TryGetValue(table, out IReadOnlyList<string>? names))
+        {
+            names = [.. SqliteCatalogQueries.ReadColumns(connection, table).Where(static x => x.Hidden != 1).Select(static x => x.Name)];
+            cache[table] = names;
+        }
+
+        return names.FirstOrDefault(x => string.Equals(x, column, StringComparison.OrdinalIgnoreCase)) ?? column;
     }
 
     private static IReadOnlyList<string> PrimaryKeyOf(SqliteConnection connection, string table, Dictionary<string, IReadOnlyList<string>> cache)
@@ -399,10 +424,16 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
             _ => "no action",
         };
 
-    private static List<CatalogForeignKey> ForeignKeys(SqliteConnection connection)
+    /// <summary>The foreign keys of the database, or - with <paramref name="touching" /> - only the ones with an end at that table, for which alone coverage is then judged.</summary>
+    private static List<CatalogForeignKey> ForeignKeys(SqliteConnection connection, string? touching = null)
     {
         Dictionary<string, string> tables = TableNames(connection);
-        List<ForeignKeyShape> keys = Group(connection, SqliteCatalogQueries.ReadForeignKeys(connection), tables);
+
+        IReadOnlyList<SqliteForeignKeyRow> rows = touching is null
+            ? SqliteCatalogQueries.ReadForeignKeys(connection)
+            : [.. SqliteCatalogQueries.ReadForeignKeys(connection).Where(x => Same(x.Table, touching) || Same(x.Parent, touching))];
+
+        List<ForeignKeyShape> keys = Group(connection, rows, tables);
         Dictionary<string, IReadOnlyList<CoveringIndexColumns>> covering = new(StringComparer.OrdinalIgnoreCase);
 
         return
@@ -498,7 +529,7 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
 
         if (primary.Count > 0)
         {
-            constraints.Add(new CatalogConstraint("pk_" + name, DatabaseConstraintKind.PrimaryKey, "PRIMARY KEY (" + string.Join(", ", primary) + ")"));
+            constraints.Add(new CatalogConstraint("pk_" + name, DatabaseConstraintKind.PrimaryKey, SqliteCatalogQueries.KeyDefinition("PRIMARY KEY", primary)));
 
             // The row id's own key is an index SQLite does not list: the browser's row key is read from the primary index, so it is written here, named for what it is.
             if (alias is not null && !indexes.Any(static x => x.IsPrimary))
@@ -506,8 +537,8 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
                 indexes.Insert(
                     0,
                     new CatalogIndex(
-                        "pk_" + name,
-                        "PRIMARY KEY (" + alias + "), the table's row id",
+                        SqliteCatalogQueries.RowIdIndexName(name),
+                        SqliteCatalogQueries.KeyDefinition("PRIMARY KEY", [alias]) + ", the table's row id",
                         IsPrimary: true,
                         IsUnique: true,
                         IsValid: true,
@@ -519,11 +550,11 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
 
         foreach (SqliteIndexRow index in indexRows.Where(static x => x.Origin == "u"))
         {
-            constraints.Add(new CatalogConstraint(index.Name, DatabaseConstraintKind.Unique, "UNIQUE (" + string.Join(", ", index.KeyColumns) + ")"));
+            constraints.Add(new CatalogConstraint(index.Name, DatabaseConstraintKind.Unique, SqliteCatalogQueries.KeyDefinition("UNIQUE", index.KeyColumns)));
         }
 
         List<CatalogTrigger> triggers = Triggers(connection, string.Empty, name, int.MaxValue);
-        List<CatalogForeignKey> keys = [.. ForeignKeys(connection).Where(x => Same(x.Table, name) || Same(x.LinkedTable, name))];
+        List<CatalogForeignKey> keys = ForeignKeys(connection, touching: name);
 
         return new CatalogRelationDetail(
             relation,
@@ -563,9 +594,7 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
 
     internal static CatalogIndex Index(SqliteIndexRow row)
     {
-        string columns = string.Join(", ", row.KeyColumns.Select(static x => x ?? "(expression)"));
-
-        string definition = row.Sql ?? (row.Origin == "pk" ? "PRIMARY KEY (" + columns + ")" : "UNIQUE (" + columns + ")");
+        string definition = row.Sql ?? SqliteCatalogQueries.KeyDefinition(row.Origin == "pk" ? "PRIMARY KEY" : "UNIQUE", row.KeyColumns);
 
         return new CatalogIndex(
             row.Name,

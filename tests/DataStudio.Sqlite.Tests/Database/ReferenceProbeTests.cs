@@ -69,21 +69,22 @@ public sealed class ReferenceProbeTests : IDisposable
     }
 
     [Fact]
-    public async Task A_table_above_the_threshold_with_no_index_leading_with_the_key_is_not_counted_and_one_with_an_index_is()
+    public async Task A_table_above_the_threshold_with_no_index_leading_with_the_key_is_not_counted_and_one_with_an_index_is_counted_without_a_probe()
     {
         ScriptedTransaction transaction = new() { ProbeSays = true };
+        TableRowService service = Service(new ScriptedRowSource());
 
-        TableRowReferences references = await ReadAsync(
-            Service(new ScriptedRowSource()),
-            transaction,
-            [Pending("bare", Child("bare")), Pending("indexed", Child("indexed", indexed: true))],
-            Budget());
+        // An index that leads with the key decides it whatever the size, so the judgement leaves nothing pending and nothing is probed (REVIEW-2E F7).
+        TableRowService.InboundCheck indexed = service.SettleSize(Key("indexed"), null!, Child("indexed", indexed: true));
+        indexed.Pending.Should().BeNull();
+
+        TableRowReferences references = await ReadAsync(service, transaction, [Pending("bare", Child("bare")), indexed], Budget());
 
         RowInboundReference bare = references.Inbound.Single(static x => x.Table == "bare");
         bare.State.Should().Be(RowInboundState.NotChecked);
         bare.Reason.Should().StartWith("Not counted: ").And.Contain("a large table SQLite has never analysed");
         references.Inbound.Single(static x => x.Table == "indexed").State.Should().Be(RowInboundState.Counted);
-        transaction.Calls.Should().Equal("key", "probe bare", "probe indexed", "count indexed");
+        transaction.Calls.Should().Equal("key", "probe bare", "count indexed");
     }
 
     [Fact]
@@ -127,6 +128,50 @@ public sealed class ReferenceProbeTests : IDisposable
         service.SettleSize(key, null!, Child("child")).Should().Match<TableRowService.InboundCheck>(static x => x.State == RowInboundState.Counted && x.Pending == null);
     }
 
+    [Fact]
+    public async Task The_probe_is_asked_about_a_threshold_that_is_never_negative()
+    {
+        // The option refuses a negative value, so the clamp is the kit's own, asked directly; the zero the option allows reaches the probe as zero.
+        TableRowService.ProbeThreshold(-5).Should().Be(0);
+        TableRowService.ProbeThreshold(0).Should().Be(0);
+        TableRowService.ProbeThreshold(100_000).Should().Be(100_000);
+
+        using ServiceProvider zero = SqliteHost.Build(static o => o.ExactCountThreshold = 0);
+        ScriptedTransaction transaction = new();
+
+        await ReadAsync(
+            new TableRowService(null!, null!, new ScriptedRowSource(), SqliteEngine.Instance, null!, zero.GetRequiredService<IDatabaseSettings>(), null!, null!, null!),
+            transaction,
+            [Pending("child1", Child("child1"))],
+            Budget());
+
+        transaction.Thresholds.Should().Equal(0L);
+    }
+
+    [Fact]
+    public async Task A_key_whose_far_end_cannot_be_resolved_is_not_followed_and_the_other_references_of_the_row_still_show()
+    {
+        TableRowService service = Service(new ScriptedRowSource());
+        DatabaseForeignKeyInfo broken = Key("broken") with { LinkedColumns = [] };
+        DatabaseForeignKeyInfo wider = Key("wider") with { Columns = ["a", "b"], LinkedColumns = ["id"] };
+
+        // Both directions say so before any catalog is read: the statement cannot be written, so none is.
+        service.JudgeInboundBeforeTheCatalog(broken).Should().Match<TableRowService.InboundCheck>(static x => x.State == RowInboundState.NotChecked && x.Reason == TableRowService.UnresolvedKeyReason);
+        service.JudgeInboundBeforeTheCatalog(wider)!.Reason.Should().Be(TableRowService.UnresolvedKeyReason);
+        service.JudgeOutboundBeforeTheCatalog(broken with { LinkedSchema = "main", LinkedTable = "p", LinkedVisible = true })!.Reason.Should().Be(TableRowService.UnresolvedKeyReason);
+        service.JudgeInboundBeforeTheCatalog(Key("fine")).Should().BeNull("a key that resolves is looked at");
+
+        // And the row's other references still show.
+        TableRowReferences references = await ReadAsync(
+            service,
+            new ScriptedTransaction(),
+            [service.JudgeInboundBeforeTheCatalog(broken)!, Pending("fine", Child("fine"))],
+            Budget());
+
+        references.Inbound.Select(static x => x.State).Should().Equal(RowInboundState.NotChecked, RowInboundState.Counted);
+        references.Inbound[0].Reason.Should().Be(TableRowService.UnresolvedKeyReason);
+    }
+
     // ---------------------------------------------------------------------------------------------------
     // Fakes
     // ---------------------------------------------------------------------------------------------------
@@ -154,7 +199,7 @@ public sealed class ReferenceProbeTests : IDisposable
 
         public IRowStatement BuildCount(string schema, string name, IReadOnlyList<RowFilterTerm> filter, long cap) => throw new NotSupportedException();
 
-        public IRowStatement BuildKeyRead(string schema, string name, IReadOnlyList<string> keyColumns, IReadOnlyList<string> keyValues, IReadOnlyList<string> wanted) => throw new NotSupportedException();
+        public IRowStatement BuildKeyRead(string schema, string name, IReadOnlyList<string> keyColumns, IReadOnlyList<string> keyValues, IReadOnlyList<string> wanted, string? locator = null) => throw new NotSupportedException();
 
         public IRowStatement BuildExists(string schema, string name, IReadOnlyList<string> columns, IReadOnlyList<string> values) => throw new NotSupportedException();
 
@@ -180,6 +225,8 @@ public sealed class ReferenceProbeTests : IDisposable
 
         public string? FailProbeOf { get; set; }
 
+        public List<long> Thresholds { get; } = [];
+
         public Task<IReadOnlyDictionary<string, string?>?> ReadKeyAsync(IRowStatement statement, IReadOnlyList<string> wanted, CancellationToken cancellationToken)
         {
             Calls.Add("key");
@@ -195,6 +242,7 @@ public sealed class ReferenceProbeTests : IDisposable
             CancellationToken cancellationToken)
         {
             Calls.Add("probe " + name);
+            Thresholds.Add(threshold);
             return Task.FromResult(name == FailProbeOf
                 ? (false, false, (TableRowError?) new TableRowError("SQLITE_BUSY", "probe refused", null))
                 : (true, ProbeSays, (TableRowError?) null));

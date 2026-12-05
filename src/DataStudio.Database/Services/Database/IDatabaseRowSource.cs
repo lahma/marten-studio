@@ -106,12 +106,14 @@ internal interface IDatabaseRowSource
     /// <param name="keyColumns">The row key's columns.</param>
     /// <param name="keyValues">Their values.</param>
     /// <param name="wanted">The columns to read.</param>
+    /// <param name="locator">The row's locator, for a relation with no key whose engine opens its rows by it (<see cref="RowLocator.OpensRows" />).</param>
     IRowStatement BuildKeyRead(
         string schema,
         string name,
         IReadOnlyList<string> keyColumns,
         IReadOnlyList<string> keyValues,
-        IReadOnlyList<string> wanted);
+        IReadOnlyList<string> wanted,
+        string? locator = null);
 
     /// <summary>Whether the row an outbound reference names exists.</summary>
     /// <param name="schema">The far end's schema.</param>

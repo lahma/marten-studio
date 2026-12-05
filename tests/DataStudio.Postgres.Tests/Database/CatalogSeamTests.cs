@@ -175,6 +175,12 @@ public class CatalogSeamTests
 
         public DatabaseEngineFailureInfo ClassifyScopeFailure(Exception exception) => DatabaseEngineFailureInfo.Other;
 
+        public bool IsKeyValue(string key) => true;
+
+        public KeyPresentation PresentKey(string key) => new(key, false);
+
+        public string? KeyFromCell(DataStudio.Database.Services.Query.SqlCell cell) => cell.Text;
+
         public RowLocator? LocatorFor(CatalogRelation relation) => null;
     }
 }

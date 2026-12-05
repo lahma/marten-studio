@@ -65,7 +65,7 @@ internal static class RowFilterGrammar
                 continue;
             }
 
-            var resolved = new RowFilterTerm(column.Name, term.Operator, term.Value, term.Position, term.Length);
+            var resolved = new RowFilterTerm(column.Name, term.Operator, term.Value, term.Position, term.Length) { ValueQuoted = term.ValueQuoted };
 
             if (resolved.IsComparison && !column.Sortable)
             {
@@ -127,12 +127,43 @@ internal static class RowFilterGrammar
         };
     }
 
+    /// <summary>
+    /// <see cref="Format(string, RowFilterOperator, string?)" /> with the value written in quotes whether or not it needs them: what an engine whose values have kinds asks for a text
+    /// that would otherwise read as a number (<see cref="KeyPresentation.Quote" />).
+    /// </summary>
+    /// <param name="column">The column.</param>
+    /// <param name="op">The comparison.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="quote">Whether to quote the value.</param>
+    public static string Format(string column, RowFilterOperator op, string? value, bool quote)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(column);
+
+        if (!quote || op is RowFilterOperator.IsNull or RowFilterOperator.IsNotNull)
+        {
+            return Format(column, op, value);
+        }
+
+        string name = NeedsQuoting(column, isColumn: true) ? Quote(column) : column;
+
+        return name + " " + OperatorText(op) + " " + Quote(value ?? string.Empty);
+    }
+
     /// <summary>Several terms, ANDed.</summary>
     public static string Format(IEnumerable<(string Column, RowFilterOperator Operator, string? Value)> terms)
     {
         ArgumentNullException.ThrowIfNull(terms);
 
         return string.Join(' ', terms.Select(static x => Format(x.Column, x.Operator, x.Value)));
+    }
+
+    /// <summary>Several terms, ANDed, each with whether its value is written in quotes whatever it looks like.</summary>
+    /// <param name="terms">The terms.</param>
+    public static string Format(IEnumerable<(string Column, RowFilterOperator Operator, string? Value, bool Quote)> terms)
+    {
+        ArgumentNullException.ThrowIfNull(terms);
+
+        return string.Join(' ', terms.Select(static x => Format(x.Column, x.Operator, x.Value, x.Quote)));
     }
 
     /// <summary>A term as its chip reads.</summary>
@@ -249,7 +280,7 @@ internal static class RowFilterGrammar
             return;
         }
 
-        terms.Add(new RawTerm(column!, quoted, termStart, columnLength, op, value, operatorStart, operatorLength, termStart, position - termStart));
+        terms.Add(new RawTerm(column!, quoted, termStart, columnLength, op, value, operatorStart, operatorLength, termStart, position - termStart, valueQuoted));
     }
 
     private static DatabaseColumnInfo? Resolve(IReadOnlyList<DatabaseColumnInfo> columns, RawTerm term, List<SearchGrammarError> errors)
@@ -512,6 +543,7 @@ internal static class RowFilterGrammar
     /// <param name="OperatorLength">How long it is.</param>
     /// <param name="Position">Where the term starts.</param>
     /// <param name="Length">How long it is.</param>
+    /// <param name="ValueQuoted">Whether the value was written in quotes.</param>
     internal sealed record RawTerm(
         string Column,
         bool ColumnQuoted,
@@ -522,5 +554,6 @@ internal static class RowFilterGrammar
         int OperatorPosition,
         int OperatorLength,
         int Position,
-        int Length);
+        int Length,
+        bool ValueQuoted = false);
 }

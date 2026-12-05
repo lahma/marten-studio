@@ -28,7 +28,16 @@ internal sealed record DatabaseEngineFailureInfo(DatabaseEngineFailure Kind, str
 /// <param name="Name">The locator's name, as a page prints it and a cell is read by: <c>ctid</c>.</param>
 /// <param name="Stable">Whether a row keeps it for as long as it exists.</param>
 /// <param name="Note">What the page says of its limits, or <see langword="null" /> for nothing.</param>
-internal sealed record RowLocator(string Name, bool Stable, string? Note);
+/// <param name="OpensRows">
+/// Whether a row with no key may be opened on its own - its row page, its cells and its references - by this locator: an engine says so where the locator is steady enough
+/// to name a row for as long as a page is open. <see langword="false" /> where it is not (Postgres's <c>ctid</c> moves with every update), and then only a cell is read by it.
+/// </param>
+internal sealed record RowLocator(string Name, bool Stable, string? Note, bool OpensRows = false);
+
+/// <summary>How a key value reads to a visitor, and how a filter must write it.</summary>
+/// <param name="Text">The value as a person reads it: no storage class, no engine's wrapper.</param>
+/// <param name="Quote">Whether a filter must write <paramref name="Text" /> as a quoted literal, because unquoted it would read as another kind of value (a text that looks like a number).</param>
+internal sealed record KeyPresentation(string Text, bool Quote);
 
 /// <summary>
 /// What one engine says about itself to the database kit's services: how its exceptions read, which schemas are its own, and how a row is
@@ -84,6 +93,24 @@ internal interface IDatabaseEngine
     /// <summary>What kind of failure of the engine's own an exception is, when the scope itself could not be resolved.</summary>
     /// <param name="exception">The exception, unwrapped.</param>
     DatabaseEngineFailureInfo ClassifyScopeFailure(Exception exception);
+
+    /// <summary>
+    /// Whether <paramref name="key" /> is a key, cursor or locator value as this engine's row source writes one. A value that is not - a link from another version, a hand-edited address -
+    /// is refused where it arrives, never handed to a statement.
+    /// </summary>
+    /// <param name="key">The value, as an address carries it.</param>
+    bool IsKeyValue(string key);
+
+    /// <summary>How a key value, as the row source carries it, reads to a visitor and is written in a filter.</summary>
+    /// <param name="key">The value.</param>
+    KeyPresentation PresentKey(string key);
+
+    /// <summary>
+    /// The key value for what a cell of the grid shows, so that a link built from a column that is not part of the row key names the value the row holds - or <see langword="null" /> for a cell
+    /// that cannot name one (the caller has already left out a NULL and a cut cell).
+    /// </summary>
+    /// <param name="cell">The cell.</param>
+    string? KeyFromCell(DataStudio.Database.Services.Query.SqlCell cell);
 
     /// <summary>
     /// The locator a relation is walked by when it has no key, or <see langword="null" /> when it has none (a view, a partitioned table).

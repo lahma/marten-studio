@@ -422,7 +422,7 @@ internal static class SqliteWords
     /// <param name="isView">Whether the relation is a view, whose query runs for every page.</param>
     public static string ReadInterrupted(string optionName, string seconds, bool isView) =>
         "The read took longer than " + optionName + " (" + seconds + " s) and SQLite stopped it." +
-        (isView ? " A view runs its whole query for every page." : " Filter on an indexed column, or raise QueryTimeout.");
+        (isView ? " A view runs its whole query for every page." : " Filter on an indexed column, or raise " + optionName + ".");
 
     /// <summary>A statement the studio's read guard refused.</summary>
     public static string ReadRefusedByGuard => "The studio's read guard refused this statement.";

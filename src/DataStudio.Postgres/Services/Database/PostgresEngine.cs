@@ -104,6 +104,21 @@ internal sealed class PostgresEngine : IDatabaseEngine
     }
 
     /// <inheritdoc />
+    /// <remarks>Postgres carries a key as the text its own cast gave it, and takes any text: its input function decides whether it fits the column.</remarks>
+    public bool IsKeyValue(string key) => true;
+
+    /// <inheritdoc />
+    public KeyPresentation PresentKey(string key) => new(key, false);
+
+    /// <inheritdoc />
+    public string? KeyFromCell(DataStudio.Database.Services.Query.SqlCell cell)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+
+        return cell.Text;
+    }
+
+    /// <inheritdoc />
     public RowLocator? LocatorFor(CatalogRelation relation)
     {
         ArgumentNullException.ThrowIfNull(relation);

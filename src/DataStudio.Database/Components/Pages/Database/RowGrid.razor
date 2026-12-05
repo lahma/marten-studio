@@ -484,11 +484,19 @@
                 Name,
                 RowPresentation.KeyPairs(key, page.RowKey),
                 string.IsNullOrEmpty(From) ? null : [new KeyValuePair<string, string?>(DatabaseLinks.FromParameter, From)])
-            : null;
+            : page.LocatorOpensRows && row.Key is null && row.Locator is { } locator
+                ? DatabaseLinks.ToRow(
+                    Descriptor,
+                    State.ActiveScope,
+                    Schema,
+                    Name,
+                    [new KeyValuePair<string, string>(Engine.LocatorName, locator)],
+                    string.IsNullOrEmpty(From) ? null : [new KeyValuePair<string, string?>(DatabaseLinks.FromParameter, From)])
+                : null;
 
-    private static string RowLabel(TableRowPage page, TableRow row, int index) =>
+    private string RowLabel(TableRowPage page, TableRow row, int index) =>
         row.Key is { Count: > 0 } key
-            ? "Row " + RowPresentation.KeyTuple(RowPresentation.KeyPairs(key, page.RowKey))
+            ? "Row " + RowPresentation.KeyTuple(RowPresentation.KeyPairs(key, page.RowKey), Engine)
             : "Row " + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>What reads this row's cells again: its key, its locator, or nothing for a keyless view.</summary>
@@ -532,7 +540,7 @@
                 .Select(parent => values.First(x => string.Equals(x.Key, parent, StringComparison.Ordinal)))];
 
             return (DatabaseLinks.ToRow(Descriptor, State.ActiveScope, key.Schema, key.Table, parentKey),
-                "Open the " + key.Table + " row this points at " + RowPresentation.KeyTuple(parentKey));
+                "Open the " + key.Table + " row this points at " + RowPresentation.KeyTuple(parentKey, Engine));
         }
 
         if (values.Count == 0)
@@ -540,14 +548,18 @@
             return null;
         }
 
-        string filter = RowFilterGrammar.Format(values.Select(static x => (x.Key, RowFilterOperator.Equal, (string?) x.Value)));
+        string filter = RowFilterGrammar.Format(values.Select(x =>
+        {
+            KeyPresentation shown = Engine.PresentKey(x.Value);
+            return (x.Key, RowFilterOperator.Equal, (string?) shown.Text, shown.Quote);
+        }));
 
         return (DatabaseLinks.ToRows(Descriptor, State.ActiveScope, key.Schema, key.Table, filter),
             "Show the rows of " + key.Table + " where " + filter);
     }
 
     /// <summary>A column's raw value on this row: the key's untouched text, or a cell that was neither NULL nor cut.</summary>
-    private static string? ValueOf(TableRowPage page, TableRow row, string column)
+    private string? ValueOf(TableRowPage page, TableRow row, string column)
     {
         if (row.Key is { } key && key.TryGetValue(column, out string? raw))
         {
@@ -559,7 +571,7 @@
             if (string.Equals(page.Columns[i].Name, column, StringComparison.Ordinal))
             {
                 SqlCell cell = row.Cells[i];
-                return cell.Kind == SqlCellKind.Null || cell.IsTruncated ? null : cell.Text;
+                return cell.Kind == SqlCellKind.Null || cell.IsTruncated ? null : Engine.KeyFromCell(cell);
             }
         }
 
