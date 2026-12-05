@@ -9,7 +9,7 @@
 
 @if (roots is null)
 {
-    <p class="ms-muted ms-query-no-plan">@Settings.Text.ConsolePlanTooLarge</p>
+    <p class="ms-muted ms-query-no-plan">@(problem == ConsolePlanTreeProblem.NotATree ? Settings.Text.ConsolePlanNotATree : Settings.Text.ConsolePlanTooLarge)</p>
 }
 else
 {
@@ -23,6 +23,7 @@ else
 
 @code {
     private IReadOnlyList<ConsolePlanTreeNode>? roots;
+    private ConsolePlanTreeProblem problem;
 
     [Inject]
     private IDatabaseSettings Settings { get; set; } = default!;
@@ -32,7 +33,7 @@ else
     public object? Nodes { get; set; }
 
     protected override void OnParametersSet() =>
-        roots = ConsolePlanTree.TryBuild(Nodes as IReadOnlyList<ConsolePlanNode> ?? []);
+        problem = ConsolePlanTree.Build(Nodes as IReadOnlyList<ConsolePlanNode> ?? [], out roots);
 
     // At most ConsolePlanTree.MaxDepth levels, so this recursion is bounded by the layout and never by the visitor.
     private static RenderFragment Branch(ConsolePlanTreeNode node) => builder =>

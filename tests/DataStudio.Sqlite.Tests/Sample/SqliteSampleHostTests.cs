@@ -30,6 +30,8 @@ public class SqliteSampleHostTests
         "/studio/sqlite/database/object?schema=main&name=customers&tab=rows",
         "/studio/sqlite/database/row?schema=main&name=customers&key.id=i:1",
         "/studio/sqlite/relationships",
+        "/studio/sqlite/query",
+        "/studio/sqlite/query?sql=select%20sqlite_version()",
     ];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

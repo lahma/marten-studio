@@ -88,5 +88,29 @@ public class ConsolePlanTreeTests
         tree.Find(".ms-query-no-plan").TextContent.Should().Be(PostgresTextInstance().ConsolePlanTooLarge);
     }
 
+    [Fact]
+    public void A_plan_past_a_bound_and_lines_that_form_no_tree_are_told_apart()
+    {
+        ConsolePlanTree.Build(Lines((1, 0, "a")), out _).Should().Be(ConsolePlanTreeProblem.None);
+        ConsolePlanTree.Build([.. Enumerable.Range(1, ConsolePlanTree.MaxDepth + 1).Select(static x => new ConsolePlanNode(x, x - 1, "n"))], out IReadOnlyList<ConsolePlanTreeNode>? deep)
+            .Should().Be(ConsolePlanTreeProblem.TooLarge);
+        deep.Should().BeNull();
+        ConsolePlanTree.Build(Lines((1, 2, "a"), (2, 1, "b")), out IReadOnlyList<ConsolePlanTreeNode>? cycle).Should().Be(ConsolePlanTreeProblem.NotATree);
+        cycle.Should().BeNull();
+        ConsolePlanTree.Build(Lines((1, 0, "root"), (2, 3, "x"), (3, 2, "y")), out _).Should().Be(ConsolePlanTreeProblem.NotATree, "a cycle beside a good root is still no tree");
+    }
+
+    [Fact]
+    public async Task Lines_that_form_no_tree_say_so_instead_of_drawing_or_calling_it_too_large()
+    {
+        await using PostgresComponentContext context = new();
+        await context.ReadyAsync();
+
+        IRenderedComponent<QueryPlanTree> tree = context.Render<QueryPlanTree>(parameters => parameters.Add(static x => x.Nodes, Lines((1, 2, "a"), (2, 1, "b"))));
+
+        tree.FindAll("ul").Should().BeEmpty();
+        tree.Find(".ms-query-no-plan").TextContent.Should().Be(PostgresTextInstance().ConsolePlanNotATree);
+    }
+
     private static DataStudio.Postgres.Services.Settings.StudioText PostgresTextInstance() => DataStudio.Postgres.Services.Postgres.PostgresText.Instance;
 }

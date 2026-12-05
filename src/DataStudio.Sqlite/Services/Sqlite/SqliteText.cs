@@ -51,16 +51,21 @@ internal sealed class SqliteText : DatabaseText
         ExamplesIntro = "Catalog reads that run against any SQLite database. Click one to load it.",
         ExamplesEmpty = "There is no example to offer.",
         RunSqlUnavailable = "Running SQL is not available here.",
+
+        // The console's sentences, each true for SQLite. Three are never shown by construction, and say so: SQLite has no notice channel (the engine's HasNotices is false, so the Messages tab is not
+        // drawn and ConsoleNoNotices is not read) and no EXPLAIN ANALYZE (the engine offers the Explain button only, so ConsoleAnalyzedStatus is not read).
         ConsoleNote =
-            "One statement at a time, on a read-only connection with a statement timeout. "
-            + "The row cap stops the reader; no `limit` is ever appended to what you typed.",
-        ConsoleNoNotices = "SQLite raised no notices.",
-        ConsoleNoPlan = "Explain draws this statement's plan here.",
+            "One statement at a time, on a connection that only reads: the file is opened read-only, `PRAGMA query_only` is on, and an authorizer refuses anything that writes, attaches a database or loads code. "
+            + "A statement that runs past the query timeout is interrupted. The row cap stops the reader; no `limit` is ever appended to what you typed. "
+            + "Explain draws the statement's query plan as SQLite plans it, and nothing runs.",
+        ConsoleNoNotices = "SQLite has no notices to raise.",
+        ConsoleNoPlan = "Explain draws this statement's query plan here - as does an EXPLAIN QUERY PLAN you type.",
         ConsolePlannedStatus = "Planned in {0}; nothing ran.",
-        ConsoleAnalyzedStatus = "Ran under EXPLAIN ANALYZE in {0}, and rolled back.",
+        ConsoleAnalyzedStatus = "SQLite has no EXPLAIN ANALYZE, so no statement is run under one.",
         ConsoleAlreadyExplain =
             "This statement is an EXPLAIN already. Run sends it as it is, and the Explain button explains a statement that is not one.",
         ConsolePlanTooLarge = "This plan is larger than the studio draws.",
+        ConsolePlanNotATree = "This plan's lines do not form a tree, so it cannot be drawn.",
         RelationshipTableKey = "A foreign key - declared in the table's definition.",
         RelationshipTableCaption =
             "Every foreign key between the tables on the diagram, with the end that points, the end pointed at, the columns, "
@@ -277,8 +282,59 @@ internal static class SqliteWords
     /// <summary>A scope resolved to a database that is not one of this module's.</summary>
     public static string ReadsOnlyItsOwnDatabases => "The SQLite module reads only the SQLite databases of its own sources.";
 
-    /// <summary>What the Query page says while the module has no SQL console.</summary>
-    public static string QueryUnavailable => "Running SQL is not available here yet.";
+    // ---------------------------------------------------------------------------------------------------------------
+    // The SQL console (D52: the connection is the guard).
+
+    /// <summary>What the console says to a visitor when the library cannot be trusted with a statement they typed.</summary>
+    /// <param name="version">What the library says its version is.</param>
+    public static string ConsoleLibraryTooOld(string version) =>
+        "The SQL console is off: this application's SQLite is " + version + ", older than 3.50.2, which fixes CVE-2025-6965 (memory corruption through a query with more aggregate terms than the columns available), "
+        + "and a statement typed here could reach it. The application's SQLite comes from its SQLitePCLRaw bundle, an encryption build or the operating system, and is updated there. "
+        + "The studio's own pages, which build their statements, are not affected.";
+
+    /// <summary>What the console says when it cannot tell which SQLite it would run a typed statement on.</summary>
+    public static string ConsoleLibraryUnreadable =>
+        "The SQL console is off: the version of this application's SQLite could not be read, so the studio cannot tell whether it is older than 3.50.2, which fixes CVE-2025-6965. "
+        + "The studio's own pages, which build their statements, are not affected.";
+
+    /// <summary>The console's refusal of a statement with nothing in it.</summary>
+    public static string ConsoleEmpty => "There is no statement to run.";
+
+    /// <summary>The console's refusal of a text that is only comments.</summary>
+    public static string ConsoleOnlyComments => "There is no statement to run, only comments.";
+
+    /// <summary>What SQLite found where a statement should be, when the text had none.</summary>
+    public static string ConsoleNoStatement => "There is no statement to run.";
+
+    /// <summary>The console's refusal of a text with a second statement after the first; nothing ran.</summary>
+    public static string ConsoleOneStatement =>
+        "The SQL console runs one statement at a time, and there is more after the first statement, from the position marked. Nothing ran.";
+
+    /// <summary>The headline above SQLite's own message when the studio's read guard refused a statement while SQLite prepared it; nothing ran.</summary>
+    public static string ConsoleRefusedByGuard =>
+        "Refused by the read guard. The SQL console only reads: the connection is read-only, query_only is on and an authorizer allows only reads, "
+        + "so a statement that writes, attaches a database or loads code is refused before it runs.";
+
+    /// <summary>The headline of a statement the query timeout stopped.</summary>
+    /// <param name="optionName">The option that sets the time, as a host spells it.</param>
+    /// <param name="seconds">The time, in seconds.</param>
+    public static string ConsoleTimedOut(string optionName, string seconds) =>
+        "Statement timed out after " + seconds + " s. " + optionName + " is what sets that.";
+
+    /// <summary>What the audit and the page say of a statement the query timeout stopped.</summary>
+    /// <param name="seconds">The time, in seconds.</param>
+    public static string ConsoleInterrupted(string seconds) => "The statement did not finish within " + seconds + " s and was stopped.";
+
+    /// <summary>What the page says when SQLite hit an input or output error reading the file.</summary>
+    public static string ConsoleIoError => "SQLite hit an input or output error reading the database file.";
+
+    /// <summary>What the page says of any other code SQLite stopped a statement with, which says nothing of what it names.</summary>
+    /// <param name="code">The result code's name.</param>
+    public static string ConsoleStatementFailed(string code) => "SQLite could not run the statement (" + code + ").";
+
+    /// <summary>What the page says when the statement's connection could not be made.</summary>
+    /// <param name="code">The result code's name.</param>
+    public static string ConsoleConnectionFailed(string code) => "The database could not be opened for the statement (" + code + ").";
 
     // ---------------------------------------------------------------------------------------------------------------
     // The Connection page.

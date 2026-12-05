@@ -20,16 +20,19 @@ false
 This statement is an EXPLAIN already. Run sends it as it is, and the Explain button explains a statement that is not one.
 
 [ConsoleAnalyzedStatus]
-Ran under EXPLAIN ANALYZE in {0}, and rolled back.
+SQLite has no EXPLAIN ANALYZE, so no statement is run under one.
 
 [ConsoleNoNotices]
-SQLite raised no notices.
+SQLite has no notices to raise.
 
 [ConsoleNoPlan]
-Explain draws this statement's plan here.
+Explain draws this statement's query plan here - as does an EXPLAIN QUERY PLAN you type.
 
 [ConsoleNote]
-One statement at a time, on a read-only connection with a statement timeout. The row cap stops the reader; no `limit` is ever appended to what you typed.
+One statement at a time, on a connection that only reads: the file is opened read-only, `PRAGMA query_only` is on, and an authorizer refuses anything that writes, attaches a database or loads code. A statement that runs past the query timeout is interrupted. The row cap stops the reader; no `limit` is ever appended to what you typed. Explain draws the statement's query plan as SQLite plans it, and nothing runs.
+
+[ConsolePlanNotATree]
+This plan's lines do not form a tree, so it cannot be drawn.
 
 [ConsolePlanTooLarge]
 This plan is larger than the studio draws.
@@ -360,6 +363,27 @@ Your account may not see how this database is connected to. The source policy (S
 [ConnectionStringUnreadable]
 The application's connection string is not one the SQLite provider can read, so its settings are not listed.
 
+[ConsoleEmpty]
+There is no statement to run.
+
+[ConsoleIoError]
+SQLite hit an input or output error reading the database file.
+
+[ConsoleLibraryUnreadable]
+The SQL console is off: the version of this application's SQLite could not be read, so the studio cannot tell whether it is older than 3.50.2, which fixes CVE-2025-6965. The studio's own pages, which build their statements, are not affected.
+
+[ConsoleNoStatement]
+There is no statement to run.
+
+[ConsoleOneStatement]
+The SQL console runs one statement at a time, and there is more after the first statement, from the position marked. Nothing ran.
+
+[ConsoleOnlyComments]
+There is no statement to run, only comments.
+
+[ConsoleRefusedByGuard]
+Refused by the read guard. The SQL console only reads: the connection is read-only, query_only is on and an authorizer allows only reads, so a statement that writes, attaches a database or loads code is refused before it runs.
+
 [FactoryReturnedNoDataSource]
 The factory returned no data source.
 
@@ -413,9 +437,6 @@ synchronous, foreign_keys, busy_timeout, cache_size, temp_store and recursive_tr
 
 [PrivateMemoryRefusal]
 This SQLite database is a private in-memory database. It belongs to the connection that made it and no other connection can reach it, so the studio cannot read it. Use a file, or a named shared-cache memory database (Mode=Memory;Cache=Shared).
-
-[QueryUnavailable]
-Running SQL is not available here yet.
 
 [ReadCannotOpen]
 The database file could not be opened.
@@ -488,6 +509,21 @@ withheld
 
 [CatalogLibraryTooOld("<version>", "<floor>")]
 The browser's catalog needs SQLite <floor> or newer, and this library is <version>. The Overview, Connection and Storage pages are not affected.
+
+[ConsoleConnectionFailed("<code>")]
+The database could not be opened for the statement (<code>).
+
+[ConsoleInterrupted("<seconds>")]
+The statement did not finish within <seconds> s and was stopped.
+
+[ConsoleLibraryTooOld("<version>")]
+The SQL console is off: this application's SQLite is <version>, older than 3.50.2, which fixes CVE-2025-6965 (memory corruption through a query with more aggregate terms than the columns available), and a statement typed here could reach it. The application's SQLite comes from its SQLitePCLRaw bundle, an encryption build or the operating system, and is updated there. The studio's own pages, which build their statements, are not affected.
+
+[ConsoleStatementFailed("<code>")]
+SQLite could not run the statement (<code>).
+
+[ConsoleTimedOut("<optionName>", "<seconds>")]
+Statement timed out after <seconds> s. <optionName> is what sets that.
 
 [DataSourceCouldNotBeBuilt("<key>")]
 Data source '<key>' could not be built; the server log says why.

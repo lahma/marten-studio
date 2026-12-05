@@ -36,6 +36,10 @@ internal sealed class SqliteComponentContext : BunitContext
 
         // The shell registers the circuit's own navigation manager, which no one initialized here: bUnit's is the one a test can read.
         Services.AddSingleton<NavigationManager>(new BunitNavigationManager(this));
+
+        // The same for the JavaScript runtime: the shell registers the circuit's own, which refuses every call outside a circuit, and a component that asks for the browser's storage
+        // (the console's saved queries) would be refused for ever. bUnit's is the one a test can read and answer.
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(JSInterop.JSRuntime);
     }
 
     private sealed class TestWebHostEnvironment : IWebHostEnvironment
