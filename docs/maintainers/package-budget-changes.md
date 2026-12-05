@@ -1089,3 +1089,10 @@ it is read only by the module and its tests (`DataStudioFisherVersion`, the floo
 JasperFx.Events 3.20.0, Microsoft.Data.Sqlite 10.0.15 (which raises `Microsoft.Data.Sqlite.Core` to 10.0.15 for this module's graph, as a dependency raises a floor), the e_sqlite3 bundle of SQLitePCLRaw 3.0.5, Polly.Core 8.6.5 and the
 Microsoft.Extensions abstractions; the SQLite module beneath it still references no bundle (`SqliteFenceTests`), and none of the other packages reaches Fisher. Advisory check: restore of the module, with NuGet audit on and warnings as errors,
 raises no NU1901 to NU1904. Not packable yet (`IsPackable` is false): `Pack`, `Publish` and `build/` do not know the project, so no package budget table row and no nuspec exists until it is.
+
+**2026-12-06 — `DataStudio.Fisher` is packed (the fourteenth package, 3.0.0-preview.6); no new package, no floor moved.** The Fisher row (`[2.0.0-rc.4, 3.0.0)`, the 2026-12-05 entry above) is unchanged, and the "not packable yet" of that entry is no longer true: this change turns `IsPackable` on and
+nothing else about the budget moves. The nuspec carries `DataStudio`, `DataStudio.Database.Core`, `DataStudio.Database`, `DataStudio.Sqlite` and `DataStudio.JasperFx` at exactly their own version
+(`DataStudioFisherPinsShellExactly`, `DataStudioFisherPinsCoreExactly`, `DataStudioFisherPinsDatabaseKitExactly`, `DataStudioFisherPinsSqliteModuleExactly`, `DataStudioFisherPinsStoreKitExactly`), `Fisher` at its central
+range, and the assets pack that carries `blazor.web.js` as CPM's transitive pinning; what Fisher brings (Weasel.Sqlite, Microsoft.Data.Sqlite, the e_sqlite3 bundle) arrives through Fisher and is not a line of the module's nuspec, and the
+module adds no bundle, which `Pack` asserts by an exact set. It needs no floor guard of its own: the one package whose floor would be raised by a pack off the floor is the SQLite module's `Microsoft.Data.Sqlite.Core`, and the
+SQLite module is packed only at it. The id is new, so package validation has no release to compare with and its baseline is emptied in the project until the release after the first, as the SQLite module's and the store kit's are.

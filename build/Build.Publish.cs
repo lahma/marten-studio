@@ -18,12 +18,12 @@ using Serilog;
 using static Fallout.Common.Tools.DotNet.DotNetTasks;
 
 /// <summary>
-/// The NuGet distribution channel (D17): <c>Pack</c> builds the thirteen packages - DataStudio.Database.Core, the database-neutral core under the
+/// The NuGet distribution channel (D17): <c>Pack</c> builds the fourteen packages - DataStudio.Database.Core, the database-neutral core under the
 /// database modules (no ASP.NET Core, no driver); DataStudio.Postgres.Diagnostics, the engine, which depends on exactly the core packed beside it; DataStudio, the shell (v2 step 3); DataStudio.Database, the database kit (the pages and services every database module shares), which depends on exactly the shell and the core packed beside it; DataStudio.Postgres, a Razor Class Library which depends on exactly the engine, the shell and the kit packed beside it; DataStudio.Marten,
-/// which depends on exactly the DataStudio.Postgres packed beside it; DataStudio.Sqlite, the SQLite module, which depends on exactly the shell, the core and the kit packed beside it; and, since K8, DataStudio.Kafka.Core (the Kafka engine, which references no Kafka client), DataStudio.Kafka.Confluent (the Confluent.Kafka driver, exactly the DataStudio.Kafka.Core
+/// which depends on exactly the DataStudio.Postgres packed beside it; DataStudio.Sqlite, the SQLite module, which depends on exactly the shell, the core and the kit packed beside it; DataStudio.Fisher, the Fisher module, which depends on exactly the shell, the core, the kit, the SQLite module and the store kit packed beside it; and, since K8, DataStudio.Kafka.Core (the Kafka engine, which references no Kafka client), DataStudio.Kafka.Confluent (the Confluent.Kafka driver, exactly the DataStudio.Kafka.Core
 /// packed beside it), DataStudio.Kafka.Dekaf (the Dekaf driver, exactly the DataStudio.Kafka.Core packed beside it), DataStudio.Kafka
 /// (which depends on exactly the DataStudio and DataStudio.Kafka.Core packed beside it) and DataStudio.Kafka.Wolverine (exactly the
-/// DataStudio.Kafka.Core) - and <c>Publish</c> pushes all thirteen to nuget.org with one short-lived API key minted from the
+/// DataStudio.Kafka.Core) - and <c>Publish</c> pushes all fourteen to nuget.org with one short-lived API key minted from the
 /// workflow's GitHub OIDC token (trusted publishing - no stored NuGet API key anywhere).
 /// </summary>
 /// <remarks>
@@ -34,7 +34,7 @@ using static Fallout.Common.Tools.DotNet.DotNetTasks;
 /// feed for untagged builds: every tagged version is published from <c>publish.yml</c> by trusted publishing, which
 /// is why <c>Publish</c> is a single-source target gated on <see cref="Build.IsTaggedBuild"/> rather than
 /// a two-way switch between a release feed and a development one. A prerelease of the family (a hyphen in the CHANGELOG's version, such as
-/// <c>2.0.0-beta.1</c>) is all thirteen packages at that version, pushed to the same feed by the same tag.
+/// <c>2.0.0-beta.1</c>) is all fourteen packages at that version, pushed to the same feed by the same tag.
 /// </remarks>
 partial class Build
 {
@@ -72,6 +72,7 @@ partial class Build
     const string StoreKitPackageId = "DataStudio.JasperFx";
     const string MartenPackageId = "DataStudio.Marten";
     const string SqlitePackageId = "DataStudio.Sqlite";
+    const string FisherPackageId = "DataStudio.Fisher";
     const string KafkaCorePackageId = "DataStudio.Kafka.Core";
     const string KafkaConfluentPackageId = "DataStudio.Kafka.Confluent";
     const string KafkaDekafPackageId = "DataStudio.Kafka.Dekaf";
@@ -83,6 +84,10 @@ partial class Build
     AbsolutePath DatabaseKitProject => SourceDirectory / "DataStudio.Database" / "DataStudio.Database.csproj";
     AbsolutePath StoreKitProject => SourceDirectory / "DataStudio.JasperFx" / "DataStudio.JasperFx.csproj";
     AbsolutePath SqliteProject => SourceDirectory / "DataStudio.Sqlite" / "DataStudio.Sqlite.csproj";
+    /// <summary><c>DataStudioFisherFloor</c> from <c>Directory.Packages.props</c>: the Fisher version the module depends on from, and the one it is built against unless <c>DataStudioFisherVersion</c> says another.</summary>
+    string FisherFloor => ReadPackagesProperty(XDocument.Load(PackagesPropsFile), "DataStudioFisherFloor");
+
+    AbsolutePath FisherProject => SourceDirectory / "DataStudio.Fisher" / "DataStudio.Fisher.csproj";
     AbsolutePath KafkaCoreProject => SourceDirectory / "DataStudio.Kafka.Core" / "DataStudio.Kafka.Core.csproj";
     AbsolutePath KafkaConfluentProject => SourceDirectory / "DataStudio.Kafka.Confluent" / "DataStudio.Kafka.Confluent.csproj";
     AbsolutePath KafkaDekafProject => SourceDirectory / "DataStudio.Kafka.Dekaf" / "DataStudio.Kafka.Dekaf.csproj";
@@ -90,15 +95,15 @@ partial class Build
     AbsolutePath KafkaWolverineProject => SourceDirectory / "DataStudio.Kafka.Wolverine" / "DataStudio.Kafka.Wolverine.csproj";
 
     /// <summary>
-    /// The thirteen packages a release consists of, in the order they are packed and pushed, each below the one that
+    /// The fourteen packages a release consists of, in the order they are packed and pushed, each below the one that
     /// depends on exactly it: DataStudio.Database.Core, then DataStudio.Postgres.Diagnostics (which needs it), then DataStudio (the shell), then DataStudio.Database (the kit, which needs the shell and the core), then DataStudio.Postgres (which needs the engine, the shell and the kit), then
-    /// DataStudio.JasperFx (the store kit, which needs the shell, the core and the database kit), then DataStudio.Marten (which needs the Postgres module and the store kit), then DataStudio.Sqlite (which needs the shell, the core and the kit, all pushed before it), then DataStudio.Kafka.Core, then DataStudio.Kafka.Confluent and DataStudio.Kafka.Dekaf (each of which needs DataStudio.Kafka.Core), then DataStudio.Kafka (which needs DataStudio and DataStudio.Kafka.Core), then
+    /// DataStudio.JasperFx (the store kit, which needs the shell, the core and the database kit), then DataStudio.Marten (which needs the Postgres module and the store kit), then DataStudio.Sqlite (which needs the shell, the core and the kit, all pushed before it), then DataStudio.Fisher (which needs the shell, the core, the kit, the SQLite module and the store kit, all pushed before it), then DataStudio.Kafka.Core, then DataStudio.Kafka.Confluent and DataStudio.Kafka.Dekaf (each of which needs DataStudio.Kafka.Core), then DataStudio.Kafka (which needs DataStudio and DataStudio.Kafka.Core), then
     /// DataStudio.Kafka.Wolverine (which needs DataStudio.Kafka.Core). Pushing in
     /// this order means a failed push stops the run before any package that needs it is uploaded. It does not make
-    /// the thirteen appear together: nuget.org validates and indexes each package on its own, so for a few minutes DataStudio.Postgres.Diagnostics
+    /// the fourteen appear together: nuget.org validates and indexes each package on its own, so for a few minutes DataStudio.Postgres.Diagnostics
     /// can be listed while its DataStudio.Database.Core is not yet restorable, and DataStudio.Postgres
     /// while its DataStudio.Postgres.Diagnostics or DataStudio is not yet restorable (and DataStudio.Marten while its
-    /// DataStudio.Postgres or DataStudio.JasperFx is not, and DataStudio.JasperFx while its DataStudio, DataStudio.Database.Core or DataStudio.Database is not, and DataStudio.Kafka while its DataStudio.Kafka.Core is not), and a host restoring in that window gets NU1102
+    /// DataStudio.Postgres or DataStudio.JasperFx is not, and DataStudio.Fisher while its DataStudio.Sqlite or DataStudio.JasperFx is not, and DataStudio.JasperFx while its DataStudio, DataStudio.Database.Core or DataStudio.Database is not, and DataStudio.Kafka while its DataStudio.Kafka.Core is not), and a host restoring in that window gets NU1102
     /// until it is.
     /// </summary>
     AbsolutePath[] ReleasePackages =>
@@ -111,6 +116,7 @@ partial class Build
         PackagesDirectory / $"{StoreKitPackageId}.{Version}.nupkg",
         PackagesDirectory / $"{MartenPackageId}.{Version}.nupkg",
         PackagesDirectory / $"{SqlitePackageId}.{Version}.nupkg",
+        PackagesDirectory / $"{FisherPackageId}.{Version}.nupkg",
         PackagesDirectory / $"{KafkaCorePackageId}.{Version}.nupkg",
         PackagesDirectory / $"{KafkaConfluentPackageId}.{Version}.nupkg",
         PackagesDirectory / $"{KafkaDekafPackageId}.{Version}.nupkg",
@@ -119,7 +125,7 @@ partial class Build
     ];
 
     Target Pack => _ => _
-        .Description("Packs the DataStudio.Database.Core, DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Database, DataStudio.Postgres, DataStudio.JasperFx, DataStudio.Marten, DataStudio.Sqlite, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka.Dekaf, DataStudio.Kafka and DataStudio.Kafka.Wolverine NuGet packages into artifacts/packages")
+        .Description("Packs the DataStudio.Database.Core, DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Database, DataStudio.Postgres, DataStudio.JasperFx, DataStudio.Marten, DataStudio.Sqlite, DataStudio.Fisher, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka.Dekaf, DataStudio.Kafka and DataStudio.Kafka.Wolverine NuGet packages into artifacts/packages")
         .Produces(PackagesDirectory / "*.nupkg")
         .Executes(() =>
         {
@@ -132,7 +138,7 @@ partial class Build
             AssertPackingAtTheDekafFloor();
 
             // Independent of Compile for the same reason PublishAot is: this is a Release build of
-            // thirteen projects, and `dotnet pack` runs its own build anyway.
+            // fourteen projects, and `dotnet pack` runs its own build anyway.
             PackagesDirectory.CreateOrCleanDirectory();
 
             // One project at a time, the core first and then the engine, in a plain loop rather than the combinatorial overload
@@ -140,7 +146,7 @@ partial class Build
             // and two packs writing one obj/ folder at once is a race.
             foreach (var project in new[]
                      {
-                         DatabaseCoreProject, DiagnosticsProject, ShellProject, DatabaseKitProject, PostgresProject, StoreKitProject, MartenProject, SqliteProject,
+                         DatabaseCoreProject, DiagnosticsProject, ShellProject, DatabaseKitProject, PostgresProject, StoreKitProject, MartenProject, SqliteProject, FisherProject,
                          KafkaCoreProject, KafkaConfluentProject, KafkaDekafProject, KafkaProject, KafkaWolverineProject,
                      })
             {
@@ -182,7 +188,7 @@ partial class Build
                          PackagesDirectory / $"{KafkaWolverinePackageId}.{Version}.nupkg",
                      })
             {
-                AssertNuspecDependsOnNoneOf(package, PostgresPackageId, DiagnosticsPackageId, DatabaseCorePackageId, DatabaseKitPackageId, StoreKitPackageId, MartenPackageId, SqlitePackageId, "Npgsql", "Marten", "JasperFx", "Weasel", "Microsoft.Data.Sqlite", "SQLitePCLRaw");
+                AssertNuspecDependsOnNoneOf(package, PostgresPackageId, DiagnosticsPackageId, DatabaseCorePackageId, DatabaseKitPackageId, StoreKitPackageId, MartenPackageId, SqlitePackageId, FisherPackageId, "Npgsql", "Marten", "JasperFx", "Weasel", "Microsoft.Data.Sqlite", "SQLitePCLRaw", "Fisher");
             }
 
             // The client is a driver package's (D36): neither the shell, the engine, the Kafka module nor the Wolverine adapter depends on Confluent.Kafka, on Dekaf or on either driver, and a
@@ -272,6 +278,23 @@ partial class Build
                     [DatabaseCorePackageId] = $"[{Version}]",
                     [DatabaseKitPackageId] = $"[{Version}]",
                     ["Microsoft.Data.Sqlite.Core"] = SqliteFloor,
+                    ["Microsoft.AspNetCore.App.Internal.Assets"] = assetsPack,
+                });
+
+            // DataStudio.Fisher depends on exactly its own DataStudio, DataStudio.Database.Core, DataStudio.Database, DataStudio.Sqlite and DataStudio.JasperFx (DataStudioFisherPins*Exactly in
+            // DataStudio.Fisher.csproj, through the same two NuGet-private names as the SQLite module's pins), on Fisher at its central range, [DataStudioFisherFloor, 3.0.0) (D3: one build cannot run on two
+            // majors; the row says $(DataStudioFisherVersion) and the nuspec its value, so a Pack run with that variable set to another version fails here, as one off the Marten floor does), and on the assets pack that carries blazor.web.js (D22), which reaches it through the shell as a centrally pinned transitive line. Fisher brings Weasel.Sqlite, JasperFx,
+            // Microsoft.Data.Sqlite and its native bundle itself, so the nuspec names none of them (and no Microsoft.Data.Sqlite.Core, whose central row is the SQLite module's alone) and adds no
+            // bundle of its own: the exact set refuses any line more. No Npgsql, Marten, Weasel.Postgresql, Kafka client or other module: the fence is FisherFenceTests.
+            AssertNuspecDependencies(PackagesDirectory / $"{FisherPackageId}.{Version}.nupkg",
+                new Dictionary<string, string>
+                {
+                    [ShellPackageId] = $"[{Version}]",
+                    [DatabaseCorePackageId] = $"[{Version}]",
+                    [DatabaseKitPackageId] = $"[{Version}]",
+                    [SqlitePackageId] = $"[{Version}]",
+                    [StoreKitPackageId] = $"[{Version}]",
+                    ["Fisher"] = $"[{FisherFloor}, 3.0.0)",
                     ["Microsoft.AspNetCore.App.Internal.Assets"] = assetsPack,
                 });
 
@@ -403,15 +426,15 @@ partial class Build
         {
             AssertPublishContext();
 
-            // All thirteen packages or none: a DataStudio.Postgres.Diagnostics on nuget.org whose exact DataStudio.Database.Core is not there, a DataStudio.Postgres on nuget.org whose exact DataStudio.Postgres.Diagnostics or DataStudio is not
-            // there, a DataStudio.Marten whose exact DataStudio.Postgres or DataStudio.JasperFx is not, a DataStudio.JasperFx whose exact DataStudio, DataStudio.Database.Core or DataStudio.Database is not, a DataStudio.Sqlite whose exact DataStudio, DataStudio.Database.Core or DataStudio.Database is not, or a DataStudio.Kafka whose exact DataStudio or DataStudio.Kafka.Core
+            // All fourteen packages or none: a DataStudio.Postgres.Diagnostics on nuget.org whose exact DataStudio.Database.Core is not there, a DataStudio.Postgres on nuget.org whose exact DataStudio.Postgres.Diagnostics or DataStudio is not
+            // there, a DataStudio.Marten whose exact DataStudio.Postgres or DataStudio.JasperFx is not, a DataStudio.JasperFx whose exact DataStudio, DataStudio.Database.Core or DataStudio.Database is not, a DataStudio.Sqlite whose exact DataStudio, DataStudio.Database.Core or DataStudio.Database is not, a DataStudio.Fisher whose exact DataStudio, DataStudio.Database.Core, DataStudio.Database, DataStudio.Sqlite or DataStudio.JasperFx is not, or a DataStudio.Kafka whose exact DataStudio or DataStudio.Kafka.Core
             // is not, cannot be restored by anybody. Checked
             // before the key is minted, so a wrong set wastes nothing that expires.
             AssertTheReleasePackagesAndNothingElse();
             var packages = ReleasePackages;
 
             // Minted here rather than in an earlier target or job: the key lives 15-60 minutes and
-            // one OIDC token mints exactly one key - which pushes all thirteen packages, in ReleasePackages' order.
+            // one OIDC token mints exactly one key - which pushes all fourteen packages, in ReleasePackages' order.
             var apiKey = GetTrustedPublishingApiKey();
 
             // One push per package, in order, and the first failure ends the run: a single DotNetNuGetPush throws
@@ -444,8 +467,8 @@ partial class Build
         });
 
     /// <summary>
-    /// <c>artifacts/packages</c> holds exactly the thirteen release packages - all at the CHANGELOG version - no fourteenth package, no stale version left behind,
-    /// none of the thirteen missing.
+    /// <c>artifacts/packages</c> holds exactly the fourteen release packages - all at the CHANGELOG version - no fifteenth package, no stale version left behind,
+    /// none of the fourteen missing.
     /// </summary>
     void AssertTheReleasePackagesAndNothingElse()
     {
@@ -454,7 +477,7 @@ partial class Build
 
         Assert.True(found.SequenceEqual(expected),
             $"'{PackagesDirectory}' must hold exactly {string.Join(", ", expected)}; it holds " +
-            $"[{string.Join(", ", found)}]. Run Pack, which packs all thirteen at the CHANGELOG version {Version} " +
+            $"[{string.Join(", ", found)}]. Run Pack, which packs all fourteen at the CHANGELOG version {Version} " +
             $"(the Kafka packages as {Version}).");
     }
 

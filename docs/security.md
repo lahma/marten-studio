@@ -13,7 +13,9 @@ Kafka module reads the clusters the application's own credentials can describe, 
 ([kafka.md](kafka.md)). The SQLite module reads the SQLite databases the application registered, and never writes either; its guard is not the Postgres
 module's, because SQLite has no read-only transaction and no statement timeout, and runs in the application's own process: the connection is the guard
 ([sqlite.md](sqlite.md#the-guard), D52), the console runs one statement on it under limits and is refused on a SQLite older than 3.50.2
-([sqlite.md](sqlite.md#the-sql-console)), and what is audited is the same set of reads authorized like writes. Everything below holds for the Marten and
+([sqlite.md](sqlite.md#the-sql-console)), and what is audited is the same set of reads authorized like writes. The Fisher module reads Fisher's SQLite files through the same connection and the same guard, never provisions
+to show a page (D54, [fisher.md](fisher.md#a-read-never-provisions)), and writes only through eight capabilities, each gated in the service layer, audited and carried out by Fisher's own call.
+Everything below holds for the Marten and
 Postgres modules unless a section says otherwise; [The Postgres module](#the-postgres-module) says what differs, [The SQLite module](#the-sqlite-module) what the
 SQLite module's security model is, and the Kafka module's own rules (its policies, its redaction, its limits) are in [kafka.md](kafka.md).
 
@@ -633,6 +635,21 @@ and no mutating operation at all. What differs is the guard, because SQLite is a
   The host's connection string is never shown, logged or audited.
 
 [sqlite.md](sqlite.md) is the long form.
+
+## The Fisher module
+
+The Fisher module has the three layers and the switches of the others (`FisherOptions.StoreAuthorizationPolicy` against a `FisherStoreResource(Store, Database, TenantId, Capability)`,
+`WriteAuthorizationPolicy`, `ReadOnly`) and eleven capabilities, all off: eight that change a store and three reads authorized like writes (`RunSql`, `BrowseDatabase`, `ViewDefinitions`).
+What differs from the Marten module is the engine under it:
+
+- **A read never provisions (D54).** The module reads Fisher's tables with its own statements on the SQLite module's connection, which is the guard (D52, above), and calls nothing of Fisher, JasperFx or
+  Weasel that creates a file or a table, migrates, opens a session or registers a tenant. A tenant whose file does not exist is listed and never opened.
+- **A change is a capability's and Fisher's.** An edit, a delete, an archive, a compaction, a daemon control, a rebuild, a progression correction and a schema change each pass the capability, the scope
+  and the write policy in the service layer, and each is audited whether it succeeds, fails or is refused. The Schema page applies one file at a time, behind a typed confirmation, and Fisher's migration
+  can rebuild a table or drop a column: it is not additive. The SQL console reads everything the file holds: grant `RunSql` as the SQLite module says.
+- **Dead letters are read-only**, because Fisher 2.0.0-rc.4 has no operation for them.
+
+[fisher.md](fisher.md) is the long form.
 
 ## The SQL console
 

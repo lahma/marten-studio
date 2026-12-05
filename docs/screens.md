@@ -5,10 +5,10 @@ What each page of each module shows, and what it needs to show it.
 ## Screens
 
 Each module's pages are under a segment of their own below the mount: `/studio/marten/…`, `/studio/postgres/…`,
-`/studio/sqlite/…` and `/studio/kafka/…`. The shell has two of its own, the front page and Activity. A 404 is what an address that names none of
+`/studio/sqlite/…`, `/studio/fisher/…` and `/studio/kafka/…`. The shell has two of its own, the front page and Activity. A 404 is what an address that names none of
 them gets: there are no aliases for another spelling. Below, the shell's screens come first, then the Marten module's, then
 the Postgres module's (which a Marten host shows over the databases of its stores, and says so where the pages differ), then
-the SQLite module's, and then the Kafka module's.
+the SQLite module's, the Fisher module's, and then the Kafka module's.
 
 ### The shell
 
@@ -388,6 +388,13 @@ It creates nothing, and needs hypopg installed in the database, which is your de
 The SQLite module's pages are under `/studio/sqlite/…`: the overview, the tables, views, indexes and triggers of the application's
 own SQLite databases and their rows, Relationships, the Connection and Storage pages, and, behind `RunSql`, the SQL console. It reads and
 never writes. [sqlite.md](sqlite.md) is its long form.
+
+### The Fisher module
+
+The Fisher module's pages are under `/studio/fisher/…`, with the SQLite pages over the stores' files at `/studio/sqlite/…`: the Overview, Stores and Tenants of the application's Fisher stores;
+Documents (the list, the detail and raw view, editing behind a round-trip diff and a version check, delete and undelete); Events (streams, the stepper, the feed, event types, event flow and
+dead letters, which are read-only); archive and compaction on a stream; Projections and the daemon's controls; Configuration; and Schema (check and preview, and apply per file).
+A store's own tables are drawn in the database browser with their rows refused. [fisher.md](fisher.md) is its long form.
 
 ### The Kafka module
 
