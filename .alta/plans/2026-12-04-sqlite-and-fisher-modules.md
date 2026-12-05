@@ -254,9 +254,8 @@ Phase 1 merged to main on 2026-12-04 (PR #130, `45ab97cda`).
   module, SQLite's hard heap limit is the host's lever, D52).
 - [x] 2.5 The SQLite pages: Overview, Connection and Storage (P202, P203, P203b; measuring table sizes is a gated,
   audited read, REVIEW-2B).
-- [ ] 2.6 `samples/DataStudio.Sample.Sqlite`: a schema with foreign keys, a view, a trigger and an FTS5 table. (Done: the sample
-  and its smoke test, P203/P203b; the CHANGELOG and `docs/sqlite.md`, P206; a real-browser walk of every page, UI-2, fixed in P207.
-  Remains: the browser suite's pages, P208.)
+- [x] 2.6 `samples/DataStudio.Sample.Sqlite`: a schema with foreign keys, a view, a trigger and an FTS5 table (P203/P203b); the CHANGELOG
+  and `docs/sqlite.md` (P206); a real-browser walk of every page (UI-2, fixed in P207); the browser suite (P208, P208A).
   `tests/DataStudio.Sqlite.Tests` on real files, with no Docker; the browser suite's pages; the CHANGELOG and
   `docs/sqlite.md`.
 
@@ -291,7 +290,8 @@ Phase 1 merged to main on 2026-12-04 (PR #130, `45ab97cda`).
 - [ ] After phases 1 and 3: every suite (fast, live, browser) is green, no `.verified.txt` of an existing package
   changes, and every Postgres and Marten address answers as before (`FirstNavigationLiveTests`).
 - [ ] Each new package has a fence test, and the existing fences pass unchanged.
-- [ ] SQLite, a read never writes: after every page has been visited, each file's bytes, its `-wal` size and
+- [x] SQLite, a read never writes (P208A: the browser suite's walk; the only files a read adds are the `-shm` and empty `-wal` a read-only
+  open of a WAL database makes): after every page has been visited, each file's bytes, its `-wal` size and
   `PRAGMA data_version` are unchanged, and a missing file has not been created.
 - [ ] The console's guard refuses `ATTACH`, `INSERT`, `PRAGMA journal_mode = DELETE` and `load_extension`, and stops a
   runaway `WITH RECURSIVE` within its budget.
