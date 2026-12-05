@@ -1,7 +1,7 @@
 using System.Globalization;
-using System.Reflection;
 
 using DataStudio.Fisher.Tests.Sample;
+using DataStudio.Sample.Fisher;
 using DataStudio.Sample.Fisher.Domain;
 
 using Fisher;
@@ -168,7 +168,7 @@ public sealed class FisherReadNeverProvisionsBrowserTests(BrowserSuiteFixture fi
     }
 
     /// <summary>
-    /// Builds the folder through Fisher, as the sample's zero-config start does (the sample's own options and its own seed, through reflection because the seed is internal to the sample), with every
+    /// Builds the folder through Fisher, as the sample's zero-config start does (the sample's own options and its own seed), with every
     /// connection unpooled so that no pool holds a file afterwards (P402-T), then drops the table of one document type and settles the files.
     /// </summary>
     private static async Task BuildFolderAsync(string folder)
@@ -192,9 +192,7 @@ public sealed class FisherReadNeverProvisionsBrowserTests(BrowserSuiteFixture fi
 
         await using (ServiceProvider provider = services.BuildServiceProvider())
         {
-            MethodInfo seed = typeof(SampleStore).Assembly.GetType("DataStudio.Sample.Fisher.DemoSeed")!.GetMethod("WriteAsync", BindingFlags.Public | BindingFlags.Static)!;
-
-            await (Task) seed.Invoke(null, [provider.GetRequiredService<IDocumentStore>(), provider.GetRequiredService<IAuditStore>(), CancellationToken.None])!;
+            await DemoSeed.WriteAsync(provider.GetRequiredService<IDocumentStore>(), provider.GetRequiredService<IAuditStore>(), CancellationToken.None);
         }
 
         // Release the pools of the Audit store's tenant files, one string each, never every pool of the process.

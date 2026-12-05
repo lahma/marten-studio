@@ -15,7 +15,7 @@ namespace DataStudio.Sample.Fisher;
 /// Deterministic: no clock and no random, so every start writes the same rows. The poison event of <see cref="ItemAdded.PoisonSku" /> is appended too, and the async daemon the host
 /// runs turns it into the dead letter the studio's projection pages have to show.
 /// </summary>
-internal static class DemoSeed
+public static class DemoSeed
 {
     private static readonly DateTimeOffset Epoch = new(2026, 1, 1, 9, 0, 0, TimeSpan.Zero);
 
