@@ -338,7 +338,7 @@ public class DocumentWriteUiTests
 
         context.Writes.Previews.Enqueue(atEdit);  // the probe, when Edit is pressed: version 1
         context.Writes.Previews.Enqueue(atSave);  // the save's own preview, after the application wrote: version 2
-        context.Writes.Saves.Enqueue(WriteResult.Conflict(FakeDocumentWriteService.Token(2)));
+        context.Writes.Current = FakeDocumentWriteService.Token(2);  // the row as the application left it: a save carrying another version is a conflict
         LiveValue(context, edited);
 
         var page = Render(context);
@@ -349,6 +349,57 @@ public class DocumentWriteUiTests
             .Should().Be(FakeDocumentWriteService.Token(1), "the version the editor opened on, not the one Save's preview read after the application wrote");
         page.FindAll(".ms-doc-conflict").Should().ContainSingle("the application's change is reported, never overwritten");
         context.Toasts.Messages.Should().NotContain(x => x.Message.Contains("Saved", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// REVIEW-R6J4 F1: the editor opens on the text the probe read together with the version, not on the text the page read when it loaded,
+    /// so a write between the page's load and Edit is what the editor shows, and the version the save carries is that text's.
+    /// </summary>
+    [Fact]
+    public async Task The_editor_opens_on_the_text_read_with_its_version_when_Edit_is_pressed()
+    {
+        const string written = """{"Name":"Written after the page loaded"}""";
+
+        using var context = new DocumentsComponentContext();
+        context.WithAllCapabilities();
+        context.Data.Detail = DocumentDetailResult.Ok(Detail());  // the page loads on Stored
+        context.Writes.Preview = FakeDocumentWriteService.Ready(written, written);  // Edit's probe reads the row as it is now
+
+        var page = Render(context);
+        await page.Find(".ms-doc-edit-btn").ClickAsync(new MouseEventArgs());
+
+        page.Find("textarea.ms-editor-input").GetAttribute("value").Should().Contain("Written after the page loaded")
+            .And.NotContain("Customer 01", "the text the page loaded on is older than the version the save will carry");
+    }
+
+    /// <summary>
+    /// REVIEW-R6J4 F2: a probe that knew no version leaves the save with none, never the version Save's own preview read; the service refuses a
+    /// save with no version where the table has one, rather than letting a write made since the editor opened pass.
+    /// </summary>
+    [Fact]
+    public async Task A_save_whose_editor_opened_on_no_version_carries_none_rather_than_one_read_later()
+    {
+        const string edited = """{"Name":"Customer 02"}""";
+
+        using var context = new DocumentsComponentContext();
+        context.WithAllCapabilities();
+        context.Data.Detail = DocumentDetailResult.Ok(Detail());
+
+        var unversioned = WritePreview.Ready(
+            "customer", Id, "Customer", Stored, Stored, Stored, JsonDiffResult.Empty, JsonDiffResult.Empty, DocumentConcurrencyToken.None);
+        var versionedLater = WritePreview.Ready(
+            "customer", Id, "Customer", Stored, edited, edited, JsonDiffResult.Empty, JsonDiffResult.Empty, FakeDocumentWriteService.Token(2));
+
+        context.Writes.Previews.Enqueue(unversioned);    // the probe: the row had no version yet
+        context.Writes.Previews.Enqueue(versionedLater); // the save's own preview: a write through the store gave it one
+        LiveValue(context, edited);
+
+        var page = Render(context);
+        await page.Find(".ms-doc-edit-btn").ClickAsync(new MouseEventArgs());
+        await page.Find(".ms-editor-save").ClickAsync(new MouseEventArgs());
+
+        context.Writes.CallsTo("SaveAsync").Should().ContainSingle().Which.ExpectedToken.IsKnown
+            .Should().BeFalse("the editor opened on no version, so the save carries none and the service decides");
     }
 
     [Fact]

@@ -24,8 +24,9 @@
         opens and the save waits for somebody to have read it. From Marten 9.53 the same holds when
         Marten's own preview of the save disagrees with the round trip or refuses the edit.
 
-      * The version travels with the edit. The probe the page takes when Edit is pressed reports the row's
-        `mt_version`/revision as it was then, and every save of this edit is given that version back as
+      * The version travels with the edit. The probe the page takes when Edit is pressed reads the row's text
+        and its `mt_version`/revision together, the editor opens on that text, and every save of this edit is
+        given that version back as
         `expectedToken` - not the one the save's own preview reads, which a write made while the editor was
         open would already have moved (task r6j4). A row somebody else wrote in between comes back as
         `Conflict`, never as a lost update; only Overwrite, after that conflict, carries the version the
@@ -117,15 +118,13 @@
     [Parameter]
     public EventCallback OnCancelled { get; set; }
 
-    /// <summary>The token a save of this edit is checked against: the version the probe reported when Edit was pressed.</summary>
+    /// <summary>
+    /// The token a save of this edit is checked against: the version the probe reported when Edit was pressed, with the text the editor opened
+    /// on. When the probe knew none it stays none, and the service refuses a save with no version where the table has one: a version read later
+    /// would let a write made since then pass.
+    /// </summary>
     private DocumentConcurrencyToken Token =>
         (Model as WritePreview)?.CurrentToken ?? DocumentConcurrencyToken.None;
-
-    /// <summary>
-    /// What a save of this edit is checked against: the version the editor opened on. Only when the probe knew none does the save fall
-    /// back to the version its own preview read, which still catches a write between that preview and the save.
-    /// </summary>
-    private DocumentConcurrencyToken OpenedOn(WritePreview ready) => Token.IsKnown ? Token : ready.CurrentToken;
 
     /// <summary>
     /// The Save button states the price when a preview has found one. Before any preview it just says
@@ -183,7 +182,7 @@
             return;
         }
 
-        await CommitAsync(built, built.HasDrops, OpenedOn(built));
+        await CommitAsync(built, built.HasDrops, Token);
     }
 
     /// <summary>The dialog's confirm button: the acknowledgement, and then the write.</summary>
@@ -197,7 +196,7 @@
         }
 
         acknowledgedJson = edited;
-        await CommitAsync(ready, ready.HasDrops, OpenedOn(ready));
+        await CommitAsync(ready, ready.HasDrops, Token);
     }
 
     private void CloseDialog() => dialogOpen = false;
