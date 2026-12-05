@@ -58,9 +58,10 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (DatabaseConstraintInfo constraint in detail.Constraints)
+                        @foreach ((DatabaseConstraintInfo constraint, int position) in detail.Constraints.Select(static (x, i) => (x, i)))
                         {
-                            <tr @key="constraint.Name">
+                            @* Keyed on the position: two entries of one name (an engine need not keep names unique across kinds) must never end the circuit. *@
+                            <tr @key="position">
                                 <td class="ms-db-cell-name">
                                     <span class="ms-db-name">@constraint.Name</span>
                                     @if (constraint.Temporal)
@@ -98,9 +99,10 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (DatabaseIndexInfo index in detail.Indexes)
+                        @foreach ((DatabaseIndexInfo index, int position) in detail.Indexes.Select(static (x, i) => (x, i)))
                         {
-                            <tr @key="index.Name">
+                            @* Keyed on the position, never on the name: a duplicate @key ends the circuit rather than the render. *@
+                            <tr @key="position">
                                 <td class="ms-db-cell-name">
                                     <span class="ms-db-name">@index.Name</span>
                                     <span class="ms-db-badges">
@@ -165,9 +167,9 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (DatabaseForeignKeyInfo key in detail.ForeignKeysOut)
+                        @foreach ((DatabaseForeignKeyInfo key, int position) in detail.ForeignKeysOut.Select(static (x, i) => (x, i)))
                         {
-                            <tr @key="key.Name">
+                            <tr @key="position">
                                 <td class="ms-db-cell-name">
                                     <span class="ms-db-name">@key.Name</span>
                                     @if (key.Period)

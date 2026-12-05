@@ -207,7 +207,7 @@ internal sealed class TableRowService : ITableRowService
             // and needs no statement.
             TableRowPlan plan = Plan(relation, grant.Columns, grant.RowKey, request.Paging, sortColumn, descending, session.WalkCapabilities, engine, settings.Text);
 
-            if (!plan.Accepts(request.Cursor))
+            if (!plan.Accepts(request.Cursor) || !IsEngineCursor(request.Cursor))
             {
                 return page with
                 {
@@ -246,6 +246,7 @@ internal sealed class TableRowService : ITableRowService
                 ParameterNames = statement.ParameterNames,
                 Paging = plan.Describe(spec.Offset),
                 Verdict = verdict,
+                LocatorOpensRows = plan.SelectLocator && engine.LocatorFor(relation)?.OpensRows == true,
             };
 
             if (!request.RunAnyway
@@ -304,6 +305,10 @@ internal sealed class TableRowService : ITableRowService
         }
     }
 
+    /// <summary>Whether every value of <paramref name="cursor" /> is one the engine's row source writes: a cursor from another version, or typed by hand, names no position.</summary>
+    private bool IsEngineCursor(TableRowCursor? cursor) =>
+        cursor is null || (cursor.Key.All(engine.IsKeyValue) && (cursor.SortValue is null || engine.IsKeyValue(cursor.SortValue)));
+
     // ---------------------------------------------------------------------------------------------------
     // One row
     // ---------------------------------------------------------------------------------------------------
@@ -331,9 +336,11 @@ internal sealed class TableRowService : ITableRowService
         DatabaseRowGrant grant = result.Grant;
         CatalogRelation relation = grant.Relation.Relation;
 
-        if (KeyOf(grant.RowKey, engine.LocatorFor(relation), key, allowLocator: false, engine.IsQuotable) is not { } matched)
+        bool opensByLocator = engine.LocatorFor(relation)?.OpensRows == true;
+
+        if (KeyOf(grant.RowKey, engine.LocatorFor(relation), key, opensByLocator, engine.IsQuotable, engine.IsKeyValue) is not { } matched)
         {
-            return TableRowDetail.Refused(DatabaseRefusal.NotApplicable, KeyProblem(grant, allowLocator: false, engine));
+            return TableRowDetail.Refused(DatabaseRefusal.NotApplicable, KeyProblem(grant, opensByLocator, engine));
         }
 
         List<TableRowColumn> columns = [.. Columns(grant, Detail(grant).ForeignKeysOut).Where(static x => x.Shown)];
@@ -344,11 +351,12 @@ internal sealed class TableRowService : ITableRowService
             [.. columns.Select(static x => new TableRowColumnRead(x.Name, x.Type))],
             matched.Columns,
             matched.Values,
-            null,
+            matched.Locator,
             TableRowCaps.Detail);
 
         var shell = new TableRowDetail
         {
+            LocatorNote = matched.Locator is null ? null : engine.LocatorFor(relation)?.Note,
             Schema = relation.Schema,
             Name = relation.Name,
             Ownership = grant.Ownership,
@@ -413,7 +421,7 @@ internal sealed class TableRowService : ITableRowService
         DatabaseRowGrant grant = result.Grant;
         CatalogRelation relation = grant.Relation.Relation;
 
-        if (KeyOf(grant.RowKey, engine.LocatorFor(relation), key, allowLocator: true, engine.IsQuotable) is not { } matched)
+        if (KeyOf(grant.RowKey, engine.LocatorFor(relation), key, allowLocator: true, engine.IsQuotable, engine.IsKeyValue) is not { } matched)
         {
             return TableCellValue.Refused(DatabaseRefusal.NotApplicable, KeyProblem(grant, allowLocator: true, engine));
         }
@@ -621,9 +629,11 @@ internal sealed class TableRowService : ITableRowService
         DatabaseRowGrant grant = result.Grant;
         CatalogRelation relation = grant.Relation.Relation;
 
-        if (KeyOf(grant.RowKey, engine.LocatorFor(relation), key, allowLocator: false, engine.IsQuotable) is not { } matched)
+        bool opensByLocator = engine.LocatorFor(relation)?.OpensRows == true;
+
+        if (KeyOf(grant.RowKey, engine.LocatorFor(relation), key, opensByLocator, engine.IsQuotable, engine.IsKeyValue) is not { } matched)
         {
-            return TableRowReferences.Refused(DatabaseRefusal.NotApplicable, KeyProblem(grant, allowLocator: false, engine));
+            return TableRowReferences.Refused(DatabaseRefusal.NotApplicable, KeyProblem(grant, opensByLocator, engine));
         }
 
         // The gate the grant was decided by: the far ends of the keys are judged by the same answer, and read
@@ -654,7 +664,7 @@ internal sealed class TableRowService : ITableRowService
             }
         }
 
-        IRowStatement keyRead = rowSource.BuildKeyRead(relation.Schema, relation.Name, matched.Columns, matched.Values, wanted);
+        IRowStatement keyRead = rowSource.BuildKeyRead(relation.Schema, relation.Name, matched.Columns, matched.Values, wanted, matched.Locator);
         List<string> statements = [keyRead.Sql];
 
         try
@@ -737,11 +747,12 @@ internal sealed class TableRowService : ITableRowService
         };
     }
 
-    private async Task<OutboundCheck> JudgeOutboundAsync(
-        DatabaseRowGrant grant,
-        DatabaseGate gate,
-        DatabaseForeignKeyInfo key,
-        CancellationToken cancellationToken)
+    /// <summary>What a reference check says of a key whose referenced columns the database cannot name: the far end is a key it does not have, or one of another width.</summary>
+    internal const string UnresolvedKeyReason = "Its far end names no key this database can resolve (the table it references has no matching key), so it cannot be followed.";
+
+    /// <summary>What an outbound key's own facts decide before any catalog is read, or <see langword="null" /> when the far end has to be looked at.</summary>
+    /// <param name="key">The key.</param>
+    internal OutboundCheck? JudgeOutboundBeforeTheCatalog(DatabaseForeignKeyInfo key)
     {
         if (!key.LinkedVisible || key.LinkedSchema is null || key.LinkedTable is null)
         {
@@ -760,13 +771,31 @@ internal sealed class TableRowService : ITableRowService
             return new OutboundCheck(key, RowReferenceState.NotChecked, null, null, "Its column names cannot be put into SQL safely.");
         }
 
+        // A key whose referenced columns are not as many as its own - the far end has no matching key - is a statement that cannot be written: it says so and the row's other
+        // references still show.
+        return key.Columns.Count != key.LinkedColumns.Count
+            ? new OutboundCheck(key, RowReferenceState.NotChecked, null, null, UnresolvedKeyReason)
+            : null;
+    }
+
+    private async Task<OutboundCheck> JudgeOutboundAsync(
+        DatabaseRowGrant grant,
+        DatabaseGate gate,
+        DatabaseForeignKeyInfo key,
+        CancellationToken cancellationToken)
+    {
+        if (JudgeOutboundBeforeTheCatalog(key) is { } early)
+        {
+            return early;
+        }
+
         try
         {
             CatalogRelationDetail? parent = await catalog
-                .RelationAsync(grant.Resolved.Target, key.LinkedSchema, key.LinkedTable, cancellationToken)
+                .RelationAsync(grant.Resolved.Target, key.LinkedSchema!, key.LinkedTable!, cancellationToken)
                 .ConfigureAwait(false);
 
-            if (parent is null || gate.Classifier.ClassifyRelation(key.LinkedSchema, key.LinkedTable) is not { } ownership)
+            if (parent is null || gate.Classifier.ClassifyRelation(key.LinkedSchema!, key.LinkedTable!) is not { } ownership)
             {
                 return new OutboundCheck(key, RowReferenceState.NotVisible, null, null, "The table it points at is not one the studio shows you.");
             }
@@ -783,11 +812,9 @@ internal sealed class TableRowService : ITableRowService
         }
     }
 
-    private async Task<InboundCheck> JudgeInboundAsync(
-        DatabaseRowGrant grant,
-        DatabaseGate gate,
-        DatabaseForeignKeyInfo key,
-        CancellationToken cancellationToken)
+    /// <summary>What an inbound key's own facts decide before any catalog is read, or <see langword="null" /> when the pointing table has to be looked at.</summary>
+    /// <param name="key">The key.</param>
+    internal InboundCheck? JudgeInboundBeforeTheCatalog(DatabaseForeignKeyInfo key)
     {
         if (key.OtherEndOwnership is { Owner: DatabaseObjectOwner.StoreDocument } document)
         {
@@ -798,6 +825,22 @@ internal sealed class TableRowService : ITableRowService
         if (!key.Columns.All(engine.IsQuotable) || !key.LinkedColumns.All(engine.IsQuotable))
         {
             return new InboundCheck(key, RowInboundState.NotChecked, null, "Its column names cannot be put into SQL safely.");
+        }
+
+        return key.Columns.Count != key.LinkedColumns.Count
+            ? new InboundCheck(key, RowInboundState.NotChecked, null, UnresolvedKeyReason)
+            : null;
+    }
+
+    private async Task<InboundCheck> JudgeInboundAsync(
+        DatabaseRowGrant grant,
+        DatabaseGate gate,
+        DatabaseForeignKeyInfo key,
+        CancellationToken cancellationToken)
+    {
+        if (JudgeInboundBeforeTheCatalog(key) is { } early)
+        {
+            return early;
         }
 
         try
@@ -838,6 +881,12 @@ internal sealed class TableRowService : ITableRowService
     internal InboundCheck SettleSize(DatabaseForeignKeyInfo key, DatabaseObjectOwnership ownership, CatalogRelationDetail child)
     {
         RowSizeJudgement judgement = rowSource.JudgeSize(child.Relation);
+
+        // An index that leads with the key decides it whatever the table's size, so the size is never asked: a probe would walk up to the threshold's rows for nothing.
+        if (IsIndexed(child, key.Columns))
+        {
+            return new InboundCheck(key, RowInboundState.Counted, ownership, null);
+        }
 
         if (child.Relation.EstimatedRows is null && judgement == RowSizeJudgement.Probe)
         {
@@ -919,7 +968,11 @@ internal sealed class TableRowService : ITableRowService
         {
             TargetsRowKey = targetsKey,
             ParentKey = parentKeyValues,
-            ParentFilter = RowFilterGrammar.Format(key.LinkedColumns.Select((column, i) => (column, RowFilterOperator.Equal, (string?) values[i]))),
+            ParentFilter = RowFilterGrammar.Format(key.LinkedColumns.Select((column, i) =>
+            {
+                KeyPresentation shown = engine.PresentKey(values[i]);
+                return (column, RowFilterOperator.Equal, (string?) shown.Text, shown.Quote);
+            })),
         };
 
         if (budget.Spent)
@@ -957,7 +1010,8 @@ internal sealed class TableRowService : ITableRowService
         CancellationToken cancellationToken)
     {
         DatabaseForeignKeyInfo key = check.Key;
-        bool anyNull = read && (own.Count == 0 || own.Any(static x => x is null));
+        // A key with no columns on this side is one the database could not resolve (its check already says so), not a NULL.
+        bool anyNull = read && own.Any(static x => x is null);
 
         RowInboundReference reference = new(
             key.Name,
@@ -969,7 +1023,13 @@ internal sealed class TableRowService : ITableRowService
             anyNull ? RowInboundState.NoReference : check.State,
             null,
             false,
-            anyNull || !read ? null : RowFilterGrammar.Format(key.Columns.Select((column, i) => (column, RowFilterOperator.Equal, own[i]))),
+            anyNull || !read || own.Count != key.Columns.Count
+                ? null
+                : RowFilterGrammar.Format(key.Columns.Select((column, i) =>
+                {
+                    KeyPresentation shown = engine.PresentKey(own[i]!);
+                    return (column, RowFilterOperator.Equal, (string?) shown.Text, shown.Quote);
+                })),
             check.State == RowInboundState.StoreDocument ? check.Ownership?.Alias : null,
             key.OnDelete,
             anyNull ? "A referenced column of this row is NULL, so nothing can point at it through this key." : check.Reason);
@@ -988,7 +1048,7 @@ internal sealed class TableRowService : ITableRowService
         // check's alone.
         if (check.Pending is { } child)
         {
-            long limit = Math.Max(settings.ExactCountThreshold, 0);
+            long limit = ProbeThreshold(settings.ExactCountThreshold);
 
             (bool probed, bool above, TableRowError? probeError) = await transaction
                 .TryIsAboveThresholdAsync(child.Relation.Schema, child.Relation.Name, limit, gate, budget, cancellationToken)
@@ -1400,7 +1460,7 @@ internal sealed class TableRowService : ITableRowService
                     () => session.InTransactionAsync(
                         1,
                         null,
-                        (transaction, token) => transaction.IsAboveThresholdAsync(relation.Schema, relation.Name, Math.Max(threshold, 0), token),
+                        (transaction, token) => transaction.IsAboveThresholdAsync(relation.Schema, relation.Name, ProbeThreshold(threshold), token),
                         cancellationToken))
                 .ConfigureAwait(false);
 
@@ -1555,15 +1615,19 @@ internal sealed class TableRowService : ITableRowService
     /// <param name="key">What the caller passed.</param>
     /// <param name="allowLocator">Whether the locator may stand in for a key.</param>
     /// <param name="isQuotable">The engine's test of a name it can put into SQL.</param>
+    /// <param name="isKeyValue">The engine's test of a value as its row source writes one; a value that fails it names nothing. Every value passes when it is <see langword="null" />.</param>
     internal static MatchedKey? KeyOf(
         DatabaseRowKey? rowKey,
         RowLocator? relationLocator,
         IReadOnlyDictionary<string, string> key,
         bool allowLocator,
-        Func<string?, bool> isQuotable)
+        Func<string?, bool> isQuotable,
+        Func<string, bool>? isKeyValue = null)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(isQuotable);
+
+        isKeyValue ??= static _ => true;
 
         if (rowKey is not null && key.Count == rowKey.Columns.Count)
         {
@@ -1579,7 +1643,7 @@ internal sealed class TableRowService : ITableRowService
 
                 string? entry = key.ContainsKey(column) ? column : OnlyCaseVariant(key, column);
 
-                if (entry is null || !used.Add(entry) || !key.TryGetValue(entry, out string? value) || value is null)
+                if (entry is null || !used.Add(entry) || !key.TryGetValue(entry, out string? value) || value is null || !isKeyValue(value))
                 {
                     return null;
                 }
@@ -1591,7 +1655,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         if (allowLocator && rowKey is null && relationLocator is not null
-            && key.Count == 1 && key.TryGetValue(relationLocator.Name, out string? locator) && !string.IsNullOrEmpty(locator))
+            && key.Count == 1 && key.TryGetValue(relationLocator.Name, out string? locator) && !string.IsNullOrEmpty(locator) && isKeyValue(locator))
         {
             return new MatchedKey([], [], locator);
         }
@@ -1630,7 +1694,14 @@ internal sealed class TableRowService : ITableRowService
                    string.Join(", ", key.Columns) + ".";
         }
 
-        return allowLocator && engine.LocatorFor(grant.Relation.Relation) is not null
+        RowLocator? locator = engine.LocatorFor(grant.Relation.Relation);
+
+        if (locator?.OpensRows == true)
+        {
+            return Target(grant.Relation.Relation) + " has no key; a row of it is named by its " + engine.LocatorName + ".";
+        }
+
+        return allowLocator && locator is not null
             ? Target(grant.Relation.Relation) + " has no key; a cell of one of its rows is read by that row's " + engine.LocatorName + "."
             : Target(grant.Relation.Relation) + " has no key, so a row of it cannot be opened on its own; its rows are shown inline.";
     }
@@ -1847,6 +1918,18 @@ internal sealed class TableRowService : ITableRowService
     internal static TimeSpan ReferenceBudgetFor(TimeSpan queryTimeout) =>
         queryTimeout > TimeSpan.Zero && queryTimeout < ReferenceBudgetCap ? queryTimeout : ReferenceBudgetCap;
 
+    /// <summary>The threshold a probe is asked about: the studio's <c>ExactCountThreshold</c>, never below zero.</summary>
+    /// <param name="exactCountThreshold">The option's value.</param>
+    internal static long ProbeThreshold(long exactCountThreshold) => Math.Max(exactCountThreshold, 0);
+
+    /// <summary>Whether a valid, unconditional index of <paramref name="child" /> leads with one of <paramref name="columns" />.</summary>
+    private static bool IsIndexed(CatalogRelationDetail child, IReadOnlyList<string> columns) =>
+        child.Indexes.Any(index => index.IsValid
+            && !index.HasPredicate
+            && index.KeyColumns.Count > 0
+            && index.KeyColumns[0] is { } first
+            && columns.Contains(first, StringComparer.Ordinal));
+
     /// <summary>
     /// Why the rows of <paramref name="child" /> that point at a row are not counted - it is larger than
     /// <paramref name="threshold" /> (or, with no estimate, was judged large) and no valid, unconditional index leads with one of
@@ -1880,13 +1963,7 @@ internal sealed class TableRowService : ITableRowService
             return null;
         }
 
-        bool indexed = child.Indexes.Any(index => index.IsValid
-            && !index.HasPredicate
-            && index.KeyColumns.Count > 0
-            && index.KeyColumns[0] is { } first
-            && columns.Contains(first, StringComparer.Ordinal));
-
-        if (indexed)
+        if (IsIndexed(child, columns))
         {
             return null;
         }

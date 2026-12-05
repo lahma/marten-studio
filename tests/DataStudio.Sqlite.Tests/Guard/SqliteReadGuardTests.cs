@@ -356,14 +356,16 @@ public class SqliteReadGuardTests
             },
             CancellationToken.None);
 
-        using SqliteConnection host = new("Data Source=" + path + ";Pooling=False;Default Timeout=1");
+        // No busy timeout at all: a lock the studio's connection still held would refuse the writer at once (SQLITE_BUSY), so the write succeeding is the proof that the call
+        // ended with its connection - and it says nothing of how fast any thread was scheduled.
+        using SqliteConnection host = new("Data Source=" + path + ";Pooling=False;Default Timeout=0");
         host.Open();
 
-        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
-        TestDatabase.Execute(host, "INSERT INTO t (x) VALUES ('after')");
-        watch.Stop();
+        long before = TestDatabase.Scalar(host, "SELECT count(*) FROM t");
+        Action write = () => TestDatabase.Execute(host, "INSERT INTO t (x) VALUES ('after')");
 
-        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(1));
+        write.Should().NotThrow("the studio's connection was closed with the call, so nothing holds the file");
+        TestDatabase.Scalar(host, "SELECT count(*) FROM t").Should().Be(before + 1);
     }
 
     [Fact]

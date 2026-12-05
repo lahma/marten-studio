@@ -92,6 +92,57 @@ internal static class RowPresentation
         return "(" + string.Join(", ", key.Select(x => Cut(x.Value, width))) + ")";
     }
 
+    /// <summary>A key as a person reads it, each value as the engine presents it: <see cref="KeyTuple(IReadOnlyList{KeyValuePair{string, string}})" /> with no storage class in front of a value.</summary>
+    /// <param name="key">The key, as the row source carries it.</param>
+    /// <param name="engine">The engine, which says how a key value reads.</param>
+    public static string KeyTuple(IReadOnlyList<KeyValuePair<string, string>> key, IDatabaseEngine engine) => KeyTuple(Presented(key, engine));
+
+    /// <summary>The key's full title with each value as the engine presents it.</summary>
+    /// <param name="key">The key, as the row source carries it.</param>
+    /// <param name="engine">The engine, which says how a key value reads.</param>
+    public static string KeyTitle(IReadOnlyList<KeyValuePair<string, string>> key, IDatabaseEngine engine) => KeyTitle(Presented(key, engine));
+
+    /// <summary>A key as a filter the Rows tab reads back, a text that would read as a number written in quotes where the engine asks for it.</summary>
+    /// <param name="key">The key, as the row source carries it.</param>
+    /// <param name="engine">The engine, which says how a key value reads and is quoted.</param>
+    public static string KeyFilter(IReadOnlyList<KeyValuePair<string, string>> key, IDatabaseEngine engine)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(engine);
+
+        return RowFilterGrammar.Format(key.Select(x =>
+        {
+            KeyPresentation shown = engine.PresentKey(x.Value);
+            return (x.Key, RowFilterOperator.Equal, (string?) shown.Text, shown.Quote);
+        }));
+    }
+
+    /// <summary>The filter that selects one value of one column, the value as the engine presents it - or <c>col is:null</c>.</summary>
+    /// <param name="column">The column.</param>
+    /// <param name="value">The value as the row source carries it, or <see langword="null" /> for a NULL.</param>
+    /// <param name="engine">The engine, which says how a key value reads and is quoted.</param>
+    public static string FilterFor(string column, string? value, IDatabaseEngine engine)
+    {
+        ArgumentNullException.ThrowIfNull(engine);
+
+        if (value is null)
+        {
+            return FilterFor(column, null);
+        }
+
+        KeyPresentation shown = engine.PresentKey(value);
+
+        return RowFilterGrammar.Format(column, RowFilterOperator.Equal, shown.Text, shown.Quote);
+    }
+
+    private static IReadOnlyList<KeyValuePair<string, string>> Presented(IReadOnlyList<KeyValuePair<string, string>> key, IDatabaseEngine engine)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(engine);
+
+        return [.. key.Select(x => new KeyValuePair<string, string>(x.Key, engine.PresentKey(x.Value).Text))];
+    }
+
     /// <summary>The key's full title: <c>sched_name = QuartzScheduler, trigger_name = trigger-00</c>.</summary>
     public static string KeyTitle(IReadOnlyList<KeyValuePair<string, string>> key)
     {

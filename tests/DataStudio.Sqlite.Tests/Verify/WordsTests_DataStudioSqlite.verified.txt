@@ -493,7 +493,7 @@ The database could not be read: <reason>
 The database file stayed locked by another connection for the <seconds> s the studio waits, so the read gave up.
 
 [ReadInterrupted("<optionName>", "<seconds>", false)]
-The read took longer than <optionName> (<seconds> s) and SQLite stopped it. Filter on an indexed column, or raise QueryTimeout.
+The read took longer than <optionName> (<seconds> s) and SQLite stopped it. Filter on an indexed column, or raise <optionName>.
 
 [ReadInterrupted("<optionName>", "<seconds>", true)]
 The read took longer than <optionName> (<seconds> s) and SQLite stopped it. A view runs its whole query for every page.

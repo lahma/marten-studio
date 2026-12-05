@@ -7,6 +7,7 @@
 @inject StudioState State
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
+@inject IDatabaseEngine Engine
 @inject IStudioLinks Links
 
 @*
@@ -130,7 +131,7 @@ else
 
             case RowReferenceState.Present when reference is { TargetsRowKey: true, ParentKey: { } parentKey, Schema: { } schema, Table: { } table }:
                 @Parent(reference)
-                <a class="ms-row-ref-key ms-mono" href="@DatabaseLinks.ToRow(Descriptor, State.ActiveScope, schema, table, Ordered(parentKey, reference.LinkedColumns))" title="Open the row this points at">@RowPresentation.KeyTuple(Ordered(parentKey, reference.LinkedColumns))</a>
+                <a class="ms-row-ref-key ms-mono" href="@DatabaseLinks.ToRow(Descriptor, State.ActiveScope, schema, table, Ordered(parentKey, reference.LinkedColumns))" title="Open the row this points at">@RowPresentation.KeyTuple(Ordered(parentKey, reference.LinkedColumns), Engine)</a>
                 @NotValid(reference)
                 break;
 
@@ -236,8 +237,8 @@ else
         (reference.More ? "More than " : string.Empty) + DatabasePresentation.Number(reference.Count ?? 0) +
         " rows of " + reference.Schema + "." + reference.Table + " point at this one through " + string.Join(", ", reference.Columns) + ".";
 
-    private static string Values(RowOutboundReference reference) =>
-        "(" + string.Join(", ", reference.Values.Select(static x => x ?? "NULL")) + ")";
+    private string Values(RowOutboundReference reference) =>
+        "(" + string.Join(", ", reference.Values.Select(x => x is null ? "NULL" : Engine.PresentKey(x).Text)) + ")";
 
     /// <summary>A parent key in the order the key names its columns - the order its values were read in.</summary>
     private static IReadOnlyList<KeyValuePair<string, string>> Ordered(IReadOnlyDictionary<string, string> key, IReadOnlyList<string> order)

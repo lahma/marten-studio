@@ -104,29 +104,29 @@ public sealed class SqliteRowSourceTests : IDisposable
             cursor = new TableRowCursor(null, false, null, [rows[^1].Key!["id"]]);
         }
 
-        seen.Should().Equal(Enumerable.Range(1, 100).Select(static x => x.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        seen.Should().Equal(Enumerable.Range(1, 100).Select(static x => "i:" + x.ToString(System.Globalization.CultureInfo.InvariantCulture)));
     }
 
     [Fact]
     public async Task A_descending_walk_by_key_goes_down_from_the_cursor()
     {
         TableRowColumnRead[] columns = [Column("id", "INTEGER")];
-        TableRowCursor cursor = new(null, true, null, ["50"]);
+        TableRowCursor cursor = new(null, true, null, ["i:50"]);
 
         RowPageRead read = await ReadAsync(Source.BuildList(Spec("t", columns, TableRowPagingMode.Key, ["id"], descending: true, cursor: cursor, pageSize: 3)));
 
-        read.Rows.Select(static x => x.Key!["id"]).Should().Equal("49", "48", "47", "46");
+        read.Rows.Select(static x => x.Key!["id"]).Should().Equal("i:49", "i:48", "i:47", "i:46");
     }
 
     [Fact]
     public async Task A_composite_key_is_walked_with_row_values()
     {
         TableRowColumnRead[] columns = [Column("a", "INTEGER"), Column("b", "TEXT"), Column("v", "TEXT")];
-        TableRowCursor cursor = new(null, false, null, ["1", "x"]);
+        TableRowCursor cursor = new(null, false, null, ["i:1", "t:x"]);
 
         RowPageRead read = await ReadAsync(Source.BuildList(Spec("pairs", columns, TableRowPagingMode.Key, ["a", "b"], cursor: cursor)));
 
-        read.Rows.Select(static x => (x.Key!["a"], x.Key["b"])).Should().Equal(("1", "y"), ("2", "x"));
+        read.Rows.Select(static x => (x.Key!["a"], x.Key["b"])).Should().Equal(("i:1", "t:y"), ("i:2", "t:x"));
     }
 
     [Fact]
@@ -135,11 +135,11 @@ public sealed class SqliteRowSourceTests : IDisposable
         TableRowColumnRead[] columns = [Column("n", "INTEGER"), Column("label", "TEXT")];
 
         RowPageRead first = await ReadAsync(Source.BuildList(Spec("loose", columns, TableRowPagingMode.Locator, locator: true, pageSize: 1)));
-        first.Rows.Select(static x => x.Locator).Should().Equal("1", "2");
+        first.Rows.Select(static x => x.Locator).Should().Equal("i:1", "i:2");
 
         RowPageRead second = await ReadAsync(Source.BuildList(Spec(
-            "loose", columns, TableRowPagingMode.Locator, locator: true, cursor: new TableRowCursor(null, false, null, ["2"], IsLocator: true))));
-        second.Rows.Select(static x => x.Locator).Should().Equal("3");
+            "loose", columns, TableRowPagingMode.Locator, locator: true, cursor: new TableRowCursor(null, false, null, ["i:2"], IsLocator: true))));
+        second.Rows.Select(static x => x.Locator).Should().Equal("i:3");
         second.Rows[0].Key.Should().BeNull();
     }
 
@@ -164,14 +164,14 @@ public sealed class SqliteRowSourceTests : IDisposable
 
         RowPageRead all = await ReadAsync(Source.BuildList(Spec("loose", columns, TableRowPagingMode.Locator, locator: true, sort: "label")));
         all.Rows.Select(static x => x.Cells[1].Text).Should().Equal("ten", "twenty", "NULL");
-        all.SortValues.Should().Equal("ten", "twenty", null);
+        all.SortValues.Should().Equal("t:ten", "t:twenty", null);
 
         RowPageRead afterTen = await ReadAsync(Source.BuildList(Spec(
-            "loose", columns, TableRowPagingMode.Locator, locator: true, sort: "label", cursor: new TableRowCursor("label", false, "ten", ["1"], IsLocator: true))));
+            "loose", columns, TableRowPagingMode.Locator, locator: true, sort: "label", cursor: new TableRowCursor("label", false, "t:ten", ["i:1"], IsLocator: true))));
         afterTen.Rows.Select(static x => x.Cells[1].Text).Should().Equal("twenty", "NULL");
 
         RowPageRead afterNull = await ReadAsync(Source.BuildList(Spec(
-            "loose", columns, TableRowPagingMode.Locator, locator: true, sort: "label", cursor: new TableRowCursor("label", false, null, ["3"], IsLocator: true))));
+            "loose", columns, TableRowPagingMode.Locator, locator: true, sort: "label", cursor: new TableRowCursor("label", false, null, ["i:3"], IsLocator: true))));
         afterNull.Rows.Should().BeEmpty();
 
         RowPageRead descending = await ReadAsync(Source.BuildList(Spec("loose", columns, TableRowPagingMode.Locator, locator: true, sort: "label", descending: true)));
@@ -183,9 +183,9 @@ public sealed class SqliteRowSourceTests : IDisposable
     {
         TableRowColumnRead[] columns = [Column("id", "INTEGER")];
 
-        Action wrongOrder = () => Source.BuildList(Spec("t", columns, TableRowPagingMode.Key, ["id"], cursor: new TableRowCursor(null, false, null, ["1"], IsLocator: true)));
-        Action wrongSort = () => Source.BuildList(Spec("t", columns, TableRowPagingMode.Key, ["id"], sort: "x", cursor: new TableRowCursor(null, false, null, ["1"])));
-        Action wrongCount = () => Source.BuildList(Spec("t", columns, TableRowPagingMode.Key, ["id"], cursor: new TableRowCursor(null, false, null, ["1", "2"])));
+        Action wrongOrder = () => Source.BuildList(Spec("t", columns, TableRowPagingMode.Key, ["id"], cursor: new TableRowCursor(null, false, null, ["i:1"], IsLocator: true)));
+        Action wrongSort = () => Source.BuildList(Spec("t", columns, TableRowPagingMode.Key, ["id"], sort: "x", cursor: new TableRowCursor(null, false, null, ["i:1"])));
+        Action wrongCount = () => Source.BuildList(Spec("t", columns, TableRowPagingMode.Key, ["id"], cursor: new TableRowCursor(null, false, null, ["i:1", "i:2"])));
 
         wrongOrder.Should().Throw<ArgumentException>();
         wrongSort.Should().Throw<ArgumentException>();
@@ -204,13 +204,13 @@ public sealed class SqliteRowSourceTests : IDisposable
         async Task<string[]> Ids(params RowFilterTerm[] terms) =>
             [.. (await ReadAsync(Source.BuildList(Spec("t", columns, TableRowPagingMode.Key, ["id"], filter: terms, pageSize: 500)))).Rows.Select(static x => x.Key!["id"])];
 
-        (await Ids(Term("id", RowFilterOperator.Equal, "7"))).Should().Equal("7");
-        (await Ids(Term("id", RowFilterOperator.LessThanOrEqual, "3"))).Should().Equal("1", "2", "3");
-        (await Ids(Term("id", RowFilterOperator.GreaterThan, "98"))).Should().Equal("99", "100");
-        (await Ids(Term("id", RowFilterOperator.NotEqual, "1"), Term("id", RowFilterOperator.LessThan, "4"))).Should().Equal("2", "3");
-        (await Ids(Term("x", RowFilterOperator.Equal, "row3"), Term("id", RowFilterOperator.LessThan, "30"))).Should().Equal("4", "14", "24");
-        (await Ids(Term("x", RowFilterOperator.Contains, "ROW9"), Term("id", RowFilterOperator.LessThan, "20"))).Should().Equal("10");
-        (await Ids(Term("id", RowFilterOperator.Contains, "00"))).Should().Equal(["100"], "the substring of a number is of its text");
+        (await Ids(Term("id", RowFilterOperator.Equal, "7"))).Should().Equal("i:7");
+        (await Ids(Term("id", RowFilterOperator.LessThanOrEqual, "3"))).Should().Equal("i:1", "i:2", "i:3");
+        (await Ids(Term("id", RowFilterOperator.GreaterThan, "98"))).Should().Equal("i:99", "i:100");
+        (await Ids(Term("id", RowFilterOperator.NotEqual, "1"), Term("id", RowFilterOperator.LessThan, "4"))).Should().Equal("i:2", "i:3");
+        (await Ids(Term("x", RowFilterOperator.Equal, "row3"), Term("id", RowFilterOperator.LessThan, "30"))).Should().Equal("i:4", "i:14", "i:24");
+        (await Ids(Term("x", RowFilterOperator.Contains, "ROW9"), Term("id", RowFilterOperator.LessThan, "20"))).Should().Equal("i:10");
+        (await Ids(Term("id", RowFilterOperator.Contains, "00"))).Should().Equal(["i:100"], "the substring of a number is of its text");
         (await Ids(Term("x", RowFilterOperator.IsNull))).Should().BeEmpty();
         (await Ids(Term("x", RowFilterOperator.IsNotNull))).Should().HaveCount(100);
     }
@@ -221,7 +221,7 @@ public sealed class SqliteRowSourceTests : IDisposable
         TableRowColumnRead[] columns = [Column("code", "TEXT"), Column("meaning", "TEXT")];
 
         RowPageRead page = await ReadAsync(Source.BuildList(Spec("codes", columns, TableRowPagingMode.Key, ["code"])));
-        page.Rows.Select(static x => x.Key!["code"]).Should().Equal("007", "5", "x'y");
+        page.Rows.Select(static x => x.Key!["code"]).Should().Equal("t:007", "t:5", "t:x'y");
 
         foreach (TableRow row in page.Rows)
         {
@@ -229,8 +229,12 @@ public sealed class SqliteRowSourceTests : IDisposable
             one.Rows.Should().ContainSingle().Which.Cells[1].Text.Should().Be(row.Cells[1].Text);
         }
 
-        (await ReadAsync(Source.BuildList(Spec("codes", columns, TableRowPagingMode.Key, ["code"], filter: [Term("code", RowFilterOperator.Equal, "007")]))))
+        // A quoted value is a text; an unquoted one is a number where it reads as one: 007 unquoted is the number 7, which a TEXT column reads as '7'.
+        (await ReadAsync(Source.BuildList(Spec("codes", columns, TableRowPagingMode.Key, ["code"], filter: [Term("code", RowFilterOperator.Equal, "007") with { ValueQuoted = true }]))))
             .Rows.Should().ContainSingle().Which.Cells[1].Text.Should().Be("bond");
+        (await ReadAsync(Source.BuildList(Spec("codes", columns, TableRowPagingMode.Key, ["code"], filter: [Term("code", RowFilterOperator.Equal, "007")])))).Rows.Should().BeEmpty();
+        (await ReadAsync(Source.BuildList(Spec("codes", columns, TableRowPagingMode.Key, ["code"], filter: [Term("code", RowFilterOperator.Equal, "5")]))))
+            .Rows.Should().ContainSingle().Which.Cells[1].Text.Should().Be("five");
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -301,24 +305,24 @@ public sealed class SqliteRowSourceTests : IDisposable
         TableCellValue shell = new();
 
         TableCellValue text = await InAsync(transaction => transaction.ReadCellAsync(
-            Source.BuildCell("main", "codes", Column("meaning", "TEXT"), ["code"], ["007"], null, 3), shell, 3, Token));
+            Source.BuildCell("main", "codes", Column("meaning", "TEXT"), ["code"], ["t:007"], null, 3), shell, 3, Token));
         (text.Found, text.Text, text.Truncated, text.FullLength).Should().Be((true, "bon", true, 4));
 
         TableCellValue byRowId = await InAsync(transaction => transaction.ReadCellAsync(
-            Source.BuildCell("main", "loose", Column("label", "TEXT"), [], [], "2", 100), shell, 100, Token));
+            Source.BuildCell("main", "loose", Column("label", "TEXT"), [], [], "i:2", 100), shell, 100, Token));
         byRowId.Text.Should().Be("twenty");
 
         TableCellValue isNull = await InAsync(transaction => transaction.ReadCellAsync(
-            Source.BuildCell("main", "loose", Column("label", "TEXT"), [], [], "3", 100), shell, 100, Token));
+            Source.BuildCell("main", "loose", Column("label", "TEXT"), [], [], "i:3", 100), shell, 100, Token));
         (isNull.Found, isNull.IsNull).Should().Be((true, true));
 
         TableCellValue blob = await InAsync(transaction => transaction.ReadCellAsync(
-            Source.BuildCell("main", "blobs", Column("body", "BLOB"), ["id"], ["x'00FF10'"], null, 2), shell, 2, Token));
+            Source.BuildCell("main", "blobs", Column("body", "BLOB"), ["id"], ["b:00FF10"], null, 2), shell, 2, Token));
         (blob.Found, blob.Truncated, blob.FullLength).Should().Be((true, true, 4L));
         blob.Bytes.Should().Equal(0xDE, 0xAD);
 
         TableCellValue missing = await InAsync(transaction => transaction.ReadCellAsync(
-            Source.BuildCell("main", "codes", Column("meaning", "TEXT"), ["code"], ["nope"], null, 100), shell, 100, Token));
+            Source.BuildCell("main", "codes", Column("meaning", "TEXT"), ["code"], ["t:nope"], null, 100), shell, 100, Token));
         missing.Found.Should().BeFalse();
     }
 
@@ -330,7 +334,7 @@ public sealed class SqliteRowSourceTests : IDisposable
     public async Task A_row_is_found_by_the_key_text_it_was_read_as_whatever_its_storage_class_including_a_column_with_no_type()
     {
         RowPageRead page = await ReadAsync(Source.BuildList(Spec("untyped", [Column("k"), Column("v")], TableRowPagingMode.Key, ["k"], pageSize: 50)));
-        page.Rows.Select(static x => x.Key!["k"]).Should().Equal("5", "6", "7.5", "s");
+        page.Rows.Select(static x => x.Key!["k"]).Should().Equal("i:5", "i:6", "r:7.5", "t:s");
 
         foreach (TableRow row in page.Rows)
         {
@@ -339,8 +343,8 @@ public sealed class SqliteRowSourceTests : IDisposable
         }
 
         RowPageRead blobs = await ReadAsync(Source.BuildList(Spec("blobs", [Column("id", "BLOB"), Column("note", "TEXT")], TableRowPagingMode.Key, ["id"])));
-        blobs.Rows.Single().Key!["id"].Should().Be("x'00FF10'");
-        (await ReadAsync(Source.BuildRow("main", "blobs", [Column("note", "TEXT")], ["id"], ["x'00FF10'"], null, TableRowCaps.Detail))).Rows.Should().ContainSingle();
+        blobs.Rows.Single().Key!["id"].Should().Be("b:00FF10");
+        (await ReadAsync(Source.BuildRow("main", "blobs", [Column("note", "TEXT")], ["id"], ["b:00FF10"], null, TableRowCaps.Detail))).Rows.Should().ContainSingle();
     }
 
     // ---------------------------------------------------------------------------------------------------
@@ -397,14 +401,14 @@ public sealed class SqliteRowSourceTests : IDisposable
             budget.PerStatement,
             async (transaction, token) =>
             {
-                IReadOnlyDictionary<string, string?>? row = await transaction.ReadKeyAsync(Source.BuildKeyRead("main", "t", ["id"], ["3"], ["owner", "x"]), ["owner", "x"], token);
+                IReadOnlyDictionary<string, string?>? row = await transaction.ReadKeyAsync(Source.BuildKeyRead("main", "t", ["id"], ["i:3"], ["owner", "x"]), ["owner", "x"], token);
                 row.Should().NotBeNull();
-                row!["owner"].Should().Be("1");
+                row!["owner"].Should().Be("i:1");
 
-                (bool, bool, TableRowError?) present = await transaction.TryScalarAsync<bool>(Source.BuildExists("main", "o", ["id"], ["1"]), null!, budget, token);
-                (bool, bool, TableRowError?) missing = await transaction.TryScalarAsync<bool>(Source.BuildExists("main", "o", ["id"], ["99"]), null!, budget, token);
-                (bool, bool, TableRowError?) failing = await transaction.TryScalarAsync<bool>(Source.BuildExists("main", "gone", ["id"], ["1"]), null!, budget, token);
-                (bool, long, TableRowError?) count = await transaction.TryScalarAsync<long>(Source.BuildInboundCount("main", "t", ["owner"], ["1"]), null!, budget, token);
+                (bool, bool, TableRowError?) present = await transaction.TryScalarAsync<bool>(Source.BuildExists("main", "o", ["id"], ["i:1"]), null!, budget, token);
+                (bool, bool, TableRowError?) missing = await transaction.TryScalarAsync<bool>(Source.BuildExists("main", "o", ["id"], ["i:99"]), null!, budget, token);
+                (bool, bool, TableRowError?) failing = await transaction.TryScalarAsync<bool>(Source.BuildExists("main", "gone", ["id"], ["i:1"]), null!, budget, token);
+                (bool, long, TableRowError?) count = await transaction.TryScalarAsync<long>(Source.BuildInboundCount("main", "t", ["owner"], ["i:1"]), null!, budget, token);
                 (bool, bool, TableRowError?) probe = await transaction.TryIsAboveThresholdAsync("main", "t", 50, null!, budget, token);
 
                 return new (bool, object, TableRowError?)[] { (present.Item1, present.Item2, present.Item3), (missing.Item1, missing.Item2, missing.Item3), (failing.Item1, failing.Item2, failing.Item3), (count.Item1, count.Item2, count.Item3), (probe.Item1, probe.Item2, probe.Item3) };
@@ -441,7 +445,7 @@ public sealed class SqliteRowSourceTests : IDisposable
                 (bool ok, long _, TableRowError? error) = await transaction.TryScalarAsync<long>(runaway, null!, budget, token);
                 ok.Should().BeFalse();
 
-                (bool next, bool value, TableRowError? _) = await transaction.TryScalarAsync<bool>(Source.BuildExists("main", "o", ["id"], ["1"]), null!, budget, token);
+                (bool next, bool value, TableRowError? _) = await transaction.TryScalarAsync<bool>(Source.BuildExists("main", "o", ["id"], ["i:1"]), null!, budget, token);
                 return (error, next && value);
             },
             Token);
@@ -573,8 +577,8 @@ public sealed class SqliteRowSourceTests : IDisposable
             async (transaction, token) =>
             {
                 await transaction.ReadRowsAsync(source.BuildList(Spec("t", columns, TableRowPagingMode.Key, ["id"], pageSize: 50)), TableRowCaps.List, token);
-                await transaction.ReadRowsAsync(source.BuildRow("main", "t", columns, ["id"], ["5"], null, TableRowCaps.Detail), TableRowCaps.Detail, token);
-                await transaction.ReadCellAsync(source.BuildCell("main", "t", columns[1], ["id"], ["5"], null, 10), new TableCellValue(), 10, token);
+                await transaction.ReadRowsAsync(source.BuildRow("main", "t", columns, ["id"], ["i:5"], null, TableRowCaps.Detail), TableRowCaps.Detail, token);
+                await transaction.ReadCellAsync(source.BuildCell("main", "t", columns[1], ["id"], ["i:5"], null, 10), new TableCellValue(), 10, token);
                 await transaction.ScalarAsync<long>(source.BuildCount("main", "t", [], 100), token);
                 await transaction.IsAboveThresholdAsync("main", "t", 10, token);
                 return 0;

@@ -126,7 +126,7 @@ internal static class SqliteRowQueryBuilder
 
         bool keyset = spec.Paging != TableRowPagingMode.Offset;
         int sortOrdinal = keyset && spec.SortColumn is { } sorted ? items.Add(TextOf(Column(sorted))) : -1;
-        int locatorOrdinal = spec.SelectLocator ? items.Add("cast(" + Alias + "." + Locator + " as text)") : -1;
+        int locatorOrdinal = spec.SelectLocator ? items.Add("'i:' || " + Alias + "." + Locator) : -1;
 
         List<SqliteCellLayout> cells = [.. spec.Columns.Select(column => Cell(items, parameters, column, spec.Caps))];
 
@@ -244,18 +244,20 @@ internal static class SqliteRowQueryBuilder
     /// <param name="keyColumns">The key columns.</param>
     /// <param name="keyValues">The key values.</param>
     /// <param name="wanted">The columns to read.</param>
+    /// <param name="locator">A <c>rowid</c> to read by instead of a key.</param>
     public static SqliteRowStatement BuildKeyRead(
         string schema,
         string name,
         IReadOnlyList<string> keyColumns,
         IReadOnlyList<string> keyValues,
-        IReadOnlyList<string> wanted)
+        IReadOnlyList<string> wanted,
+        string? locator = null)
     {
         ArgumentNullException.ThrowIfNull(wanted);
 
-        if (keyColumns.Count == 0)
+        if (keyColumns.Count == 0 && locator is null)
         {
-            throw new ArgumentException("A key read needs a key.", nameof(keyColumns));
+            throw new ArgumentException("A key read needs a key or a rowid.", nameof(keyColumns));
         }
 
         Parameters parameters = new();
@@ -266,7 +268,7 @@ internal static class SqliteRowQueryBuilder
         List<int> valueOrdinals = [.. wanted.Select(column => items.Add(TextOf(Column(column))))];
 
         sql.Append("\nfrom ").Append(Relation(schema, name)).Append(AsAlias);
-        AppendWhere(sql, ByKey(keyColumns, keyValues, null, parameters));
+        AppendWhere(sql, ByKey(keyColumns, keyValues, locator, parameters));
         sql.Append("limit 1");
 
         return new SqliteRowStatement(sql.ToString(), parameters.All, new SqliteRowLayout(keyColumns, keyOrdinals, -1, -1, [], valueOrdinals));
@@ -528,7 +530,7 @@ internal static class SqliteRowQueryBuilder
             return "instr(lower(cast(" + column + " as text)), lower(" + parameters.Add(name, term.Value ?? string.Empty) + ")) > 0";
         }
 
-        string value = parameters.Add(name, SqliteValues.Bind(term.Value ?? string.Empty));
+        string value = parameters.Add(name, SqliteValues.BindFilter(term.Value ?? string.Empty, term.ValueQuoted));
 
         return term.Operator switch
         {
@@ -582,9 +584,13 @@ internal static class SqliteRowQueryBuilder
         }
     }
 
-    /// <summary>A value's text: its own printing, and a blob as <c>x'HEX'</c> so it can be carried and bound back as one.</summary>
+    /// <summary>
+    /// A value as a key (<see cref="SqliteValues" />): its storage class and its value. An integer, a text and a blob are written here; a real is the value itself, because SQLite's own text
+    /// for it keeps 15 digits and the reader writes the shortest form that reads back as the same double.
+    /// </summary>
     private static string TextOf(string expression) =>
-        "case typeof(" + expression + ") when 'blob' then 'x''' || hex(" + expression + ") || '''' else cast(" + expression + " as text) end";
+        "case typeof(" + expression + ") when 'integer' then 'i:' || " + expression + " when 'real' then " + expression
+        + " when 'text' then 't:' || " + expression + " when 'blob' then 'b:' || hex(" + expression + ") else 'n:' end";
 
     private static string Column(string name) => Alias + "." + Quote(name);
 

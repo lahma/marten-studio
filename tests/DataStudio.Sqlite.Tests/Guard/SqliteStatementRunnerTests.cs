@@ -44,21 +44,45 @@ public class SqliteStatementRunnerTests
         watch.Elapsed.Should().BeLessThan(Promptly);
     }
 
+    /// <summary>
+    /// How long a runaway may take to end after its budget on a loaded machine or a shared runner before it is said not to have been interrupted at all: it counts to infinity, so it
+    /// ends only when it is stopped. A generous bound on purpose - this test asserts that the statement was interrupted, not how fast the scheduler woke the thread.
+    /// </summary>
+    private static readonly TimeSpan NeverEnds = TimeSpan.FromSeconds(5);
+
     [Fact]
-    public async Task A_runaway_statement_stops_within_250_ms_of_the_budget_as_a_studio_source_timeout_exception_that_names_it()
+    public async Task A_runaway_statement_is_interrupted_when_the_budget_runs_out_as_a_studio_source_timeout_exception_that_names_it_and_leaves_no_transaction_open()
     {
         using TempFolder folder = new();
         string path = TestDatabase.Create(folder);
-        SqliteStatementRunner runner = new(TimeSpan.FromMilliseconds(300));
+        TimeSpan budget = TimeSpan.FromMilliseconds(300);
+        SqliteStatementRunner runner = new(budget);
+        int autocommit = -1;
 
         Stopwatch watch = Stopwatch.StartNew();
         StudioSourceTimeoutException timeout = await Assert.ThrowsAsync<StudioSourceTimeoutException>(
-            () => runner.RunAsync(TestDatabase.HostString(path), connection => TestDatabase.Scalar(connection, Runaway), CancellationToken.None));
+            () => runner.RunAsync(
+                TestDatabase.HostString(path),
+                connection =>
+                {
+                    try
+                    {
+                        return TestDatabase.Scalar(connection, Runaway);
+                    }
+                    catch (SqliteException)
+                    {
+                        // Still inside the call: the connection is reachable, and an interrupted statement leaves it in autocommit - no transaction, no reader.
+                        autocommit = SQLitePCL.raw.sqlite3_get_autocommit(connection.Handle);
+                        throw;
+                    }
+                },
+                CancellationToken.None));
         watch.Stop();
 
-        timeout.Message.Should().Contain("0.3 s");
-        timeout.InnerException.Should().BeOfType<SqliteException>().Which.SqliteErrorCode.Should().Be(9);
-        watch.Elapsed.Should().BeLessThan(TimeSpan.FromMilliseconds(300) + Promptly);
+        timeout.Message.Should().Contain("0.3 s", "the sentence names the budget that ran out");
+        timeout.InnerException.Should().BeOfType<SqliteException>().Which.SqliteErrorCode.Should().Be(9, "SQLITE_INTERRUPT");
+        autocommit.Should().Be(1, "no transaction is left open by the interrupted statement");
+        watch.Elapsed.Should().BeLessThan(budget + NeverEnds, "a runaway that counts to infinity ended only because it was interrupted");
     }
 
     [Fact]

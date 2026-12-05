@@ -167,6 +167,22 @@ internal static class SqliteCatalogQueries
 
     private const string StatTableSql = "select count(*) from sqlite_master where type = 'table' and name = 'sqlite_stat1'";
 
+    /// <summary>
+    /// What the browser shows as the definition of a key SQLite keeps no text for: <c>PRIMARY KEY ("a", "b")</c>, each column quoted as SQLite quotes an identifier (a double quote
+    /// inside a name doubled), so a column called <c>a, b</c> is one column and never two. An expression key is shown as <c>(expression)</c>.
+    /// </summary>
+    /// <param name="kind"><c>PRIMARY KEY</c> or <c>UNIQUE</c>.</param>
+    /// <param name="columns">The key's columns, <see langword="null" /> for an expression.</param>
+    internal static string KeyDefinition(string kind, IEnumerable<string?> columns) =>
+        kind + " (" + string.Join(", ", columns.Select(static x => x is null ? "(expression)" : "\"" + x.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"")) + ")";
+
+    /// <summary>
+    /// The name of the index the browser writes for a table's row id, which SQLite lists no index for: in the namespace SQLite keeps for itself (<c>sqlite_</c>), where no object of the
+    /// application can be, so it never shares a name with an index of the table.
+    /// </summary>
+    /// <param name="table">The table.</param>
+    internal static string RowIdIndexName(string table) => "sqlite_studio_pk_" + table;
+
     /// <summary>The library's version, as <c>sqlite_version()</c> says it.</summary>
     /// <param name="connection">The runner's connection.</param>
     internal static string ReadVersion(SqliteConnection connection) =>

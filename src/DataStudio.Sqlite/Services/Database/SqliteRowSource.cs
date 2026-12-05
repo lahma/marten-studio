@@ -86,8 +86,9 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
         string name,
         IReadOnlyList<string> keyColumns,
         IReadOnlyList<string> keyValues,
-        IReadOnlyList<string> wanted) =>
-        SqliteRowQueryBuilder.BuildKeyRead(schema, name, keyColumns, keyValues, wanted);
+        IReadOnlyList<string> wanted,
+        string? locator = null) =>
+        SqliteRowQueryBuilder.BuildKeyRead(schema, name, keyColumns, keyValues, wanted, locator);
 
     /// <inheritdoc />
     public IRowStatement BuildExists(string schema, string name, IReadOnlyList<string> columns, IReadOnlyList<string> values) =>
@@ -218,6 +219,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
             ArgumentNullException.ThrowIfNull(work);
 
             SqliteStatementRunner runner = new(settings.QueryTimeout, timeProvider);
+            long started = timeProvider.GetTimestamp();
 
             // The runner runs its delegate on a worker thread and finishes with the connection when it returns, so the work is run to its end inside it. Every method of the
             // transaction answers a task that is already complete, so nothing in the work waits for anything the worker thread is not doing.
@@ -226,7 +228,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
                 connection =>
                 {
                     using SqliteTransaction _ = connection.BeginTransaction(deferred: true);
-                    SqliteRowTransaction rows = new(connection, timeProvider, source);
+                    SqliteRowTransaction rows = new(connection, timeProvider, source, started, settings.QueryTimeout);
 
                     return work(rows, cancellationToken).GetAwaiter().GetResult();
                 },
@@ -238,8 +240,23 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
     }
 
     /// <summary>The reads of one guarded call, on its one connection.</summary>
-    private sealed class SqliteRowTransaction(SqliteConnection connection, TimeProvider timeProvider, SqliteRowSource source) : IDatabaseRowTransaction
+    private sealed class SqliteRowTransaction(SqliteConnection connection, TimeProvider timeProvider, SqliteRowSource source, long started, TimeSpan callBudget) : IDatabaseRowTransaction
     {
+        /// <summary>What the call keeps back from a check's limit, so that the check ends before the runner's own interrupt of the whole call does.</summary>
+        private static readonly TimeSpan Margin = TimeSpan.FromMilliseconds(100);
+
+        /// <summary>
+        /// The limit of one check: its own, or what is left of the call's <c>QueryTimeout</c> less a margin, whichever is less - so a panel that runs slow fails per check, with the
+        /// budget's sentence, and the runner's interrupt of the whole call never reaches the References panel. Zero or less when there is no time left to start one.
+        /// </summary>
+        private TimeSpan LimitOf(ReferenceBudget budget)
+        {
+            TimeSpan left = callBudget - timeProvider.GetElapsedTime(started) - Margin;
+
+            return left < budget.PerStatement ? left : budget.PerStatement;
+        }
+
+        private static (bool, T, TableRowError?) NotStarted<T>(ReferenceBudget budget) => (false, default!, new TableRowError(string.Empty, budget.Sentence, null));
         /// <inheritdoc />
         public Task<RowPageRead> ReadRowsAsync(IRowStatement statement, TableRowCaps caps, CancellationToken cancellationToken)
         {
@@ -264,12 +281,15 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
 
                     for (int i = 0; i < layout.KeyOrdinals.Count; i++)
                     {
-                        key[layout.KeyColumns[i]] = reader.IsDBNull(layout.KeyOrdinals[i]) ? string.Empty : reader.GetString(layout.KeyOrdinals[i]);
+                        key[layout.KeyColumns[i]] = ReadKey(reader, layout.KeyOrdinals[i]);
                     }
                 }
 
-                string? locator = layout.LocatorOrdinal >= 0 ? reader.GetString(layout.LocatorOrdinal) : null;
-                sortValues.Add(layout.SortOrdinal >= 0 && !reader.IsDBNull(layout.SortOrdinal) ? reader.GetString(layout.SortOrdinal) : null);
+                string? locator = layout.LocatorOrdinal >= 0 ? ReadKey(reader, layout.LocatorOrdinal) : null;
+
+                // A NULL sort value is a NULL, not a key: the cursor says "from a NULL" by having none.
+                string? sorted = layout.SortOrdinal >= 0 ? ReadKey(reader, layout.SortOrdinal) : null;
+                sortValues.Add(sorted == SqliteValues.NullKey ? null : sorted);
 
                 SqlCell[] cells = new SqlCell[layout.Cells.Count];
 
@@ -336,7 +356,10 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
             for (int i = 0; i < wanted.Count; i++)
             {
                 int ordinal = built.Layout.ValueOrdinals[i];
-                values[wanted[i]] = reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+                string read = ReadKey(reader, ordinal);
+
+                // A NULL is a NULL: the references of a row say "points at nothing" by it.
+                values[wanted[i]] = read == SqliteValues.NullKey ? null : read;
             }
 
             return Task.FromResult<IReadOnlyDictionary<string, string?>?>(values);
@@ -352,10 +375,17 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
             ReferenceBudget budget,
             CancellationToken cancellationToken)
         {
+            TimeSpan limit = LimitOf(budget);
+
+            if (limit <= TimeSpan.Zero)
+            {
+                return Task.FromResult(NotStarted<T>(budget));
+            }
+
             try
             {
                 // Each check is held to its own limit inside the call's: a check the limit stopped fails alone, and the checks after it still run.
-                T value = SqliteStatementLimit.Run(connection, budget.PerStatement, timeProvider, () => Scalar<T>(statement));
+                T value = SqliteStatementLimit.Run(connection, limit, timeProvider, () => Scalar<T>(statement));
                 return Task.FromResult<(bool, T, TableRowError?)>((true, value, null));
             }
             catch (StudioSourceTimeoutException exception)
@@ -394,9 +424,16 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
             ReferenceBudget budget,
             CancellationToken cancellationToken)
         {
+            TimeSpan limit = LimitOf(budget);
+
+            if (limit <= TimeSpan.Zero)
+            {
+                return Task.FromResult(NotStarted<bool>(budget));
+            }
+
             try
             {
-                bool above = SqliteStatementLimit.Run(connection, budget.PerStatement, timeProvider, () => Probe(schema, name, threshold));
+                bool above = SqliteStatementLimit.Run(connection, limit, timeProvider, () => Probe(schema, name, threshold));
                 return Task.FromResult<(bool, bool, TableRowError?)>((true, above, null));
             }
             catch (StudioSourceTimeoutException exception)
@@ -410,6 +447,17 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
                 return Task.FromResult<(bool, bool, TableRowError?)>((false, false, source.Describe(exception, null)));
             }
         }
+
+        /// <summary>A value of the key select list as a key: the class and the value (<see cref="SqliteValues" />); a real arrives as itself, in the form that reads back as the same double.</summary>
+        private static string ReadKey(SqliteDataReader reader, int ordinal) =>
+            reader.GetValue(ordinal) switch
+            {
+                string text => text,
+                double real => SqliteValues.Real(real),
+                long whole => SqliteValues.Integer(whole),
+                byte[] bytes => SqliteValues.Blob(bytes),
+                _ => SqliteValues.NullKey,
+            };
 
         private T Scalar<T>(IRowStatement statement)
         {

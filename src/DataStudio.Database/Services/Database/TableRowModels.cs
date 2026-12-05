@@ -51,6 +51,12 @@ internal sealed record RowFilterTerm(string Column, RowFilterOperator Operator, 
 {
     /// <summary>Whether the term compares with an ordering or equality operator - what needs a btree opclass.</summary>
     public bool IsComparison => Operator is not (RowFilterOperator.Contains or RowFilterOperator.IsNull or RowFilterOperator.IsNotNull);
+
+    /// <summary>
+    /// Whether the value was written in quotes: a quoted value is a text, and an unquoted one is a number where it reads as one. An engine whose values have kinds of their own
+    /// (SQLite's) binds by this and never by how the value looks; Postgres applies the column's own input function and ignores it.
+    /// </summary>
+    public bool ValueQuoted { get; init; }
 }
 
 /// <summary>A filter, parsed: the terms that resolved, and everything that did not, with positions.</summary>
@@ -438,6 +444,12 @@ internal sealed record TableRowPage
     /// <summary>The row key, or <see langword="null" /> when it has none.</summary>
     public DatabaseRowKey? RowKey { get; init; }
 
+    /// <summary>
+    /// Whether a row with no key opens on its own by the engine's locator (<see cref="RowLocator.OpensRows" />): each row's <see cref="TableRow.Locator" /> then names it for its row page,
+    /// its cells and its references.
+    /// </summary>
+    public bool LocatorOpensRows { get; init; }
+
     /// <summary><c>reltuples</c>, or <see langword="null" /> when Postgres has no estimate.</summary>
     public long? EstimatedRows { get; init; }
 
@@ -515,6 +527,9 @@ internal sealed record TableRowDetail
 
     /// <summary>The key values, as read back - raw text.</summary>
     public IReadOnlyDictionary<string, string>? Key { get; init; }
+
+    /// <summary>What the page says of a row opened by the engine's locator - how long the locator names it - or <see langword="null" /> when the row was opened by its key.</summary>
+    public string? LocatorNote { get; init; }
 
     /// <summary>Every column.</summary>
     public IReadOnlyList<TableRowColumn> Columns { get; init; } = [];

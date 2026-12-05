@@ -217,7 +217,7 @@ public class RowSeamTests
 
         public IRowStatement BuildCount(string schema, string name, IReadOnlyList<RowFilterTerm> filter, long cap) => throw new NotSupportedException();
 
-        public IRowStatement BuildKeyRead(string schema, string name, IReadOnlyList<string> keyColumns, IReadOnlyList<string> keyValues, IReadOnlyList<string> wanted) => throw new NotSupportedException();
+        public IRowStatement BuildKeyRead(string schema, string name, IReadOnlyList<string> keyColumns, IReadOnlyList<string> keyValues, IReadOnlyList<string> wanted, string? locator = null) => throw new NotSupportedException();
 
         public IRowStatement BuildExists(string schema, string name, IReadOnlyList<string> columns, IReadOnlyList<string> values) => throw new NotSupportedException();
 

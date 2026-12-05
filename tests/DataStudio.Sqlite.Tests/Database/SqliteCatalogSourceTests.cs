@@ -260,7 +260,7 @@ public sealed class SqliteCatalogSourceTests : IDisposable
     {
         CatalogRelationDetail t = await DetailAsync("t");
 
-        t.Constraints.Should().ContainSingle(static x => x.Kind == DatabaseConstraintKind.PrimaryKey).Which.Definition.Should().Be("PRIMARY KEY (id)");
+        t.Constraints.Should().ContainSingle(static x => x.Kind == DatabaseConstraintKind.PrimaryKey).Which.Definition.Should().Be("PRIMARY KEY (\"id\")");
         CatalogIndex primary = t.Indexes.Single(static x => x.IsPrimary);
         primary.KeyColumns.Should().Equal("id");
         primary.Definition.Should().Contain("row id");
@@ -301,7 +301,7 @@ public sealed class SqliteCatalogSourceTests : IDisposable
 
         CatalogRelationDetail detail = (await Source.ReadRelationAsync(own.Database, "main", "u", Token))!;
 
-        detail.Constraints.Where(static x => x.Kind == DatabaseConstraintKind.Unique).Select(static x => x.Definition).Should().BeEquivalentTo("UNIQUE (email)", "UNIQUE (a, b)");
+        detail.Constraints.Where(static x => x.Kind == DatabaseConstraintKind.Unique).Select(static x => x.Definition).Should().BeEquivalentTo("UNIQUE (\"email\")", "UNIQUE (\"a\", \"b\")");
         detail.Indexes.Where(static x => x.IsUnique && !x.IsPrimary).Should().HaveCount(2);
         DatabaseObjectAssembler.RowKey(detail)!.Columns.Should().Equal("id");
     }

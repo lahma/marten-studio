@@ -381,7 +381,10 @@ internal static class DatabaseObjectAssembler
 
         foreach (CatalogIndex index in detail.Indexes)
         {
-            if (index.IsPrimary && index.KeyColumns.Count > 0 && index.KeyColumns.All(static x => x is not null))
+            // A primary key is NOT NULL wherever the engine says so, which Postgres always does; one that can hold NULL (SQLite's, in a table with a row id) identifies no row, and
+            // such a table is walked and opened by the engine's locator instead.
+            if (index.IsPrimary && index.KeyColumns.Count > 0
+                && index.KeyColumns.All(column => column is not null && byName.TryGetValue(column, out CatalogColumn? found) && found.NotNull))
             {
                 return new DatabaseRowKey(DatabaseRowKeySource.PrimaryKey, index.Name, [.. index.KeyColumns!]);
             }

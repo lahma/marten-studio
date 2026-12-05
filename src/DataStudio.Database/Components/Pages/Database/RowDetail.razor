@@ -13,6 +13,7 @@
 @inject NavigationManager Navigation
 @inject IDatabaseSettings Settings
 @inject StudioDescriptor Descriptor
+@inject IDatabaseEngine Engine
 @inject IJSRuntime JsRuntime
 @inject ToastService Toasts
 
@@ -46,7 +47,7 @@
             <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
             <a href="@BackHref">@table</a>
             <span class="ms-db-breadcrumb-sep" aria-hidden="true">/</span>
-            <span class="ms-mono ms-row-breadcrumb-key" title="@RowPresentation.KeyTitle(key)">@RowPresentation.KeyTuple(key)</span>
+            <span class="ms-mono ms-row-breadcrumb-key" title="@RowPresentation.KeyTitle(key, Engine)">@RowPresentation.KeyTuple(key, Engine)</span>
         }
     </nav>
 
@@ -351,7 +352,7 @@
         <div class="ms-page-header ms-row-detail-header">
             <h1 class="ms-page-title ms-row-detail-title">
                 <span class="ms-db-object-name">@row.Name</span>
-                <span class="ms-row-detail-key ms-mono" title="@RowPresentation.KeyTitle(shown)">@RowPresentation.KeyTuple(shown)</span>
+                <span class="ms-row-detail-key ms-mono" title="@RowPresentation.KeyTitle(shown, Engine)">@RowPresentation.KeyTuple(shown, Engine)</span>
             </h1>
 
             <div class="ms-row-detail-actions">
@@ -381,10 +382,15 @@
                             ElementId="ms-row-copy-menu"
                             Text="Copy"
                             Title="Copy this row as JSON, its key, or a WHERE clause that finds it"
-                            Label="@($"Copy from row {RowPresentation.KeyTuple(shown)}")"
+                            Label="@($"Copy from row {RowPresentation.KeyTuple(shown, Engine)}")"
                             Items="CopyItems(row, shown)" />
             </div>
         </div>
+
+        @if (row.LocatorNote is { Length: > 0 } locatorNote)
+        {
+            <p class="ms-muted ms-row-locator-note">This table has no key, so this row is named by its @Engine.LocatorName. @locatorNote</p>
+        }
 
         <div class="ms-db-object-meta ms-row-detail-meta">
             <CopyBadge Value="@DatabaseLinks.QualifiedName(row.Schema ?? Schema!, row.Name ?? Name!)" />
@@ -529,8 +535,8 @@
             return null;
         }
 
-        string? raw = isNull ? null : column.KeyPosition is not null && KeyDictionary.TryGetValue(column.Name, out string? keyed) ? keyed : cell.Text;
-        string filter = RowPresentation.FilterFor(column.Name, raw);
+        string? raw = isNull ? null : column.KeyPosition is not null && KeyDictionary.TryGetValue(column.Name, out string? keyed) ? keyed : Engine.KeyFromCell(cell);
+        string filter = RowPresentation.FilterFor(column.Name, raw, Engine);
 
         return (DatabaseLinks.ToRows(Descriptor, State.ActiveScope, Schema ?? string.Empty, Name ?? string.Empty, filter), filter);
     }
@@ -545,7 +551,7 @@
     private IReadOnlyList<(string Label, string? Detail, Func<Task> OnSelect)> CopyItems(TableRowDetail row, IReadOnlyList<KeyValuePair<string, string>> shown)
     {
         string json = RowPresentation.RowJson(row.Columns, row.Cells);
-        string keyText = RowPresentation.KeyFilter(shown);
+        string keyText = RowPresentation.KeyFilter(shown, Engine);
 
         List<(string Label, string? Detail, Func<Task> OnSelect)> items =
         [
