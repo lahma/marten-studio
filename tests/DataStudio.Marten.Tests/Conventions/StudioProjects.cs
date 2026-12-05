@@ -44,17 +44,17 @@ internal static class StudioProjects
 
     /// <summary>
     /// All seven: the shared studio first, the database kit second, the engine it is built on third, the Marten module fourth, the store kit fifth, the database core sixth and the shell, which
-    /// all sit on, last. The Kafka family, the SQLite module and their tests are read by suites of their own (<see cref="ReadBySuitesOfTheirOwn" />).
+    /// all sit on, last. The Kafka family, the SQLite and Fisher modules and their tests are read by suites of their own (<see cref="ReadBySuitesOfTheirOwn" />).
     /// </summary>
     public static IReadOnlyList<string> Names { get; } = [Shared, Kit, Diagnostics, Marten, StoreKit, Core, Shell];
 
     /// <summary>
     /// The projects under <c>src/</c> that this suite does not scan, each read by the suite of its own: the Kafka module, its engine and its drivers by <c>DataStudio.Kafka.Tests</c> and
-    /// <c>DataStudio.Kafka.Wolverine.Tests</c>, and the SQLite module by <c>DataStudio.Sqlite.Tests</c>. <c>CoversEveryProjectTests</c> holds every other project of <c>src/</c> to <see cref="Names" />.
+    /// <c>DataStudio.Kafka.Wolverine.Tests</c>, the SQLite module by <c>DataStudio.Sqlite.Tests</c> and the Fisher module by <c>DataStudio.Fisher.Tests</c>. <c>CoversEveryProjectTests</c> holds every other project of <c>src/</c> to <see cref="Names" />.
     /// </summary>
     public static IReadOnlyList<string> ReadBySuitesOfTheirOwn { get; } =
     [
-        "DataStudio.Kafka", "DataStudio.Kafka.Core", "DataStudio.Kafka.Confluent", "DataStudio.Kafka.Dekaf", "DataStudio.Kafka.Wolverine", "DataStudio.Sqlite",
+        "DataStudio.Kafka", "DataStudio.Kafka.Core", "DataStudio.Kafka.Confluent", "DataStudio.Kafka.Dekaf", "DataStudio.Kafka.Wolverine", "DataStudio.Sqlite", "DataStudio.Fisher",
     ];
 
     /// <summary>The shell's assembly.</summary>
