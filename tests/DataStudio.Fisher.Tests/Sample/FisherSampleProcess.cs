@@ -111,6 +111,25 @@ internal sealed class FisherSampleProcess : IAsyncDisposable
         }
     }
 
+    /// <summary>Starts the sample with the given extra environment and waits for it to exit by itself, as a host that fails to start does: its exit code and what it wrote.</summary>
+    /// <param name="environment">Environment variables to set on the child.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    public static async Task<(int ExitCode, string Log)> RunToExitAsync(IReadOnlyDictionary<string, string?> environment, CancellationToken cancellationToken = default)
+    {
+        await using FisherSampleProcess host = new(Process.Start(CreateStartInfo(environment))
+            ?? throw new InvalidOperationException("`dotnet` did not start the sample host."));
+        host.Attach();
+
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(StartTimeout);
+
+        await host.process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+
+        // The last of its output.
+        await host.process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        return (host.process.ExitCode, host.Log);
+    }
+
     /// <summary>
     /// Asks the host to stop, as Ctrl+C does, and waits until the process has exited (its <c>ProcessExit</c> handlers have run). A console signal sent from a process that had no console
     /// of its own, the first time, is not always delivered, so the request is repeated every few seconds until the host answers or <see cref="StopTimeout" /> is spent.

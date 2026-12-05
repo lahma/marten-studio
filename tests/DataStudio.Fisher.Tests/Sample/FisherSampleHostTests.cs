@@ -2,6 +2,10 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
+using Fisher;
+
+using DataStudio.Sample.Fisher.Domain;
+
 namespace DataStudio.Fisher.Tests.Sample;
 
 /// <summary>The collection of the tests that start the sample: it runs alone, because the console calls that stop the host are process-wide.</summary>
@@ -68,6 +72,47 @@ public class FisherSampleHostTests
     }
 
     [Fact]
+    public async Task A_host_that_fails_before_it_runs_removes_its_throwaway_folder()
+    {
+        (int exitCode, string log) = await FisherSampleProcess.RunToExitAsync(new Dictionary<string, string?> { ["FisherSample__FailStartup"] = "true" }, Token);
+
+        exitCode.Should().NotBe(0, "the sample fails on purpose. Log: " + log);
+
+        Match banner = Regex.Match(log, @"reads those:\s*\r?\n\s+(?<folder>\S[^\r\n]*)", RegexOptions.None, TimeSpan.FromSeconds(5));
+        banner.Success.Should().BeTrue("it had made its folder before it failed. Log: " + log);
+
+        Directory.Exists(banner.Groups["folder"].Value.Trim()).Should().BeFalse("every way out of the sample removes the folder it made, a failure included. Log: " + log);
+    }
+
+    [Fact]
+    public async Task The_audit_store_over_a_configured_folder_makes_no_directory_and_over_the_samples_own_folder_it_does()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "fisher-sample-audit-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+
+        try
+        {
+            await using (DocumentStore configured = DocumentStore.For(options => SampleStore.ConfigureAudit(options, folder, createSchema: false)))
+            {
+                configured.Tenancy.AllDatabases().Should().HaveCount(SampleStore.AuditTenantIds.Count, "the store lists its tenants");
+            }
+
+            Directory.EnumerateFileSystemEntries(folder).Should().BeEmpty("a store over a folder somebody configured makes no directory and no file");
+
+            await using (DocumentStore own = DocumentStore.For(options => SampleStore.ConfigureAudit(options, folder, createSchema: true)))
+            {
+                own.Tenancy.AllDatabases().Should().HaveCount(SampleStore.AuditTenantIds.Count);
+            }
+
+            Directory.Exists(Path.Combine(folder, SampleStore.AuditFolder)).Should().BeTrue("the check above can fail: the directory source does make its directory");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task A_visitor_who_is_not_signed_in_is_not_served_the_pages()
     {
         await using FisherSampleProcess host = await FisherSampleProcess.StartAsync(cancellationToken: Token);
@@ -85,6 +130,7 @@ public class FisherSampleHostTests
     {
         string folder = Path.Combine(Path.GetTempPath(), "fisher-sample-configured-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(Path.Combine(folder, "keep"));
         await File.WriteAllTextAsync(Path.Combine(folder, "notes.txt"), "somebody's own folder", Token);
 
         try
@@ -156,8 +202,8 @@ public class FisherSampleHostTests
         }
     }
 
-    /// <summary>Every file of the folder, below it too, with a hash of its bytes: what a start over a configured folder must leave as it found it.</summary>
+    /// <summary>Every entry of the folder, below it too - directories as well as files, a file with a hash of its bytes: what a start over a configured folder must leave as it found it.</summary>
     private static string[] Snapshot(string folder) =>
-        [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
-            .Select(file => Path.GetRelativePath(folder, file) + ":" + Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))))];
+        [.. Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)
+            .Select(entry => Path.GetRelativePath(folder, entry) + (Directory.Exists(entry) ? "/" : ":" + Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(entry)))))];
 }
