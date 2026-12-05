@@ -144,8 +144,7 @@ internal sealed class FisherSourceProvider : IStudioSourceProvider
 
         if (store is null || listing is null)
         {
-            return StudioUnattendedResolution.NotReached(
-                "Fisher store '" + registration.Key + "' could not be built, or its databases listed; the server log says why (event 9210 or 9213).");
+            return StudioUnattendedResolution.NotReached(FisherWords.StoreNotReached(registration.Key));
         }
 
         FisherFile? file = databaseId.Length == 0

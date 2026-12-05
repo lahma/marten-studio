@@ -66,5 +66,9 @@ public sealed class Sighting
     public string Name { get; set; } = string.Empty;
 }
 
+/// <summary>An event the tests append to a store.</summary>
+/// <param name="Name">A label.</param>
+public sealed record SightingRecorded(string Name);
+
 /// <summary>The marker interface of a second Fisher store.</summary>
 public interface IArchiveStore : global::Fisher.IDocumentStore;
