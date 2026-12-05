@@ -68,10 +68,4 @@ internal static partial class FisherWords
     /// <summary>The event shape check does not read stored events back into their types yet.</summary>
     public static string EventShapeNotChecked =>
         "Checking how the stored events read back into their types is not available for this store yet: the studio can build an event from a stored row without opening a Fisher session, which time travel and the stepper use, but this check is not built on it.";
-
-    /// <summary>
-    /// What the members of the Events area that a later step supplies say until it does: time travel, the stepper, the compaction's reads, archiving and compaction. Removed with the file that says it
-    /// (<c>FisherEventDataService.Pending.cs</c>).
-    /// </summary>
-    public static string NotAvailableYet => "This is not available for a Fisher store yet.";
 }
