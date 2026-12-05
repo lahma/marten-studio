@@ -1,4 +1,4 @@
-using DataStudio.Marten.Services.Projections;
+using DataStudio.Marten.Services;
 
 namespace DataStudio.Marten.Tests.Projections;
 
@@ -375,15 +375,15 @@ public class ShardLagAnalysisTests
     {
         LagPoint[] points = Every5s((100, 200));
 
-        ShardLagHistory.Build("Orders:All", points, new ShardLagContext(Spacing)).ThresholdSentence().Should().BeNull();
+        ShardLagHistory.Build("Orders:All", points, new ShardLagContext(Spacing)).ThresholdSentence(MartenStoreText.Instance).Should().BeNull();
 
         ShardLagHistory both = ShardLagHistory.Build("Orders:All", points, new ShardLagContext(Spacing, WarningThreshold: 50, CriticalThreshold: 5_000));
         both.EffectiveWarning.Should().Be(50);
-        both.ThresholdSentence().Should().Be(
+        both.ThresholdSentence(MartenStoreText.Instance).Should().Be(
             "Thresholds: warning above 50 (its progression row's), critical above 5,000 (its progression row's).");
 
         ShardLagHistory.Build("Orders:All", points, new ShardLagContext(Spacing, WarningThreshold: 50))
-            .ThresholdSentence().Should().Be("Thresholds: warning above 50 (its progression row's), critical above 100,000 (the studio's).");
+            .ThresholdSentence(MartenStoreText.Instance).Should().Be("Thresholds: warning above 50 (its progression row's), critical above 100,000 (the studio's).");
     }
 
     [Fact]

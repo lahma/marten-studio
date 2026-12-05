@@ -1,22 +1,18 @@
+using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
+using DataStudio.Marten.Services.Events;
+using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Services;
 using JasperFx;
 using JasperFx.Events;
 using JasperFx.Events.Projections;
 using JasperFx.MultiTenancy;
-
 using Marten;
-
-using DataStudio.Marten.Services.Events;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-
 using Npgsql;
-
 // JasperFx.Events has a StreamState of its own; the studio's is the page's record.
-using StreamState = DataStudio.Marten.Services.Events.StreamState;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 
@@ -513,7 +509,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
         plan.TagRowsFoldWithEvents.Should().BeTrue();
 
         plan.StreamTenantId.Should().BeNull("this store is single-tenanted, and its *DEFAULT* narrows nothing");
-        string.Join(" ", StreamCompactionRules.WhatHappens(plan)).Should().NotContain("Only tenant").And.NotContain("*DEFAULT*");
+        string.Join(" ", StreamCompactionRules.WhatHappens(MartenStoreText.Instance, plan)).Should().NotContain("Only tenant").And.NotContain("*DEFAULT*");
 
         await events.CompactStreamAsync(Everyone, id.ToString(), plan.StreamId, plan.Version, Token);
 
@@ -859,7 +855,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
         // After it: Marten compacts nothing, and the service tells that apart from every other unmoved watermark.
         string outcome = await events.CompactStreamAsync(Everyone, id.ToString(), plan.StreamId, plan.Version, Token);
 
-        outcome.Should().Be(StreamCompactionRules.LeftAloneOutcome(nameof(CompactionBasket), 3))
+        outcome.Should().Be(StreamCompactionRules.LeftAloneOutcome(MartenStoreText.Instance, nameof(CompactionBasket), 3))
             .And.StartWith("left as it is: nothing was compacted.");
 
         (await fixture.EventsAsync(fixture.PlainSchema, id)).Should().Equal(before, "Marten left the stream exactly as it was");
@@ -1065,7 +1061,7 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
 
         plan.TagTablesMayRefuse.Should().BeFalse("Marten 9.51 deletes the folded events' tag rows with them");
         plan.TagRowsFoldWithEvents.Should().BeTrue();
-        string.Join(" ", StreamCompactionRules.WhatHappens(plan)).Should().Contain("keeps the last event's tags");
+        string.Join(" ", StreamCompactionRules.WhatHappens(MartenStoreText.Instance, plan)).Should().Contain("keeps the last event's tags");
 
         await compact.Should().NotThrowAsync();
 
@@ -1117,11 +1113,11 @@ public class StreamCompactionLiveTests(StreamCompactionFixture fixture) : IClass
         await StreamCompactionFixture.StartAsync(fixture.Partitioned, tenantB, shared);
         await StreamCompactionFixture.StartAsync(fixture.Partitioned, tenantA, alone);
 
-        DataStudio.Marten.Services.Events.EventPage feed = await events.GetFeedAsync(Everyone, new EventFeedRequest(), Token);
+        DataStudio.StoreKit.Services.Events.EventPage feed = await events.GetFeedAsync(Everyone, new EventFeedRequest(), Token);
         feed.Rows.Should().BeEmpty();
         feed.Error!.Message.Should().Be(StreamCompactionRules.ReadNeedsTenant("the feed"));
 
-        DataStudio.Marten.Services.Events.EventPage timeline = await events.GetStreamEventsAsync(Everyone, shared.ToString(), 0, 50, Token);
+        DataStudio.StoreKit.Services.Events.EventPage timeline = await events.GetStreamEventsAsync(Everyone, shared.ToString(), 0, 50, Token);
         timeline.Rows.Should().BeEmpty("two tenants' streams of this id would interleave by their own counters");
         timeline.Error!.Message.Should().Contain("choose a tenant");
 

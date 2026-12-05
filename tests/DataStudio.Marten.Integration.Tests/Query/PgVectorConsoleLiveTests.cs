@@ -1,20 +1,15 @@
 using System.Security.Claims;
-
-using Marten;
-
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Integration.Tests.Database;
-
+using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Postgres.Services.Sources;
+using Marten;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-
 using Npgsql;
-
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Marten.Integration.Tests.Query;
 

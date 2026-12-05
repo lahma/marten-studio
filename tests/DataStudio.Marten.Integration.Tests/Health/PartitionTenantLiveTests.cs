@@ -1,15 +1,11 @@
-using Marten;
-
 using DataStudio.Marten.Integration.Tests.Database;
-
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
-
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
+using Marten;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

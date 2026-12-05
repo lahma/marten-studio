@@ -1,11 +1,9 @@
-using JasperFx.Events;
-using JasperFx.Events.Projections;
-
-using Marten;
-
+using DataStudio.Marten.Services.Events;
 using DataStudio.Sample.Marten.Domain;
 using DataStudio.Sample.Marten.Domain.Events;
-using DataStudio.Marten.Services.Events;
+using JasperFx.Events;
+using JasperFx.Events.Projections;
+using Marten;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 
@@ -28,7 +26,7 @@ public class EventFlowSampleDomainTests
     private static string[] ReadsOf(EventFlowModel model, string source) =>
         [.. model.Reads.Where(x => x.Source == source)
             .Select(x => model.EventTypes.Single(e => e.Key == x.EventAlias))
-            .Where(static x => !x.IsMartenOwn)
+            .Where(static x => !x.IsStoreOwn)
             .Select(static x => x.ClrName)
             .Order(StringComparer.Ordinal)];
 
@@ -91,7 +89,7 @@ public class EventFlowSampleDomainTests
 
         model.Unconsumed.Should().BeEmpty();
         model.HasEverythingSource.Should().BeFalse();
-        model.EventTypes.Single(static x => x.ClrName == nameof(Archived)).IsMartenOwn.Should().BeTrue();
+        model.EventTypes.Single(static x => x.ClrName == nameof(Archived)).IsStoreOwn.Should().BeTrue();
         model.SubscriptionsUnavailable.Should().BeNull();
         model.Sources.Select(static x => x.Name).Should().BeEquivalentTo("OrderSummary", "DailySales", "ShipmentTracker");
     }

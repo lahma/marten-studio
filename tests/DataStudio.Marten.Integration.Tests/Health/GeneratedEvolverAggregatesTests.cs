@@ -1,8 +1,6 @@
-using JasperFx.Events.Aggregation;
-
-using Marten;
-
 using DataStudio.Marten.Services.Health.Checks;
+using JasperFx.Events.Aggregation;
+using Marten;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

@@ -22,7 +22,7 @@ namespace DataStudio.Marten.Tests.Events;
 /// <remarks>
 /// <para>
 /// Hidden, the list is <see cref="DeadLetterPage.Hidden" /> and reads nothing, the badge's count is no number, and Discard
-/// and Rewind are refused - with <see cref="DeadLetterVisibility.HiddenMessage" />, which never names the type's alias -
+/// and Rewind are refused - with <c>HiddenMessage</c>, which never names the type's alias -
 /// and audited as refused. A delegate that throws is read as hiding the type (fail closed), and the failure is logged.
 /// </para>
 /// <para>

@@ -1,8 +1,6 @@
+using DataStudio.Marten.Tests.Support;
 using JasperFx.Events;
 
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Find;
-using DataStudio.Marten.Tests.Support;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Find;

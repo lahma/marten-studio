@@ -1,7 +1,6 @@
-using Microsoft.Playwright;
-
-using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
+using Microsoft.Playwright;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Browser;
 

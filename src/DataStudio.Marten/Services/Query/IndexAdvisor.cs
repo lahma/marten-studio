@@ -6,11 +6,6 @@ using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Services.Query;
 
-/// <summary>One index on a document table, as <c>pg_indexes</c> reports it.</summary>
-/// <param name="Name">The index name.</param>
-/// <param name="Definition">The full <c>CREATE INDEX</c> statement from <c>pg_indexes.indexdef</c>.</param>
-internal sealed record PostgresIndex(string Name, string Definition);
-
 /// <summary>A predicate and what the advisor thinks of it.</summary>
 /// <param name="Predicate">The filter term.</param>
 /// <param name="Verdict">The verdict.</param>
@@ -55,7 +50,7 @@ internal static class IndexAdvisor
     /// <summary>Evaluates every predicate, and the sort key when one is given.</summary>
     public static IndexAdvice Evaluate(
         DocumentTableInfo table,
-        IReadOnlyList<PostgresIndex> indexes,
+        IReadOnlyList<StoreIndex> indexes,
         IReadOnlyList<DocumentPredicate> predicates,
         DocumentColumn? sort = null)
     {
@@ -96,7 +91,7 @@ internal static class IndexAdvisor
     /// <summary>Evaluates one predicate.</summary>
     public static IndexVerdict Evaluate(
         DocumentTableInfo table,
-        IReadOnlyList<PostgresIndex> indexes,
+        IReadOnlyList<StoreIndex> indexes,
         DocumentPredicate predicate)
     {
         ArgumentNullException.ThrowIfNull(table);
@@ -138,7 +133,7 @@ internal static class IndexAdvisor
     /// <param name="sort">The column being sorted on.</param>
     public static IndexVerdict EvaluateSort(
         DocumentTableInfo table,
-        IReadOnlyList<PostgresIndex> indexes,
+        IReadOnlyList<StoreIndex> indexes,
         DocumentColumn sort)
     {
         ArgumentNullException.ThrowIfNull(table);
@@ -223,7 +218,7 @@ internal static class IndexAdvisor
         }
     }
 
-    private static IndexVerdict EvaluateTenant(DocumentTableInfo table, IReadOnlyList<PostgresIndex> indexes)
+    private static IndexVerdict EvaluateTenant(DocumentTableInfo table, IReadOnlyList<StoreIndex> indexes)
     {
         if (table.TenancyStyle != JasperFx.MultiTenancy.TenancyStyle.Conjoined)
         {
@@ -265,7 +260,7 @@ internal static class IndexAdvisor
     /// index was dropped by hand.
     /// </para>
     /// </remarks>
-    private static IndexVerdict EvaluateSubclass(DocumentTableInfo table, IReadOnlyList<PostgresIndex> indexes)
+    private static IndexVerdict EvaluateSubclass(DocumentTableInfo table, IReadOnlyList<StoreIndex> indexes)
     {
         var column = table.MetadataColumnName(DocumentMetadataColumn.DocumentType);
 
@@ -289,7 +284,7 @@ internal static class IndexAdvisor
                 null);
     }
 
-    private static IndexVerdict EvaluateDeleted(DocumentTableInfo table, IReadOnlyList<PostgresIndex> indexes)
+    private static IndexVerdict EvaluateDeleted(DocumentTableInfo table, IReadOnlyList<StoreIndex> indexes)
     {
         if (!table.SoftDeleteEnabled)
         {
@@ -310,7 +305,7 @@ internal static class IndexAdvisor
                 StoreOptionsLine(table, "SoftDeletedWithIndex()"));
     }
 
-    private static IndexVerdict EvaluateContainment(DocumentTableInfo table, IReadOnlyList<PostgresIndex> indexes)
+    private static IndexVerdict EvaluateContainment(DocumentTableInfo table, IReadOnlyList<StoreIndex> indexes)
     {
         foreach (var index in indexes)
         {
@@ -332,7 +327,7 @@ internal static class IndexAdvisor
 
     private static IndexVerdict EvaluateLike(
         DocumentTableInfo table,
-        IReadOnlyList<PostgresIndex> indexes,
+        IReadOnlyList<StoreIndex> indexes,
         IReadOnlyList<string> path)
     {
         var duplicated = table.FindDuplicated(path);
@@ -366,7 +361,7 @@ internal static class IndexAdvisor
 
     private static IndexVerdict EvaluateCompare(
         DocumentTableInfo table,
-        IReadOnlyList<PostgresIndex> indexes,
+        IReadOnlyList<StoreIndex> indexes,
         IReadOnlyList<string> path)
     {
         var duplicated = table.FindDuplicated(path);
@@ -420,7 +415,7 @@ internal static class IndexAdvisor
     /// The verdict for a plain column: green when an index leads with it, amber when an index merely names
     /// it, red when nothing does.
     /// </summary>
-    private static IndexVerdict ForColumn(IReadOnlyList<PostgresIndex> indexes, string column)
+    private static IndexVerdict ForColumn(IReadOnlyList<StoreIndex> indexes, string column)
     {
         var mentioned = false;
 
@@ -442,7 +437,7 @@ internal static class IndexAdvisor
             : new IndexVerdict(IndexVerdictLevel.Red, $"No index covers {column}.", null);
     }
 
-    private static bool HasGinOnData(IReadOnlyList<PostgresIndex> indexes)
+    private static bool HasGinOnData(IReadOnlyList<StoreIndex> indexes)
     {
         foreach (var index in indexes)
         {

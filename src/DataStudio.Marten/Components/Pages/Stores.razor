@@ -127,8 +127,8 @@
                         <div class="ms-kv-row ms-stores-postgres">
                             <span class="ms-kv-key">PostgreSQL</span>
                             <span class="ms-kv-value">
-                                @(store.PostgresVersion ?? "unknown")
-                                @if (System.Version.TryParse(store.PostgresVersion, out System.Version? parsed) && DataStudio.Postgres.Services.Server.PostgresFeatures.IsBelowFloor(parsed))
+                                @(store.ServerVersion ?? "unknown")
+                                @if (System.Version.TryParse(store.ServerVersion, out System.Version? parsed) && DataStudio.Postgres.Services.Server.PostgresFeatures.IsBelowFloor(parsed))
                                 {
                                     <span class="ms-muted ms-stores-floor">, @DataStudio.Postgres.Services.Server.PostgresFeatures.BelowFloor</span>
                                 }

@@ -5,7 +5,6 @@ using AngleSharp.Dom;
 using Bunit;
 
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -31,8 +30,8 @@ public class ProjectionThresholdOptionTests
         return provider.GetRequiredService<IOptions<MartenOptions>>().Value;
     }
 
-    private static Dictionary<string, ProjectionLagThreshold> Option(string name, long warning, long critical) =>
-        new(StringComparer.Ordinal) { [name] = new ProjectionLagThreshold(warning, critical) };
+    private static Dictionary<string, StoreLagThreshold> Option(string name, long warning, long critical) =>
+        new(StringComparer.Ordinal) { [name] = new StoreLagThreshold(warning, critical) };
 
     private static ShardProgress Shard(string projection, long lag, long? warning = null, long? critical = null) =>
         new($"{projection}:All", projection, 0, lag, null, null, null, null, null, null, true, false,
@@ -130,7 +129,7 @@ public class ProjectionThresholdOptionTests
 
         options.ProjectionLagThresholdsByName.Should().BeSameAs(seen);
         options.ProjectionLagThresholdsByName.Should().ContainSingle().Which.Value.Should().Be(new ProjectionLagThreshold(5_000, 50_000));
-        LagThresholdResolver.OptionFor(options.ProjectionLagThresholdsByName, "Late").Should().BeNull();
+        LagThresholdResolver.OptionFor(options.ProjectionLagThresholdsByName.AsStore(), "Late").Should().BeNull();
     }
 
     [Fact]
@@ -165,8 +164,8 @@ public class ProjectionThresholdOptionTests
         ];
 
         // Trips: the option says 5,000 / 50,000 and the shard has no row of its own; Orders has a row.
-        Dictionary<string, ProjectionLagThreshold> options = Option("Trips", 5_000, 50_000);
-        options["Orders"] = new ProjectionLagThreshold(100, 200);
+        Dictionary<string, StoreLagThreshold> options = Option("Trips", 5_000, 50_000);
+        options["Orders"] = new StoreLagThreshold(100, 200);
 
         List<ShardProgress> applied = LagThresholdResolver.Apply(shards, options);
 
@@ -202,7 +201,7 @@ public class ProjectionThresholdOptionTests
     [Fact]
     public void The_recorded_pair_is_the_options_else_the_rows_columns_each_as_they_are()
     {
-        LagThresholdResolver.Applying(new ProjectionLagThreshold(5, 50), 1, 2).Should().Be((5L, 50L));
+        LagThresholdResolver.Applying(new StoreLagThreshold(5, 50), 1, 2).Should().Be((5L, 50L));
         LagThresholdResolver.Applying(null, 1, null).Should().Be((1L, (long?) null));
         LagThresholdResolver.Applying(null, null, null).Should().Be(((long?) null, (long?) null));
     }
@@ -212,7 +211,7 @@ public class ProjectionThresholdOptionTests
     {
         ShardProgress shard = Shard("Trips", lag: 6_000, warning: 10_000);
 
-        LagThresholdResolver.Apply([shard], new Dictionary<string, ProjectionLagThreshold>()).Should().Equal(shard);
+        LagThresholdResolver.Apply([shard], new Dictionary<string, StoreLagThreshold>()).Should().Equal(shard);
         LagThresholdResolver.Apply([shard], null).Should().Equal(shard);
     }
 
@@ -221,7 +220,7 @@ public class ProjectionThresholdOptionTests
     {
         ShardTrend trend = new("Trips:All", LagDirection.Growing, 3_800, null, null, null, null, null, TimeSpan.Zero, 3, 100, null);
 
-        ShardTrend applied = LagThresholdResolver.Apply(trend, new ProjectionLagThreshold(500, 3_000));
+        ShardTrend applied = LagThresholdResolver.Apply(trend, new StoreLagThreshold(500, 3_000));
 
         applied.EffectiveWarning.Should().Be(500);
         applied.EffectiveCritical.Should().Be(3_000);
@@ -283,8 +282,8 @@ public class ProjectionThresholdOptionTests
 
         ShardProgress[] shards = [Shard("Trips", 10), Shard("Orders", 10, warning: 7, critical: 70), Shard("Plain", 10)];
 
-        Dictionary<string, ProjectionLagThreshold> options = Option("Trips", 5_000, 50_000);
-        options["Elsewhere"] = new ProjectionLagThreshold(1, 2);
+        Dictionary<string, StoreLagThreshold> options = Option("Trips", 5_000, 50_000);
+        options["Elsewhere"] = new StoreLagThreshold(1, 2);
 
         ThresholdDisclosure disclosure = LagThresholdResolver.Describe(projections, shards, options);
 

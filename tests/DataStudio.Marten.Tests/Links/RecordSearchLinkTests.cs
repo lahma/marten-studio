@@ -1,8 +1,6 @@
 using Bunit;
 
 using DataStudio.Services.Settings;
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Documents;
 using DataStudio.Marten.Tests.Support;
@@ -10,10 +8,10 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
+using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 using DocumentPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
 using StreamPage = DataStudio.Marten.Components.Pages.Events.StreamDetail;
-using StreamState = DataStudio.Marten.Services.Events.StreamState;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 
 namespace DataStudio.Marten.Tests.Links;
 

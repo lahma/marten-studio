@@ -1,3 +1,4 @@
+using DataStudio.Marten.Services.Configuration;
 using DataStudio.Database.Services.Health;
 using Marten;
 
@@ -157,20 +158,20 @@ internal sealed class ScriptedStudioRuntime(DataStudio.Marten.Services.Configura
         (DataStudio.Marten.Services.Configuration.RuntimeFeature) typeof(DataStudio.Marten.Services.Configuration.RuntimeFeature)
             .GetConstructors(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
             .Single()
-            .Invoke([FeatureName, DataStudio.Marten.Services.Configuration.RuntimePackage.Marten, "9.99.0", "9.99.0", "A feature of a Marten that is not out yet.", null]);
+            .Invoke([FeatureName, DataStudio.StoreKit.Services.Configuration.RuntimePackage.Marten, "9.99.0", "9.99.0", "A feature of a Marten that is not out yet.", null]);
 
     /// <summary>A Marten that has it.</summary>
     public static DataStudio.Marten.Services.Configuration.MartenRuntime HostWithIt { get; } =
-        DataStudio.Marten.Services.Configuration.MartenRuntime.ForVersions(new Dictionary<DataStudio.Marten.Services.Configuration.RuntimePackage, string>
+        DataStudio.Marten.Services.Configuration.MartenRuntime.ForVersions(new Dictionary<DataStudio.StoreKit.Services.Configuration.RuntimePackage, string>
         {
-            [DataStudio.Marten.Services.Configuration.RuntimePackage.Marten] = "9.99.0",
+            [DataStudio.StoreKit.Services.Configuration.RuntimePackage.Marten] = "9.99.0",
         });
 
     /// <summary>A Marten that lacks it.</summary>
     public static DataStudio.Marten.Services.Configuration.MartenRuntime HostWithout { get; } =
-        DataStudio.Marten.Services.Configuration.MartenRuntime.ForVersions(new Dictionary<DataStudio.Marten.Services.Configuration.RuntimePackage, string>
+        DataStudio.Marten.Services.Configuration.MartenRuntime.ForVersions(new Dictionary<DataStudio.StoreKit.Services.Configuration.RuntimePackage, string>
         {
-            [DataStudio.Marten.Services.Configuration.RuntimePackage.Marten] = "9.57.0",
+            [DataStudio.StoreKit.Services.Configuration.RuntimePackage.Marten] = "9.57.0",
         });
 
     public StudioFeatureRequirement? FindFeature(string name) =>

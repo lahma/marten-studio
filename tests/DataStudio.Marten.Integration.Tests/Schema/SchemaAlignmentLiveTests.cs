@@ -1,24 +1,18 @@
 using System.Security.Claims;
-
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
+using DataStudio.Marten.Internal.Sql;
+using DataStudio.Marten.Services.Schema;
 using DataStudio.Services;
 using JasperFx;
 using JasperFx.Events.Projections;
-
 using Marten;
 using Marten.Events.Projections.Flattened;
 using Marten.Schema;
-
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Database.Services;
-using DataStudio.Marten.Services.Schema;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-
 using Npgsql;
-
 using Weasel.Postgresql;
 using Weasel.Postgresql.Tables;
 

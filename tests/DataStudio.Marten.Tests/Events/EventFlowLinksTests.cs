@@ -3,7 +3,6 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
 
 using Microsoft.Extensions.DependencyInjection;

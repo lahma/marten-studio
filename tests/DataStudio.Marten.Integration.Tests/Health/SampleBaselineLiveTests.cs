@@ -1,9 +1,7 @@
-using DataStudio.Sample.Marten.Generation;
-using DataStudio.Sample.Marten.Domain;
-
-using Npgsql;
-
 using DataStudio.Postgres.Services.Health;
+using DataStudio.Sample.Marten.Domain;
+using DataStudio.Sample.Marten.Generation;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

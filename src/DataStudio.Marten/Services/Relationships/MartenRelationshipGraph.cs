@@ -3,7 +3,6 @@ using Marten.Schema;
 
 using DataStudio.Marten.Internal;
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Schema;
 
 using Weasel.Postgresql.Tables;
@@ -193,7 +192,7 @@ internal static class MartenRelationshipGraph
 
     /// <summary>Whether a document type is drawn: not Marten's own infrastructure, and not hidden by the host.</summary>
     private static bool IsDrawn(IDocumentType documentType, Func<Type, bool>? isVisible) =>
-        !CollectionAliases.IsMartenInfrastructure(documentType.DocumentType)
+        !CollectionAliases.IsStoreInfrastructure(documentType.DocumentType)
         && (isVisible is null || isVisible(documentType.DocumentType));
 
     /// <summary>

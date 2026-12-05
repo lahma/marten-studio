@@ -1,3 +1,4 @@
+using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Projections;
 
@@ -169,7 +170,7 @@ public class RewindFloorTests
 
         InvalidOperationException refused = (await rewinding.Should().ThrowAsync<InvalidOperationException>()).Which;
 
-        refused.Message.Should().Be(StreamCompactionRules.SubscriptionNotRecognised("OrderSummary", perTenant ? "acme" : null));
+        refused.Message.Should().Be(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, "OrderSummary", perTenant ? "acme" : null));
         refused.Message.Should().NotContain("SecretLedger").And.NotContain("PayrollAudit").And.NotContain("Available options");
         refused.InnerException.Should().BeNull("an inner exception's message is one ToString() away from a page");
 
@@ -252,7 +253,7 @@ public class RewindFloorTests
 
         EventDataService.ImplementsTenantRewind(typeof(global::Marten.Events.Daemon.ProjectionDaemon)).Should().Be(jasperFxImplementsIt);
         jasperFxImplementsIt.Should().Be(
-            DataStudio.Marten.Services.Configuration.MartenRuntime.Current.VersionOf(DataStudio.Marten.Services.Configuration.RuntimePackage.JasperFxEvents)
+            DataStudio.Marten.Services.Configuration.MartenRuntime.Current.VersionOf(DataStudio.StoreKit.Services.Configuration.RuntimePackage.JasperFxEvents)
                 >= new Version(2, 91, 0),
             "jasperfx#1025 implemented it in 2.91.0");
 

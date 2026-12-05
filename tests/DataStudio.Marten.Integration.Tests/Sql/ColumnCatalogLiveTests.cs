@@ -1,7 +1,6 @@
 using DataStudio.Marten.Internal.Sql;
-
-using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Sql;
 
@@ -112,7 +111,7 @@ public class ColumnCatalogLiveTests(PostgresFixture fixture) : PostgresTestBase(
         table.DuplicatedColumns.Single().ColumnName.Should().Be("legacy_code");
 
         // And the description is good enough to build a query the database accepts.
-        using var command = DocumentQueryBuilder.BuildList(table, new DataStudio.Marten.Services.Query.DocumentListQuery());
+        using var command = DocumentQueryBuilder.BuildList(table, new DataStudio.StoreKit.Services.Query.DocumentListQuery());
 
         command.Connection = connection;
 

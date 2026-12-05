@@ -2,7 +2,6 @@ using JasperFx.Events.Daemon;
 
 using Marten;
 
-using DataStudio.Marten.Services.Projections;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 

@@ -8,7 +8,6 @@ using Marten.Storage;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Sources;

@@ -60,11 +60,11 @@ public class EventFlowGraphTests
         orders.Lifecycle.Should().Be(ProjectionLifecycle.Inline);
         orders.Input.Should().Be(FlowInput.Declared);
 
-        FlowEventType[] user = [.. model.Reads.Where(x => x.Source == "Orders").Select(x => model.EventTypes.Single(e => e.Key == x.EventAlias)).Where(x => !x.IsMartenOwn)];
+        FlowEventType[] user = [.. model.Reads.Where(x => x.Source == "Orders").Select(x => model.EventTypes.Single(e => e.Key == x.EventAlias)).Where(x => !x.IsStoreOwn)];
         user.Select(static x => x.ClrName).Should().BeEquivalentTo(nameof(FlowPlaced), nameof(FlowItemAdded), nameof(FlowShipped), nameof(FlowCancelled), nameof(FlowVoided));
         model.Reads.Where(x => x.Source == "Orders").Should().OnlyContain(static x => x.Via == null, "each is declared by name, not through a base type");
 
-        model.EventTypes.Single(static x => x.ClrName == nameof(Archived)).IsMartenOwn.Should().BeTrue();
+        model.EventTypes.Single(static x => x.ClrName == nameof(Archived)).IsStoreOwn.Should().BeTrue();
         model.Reads.Should().Contain(x => x.Source == "Orders" && x.EventAlias == model.EventTypes.Single(e => e.ClrName == nameof(Archived)).Key,
             "a single-stream projection reads Archived");
 
@@ -141,7 +141,7 @@ public class EventFlowGraphTests
         EventFlowModel model = EventFlowGraph.Build(store, null);
 
         model.Unconsumed.Select(static x => x.ClrName).Should().BeEquivalentTo(nameof(FlowLedgerOpened), nameof(FlowLedgerCredited));
-        model.Unconsumed.Should().OnlyContain(static x => !x.IsMartenOwn);
+        model.Unconsumed.Should().OnlyContain(static x => !x.IsStoreOwn);
         model.HasEverythingSource.Should().BeFalse();
     }
 
@@ -174,7 +174,7 @@ public class EventFlowGraphTests
         orders.Input.Should().Be(FlowInput.Declared);
         orders.Aliases.Should().BeEquivalentTo(
             [AliasOf<FlowPlaced>(model), AliasOf<FlowItemAdded>(model), AliasOf<FlowShipped>(model), AliasOf<FlowCancelled>(model), AliasOf<FlowVoided>(model)]);
-        orders.MartenOwnAliases.Should().NotBeEmpty("Archived, at least");
+        orders.StoreOwnAliases.Should().NotBeEmpty("Archived, at least");
     }
 
     // ---------------------------------------------------------------------------------------------

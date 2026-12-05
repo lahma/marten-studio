@@ -2,7 +2,6 @@ using DataStudio.Services;
 using Marten;
 using Marten.Schema;
 
-using DataStudio.Marten.Services.Documents;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 
@@ -91,7 +90,7 @@ public class DocumentIdChangeLiveTests(PostgresFixture postgres) : DocumentWrite
         preview.Status.Should().Be(WritePreviewStatus.Refused);
         preview.TypeIsConstructible.Should().BeTrue("putting the id back is an edit the person can make");
         preview.Reason.Should().Contain("changes the document's id").And.Contain("Change the id back");
-        preview.MartenCheck.Should().BeNull("Marten's own preview is laid beside a ready preview only");
+        preview.StoreCheck.Should().BeNull("Marten's own preview is laid beside a ready preview only");
 
         (await RowExistsAsync(NoteTable, elsewhere)).Should().BeFalse("nothing was written, under either id");
     }

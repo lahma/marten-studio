@@ -1,9 +1,9 @@
 using Bunit;
 
-using JasperFx.Descriptors;
-
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
+using JasperFx.Descriptors;
+
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;

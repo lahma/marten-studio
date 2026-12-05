@@ -103,7 +103,7 @@ public class PerTenantSequenceWritesTests
     {
         await using Harness harness = await Harness.CreateAsync(perTenantSequences: true);
 
-        string expected = StreamCompactionRules.RewindTenantNotAddressable("a:b");
+        string expected = StreamCompactionRules.RewindTenantNotAddressable(MartenStoreText.Instance, "a:b");
 
         Func<Task> rewind = () => harness.Events.RewindSubscriptionAsync(harness.Scope with { TenantId = "a:b" }, "Poison", 5, Token);
 

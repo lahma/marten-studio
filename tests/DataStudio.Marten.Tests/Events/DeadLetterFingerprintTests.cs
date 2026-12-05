@@ -1,4 +1,3 @@
-using DataStudio.Marten.Services.Events;
 
 namespace DataStudio.Marten.Tests.Events;
 
@@ -126,12 +125,12 @@ public class DeadLetterFingerprintTests
             {
                 rule.Pattern.Should().StartWith("(^|[^0-9A-Za-z_", "{0} puts its leading character back", rule);
                 rule.DotNetReplacement.Should().Be("${1}" + rule.Placeholder);
-                rule.PostgresReplacement.Should().Be("\\1" + rule.Placeholder);
+                rule.SqlReplacement.Should().Be("\\1" + rule.Placeholder);
             }
             else
             {
                 rule.DotNetReplacement.Should().Be(rule.Placeholder);
-                rule.PostgresReplacement.Should().Be(rule.Placeholder);
+                rule.SqlReplacement.Should().Be(rule.Placeholder);
             }
 
             rule.Placeholder.Should().NotContain("$").And.NotContain("\\").And.NotContain("&",

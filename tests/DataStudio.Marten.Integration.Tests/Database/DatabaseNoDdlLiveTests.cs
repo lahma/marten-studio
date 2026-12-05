@@ -1,15 +1,11 @@
 using System.Security.Claims;
-
-using Marten;
-using Marten.Schema;
-
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
-
+using Marten;
+using Marten.Schema;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-
 using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Database;

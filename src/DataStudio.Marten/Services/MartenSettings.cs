@@ -3,7 +3,6 @@ using DataStudio.Services.Settings;
 
 using Microsoft.Extensions.Options;
 using DataStudio.Database.Services;
-using DataStudio.StoreKit.Services.Settings;
 
 namespace DataStudio.Marten.Services;
 

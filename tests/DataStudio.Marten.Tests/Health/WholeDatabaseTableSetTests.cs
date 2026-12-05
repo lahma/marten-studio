@@ -1,5 +1,6 @@
 using Marten;
 
+using static DataStudio.Marten.Tests.Health.TableCheckBuilders;
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
@@ -9,7 +10,6 @@ using DataStudio.Marten.Tests.Sql;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using static DataStudio.Marten.Tests.Health.TableCheckBuilders;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;

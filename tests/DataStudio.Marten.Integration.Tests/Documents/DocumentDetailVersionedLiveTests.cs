@@ -1,10 +1,8 @@
+using DataStudio.Marten.Internal;
+using DataStudio.Marten.Internal.Sql;
 using Marten;
 using Marten.Linq.Members;
 using Marten.Schema;
-
-using DataStudio.Marten.Internal;
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 

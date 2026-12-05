@@ -1,10 +1,7 @@
+using DataStudio.Marten.Services.Events;
 using JasperFx.Events;
 using JasperFx.Events.Projections;
-
 using Marten;
-
-using DataStudio.Marten.Services.Events;
-
 using SampleEvents = DataStudio.Sample.Marten.Domain.Events;
 
 namespace DataStudio.Marten.Integration.Tests.Events;

@@ -1,7 +1,7 @@
+using DataStudio.Marten.Services;
 using System.Buffers.Text;
 using System.Text;
 
-using DataStudio.Marten.Services.Events;
 
 namespace DataStudio.Marten.Tests.Events;
 

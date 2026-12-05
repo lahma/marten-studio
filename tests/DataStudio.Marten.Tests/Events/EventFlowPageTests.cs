@@ -2,7 +2,6 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Components.Pages.Events;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;

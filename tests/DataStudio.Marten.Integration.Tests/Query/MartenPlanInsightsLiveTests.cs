@@ -1,9 +1,7 @@
 using DataStudio.Marten.Services.Query;
-
-using Microsoft.Extensions.DependencyInjection;
-
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Query;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Integration.Tests.Query;
 

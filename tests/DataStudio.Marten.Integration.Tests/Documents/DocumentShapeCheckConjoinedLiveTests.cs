@@ -1,7 +1,6 @@
 using Marten;
 using Marten.Schema;
 
-using DataStudio.Marten.Services.Shapes;
 
 using Npgsql;
 

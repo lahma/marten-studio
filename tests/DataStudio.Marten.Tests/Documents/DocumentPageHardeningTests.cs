@@ -3,12 +3,10 @@ using DataStudio.Services.Settings;
 using Bunit;
 
 using DataStudio.Marten.Components.Pages.Documents;
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Tests.Support;
 
 using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
-using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
+using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
 using DataStudio.Database.Components.Shared;
 using DataStudio.Database.Services.Query;

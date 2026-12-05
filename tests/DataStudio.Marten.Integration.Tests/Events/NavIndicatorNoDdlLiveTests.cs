@@ -1,13 +1,9 @@
+using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
+using DataStudio.Postgres.Services.Live;
 using Marten;
 using Marten.Storage;
-
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
-
 using Microsoft.Extensions.DependencyInjection;
-using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Live;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 

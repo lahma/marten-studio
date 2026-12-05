@@ -343,12 +343,12 @@
 
     private static bool IsTimestamp(DocumentColumnHeader header) =>
         header.Column is DocumentColumn.Metadata metadata &&
-        metadata.Column is Internal.Sql.DocumentMetadataColumn.LastModified
-            or Internal.Sql.DocumentMetadataColumn.CreatedAt
-            or Internal.Sql.DocumentMetadataColumn.SoftDeletedAt;
+        metadata.Column is DocumentMetadataColumn.LastModified
+            or DocumentMetadataColumn.CreatedAt
+            or DocumentMetadataColumn.SoftDeletedAt;
 
     private static bool IsVersion(DocumentColumnHeader header) =>
-        header.Column is DocumentColumn.Metadata { Column: Internal.Sql.DocumentMetadataColumn.Version };
+        header.Column is DocumentColumn.Metadata { Column: DocumentMetadataColumn.Version };
 
     /// <summary>A version is a GUID, and the first eight characters are enough to tell two of them apart.</summary>
     private static string Shorten(string? value) =>

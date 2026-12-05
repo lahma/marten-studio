@@ -2,13 +2,11 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
 
 using DataStudio.Services.Json;
 
 using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
-using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
+using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 
 namespace DataStudio.Marten.Tests.Documents;
 
@@ -29,10 +27,10 @@ public class MartenPreviewDialogTests
     [Fact]
     public void A_save_Marten_agrees_with_goes_straight_through()
     {
-        using DocumentsComponentContext context = Context(new MartenPreviewCheck
+        using DocumentsComponentContext context = Context(new StorePreviewCheck
         {
-            Verdict = MartenPreviewVerdict.Agrees,
-            MartenJson = Edited,
+            Verdict = StorePreviewVerdict.Agrees,
+            StoreJson = Edited,
         });
 
         IRenderedComponent<DetailPage> page = Edit(context);
@@ -48,9 +46,9 @@ public class MartenPreviewDialogTests
     [Fact]
     public void A_save_Marten_refuses_opens_the_dialog_first_and_saves_only_after_the_confirm()
     {
-        using DocumentsComponentContext context = Context(new MartenPreviewCheck
+        using DocumentsComponentContext context = Context(new StorePreviewCheck
         {
-            Verdict = MartenPreviewVerdict.Refused,
+            Verdict = StorePreviewVerdict.Refused,
             Reason = "ArgumentException: The id in the JSON does not match the requested id 'x'.",
         });
 
@@ -77,10 +75,10 @@ public class MartenPreviewDialogTests
     {
         const string martenKeeps = """{"Name":"Customer 03"}""";
 
-        using DocumentsComponentContext context = Context(new MartenPreviewCheck
+        using DocumentsComponentContext context = Context(new StorePreviewCheck
         {
-            Verdict = MartenPreviewVerdict.Disagrees,
-            MartenJson = martenKeeps,
+            Verdict = StorePreviewVerdict.Disagrees,
+            StoreJson = martenKeeps,
             Differences = RoundTripDiffer.Diff(Edited, martenKeeps),
         });
 
@@ -101,9 +99,9 @@ public class MartenPreviewDialogTests
     {
         const string line = "This store does not offer Marten's own preview of a save.";
 
-        using DocumentsComponentContext context = Context(new MartenPreviewCheck
+        using DocumentsComponentContext context = Context(new StorePreviewCheck
         {
-            Verdict = MartenPreviewVerdict.Unavailable,
+            Verdict = StorePreviewVerdict.Unavailable,
             Reason = line,
         });
 
@@ -116,12 +114,12 @@ public class MartenPreviewDialogTests
         page.FindAll(".ms-write-preview-actions button")[1].ClassList.Should().Contain("ms-button-primary");
     }
 
-    private static DocumentsComponentContext Context(MartenPreviewCheck check)
+    private static DocumentsComponentContext Context(StorePreviewCheck check)
     {
         var context = new DocumentsComponentContext();
         context.WithAllCapabilities();
         context.Data.Detail = DocumentDetailResult.Ok(Detail());
-        context.Writes.Preview = FakeDocumentWriteService.Ready(Stored, Edited) with { MartenCheck = check };
+        context.Writes.Preview = FakeDocumentWriteService.Ready(Stored, Edited) with { StoreCheck = check };
         context.JSInterop.Setup<string?>("martenStudio.json.readValue", _ => true).SetResult(Edited);
         return context;
     }

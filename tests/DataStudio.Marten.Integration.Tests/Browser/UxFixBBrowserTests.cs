@@ -1,6 +1,5 @@
-using Microsoft.Playwright;
-
 using DataStudio.Sample.Marten.Domain;
+using Microsoft.Playwright;
 
 namespace DataStudio.Marten.Integration.Tests.Browser;
 

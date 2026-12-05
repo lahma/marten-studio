@@ -2,7 +2,6 @@ using Bunit;
 
 using DataStudio.Services;
 using DataStudio.Marten.Components.Pages;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Projections;
 
 using Microsoft.Extensions.DependencyInjection;

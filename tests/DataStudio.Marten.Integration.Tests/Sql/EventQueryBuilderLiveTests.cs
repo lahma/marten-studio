@@ -1,9 +1,7 @@
-using JasperFx.Events;
-
 using DataStudio.Marten.Internal.Sql;
-
-using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
+using JasperFx.Events;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Sql;
 

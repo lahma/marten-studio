@@ -1,8 +1,6 @@
-using Marten;
-
 using DataStudio.Sample.Marten.Domain.Documents;
 using DataStudio.Sample.Marten.Domain.Generation;
-using DataStudio.Marten.Services.Events;
+using Marten;
 
 namespace DataStudio.Marten.Integration.Tests.Generation;
 
@@ -120,14 +118,14 @@ public class DemoDataTruncationLiveTests(TruncationDataSetFixture fixture) : ICl
 
         var streamId = DemoDataGenerator.StreamId(fixture.RunId, 0).ToString();
 
-        DataStudio.Marten.Services.Events.StreamState state = await events.Service.GetStreamAsync(
+        DataStudio.StoreKit.Services.Events.StreamState state = await events.Service.GetStreamAsync(
             fixture.Marten.Scope, streamId, Token);
 
         state.Exists.Should().BeTrue("archiving is not deleting");
         state.IsArchived.Should().BeTrue();
 
         // ... and the seeder's own streams are untouched.
-        DataStudio.Marten.Services.Events.StreamState seeded = await events.Service.GetStreamAsync(
+        DataStudio.StoreKit.Services.Events.StreamState seeded = await events.Service.GetStreamAsync(
             fixture.Marten.Scope,
             DataStudio.Sample.Marten.Domain.SampleDataSeeder.OrderStreamId(1).ToString(),
             Token);

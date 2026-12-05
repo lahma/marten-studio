@@ -94,7 +94,7 @@ public partial class RefusalLogValuesTests
     {
         List<string> raw = [];
 
-        foreach (string file in SourceScanner.ShippedSourceFiles().Where(static x => Path.GetFileName(x) != "MartenLog.cs"))
+        foreach (string file in SourceScanner.ShippedSourceFiles().Where(static x => Path.GetFileName(x) is not ("MartenLog.cs" or "StoreLog.cs")))
         {
             string code = SourceScanner.StripCommentsAndStrings(File.ReadAllText(file));
             raw.AddRange(RawTemplateCall().Matches(code).Select(x => SourceScanner.Relative(file) + ": " + x.Value));
@@ -102,7 +102,9 @@ public partial class RefusalLogValuesTests
 
         raw.Should().BeEmpty("9206, 9207, 9209, 9225 and 9226 go through MartenLog's wrappers, which cap the user and the scope");
 
-        string martenLog = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "Services", "MartenLog.cs")));
+        // 9207 is the store kit's now (its operation tracker raises it), with its wrapper: the two files together are every wrapper there is.
+        string martenLog = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Marten", "Services", "MartenLog.cs")))
+            + SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.JasperFx", "Services", "StoreLog.cs")));
         RawTemplateCall().Matches(martenLog).Should().HaveCount(5, "each wrapper calls its template once");
 
         foreach (string wrapper in new[]

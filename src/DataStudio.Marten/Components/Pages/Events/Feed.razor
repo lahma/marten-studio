@@ -847,7 +847,7 @@
                 Stream,
                 SelectedTypes,
                 EventFilters.ResolveFrom(Range, DateTimeOffset.UtcNow)),
-            ArchivedFlag ? DataStudio.Marten.Services.Query.ArchivedFilter.Include : DataStudio.Marten.Services.Query.ArchivedFilter.Exclude);
+            ArchivedFlag ? ArchivedFilter.Include : ArchivedFilter.Exclude);
 
     private string StreamHref(string streamId) =>
         EventLinks.ToStream(State.ActiveScope, streamId);

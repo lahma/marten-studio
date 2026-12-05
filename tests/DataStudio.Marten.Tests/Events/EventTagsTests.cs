@@ -1,10 +1,10 @@
+using DataStudio.Marten.Services;
 using JasperFx.MultiTenancy;
 
 using Marten;
 using Marten.Events;
 
 using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Query;
 using DataStudio.Marten.Tests.Sql;
 using DataStudio.Database.Services.Query;
 
@@ -193,8 +193,8 @@ public class EventTagsTests
     public void A_tag_table_whose_primary_key_leads_with_value_is_green()
     {
         (IndexVerdictLevel level, string reason) = EventTagIndexes.TagTable(
-            [new PostgresIndex("pk_mt_event_tag_customer", "CREATE UNIQUE INDEX pk_mt_event_tag_customer ON s.mt_event_tag_customer USING btree (value, seq_id)")],
-            "mt_event_tag_customer");
+            [new StoreIndex("pk_mt_event_tag_customer", "CREATE UNIQUE INDEX pk_mt_event_tag_customer ON s.mt_event_tag_customer USING btree (value, seq_id)")],
+            "mt_event_tag_customer", MartenStoreText.Instance);
 
         level.Should().Be(IndexVerdictLevel.Green);
         reason.Should().Contain("pk_mt_event_tag_customer");
@@ -203,7 +203,7 @@ public class EventTagsTests
     [Fact]
     public void A_tag_table_without_such_an_index_is_red_and_says_the_database_differs_from_the_store()
     {
-        (IndexVerdictLevel level, string reason) = EventTagIndexes.TagTable([], "mt_event_tag_customer");
+        (IndexVerdictLevel level, string reason) = EventTagIndexes.TagTable([], "mt_event_tag_customer", MartenStoreText.Instance);
 
         level.Should().Be(IndexVerdictLevel.Red);
         reason.Should().Contain("reads the whole tag table");
@@ -212,10 +212,10 @@ public class EventTagsTests
     [Fact]
     public void The_hstore_column_is_green_only_with_a_gin_index_over_it()
     {
-        EventTagIndexes.HStore([new PostgresIndex("idx_mt_events_tags", "CREATE INDEX idx_mt_events_tags ON s.mt_events USING gin (tags)")])
+        EventTagIndexes.HStore([new StoreIndex("idx_mt_events_tags", "CREATE INDEX idx_mt_events_tags ON s.mt_events USING gin (tags)")], MartenStoreText.Instance)
             .Level.Should().Be(IndexVerdictLevel.Green);
 
-        EventTagIndexes.HStore([new PostgresIndex("pkey_mt_events_seq_id", "CREATE UNIQUE INDEX pkey_mt_events_seq_id ON s.mt_events USING btree (seq_id)")])
+        EventTagIndexes.HStore([new StoreIndex("pkey_mt_events_seq_id", "CREATE UNIQUE INDEX pkey_mt_events_seq_id ON s.mt_events USING btree (seq_id)")], MartenStoreText.Instance)
             .Level.Should().Be(IndexVerdictLevel.Red);
     }
 

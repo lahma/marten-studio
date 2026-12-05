@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 
-using DataStudio.Marten.Services.Events;
 
 using Npgsql;
 
@@ -310,7 +309,7 @@ internal static class DeadLetterGroupQueries
 
             expression = "pg_catalog.regexp_replace(" + expression + ", "
                 + Ensure(command, "fp_pattern_" + suffix, NpgsqlDbType.Text, rule.Pattern) + ", "
-                + Ensure(command, "fp_replacement_" + suffix, NpgsqlDbType.Text, rule.PostgresReplacement) + ", 'g')";
+                + Ensure(command, "fp_replacement_" + suffix, NpgsqlDbType.Text, rule.SqlReplacement) + ", 'g')";
         }
 
         return "pg_catalog.btrim(" + expression + ", ' ')";

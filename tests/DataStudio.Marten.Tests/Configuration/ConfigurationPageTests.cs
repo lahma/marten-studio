@@ -240,7 +240,7 @@ public class ConfigurationPageTests
     {
         MartenRuntime runtime = MartenRuntime.Current;
 
-        runtime.Components.Select(static x => x.Package).Should().Equal(Enum.GetValues<RuntimePackage>());
+        runtime.Components.Select(static x => x.Package).Should().Equal(MartenPackages.All);
         runtime.Components.Should().OnlyContain(static x => x.Version != null, "every package the studio ships against stamps an informational version");
         runtime.VersionOf(RuntimePackage.Marten).Should().BeGreaterThanOrEqualTo(new Version(9, 39, 0), "the floor");
     }

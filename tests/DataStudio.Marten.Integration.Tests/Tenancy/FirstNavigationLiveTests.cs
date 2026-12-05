@@ -1,11 +1,9 @@
+using DataStudio.Database.Services;
+using DataStudio.Postgres.Internal.Sql;
 using JasperFx.Events;
 using JasperFx.MultiTenancy;
-
 using Marten;
 using Marten.Storage;
-
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 

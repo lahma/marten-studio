@@ -1,15 +1,12 @@
 using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Integration.Tests.Health;
 using DataStudio.Marten.Services.Schema;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
-
-using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Schema;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 
 namespace DataStudio.Marten.Integration.Tests.Schema;
 

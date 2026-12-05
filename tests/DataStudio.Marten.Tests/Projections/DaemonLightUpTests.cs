@@ -1,7 +1,6 @@
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
 
-using DataStudio.Marten.Services.Projections;
 
 namespace DataStudio.Marten.Tests.Projections;
 

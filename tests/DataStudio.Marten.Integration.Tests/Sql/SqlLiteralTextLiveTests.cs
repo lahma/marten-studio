@@ -1,10 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
-
-using Npgsql;
-
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Services.Json;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Sql;
 

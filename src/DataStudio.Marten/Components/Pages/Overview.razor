@@ -458,15 +458,15 @@
                         <StatCard Title="Databases" Value="@store.Databases.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)" Color="info" />
                         <StatCard Title="Document types" Value="@store.DocumentTypeCount.ToString(System.Globalization.CultureInfo.InvariantCulture)" Color="info" />
                         <StatCard Title="Event types" Value="@(store.Events?.KnownEventTypeCount.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "n/a")" Color="info" />
-                        <StatCard Title="PostgreSQL" Value="@(store.PostgresVersion ?? "unknown")" Color="@(store.PostgresVersion is null ? "warning" : "success")" />
+                        <StatCard Title="PostgreSQL" Value="@(store.ServerVersion ?? "unknown")" Color="@(store.ServerVersion is null ? "warning" : "success")" />
                     </div>
 
                     <div class="ms-kv">
-                        @if (System.Version.TryParse(store.PostgresVersion, out System.Version? parsed) && DataStudio.Postgres.Services.Server.PostgresFeatures.IsBelowFloor(parsed))
+                        @if (System.Version.TryParse(store.ServerVersion, out System.Version? parsed) && DataStudio.Postgres.Services.Server.PostgresFeatures.IsBelowFloor(parsed))
                         {
                             <div class="ms-kv-row ms-overview-floor">
                                 <span class="ms-kv-key">PostgreSQL</span>
-                                <span class="ms-kv-value">@store.PostgresVersion, @DataStudio.Postgres.Services.Server.PostgresFeatures.BelowFloor</span>
+                                <span class="ms-kv-value">@store.ServerVersion, @DataStudio.Postgres.Services.Server.PostgresFeatures.BelowFloor</span>
                             </div>
                         }
                         <div class="ms-kv-row">

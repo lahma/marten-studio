@@ -1,11 +1,11 @@
 using System.Text.Json;
 
+using DataStudio.Marten.Tests.Health;
+using DataStudio.Marten.Tests.Support;
 using DataStudio.Database.Services.Database;
 using DataStudio.Services;
 using Marten;
 
-using DataStudio.Marten.Tests.Health;
-using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;

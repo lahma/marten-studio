@@ -1,24 +1,17 @@
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
-
+using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
+using DataStudio.Marten.Services.Query;
 using DataStudio.Services;
 using JasperFx;
 using JasperFx.Events;
 using JasperFx.MultiTenancy;
-
 using Marten;
-
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Query;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-
 using Npgsql;
-
-using DataStudio.Database.Services;
-
 using Weasel.Core;
 
 namespace DataStudio.Marten.Integration.Tests.Query;

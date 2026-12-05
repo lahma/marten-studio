@@ -1,12 +1,10 @@
 using System.Text.Json;
-
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
-using DataStudio.Services;
 using DataStudio.Marten.Integration.Tests.Logging;
-
+using DataStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

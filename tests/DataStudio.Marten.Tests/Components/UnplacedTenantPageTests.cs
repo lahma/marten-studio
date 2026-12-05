@@ -3,8 +3,6 @@ using Bunit;
 using DataStudio.Components;
 using JasperFx.Descriptors;
 
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Tests.Documents;
 using DataStudio.Marten.Tests.Support;
 
@@ -14,10 +12,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
 
-using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
+using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
 using StreamDetail = DataStudio.Marten.Components.Pages.Events.StreamDetail;
-using StreamState = DataStudio.Marten.Services.Events.StreamState;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 using DataStudio.Database.Components;
 
 namespace DataStudio.Marten.Tests.Components;

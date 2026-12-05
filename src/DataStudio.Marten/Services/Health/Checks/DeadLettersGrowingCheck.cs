@@ -6,7 +6,6 @@ using JasperFx.Events.Daemon;
 
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Services.Health.Checks;

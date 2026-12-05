@@ -11,7 +11,6 @@ using Marten.Events;
 using Marten.Events.Projections.Flattened;
 using Marten.Schema;
 
-using DataStudio.Marten.Services.Documents;
 
 using DataStudio.Database.Services;
 
@@ -127,7 +126,7 @@ internal static class EventFlowGraph
     }
 
     /// <summary>Whether a type is declared by Marten or JasperFx: <c>Archived</c>, <c>Compacted&lt;T&gt;</c>, <c>Tombstone</c>.</summary>
-    internal static bool IsMartenOwn(Type type)
+    internal static bool IsStoreOwn(Type type)
     {
         Type declared = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
 
@@ -239,7 +238,7 @@ internal static class EventFlowGraph
                 Type clr = type.EventType;
                 IEventType? other = shared ? sharing.FirstOrDefault(x => !ReferenceEquals(x, type)) : null;
 
-                result.Add(new FlowEventType(type.EventTypeName, ClrName(clr), type.DotNetTypeName, IsMartenOwn(clr), clr.IsInterface || clr.IsAbstract)
+                result.Add(new FlowEventType(type.EventTypeName, ClrName(clr), type.DotNetTypeName, IsStoreOwn(clr), clr.IsInterface || clr.IsAbstract)
                 {
                     Key = key,
                     SharesAliasWith = other is null ? null : ClrName(other.EventType),
@@ -280,7 +279,7 @@ internal static class EventFlowGraph
                     continue;
                 }
 
-                result.Add(new FlowEventType(alias, ClrName(declared), (declared.FullName ?? declared.Name) + ", " + declared.Assembly.GetName().Name, IsMartenOwn(declared), declared.IsInterface || declared.IsAbstract)
+                result.Add(new FlowEventType(alias, ClrName(declared), (declared.FullName ?? declared.Name) + ", " + declared.Assembly.GetName().Name, IsStoreOwn(declared), declared.IsInterface || declared.IsAbstract)
                 {
                     Key = key,
                     NotRegistered = true,
@@ -291,7 +290,7 @@ internal static class EventFlowGraph
 
             eventTypes =
             [
-                .. result.OrderBy(static x => x.IsMartenOwn)
+                .. result.OrderBy(static x => x.IsStoreOwn)
                     .ThenBy(static x => x.Alias, StringComparer.Ordinal)
                     .ThenBy(static x => x.Key, StringComparer.Ordinal),
             ];
@@ -361,7 +360,7 @@ internal static class EventFlowGraph
 
             foreach (IDocumentType root in roots)
             {
-                if (CollectionAliases.IsMartenInfrastructure(root.DocumentType) || !visible(root.DocumentType))
+                if (CollectionAliases.IsStoreInfrastructure(root.DocumentType) || !visible(root.DocumentType))
                 {
                     hidden.Add(root.DocumentType);
 
@@ -626,7 +625,7 @@ internal static class EventFlowGraph
         {
             Type? live = source is IAggregateProjection { Lifecycle: ProjectionLifecycle.Live } aggregation ? aggregation.AggregateType : null;
 
-            if (live is not null && !IsHidden(live) && !CollectionAliases.IsMartenInfrastructure(live))
+            if (live is not null && !IsHidden(live) && !CollectionAliases.IsStoreInfrastructure(live))
             {
                 // Folded on read and never written by this projection, though the type usually is a document type with no table.
                 FlowOutput output = new("a:" + (live.FullName ?? live.Name), FlowOutputKind.LiveAggregate, ClrName(live), "folded live, not stored", CollectionColorizer.HueFor(ClrName(live)));
@@ -666,7 +665,7 @@ internal static class EventFlowGraph
 
             foreach (Type type in published.Distinct())
             {
-                if (type == live || CollectionAliases.IsMartenInfrastructure(type))
+                if (type == live || CollectionAliases.IsStoreInfrastructure(type))
                 {
                     continue;
                 }

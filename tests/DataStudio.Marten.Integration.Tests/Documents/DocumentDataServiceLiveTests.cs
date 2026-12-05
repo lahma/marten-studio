@@ -1,11 +1,8 @@
-using DataStudio.Sample.Marten.Domain;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Query;
-
-using Npgsql;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services.Query;
 using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
+using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Sample.Marten.Domain;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 

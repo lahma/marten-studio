@@ -1,5 +1,7 @@
 using System.Data.Common;
 
+using DataStudio.Marten.Tests.Events;
+using DataStudio.Marten.Tests.Sql;
 using JasperFx.Events;
 using JasperFx.Events.Daemon;
 using JasperFx.MultiTenancy;
@@ -10,8 +12,6 @@ using Marten.Exceptions;
 using Marten.Internal;
 using Marten.Schema;
 
-using DataStudio.Marten.Tests.Events;
-using DataStudio.Marten.Tests.Sql;
 
 namespace DataStudio.Marten.Tests.Marten;
 

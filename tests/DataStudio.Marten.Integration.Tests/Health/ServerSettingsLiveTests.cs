@@ -1,11 +1,9 @@
-using JasperFx.Events.Daemon;
-
 using DataStudio.Marten.Services.Health.Checks;
-
-using Npgsql;
 using DataStudio.Postgres;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
+using JasperFx.Events.Daemon;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

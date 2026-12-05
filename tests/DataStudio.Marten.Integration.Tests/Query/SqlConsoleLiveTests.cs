@@ -1,13 +1,11 @@
 using System.Globalization;
-
-using DataStudio.Database.Services.Query;
-using DataStudio.Services;
-using DataStudio.Marten.Services.Query;
-
-using Npgsql;
-using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Query;
+using DataStudio.Marten.Services.Query;
+using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Query;
+using DataStudio.Services;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Query;
 

@@ -4,7 +4,6 @@ using Bunit;
 
 using DataStudio.Components.Layout;
 using DataStudio.Marten.Components.Pages.Events;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Events;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Services;

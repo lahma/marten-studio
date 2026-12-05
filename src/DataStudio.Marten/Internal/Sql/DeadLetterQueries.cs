@@ -7,7 +7,6 @@ using JasperFx.MultiTenancy;
 using Marten;
 using Marten.Schema;
 
-using DataStudio.Marten.Services.Events;
 
 using Npgsql;
 

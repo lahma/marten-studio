@@ -1,7 +1,6 @@
-using JasperFx;
-
-using Microsoft.Extensions.Hosting;
 using DataStudio.Postgres.Services.Health;
+using JasperFx;
+using Microsoft.Extensions.Hosting;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

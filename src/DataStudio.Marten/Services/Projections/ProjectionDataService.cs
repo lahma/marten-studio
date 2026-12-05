@@ -89,6 +89,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
     private readonly StudioLiveState liveState;
     private readonly StudioOperationTracker operations;
     private readonly DaemonControlState controlState;
+    private readonly HighWaterExplainCache explainCache;
     private readonly ColumnCatalog catalog;
     private readonly IOptions<MartenOptions> options;
     private readonly IStudioSettings settings;
@@ -109,6 +110,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         StudioLiveState liveState,
         StudioOperationTracker operations,
         DaemonControlState controlState,
+        HighWaterExplainCache explainCache,
         ColumnCatalog catalog,
         IOptions<MartenOptions> options,
         IStudioSettings settings,
@@ -130,6 +132,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         this.liveState = liveState;
         this.operations = operations;
         this.controlState = controlState;
+        this.explainCache = explainCache;
         this.catalog = catalog;
         this.options = options;
         this.settings = settings;
@@ -171,7 +174,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         // The host's per-projection thresholds (MartenOptions.ProjectionThresholds) win over the row's columns, which win
         // over the studio's defaults; from here every colour, chart line and summary reads the shard's own numbers.
         List<ShardProgress> merged = LagThresholdResolver.Apply(
-            MergeProgress(resolved, stored), options.Value.ProjectionLagThresholdsByName);
+            MergeProgress(resolved, stored), options.Value.ProjectionLagThresholdsByName.AsStore());
 
         // The orphans are not shards: their lag only grows, so they are carried apart and never sort to the top (M4).
         IReadOnlyList<ShardProgress> progress = [.. merged.Where(static x => x.IsRegistered)];
@@ -256,7 +259,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
                             x.Sequence,
                             x.LastProgress,
                             row.Reason ?? OrphanReason.NoSuchProjection,
-                            OrphanWording.Explain(x.ShardName, row),
+                            OrphanWording.Explain(MartenStoreText.Instance, x.ShardName, row),
                             row.TenantId,
                             row.ReadByDaemon,
                             row.ReadByDaemon

@@ -1,8 +1,7 @@
 using System.Text.Json.Nodes;
-
+using DataStudio.Database.Services;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Services.Json;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 

@@ -2,7 +2,6 @@ using System.Globalization;
 
 using DataStudio.Services.Settings;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Events;
 using DataStudio.Marten.Tests.Support;
 

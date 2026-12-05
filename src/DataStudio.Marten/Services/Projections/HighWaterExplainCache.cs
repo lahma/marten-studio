@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using DataStudio.Database.Services.Health;
 
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Marten.Services.Health.Checks;
 
 namespace DataStudio.Marten.Services.Projections;
 

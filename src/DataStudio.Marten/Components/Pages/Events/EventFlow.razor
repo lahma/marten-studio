@@ -213,16 +213,16 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (FlowEventType type in model.EventTypes.Where(static x => !x.IsMartenOwn))
+                            @foreach (FlowEventType type in model.EventTypes.Where(static x => !x.IsStoreOwn))
                             {
                                 <EventFlowRow @key="@("e:" + type.Key)" CssClass="@("ms-table-row ms-flow-row")" Event="@type.Alias">@EventTypeCells(type)</EventFlowRow>
                             }
-                            @if (model.EventTypes.Any(static x => x.IsMartenOwn))
+                            @if (model.EventTypes.Any(static x => x.IsStoreOwn))
                             {
                                 <tr class="ms-flow-group-row" @key="@("g:own")">
                                     <th scope="rowgroup" colspan="4">Marten's own events</th>
                                 </tr>
-                                @foreach (FlowEventType type in model.EventTypes.Where(static x => x.IsMartenOwn))
+                                @foreach (FlowEventType type in model.EventTypes.Where(static x => x.IsStoreOwn))
                                 {
                                     <EventFlowRow @key="@("e:" + type.Key)" CssClass="@("ms-table-row ms-flow-row ms-flow-row-own")" Event="@type.Alias">@EventTypeCells(type)</EventFlowRow>
                                 }
@@ -311,7 +311,7 @@
             .OrderBy(static x => x, StringComparer.OrdinalIgnoreCase);
 
     private IEnumerable<string> EventAliases =>
-        model.EventTypes.OrderBy(static x => x.IsMartenOwn).ThenBy(static x => x.Alias, StringComparer.OrdinalIgnoreCase)
+        model.EventTypes.OrderBy(static x => x.IsStoreOwn).ThenBy(static x => x.Alias, StringComparer.OrdinalIgnoreCase)
             .Select(static x => x.Alias).Distinct(StringComparer.Ordinal);
 
     private IReadOnlyList<FlowSource> OrderedSources => orderedSources;
@@ -538,12 +538,12 @@
 
             foreach (FlowRead read in model.Reads.Where(x => string.Equals(x.Source, source.Name, StringComparison.OrdinalIgnoreCase)
                                                              && byKey.ContainsKey(x.EventAlias))
-                         .OrderBy(x => byKey[x.EventAlias].IsMartenOwn)
+                         .OrderBy(x => byKey[x.EventAlias].IsStoreOwn)
                          .ThenBy(x => byKey[x.EventAlias].Alias, StringComparer.Ordinal))
             {
                 FlowEventType type = byKey[read.EventAlias];
 
-                <span class="@("ms-flow-chip" + (type.IsMartenOwn ? " ms-flow-chip-own" : null))" data-edge="@EventFlowDiagram.ReadEdgeId(type.Key, source.Name)" @key="@("r:" + type.Key)">
+                <span class="@("ms-flow-chip" + (type.IsStoreOwn ? " ms-flow-chip-own" : null))" data-edge="@EventFlowDiagram.ReadEdgeId(type.Key, source.Name)" @key="@("r:" + type.Key)">
                     <EventTypeChip Name="@type.Alias" DotNetTypeName="@type.DotNetTypeName" Href="@FeedHref(type.Alias)" />
                     @if (read.Via is { Length: > 0 } via)
                     {
@@ -707,7 +707,7 @@
                 {
                     <span class="ms-muted">@(readers.Count > 0 ? "and every source that declares none" : "every source that declares none")</span>
                 }
-                else if (readers.Count == 0 && !type.IsMartenOwn)
+                else if (readers.Count == 0 && !type.IsStoreOwn)
                 {
                     <span class="ms-muted ms-flow-unread">nothing reads it</span>
                 }

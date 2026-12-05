@@ -1,15 +1,10 @@
 using System.Diagnostics;
-
+using DataStudio.Postgres.Services.Health;
 using JasperFx.Events.Daemon;
-
 using Marten;
-
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-
 using Npgsql;
-
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

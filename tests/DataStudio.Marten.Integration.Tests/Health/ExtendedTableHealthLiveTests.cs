@@ -1,20 +1,17 @@
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Integration.Tests.Database;
 using DataStudio.Marten.Services;
-using DataStudio.Database.Services;
 using DataStudio.Marten.Services.Schema;
-
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.DependencyInjection;
-
-using Weasel.Postgresql;
-using Weasel.Postgresql.Tables;
-
-using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+using Weasel.Postgresql;
+using Weasel.Postgresql.Tables;
+using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

@@ -1,9 +1,6 @@
+using DataStudio.Marten.Internal.Sql;
 using Marten;
 using Marten.Schema;
-
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Shapes;
-
 using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;

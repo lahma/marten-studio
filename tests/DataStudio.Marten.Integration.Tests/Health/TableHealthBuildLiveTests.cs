@@ -1,19 +1,14 @@
 using System.Globalization;
-
-using Marten;
-
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Marten.Services.Health.Checks;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
-
-using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

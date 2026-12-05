@@ -1,12 +1,9 @@
-using Marten;
-
+using DataStudio.Postgres.Services.Health;
 using DataStudio.Sample.Marten.Domain;
 using DataStudio.Sample.Marten.Domain.Documents;
-
+using Marten;
 using Npgsql;
-
 using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

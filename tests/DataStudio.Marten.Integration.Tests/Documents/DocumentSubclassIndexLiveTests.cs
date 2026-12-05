@@ -1,9 +1,7 @@
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Query;
-
-using Npgsql;
 using DataStudio.Database.Services.Query;
+using DataStudio.Marten.Internal.Sql;
+using DataStudio.Marten.Services.Query;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 
@@ -39,7 +37,7 @@ public class DocumentSubclassIndexLiveTests(DocumentSubclassIndexLiveTests.Fixtu
     [PostgresFact]
     public async Task Marten_creates_an_index_on_mt_doc_type_for_a_hierarchy()
     {
-        IReadOnlyList<PostgresIndex> indexes = await IndexesAsync("mt_doc_vehicle");
+        IReadOnlyList<StoreIndex> indexes = await IndexesAsync("mt_doc_vehicle");
 
         indexes.Should().Contain(
             x => IndexAdvisor.LeadingColumn(x.Definition.ToLowerInvariant()) == "mt_doc_type",
@@ -51,7 +49,7 @@ public class DocumentSubclassIndexLiveTests(DocumentSubclassIndexLiveTests.Fixtu
     [PostgresFact]
     public async Task The_subclass_verdict_over_the_real_schema_is_green()
     {
-        IReadOnlyList<PostgresIndex> indexes = await IndexesAsync("mt_doc_vehicle");
+        IReadOnlyList<StoreIndex> indexes = await IndexesAsync("mt_doc_vehicle");
         DocumentTableInfo table = TableFor("vehicle");
 
         IndexVerdict verdict = IndexAdvisor.Evaluate(
@@ -82,7 +80,7 @@ public class DocumentSubclassIndexLiveTests(DocumentSubclassIndexLiveTests.Fixtu
         page.Verdict.FilterLevel.Should().Be(IndexVerdictLevel.Green);
     }
 
-    private async Task<IReadOnlyList<PostgresIndex>> IndexesAsync(string table)
+    private async Task<IReadOnlyList<StoreIndex>> IndexesAsync(string table)
     {
         await using NpgsqlConnection connection = await Postgres.OpenAsync(Token);
 

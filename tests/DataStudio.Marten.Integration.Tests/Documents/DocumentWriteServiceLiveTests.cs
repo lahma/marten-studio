@@ -1,15 +1,12 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
-
-using Marten;
-
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Sample.Marten.Domain.Documents;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Services.Json;
-
-using Npgsql;
 using DataStudio.Database.Services;
+using DataStudio.Marten.Internal.Sql;
+using DataStudio.Marten.Services.Documents;
+using DataStudio.Sample.Marten.Domain.Documents;
+using DataStudio.Services.Json;
+using Marten;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 

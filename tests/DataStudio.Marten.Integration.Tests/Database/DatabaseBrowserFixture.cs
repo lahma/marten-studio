@@ -1,20 +1,15 @@
 using System.Security.Claims;
-
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Database;
+using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Services;
 using JasperFx;
-
 using Marten;
-
-using DataStudio.Database.Services;
-
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-
 using Npgsql;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

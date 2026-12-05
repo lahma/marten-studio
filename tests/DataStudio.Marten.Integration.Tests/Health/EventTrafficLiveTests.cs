@@ -1,8 +1,6 @@
-using JasperFx.MultiTenancy;
-
-using Marten;
-
 using DataStudio.Postgres.Services.Health;
+using JasperFx.MultiTenancy;
+using Marten;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

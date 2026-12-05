@@ -1,3 +1,4 @@
+using DataStudio.Marten.Services;
 using JasperFx.Events;
 using JasperFx.Events.Projections;
 
@@ -6,7 +7,7 @@ using Marten;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Sql;
 
-using StreamState = DataStudio.Marten.Services.Events.StreamState;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 
 namespace DataStudio.Marten.Tests.Events;
 
@@ -53,7 +54,7 @@ public class StreamCompactionRulesTests
     [Fact]
     public void A_missing_stream_is_not_offered()
     {
-        CompactionPlan plan = StreamCompactionRules.Plan(
+        CompactionPlan plan = StreamCompactionRules.Plan(MartenStoreText.Instance, 
             StreamState.Missing(StreamId), StreamIdentity.AsGuid, Order, CompactionUnavailableReason.None, false, null, EventTagStorage.None, false);
 
         plan.Reason.Should().Be(CompactionUnavailableReason.StreamMissing);
@@ -78,7 +79,7 @@ public class StreamCompactionRulesTests
     {
         CompactionUnavailableReason reason = Enum.Parse<CompactionUnavailableReason>(reasonName);
 
-        CompactionPlan plan = StreamCompactionRules.Plan(
+        CompactionPlan plan = StreamCompactionRules.Plan(MartenStoreText.Instance, 
             Stream(version: 12), StreamIdentity.AsGuid, aggregate: null, reason, false, null, EventTagStorage.None, false);
 
         plan.Reason.Should().Be(reason);
@@ -112,7 +113,7 @@ public class StreamCompactionRulesTests
     [Fact]
     public void A_conjoined_stream_from_an_all_tenants_scope_needs_its_tenant_picked_first()
     {
-        CompactionPlan plan = StreamCompactionRules.Plan(
+        CompactionPlan plan = StreamCompactionRules.Plan(MartenStoreText.Instance, 
             Stream(version: 4, tenantId: "acme"), StreamIdentity.AsGuid, Order, CompactionUnavailableReason.None,
             isConjoined: true, scopeTenantId: null, EventTagStorage.None, skipping: false);
 
@@ -124,7 +125,7 @@ public class StreamCompactionRulesTests
     [Fact]
     public void A_conjoined_stream_in_its_own_tenants_scope_needs_nothing_more()
     {
-        CompactionPlan plan = StreamCompactionRules.Plan(
+        CompactionPlan plan = StreamCompactionRules.Plan(MartenStoreText.Instance, 
             Stream(version: 4, tenantId: "acme"), StreamIdentity.AsGuid, Order, CompactionUnavailableReason.None,
             isConjoined: true, scopeTenantId: "acme", EventTagStorage.None, skipping: false);
 
@@ -223,7 +224,7 @@ public class StreamCompactionRulesTests
     [Fact]
     public void The_dialog_says_what_is_replaced_what_is_deleted_and_that_nothing_is_archived()
     {
-        string said = string.Join(" ", StreamCompactionRules.WhatHappens(Plan(Stream(version: 12))));
+        string said = string.Join(" ", StreamCompactionRules.WhatHappens(MartenStoreText.Instance, Plan(Stream(version: 12))));
 
         said.Should().Contain("one Compacted<TimeTravelOrder> event in place of the last one");
         said.Should().Contain("The 11 events before it");
@@ -239,15 +240,15 @@ public class StreamCompactionRulesTests
     [Fact]
     public void The_dialog_names_the_tenant_the_tag_refusal_and_the_skipped_events_only_where_they_apply()
     {
-        string plain = string.Join(" ", StreamCompactionRules.WhatHappens(Plan(Stream(version: 4))));
+        string plain = string.Join(" ", StreamCompactionRules.WhatHappens(MartenStoreText.Instance, Plan(Stream(version: 4))));
 
         plain.Should().NotContain("tenant").And.NotContain("DCB tags").And.NotContain("skip");
 
-        CompactionPlan everything = StreamCompactionRules.Plan(
+        CompactionPlan everything = StreamCompactionRules.Plan(MartenStoreText.Instance, 
             Stream(version: 4, tenantId: "acme"), StreamIdentity.AsGuid, Order, CompactionUnavailableReason.None,
             isConjoined: true, scopeTenantId: "acme", EventTagStorage.TagTables, skipping: true);
 
-        string said = string.Join(" ", StreamCompactionRules.WhatHappens(everything));
+        string said = string.Join(" ", StreamCompactionRules.WhatHappens(MartenStoreText.Instance, everything));
 
         said.Should().Contain("Only tenant acme's stream with this id is touched");
         said.Should().Contain("foreign key with no cascade");
@@ -263,18 +264,18 @@ public class StreamCompactionRulesTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void The_tag_line_follows_whether_Marten_deletes_the_folded_events_tag_rows(bool martenDeletesTagRows)
+    public void The_tag_line_follows_whether_Marten_deletes_the_folded_events_tag_rows(bool storeDeletesTagRows)
     {
-        CompactionPlan tagged = StreamCompactionRules.Plan(
+        CompactionPlan tagged = StreamCompactionRules.Plan(MartenStoreText.Instance, 
             Stream(version: 4), StreamIdentity.AsGuid, Order, CompactionUnavailableReason.None,
-            isConjoined: false, scopeTenantId: null, EventTagStorage.TagTables, skipping: false, martenDeletesTagRows);
+            isConjoined: false, scopeTenantId: null, EventTagStorage.TagTables, skipping: false, storeDeletesTagRows);
 
-        tagged.TagTablesMayRefuse.Should().Be(!martenDeletesTagRows);
-        tagged.TagRowsFoldWithEvents.Should().Be(martenDeletesTagRows);
+        tagged.TagTablesMayRefuse.Should().Be(!storeDeletesTagRows);
+        tagged.TagRowsFoldWithEvents.Should().Be(storeDeletesTagRows);
 
-        string said = string.Join(" ", StreamCompactionRules.WhatHappens(tagged));
+        string said = string.Join(" ", StreamCompactionRules.WhatHappens(MartenStoreText.Instance, tagged));
 
-        if (martenDeletesTagRows)
+        if (storeDeletesTagRows)
         {
             said.Should().Contain("the folded events' tag rows are deleted with them")
                 .And.Contain("The Compacted<TimeTravelOrder> event keeps the last event's tags")
@@ -285,9 +286,9 @@ public class StreamCompactionRulesTests
             said.Should().Contain("Postgres refuses the delete").And.NotContain("keeps the last event's tags");
         }
 
-        CompactionPlan untagged = StreamCompactionRules.Plan(
+        CompactionPlan untagged = StreamCompactionRules.Plan(MartenStoreText.Instance, 
             Stream(version: 4), StreamIdentity.AsGuid, Order, CompactionUnavailableReason.None,
-            isConjoined: false, scopeTenantId: null, EventTagStorage.HStore, skipping: false, martenDeletesTagRows);
+            isConjoined: false, scopeTenantId: null, EventTagStorage.HStore, skipping: false, storeDeletesTagRows);
 
         untagged.TagTablesMayRefuse.Should().BeFalse("hstore keeps tags on mt_events, with no foreign key");
         untagged.TagRowsFoldWithEvents.Should().BeFalse();
@@ -296,7 +297,7 @@ public class StreamCompactionRulesTests
     [Fact]
     public void A_second_compaction_says_the_earlier_snapshot_is_folded_in()
     {
-        string said = string.Join(" ", StreamCompactionRules.WhatHappens(Plan(Stream(version: 9, compacted: 7))));
+        string said = string.Join(" ", StreamCompactionRules.WhatHappens(MartenStoreText.Instance, Plan(Stream(version: 9, compacted: 7))));
 
         said.Should().Contain("including the Compacted<TimeTravelOrder> an earlier compaction left at version 7");
     }
@@ -367,7 +368,7 @@ public class StreamCompactionRulesTests
 
         found.Should().BeNull();
         reason.Should().Be(CompactionUnavailableReason.AggregateHidden);
-        StreamCompactionRules.Explain(reason).Should().NotContain(nameof(TimeTravelOrder));
+        StreamCompactionRules.Explain(MartenStoreText.Instance, reason).Should().NotContain(nameof(TimeTravelOrder));
 
         CompactionAggregates.Resolve([Order], "time_travel_order", isVisible: static _ => true).Reason
             .Should().Be(CompactionUnavailableReason.None);
@@ -383,7 +384,7 @@ public class StreamCompactionRulesTests
         CompactionPlan plan = Plan(Stream(version: 4));
 
         plan.StreamTenantId.Should().BeNull("mt_streams.tenant_id is *DEFAULT* on every row of a single-tenanted store");
-        string.Join(" ", StreamCompactionRules.WhatHappens(plan)).Should().NotContain("*DEFAULT*").And.NotContain("Only tenant");
+        string.Join(" ", StreamCompactionRules.WhatHappens(MartenStoreText.Instance, plan)).Should().NotContain("*DEFAULT*").And.NotContain("Only tenant");
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -393,7 +394,7 @@ public class StreamCompactionRulesTests
     [Fact]
     public void The_dialog_says_marten_stops_at_its_version()
     {
-        string said = string.Join(" ", StreamCompactionRules.WhatHappens(Plan(Stream(version: 12))));
+        string said = string.Join(" ", StreamCompactionRules.WhatHappens(MartenStoreText.Instance, Plan(Stream(version: 12))));
 
         said.Should().Contain("Marten is told to stop at version 12").And.Contain("appended after the dialog opened");
     }
@@ -424,7 +425,7 @@ public class StreamCompactionRulesTests
     public void A_save_that_moved_the_watermark_to_the_dialogs_version_is_that_compaction()
     {
         (CompactionVerdict verdict, string outcome) =
-            StreamCompactionRules.Verify(3, 0, Stream(version: 5, compacted: 3), "TimeTravelOrder", "acme", skipping: false);
+            StreamCompactionRules.Verify(MartenStoreText.Instance, 3, 0, Stream(version: 5, compacted: 3), "TimeTravelOrder", "acme", skipping: false);
 
         verdict.Should().Be(CompactionVerdict.Compacted);
         outcome.Should().Be("compacted through version 3 into one Compacted<TimeTravelOrder> event in tenant acme");
@@ -434,18 +435,18 @@ public class StreamCompactionRulesTests
     public void A_save_that_did_not_move_the_watermark_compacted_nothing()
     {
         (CompactionVerdict archived, string archivedOutcome) =
-            StreamCompactionRules.Verify(3, 0, Stream(version: 3, archived: true), "TimeTravelOrder", null, skipping: false);
+            StreamCompactionRules.Verify(MartenStoreText.Instance, 3, 0, Stream(version: 3, archived: true), "TimeTravelOrder", null, skipping: false);
         archived.Should().Be(CompactionVerdict.NothingCompacted, "Marten's fetch leaves archived events out, so it committed nothing");
         archivedOutcome.Should().Contain("Nothing was compacted").And.Contain("archived");
 
         (CompactionVerdict untouched, string untouchedOutcome) =
-            StreamCompactionRules.Verify(3, 0, Stream(version: 3), "TimeTravelOrder", null, skipping: false);
+            StreamCompactionRules.Verify(MartenStoreText.Instance, 3, 0, Stream(version: 3), "TimeTravelOrder", null, skipping: false);
         untouched.Should().Be(CompactionVerdict.NothingCompacted);
         untouchedOutcome.Should().Contain("compacted_version is still 0");
 
         // A retry after a compaction that stopped short: the watermark the first one left is where this one finds it.
         (CompactionVerdict retried, string retriedOutcome) =
-            StreamCompactionRules.Verify(5, 4, Stream(version: 5, compacted: 4), "TimeTravelOrder", null, skipping: true);
+            StreamCompactionRules.Verify(MartenStoreText.Instance, 5, 4, Stream(version: 5, compacted: 4), "TimeTravelOrder", null, skipping: true);
         retried.Should().Be(CompactionVerdict.NothingCompacted);
         retriedOutcome.Should().Contain("still 4").And.Contain("skipped");
     }
@@ -459,7 +460,7 @@ public class StreamCompactionRulesTests
     public void A_compaction_that_stopped_short_of_a_skipped_event_is_a_compaction_through_the_version_marten_folded_to()
     {
         (CompactionVerdict one, string oneOutcome) =
-            StreamCompactionRules.Verify(5, 0, Stream(version: 5, compacted: 4), "TimeTravelOrder", null, skipping: true);
+            StreamCompactionRules.Verify(MartenStoreText.Instance, 5, 0, Stream(version: 5, compacted: 4), "TimeTravelOrder", null, skipping: true);
 
         one.Should().Be(CompactionVerdict.Compacted);
         oneOutcome.Should().Be(
@@ -467,12 +468,12 @@ public class StreamCompactionRulesTests
             + "which Marten's stream fetch leaves out, so it stays in the stream after the snapshot");
 
         (CompactionVerdict two, string twoOutcome) =
-            StreamCompactionRules.Verify(6, 2, Stream(version: 6, compacted: 4), "TimeTravelOrder", null, skipping: true);
+            StreamCompactionRules.Verify(MartenStoreText.Instance, 6, 2, Stream(version: 6, compacted: 4), "TimeTravelOrder", null, skipping: true);
 
         two.Should().Be(CompactionVerdict.Compacted, "the watermark moved from 2, the read just before the save");
         twoOutcome.Should().Contain("through version 4").And.Contain("versions 5 to 6 are skipped events").And.Contain("they stay");
 
-        StreamCompactionRules.Verify(5, 0, Stream(version: 5, compacted: 4), "TimeTravelOrder", null, skipping: false)
+        StreamCompactionRules.Verify(MartenStoreText.Instance, 5, 0, Stream(version: 5, compacted: 4), "TimeTravelOrder", null, skipping: false)
             .Outcome.Should().Contain("Marten's stream fetch did not return version 5").And.NotContain("skipped");
     }
 
@@ -483,15 +484,15 @@ public class StreamCompactionRulesTests
     [Fact]
     public void The_dialogs_sentences_for_a_fold_name_the_aggregate_and_the_version()
     {
-        StreamCompactionRules.FoldsToNothing("TimeTravelOrder", 4).Should().Be(
+        StreamCompactionRules.FoldsToNothing(MartenStoreText.Instance, "TimeTravelOrder", 4).Should().Be(
             "The events through version 4 fold to no TimeTravelOrder: the stream was deleted by its own aggregate. "
             + "Marten leaves such a stream as it is, so there is nothing to compact.");
 
-        StreamCompactionRules.NothingToCompact("TimeTravelOrder", 4).Should().Be(
+        StreamCompactionRules.NothingToCompact(MartenStoreText.Instance, "TimeTravelOrder", 4).Should().Be(
             "Nothing to compact: the events through version 4 fold to no TimeTravelOrder (the stream was deleted by its own "
             + "aggregate), and Marten leaves such a stream as it is.");
 
-        StreamCompactionRules.FoldNotChecked("TimeTravelOrder", CompactionFold.NotChecked(4, "the fold threw InvalidOperationException."))
+        StreamCompactionRules.FoldNotChecked(MartenStoreText.Instance, "TimeTravelOrder", CompactionFold.NotChecked(4, "the fold threw InvalidOperationException."))
             .Should().Be(
                 "The studio could not check in advance whether the events through version 4 fold to a TimeTravelOrder "
                 + "(the fold threw InvalidOperationException). If they fold to nothing - the stream was deleted by its own "
@@ -507,14 +508,14 @@ public class StreamCompactionRulesTests
     public void An_unmoved_watermark_over_events_that_fold_to_nothing_is_marten_leaving_the_stream_alone()
     {
         (CompactionVerdict verdict, string outcome) =
-            StreamCompactionRules.Verify(3, 0, Stream(version: 3), "TimeTravelOrder", null, skipping: false);
+            StreamCompactionRules.Verify(MartenStoreText.Instance, 3, 0, Stream(version: 3), "TimeTravelOrder", null, skipping: false);
         verdict.Should().Be(CompactionVerdict.NothingCompacted);
 
-        (CompactionVerdict reconciled, string reason) = StreamCompactionRules.Reconcile(
+        (CompactionVerdict reconciled, string reason) = StreamCompactionRules.Reconcile(MartenStoreText.Instance, 
             verdict, outcome, CompactionFold.ToNothing(3), "TimeTravelOrder", 3);
 
         reconciled.Should().Be(CompactionVerdict.LeftAlone);
-        reason.Should().Be(StreamCompactionRules.LeftAloneOutcome("TimeTravelOrder", 3))
+        reason.Should().Be(StreamCompactionRules.LeftAloneOutcome(MartenStoreText.Instance, "TimeTravelOrder", 3))
             .And.StartWith("left as it is: nothing was compacted.")
             .And.Contain("through version 3 fold to no TimeTravelOrder")
             .And.Contain("deleted by its own aggregate")
@@ -525,15 +526,15 @@ public class StreamCompactionRulesTests
     public void An_unmoved_watermark_over_events_that_fold_or_that_could_not_be_folded_keeps_its_verdict()
     {
         (CompactionVerdict verdict, string outcome) =
-            StreamCompactionRules.Verify(3, 0, Stream(version: 3), "TimeTravelOrder", null, skipping: false);
+            StreamCompactionRules.Verify(MartenStoreText.Instance, 3, 0, Stream(version: 3), "TimeTravelOrder", null, skipping: false);
 
         foreach (CompactionFold fold in new[] { CompactionFold.Folds(3), CompactionFold.NotChecked(3, "x") })
         {
-            StreamCompactionRules.Reconcile(verdict, outcome, fold, "TimeTravelOrder", 3)
+            StreamCompactionRules.Reconcile(MartenStoreText.Instance, verdict, outcome, fold, "TimeTravelOrder", 3)
                 .Should().Be((CompactionVerdict.NothingCompacted, outcome));
         }
 
-        StreamCompactionRules.Reconcile(verdict, outcome, fold: null, "TimeTravelOrder", 3)
+        StreamCompactionRules.Reconcile(MartenStoreText.Instance, verdict, outcome, fold: null, "TimeTravelOrder", 3)
             .Should().Be((CompactionVerdict.NothingCompacted, outcome), "a fold that was not run changes nothing");
     }
 
@@ -542,16 +543,16 @@ public class StreamCompactionRulesTests
     {
         // A compaction that did happen is that compaction, whatever the fold says afterwards.
         (CompactionVerdict compacted, string outcome) =
-            StreamCompactionRules.Verify(3, 0, Stream(version: 3, compacted: 3), "TimeTravelOrder", null, skipping: false);
+            StreamCompactionRules.Verify(MartenStoreText.Instance, 3, 0, Stream(version: 3, compacted: 3), "TimeTravelOrder", null, skipping: false);
         compacted.Should().Be(CompactionVerdict.Compacted);
 
-        StreamCompactionRules.Reconcile(compacted, outcome, CompactionFold.ToNothing(3), "TimeTravelOrder", 3)
+        StreamCompactionRules.Reconcile(MartenStoreText.Instance, compacted, outcome, CompactionFold.ToNothing(3), "TimeTravelOrder", 3)
             .Should().Be((CompactionVerdict.Compacted, outcome));
 
         (CompactionVerdict unconfirmed, string unconfirmedOutcome) =
-            StreamCompactionRules.Verify(3, 0, StreamState.Missing(StreamId), "TimeTravelOrder", null, skipping: false);
+            StreamCompactionRules.Verify(MartenStoreText.Instance, 3, 0, StreamState.Missing(StreamId), "TimeTravelOrder", null, skipping: false);
 
-        StreamCompactionRules.Reconcile(unconfirmed, unconfirmedOutcome, CompactionFold.ToNothing(3), "TimeTravelOrder", 3)
+        StreamCompactionRules.Reconcile(MartenStoreText.Instance, unconfirmed, unconfirmedOutcome, CompactionFold.ToNothing(3), "TimeTravelOrder", 3)
             .Should().Be((CompactionVerdict.Unconfirmed, unconfirmedOutcome));
     }
 
@@ -559,11 +560,11 @@ public class StreamCompactionRulesTests
     public void A_save_whose_result_cannot_be_read_back_is_saved_and_not_confirmed()
     {
         (CompactionVerdict gone, string goneOutcome) =
-            StreamCompactionRules.Verify(3, 0, StreamState.Missing(StreamId), "TimeTravelOrder", null, skipping: false);
+            StreamCompactionRules.Verify(MartenStoreText.Instance, 3, 0, StreamState.Missing(StreamId), "TimeTravelOrder", null, skipping: false);
         gone.Should().Be(CompactionVerdict.Unconfirmed);
         goneOutcome.Should().StartWith("Compaction was saved, not confirmed: ").And.Contain("no longer in this scope");
 
-        (CompactionVerdict failed, string failedOutcome) = StreamCompactionRules.Verify(
+        (CompactionVerdict failed, string failedOutcome) = StreamCompactionRules.Verify(MartenStoreText.Instance, 
             3, 0, StreamState.Failed(StreamId, new EventDataError("connection refused", null, true)), "TimeTravelOrder", null, skipping: false);
         failed.Should().Be(CompactionVerdict.Unconfirmed);
         failedOutcome.Should().StartWith("Compaction was saved, not confirmed: ").And.Contain("connection refused");
@@ -582,7 +583,7 @@ public class StreamCompactionRulesTests
     public void A_watermark_past_the_dialogs_version_is_not_claimed_as_this_compaction()
     {
         (CompactionVerdict verdict, string outcome) =
-            StreamCompactionRules.Verify(3, 0, Stream(version: 7, compacted: 7), "TimeTravelOrder", null, skipping: false);
+            StreamCompactionRules.Verify(MartenStoreText.Instance, 3, 0, Stream(version: 7, compacted: 7), "TimeTravelOrder", null, skipping: false);
 
         verdict.Should().Be(CompactionVerdict.Unconfirmed);
         outcome.Should().Contain("compacted_version is now 7, past version 3").And.Contain("another compaction");
@@ -590,13 +591,13 @@ public class StreamCompactionRulesTests
 
     [Fact]
     public void A_tagged_stream_refusal_names_the_table_and_says_nothing_changed() =>
-        StreamCompactionRules.TaggedStreamRefused("mt_event_tag_customer").Should()
+        StreamCompactionRules.TaggedStreamRefused(MartenStoreText.Instance, "mt_event_tag_customer").Should()
             .Contain("mt_event_tag_customer").And.Contain("Nothing was changed");
 
     // ------------------------------------------------------------------------------------------------
 
     private static CompactionPlan Plan(StreamState stream) =>
-        StreamCompactionRules.Plan(
+        StreamCompactionRules.Plan(MartenStoreText.Instance, 
             stream, StreamIdentity.AsGuid, Order, CompactionUnavailableReason.None, false, null, EventTagStorage.None, false);
 
     /// <summary>

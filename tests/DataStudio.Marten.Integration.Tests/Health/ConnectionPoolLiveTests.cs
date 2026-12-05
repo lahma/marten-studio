@@ -1,12 +1,9 @@
-using Marten;
-
-using DataStudio.Sample.Marten.Domain.Documents;
 using DataStudio.Postgres.Services.Database;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
 using DataStudio.Postgres.Services.Health;
+using DataStudio.Sample.Marten.Domain.Documents;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

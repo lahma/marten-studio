@@ -1,19 +1,13 @@
+using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
+using DataStudio.Postgres.Services.Live;
+using DataStudio.Sample.Marten.Domain.Events;
 using JasperFx;
 using JasperFx.Events.Projections;
-
 using Marten;
 using Marten.Storage;
-
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Projections;
-
-using DataStudio.Sample.Marten.Domain.Events;
-
 using Microsoft.Extensions.DependencyInjection;
-
 using Npgsql;
-using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Live;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 

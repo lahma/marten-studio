@@ -1,5 +1,5 @@
-using DataStudio.Marten.Services.Documents;
 
+using DataStudio.Marten.Services;
 using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
@@ -87,7 +87,7 @@ public class DocumentRecentLiveTests(DocumentRecentLiveTests.Fixture fixture)
 
         blocked.TooLargeToScan.Should().BeTrue();
         blocked.Rows.Should().BeEmpty();
-        blocked.Notice.Should().Be(RecentDocuments.TooLargeNotice);
+        blocked.Notice.Should().Be(MartenStoreText.Instance.TooLargeNotice);
         blocked.Notice.Should().Contain("IndexLastModified", "the region says what would fix it");
 
         // Which 57014 this is: the server's statement_timeout, not Npgsql cancelling the command from the

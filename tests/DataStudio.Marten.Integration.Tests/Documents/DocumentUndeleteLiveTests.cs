@@ -1,10 +1,7 @@
+using DataStudio.Database.Services;
 using DataStudio.Services;
 using Marten;
 using Marten.Schema;
-
-using DataStudio.Marten.Services.Documents;
-
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 

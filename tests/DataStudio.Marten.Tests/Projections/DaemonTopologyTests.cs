@@ -150,11 +150,11 @@ public class DaemonTopologyTests
     {
         DaemonStatus hosted = new(DaemonHostingState.Hosted, true, "Solo", [new DaemonAgentInfo("Solo:All", "Running", 5, 5)], false, null, "hosted");
 
-        DaemonTopologyWording.Describe(hosted with { Coordination = DaemonCoordination.LeadershipLoop, Distribution = DaemonDistribution.Solo })
+        DaemonTopologyWording.Describe(MartenStoreText.Instance, hosted with { Coordination = DaemonCoordination.LeadershipLoop, Distribution = DaemonDistribution.Solo })
             .Should().Be("Solo: this process runs every async shard of this database itself and takes no leadership lock, and while "
                 + "its coordinator's loop runs it starts any agent that is not running within 5 s. It runs 1 agent now.");
 
-        DaemonTopologyWording.Describe(hosted with
+        DaemonTopologyWording.Describe(MartenStoreText.Instance, hosted with
             {
                 Mode = "HotCold",
                 Coordination = DaemonCoordination.LeadershipLoop,
@@ -166,16 +166,16 @@ public class DaemonTopologyTests
                 + "for the locks it holds. This node holds the lock for none of this database's 2 shards: another node runs them, or "
                 + "none has started yet. It runs 0 agents now.");
 
-        DaemonTopologyWording.Describe(hosted with { Coordination = DaemonCoordination.Explicit })
+        DaemonTopologyWording.Describe(MartenStoreText.Instance, hosted with { Coordination = DaemonCoordination.Explicit })
             .Should().StartWith("MartenDaemonModeIsSolo(): a coordinator with no leadership loop.");
 
-        DaemonTopologyWording.Describe(hosted with { Coordination = DaemonCoordination.Other })
+        DaemonTopologyWording.Describe(MartenStoreText.Instance, hosted with { Coordination = DaemonCoordination.Other })
             .Should().StartWith("A projection coordinator that is not Marten's own runs this daemon");
 
-        DaemonTopologyWording.Describe(new DaemonStatus(DaemonHostingState.ExternallyManaged, false, "ExternallyManaged", [], false, null, "external"))
+        DaemonTopologyWording.Describe(MartenStoreText.Instance, new DaemonStatus(DaemonHostingState.ExternallyManaged, false, "ExternallyManaged", [], false, null, "external"))
             .Should().StartWith("An external system - Wolverine's managed distribution, typically - decides which node runs each agent");
 
-        DaemonTopologyWording.Describe(new DaemonStatus(DaemonHostingState.NotHostedInThisProcess, false, "Solo", [], false, null, "elsewhere"))
+        DaemonTopologyWording.Describe(MartenStoreText.Instance, new DaemonStatus(DaemonHostingState.NotHostedInThisProcess, false, "Solo", [], false, null, "elsewhere"))
             .Should().BeNull("the card's own explanation already says no daemon is hosted here");
     }
 

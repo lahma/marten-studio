@@ -1,18 +1,14 @@
-using JasperFx;
-
-using Marten;
-
-using DataStudio.Sample.Marten.Domain;
-using DataStudio.Sample.Marten.Domain.Documents;
-using DataStudio.Postgres.Services.Database;
 using DataStudio.Marten.Services.Health.Checks;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
+using DataStudio.Sample.Marten.Domain;
+using DataStudio.Sample.Marten.Domain.Documents;
+using JasperFx;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

@@ -1,14 +1,9 @@
-using JasperFx.Descriptors;
-
-using Marten;
-
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Projections;
-
-using Microsoft.Extensions.DependencyInjection;
-
 using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
 using DataStudio.Postgres.Services.Health;
+using JasperFx.Descriptors;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 

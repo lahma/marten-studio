@@ -1,5 +1,4 @@
 using DataStudio.Database.Services.Health;
-using DataStudio.Marten.Services.Projections;
 
 
 namespace DataStudio.Marten.Tests.Projections;
@@ -112,7 +111,7 @@ public class ProjectionLagHistoryTests
         new ProjectionLagHistory(null, TimeSpan.FromMilliseconds(500)).SpacingFor(TimeSpan.FromSeconds(1)).Should().Be(TimeSpan.FromSeconds(1));
 
         (ProjectionLagHistory.DefaultSpacingFloor * ProjectionLagHistory.Capacity).Should().Be(
-            DataStudio.Marten.Services.Health.Checks.DaemonThresholds.TrendWindow,
+            DaemonThresholds.TrendWindow,
             "ten minutes of samples at the default: the daemon checks' own trend window");
     }
 

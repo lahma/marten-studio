@@ -1,3 +1,4 @@
+using DataStudio.Marten.Services;
 using System.Text.Json;
 
 using DataStudio.Marten.Services.Shapes;
@@ -34,7 +35,7 @@ public class EventShapeTextAndHelpersTests
     {
         ShapeFailureGroup failure = new(ShapeFailureKind.Unreadable, "JsonException", "$.total", JsonValueKind.String, null, 3, Key, 1042);
 
-        ShapeCheckText.EventFailure(failure, 200, "OrderPlaced").Should().Be(
+        ShapeCheckText.EventFailure(MartenStoreText.Instance, failure, 200, "OrderPlaced").Should().Be(
             "3 of 200 sampled `OrderPlaced` events cannot be read: `$.total` is stored as a string (`JsonException`).");
     }
 
@@ -44,9 +45,9 @@ public class EventShapeTextAndHelpersTests
         ShapeFailureGroup failure = new(
             ShapeFailureKind.UnknownEventType, "UnknownEventTypeException", null, null, "order_placed_v1 / Shop.OrderPlacedV1, Shop", 4, Key, 7);
 
-        ShapeCheckText.EventFailure(failure, 4, "order_placed_v1").Should().Be(
+        ShapeCheckText.EventFailure(MartenStoreText.Instance, failure, 4, "order_placed_v1").Should().Be(
             "4 of 4 `order_placed_v1` events cannot be read: no type is registered for `order_placed_v1`, and `Shop.OrderPlacedV1, Shop` cannot be loaded.");
-        ShapeCheckText.EventFailure(failure with { Detail = "order_placed_v1 / (none)" }, 4, "order_placed_v1").Should()
+        ShapeCheckText.EventFailure(MartenStoreText.Instance, failure with { Detail = "order_placed_v1 / (none)" }, 4, "order_placed_v1").Should()
             .EndWith("and the row names no .NET type to load.");
     }
 
@@ -78,7 +79,7 @@ public class EventShapeTextAndHelpersTests
         ShapeFailureGroup failure = new(
             ShapeFailureKind.UnregisteredEventType, "UnknownEventTypeException", null, null, "order_placed_v1 / Shop.Orders.OrderPlaced, Shop", 4, Key, 7);
 
-        ShapeCheckText.EventFailure(failure, 4, "order_placed_v1").Should().Be(
+        ShapeCheckText.EventFailure(MartenStoreText.Instance, failure, 4, "order_placed_v1").Should().Be(
             "4 of 4 `order_placed_v1` events have no registered type, but `Shop.Orders.OrderPlaced, Shop` is loaded: Marten would read these as `OrderPlaced` "
             + "and register it on first read; register it with `opts.Events.AddEventType<OrderPlaced>()`. Their members are not compared.");
     }

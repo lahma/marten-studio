@@ -1,6 +1,5 @@
-using Marten;
-
 using DataStudio.Postgres.Internal.Sql;
+using Marten;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 

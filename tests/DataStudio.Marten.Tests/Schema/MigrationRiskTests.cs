@@ -1,3 +1,4 @@
+using DataStudio.Marten.Services.Configuration;
 using DataStudio.Marten.Services.Schema;
 
 namespace DataStudio.Marten.Tests.Schema;
@@ -44,7 +45,7 @@ public class MigrationRiskTests
             .FirstOrDefault(static x => x.Identifier.Name == "mt_event_projection_floors");
 
         bool declared = DataStudio.Marten.Services.Configuration.MartenRuntime.Current
-            .VersionOf(DataStudio.Marten.Services.Configuration.RuntimePackage.Marten) >= new Version(9, 52, 0);
+            .VersionOf(DataStudio.StoreKit.Services.Configuration.RuntimePackage.Marten) >= new Version(9, 52, 0);
 
         if (!declared)
         {

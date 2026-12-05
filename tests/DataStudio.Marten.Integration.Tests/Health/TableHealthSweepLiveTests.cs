@@ -1,16 +1,11 @@
 using System.Globalization;
-
-using JasperFx;
-
-using DataStudio.Sample.Marten.Domain.Documents;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
-
-using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
+using DataStudio.Sample.Marten.Domain.Documents;
+using JasperFx;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

@@ -1,25 +1,18 @@
 using System.Globalization;
 using System.Security.Claims;
-
-using DataStudio.Services;
-using JasperFx;
-
-using Marten;
-
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Query;
-
+using DataStudio.Postgres.Services.Query;
+using DataStudio.Services;
+using JasperFx;
+using Marten;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-
 using Npgsql;
-
-using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Query;
-
 using Testcontainers.PostgreSql;
-using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Integration.Tests.Query;
 
@@ -254,11 +247,11 @@ public class MartenWhatIfLiveTests(MartenHypopgServer server) : IClassFixture<Ma
 
         IDocumentStore store = provider.GetRequiredService<IDocumentStore>();
         string alias = store.Options.FindOrResolveDocumentType(typeof(WhatIfPaint)).Alias;
-        string sortKey = DocumentColumnKeys.KeyFor(new DocumentColumn.Metadata(DataStudio.Marten.Internal.Sql.DocumentMetadataColumn.LastModified));
+        string sortKey = DocumentColumnKeys.KeyFor(new DocumentColumn.Metadata(DocumentMetadataColumn.LastModified));
         DocumentListRequest oldestFirst = new() { SortKey = sortKey, Direction = SortDirection.Ascending };
 
         DocumentPage page = await documents.ListAsync(Scope, alias, oldestFirst, Token);
-        HypotheticalIndex index = page.WhatIf.Should().ContainSingle().Subject;
+        HypotheticalIndex index = DocumentWhatIfExtensions.WhatIfIndexesOf(page).Should().ContainSingle().Subject;
         index.Definition.Should().Be("CREATE INDEX mt_doc_whatifpaint_idx_mt_last_modified ON " + Schema + ".mt_doc_whatifpaint USING btree (mt_last_modified);",
             "the index Marten's IndexLastModified() creates, as Marten writes it");
 

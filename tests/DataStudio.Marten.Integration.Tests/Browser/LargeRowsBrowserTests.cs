@@ -1,14 +1,11 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
-
 using DataStudio.Marten.Integration.Tests.Generation;
-
-using Microsoft.Playwright;
-
-using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Sample.Postgres.Data;
+using Microsoft.Playwright;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Browser;
 

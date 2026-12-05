@@ -1,7 +1,6 @@
-using DataStudio.Marten.Services.Documents;
 
-using Npgsql;
 using DataStudio.Database.Services.Query;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 
