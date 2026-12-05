@@ -168,7 +168,6 @@ public static class MartenDataStudioBuilderExtensions
         services.TryAddSingleton<IStudioRuntime>(static provider =>
             new MartenHealthRuntime(provider.GetService<MartenRuntime>() ?? MartenRuntime.Current));
         services.TryAddScoped<IRelationshipNodeSource, MartenRelationshipNodeSource>();
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<INavIndicatorContributor, MartenNavIndicatorContributor>());
 
         // 1.0-P3C: Data Studio's plan insights (P26 to P28), judged against the document tables the store in scope declares.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IPlanInsightContributor, MartenPlanInsightContributor>());
@@ -201,9 +200,6 @@ public static class MartenDataStudioBuilderExtensions
         services.TryAddScoped<IDocumentWhatIfService, DocumentDataService>();
         services.TryAddScoped<IDocumentWriteService, DocumentWriteService>();
         services.TryAddScoped<IEventDataService, EventDataService>();
-
-        // 1.2: the event flow's model, one per store, rebuilt only when the configuration moved.
-        services.TryAddSingleton<EventFlowCache>();
 
         // 1.2-SHAPE: the shape check - a plain read under the store policy; the kit's cache keeps one check per resolved scope and subject per five minutes across circuits.
         services.TryAddScoped<IDocumentShapeCheck, DocumentShapeCheckService>();

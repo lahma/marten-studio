@@ -661,15 +661,15 @@ public class EventFlowGraphTests
         using DocumentStore store = Store(o => SampleShaped(o));
         var cache = new EventFlowCache();
 
-        EventFlowModel first = cache.Get(store, null);
-        cache.Get(store, null).Should().BeSameAs(first);
+        EventFlowModel first = Cached(cache, store, null);
+        Cached(cache, store, null).Should().BeSameAs(first);
 
         ((EventGraph) ((IDocumentStore) store).Options.Events).AddEventType<FlowCar>();
 
-        EventFlowModel second = cache.Get(store, null);
+        EventFlowModel second = Cached(cache, store, null);
         second.Should().NotBeSameAs(first);
         second.EventTypes.Should().Contain(static x => x.ClrName == nameof(FlowCar));
-        cache.Get(store, null).Should().BeSameAs(second);
+        Cached(cache, store, null).Should().BeSameAs(second);
     }
 
     [Fact]
@@ -679,10 +679,18 @@ public class EventFlowGraphTests
         var cache = new EventFlowCache();
         Func<Type, bool> hideNothing = static _ => true;
 
-        EventFlowModel first = cache.Get(store, null);
+        EventFlowModel first = Cached(cache, store, null);
 
-        cache.Get(store, hideNothing).Should().NotBeSameAs(first);
+        Cached(cache, store, hideNothing).Should().NotBeSameAs(first);
     }
+
+    /// <summary>The module's call into the kit's cache: the stamp read off the store's options, and the graph built on a miss.</summary>
+    private static EventFlowModel Cached(EventFlowCache cache, IDocumentStore store, Func<Type, bool>? isVisible) =>
+        cache.Get(
+            store,
+            EventFlowGraph.StampOf(store),
+            isVisible,
+            () => EventFlowGraph.Build(store, isVisible));
 
     // ---------------------------------------------------------------------------------------------
     // Subscriptions the tests register

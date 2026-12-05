@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using DataStudio.Database.Services;
-using DataStudio.Marten.Services.Documents;
 using Marten;
 using Marten.Schema;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -142,8 +141,8 @@ public class DocumentsNoDdlLiveTests(PostgresFixture fixture)
         IDocumentStore store = host.Services.GetRequiredService<IDocumentStore>();
         const string json = """{"Id":1,"Name":"one"}""";
         string roundTrip = store.Options.Serializer().ToJson(new NumberedThing { Id = 1, Name = "one" });
-        StorePreviewCheck direct = await MartenEditPreview.CheckAsync(
-            store, typeof(NumberedThing), "1", json, roundTrip, TestContext.Current.CancellationToken);
+        StorePreviewCheck direct = await StoreEditPreview.CheckAsync(
+            store, DataStudio.Marten.Services.MartenStoreText.Instance, typeof(NumberedThing), "1", json, roundTrip, TestContext.Current.CancellationToken);
 
         direct.Verdict.Should().Be(StorePreviewVerdict.Agrees, direct.Reason);
         (await host.ReadObjectsAsync()).Should().Be(SchemaObjects.Empty, "Marten's preview resolves the type in memory and reads nothing");

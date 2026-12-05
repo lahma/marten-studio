@@ -1,4 +1,3 @@
-using DataStudio.Marten.Services;
 using DataStudio.Postgres.Services.Live;
 
 namespace DataStudio.Marten.Tests.Components;
@@ -10,7 +9,7 @@ namespace DataStudio.Marten.Tests.Components;
 /// The real <c>NavIndicatorService</c> reads through the Marten module's contributor, which reads through the events and
 /// projections services, which every layout test would then have to provide with a Postgres behind them - for two
 /// small numbers that no test about navigation is about. The numbers below are worded by the contributor's own
-/// <c>MartenNavBadges</c>, so the badges drawn are the ones the real contributor would draw. It answers nothing by default, which is also what it answers in a
+/// <c>StoreNavBadges</c>, so the badges drawn are the ones the real contributor would draw. It answers nothing by default, which is also what it answers in a
 /// process where the counts could not be read: no badge.
 /// </remarks>
 internal sealed class FakeNavIndicatorService : INavIndicatorService
@@ -71,7 +70,7 @@ internal sealed class FakeNavIndicatorService : INavIndicatorService
         }
 
         return Task.FromResult(new NavIndicators(
-            MartenNavBadges.From(
+            StoreNavBadges.From(
                 DeadLetters,
                 ProjectionsNeedAttention,
                 ProjectionsNeedAttention ? ProjectionsExplanation : null))

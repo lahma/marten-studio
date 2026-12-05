@@ -214,7 +214,7 @@ public class StudioRegistrationTests
         // 0.10-A: the facts beside a plan the Plan page ran, a new shared service and the only registration 0.10-A adds.
         (typeof(IPlanFactsService), ServiceLifetime.Scoped, How.Type, typeof(PlanFactsService)),
         (typeof(IRelationshipNodeSource), ServiceLifetime.Scoped, How.Type, typeof(MartenRelationshipNodeSource)),
-        (typeof(INavIndicatorContributor), ServiceLifetime.Scoped, How.Type, typeof(MartenNavIndicatorContributor)),
+        (typeof(INavIndicatorContributor), ServiceLifetime.Scoped, How.Type, typeof(StoreNavIndicatorContributor)),
 
         // 1.0-P3C: Data Studio's plan insights P26 to P28, the one registration the packet adds.
         (typeof(IPlanInsightContributor), ServiceLifetime.Scoped, How.Type, typeof(MartenPlanInsightContributor)),
@@ -249,7 +249,7 @@ public class StudioRegistrationTests
         // M3: the grouped dead-letter view's read, shared across circuits for one refresh interval - added in 0.6.
         (typeof(DeadLetterGroupCache), ServiceLifetime.Singleton, How.Type, typeof(DeadLetterGroupCache)),
 
-        // 1.2 (M6): the event flow's model, one per store, rebuilt only when the configuration moved.
+        // 1.2 (M6): the event flow's model, one per store, rebuilt only when the configuration moved; the kit registers it.
         (typeof(EventFlowCache), ServiceLifetime.Singleton, How.Type, typeof(EventFlowCache)),
 
         // 1.2-SHAPE: the shape check - the documents' check service, and the cache that makes it one read per scope and subject.

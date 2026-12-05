@@ -65,6 +65,21 @@ internal static class EventFlowGraph
     }
 
     /// <summary>
+    /// What the kit's cache compares to know the configuration moved: the known event types, the projections and the daemon's shards, three
+    /// cheap list reads of the store's options.
+    /// </summary>
+    /// <param name="store">The store; only its options are read.</param>
+    public static EventFlowCache.Stamp StampOf(IDocumentStore store)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+
+        return new EventFlowCache.Stamp(
+            store.Options.Events.AllKnownEventTypes().Count,
+            store.Options.Events.Projections().Count,
+            ShardCountOf(store));
+    }
+
+    /// <summary>
     /// The shard count that, with the event types and the projections, tells the cache the configuration moved; <c>-1</c> when
     /// the store's options are not the concrete ones and the list cannot be read.
     /// </summary>

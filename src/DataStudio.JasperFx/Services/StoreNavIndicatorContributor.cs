@@ -4,10 +4,10 @@ using DataStudio.Services.Settings;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Sources;
 
-namespace DataStudio.Marten.Services;
+namespace DataStudio.StoreKit.Services;
 
 /// <summary>
-/// The Marten module's sidebar badges beyond the health glance: the dead-letter count and the projections dot.
+/// The store kit's sidebar badges beyond the health glance: the dead-letter count and the projections dot.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -17,14 +17,13 @@ namespace DataStudio.Marten.Services;
 /// </para>
 /// <para>
 /// <b>The projection half is gated on the event tables existing</b> (hard rule 14).
-/// <see cref="IProjectionDataService.GetSummaryAsync" /> used to reach <c>IMartenDatabase.FetchHighestEventSequenceNumber</c>
-/// and <c>AllProjectionProgress</c>, both of which open with <c>EnsureStorageExistsAsync(typeof(IEvent))</c> - a Weasel
-/// migration of the event store under the database's own <c>AutoCreate</c>. The sidebar is on <em>every</em> route, so
-/// an ungated badge meant that a host whose database had no event tables got them created by opening
-/// <c>/marten/documents</c>. That service now reads the progression table and the event sequence with the studio's own
+/// <see cref="IProjectionDataService.GetSummaryAsync" /> used to reach calls that open with a storage-ensuring step - a
+/// migration of the event store under the database's own auto-create setting. The sidebar is on <em>every</em> route, so
+/// an ungated badge meant that a host whose database had no event tables got them created by opening a store page.
+/// That service now reads the progression table and the event sequence with the studio's own
 /// SQL and answers "no event store here" as a value, so this gate is no longer what stands between the sidebar and a
 /// migration - it is kept because it is still the cheaper answer: <see cref="IEventDataService.DescribeAsync" /> is one
-/// <c>information_schema</c> read through the shared, expiring column catalog, and it spares a database with no event
+/// catalog read through the shared, expiring column catalog, and it spares a database with no event
 /// store the two queries that would each return nothing.
 /// </para>
 /// <para>
@@ -33,12 +32,12 @@ namespace DataStudio.Marten.Services;
 /// resolving - is the indicator service's to catch, and it draws no badge for the whole read, as it always did.
 /// </para>
 /// </remarks>
-internal sealed class MartenNavIndicatorContributor : INavIndicatorContributor
+internal sealed class StoreNavIndicatorContributor : INavIndicatorContributor
 {
     private readonly IEventDataService events;
     private readonly IProjectionDataService projections;
 
-    public MartenNavIndicatorContributor(IEventDataService events, IProjectionDataService projections)
+    public StoreNavIndicatorContributor(IEventDataService events, IProjectionDataService projections)
     {
         this.events = events;
         this.projections = projections;
@@ -47,9 +46,9 @@ internal sealed class MartenNavIndicatorContributor : INavIndicatorContributor
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, StudioNavBadge>> ReadAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
-        MartenNavReading reading = await ReadNumbersAsync(scope, cancellationToken).ConfigureAwait(false);
+        StoreNavReading reading = await ReadNumbersAsync(scope, cancellationToken).ConfigureAwait(false);
 
-        return MartenNavBadges.From(reading.DeadLetters, reading.ProjectionsNeedAttention, reading.ProjectionsExplanation);
+        return StoreNavBadges.From(reading.DeadLetters, reading.ProjectionsNeedAttention, reading.ProjectionsExplanation);
     }
 
     /// <summary>
@@ -57,16 +56,16 @@ internal sealed class MartenNavIndicatorContributor : INavIndicatorContributor
     /// </summary>
     /// <param name="scope">The circuit's active scope, which the scope policy has passed.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    internal async Task<MartenNavReading> ReadNumbersAsync(StudioScope scope, CancellationToken cancellationToken = default)
+    internal async Task<StoreNavReading> ReadNumbersAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
         // CountDeadLettersAsync is already safe on a database with no event store - it asks the column catalog
-        // whether mt_doc_deadletterevent exists and answers a real zero when it does not.
+        // whether the dead-letter table exists and answers a real zero when it does not.
         long? deadLetters = await events.CountDeadLettersAsync(scope, cancellationToken).ConfigureAwait(false);
 
         // Hard rule 14. DescribeAsync is the cheapest honest answer to "does this database have an event store": one
-        // information_schema read through the shared, expiring ColumnCatalog, and no Marten call of any kind. A shape
+        // catalog read through the shared, expiring column catalog, and no store call of any kind. A shape
         // that could not be read leaves EventTablesExist false, so an unreachable database is treated exactly as one
         // with no event tables - the conservative way round, because the only thing on the other side of this branch
         // is a migration.
@@ -74,29 +73,29 @@ internal sealed class MartenNavIndicatorContributor : INavIndicatorContributor
 
         if (!shape.EventTablesExist)
         {
-            return new MartenNavReading(deadLetters, false, null);
+            return new StoreNavReading(deadLetters, false, null);
         }
 
         ProjectionSummary summary = await projections.GetSummaryAsync(scope, cancellationToken).ConfigureAwait(false);
 
-        return new MartenNavReading(
+        return new StoreNavReading(
             deadLetters,
             summary.Error is null && summary.NeedsAttention,
-            MartenNavBadges.Explain(summary));
+            StoreNavBadges.Explain(summary));
     }
 }
 
-/// <summary>What the Marten module's two badges are drawn from.</summary>
+/// <summary>What the two badges are drawn from.</summary>
 /// <param name="DeadLetters">
 /// How many dead letters this database holds, or <see langword="null" /> when nobody could tell. Zero and "could not
 /// tell" are different answers and neither draws a badge.
 /// </param>
 /// <param name="ProjectionsNeedAttention">Whether a shard is lagging past the amber threshold, paused, or failed.</param>
 /// <param name="ProjectionsExplanation">What to put in the dot's tooltip, when there is a dot.</param>
-internal sealed record MartenNavReading(long? DeadLetters, bool ProjectionsNeedAttention, string? ProjectionsExplanation);
+internal sealed record StoreNavReading(long? DeadLetters, bool ProjectionsNeedAttention, string? ProjectionsExplanation);
 
-/// <summary>How the Marten module's two badges read - in one place, whoever read the numbers.</summary>
-internal static class MartenNavBadges
+/// <summary>How the two badges read - in one place, whoever read the numbers.</summary>
+internal static class StoreNavBadges
 {
     /// <summary>No badge at all.</summary>
     public static IReadOnlyDictionary<string, StudioNavBadge> None { get; } = new Dictionary<string, StudioNavBadge>(StringComparer.Ordinal);
@@ -152,7 +151,7 @@ internal static class MartenNavBadges
         // Zero and "could not tell" are different answers, and neither draws a badge.
         if (deadLetters is { } count && count > 0)
         {
-            badges[MartenDescriptor.DeadLettersBadge] = new StudioNavBadge(
+            badges[StoreNavigation.DeadLettersBadge] = new StudioNavBadge(
                 count.ToString("N0", CultureInfo.InvariantCulture),
                 "ms-nav-badge-danger",
                 count == 1
@@ -162,7 +161,7 @@ internal static class MartenNavBadges
 
         if (projectionsNeedAttention)
         {
-            badges[MartenDescriptor.ProjectionsBadge] = new StudioNavBadge(
+            badges[StoreNavigation.ProjectionsBadge] = new StudioNavBadge(
                 string.Empty,
                 "ms-nav-badge-dot ms-nav-badge-warning",
                 projectionsExplanation ?? "A projection needs attention");

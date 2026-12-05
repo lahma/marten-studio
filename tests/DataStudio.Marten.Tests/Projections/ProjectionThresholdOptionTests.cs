@@ -245,9 +245,9 @@ public class ProjectionThresholdOptionTests
         ProjectionSummary calm = new(1, 1, 90_000, "Trips:All", 0, 0, null!, null, 100_000, [lenient]);
         calm.Severity.Should().Be(LagSeverity.Ok);
         calm.NeedsAttention.Should().BeFalse();
-        MartenNavBadges.Explain(calm).Should().BeNull();
+        StoreNavBadges.Explain(calm).Should().BeNull();
 
-        MartenNavBadges.Explain(summary).Should().Be("Other:All is 1,500 events behind");
+        StoreNavBadges.Explain(summary).Should().Be("Other:All is 1,500 events behind");
     }
 
     [Fact]
@@ -257,7 +257,7 @@ public class ProjectionThresholdOptionTests
 
         summary.Severity.Should().Be(LagSeverity.Warning);
         summary.NeedsAttention.Should().BeTrue();
-        MartenNavBadges.Explain(summary).Should().Be("Trips:All is 2,000 events behind");
+        StoreNavBadges.Explain(summary).Should().Be("Trips:All is 2,000 events behind");
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public class ProjectionThresholdOptionTests
     {
         ProjectionSummary summary = new(1, 1, 2_000, null, 0, 0, null!, null);
 
-        MartenNavBadges.Explain(summary).Should().Be("a shard is 2,000 events behind");
+        StoreNavBadges.Explain(summary).Should().Be("a shard is 2,000 events behind");
     }
 
     // ---- Where each projection's thresholds come from (the disclosure) -----------------------------------------------
