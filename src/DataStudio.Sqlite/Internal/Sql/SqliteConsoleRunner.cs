@@ -32,9 +32,11 @@ namespace DataStudio.Sqlite.Internal.Sql;
 /// thrown, so that the runner can tell the caller's cancellation from the budget.
 /// </para>
 /// <para>
-/// <b>One row is bounded in memory by the limits below, and not by the budget.</b> SQLite builds every column of a row before <c>sqlite3_step</c> returns it, and an interrupt is only
-/// looked for between jumps, so no budget stops a row part-built: a statement of a few bytes can ask the host's own process for a gigabyte (REVIEW-2H, F1). Three limits are
-/// set on this call's connection - the console's, which dies with the call; the browser's connection keeps its own - and a result with too many columns is refused after the prepare.
+/// <b>What is bounded, and what is not.</b> The console runs inside the host's own process, and SQLite builds every column of a row, every aggregate and every window before
+/// <c>sqlite3_step</c> returns, where an interrupt is not looked for: the budget stops a loop between rows and never inside one. What bounds the memory is the statement itself
+/// (REVIEW-2H, F1): its length (<see cref="MaxSqlBytes" />) times the longest value one of its expressions can hold (<see cref="MaxValueBytes" />), about 280 MB of SQLite's memory
+/// for the longest statement the console accepts and far less for any ordinary one, plus a result, a subquery or a view of at most <see cref="MaxResultColumns" /> columns. The three limits
+/// are set on this call's connection, which dies with the call - the browser's connection keeps its own - and only after SQLite has read the host's own schema with its own limits.
 /// </para>
 /// <para>
 /// <b>The work finishes inside the delegate.</b> Every statement is finalized before it returns, and what it returns is plain data.
@@ -51,22 +53,28 @@ internal static class SqliteConsoleRunner
     /// <summary>The state of the error a statement with too many result columns answers: not SQLite's.</summary>
     internal const string TooManyColumnsState = "TOO_MANY_COLUMNS";
 
-    /// <summary>
-    /// <c>SQLITE_LIMIT_LENGTH</c> of the console's connection, in bytes: 1 MiB. No string, blob or row the console builds or reads is longer, so one column costs at most this much of the host's
-    /// memory, and a stored value above it is not selected in the console (<c>length()</c> and <c>substr()</c> still work on it; the browser's connection keeps its 64 MiB, D52). The console
-    /// shows at most 1,024 characters, 4 KB of JSON or 32 blob bytes of any value, so nothing it shows needs more.
-    /// </summary>
-    internal const int MaxValueBytes = 1024 * 1024;
+    /// <summary>The state of the error a statement longer than the console reads answers: not SQLite's.</summary>
+    internal const string StatementTooLongState = "STATEMENT_TOO_LONG";
 
     /// <summary>
-    /// <c>SQLITE_LIMIT_FUNCTION_ARG</c> of the console's connection: 127, SQLite's long-standing default, so any schema that loads on an older SQLite still loads here (a generated
-    /// column's expression is checked against it when the schema is read), while an expression of a statement a visitor types is held to it.
+    /// <c>SQLITE_LIMIT_LENGTH</c> of the console's connection, in bytes: 64 KiB. No string, blob or record the console builds or reads is longer, and a stored value above it is not selected
+    /// in the console (<c>length()</c>, <c>typeof()</c> and <c>octet_length()</c> answer for it without loading it; the browser's connection keeps its 64 MiB, D52). The console shows at most
+    /// 1,024 characters of a cell and 4 KB of JSON, so nothing it could show is lost. It is the multiplier of the bound: a statement of 32 KiB that makes a fresh value of this size at every
+    /// 7 bytes (nested calls, <c>group_concat</c> accumulators, window functions) costs about 280 MB (275 MB measured at 32,001 bytes), where a value limit of 1 MiB cost about 4.5 GB.
     /// </summary>
-    internal const int MaxFunctionArguments = 127;
+    internal const int MaxValueBytes = 64 * 1024;
 
     /// <summary>
-    /// The most columns a console result may have: 100, checked with <c>sqlite3_column_count</c> after the prepare and before the first step. It is not <c>SQLITE_LIMIT_COLUMN</c>, which SQLite
-    /// also checks while it reads the host's own schema, so a lower one would make every console statement fail on a table with more columns than the limit.
+    /// <c>SQLITE_LIMIT_SQL_LENGTH</c> of the console's connection, in bytes: 32 KiB, the longest statement the circuit can bring (its receive bound, which 9204 keeps whole:
+    /// <c>StudioLogValue.MaxStatementLength</c>). The statement is never longer, so nothing a visitor could type is lost; it keeps the bound above when a host has raised the receive bound.
+    /// Set after the schema is read, so that a host's own <c>CREATE</c> text longer than this still loads.
+    /// </summary>
+    internal const int MaxSqlBytes = 32 * 1024;
+
+    /// <summary>
+    /// <c>SQLITE_LIMIT_COLUMN</c> of the console's connection: 100. It refuses a result, a subquery or a view of more columns at the prepare, before anything is built - the
+    /// <c>DISTINCT</c> subquery row of 2,000 columns of fresh values was the worst shape. SQLite also checks it while it reads the host's schema, which is why it is set after that
+    /// (a table of 150 columns still loads, joins and answers <c>select c7</c>). The price, accepted: a select through a host's view of more than 100 columns is refused, narrow or not.
     /// </summary>
     internal const int MaxResultColumns = 100;
 
@@ -95,11 +103,28 @@ internal static class SqliteConsoleRunner
 
         try
         {
-            // Before anything is prepared: the schema is read on the first prepare, and the limits are the console's from then on.
-            raw.sqlite3_limit(db, raw.SQLITE_LIMIT_LENGTH, MaxValueBytes);
-            raw.sqlite3_limit(db, raw.SQLITE_LIMIT_FUNCTION_ARG, MaxFunctionArguments);
+            // The schema first: SQLite reads the host's own schema on the first prepare, under the limits the host's text was written under, so a schema with a long CREATE or a function of
+            // many arguments loads. The console's limits are set after it, and are the console's from then on.
+            int rc = raw.sqlite3_prepare_v2(db, "select 1", out sqlite3_stmt? schema, out _);
 
-            int rc = raw.sqlite3_prepare_v2(db, sent, out statement, out string tail);
+            Finalize(schema);
+
+            if (rc != Ok)
+            {
+                return Failed(db, rc, watch);
+            }
+
+            raw.sqlite3_limit(db, raw.SQLITE_LIMIT_LENGTH, MaxValueBytes);
+            raw.sqlite3_limit(db, raw.SQLITE_LIMIT_SQL_LENGTH, MaxSqlBytes);
+            raw.sqlite3_limit(db, raw.SQLITE_LIMIT_COLUMN, MaxResultColumns);
+
+            rc = raw.sqlite3_prepare_v2(db, sent, out statement, out string tail);
+
+            if (rc == raw.SQLITE_TOOBIG)
+            {
+                // At the prepare, TOOBIG is the statement's own length (or a literal in it past the value limit), never a value read: it has its own sentence.
+                return Failed(SqliteConsoleErrors.StatementTooLong(), watch);
+            }
 
             if (rc != Ok)
             {
@@ -109,14 +134,6 @@ internal static class SqliteConsoleRunner
             if (statement is null || statement.IsInvalid)
             {
                 return Failed(new SqlError(NoStatementState, SqliteWords.ConsoleNoStatement, 0, null, null), watch);
-            }
-
-            // Before the tail is asked and before anything steps: a row of this many columns is the memory the limits above multiply.
-            int columns = raw.sqlite3_column_count(statement);
-
-            if (columns > MaxResultColumns)
-            {
-                return Failed(new SqlError(TooManyColumnsState, SqliteWords.ConsoleTooManyColumns(columns, MaxResultColumns), 0, null, null), watch);
             }
 
             // SQLite's own tail: whatever follows the first statement, prepared and never run. Nothing but whitespace, comments and semicolons prepares to no statement.

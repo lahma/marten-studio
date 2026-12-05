@@ -56,7 +56,8 @@ internal sealed class SqliteText : DatabaseText
         // drawn and ConsoleNoNotices is not read) and no EXPLAIN ANALYZE (the engine offers the Explain button only, so ConsoleAnalyzedStatus is not read).
         ConsoleNote =
             "One statement at a time, on a connection that only reads: the file is opened read-only (a shared-memory database cannot be), `PRAGMA query_only` is on, and an authorizer refuses anything that writes, attaches a database or loads code. "
-            + "No value over 1 MiB and no result of over 100 columns is read. A statement that runs past the query timeout is interrupted, a long scan or count included; what cannot be interrupted is one function call that builds one value, which the limits bound. "
+            + "It runs in the application's own process, so it is bounded by what it asks for: no value over 64 KiB, no statement over 32 KiB and no result, subquery or view of over 100 columns is read. "
+            + "A statement that runs past the query timeout is interrupted, a long scan or count included; what cannot be interrupted is one function call that builds one value, which the limits bound. "
             + "The row cap stops the reader; no `limit` is ever appended to what you typed. "
             + "Explain draws the statement's query plan as SQLite plans it, and nothing runs.",
         ExplainTitle = "Plans the statement with EXPLAIN QUERY PLAN and draws the plan. Nothing runs.",
@@ -307,22 +308,22 @@ internal static class SqliteWords
     public static string ConsoleNul =>
         "The SQL console cannot run a statement with a NUL character in it: SQLite stops reading at one, so what follows it would never run. Remove it. Nothing ran.";
 
-    /// <summary>What the console says of a result with more columns than it shows; nothing ran.</summary>
-    /// <param name="columns">How many columns the statement returns.</param>
-    /// <param name="limit">The most the console returns.</param>
-    public static string ConsoleTooManyColumns(int columns, int limit) =>
-        "This statement returns " + columns.ToString(CultureInfo.InvariantCulture) + " columns, and the SQL console returns at most " + limit.ToString(CultureInfo.InvariantCulture)
-        + ": name the columns you want. Nothing ran.";
+    /// <summary>What the console says of a result, a subquery or a view with more columns than it reads; nothing ran.</summary>
+    /// <param name="limit">The most columns the console reads.</param>
+    public static string ConsoleTooManyColumns(int limit) =>
+        "A result, a subquery or a view of this statement has more than " + limit.ToString(CultureInfo.InvariantCulture)
+        + " columns, which the SQL console does not read: name the columns you want, in each. Nothing ran.";
+
+    /// <summary>What the console says of a statement SQLite would not prepare for its length; nothing ran.</summary>
+    /// <param name="bytes">The longest statement the console reads, in bytes.</param>
+    /// <param name="literal">The longest value, and so the longest literal, the console reads, in bytes.</param>
+    public static string ConsoleStatementTooLong(int bytes, int literal) =>
+        "This statement is longer than the " + (bytes / 1024).ToString(CultureInfo.InvariantCulture) + " KiB the SQL console reads, or holds a literal longer than "
+        + (literal / 1024).ToString(CultureInfo.InvariantCulture) + " KiB. Nothing ran.";
 
     /// <summary>The headline of a value larger than the console reads.</summary>
     public static string ConsoleValueTooLarge =>
-        "A value is larger than the 1 MiB the SQL console reads. Only length() works on it; the database browser's table pages show its start.";
-
-    /// <summary>What the console says when the database's own schema uses a function with more arguments than the console reads; the database is not damaged.</summary>
-    /// <param name="limit">The most arguments the console's connection allows a function.</param>
-    public static string ConsoleSchemaFunctionLimit(int limit) =>
-        "A table, view or trigger of this database uses a function with more than " + limit.ToString(CultureInfo.InvariantCulture)
-        + " arguments, which the SQL console's connection does not read, so no statement can run here. The database is not damaged, and the database browser's pages read it.";
+        "A value is larger than the 64 KiB the SQL console reads. length(), typeof() and octet_length() work on it, and the database browser's table pages show its start.";
 
     /// <summary>The console's refusal of a text that is only comments.</summary>
     public static string ConsoleOnlyComments => "There is no statement to run, only comments.";

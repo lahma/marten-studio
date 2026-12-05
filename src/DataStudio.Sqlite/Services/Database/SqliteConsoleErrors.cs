@@ -33,11 +33,10 @@ internal static class SqliteConsoleErrors
 
         string state = SqliteResultCodes.Name(primary, resultCode);
 
-        // The console's connection reads a function of at most 127 arguments (SqliteConsoleRunner.MaxFunctionArguments), and SQLite reports a host schema that has one with more as a malformed
-        // schema, SQLITE_CORRUPT: the sentence says what is so. The message is read to choose the sentence and is never said.
-        if (primary == SqliteResultCodes.Corrupt && message is not null && message.Contains("too many arguments", StringComparison.OrdinalIgnoreCase))
+        // The console's own limits (SqliteConsoleRunner) are answered by SQLite as a plain error or TOOBIG with words of its own; the message is read to choose the studio's sentence, never said.
+        if (primary == SqliteResultCodes.Error && message is not null && message.Contains("too many columns", StringComparison.OrdinalIgnoreCase))
         {
-            return new SqlError(state, SqliteWords.ConsoleSchemaFunctionLimit(Internal.Sql.SqliteConsoleRunner.MaxFunctionArguments), 0, null, null);
+            return new SqlError(Internal.Sql.SqliteConsoleRunner.TooManyColumnsState, SqliteWords.ConsoleTooManyColumns(Internal.Sql.SqliteConsoleRunner.MaxResultColumns), 0, null, null);
         }
 
         return new SqlError(state, Says(primary, message) ?? Sentence(primary, state), 0, null, null);
@@ -51,6 +50,10 @@ internal static class SqliteConsoleErrors
 
         return new SqlError(state, SqliteWords.ConsoleConnectionFailed(state), 0, null, null);
     }
+
+    /// <summary>The error a statement SQLite would not prepare for its length is: longer than the console reads, or holding a literal longer than the value limit.</summary>
+    public static SqlError StatementTooLong() =>
+        new(Internal.Sql.SqliteConsoleRunner.StatementTooLongState, SqliteWords.ConsoleStatementTooLong(Internal.Sql.SqliteConsoleRunner.MaxSqlBytes, Internal.Sql.SqliteConsoleRunner.MaxValueBytes), 0, null, null);
 
     /// <summary>The error a statement the budget stopped is.</summary>
     /// <param name="timeout">The budget.</param>

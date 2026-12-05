@@ -19,11 +19,12 @@ namespace DataStudio.Sqlite.Tests.SqlConsole;
 public sealed class SqliteConsoleMemoryDefinition;
 
 /// <summary>
-/// One row of a console statement is bounded in memory (REVIEW-2H, F1, P205C): SQLite builds every column of a row before it returns it and an interrupt cannot stop it inside the row, so
-/// the console's connection - and only the console's - has a 1 MiB value limit, 127 function arguments, and refuses a result of over 100 columns before a step.
+/// The console's memory is bounded by its statement (REVIEW-2H, F1, P205C and P205D): SQLite builds a row, an aggregate and a window whole and an interrupt cannot stop it inside one, so
+/// the console's connection - and only the console's - has a 64 KiB value limit, a 32 KiB statement limit and a 100-column limit, all set after SQLite has read the host's schema.
 /// </summary>
 /// <remarks>
-/// The memory is SQLite's own: <c>sqlite3_memory_highwater</c> of the process, reset before each measure. It is process-wide, so the tests are in a collection that runs alone.
+/// The memory is SQLite's own: <c>sqlite3_memory_highwater</c> of the process, reset before each measure. It is process-wide, so the tests are in a collection that runs alone. Each shape is
+/// one of the review's (its table of statements that still passed the 1 MiB limit), at the size the review gave it and at the longest statement the console accepts.
 /// </remarks>
 [Collection(CollectionName)]
 public sealed class SqliteConsoleLimitsTests
@@ -31,130 +32,224 @@ public sealed class SqliteConsoleLimitsTests
     internal const string CollectionName = "SqliteConsoleMemory";
 
     /// <summary>
-    /// The most SQLite may allocate at once for a row the limits allow: 100 columns of 1,000,000 bytes measured 102 MB (97.5 MiB), so 160 MiB is that and room, and well under the 1.27 GB and
-    /// 4.6 GB the same statements took without the limits (REVIEW-2H).
+    /// The most SQLite may allocate for the longest statement the console accepts (32 KiB), whatever its shape: nested calls, each reference a fresh value of the 64 KiB limit, cost about
+    /// 280 MB. The bound is the one the decision gave.
     /// </summary>
-    private const long PeakBound = 160L * 1024 * 1024;
+    private const long LongestStatementBound = 300L * 1000 * 1000;
 
-    /// <summary>The most SQLite may allocate for a statement that fails at the value limit: measured about 1 MB.</summary>
-    private const long RefusedBound = 8L * 1024 * 1024;
+    /// <summary>A value just under the console's limit: the most one expression can hold.</summary>
+    private const int Big = 60_000;
 
     private static CancellationToken Token => Xunit.TestContext.Current.CancellationToken;
 
     private static string Repeated(string expression, int times) => string.Join(", ", Enumerable.Repeat(expression, times));
 
-    private static long HighwaterAfter(Action act)
+    /// <summary>The CTE every shape reads: one value of 60,000 bytes, and a reference to it that makes a fresh copy (<c>x||''</c>), which is what costs.</summary>
+    private static string Value(int bytes = Big) => $"with v(x) as (select printf('%.*c', {bytes}, 'x'))";
+
+    /// <summary>
+    /// <c>max(126 fresh values, max(126 fresh values, ...))</c>, <paramref name="depth" /> calls deep: the review's nested calls. Each call is built whole before it returns, and an interrupt
+    /// is not looked for inside.
+    /// </summary>
+    private static string Nested(int depth)
+    {
+        string inner = Repeated("x||''", 126);
+
+        for (int level = 1; level < depth; level++)
+        {
+            inner = Repeated("x||''", 126) + ", max(" + inner + ")";
+        }
+
+        return $"{Value()} select length(max({inner})) from v";
+    }
+
+    private static async Task<(SqlConsoleResult Result, long Peak)> MeasureAsync(ConsoleBed bed, string statement)
     {
         raw.sqlite3_memory_highwater(1);
-        act();
+        SqlConsoleResult result = await bed.RunAsync(statement, cancellationToken: Token);
 
-        return raw.sqlite3_memory_highwater(0);
+        return (result, raw.sqlite3_memory_highwater(0));
     }
 
     [Fact]
-    public async Task The_most_a_row_may_hold_is_100_columns_of_the_value_limit_and_the_measure_sees_it()
+    public async Task The_measure_sees_the_memory_of_a_statement_that_the_limits_allow()
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
 
-        // 100 columns of 1,000,000 bytes: the most the limits let one row hold, about 100 MB. If this read 0 the other tests would pass for nothing.
-        long peak = 0;
-        SqlConsoleResult? result = null;
-        raw.sqlite3_memory_highwater(1);
-        result = await bed.RunAsync($"with v(x) as (select printf('%.*c', 1000000, 'x')) select {Repeated("x", 100)} from v", cancellationToken: Token);
-        peak = raw.sqlite3_memory_highwater(0);
+        // 100 columns of 60,000 bytes: the most one row can hold, 6 MB. If the measure read 0 the other tests would pass for nothing.
+        (SqlConsoleResult result, long peak) = await MeasureAsync(bed, $"{Value()} select {Repeated("x||''", 100)} from v");
 
         result.Succeeded.Should().BeTrue(result.Error?.MessageText);
         result.Columns.Should().HaveCount(100);
-        peak.Should().BeGreaterThan(50L * 1024 * 1024, "SQLite's own memory statistics are on, and the row is built whole");
-        peak.Should().BeLessThan(PeakBound, "100 columns of the value limit: bounded by the limits, not by the visitor");
+        peak.Should().BeGreaterThan(5L * 1000 * 1000, "SQLite's own memory statistics are on, and the row is built whole");
+        peak.Should().BeLessThan(30L * 1000 * 1000);
+    }
+
+    [Fact]
+    public async Task Nested_calls_of_the_reviews_size_cost_a_fraction_of_what_they_cost_at_1_MiB()
+    {
+        await using ConsoleBed bed = await ConsoleBed.CreateAsync();
+        string statement = Nested(12);
+
+        (SqlConsoleResult result, long peak) = await MeasureAsync(bed, statement);
+
+        statement.Length.Should().BeInRange(10_000, 11_500, "the review's 12-deep statement was 10.7 KB");
+        result.Succeeded.Should().BeTrue(result.Error?.MessageText);
+        peak.Should().BeLessThan(150L * 1000 * 1000, "it took 1,457 MB at a value limit of 1 MiB");
+    }
+
+    [Fact]
+    public async Task The_longest_statement_the_console_accepts_stays_under_its_bound_in_every_shape()
+    {
+        await using ConsoleBed bed = await ConsoleBed.CreateAsync();
+
+        // Nested calls, up to the statement limit: the shape that costs most per byte.
+        int depth = 1;
+        while (Nested(depth + 1).Length < SqliteConsoleRunner.MaxSqlBytes - 64)
+        {
+            depth++;
+        }
+
+        string longest = Nested(depth);
+        (SqlConsoleResult nested, long nestedPeak) = await MeasureAsync(bed, longest);
+
+        longest.Length.Should().BeInRange(SqliteConsoleRunner.MaxSqlBytes - 1_000, SqliteConsoleRunner.MaxSqlBytes);
+        nested.Succeeded.Should().BeTrue(nested.Error?.MessageText);
+        nestedPeak.Should().BeLessThan(LongestStatementBound, "about 280 MB: 64 KiB for every 7 bytes of a 32 KiB statement");
+
+        // Hundreds of group_concat accumulators, the scalar max() evaluating each. SQLite counts aggregate terms against the column limit, so 950 are refused at the prepare; 100 are the most, and
+        // with one row each holds 60 KB (6 MB), where with more rows one grows past the value limit and the statement stops.
+        string Accumulators(int count) => string.Join(", ", Enumerable.Range(0, count).Select(static k => "length(group_concat(x||i||" + k.ToString(CultureInfo.InvariantCulture) + "))"));
+        (SqlConsoleResult tooMany, long tooManyPeak) = await MeasureAsync(bed, $"with v(x) as (select printf('%.*c', {Big}, 'x')), s(i) as (select 1) select max({Accumulators(950)}) from s, v");
+        (SqlConsoleResult oneRow, long oneRowPeak) = await MeasureAsync(bed, $"with v(x) as (select printf('%.*c', {Big}, 'x')), s(i) as (select 1) select max({Accumulators(100)}) from s, v");
+        (SqlConsoleResult aggregates, long aggregatePeak) = await MeasureAsync(
+            bed,
+            $"with recursive s(i) as (select 1 union all select i + 1 from s where i < 40), v(x) as (select printf('%.*c', {Big}, 'x')) select max({Accumulators(100)}) from s, v");
+
+        tooMany.Error!.MessageText.Should().Contain("aggregate terms");
+        tooManyPeak.Should().BeLessThan(8L * 1000 * 1000, "it took 919 MB at the default limit");
+        oneRow.Succeeded.Should().BeTrue(oneRow.Error?.MessageText);
+        oneRowPeak.Should().BeLessThan(30L * 1000 * 1000);
+        aggregatePeak.Should().BeLessThan(30L * 1000 * 1000);
+        aggregates.Error!.SqlState.Should().Be("SQLITE_TOOBIG", "an accumulator grows past 64 KiB at its second row, and the statement stops there");
+
+        // Hundreds of window functions.
+        (SqlConsoleResult windows, long windowPeak) = await MeasureAsync(
+            bed,
+            $"with recursive s(i) as (select 1 union all select i + 1 from s where i < 40), v(x) as (select printf('%.*c', {Big}, 'x')) "
+            + "select length(" + string.Join(" || ", Enumerable.Range(0, 300).Select(static k => "group_concat(x||i||" + k.ToString(CultureInfo.InvariantCulture) + ") over ()")) + ") from s, v");
+
+        windowPeak.Should().BeLessThan(LongestStatementBound);
+        windows.Succeeded.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_distinct_subquery_row_of_2000_columns_is_refused_at_the_prepare_before_anything_is_built()
+    {
+        await using ConsoleBed bed = await ConsoleBed.CreateAsync();
+        string columns = Repeated("x||''", 2000);
+
+        (SqlConsoleResult result, long peak) = await MeasureAsync(bed, $"{Value()} select count(*) from (select distinct {columns} from v)");
+
+        result.Error!.SqlState.Should().Be("TOO_MANY_COLUMNS");
+        result.Error.MessageText.Should().Be(SqliteWords.ConsoleTooManyColumns(100));
+        result.Rows.Should().BeEmpty();
+        peak.Should().BeLessThan(8L * 1000 * 1000, "it took 1,911 MB at the default column limit");
     }
 
     [Theory]
-    [InlineData(40, "select " + "{0}")]
+    [InlineData(40, "select {0}")]
     [InlineData(20, "with v(x) as (select printf('%.*c', 60000000, 'x')) select {0} from v")]
     public async Task The_statements_that_took_gigabytes_fail_at_the_value_limit_and_the_process_does_not_grow(int columns, string shape)
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
         string expression = columns == 40 ? "printf('%.*c', 60000000, 'x')" : "x";
         string statement = string.Format(CultureInfo.InvariantCulture, shape, Repeated(expression, columns));
-        SqlConsoleResult? result = null;
 
-        raw.sqlite3_memory_highwater(1);
-        result = await bed.RunAsync(statement, cancellationToken: Token);
-        long peak = raw.sqlite3_memory_highwater(0);
+        (SqlConsoleResult result, long peak) = await MeasureAsync(bed, statement);
 
         result.Succeeded.Should().BeFalse();
         result.Error!.SqlState.Should().Be("SQLITE_TOOBIG");
         result.Rows.Should().BeEmpty();
-        peak.Should().BeLessThan(RefusedBound, "the first value over the limit ends the statement, so nothing like 60 MB is ever built");
+        peak.Should().BeLessThan(8L * 1000 * 1000, "the first value over the limit ends the statement, so nothing like 60 MB is ever built");
     }
 
     [Fact]
-    public async Task A_value_of_tens_of_megabytes_is_refused_by_the_limit_before_it_is_built_and_the_cap_still_cuts_what_the_limit_allows()
+    public async Task A_statement_longer_than_the_console_reads_is_refused_with_its_own_sentence_and_nothing_ran()
+    {
+        await using ConsoleBed bed = await ConsoleBed.CreateAsync();
+        string longer = "select 1 as c" + new string(' ', SqliteConsoleRunner.MaxSqlBytes) + ";";
+
+        SqlConsoleResult result = await bed.RunAsync(longer, cancellationToken: Token);
+        SqlConsoleResult exact = await bed.RunAsync("select 1" + new string(' ', SqliteConsoleRunner.MaxSqlBytes - 8), cancellationToken: Token);
+
+        result.Error!.SqlState.Should().Be("STATEMENT_TOO_LONG");
+        result.Error.MessageText.Should().Be(SqliteWords.ConsoleStatementTooLong(SqliteConsoleRunner.MaxSqlBytes, SqliteConsoleRunner.MaxValueBytes)).And.Contain("32 KiB").And.Contain("64 KiB");
+        exact.Succeeded.Should().BeTrue(exact.Error?.MessageText, "exactly the limit is not past it");
+    }
+
+    [Fact]
+    public async Task A_value_under_the_limit_is_capped_for_its_cell_and_a_value_over_it_is_refused_before_it_is_built()
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync(options => options.MaxSqlConsoleRows = 100);
-        long before = GC.GetTotalAllocatedBytes(precise: false);
 
         SqlConsoleResult tooBig = await bed.RunAsync("select hex(zeroblob(20000000)) as t", cancellationToken: Token);
         SqlConsoleResult allowed = await bed.RunAsync(
-            "with recursive n(i) as (select 1 union all select i + 1 from n where i < 10) select hex(zeroblob(400000)) as t, zeroblob(900000) as b from n",
+            "with recursive n(i) as (select 1 union all select i + 1 from n where i < 10) select hex(zeroblob(20000)) as t, zeroblob(60000) as b from n",
             cancellationToken: Token);
 
-        long allocated = GC.GetTotalAllocatedBytes(precise: false) - before;
         tooBig.Error!.SqlState.Should().Be("SQLITE_TOOBIG");
         allowed.Succeeded.Should().BeTrue(allowed.Error?.MessageText);
         allowed.Rows.Should().HaveCount(10);
         SqlCell text = allowed.Rows[0][0];
         text.IsTruncated.Should().BeTrue();
-        text.FullLength.Should().Be(800_000, "the value's length in bytes");
+        text.FullLength.Should().Be(40_000, "the value's length in bytes");
         text.Text.Length.Should().BeLessThanOrEqualTo(ConsoleCellCaps.DefaultMaxCellLength + 1);
         SqlCell blob = allowed.Rows[0][1];
         blob.IsTruncated.Should().BeTrue();
-        blob.FullLength.Should().Be(900_000);
-        blob.Text.Should().StartWith("x'00000000").And.Contain("(900000 bytes)");
-
-        // Ten rows of an 800 KB text copied whole would be 16 MB as strings; the cap copies 1 KB of each. Nothing near it was allocated: nothing else runs beside this test.
-        allocated.Should().BeLessThan(8L * 1024 * 1024);
+        blob.FullLength.Should().Be(60_000);
+        blob.Text.Should().StartWith("x'00000000").And.Contain("(60000 bytes)");
     }
 
     [Fact]
-    public async Task A_stored_value_over_the_limit_is_not_selected_but_its_length_is()
+    public async Task A_stored_value_over_the_limit_is_not_selected_but_its_length_type_and_octets_are()
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync(options => options.Capabilities = SqliteCapabilities.All());
         using (SqliteConnection host = new(TestDatabase.HostString(bed.Path)))
         {
             host.Open();
             TestDatabase.Execute(host, "CREATE TABLE big (id INTEGER PRIMARY KEY, v BLOB)");
-            TestDatabase.Execute(host, "INSERT INTO big (v) VALUES (zeroblob(2097152))");
+            TestDatabase.Execute(host, "INSERT INTO big (v) VALUES (zeroblob(102400))");
         }
 
         IDatabaseConsoleEngine engine = bed.Context.Services.GetService<IDatabaseConsoleEngine>()!;
         SqlConsoleResult selected = await bed.RunAsync("select v from big", cancellationToken: Token);
-        SqlConsoleResult length = await bed.RunAsync("select length(v) from big", cancellationToken: Token);
+        SqlConsoleResult measures = await bed.RunAsync("select length(v), typeof(v), octet_length(v) from big", cancellationToken: Token);
         SqlConsoleResult part = await bed.RunAsync("select hex(substr(v, 1, 4)) as head from big", cancellationToken: Token);
         using IServiceScope scope = bed.Context.Services.CreateScope();
         TableRowPage browsed = await scope.ServiceProvider.GetRequiredService<ITableRowService>().ListRowsAsync(bed.StudioScope, "main", "big", new TableRowRequest(), Token);
 
         selected.Error!.SqlState.Should().Be("SQLITE_TOOBIG");
         engine.DescribeError(selected.Error, TimeSpan.FromSeconds(30), bed.Context.Services.GetService<IDatabaseSettings>()!.Text)
-            .Should().Contain("1 MiB").And.Contain("length()");
-        length.Rows[0][0].Text.Should().Be("2097152");
+            .Should().Be(SqliteWords.ConsoleValueTooLarge).And.Contain("64 KiB").And.Contain("octet_length()");
+        measures.Succeeded.Should().BeTrue(measures.Error?.MessageText);
+        measures.Rows[0].Select(static x => x.Text).Should().Equal("102400", "blob", "102400");
         browsed.State.Should().Be(TableRowPageState.Loaded, "the browser's connection keeps its 64 MiB: the value it shows is capped by its own cell caps");
-        part.Error!.SqlState.Should().Be("SQLITE_TOOBIG", "substr() reads the whole value first: only length() is answered without reading it");
+        part.Error!.SqlState.Should().Be("SQLITE_TOOBIG", "substr() reads the whole value first: only length(), typeof() and octet_length() are answered without reading it");
     }
 
     [Fact]
-    public async Task A_result_of_101_columns_is_refused_after_the_prepare_and_before_a_step_and_one_of_100_runs()
+    public async Task A_result_of_101_columns_is_refused_at_the_prepare_and_one_of_100_runs()
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
 
-        // A statement that would never end if it were stepped, and whose rows are not capped by anything but the row cap: it is refused, so it neither ran nor held anything.
+        // A statement that would never end if it were stepped: it is refused, so it neither ran nor held anything.
         SqlConsoleResult refused = await bed.RunAsync($"with recursive c(x) as (select 1 union all select x + 1 from c) select {Repeated("x", 101)} from c", cancellationToken: Token);
         SqlConsoleResult exact = await bed.RunAsync($"select {Repeated("1", 100)}", cancellationToken: Token);
 
         refused.Succeeded.Should().BeFalse();
         refused.Error!.SqlState.Should().Be("TOO_MANY_COLUMNS");
-        refused.Error.MessageText.Should().Be("This statement returns 101 columns, and the SQL console returns at most 100: name the columns you want. Nothing ran.");
+        refused.Error.MessageText.Should().Be("A result, a subquery or a view of this statement has more than 100 columns, which the SQL console does not read: name the columns you want, in each. Nothing ran.");
         refused.Rows.Should().BeEmpty();
         bed.Audit.Should().HaveCount(2);
         bed.Audit[1].Succeeded.Should().BeFalse();
@@ -168,22 +263,23 @@ public sealed class SqliteConsoleLimitsTests
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
 
-        // The console's connection is the one that lowers them: the module's own read connection, which the browser uses, keeps the 64 MiB of D52.
+        // The module's own read connection, which the browser uses, keeps what D52 gave it.
         using SqliteReadConnection read = SqliteReadConnection.Create(TestDatabase.HostString(bed.Path));
         read.Open();
         raw.sqlite3_limit(read.Handle, raw.SQLITE_LIMIT_LENGTH, -1).Should().Be(SqliteReadConnection.MaxValueBytes);
-        raw.sqlite3_limit(read.Handle, raw.SQLITE_LIMIT_FUNCTION_ARG, -1).Should().BeGreaterThanOrEqualTo(SqliteConsoleRunner.MaxFunctionArguments);
+        raw.sqlite3_limit(read.Handle, raw.SQLITE_LIMIT_SQL_LENGTH, -1).Should().BeGreaterThan(SqliteConsoleRunner.MaxSqlBytes);
+        raw.sqlite3_limit(read.Handle, raw.SQLITE_LIMIT_COLUMN, -1).Should().BeGreaterThan(SqliteConsoleRunner.MaxResultColumns);
 
-        SqliteConsoleRunner.MaxValueBytes.Should().Be(1024 * 1024);
-        SqliteWords.ConsoleValueTooLarge.Should().Contain("1 MiB");
-        SqliteText.Instance.ConsoleNote.Should().Contain("1 MiB").And.Contain("100 columns").And.Contain("is interrupted").And.Contain("one function call that builds one value").And.NotContain("between rows");
+        SqliteConsoleRunner.MaxValueBytes.Should().Be(64 * 1024);
+        SqliteConsoleRunner.MaxSqlBytes.Should().Be(32 * 1024).And.Be(DataStudio.Database.Services.StudioLogValue.MaxStatementLength, "the circuit's receive bound, which 9204 keeps whole");
+        SqliteWords.ConsoleValueTooLarge.Should().Contain("64 KiB");
         SqliteConsoleRunner.MaxResultColumns.Should().Be(100);
-        SqliteConsoleRunner.MaxFunctionArguments.Should().Be(127);
-        SqliteReadConnection.MaxValueBytes.Should().BeGreaterThan(SqliteConsoleRunner.MaxValueBytes);
+        SqliteText.Instance.ConsoleNote.Should().Contain("64 KiB").And.Contain("32 KiB").And.Contain("100 columns").And.Contain("is interrupted")
+            .And.Contain("one function call that builds one value").And.NotContain("between rows");
     }
 
     [Fact]
-    public async Task A_host_table_with_more_than_100_columns_and_a_generated_column_with_many_arguments_still_loads_browses_and_is_queried()
+    public async Task A_host_table_with_more_than_100_columns_still_loads_joins_and_is_queried_by_column_and_browsed_and_a_select_star_is_refused()
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync(options => options.Capabilities = SqliteCapabilities.All());
         string columns = string.Join(", ", Enumerable.Range(1, 150).Select(static i => "c" + i.ToString(CultureInfo.InvariantCulture) + " INTEGER"));
@@ -194,14 +290,20 @@ public sealed class SqliteConsoleLimitsTests
             host.Open();
             TestDatabase.Execute(host, $"CREATE TABLE wide (id INTEGER PRIMARY KEY, {columns}, many INTEGER GENERATED ALWAYS AS (coalesce({arguments})) VIRTUAL)");
             TestDatabase.Execute(host, "INSERT INTO wide (id, c7) VALUES (1, 70)");
+            TestDatabase.Execute(host, "CREATE VIEW wv AS SELECT * FROM wide");
         }
 
         SqlConsoleResult some = await bed.RunAsync("select id, c7, many from wide", cancellationToken: Token);
+        SqlConsoleResult joined = await bed.RunAsync("select w.c7, o.name from wide w join o on o.id = w.id", cancellationToken: Token);
         SqlConsoleResult all = await bed.RunAsync("select * from wide", cancellationToken: Token);
+        SqlConsoleResult view = await bed.RunAsync("select c7 from wv", cancellationToken: Token);
 
         some.Succeeded.Should().BeTrue(some.Error?.MessageText);
         some.Rows[0].Select(static x => x.Text).Should().Equal("1", "70", "70");
-        all.Error!.SqlState.Should().Be("TOO_MANY_COLUMNS", "152 columns is more than the console returns, and it is refused as that - not as a schema that would not load");
+        joined.Succeeded.Should().BeTrue(joined.Error?.MessageText);
+        all.Error!.SqlState.Should().Be("TOO_MANY_COLUMNS");
+        view.Error!.SqlState.Should().Be("TOO_MANY_COLUMNS", "a select through a view wider than 100 columns is refused, narrow or not: the cost of the limit, documented");
+        view.Error.MessageText.Should().Be(SqliteWords.ConsoleTooManyColumns(100));
 
         // The browser's connection is unchanged: the table lists, its row opens, with every column.
         using IServiceScope scope = bed.Context.Services.CreateScope();
@@ -212,25 +314,33 @@ public sealed class SqliteConsoleLimitsTests
     }
 
     [Fact]
-    public async Task A_host_schema_with_a_function_of_more_arguments_than_the_consoles_limit_is_said_so_and_does_not_hurt_the_browser()
+    public async Task A_host_schema_with_a_function_of_200_arguments_and_a_create_text_over_1_MiB_still_lets_the_console_and_the_browser_read_other_tables()
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync(options => options.Capabilities = SqliteCapabilities.All());
         string arguments = string.Join(", ", Enumerable.Range(1, 200).Select(static i => i.ToString(CultureInfo.InvariantCulture)));
+        string literal = new('x', 1_300_000);
 
         using (SqliteConnection host = new(TestDatabase.HostString(bed.Path)))
         {
             host.Open();
             TestDatabase.Execute(host, "CREATE TABLE manyargs (id INTEGER PRIMARY KEY, a INTEGER, b INTEGER GENERATED ALWAYS AS (coalesce(" + arguments + ")) VIRTUAL)");
             TestDatabase.Execute(host, "INSERT INTO manyargs (id, a) VALUES (1, 5)");
+            TestDatabase.Execute(host, "CREATE TABLE longcreate (id INTEGER PRIMARY KEY, s TEXT CHECK (s <> '" + literal + "'))");
+            TestDatabase.Execute(host, "INSERT INTO longcreate (id, s) VALUES (1, 'ok')");
         }
 
-        SqlConsoleResult other = await bed.RunAsync("select 1 as one", cancellationToken: Token);
+        SqlConsoleResult one = await bed.RunAsync("select 1 as one", cancellationToken: Token);
+        SqlConsoleResult other = await bed.RunAsync("select count(*) from t", cancellationToken: Token);
+        SqlConsoleResult own = await bed.RunAsync("select s from longcreate", cancellationToken: Token);
         using IServiceScope scope = bed.Context.Services.CreateScope();
-        TableRowPage page = await scope.ServiceProvider.GetRequiredService<ITableRowService>().ListRowsAsync(bed.StudioScope, "main", "manyargs", new TableRowRequest(), Token);
+        ITableRowService rows = scope.ServiceProvider.GetRequiredService<ITableRowService>();
+        TableRowPage args = await rows.ListRowsAsync(bed.StudioScope, "main", "manyargs", new TableRowRequest(), Token);
+        TableRowPage create = await rows.ListRowsAsync(bed.StudioScope, "main", "longcreate", new TableRowRequest(), Token);
 
-        other.Succeeded.Should().BeFalse("the schema is read under the console's 127-argument limit and one function has 200");
-        other.Error!.SqlState.Should().Be("SQLITE_CORRUPT");
-        other.Error.MessageText.Should().Be(SqliteWords.ConsoleSchemaFunctionLimit(127)).And.Contain("not damaged").And.NotContain("malformed");
-        page.State.Should().Be(TableRowPageState.Loaded, "the browser's connection keeps SQLite's own limit");
+        one.Succeeded.Should().BeTrue(one.Error?.MessageText, "the schema was read first, under the limits it was written under");
+        other.Rows[0][0].Text.Should().Be("100");
+        own.Rows[0][0].Text.Should().Be("ok");
+        args.State.Should().Be(TableRowPageState.Loaded);
+        create.State.Should().Be(TableRowPageState.Loaded);
     }
 }
