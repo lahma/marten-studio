@@ -10,6 +10,7 @@ using DataStudio.Services.Json;
 using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
 using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
 using DataStudio.Postgres.Services;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace DataStudio.Marten.Tests.Documents;
 
@@ -314,6 +315,40 @@ public class DocumentWriteUiTests
 
         page.Find(".ms-editor-save").TextContent.Trim().Should().Be("Save (1 property will be dropped)");
         context.Writes.CallsTo("SaveAsync").Should().BeEmpty("preview previews; it does not save");
+    }
+
+    /// <summary>
+    /// Task r6j4: the save is checked against the version the editor opened on, not the one Save's own preview read. The application
+    /// writes between Edit and Save; the save's preview sees the new version; the save must still carry the old one, so the service
+    /// answers the write as a conflict rather than overwriting the application's change.
+    /// </summary>
+    [Fact]
+    public async Task A_write_between_Edit_and_Save_is_a_conflict_because_the_save_carries_the_version_the_editor_opened_on()
+    {
+        const string edited = """{"Name":"Customer 02"}""";
+
+        using var context = new DocumentsComponentContext();
+        context.WithAllCapabilities();
+        context.Data.Detail = DocumentDetailResult.Ok(Detail());
+
+        var atEdit = FakeDocumentWriteService.Ready(Stored, Stored);
+        var atSave = WritePreview.Ready(
+            "customer", Id, "Customer", """{"Name":"Written by the application"}""", edited, edited,
+            JsonDiffResult.Empty, JsonDiffResult.Empty, FakeDocumentWriteService.Token(2));
+
+        context.Writes.Previews.Enqueue(atEdit);  // the probe, when Edit is pressed: version 1
+        context.Writes.Previews.Enqueue(atSave);  // the save's own preview, after the application wrote: version 2
+        context.Writes.Saves.Enqueue(WriteResult.Conflict(FakeDocumentWriteService.Token(2)));
+        LiveValue(context, edited);
+
+        var page = Render(context);
+        await page.Find(".ms-doc-edit-btn").ClickAsync(new MouseEventArgs());
+        await page.Find(".ms-editor-save").ClickAsync(new MouseEventArgs());
+
+        context.Writes.CallsTo("SaveAsync").Should().ContainSingle().Which.ExpectedToken
+            .Should().Be(FakeDocumentWriteService.Token(1), "the version the editor opened on, not the one Save's preview read after the application wrote");
+        page.FindAll(".ms-doc-conflict").Should().ContainSingle("the application's change is reported, never overwritten");
+        context.Toasts.Messages.Should().NotContain(x => x.Message.Contains("Saved", StringComparison.Ordinal));
     }
 
     [Fact]

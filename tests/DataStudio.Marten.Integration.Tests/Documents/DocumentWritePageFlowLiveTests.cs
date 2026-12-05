@@ -139,7 +139,7 @@ public class DocumentWritePageFlowLiveTests(PostgresFixture postgres) : Document
 
         var stored = await StoredJsonAsync(CustomerTable, id);
 
-        // The editor opens and the page holds this token.
+        // The editor opens and the page holds this token: every save of the edit carries it (DocumentEditPane.OpenedOn, task r6j4).
         var probe = await service.PreviewAsync(ScopeFor(), CustomerAlias, idText, stored!, Token);
         var openedWith = probe.CurrentToken;
 
