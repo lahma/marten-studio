@@ -233,6 +233,20 @@ browser's own connection keeps its 64 MiB value limit and reads values up to tha
 > So **grant `RunSql` on the SQLite module only to people you trust with the application's process itself.** That asks more than the Postgres console does, where
 > the database server runs the statement and the application does not.
 
+**A ceiling on SQLite's memory.** SQLite's own defence against SQL it does not trust is a hard limit on its heap. It holds for the whole process, every
+connection of the application's own included, so the module never sets it: a host that grants `RunSql` and wants a ceiling sets it once, at start.
+
+```csharp
+SQLitePCL.Batteries_V2.Init();                                // sets SQLitePCLRaw's provider, as opening the first SqliteConnection does
+SQLitePCL.raw.sqlite3_hard_heap_limit64(512L * 1024 * 1024);  // all of SQLite's memory in this process, in bytes
+```
+
+Once SQLite's memory reaches the limit, a statement that asks for more fails with `SQLITE_NOMEM` and what it held is freed: the statements the warning above
+describes end that way in under half a second at 256 MiB, where without it they take 2 to 16 seconds and 2 to 3 GB (measured on SQLite 3.53.3). The
+application's own statements that reach it fail the same way, so choose it above what the application's own use of SQLite needs (each open connection's page
+cache counts, about 2 MB by default). It bounds SQLite's memory, not every statement's processor time, so the advice above stands. SQLite enforces it only with
+its memory accounting on, which is the default (a SQLite built with `SQLITE_DEFAULT_MEMSTATUS=0` does not); `sqlite3_hard_heap_limit64(-1)` reads the limit in force.
+
 **Temporary files.** A statement can make SQLite write temporary files (a sort that spills, a large recursive query) in the system's temporary folder for as long as `QueryTimeout`
 allows; they are deleted when the statement ends. The limits above do not bound them: a host that wants less lowers `SqliteOptions.QueryTimeout`, which bounds them too.
 
