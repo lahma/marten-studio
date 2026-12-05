@@ -230,6 +230,22 @@
   </ItemGroup>
 
   <!--
+    The Fisher version of the Fisher module (src/DataStudio.Fisher; AGENTS.md D3; Package budget changes, 2026-12-05), defined once like Marten's above. DataStudioFisherFloor is 2.0.0-rc.4, the
+    newest Fisher release (2026-12-05) and the one the module was built and tested against: Fisher 2 is in release candidates, a prerelease may depend on a prerelease, and the floor moves
+    to 2.0.0 once it is stable (the rule for release candidates, D3). DataStudioFisherVersion is what is restored; empty means the floor. The row is a range that excludes Fisher 3: one
+    build of the module cannot run on two majors. Fisher brings Weasel.Sqlite, Weasel.Storage, JasperFx, JasperFx.Events, Microsoft.Data.Sqlite 10.0.15 and the e_sqlite3 bundle of SQLitePCLRaw
+    3.0.5 (Weasel.Sqlite asks for the same): they are allowed through Fisher only, and nothing else in this repository references them. Only the module and its tests restore the row.
+  -->
+  <PropertyGroup Label="Fisher version">
+    <DataStudioFisherFloor>2.0.0-rc.4</DataStudioFisherFloor>
+    <DataStudioFisherVersion Condition="'$(DataStudioFisherVersion)' == ''">$(DataStudioFisherFloor)</DataStudioFisherVersion>
+  </PropertyGroup>
+
+  <ItemGroup Label="Fisher module (src/DataStudio.Fisher)">
+    <PackageVersion Include="Fisher" Version="[$(DataStudioFisherVersion), 3.0.0)" />
+  </ItemGroup>
+
+  <!--
     The Confluent.Kafka version of the Kafka projects, defined once and tested at both ends, like Marten's above.
     DataStudioConfluentFloor is what DataStudio.Kafka.Confluent, the Confluent driver of the engine, depends on: 2.14.0, the version WolverineFx.Kafka 6.61 pinned (a Wolverine 7
     host has no Confluent.Kafka: Dekaf is its client, and DataStudio.Kafka.Core references no client; AGENTS.md, Package budget changes, 2026-11-09 and 2026-11-28). DataStudioConfluentLatest is the newest

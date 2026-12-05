@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <AssemblyName>DataStudio.Fisher</AssemblyName>
+    <RootNamespace>DataStudio.Fisher</RootNamespace>
+    <PackageId>DataStudio.Fisher</PackageId>
+    <Title>Data Studio for Fisher</Title>
+    <!-- Not packable yet (3.0 plan, step 4.1): the module's pages come with the store kit (phase 3) and its own services (4.2 to 4.6). Pack, Publish and build/ do not know it until it is. -->
+    <IsPackable>false</IsPackable>
+    <Product>Data Studio</Product>
+    <Description>The Fisher pages of Data Studio: an embeddable Blazor Server admin UI for the Fisher stores an ASP.NET Core application already registers.</Description>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- Fisher, the store this module reads (JasperFx/fisher), and what it brings: Weasel.Sqlite, Weasel.Storage, JasperFx, JasperFx.Events, Microsoft.Data.Sqlite and a native SQLite
+       (the e_sqlite3 bundle). They are allowed here through Fisher only (FisherFenceTests): the SQLite module beneath this one references no bundle. A range that excludes Fisher 3
+       (Package budget changes, 2026-12-05). -->
+  <ItemGroup>
+    <PackageReference Include="Fisher" />
+  </ItemGroup>
+
+  <!-- The SQLite module this one brings the pages of, and the shell, the database core and the kit it is built on (D51); the SQLite module reaches the three through its own references. -->
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio/DataStudio.csproj" />
+    <ProjectReference Include="../DataStudio.Database.Core/DataStudio.Database.Core.csproj" />
+    <ProjectReference Include="../DataStudio.Database/DataStudio.Database.csproj" />
+    <ProjectReference Include="../DataStudio.Sqlite/DataStudio.Sqlite.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DataStudio.Fisher.Tests" />
+  </ItemGroup>
+
+</Project>

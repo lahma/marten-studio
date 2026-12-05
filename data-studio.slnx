@@ -30,6 +30,7 @@
     <Project Path="src/DataStudio.Postgres.Diagnostics/DataStudio.Postgres.Diagnostics.csproj" />
     <Project Path="src/DataStudio.Postgres/DataStudio.Postgres.csproj" />
     <Project Path="src/DataStudio.Sqlite/DataStudio.Sqlite.csproj" />
+    <Project Path="src/DataStudio.Fisher/DataStudio.Fisher.csproj" />
     <Project Path="src/DataStudio.Kafka.Core/DataStudio.Kafka.Core.csproj" />
     <Project Path="src/DataStudio.Kafka.Confluent/DataStudio.Kafka.Confluent.csproj" />
     <Project Path="src/DataStudio.Kafka.Dekaf/DataStudio.Kafka.Dekaf.csproj" />
@@ -52,6 +53,7 @@
     <Project Path="tests/DataStudio.Postgres.Tests/DataStudio.Postgres.Tests.csproj" />
     <Project Path="tests/DataStudio.Postgres.Integration.Tests/DataStudio.Postgres.Integration.Tests.csproj" />
     <Project Path="tests/DataStudio.Sqlite.Tests/DataStudio.Sqlite.Tests.csproj" />
+    <Project Path="tests/DataStudio.Fisher.Tests/DataStudio.Fisher.Tests.csproj" />
     <Project Path="tests/DataStudio.Kafka.Tests/DataStudio.Kafka.Tests.csproj" />
     <Project Path="tests/DataStudio.Kafka.Integration.Tests/DataStudio.Kafka.Integration.Tests.csproj" />
     <Project Path="tests/DataStudio.Kafka.Wolverine.Tests/DataStudio.Kafka.Wolverine.Tests.csproj" />
