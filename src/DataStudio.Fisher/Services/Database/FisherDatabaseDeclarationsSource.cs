@@ -8,6 +8,7 @@ using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Fisher.Internal.Sql;
 using DataStudio.Sqlite.Services.Sqlite;
 
 namespace DataStudio.Fisher.Services.Database;
@@ -18,9 +19,14 @@ namespace DataStudio.Fisher.Services.Database;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Fail closed.</b> A store that will not build, or whose declarations throw, is a store whose tables would all read as the application's - rows included. So one failure is a failure of the whole
-/// classification rather than a smaller map, named after the store only for the resolved one (its key is in the visitor's own scope already); another store is "a registered Fisher store". The
-/// exception's type is said and never its words.
+/// <b>The store the browsed file belongs to comes first.</b> Its declarations win, so its own <c>fi_events</c> are its own whichever other store declares the same name; another store is consulted only
+/// when it could really have put tables in this file, which is when its table prefix (its schema name) is not the browsed store's. Two stores with one prefix cannot share a file without sharing
+/// their tables, so the second keeps its own files.
+/// </para>
+/// <para>
+/// <b>Fail closed, file by file.</b> A store that will not build, or whose declarations throw, is a store whose tables would all read as the application's - rows included. So the browsed store's failure
+/// is a failure of the classification of its files, named after the store (its key is in the visitor's own scope already), the exception's type said and never its words. Another store's failure is
+/// no failure of this file's: it is not consulted, or, when only its declarations are unreadable, its prefix still keeps what it names out of a raw read.
 /// </para>
 /// <para>
 /// <b>Nothing connects.</b> Only options are read: no file is opened, no tenant registered and no table created (D54, hard rule 14's neighbour). The own schemas are the settings' <c>BrowsableSchemas</c>
@@ -32,7 +38,8 @@ namespace DataStudio.Fisher.Services.Database;
 /// </para>
 /// <para>
 /// <b>Another store's identity is never shown.</b> A second store in the same file (a different schema name) owns its tables, so they are classified as its and never read raw; this source answers
-/// for it that the visitor may neither see its key nor read its rows, without asking a policy. A host that wants a visitor to read another store's flat tables here is a later, deliberate decision.
+/// for it that the visitor may neither see its key nor read its rows, without asking a policy, and says so in a sentence of its own (<see cref="FisherWords.OtherStoreTable" />), never that a policy
+/// refused. A host that wants a visitor to read another store's flat tables here is a later, deliberate decision.
 /// </para>
 /// </remarks>
 internal sealed class FisherDatabaseDeclarationsSource : IDatabaseDeclarationsSource
@@ -101,7 +108,7 @@ internal sealed class FisherDatabaseDeclarationsSource : IDatabaseDeclarationsSo
             {
                 others[store.StoreKey] = new DatabaseStoreAccess(
                     IdentityVisible: false,
-                    DatabaseRowAccess.Refused(DatabaseRefusal.StorePolicy, FisherText.Instance.OtherStorePolicyDenial));
+                    DatabaseRowAccess.Refused(DatabaseRefusal.StoreOwned, FisherWords.OtherStoreTable));
             }
         }
 
@@ -112,31 +119,38 @@ internal sealed class FisherDatabaseDeclarationsSource : IDatabaseDeclarationsSo
 
     private DatabaseDeclarations Declare(string resolvedKey, bool remember)
     {
-        if (registry.Find(resolvedKey) is null)
+        if (registry.Find(resolvedKey) is not { } own)
         {
             throw new ArgumentException(FisherWords.NotAFisherSource, nameof(resolvedKey));
         }
 
-        List<(FisherStoreRegistration Registration, IDocumentStore Store)> stores = [];
+        // The store the browsed file belongs to comes first and must build: if it does not, its own files cannot be classified, and that is all it costs.
+        StoreAvailability ownAvailability = registry.TryResolve(own, provider, out IDocumentStore? ownStore);
+
+        if (!ownAvailability.IsAvailable || ownStore is null)
+        {
+            return new DatabaseDeclarations(null, [], FisherWords.OtherStoreNotBuiltNamed(own.Key, ownAvailability.Message ?? FisherWords.UnknownReason));
+        }
+
+        // Another store is consulted only for names it would really put in this file. Its files are not known without listing them, which is I/O; its prefix is: two stores with one prefix cannot share
+        // a file without sharing their tables, so a store with the resolved store's prefix keeps its own files and is not consulted, and one with another prefix may share this one and is. A store
+        // that will not build says nothing about this file (its prefix is not known), and fails only the files of its own.
+        string ownPrefix = FisherSqlText.Prefix(ownStore.Options.DatabaseSchemaName);
+        List<(FisherStoreRegistration Registration, IDocumentStore Store)> stores = [(own, ownStore)];
 
         foreach (FisherStoreRegistration each in registry.Registrations())
         {
-            StoreAvailability availability = registry.TryResolve(each, provider, out IDocumentStore? store);
-
-            if (!availability.IsAvailable || store is null)
+            if (string.Equals(each.Key, own.Key, StringComparison.OrdinalIgnoreCase))
             {
-                string reason = availability.Message ?? "unknown reason";
-
-                return string.Equals(each.Key, resolvedKey, StringComparison.OrdinalIgnoreCase)
-                    ? new DatabaseDeclarations(null, [], FisherWords.OtherStoreNotBuiltNamed(each.Key, reason))
-                    : new DatabaseDeclarations(null, [], FisherWords.OtherStoreNotBuilt)
-                    {
-                        FailedStoreKey = each.Key,
-                        NamedFailure = FisherWords.OtherStoreNotBuiltNamed(each.Key, reason),
-                    };
+                continue;
             }
 
-            stores.Add((each, store));
+            if (registry.TryResolve(each, provider, out IDocumentStore? store).IsAvailable
+                && store is not null
+                && !string.Equals(FisherSqlText.Prefix(store.Options.DatabaseSchemaName), ownPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                stores.Add((each, store));
+            }
         }
 
         string print = Fingerprint(stores);
@@ -159,18 +173,21 @@ internal sealed class FisherDatabaseDeclarationsSource : IDatabaseDeclarationsSo
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                string named = FisherWords.DeclarationsUnreadable(registration.Key, exception.GetType().Name);
+                if (ReferenceEquals(store, ownStore))
+                {
+                    return new DatabaseDeclarations(null, [], FisherWords.DeclarationsUnreadable(registration.Key, exception.GetType().Name));
+                }
 
-                return string.Equals(registration.Key, resolvedKey, StringComparison.OrdinalIgnoreCase)
-                    ? new DatabaseDeclarations(null, [], named)
-                    : new DatabaseDeclarations(null, [], FisherWords.OtherDeclarationsUnreadable) { FailedStoreKey = registration.Key, NamedFailure = named };
+                // Another store whose declarations cannot be read: what its prefix names is still its, and never read raw, though it declares nothing here.
+                prefixes.Add(FisherSqlText.Prefix(store.Options.DatabaseSchemaName));
+                continue;
             }
 
             declared.Add(new StoreDeclarations(registration.Key, shape.Declarations));
             prefixes.Add(shape.Prefix);
         }
 
-        // Where two stores declare one name the first registration wins, the default store first (the registry's order).
+        // Where two stores declare one name the store of the browsed file wins: it is first.
         DatabaseDeclarations result = new(
             new FisherObjectClassifier(declared, prefixes),
             [.. settings.BrowsableSchemas.Where(static x => !SqliteDescriptor.IsSystemSchema(x))],

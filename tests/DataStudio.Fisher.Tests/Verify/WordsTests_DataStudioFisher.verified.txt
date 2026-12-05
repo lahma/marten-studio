@@ -390,6 +390,12 @@ The studio cannot tell its tables from anybody else's, so it shows no classifica
 [NotAFisherSource]
 Data Studio's Fisher module declares the objects of a Fisher store only.
 
+[OtherStoreTable]
+It is another Fisher store's table in this file: Data Studio shows its rows when you browse that store, never from here.
+
+[UnknownReason]
+unknown reason
+
 [ApplySchemaAction]
 Apply schema changes
 

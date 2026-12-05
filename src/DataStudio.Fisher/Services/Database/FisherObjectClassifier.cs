@@ -15,8 +15,9 @@ namespace DataStudio.Fisher.Services.Database;
 /// document table among them is <em>left over by a removed Fisher type</em>. Anything else is the application's. Matching ignores case, which errs towards "the store's" - the safe direction.
 /// </para>
 /// <para>
-/// <b>Every registered store at once</b>: another store's table in a shared file is that store's, and labelling it "other" would hand its rows to a raw reader that knows
-/// nothing of its tenancy. SQLite has no routines, sequences or types of its own and no hidden document type, so those answers are fixed.
+/// <b>The store of the browsed file first</b>: the stores it is built from are that store's declarations followed by those of the stores that could share its file
+/// (<see cref="FisherDatabaseDeclarationsSource" />), and where two declare one name the first wins. Another store's table in a shared file is that store's, and labelling it "other" would hand
+/// its rows to a raw reader that knows nothing of its tenancy. SQLite has no routines, sequences or types of its own and no hidden document type, so those answers are fixed.
 /// </para>
 /// </remarks>
 internal sealed class FisherObjectClassifier : IDatabaseObjectClassifier
@@ -103,10 +104,11 @@ internal sealed class FisherObjectClassifier : IDatabaseObjectClassifier
             return Other;
         }
 
-        // A name Fisher gave, that no registered store declares: bookkeeping, never read raw - and a document table among them says what it is.
+        // A name Fisher gave, that no store consulted declares: bookkeeping, never read raw - and it says what it is, a document table or any other object (a removed tag type's table), except the
+        // tenant registry's table, which Fisher gives the prefix too and which is no leftover.
         return new DatabaseObjectOwnership(
             DatabaseObjectOwner.StoreInfrastructure,
-            RecognisedAs: DocumentPrefix(name) is not null ? FisherWords.LeftOverByRemovedType : null);
+            RecognisedAs: IsRegistryName(name) ? null : FisherWords.LeftOverByRemovedType);
     }
 
     /// <inheritdoc />
@@ -152,6 +154,20 @@ internal sealed class FisherObjectClassifier : IDatabaseObjectClassifier
         foreach (string prefix in prefixes)
         {
             if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a name is a tenant registry's table by its shape: a store's prefix and <c>tenants</c>.</summary>
+    private bool IsRegistryName(string name)
+    {
+        foreach (string prefix in prefixes)
+        {
+            if (string.Equals(name, prefix + "tenants", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
