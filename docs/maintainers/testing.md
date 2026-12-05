@@ -141,7 +141,11 @@ the shell's, the SQLite module's and the Kafka module's own:
    own, as `MaintenanceLiveTests`' T08 test and `SinceRestartLiveTests` do: the statistics window reads a reset time that
    moves between two sweeps as a reset, and every usage verdict (T01, T05, T06) of a class judging the shared `postgres`
    database withholds itself.
-   Waits are always wait-on-condition, **never `Task.Delay`**. A test that holds a gate shut awaits it through `Bounded()`
+   Waits are always wait-on-condition, **never `Task.Delay`**. A bUnit condition wait (`WaitForAssertion`, `WaitForState`, `WaitForElement`) that
+   names no timeout waits ten seconds, not bUnit's one: on a shared machine one second is a timing assertion in effect, and a correct render that
+   came back late failed at exactly 1 s. `BunitWaitTimeoutTests` sets the default in a module initializer, is linked into every project that
+   references bUnit, and fails on a project that does not compile it and on any other file that sets the default; a test that means to prove
+   something happens quickly passes its own timeout and says why. A test that holds a gate shut awaits it through `Bounded()`
    (`TestBounds`, one copy per fast suite); `NoUnboundedGateAwaitTests` fails on an unbounded await of a gate in the Marten and Kafka
    fast suites (`KafkaNoUnboundedGateAwaitTests`), and CI's fast suites run with a ten-minute blame-hang timeout, so a hang fails with a dump naming the test.
    The Playwright scenarios live in `Browser/`
