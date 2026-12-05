@@ -128,10 +128,10 @@ internal sealed class FisherDocumentWriteService : IDocumentWriteService
         // 9803: the save happened and it lost something. The dialog showed the paths before the click; this is the record that somebody accepted them.
         if (result.IsSaved && result.Preview is { HasDrops: true } preview)
         {
-            logger.DocumentWriteRoundTripDropped(
+            logger.FisherDocumentWriteRoundTripDropped(
                 await authorization.UserNameAsync().ConfigureAwait(false),
-                WriteAuditText.Sanitize(preview.DocumentTypeName ?? alias, WriteAuditText.MaxTokenLength),
-                WriteAuditText.Sanitize(id, WriteAuditText.MaxTokenLength),
+                preview.DocumentTypeName ?? alias,
+                id,
                 resolved.StoreKey,
                 preview.DroppedPaths.Length,
                 preview.DroppedPathsSummary());

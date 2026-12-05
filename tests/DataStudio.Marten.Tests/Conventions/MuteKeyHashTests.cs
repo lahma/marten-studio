@@ -14,6 +14,7 @@ public partial class MuteKeyHashTests
     {
         ["src/DataStudio/Internal/StudioEndpointMapper.cs"] = "a packaged static asset's content, for its ETag",
         ["src/DataStudio.Postgres.Diagnostics/Services/Health/Checks/HorizonHeldCheck.cs"] = "a horizon holder's identity, for a series name the server keeps in memory",
+        ["src/DataStudio.Fisher/Services/Documents/FisherVersionToken.cs"] = "a Fisher document row (last_modified, data, deleted_at), Fisher's own version of a row with no version column (O3)",
     };
 
     [Fact]
