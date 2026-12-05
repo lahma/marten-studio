@@ -276,6 +276,32 @@ internal sealed class FisherStoreFile : IAsyncDisposable
         SqliteConnection.ClearAllPools();
     }
 
+    /// <summary>
+    /// A copy of the store's file that no connection has ever opened: the log checkpointed into the file while the store is open, the store stopped,
+    /// then the file alone copied into a folder of its own. That is the closed case by construction, whatever a loaded machine or a parallel suite does
+    /// with the store's own connections (they can outlive the store's disposal and keep its <c>-wal</c> and <c>-shm</c>). The copy's header still says WAL,
+    /// so a read-only open of it adds the <c>-shm</c> and empty <c>-wal</c> that are the one allowed exception.
+    /// </summary>
+    /// <returns>The copy's path, in a folder under <see cref="Folder" /> (deleted with it).</returns>
+    public async Task<string> ClosedCopyAsync()
+    {
+        await using (SqliteConnection connection = new(ConnectionString + ";Pooling=False"))
+        {
+            await connection.OpenAsync();
+            await using SqliteCommand checkpoint = connection.CreateCommand();
+            checkpoint.CommandText = "PRAGMA wal_checkpoint(TRUNCATE)";
+            await checkpoint.ExecuteNonQueryAsync();
+        }
+
+        await StopStoreAsync();
+
+        string folder = Path.Combine(Folder, "closed");
+        Directory.CreateDirectory(folder);
+        string copy = Path.Combine(folder, "store.db");
+        File.Copy(FilePath, copy);
+        return copy;
+    }
+
     public async ValueTask DisposeAsync()
     {
         await StopStoreAsync();

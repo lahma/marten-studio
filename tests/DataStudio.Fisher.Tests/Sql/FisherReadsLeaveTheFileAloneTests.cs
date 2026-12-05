@@ -186,18 +186,19 @@ public class FisherReadsLeaveTheFileAloneTests
     {
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         FisherSchema schema = await file.SchemaAsync();
-        await file.StopStoreAsync();
+        string copy = await file.ClosedCopyAsync();
+        string folder = Path.GetDirectoryName(copy)!;
 
-        Folder before = Look(file.Folder);
+        Folder before = Look(folder);
         before.WalModeDatabases.Should().Contain("store.db", "Fisher's files are in WAL mode");
-        before.Files.Should().NotContain(["store.db-wal", "store.db-shm"], "nothing holds the file open: this is the closed case");
+        before.Files.Should().NotContain(["store.db-wal", "store.db-shm"], "nothing has opened the copy: this is the closed case");
 
         foreach (FisherStatement read in EveryRead(schema, file.StreamId, "*DEFAULT*"))
         {
-            (await file.ReadAsync(c => FisherReads.Rows(c, read, static x => x.Names.Count()))).Should().NotBeNull();
+            (await ReadCopyAsync(copy, c => FisherReads.Rows(c, read, static x => x.Names.Count()))).Should().NotBeNull();
         }
 
-        AssertOnlyReadSidecarsAdded(before, Look(file.Folder));
+        AssertOnlyReadSidecarsAdded(before, Look(folder));
     }
 
     [Fact]
@@ -205,18 +206,23 @@ public class FisherReadsLeaveTheFileAloneTests
     {
         await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
         FisherSchema schema = await file.SchemaAsync();
-        await file.StopStoreAsync();
+        string copy = await file.ClosedCopyAsync();
+        string folder = Path.GetDirectoryName(copy)!;
 
-        Folder before = Look(file.Folder);
-        before.Files.Should().NotContain(["store.db-wal", "store.db-shm"], "nothing holds the file open: this is the closed case");
+        Folder before = Look(folder);
+        before.Files.Should().NotContain(["store.db-wal", "store.db-shm"], "nothing has opened the copy: this is the closed case");
 
         foreach (FisherStatement read in EveryRead(schema, "stream-1", FisherStoreFile.Acme))
         {
-            await file.ReadAsync(c => FisherReads.Rows(c, read, static x => x.Names.Count()));
+            await ReadCopyAsync(copy, c => FisherReads.Rows(c, read, static x => x.Names.Count()));
         }
 
-        AssertOnlyReadSidecarsAdded(before, Look(file.Folder));
+        AssertOnlyReadSidecarsAdded(before, Look(folder));
     }
+
+    /// <summary>A read of the closed copy through the studio's own runner and guarded read connection, as the module reads a file.</summary>
+    private static Task<T> ReadCopyAsync<T>(string copy, Func<SqliteConnection, T> work) =>
+        new SqliteStatementRunner(TimeSpan.FromSeconds(30)).RunAsync("Data Source=" + copy, work, CancellationToken.None);
 
     [Fact]
     public async Task With_a_connection_held_open_every_read_leaves_the_bytes_the_wal_and_the_data_version_alone()
