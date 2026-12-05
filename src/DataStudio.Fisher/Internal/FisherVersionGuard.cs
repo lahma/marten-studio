@@ -6,7 +6,7 @@ using DataStudio.Database.Services;
 namespace DataStudio.Fisher.Internal;
 
 /// <summary>
-/// Refuses to start the Fisher module beside any DataStudio.Sqlite, DataStudio (the shell), DataStudio.Database.Core or DataStudio.Database (the kit) but its own build - including none at all.
+/// Refuses to start the Fisher module beside any DataStudio.Sqlite, DataStudio (the shell), DataStudio.Database.Core, DataStudio.Database (the database kit) or DataStudio.JasperFx (the store kit) but its own build - including none at all.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -44,10 +44,51 @@ internal static class FisherVersionGuard
     /// <summary>The database kit's assembly name, checked the same way.</summary>
     internal const string DatabaseKitAssemblyName = "DataStudio.Database";
 
-    /// <summary>Throws unless the DataStudio.Sqlite, DataStudio, DataStudio.Database.Core and DataStudio.Database this process loads are the builds this DataStudio.Fisher was built with.</summary>
+    /// <summary>The store kit's assembly name, checked the same way (D53: the module names the kit directly, for the pages and services it answers).</summary>
+    internal const string StoreKitAssemblyName = "DataStudio.JasperFx";
+
+    /// <summary>Throws unless the DataStudio.Sqlite, DataStudio, DataStudio.Database.Core, DataStudio.Database and DataStudio.JasperFx this process loads are the builds this DataStudio.Fisher was built with.</summary>
     /// <exception cref="InvalidOperationException">Any is missing, or is another version.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void Ensure() => Ensure(typeof(FisherVersionGuard).Assembly, LoadSqlite, LoadShell, LoadDatabaseCore, LoadDatabaseKit);
+    public static void Ensure() => Ensure(typeof(FisherVersionGuard).Assembly, LoadSqlite, LoadShell, LoadDatabaseCore, LoadDatabaseKit, LoadStoreKit);
+
+    /// <summary>
+    /// The whole check with the five assemblies supplied - the seam the tests use: the four <see cref="Ensure(Assembly, Func{Assembly}, Func{Assembly}, Func{Assembly}, Func{Assembly})" /> checks, then the store kit.
+    /// </summary>
+    /// <param name="fisherAssembly">DataStudio.Fisher's own assembly, whose version is the one required.</param>
+    /// <param name="loadSqlite">Loads the SQLite module's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <param name="loadShell">Loads the shell's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <param name="loadDatabaseCore">Loads the database core's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <param name="loadDatabaseKit">Loads the database kit's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <param name="loadStoreKit">Loads the store kit's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <exception cref="InvalidOperationException">Any is missing, or is another version.</exception>
+    internal static void Ensure(
+        Assembly fisherAssembly,
+        Func<Assembly> loadSqlite,
+        Func<Assembly> loadShell,
+        Func<Assembly> loadDatabaseCore,
+        Func<Assembly> loadDatabaseKit,
+        Func<Assembly> loadStoreKit)
+    {
+        Ensure(fisherAssembly, loadSqlite, loadShell, loadDatabaseCore, loadDatabaseKit);
+        EnsureStoreKit(fisherAssembly, loadDatabaseCore, loadStoreKit);
+    }
+
+    /// <summary>
+    /// The store kit through the core's own comparison, which is compiled only here and so only once the core is known to be loadable (the four checks before it loaded it), with the same sentence
+    /// for a core of another build whose check cannot be called as the four.
+    /// </summary>
+    private static void EnsureStoreKit(Assembly fisherAssembly, Func<Assembly> loadDatabaseCore, Func<Assembly> loadStoreKit)
+    {
+        try
+        {
+            CompareStoreKit(fisherAssembly, loadStoreKit);
+        }
+        catch (Exception e) when (e is MissingMemberException or TypeLoadException)
+        {
+            throw new InvalidOperationException(SkewWording(ReleaseVersion(fisherAssembly), FoundVersion(loadDatabaseCore())), e);
+        }
+    }
 
     /// <summary>The whole check with the four assemblies supplied - a seam the tests use: the core first (its absence is answered here), then the SQLite module, the shell and the kit.</summary>
     /// <param name="fisherAssembly">DataStudio.Fisher's own assembly, whose version is the one required.</param>
@@ -148,6 +189,11 @@ internal static class FisherVersionGuard
         StudioVersionGuard.Ensure(PackageName, fisherAssembly, DatabaseKitAssemblyName, loadDatabaseKit);
     }
 
+    /// <summary>The store kit's comparison, through the core's guard: the second method that names a type of another package, compiled on its own.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void CompareStoreKit(Assembly fisherAssembly, Func<Assembly> loadStoreKit) =>
+        StudioVersionGuard.Ensure(PackageName, fisherAssembly, StoreKitAssemblyName, loadStoreKit);
+
     /// <summary>An assembly's informational version up to the <c>+</c> build metadata, or its assembly version, or <c>?</c>.</summary>
     private static string ReleaseVersion(Assembly assembly)
     {
@@ -178,4 +224,8 @@ internal static class FisherVersionGuard
     /// <summary>Loads the database kit by name, for the same reason and from a method of its own.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Assembly LoadDatabaseKit() => Assembly.Load(new AssemblyName(DatabaseKitAssemblyName));
+
+    /// <summary>Loads the store kit by name, for the same reason and from a method of its own.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static Assembly LoadStoreKit() => Assembly.Load(new AssemblyName(StoreKitAssemblyName));
 }

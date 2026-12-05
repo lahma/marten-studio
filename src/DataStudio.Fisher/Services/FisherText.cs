@@ -31,7 +31,7 @@ internal static class FisherText
 /// place for them to be read, pinned and reworded (<c>FisherWordsTests</c>), beside <see cref="FisherText" />, which holds the words the shared studio says in this module's name.
 /// No sentence names another module's product or driver, and none carries a connection string: a file is named by its path's file name, never by its path.
 /// </summary>
-internal static class FisherWords
+internal static partial class FisherWords
 {
     /// <summary>A store that could not be built, or whose databases could not be listed, said of a sweep with no visitor.</summary>
     /// <param name="key">The store's key.</param>

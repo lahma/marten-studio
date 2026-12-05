@@ -26,6 +26,9 @@ The sixth preview of 3.0.
   events, dead letters and flow, projections, the overview, stores, tenants and configuration; it references `JasperFx.Events`, floor `3.20.0`, and no
   store library). `DataStudio.Marten` depends on exactly its own `DataStudio.JasperFx`, and `AddMarten()` refuses to start beside another build of it; a
   host never references it. Every page keeps its address, and no word, audit entry, log event id or template moves.
+- `DataStudio.Fisher` (not packed yet) takes the store kit and gains one public option, `FisherOptions.RebuildShardTimeout` (default one hour, at least one minute): how long a
+  projection rebuild gives each shard, as the Marten module's. `AddFisher()` refuses to start beside another build of the store kit, and a capability the module does not offer
+  (`ManageDeadLetters`, `RunLinqQueries`, `ViewDatabaseActivity`) is off for the store kit's pages rather than an error.
 - **Breaking:** events 9207 (`ProjectionRebuildStarted`) and 9208 (`ProjectionRebuildFinished`), the error log of a failed operation such as a
   rebuild, and the Debug line of a record search link that failed, log under `DataStudio.StoreKit.*` (for example `DataStudio.StoreKit.Services.Projections.StudioOperationTracker`); a host that filters logs
   on their `DataStudio.Marten.*` category filters on `DataStudio.StoreKit` too, or on `DataStudio`.
