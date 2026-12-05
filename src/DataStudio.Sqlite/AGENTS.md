@@ -1,6 +1,6 @@
 # AGENTS.md: the SQLite module
 
-The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the product is, its two constraints, the hard rules and decisions that hold in every directory, and the index of all of them. This file holds what applies only to the SQLite module, which is not packed yet. Rules and decisions keep their numbers wherever they live; each one's full text is in the topic document it names, which wins where they differ.
+The [root AGENTS.md](../../AGENTS.md) applies here as everywhere: what the product is, its two constraints, the hard rules and decisions that hold in every directory, and the index of all of them. This file holds what applies only to the SQLite module. Rules and decisions keep their numbers wherever they live; each one's full text is in the topic document it names, which wins where they differ.
 
 **Read first.** The guard, with D13 (the Postgres console's) beside it: [sql-and-catalog.md](../../docs/maintainers/sql-and-catalog.md#d52) (D52); what the module builds on: [architecture.md](../../docs/maintainers/architecture.md#d51) (D51) and [the database kit's file](../DataStudio.Database/AGENTS.md); [hard-rules.md](../../docs/maintainers/hard-rules.md) rules 4, 5 and 16; the package's one dependency: [build/AGENTS.md](../../build/AGENTS.md) (the package budget).
 

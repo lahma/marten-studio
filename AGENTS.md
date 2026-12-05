@@ -26,9 +26,9 @@ endpoint pipeline:
   `DataStudio.Kafka.Confluent` is its Confluent.Kafka driver, `DataStudio.Kafka.Dekaf` its Dekaf driver, and `DataStudio.Kafka.Wolverine` lists a Wolverine application's clusters and topics.
 - **The database kit** is what the database modules share, and a host never references it (D51): `DataStudio.Database.Core` (no ASP.NET Core, no
   driver) holds the scope, the source seam, the browser's model and the words, settings and log events every database module answers, and
-  `DataStudio.Database` the pages and services built on it. The SQLite module (`DataStudio.Sqlite`) is being built on them and is not packed yet.
+  `DataStudio.Database` the pages and services built on it. The SQLite module (`DataStudio.Sqlite`) is built on them too.
 
-That is eleven packages at one version, each pinned exactly to the ones below it. Data Studio is not a standalone
+That is twelve packages at one version, each pinned exactly to the ones below it. Data Studio is not a standalone
 application, a fleet monitor or a connection-string tool. Everything the Marten module knows, it knows because the host
 configured Marten that way: aliases, duplicated fields, soft delete, tenancy, projections and metadata columns all come from
 `StoreOptions`. That is the whole reason a Marten UI is better than pgAdmin, and it is why the data layer is keyed on
@@ -254,7 +254,7 @@ framework reference; the kit (`DataStudio.Database`) takes the shell and the cor
 The Postgres module takes the shell, the kit and `DataStudio.Postgres.Diagnostics`, each at exactly its own version, plus the framework reference. The Marten module takes two dependencies
 (`Marten`, floor `10.0.0-rc.4` and below 11.0.0, and the Postgres module at exactly its own version), plus the framework reference; it has no direct `Npgsql`, which
 arrives through `Weasel.Postgresql`. The engine (`DataStudio.Postgres.Diagnostics`) takes the core at exactly its own version, `Npgsql` (floor `9.0.4`) and four
-`Microsoft.Extensions.*` abstractions (floor `10.0.0`), with no framework reference at all. The SQLite module (`DataStudio.Sqlite`, not packed yet) takes
+`Microsoft.Extensions.*` abstractions (floor `10.0.0`), with no framework reference at all. The SQLite module (`DataStudio.Sqlite`) takes
 the shell, the core, the kit and `Microsoft.Data.Sqlite.Core` (floor `8.0.0`), never a native SQLite bundle. The Kafka module takes the shell and
 `DataStudio.Kafka.Core`, each at exactly its own version, plus the framework reference; the Kafka engine takes three `Microsoft.Extensions.*` abstractions (floor `10.0.0`, nothing it takes raises it)
 and no Kafka client; the Confluent driver `DataStudio.Kafka.Confluent` takes `DataStudio.Kafka.Core` at exactly its own version, `Confluent.Kafka` (floor
@@ -337,7 +337,7 @@ longer exists. The roots in brief:
 - `src/DataStudio/` is the shell; `src/DataStudio.Database.Core/` and `src/DataStudio.Database/` are the database core and the database kit under every
   database module (D51); `src/DataStudio.Postgres/` is the Postgres module, with no Marten, and
   `src/DataStudio.Postgres.Diagnostics/` the engine under it; `src/DataStudio.Marten/` holds the Marten screens and checks;
-  `src/DataStudio.Sqlite/` is the SQLite module, not packed yet;
+  `src/DataStudio.Sqlite/` is the SQLite module;
   `src/DataStudio.Kafka/`, `src/DataStudio.Kafka.Core/`, `src/DataStudio.Kafka.Confluent/`, `src/DataStudio.Kafka.Dekaf/` and `src/DataStudio.Kafka.Wolverine/` are the Kafka module, its engine,
   the engine's Confluent.Kafka and Dekaf drivers and its Wolverine adapter. A module has `Components/`, `Services/` and, where it has SQL, `Internal/Sql/` (hard rule 4).
 - `analyzers/` holds DS1305, the culture guard every project under `src/` compiles with (`src/Directory.Build.props`).
@@ -358,7 +358,7 @@ projects that set `DataStudioPostgresPinsNpgsql`, and the shell they reference, 
 
 ```powershell
 .\build.ps1 Test                           # restore, compile, run all nine test projects
-.\build.ps1 Pack                           # the eleven NuGet packages into artifacts/packages
+.\build.ps1 Pack                           # the twelve NuGet packages into artifacts/packages
 dotnet test tests\DataStudio.Marten.Tests   # one fast suite alone
 ```
 
