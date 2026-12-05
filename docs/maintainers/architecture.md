@@ -378,7 +378,11 @@ records, which no engine's catalog letter reaches, and the foreign keys), `IData
 `IDatabaseRowSource` (a read session opened after the gate, the statements and their cells, and whether a relation is too large to count without asking)
 and `IRelationshipGraphRules` (what a store hides from the graph; none by default). A relation with no row key is walked by its engine's locator, and the
 locator opens a row (its page, its cells, its references) only where the engine says it is stable enough (`RowLocator.OpensRows`: SQLite's `rowid`, never
-Postgres's `ctid`, which an update moves). A module registers them and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
+Postgres's `ctid`, which an update moves). What a module's catalog has and lacks reaches the pages as neutral facts, never as a test of which module it is:
+the object categories it lists (`StudioDescriptor.ObjectCategories`), whether it knows a relation's size, keeps object comments or a table's own definition
+(`DatabaseText.KnowsRelationSizes`, `HasObjectComments`, `TablesHaveDefinitions`, the last read through `IDatabaseCatalogSource.ReadTableDefinitionAsync`), and
+whether a filter's values carry a kind (`FilterValuesHaveKinds`); a size it does not know is unknown, never zero. A list's withhold probe runs inside the page's
+one guarded read. A module registers them and then calls `DatabaseKitRegistration.AddDatabaseBrowser`; `AddDatabaseKit` registers
 only what resolves from the kit, the shell and the core, so a module with no browser yet still builds in Development.
 
 *What did not move.* The kits change no address, sentence, log event id or audit entry of the modules they came from. The public-API baselines are as they were; the

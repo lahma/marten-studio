@@ -42,7 +42,7 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
    formatting characters removed). `NoSqlTextOutsideBuildersTests` holds the text of all four folders: no statement is written as a literal into a
    command anywhere else. The shell, the database core and kit, and the Kafka module and engine have no SQL at all.
 5. **Every mutating operation, and every read authorized like a write, is capability-gated in the service layer,
-   and audited.** (The Postgres module has only the latter: `RunSql`, `BrowseDatabase`, `ViewDefinitions` and `ViewDatabaseActivity`. So does the SQLite module: so far, measuring table sizes on its Storage page ("Measure table sizes", under `BrowseDatabase`, because it reads every page of the file; REVIEW-2B).)
+   and audited.** (The Postgres module has only the latter: `RunSql`, `BrowseDatabase`, `ViewDefinitions` and `ViewDatabaseActivity`. So does the SQLite module: so far, measuring table sizes on its Storage page ("Measure table sizes", under `BrowseDatabase`, because it reads every page of the file; REVIEW-2B), through the kit's `DatabaseAccess.RequireBrowseAsync` like every browse read.)
    Hiding a button is
    a UI convenience; the refusal has to live where the operation does, because a Blazor circuit is a
    long-lived object a client can drive. `StudioCapabilityGuard.Require(…)` → scope resolution (with
