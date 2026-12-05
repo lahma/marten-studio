@@ -231,6 +231,9 @@ public class FisherReadsLeaveTheFileAloneTests
         FisherSchema schema = await file.SchemaAsync();
 
         await using SqliteConnectionScope keeper = new(file.ConnectionString + ";Mode=ReadWrite;Pooling=False");
+        // The keeper reads once before the first look, so it is what holds the -wal and -shm: the store's pooled connections can be closed at any
+        // moment by another test's SqliteConnection.ClearAllPools (process-wide), and a sidecar that comes and goes with them is not this test's subject.
+        keeper.Scalar("select count(*) from sqlite_master");
         Folder before = Look(file.Folder, keeper);
 
         FisherStatement[] reads = [.. EveryRead(schema, file.StreamId, "*DEFAULT*")];
@@ -263,6 +266,9 @@ public class FisherReadsLeaveTheFileAloneTests
         FisherSchema schema = await file.SchemaAsync();
 
         await using SqliteConnectionScope keeper = new(file.ConnectionString + ";Mode=ReadWrite;Pooling=False");
+        // The keeper reads once before the first look, so it is what holds the -wal and -shm: the store's pooled connections can be closed at any
+        // moment by another test's SqliteConnection.ClearAllPools (process-wide), and a sidecar that comes and goes with them is not this test's subject.
+        keeper.Scalar("select count(*) from sqlite_master");
         Folder before = Look(file.Folder, keeper);
 
         foreach (FisherStatement read in EveryRead(schema, "stream-1", FisherStoreFile.Acme))
