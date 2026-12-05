@@ -6,7 +6,7 @@ using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 
-using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
+using ListPage = DataStudio.StoreKit.Components.Pages.Documents.Documents;
 using DataStudio.Database.Services.Query;
 using DataStudio.Database.Services.Database;
 

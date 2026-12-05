@@ -4,7 +4,7 @@ using DataStudio.Marten.Tests.Support;
 using Bunit;
 
 
-using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
+using ListPage = DataStudio.StoreKit.Components.Pages.Documents.Documents;
 
 namespace DataStudio.Marten.Tests.Documents;
 

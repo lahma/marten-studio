@@ -103,7 +103,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
     /// silently truncated, because a bulk delete that quietly did nine tenths of the job is worse than
     /// one that did none.
     /// </remarks>
-    public const int MaxBulkDeleteIds = 500;
+    public const int MaxBulkDeleteIds = DocumentLimits.MaxBulkDeleteIds;
 
     /// <summary>
     /// How long a save waits for the row it is about to overwrite before it gives up.

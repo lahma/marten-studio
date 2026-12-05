@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
 
-using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
+using ListPage = DataStudio.StoreKit.Components.Pages.Documents.Documents;
 
 namespace DataStudio.Marten.Tests.Shapes;
 

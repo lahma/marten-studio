@@ -1,5 +1,5 @@
 @using DataStudio.Components.Json
-@using DataStudio.Marten.Services.Documents
+@inject IStoreSettings Settings
 
 @*
     What saving would do, in two answers that are not the same answer (D7).
@@ -47,30 +47,30 @@
 
             @if (preview.StoreCheck is { } check)
             {
-                <section class="ms-write-preview-section ms-write-preview-marten" data-verdict="@check.Verdict">
-                    <h4 class="ms-write-preview-title">What Marten's own preview keeps</h4>
+                <section class="ms-write-preview-section ms-write-preview-store" data-verdict="@check.Verdict">
+                    <h4 class="ms-write-preview-title">@Settings.StoreText.PreviewHeading</h4>
                     @switch (check.Verdict)
                     {
                         case StorePreviewVerdict.Agrees:
-                            <p class="ms-muted">Marten's own preview of this save keeps exactly what the round trip above keeps.</p>
+                            <p class="ms-muted">@Settings.StoreText.PreviewAgrees</p>
                             break;
 
                         case StorePreviewVerdict.Disagrees:
                             <p class="ms-alert ms-alert-warning" role="note">
-                                Marten's own preview of this save keeps something different from the round trip above.
+                                @Settings.StoreText.PreviewDisagrees
                                 The save is the studio's round trip; read both before saving.
                             </p>
                             <JsonDiff Before="@preview.RoundTrippedJson"
                                       After="@check.StoreJson"
                                       RemovedTitle="Only the round trip keeps"
                                       ChangedTitle="Kept differently"
-                                      AddedTitle="Only Marten keeps"
+                                      AddedTitle="@Settings.StoreText.PreviewOnlyStoreKeeps"
                                       EmptyText="The two agree." />
                             break;
 
                         case StorePreviewVerdict.Refused:
                             <p class="ms-alert ms-alert-warning" role="note">
-                                Marten's own preview refused this edit, as its own save of it would: @check.Reason
+                                @Settings.StoreText.PreviewRefusedLead @check.Reason
                             </p>
                             break;
 

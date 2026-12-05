@@ -1,5 +1,6 @@
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
+using DataStudio.Marten.Services.Documents;
 
 namespace DataStudio.Marten.Tests.Support;
 
@@ -12,7 +13,7 @@ namespace DataStudio.Marten.Tests.Support;
 /// readable than a call-matching DSL. The recorded request is what lets a test assert that pressing "Run
 /// anyway" actually changes what is asked for, rather than only what is drawn.
 /// </remarks>
-internal sealed class FakeDocumentDataService : IDocumentDataService
+internal sealed class FakeDocumentDataService : IDocumentDataService, IDocumentWhatIfService
 {
     /// <summary>The rail the pages are given.</summary>
     public CollectionRail Rail { get; set; } = new([]);

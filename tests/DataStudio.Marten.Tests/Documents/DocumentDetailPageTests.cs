@@ -6,7 +6,7 @@ using DataStudio.Marten.Tests.Components;
 
 using Microsoft.AspNetCore.Components.Web;
 
-using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
+using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
 using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 
 namespace DataStudio.Marten.Tests.Documents;

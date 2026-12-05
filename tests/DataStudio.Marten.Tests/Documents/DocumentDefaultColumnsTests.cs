@@ -8,7 +8,7 @@ using DataStudio.Marten.Tests.Support;
 
 using Npgsql;
 
-using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
+using ListPage = DataStudio.StoreKit.Components.Pages.Documents.Documents;
 using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Marten.Tests.Documents;

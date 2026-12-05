@@ -1,7 +1,7 @@
 using DataStudio.Components.Shared;
 using DataStudio.Database.Services.Query;
 
-namespace DataStudio.Marten.Components.Pages.Documents;
+namespace DataStudio.StoreKit.Components.Pages.Documents;
 
 /// <summary>
 /// The documents components' model helpers: the shared <see cref="ComponentModel" /> reads, and the two URL tokens

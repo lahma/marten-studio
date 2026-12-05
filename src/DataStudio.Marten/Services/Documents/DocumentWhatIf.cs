@@ -27,26 +27,9 @@ internal interface IDocumentWhatIfService
         CancellationToken cancellationToken = default);
 }
 
-/// <summary>
-/// The what-if as the documents page has always called it, on the data service it holds: answered by the service when it is the Marten module's (<see cref="IDocumentWhatIfService" />), and "not compared"
-/// by any other. The bridge until the page reads the slot.
-/// </summary>
+/// <summary>The what-if candidates the Marten module's data service puts on a page of the list, as the slot component reads them back (the kit holds them opaque).</summary>
 internal static class DocumentWhatIfExtensions
 {
-    extension(IDocumentDataService data)
-    {
-        /// <summary>See <see cref="IDocumentWhatIfService.WhatIfAsync" />.</summary>
-        public Task<WhatIfResult> WhatIfAsync(
-            StudioScope scope,
-            string alias,
-            DocumentListRequest request,
-            HypotheticalIndex index,
-            CancellationToken cancellationToken = default) =>
-            data is IDocumentWhatIfService service
-                ? service.WhatIfAsync(scope, alias, request, index, cancellationToken)
-                : Task.FromResult(WhatIfResult.NotCompared(index, "Not compared: this store has no what-if."));
-    }
-
     /// <summary>The indexes a page of the list offers to imagine.</summary>
     /// <param name="page">The page.</param>
     public static IReadOnlyList<HypotheticalIndex> WhatIfIndexesOf(DocumentPage page) => [.. page.WhatIf.OfType<HypotheticalIndex>()];

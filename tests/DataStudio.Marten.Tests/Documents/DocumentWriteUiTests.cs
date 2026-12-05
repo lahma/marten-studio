@@ -5,7 +5,7 @@ using Bunit;
 using DataStudio.Marten.Services;
 using DataStudio.Services.Json;
 
-using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
+using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
 using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 using DataStudio.Database.Services;
 using Microsoft.AspNetCore.Components.Web;

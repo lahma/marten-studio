@@ -1,6 +1,6 @@
 using Microsoft.JSInterop;
 
-namespace DataStudio.Marten.Components.Pages.Documents;
+namespace DataStudio.StoreKit.Components.Pages.Documents;
 
 /// <summary>
 /// Whether a failed JavaScript call means "there is no browser to talk to" rather than "the code is

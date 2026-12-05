@@ -2,16 +2,10 @@
 @using DataStudio.Database.Components.Shared
 @using DataStudio.Database.Services
 @using DataStudio.Database.Services.Query
-@page "/marten/documents"
-@page "/marten/documents/{Alias}"
+@page "/store/documents"
+@page "/store/documents/{Alias}"
 @using System.Text.Json
-@using Microsoft.Extensions.Options
-@using DataStudio.Marten.Services.Documents
-@using DataStudio.Marten.Services.Query
-@using DataStudio.Postgres.Components.Pages.Query
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
-@using DataStudio.Postgres.Services.Query
+@using DataStudio.StoreKit.Components.Shapes
 @implements IAsyncDisposable
 @inject IDocumentDataService Data
 @inject IDocumentWriteService Writes
@@ -23,8 +17,9 @@
 @inject StudioAuthorization Authorization
 @inject ToastService Toasts
 @inject NavigationManager Navigation
-@inject IOptions<MartenOptions> Options
 @inject IJSRuntime JsRuntime
+@inject IStoreSettings Settings
+@inject StoreSlots Slots
 
 <PageTitle>@(Alias is { Length: > 0 } ? Alias + " — Documents" : "Documents")</PageTitle>
 
@@ -49,9 +44,7 @@
                 <div class="ms-empty">
                     <p class="ms-empty-title">Pick a collection</p>
                     <p class="ms-empty-description">
-                        Every document type this application registered with Marten is on the left, with the
-                        tables the database has that no mapping claims underneath them. Everything the studio
-                        shows here it learned from <code>StoreOptions</code>.
+                        @Settings.StoreText.PickCollectionLead <code>StoreOptions</code>.
                     </p>
                 </div>
             }
@@ -82,27 +75,16 @@
     private CollectionRail rail = new([]);
     private CollectionInfo? collection;
     private DocumentPage list = new();
-    private WhatIfSource? whatIf;
+    private IDictionary<string, object?>? whatIfParameters;
     private RecentDocuments recent = RecentDocuments.None;
 
     /// <summary>
-    /// X2: the list's "What if?" - the index Marten would create for each of the advice's lines that declares one on a column this
-    /// list's statement already reads - planned again from the request this list was read with (<see cref="IDocumentWhatIfService.WhatIfAsync" />).
+    /// X2: the list's "What if?" - the slot the module fills with the what-if of the index it would create for each of the advice's lines that declares one on a column this
+    /// list's statement already reads, planned again from the request this list was read with. <see langword="null" /> when the list offers none.
     /// </summary>
-    private WhatIfSource? WhatIfFor(DocumentPage page, string alias, DocumentListRequest request) =>
-        page.WhatIf.Count == 0 ? null : new WhatIfSource
-        {
-            Candidates = DocumentWhatIfExtensions.WhatIfIndexesOf(page),
-            Note = "Each is the index Marten would create for the advice's line, imagined under this list's own statement. A Duplicate "
-                   + "line adds a column, which hypopg cannot imagine: LINQ mode on the Query page plans Marten's own statement for that.",
-            RunAsync = async (index, token) =>
-            {
-                StudioScope? scope = State.ActiveScope;
-                return scope is null
-                    ? WhatIfResult.NotCompared(index, "Not compared: no database is selected.")
-                    : await Data.WhatIfAsync(scope, alias, request, index, token);
-            },
-        };
+    private static IDictionary<string, object?>? WhatIfFor(StudioScope scope, DocumentPage page, string alias, DocumentListRequest request) =>
+        page.WhatIf.Count == 0 ? null : DocumentsWhatIfSlot.Parameters(scope, alias, page.WhatIf, request);
+
     private string? loadError;
 
     /// <summary>1.2-SHAPE: the alias whose shape check is open, or <see langword="null" />.</summary>
@@ -309,9 +291,9 @@
                 else
                 {
                     DocumentListRequest request = BuildRequest();
-                    whatIf = null;
+                    whatIfParameters = null;
                     list = await Data.ListAsync(scope, alias, request, token);
-                    whatIf = WhatIfFor(list, alias, request);
+                    whatIfParameters = WhatIfFor(scope, list, alias, request);
                     Browser.RememberPage(alias, [.. list.Rows.Select(static x => x.Id)], CurrentRelativeUrl());
                 }
             }
@@ -353,7 +335,7 @@
 
     private int CurrentPage => Math.Max(1, PageNumber ?? 1);
 
-    private int PageSize => Math.Clamp(Size ?? Options.Value.DefaultPageSize, 1, Options.Value.MaxPageSize);
+    private int PageSize => Math.Clamp(Size ?? Settings.DefaultPageSize, 1, Settings.MaxPageSize);
 
     private CancellationToken ResetCancellation()
     {
@@ -402,13 +384,13 @@
                    table" is something a person can act on; a blank where a size should be is not. *@
                 @if (list.Estimate.IsUnknown)
                 {
-                    <span class="ms-doc-subtitle" title="@(list.Estimate.Reason ?? "Postgres has never analysed this table, so there is no estimate to report. Use the = button beside the collection for an exact count.")">
+                    <span class="ms-doc-subtitle" title="@(list.Estimate.Reason ?? Settings.StoreText.NeverAnalysedEstimateTitle)">
                         unknown size
                     </span>
                 }
                 else if (!list.Estimate.IsUnavailable)
                 {
-                    <span class="ms-doc-subtitle" title="@(list.Estimate.Reason ?? (list.Estimate.IsEstimate ? "Estimated from pg_class.reltuples (D8)" : "Exact count"))">
+                    <span class="ms-doc-subtitle" title="@(list.Estimate.Reason ?? (list.Estimate.IsEstimate ? Settings.StoreText.EstimatedCountTitle : "Exact count"))">
                         @(list.Estimate.IsEstimate ? "~" : string.Empty)@list.Estimate.Value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) documents
                     </span>
                 }
@@ -440,8 +422,8 @@
                                  SoftDeleted="@(collection?.Flags.SoftDeleted ?? false)"
                                  Deleted="@Deleted"
                                  PageSize="PageSize"
-                                 MaxPageSize="Options.Value.MaxPageSize"
-                                 MaxOffset="Internal.Sql.DocumentQueryBuilder.MaxOffset"
+                                 MaxPageSize="Settings.MaxPageSize"
+                                 MaxOffset="DocumentLimits.MaxOffset"
                                  OffsetPaging="OffsetPaging"
                                  AvailableModel="list.AvailableColumns"
                                  SelectedModel="list.Columns"
@@ -462,10 +444,10 @@
                                     Blocked="@(list.State == DocumentListState.BlockedByVerdict)"
                                     OnRunAnyway="RunAnywayAsync" />
 
-                @if (whatIf is not null && Capabilities.IsEnabled(StudioCapability.RunLinqQueries))
+                @if (whatIfParameters is not null && Slots.DocumentsWhatIf is { } whatIfSlot && Capabilities.IsEnabled(StudioCapability.RunLinqQueries))
                 {
-                    @* X2: the index Marten would create for the advice's line, imagined under this list's own statement. *@
-                    <WhatIfPanel Source="whatIf" />
+                    @* X2: the index the store would create for the advice's line, imagined under this list's own statement: the module's slot. *@
+                    <DynamicComponent Type="whatIfSlot" Parameters="whatIfParameters" />
                 }
 
                 @if (list.State == DocumentListState.Failed)
@@ -496,7 +478,7 @@
                     <KeysetPager OffsetPaging="OffsetPaging"
                                  Page="CurrentPage"
                                  PageSize="PageSize"
-                                 MaxOffset="Internal.Sql.DocumentQueryBuilder.MaxOffset"
+                                 MaxOffset="DocumentLimits.MaxOffset"
                                  HasMore="list.HasMore"
                                  HasPrevious="@(cursorHistory.Count > 0)"
                                  RowCount="list.Rows.Count"
@@ -533,7 +515,7 @@
                 <h1 class="ms-page-title">Recent</h1>
                 <span class="ms-doc-subtitle">
                     The most recently written documents across every collection that keeps
-                    <code>mt_last_modified</code>.
+                    <code>@Settings.StoreText.LastModifiedColumn</code>.
                 </span>
             </div>
 
@@ -567,7 +549,7 @@
                                         }
                                         else
                                         {
-                                            <text>No collection in this store keeps <code>mt_last_modified</code>, so there is
+                                            <text>No collection in this store keeps <code>@Settings.StoreText.LastModifiedColumn</code>, so there is
                                             nothing to order by.</text>
                                         }
                                     </td>
@@ -795,8 +777,7 @@
         : $"Delete {selected.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} documents?";
 
     private string BulkMessage => collection is { Flags.SoftDeleted: true }
-        ? $"'{Alias}' is soft-deleted, so these rows stay in the table and Marten's own queries stop " +
-          "returning them. Each one can be undeleted from its own page."
+        ? Settings.StoreText.BulkSoftDeleteMessage(Alias ?? string.Empty)
         : $"'{Alias}' is not soft-deleted, so these rows are removed from the table. There is no undo.";
 
     /// <summary>

@@ -1,5 +1,4 @@
 @using System.Globalization
-@using DataStudio.Marten.Services.Documents
 
 @*
     What a selection can do, pinned to the bottom of the list while there is one.
@@ -58,7 +57,7 @@
     public bool Busy { get; set; }
 
     /// <summary>
-    /// Whether <see cref="MartenOptions.WriteAuthorizationPolicy" /> lets this visitor delete
+    /// Whether <c>MartenOptions.WriteAuthorizationPolicy</c> lets this visitor delete
     /// documents in the scope on screen. Evaluated once per load by the page, which holds the scope.
     /// </summary>
     /// <remarks>
@@ -85,7 +84,7 @@
     /// The most ids one call will take. The same number the service refuses above, said here so that the
     /// refusal is not the first time anybody hears about it.
     /// </summary>
-    private static int Cap => DocumentWriteService.MaxBulkDeleteIds;
+    private static int Cap => DocumentLimits.MaxBulkDeleteIds;
 
     private bool OverCap => Count > Cap;
 

@@ -334,7 +334,7 @@ public class SqlConsoleReachTests
         harness.Policies.Allow(static resource =>
             resource.Capability != nameof(StudioCapability.RunLinqQueries) || resource.StoreName != MartenStoreRegistry.DefaultStoreKey);
 
-        WhatIfResult result = await harness.Documents.WhatIfAsync(
+        WhatIfResult result = await harness.DocumentWhatIf.WhatIfAsync(
             new StudioScope("DEFAULT", string.Empty, null), Harness.Alias, new DocumentListRequest(), Imagined, Token);
 
         result.Refusal.Should().Be(DataStudio.Database.Services.Database.DatabaseRefusal.WritePolicy, result.Reason);
@@ -405,7 +405,7 @@ public class SqlConsoleReachTests
 
         public ISqlConsoleService Console => scope.ServiceProvider.GetRequiredService<ISqlConsoleService>();
 
-        public IDocumentDataService Documents => scope.ServiceProvider.GetRequiredService<IDocumentDataService>();
+        public IDocumentWhatIfService DocumentWhatIf => scope.ServiceProvider.GetRequiredService<IDocumentWhatIfService>();
 
         public ILinqQueryService Linq => scope.ServiceProvider.GetRequiredService<ILinqQueryService>();
 

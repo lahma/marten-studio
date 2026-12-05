@@ -7,7 +7,7 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 
 using ReferencedByModel = DataStudio.Database.Services.Relationships.ReferencedBy;
-using ReferencedByPanel = DataStudio.Marten.Components.Pages.Documents.ReferencedBy;
+using ReferencedByPanel = DataStudio.StoreKit.Components.Pages.Documents.ReferencedBy;
 using DataStudio.Database.Components.Pages.Relationships;
 using DataStudio.Database.Components.Shared;
 using DataStudio.Database.Services.Relationships;
