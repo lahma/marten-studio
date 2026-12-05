@@ -233,7 +233,7 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
 
             foreach (FisherFile file in visible)
             {
-                databases.Add(new DatabaseOverview(file.Identity, file.FileName.Length == 0 ? file.Identity : file.FileName, Server: null, schemaNames, null, file.Exists ? null : FisherWords.NoFileYet));
+                databases.Add(new DatabaseOverview(file.Identity, file.FileName.Length == 0 ? file.Identity : file.FileName, Server: null, schemaNames, null, RemarkOf(file)));
             }
 
             return (databases, visible.Find(static x => x.Exists));
@@ -246,6 +246,18 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
 
             return ([new DatabaseOverview(string.Empty, string.Empty, string.Empty, [], FisherWords.DatabasesCouldNotBeListed(exception.GetType().Name))], null);
         }
+    }
+
+    /// <summary>
+    /// What the module says beside a database's name: that its file is not there yet, for a file that has a name and does not exist. A store with no file name at all (an empty or unreadable
+    /// <c>Data Source</c>) never has a file to wait for, so it gets no remark.
+    /// </summary>
+    /// <param name="file">The database's file.</param>
+    internal static string? RemarkOf(FisherFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        return file.FileName.Length > 0 && !file.Exists ? FisherWords.NoFileYet : null;
     }
 
     /// <summary>

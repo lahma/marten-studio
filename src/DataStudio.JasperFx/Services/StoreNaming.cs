@@ -12,8 +12,7 @@ internal static class StoreNaming
         !string.Equals(displayName, key, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// What ends a tenancy's words before a second sentence follows: a full stop and a space, or a space alone where the words already end in one. A module's words are phrases
-    /// ("A database per tenant, configured") and none ends in a full stop, but a host's own tenancy name could.
+    /// What ends a tenancy's words before a second sentence follows: a full stop and a space, or a space alone where the words already end in one (no module's words do today).
     /// </summary>
     /// <param name="words">The first sentence.</param>
     public static string SentenceEnd(string words) =>
