@@ -187,7 +187,7 @@ public sealed class FisherStoreOwnershipTests
     private static Action<StoreOptions> ConfigureArchive(string path) =>
         options =>
         {
-            options.Connection("Data Source=" + path);
+            options.Connection(UnpooledSqlite.For(path));
             options.DatabaseSchemaName = "reports";
             options.Schema.For<Part>();
             options.Events.StreamIdentity = StreamIdentity.AsString;

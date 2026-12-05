@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using DataStudio.Fisher.Internal.Sql;
+using DataStudio.Fisher.Tests.Support;
 using DataStudio.Sqlite.Internal.Sql;
 
 using Fisher;
@@ -120,7 +121,7 @@ internal sealed class FisherStoreFile : IAsyncDisposable
 
     public string FilePath => Path.Combine(Folder, "store.db");
 
-    public string ConnectionString => "Data Source=" + FilePath;
+    public string ConnectionString => UnpooledSqlite.For(FilePath);
 
     public Guid CustomerId { get; private set; }
 
@@ -143,7 +144,7 @@ internal sealed class FisherStoreFile : IAsyncDisposable
     /// <summary>Applies the options that every variant shares onto a store's configuration.</summary>
     public static void Configure(StoreOptions options, string file, bool tenanted, bool withExtraDuplicate = false, bool withGhost = false, bool singleTenantedEvents = false)
     {
-        options.Connection("Data Source=" + file);
+        options.Connection(UnpooledSqlite.For(file));
 
         if (singleTenantedEvents)
         {
@@ -294,7 +295,7 @@ internal sealed class FisherStoreFile : IAsyncDisposable
 
     private bool stopped;
 
-    /// <summary>Disposes the store and every pooled connection, so that nothing holds the file open: what a host that is not running leaves behind.</summary>
+    /// <summary>Disposes the store, so that nothing holds the file open (its connections are unpooled and close when their use ends): what a host that is not running leaves behind.</summary>
     public async Task StopStoreAsync()
     {
         if (stopped)
@@ -304,7 +305,6 @@ internal sealed class FisherStoreFile : IAsyncDisposable
 
         stopped = true;
         await Store.DisposeAsync();
-        SqliteConnection.ClearAllPools();
     }
 
     /// <summary>
@@ -316,7 +316,7 @@ internal sealed class FisherStoreFile : IAsyncDisposable
     /// <returns>The copy's path, in a folder under <see cref="Folder" /> (deleted with it).</returns>
     public async Task<string> ClosedCopyAsync()
     {
-        await using (SqliteConnection connection = new(ConnectionString + ";Pooling=False"))
+        await using (SqliteConnection connection = new(ConnectionString))
         {
             await connection.OpenAsync();
             await using SqliteCommand checkpoint = connection.CreateCommand();

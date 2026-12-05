@@ -138,7 +138,6 @@ public class FisherTenantVolumesGateTests
             await session.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         using ServiceProvider host = FisherHost.Build(options => options.Capabilities = Browse, services => services.AddFisher(Configure(files)));
         using IServiceScope scope = host.CreateScope();
 

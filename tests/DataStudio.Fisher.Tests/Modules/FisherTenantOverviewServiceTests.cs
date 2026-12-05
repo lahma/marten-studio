@@ -220,7 +220,6 @@ public class FisherTenantOverviewServiceTests
             await session.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         using ServiceProvider host = FisherHost.Build(
             options => options.Capabilities = new FisherCapabilities { BrowseDatabase = true },
             services => services.AddFisher(ConfigureTenantFiles(files)));

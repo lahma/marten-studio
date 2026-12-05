@@ -1,5 +1,3 @@
-using Microsoft.Data.Sqlite;
-
 namespace DataStudio.Sqlite.Tests.Support;
 
 /// <summary>A folder of this test's own, in the temporary folder, deleted with it; every SQLite file the test makes is in it.</summary>
@@ -21,8 +19,8 @@ internal sealed class TempFolder : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
-
+        // No pool is cleared here: clearing every pool of the process would close the pooled connections of other tests' files. A test that opens a pooled connection on a file of this
+        // folder (to prove a pool is not shared) releases its own pool with SqliteConnection.ClearPool; every other connection string of the suite says Pooling=False.
         try
         {
             Directory.Delete(Path, recursive: true);

@@ -476,7 +476,6 @@ public class FisherDocumentWriteServiceTests
             await session.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        SqliteClear();
         using ServiceProvider host = FisherHost.Build(
             o => o.Capabilities = new FisherCapabilities { EditDocuments = true, DeleteDocuments = true },
             services => services.AddFisher(configure));
@@ -628,8 +627,6 @@ public class FisherDocumentWriteServiceTests
             }
         }
 
-        SqliteClear();
-
         using ServiceProvider host = FisherHost.Build(
             o => o.Capabilities = new FisherCapabilities { EditDocuments = true, DeleteDocuments = true },
             services => services.AddFisher(configure));
@@ -646,7 +643,6 @@ public class FisherDocumentWriteServiceTests
 
         (await Writes(scope).DeleteAsync(tenantB, alias, id.ToString(), ct)).Outcome.Should().Be(DeleteOutcome.HardDeleted);
 
-        SqliteClear();
         await using DocumentStore read = DocumentStore.For(configure);
         (await StoredAsync(read, typeof(Customer), id.ToString(), "b")).Should().BeNull("the tenant's own file is the one written");
         (await StoredAsync(read, typeof(Customer), id.ToString(), "a")).Should().NotBeNull();
@@ -674,8 +670,6 @@ public class FisherDocumentWriteServiceTests
             return result;
         }
     }
-
-    private static void SqliteClear() => Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 
     private sealed class RecordingProvider(List<(int, string)> logged) : ILoggerProvider
     {

@@ -4,8 +4,6 @@ using JasperFx.Events;
 using JasperFx.Events.Projections;
 using JasperFx.MultiTenancy;
 
-using Microsoft.Data.Sqlite;
-
 namespace DataStudio.Fisher.Tests.Support;
 
 public sealed record StepLedgerOpened(string Owner);
@@ -125,7 +123,7 @@ internal sealed class FisherStepFile : IAsyncDisposable
 
     public static void Configure(StoreOptions options, string file, Mode mode = Mode.Plain)
     {
-        options.Connection("Data Source=" + file);
+        options.Connection(UnpooledSqlite.For(file));
         options.Events.StreamIdentity = StreamIdentity.AsString;
 
         if (mode == Mode.Unmapped)
@@ -193,12 +191,8 @@ internal sealed class FisherStepFile : IAsyncDisposable
         return file;
     }
 
-    /// <summary>Disposes the store and every pooled connection, so that nothing holds the file open.</summary>
-    public async Task StopStoreAsync()
-    {
-        await Store.DisposeAsync();
-        SqliteConnection.ClearAllPools();
-    }
+    /// <summary>Disposes the store, so that nothing holds the file open (its connections are unpooled).</summary>
+    public async Task StopStoreAsync() => await Store.DisposeAsync();
 
     public async ValueTask DisposeAsync()
     {

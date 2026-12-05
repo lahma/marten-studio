@@ -161,8 +161,6 @@ public class FisherEventWriteServiceTests
             }
         }
 
-        FisherEventWriteFile.Release(files.FileNamed("a.db"), files.FileNamed("b.db"));
-
         using ServiceProvider host = FisherHost.Build(
             o => o.Capabilities = new FisherCapabilities { ArchiveStreams = true, CompactStreams = true },
             services => services.AddFisher(configure));
@@ -182,7 +180,6 @@ public class FisherEventWriteServiceTests
 
         await Events(scope).ArchiveStreamAsync(tenantB, "acct-1", ct);
 
-        FisherEventWriteFile.Release(files.FileNamed("a.db"), files.FileNamed("b.db"));
         (await ArchivedIn(files.FileNamed("b.db"))).Should().Be(1, "the tenant's own file is the one written");
         (await ArchivedIn(files.FileNamed("a.db"))).Should().Be(0, "the other tenant's file is untouched");
     }

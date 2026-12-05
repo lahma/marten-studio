@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 
 using DataStudio.Fisher.Internal.Sql;
+using DataStudio.Fisher.Tests.Support;
 using DataStudio.Sqlite.Internal.Sql;
 
 using Microsoft.Data.Sqlite;
@@ -222,7 +223,7 @@ public class FisherReadsLeaveTheFileAloneTests
 
     /// <summary>A read of the closed copy through the studio's own runner and guarded read connection, as the module reads a file.</summary>
     private static Task<T> ReadCopyAsync<T>(string copy, Func<SqliteConnection, T> work) =>
-        new SqliteStatementRunner(TimeSpan.FromSeconds(30)).RunAsync("Data Source=" + copy, work, CancellationToken.None);
+        new SqliteStatementRunner(TimeSpan.FromSeconds(30)).RunAsync(UnpooledSqlite.For(copy), work, CancellationToken.None);
 
     [Fact]
     public async Task With_a_connection_held_open_every_read_leaves_the_bytes_the_wal_and_the_data_version_alone()
@@ -230,9 +231,9 @@ public class FisherReadsLeaveTheFileAloneTests
         await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
         FisherSchema schema = await file.SchemaAsync();
 
-        await using SqliteConnectionScope keeper = new(file.ConnectionString + ";Mode=ReadWrite;Pooling=False");
-        // The keeper reads once before the first look, so it is what holds the -wal and -shm: the store's pooled connections can be closed at any
-        // moment by another test's SqliteConnection.ClearAllPools (process-wide), and a sidecar that comes and goes with them is not this test's subject.
+        await using SqliteConnectionScope keeper = new(file.ConnectionString + ";Mode=ReadWrite");
+        // The keeper reads once before the first look, so it is what holds the -wal and -shm: the test's own connections are unpooled and close with their use, and the keeper's
+        // is the one that stays - a sidecar that comes and goes with a connection that closes is not this test's subject.
         keeper.Scalar("select count(*) from sqlite_master");
         Folder before = Look(file.Folder, keeper);
 
@@ -251,7 +252,7 @@ public class FisherReadsLeaveTheFileAloneTests
         after.DataVersion.Should().Be(before.DataVersion, "no connection of the test saw a write");
 
         // The witness is not blind: a write by another connection moves it.
-        await using (SqliteConnectionScope writer = new(file.ConnectionString + ";Mode=ReadWrite;Pooling=False"))
+        await using (SqliteConnectionScope writer = new(file.ConnectionString + ";Mode=ReadWrite"))
         {
             writer.Execute("insert into fi_event_progression (name, last_seq_id, last_updated) values ('Witness', 1, '2026-12-05T10:00:00.000Z')");
         }
@@ -265,9 +266,9 @@ public class FisherReadsLeaveTheFileAloneTests
         await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
         FisherSchema schema = await file.SchemaAsync();
 
-        await using SqliteConnectionScope keeper = new(file.ConnectionString + ";Mode=ReadWrite;Pooling=False");
-        // The keeper reads once before the first look, so it is what holds the -wal and -shm: the store's pooled connections can be closed at any
-        // moment by another test's SqliteConnection.ClearAllPools (process-wide), and a sidecar that comes and goes with them is not this test's subject.
+        await using SqliteConnectionScope keeper = new(file.ConnectionString + ";Mode=ReadWrite");
+        // The keeper reads once before the first look, so it is what holds the -wal and -shm: the test's own connections are unpooled and close with their use, and the keeper's
+        // is the one that stays - a sidecar that comes and goes with a connection that closes is not this test's subject.
         keeper.Scalar("select count(*) from sqlite_master");
         Folder before = Look(file.Folder, keeper);
 
@@ -295,14 +296,13 @@ public class FisherReadsLeaveTheFileAloneTests
             string path = Path.Combine(folder, "missing.db");
             SqliteStatementRunner runner = new(TimeSpan.FromSeconds(10));
 
-            await FluentActions.Awaiting(() => runner.RunAsync("Data Source=" + path, FisherReads.ActualColumns, CancellationToken.None)).Should().ThrowAsync<Exception>();
+            await FluentActions.Awaiting(() => runner.RunAsync(UnpooledSqlite.For(path), FisherReads.ActualColumns, CancellationToken.None)).Should().ThrowAsync<Exception>();
 
             File.Exists(path).Should().BeFalse();
             Directory.EnumerateFileSystemEntries(folder).Should().BeEmpty();
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             Directory.Delete(folder, recursive: true);
         }
     }
@@ -319,7 +319,7 @@ public class FisherReadsLeaveTheFileAloneTests
             await File.WriteAllBytesAsync(path, [], TestContext.Current.CancellationToken);
 
             IReadOnlyDictionary<string, IReadOnlyList<string>> columns =
-                await new SqliteStatementRunner(TimeSpan.FromSeconds(10)).RunAsync("Data Source=" + path, FisherReads.ActualColumns, CancellationToken.None);
+                await new SqliteStatementRunner(TimeSpan.FromSeconds(10)).RunAsync(UnpooledSqlite.For(path), FisherReads.ActualColumns, CancellationToken.None);
 
             columns.Should().BeEmpty();
             new FileInfo(path).Length.Should().Be(0);
@@ -331,7 +331,6 @@ public class FisherReadsLeaveTheFileAloneTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             Directory.Delete(folder, recursive: true);
         }
     }

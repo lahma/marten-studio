@@ -484,7 +484,7 @@ public class FisherDocumentReadsTests
 
         static void Configure(StoreOptions options, string file)
         {
-            options.Connection("Data Source=" + file);
+            options.Connection(UnpooledSqlite.For(file));
             options.Schema.For<Ticket>();
         }
 
@@ -500,8 +500,6 @@ public class FisherDocumentReadsTests
                 new Ticket { Id = Guid.NewGuid(), Number = "7", Weight = 7 });
             await session.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
-
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 
         using ServiceProvider host = FisherHost.Build(null, services => services.AddFisher(o => Configure(o, path)));
         using IServiceScope scope = host.CreateScope();
@@ -528,15 +526,13 @@ public class FisherDocumentReadsTests
         }
         finally
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-
             try
             {
                 Directory.Delete(folder, recursive: true);
             }
             catch (IOException)
             {
-                // A temp folder another test's pool still holds is left for the temp cleaner.
+                // A temp folder the machine still holds is left for the temp cleaner.
             }
         }
     }
@@ -568,7 +564,7 @@ public class FisherDocumentReadsTests
 
         static void Configure(StoreOptions options, string file)
         {
-            options.Connection("Data Source=" + file);
+            options.Connection(UnpooledSqlite.For(file));
             options.Schema.For<Author>();
             options.Schema.For<Book>().ForeignKey<Author>(x => x.AuthorId);
         }
@@ -584,8 +580,6 @@ public class FisherDocumentReadsTests
             session.Store(new Book { Id = bookWithKnown, AuthorId = known, Title = "Earthsea" });
             await session.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
-
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 
         using ServiceProvider host = FisherHost.Build(null, services => services.AddFisher(o => Configure(o, path)));
         using IServiceScope scope = host.CreateScope();
@@ -604,15 +598,13 @@ public class FisherDocumentReadsTests
         }
         finally
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-
             try
             {
                 Directory.Delete(folder, recursive: true);
             }
             catch (IOException)
             {
-                // A temp folder another test's pool still holds is left for the temp cleaner; it is not what this test is about.
+                // A temp folder the machine still holds is left for the temp cleaner; it is not what this test is about.
             }
         }
     }

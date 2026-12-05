@@ -28,7 +28,8 @@ internal sealed class SqliteConnectionScope : IAsyncDisposable
 
     public SqliteConnectionScope(string connectionString)
     {
-        connection = new SqliteConnection(connectionString);
+        // Unpooled whatever the caller wrote: the connection closes with the scope, and no pool outlives it to hold the file.
+        connection = new SqliteConnection(new SqliteConnectionStringBuilder(connectionString) { Pooling = false }.ToString());
         connection.Open();
     }
 
@@ -50,7 +51,6 @@ internal sealed class SqliteConnectionScope : IAsyncDisposable
     public ValueTask DisposeAsync()
     {
         connection.Dispose();
-        SqliteConnection.ClearAllPools();
 
         return ValueTask.CompletedTask;
     }
