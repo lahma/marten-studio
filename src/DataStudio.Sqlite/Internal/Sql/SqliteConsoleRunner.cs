@@ -32,11 +32,13 @@ namespace DataStudio.Sqlite.Internal.Sql;
 /// thrown, so that the runner can tell the caller's cancellation from the budget.
 /// </para>
 /// <para>
-/// <b>What is bounded, and what is not.</b> The console runs inside the host's own process, and SQLite builds every column of a row, every aggregate and every window before
-/// <c>sqlite3_step</c> returns, where an interrupt is not looked for: the budget stops a loop between rows and never inside one. What bounds the memory is the statement itself
-/// (REVIEW-2H, F1): its length (<see cref="MaxSqlBytes" />) times the longest value one of its expressions can hold (<see cref="MaxValueBytes" />), about 280 MB of SQLite's memory
-/// for the longest statement the console accepts and far less for any ordinary one, plus a result, a subquery or a view of at most <see cref="MaxResultColumns" /> columns. The three limits
-/// are set on this call's connection, which dies with the call - the browser's connection keeps its own - and only after SQLite has read the host's own schema with its own limits.
+/// <b>What is bounded, and what is not.</b> The console runs inside the host's own process. SQLite looks for the interrupt while it works through a statement, so the budget stops a
+/// running statement, a long scan, sort or count included; what it cannot stop is the building of one row's values: every column, argument and nested call of a row is computed
+/// before it looks again. What bounds the memory is therefore the statement itself (REVIEW-2H, F1): each value is at most <see cref="MaxValueBytes" />, and a statement of at most
+/// <see cref="MaxSqlBytes" /> holds at most half as many references to a value as it has bytes (each costs two bytes and copies one), so a statement asks SQLite for at most about 256 MiB, and an ordinary one
+/// for far less; a result, a subquery or a view has at most <see cref="MaxResultColumns" /> columns. The three limits are set on this call's connection, which dies with the call - the
+/// browser's connection keeps its own - and only after SQLite has read the host's own schema with its own limits. Temporary files are not bounded by them (see the documentation): a sort or a
+/// recursive query that spills writes them for as long as the budget allows.
 /// </para>
 /// <para>
 /// <b>The work finishes inside the delegate.</b> Every statement is finalized before it returns, and what it returns is plain data.
@@ -59,17 +61,17 @@ internal static class SqliteConsoleRunner
     /// <summary>
     /// <c>SQLITE_LIMIT_LENGTH</c> of the console's connection, in bytes: 64 KiB. No string, blob or record the console builds or reads is longer, and a stored value above it is not selected
     /// in the console (<c>length()</c>, <c>typeof()</c> and <c>octet_length()</c> answer for it without loading it; the browser's connection keeps its 64 MiB, D52). The console shows at most
-    /// 1,024 characters of a cell and 4 KB of JSON, so nothing it could show is lost. It is the multiplier of the bound: a statement of 32 KiB that makes a fresh value of this size at every
-    /// 7 bytes (nested calls, <c>group_concat</c> accumulators, window functions) costs about 280 MB (275 MB measured at 32,001 bytes), where a value limit of 1 MiB cost about 4.5 GB.
+    /// 1,024 characters of a cell and 4 KB of JSON, so nothing it could show is lost. It is the multiplier of the bound with <see cref="MaxSqlBytes" />: nested calls of bare references to one value
+    /// (<c>max(v, v, ..., max(...))</c>, two bytes and one copy each) are the costliest shape measured, and 8 KiB of them cost about 256 MiB, where the same statement at a value limit of 1 MiB cost gigabytes.
     /// </summary>
     internal const int MaxValueBytes = 64 * 1024;
 
     /// <summary>
-    /// <c>SQLITE_LIMIT_SQL_LENGTH</c> of the console's connection, in bytes: 32 KiB, the longest statement the circuit can bring (its receive bound, which 9204 keeps whole:
-    /// <c>StudioLogValue.MaxStatementLength</c>). The statement is never longer, so nothing a visitor could type is lost; it keeps the bound above when a host has raised the receive bound.
-    /// Set after the schema is read, so that a host's own <c>CREATE</c> text longer than this still loads.
+    /// <c>SQLITE_LIMIT_SQL_LENGTH</c> of the console's connection, in bytes: 8 KiB. It is the other factor of the bound: the memory a statement can ask for is at most half its length times
+    /// <see cref="MaxValueBytes" /> (REVIEW-2H, third round: 993 MB at 32 KiB, so 8 KiB, about 256 MiB). It is shorter than the circuit's receive bound (9204 still keeps a statement whole up
+    /// to 32 KB), and a typed query rarely reaches it. Set after the schema is read, so that a host's own <c>CREATE</c> text longer than this still loads.
     /// </summary>
-    internal const int MaxSqlBytes = 32 * 1024;
+    internal const int MaxSqlBytes = 8 * 1024;
 
     /// <summary>
     /// <c>SQLITE_LIMIT_COLUMN</c> of the console's connection: 100. It refuses a result, a subquery or a view of more columns at the prepare, before anything is built - the
@@ -104,7 +106,9 @@ internal static class SqliteConsoleRunner
         try
         {
             // The schema first: SQLite reads the host's own schema on the first prepare, under the limits the host's text was written under, so a schema with a long CREATE or a function of
-            // many arguments loads. The console's limits are set after it, and are the console's from then on.
+            // many arguments loads. The console's limits are set after it, and are the console's from then on. A host that changes its schema between this prepare and the visitor's first step
+            // makes SQLite read it again under the console's limits, which can fail that one statement (a CREATE over the statement limit, a table over the column limit): transient, with no
+            // effect on what the guard allows.
             int rc = raw.sqlite3_prepare_v2(db, "select 1", out sqlite3_stmt? schema, out _);
 
             Finalize(schema);

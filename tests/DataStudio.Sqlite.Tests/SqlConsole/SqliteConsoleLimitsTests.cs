@@ -20,7 +20,7 @@ public sealed class SqliteConsoleMemoryDefinition;
 
 /// <summary>
 /// The console's memory is bounded by its statement (REVIEW-2H, F1, P205C and P205D): SQLite builds a row, an aggregate and a window whole and an interrupt cannot stop it inside one, so
-/// the console's connection - and only the console's - has a 64 KiB value limit, a 32 KiB statement limit and a 100-column limit, all set after SQLite has read the host's schema.
+/// the console's connection - and only the console's - has a 64 KiB value limit, an 8 KiB statement limit and a 100-column limit, all set after SQLite has read the host's schema.
 /// </summary>
 /// <remarks>
 /// The memory is SQLite's own: <c>sqlite3_memory_highwater</c> of the process, reset before each measure. It is process-wide, so the tests are in a collection that runs alone. Each shape is
@@ -32,8 +32,8 @@ public sealed class SqliteConsoleLimitsTests
     internal const string CollectionName = "SqliteConsoleMemory";
 
     /// <summary>
-    /// The most SQLite may allocate for the longest statement the console accepts (32 KiB), whatever its shape: nested calls, each reference a fresh value of the 64 KiB limit, cost about
-    /// 280 MB. The bound is the one the decision gave.
+    /// The most SQLite may allocate for the longest statement the console accepts (8 KiB), whatever its shape. The costliest shape measured is nested calls of bare references to a 65,000-byte value
+    /// (two bytes and a copy of the value each): 4,096 references of 64 KiB is 256 MiB. The bound is the decision's.
     /// </summary>
     private const long LongestStatementBound = 300L * 1000 * 1000;
 
@@ -63,6 +63,23 @@ public sealed class SqliteConsoleLimitsTests
         return $"{Value()} select length(max({inner})) from v";
     }
 
+    /// <summary>
+    /// The costliest shape (REVIEW-2H, third round): <c>max(v,v,...,max(v,v,...,max(...)))</c> over a CTE of one 65,000-byte value. SQLite computes the value once, and copies it deeply into
+    /// every argument register, so each <c>v,</c> costs two bytes of statement and 65,000 bytes of memory; nesting keeps every level's arguments alive until the row is built.
+    /// </summary>
+    private static string BareNested(int perCall, int depth)
+    {
+        string references = string.Join(",", Enumerable.Repeat("v", perCall));
+        string inner = references;
+
+        for (int level = 1; level < depth; level++)
+        {
+            inner = references + ",max(" + inner + ")";
+        }
+
+        return $"with w(v) as (select printf('%.*c', 65000, 'x')) select length(max({inner})) from w";
+    }
+
     private static async Task<(SqlConsoleResult Result, long Peak)> MeasureAsync(ConsoleBed bed, string statement)
     {
         raw.sqlite3_memory_highwater(1);
@@ -86,41 +103,50 @@ public sealed class SqliteConsoleLimitsTests
     }
 
     [Fact]
-    public async Task Nested_calls_of_the_reviews_size_cost_a_fraction_of_what_they_cost_at_1_MiB()
+    public async Task Nested_calls_of_fresh_values_cost_a_fraction_of_what_they_cost_at_1_MiB()
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
-        string statement = Nested(12);
+        string statement = Nested(8);
 
         (SqlConsoleResult result, long peak) = await MeasureAsync(bed, statement);
 
-        statement.Length.Should().BeInRange(10_000, 11_500, "the review's 12-deep statement was 10.7 KB");
+        statement.Length.Should().BeLessThan(SqliteConsoleRunner.MaxSqlBytes);
         result.Succeeded.Should().BeTrue(result.Error?.MessageText);
-        peak.Should().BeLessThan(150L * 1000 * 1000, "it took 1,457 MB at a value limit of 1 MiB");
+        peak.Should().BeLessThan(100L * 1000 * 1000, "12 levels of it took 1,457 MB at a value limit of 1 MiB");
     }
 
     [Fact]
-    public async Task The_longest_statement_the_console_accepts_stays_under_its_bound_in_every_shape()
+    public async Task The_longest_statement_the_console_accepts_of_the_costliest_shape_stays_under_its_bound()
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
 
-        // Nested calls, up to the statement limit: the shape that costs most per byte.
+        // Nested calls of bare references to one value, as many levels as fit: two bytes of statement and a copy of 65,000 bytes each (REVIEW-2H, third round: 993 MB at 32 KiB).
+        const int PerCall = 500;
         int depth = 1;
-        while (Nested(depth + 1).Length < SqliteConsoleRunner.MaxSqlBytes - 64)
+        while (BareNested(PerCall, depth + 1).Length <= SqliteConsoleRunner.MaxSqlBytes)
         {
             depth++;
         }
 
-        string longest = Nested(depth);
+        string longest = BareNested(PerCall, depth);
         (SqlConsoleResult nested, long nestedPeak) = await MeasureAsync(bed, longest);
 
-        longest.Length.Should().BeInRange(SqliteConsoleRunner.MaxSqlBytes - 1_000, SqliteConsoleRunner.MaxSqlBytes);
+        longest.Length.Should().BeInRange(SqliteConsoleRunner.MaxSqlBytes - 1_100, SqliteConsoleRunner.MaxSqlBytes);
         nested.Succeeded.Should().BeTrue(nested.Error?.MessageText);
-        nestedPeak.Should().BeLessThan(LongestStatementBound, "about 280 MB: 64 KiB for every 7 bytes of a 32 KiB statement");
+        nestedPeak.Should().BeGreaterThan(150L * 1000 * 1000, "the shape is the costly one, or the bound proves nothing");
+        nestedPeak.Should().BeLessThan(LongestStatementBound, "half the statement's bytes in references of 64 KiB: about 256 MiB at 8 KiB");
 
-        // Hundreds of group_concat accumulators, the scalar max() evaluating each. SQLite counts aggregate terms against the column limit, so 950 are refused at the prepare; 100 are the most, and
+        // The same bytes split the other way: few levels of calls of 990 arguments, which SQLite allows 1,000 of.
+        string wide = BareNested(990, 4);
+        wide.Length.Should().BeLessThanOrEqualTo(SqliteConsoleRunner.MaxSqlBytes);
+        (SqlConsoleResult wideResult, long widePeak) = await MeasureAsync(bed, wide);
+        wideResult.Succeeded.Should().BeTrue(wideResult.Error?.MessageText);
+        widePeak.Should().BeLessThan(LongestStatementBound);
+
+        // Hundreds of group_concat accumulators, the scalar max() evaluating each. SQLite counts aggregate terms against the column limit, so 150 are refused at the prepare; 100 are the most, and
         // with one row each holds 60 KB (6 MB), where with more rows one grows past the value limit and the statement stops.
         string Accumulators(int count) => string.Join(", ", Enumerable.Range(0, count).Select(static k => "length(group_concat(x||i||" + k.ToString(CultureInfo.InvariantCulture) + "))"));
-        (SqlConsoleResult tooMany, long tooManyPeak) = await MeasureAsync(bed, $"with v(x) as (select printf('%.*c', {Big}, 'x')), s(i) as (select 1) select max({Accumulators(950)}) from s, v");
+        (SqlConsoleResult tooMany, long tooManyPeak) = await MeasureAsync(bed, $"with v(x) as (select printf('%.*c', {Big}, 'x')), s(i) as (select 1) select max({Accumulators(150)}) from s, v");
         (SqlConsoleResult oneRow, long oneRowPeak) = await MeasureAsync(bed, $"with v(x) as (select printf('%.*c', {Big}, 'x')), s(i) as (select 1) select max({Accumulators(100)}) from s, v");
         (SqlConsoleResult aggregates, long aggregatePeak) = await MeasureAsync(
             bed,
@@ -137,7 +163,7 @@ public sealed class SqliteConsoleLimitsTests
         (SqlConsoleResult windows, long windowPeak) = await MeasureAsync(
             bed,
             $"with recursive s(i) as (select 1 union all select i + 1 from s where i < 40), v(x) as (select printf('%.*c', {Big}, 'x')) "
-            + "select length(" + string.Join(" || ", Enumerable.Range(0, 300).Select(static k => "group_concat(x||i||" + k.ToString(CultureInfo.InvariantCulture) + ") over ()")) + ") from s, v");
+            + "select length(" + string.Join(" || ", Enumerable.Range(0, 200).Select(static k => "group_concat(x||i||" + k.ToString(CultureInfo.InvariantCulture) + ") over ()")) + ") from s, v");
 
         windowPeak.Should().BeLessThan(LongestStatementBound);
         windows.Succeeded.Should().BeFalse();
@@ -147,7 +173,7 @@ public sealed class SqliteConsoleLimitsTests
     public async Task A_distinct_subquery_row_of_2000_columns_is_refused_at_the_prepare_before_anything_is_built()
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
-        string columns = Repeated("x||''", 2000);
+        string columns = Repeated("x", 2000);
 
         (SqlConsoleResult result, long peak) = await MeasureAsync(bed, $"{Value()} select count(*) from (select distinct {columns} from v)");
 
@@ -184,7 +210,7 @@ public sealed class SqliteConsoleLimitsTests
         SqlConsoleResult exact = await bed.RunAsync("select 1" + new string(' ', SqliteConsoleRunner.MaxSqlBytes - 8), cancellationToken: Token);
 
         result.Error!.SqlState.Should().Be("STATEMENT_TOO_LONG");
-        result.Error.MessageText.Should().Be(SqliteWords.ConsoleStatementTooLong(SqliteConsoleRunner.MaxSqlBytes, SqliteConsoleRunner.MaxValueBytes)).And.Contain("32 KiB").And.Contain("64 KiB");
+        result.Error.MessageText.Should().Be(SqliteWords.ConsoleStatementTooLong(SqliteConsoleRunner.MaxSqlBytes, SqliteConsoleRunner.MaxValueBytes)).And.Contain("8 KiB").And.Contain("64 KiB");
         exact.Succeeded.Should().BeTrue(exact.Error?.MessageText, "exactly the limit is not past it");
     }
 
@@ -271,11 +297,11 @@ public sealed class SqliteConsoleLimitsTests
         raw.sqlite3_limit(read.Handle, raw.SQLITE_LIMIT_COLUMN, -1).Should().BeGreaterThan(SqliteConsoleRunner.MaxResultColumns);
 
         SqliteConsoleRunner.MaxValueBytes.Should().Be(64 * 1024);
-        SqliteConsoleRunner.MaxSqlBytes.Should().Be(32 * 1024).And.Be(DataStudio.Database.Services.StudioLogValue.MaxStatementLength, "the circuit's receive bound, which 9204 keeps whole");
+        SqliteConsoleRunner.MaxSqlBytes.Should().Be(8 * 1024).And.BeLessThan(DataStudio.Database.Services.StudioLogValue.MaxStatementLength, "9204 still keeps a statement whole up to 32 KB; the console reads less");
         SqliteWords.ConsoleValueTooLarge.Should().Contain("64 KiB");
         SqliteConsoleRunner.MaxResultColumns.Should().Be(100);
-        SqliteText.Instance.ConsoleNote.Should().Contain("64 KiB").And.Contain("32 KiB").And.Contain("100 columns").And.Contain("is interrupted")
-            .And.Contain("one function call that builds one value").And.NotContain("between rows");
+        SqliteText.Instance.ConsoleNote.Should().Contain("64 KiB").And.Contain("8 KiB").And.Contain("100 columns")
+            .And.Contain("interrupts a running statement, a long scan, sort or count included").And.Contain("building of one row's values").And.NotContain("function call");
     }
 
     [Fact]
