@@ -45,6 +45,9 @@ The sixth preview of 3.0.
 - **Fix, every database module:** the "Show the rows" link of a foreign-key cell is no longer offered when any part of a composite key is cut on the server
   (as it is not for a blob part): the link would have filtered on the other parts alone and shown more rows than the key names. A composite key with a NULL part references nothing (MATCH SIMPLE), so it gets no
   link either.
+- The Activity page shows the scope of a database module with no tenants (Postgres, SQLite) as its source and database, without an `all` tenant; the log
+  events and the entries' data are as they were. The copy button beside a table's or view's qualified name says "Copy name", which is what it copies.
+- The keyboard shortcut sheet calls `/` and Ctrl+K "Find", which on the SQLite module finds a table or view by name.
 
 # 3.0.0-preview.5
 
