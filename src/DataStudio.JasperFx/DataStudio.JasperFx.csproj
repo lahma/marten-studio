@@ -57,11 +57,12 @@
   </ItemGroup>
 
   <!--
-    The kit is compiled WITHOUT the JasperFx aggregate source generator, exactly as the Marten module is (MartenWithoutTheJasperFxSourceGenerator in src/DataStudio.Marten/DataStudio.Marten.csproj,
-    where the reasoning and the measurements are): from JasperFx 2.75 the generator stamps [assembly: JasperFx.Events.Aggregation.JasperFxSourceGeneratorApplied] into every assembly it
-    processes, which would put a JasperFx attribute on the shipped DataStudio.JasperFx.dll. The kit declares no aggregate and no projection, so there is nothing to generate. JasperFx.Events itself
-    brings no generator (its package has only buildTransitive targets), but a store library that reaches this project's graph may bundle one (Marten does), and the kit must not depend on which.
-    This file is not packed, so a consumer sees none of it. JasperFxSourceGeneratorTests pins it.
+    DEFENSIVE. The kit is compiled without the JasperFx aggregate source generator, as the Marten module is (MartenWithoutTheJasperFxSourceGenerator in
+    src/DataStudio.Marten/DataStudio.Marten.csproj, whose comment has the measurements): from JasperFx 2.75 the generator emits
+    [assembly: JasperFx.Events.Aggregation.JasperFxSourceGeneratorApplied] into every assembly it processes, unconditionally. JasperFx.Events 3.20.0, the one package this kit takes,
+    ships no generator - only Marten and Fisher bundle it - so today this target removes nothing; it is here so that a JasperFx.Events that one day does ship it cannot put a JasperFx
+    attribute on the shipped DataStudio.JasperFx.dll. The kit declares no aggregate and no projection, so the generator would have nothing to generate. This file is not packed, so a
+    consumer sees none of it. JasperFxSourceGeneratorTests asserts the outcome (no marker on the kit), which holds with or without the generator in the package. BeforeTargets="CoreCompile", so design-time builds see the same analyzer list as a real one.
   -->
   <Target Name="StoreKitWithoutTheJasperFxSourceGenerator" BeforeTargets="CoreCompile">
     <ItemGroup>

@@ -530,7 +530,7 @@
 
 @code {
     /// <summary>The route of the projections screen below the mount.</summary>
-    private const string ProjectionsRoute = EventLinks.ProjectionsRoute;
+    private static string ProjectionsRoute => EventLinks.ProjectionsRoute;
 
     /// <summary>The route of the activity log below the mount: the shell's own page.</summary>
     private const string ActivityRoute = StudioShellDescriptor.ActivityRoute;

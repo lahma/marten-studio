@@ -1,0 +1,25 @@
+@using DataStudio.StoreKit.Components.Slots
+
+@* A stub: draws nothing until the packet that moves the page this slot belongs to fills it with the Health column of a database row of the Stores page. Its parameters are the kit's contract (StoresHealthCellSlot); the page hosts this component through StoreSlots.StoresHealthCell. *@
+
+@code {
+    /// <summary>The store of the database row.</summary>
+    [Parameter]
+    public string? StoreKey { get; set; }
+
+    /// <summary>The database id.</summary>
+    [Parameter]
+    public string DatabaseId { get; set; } = string.Empty;
+
+    /// <summary>The tenant id, or <see langword="null" />.</summary>
+    [Parameter]
+    public string? TenantId { get; set; }
+
+    /// <summary>The database's identity as the table shows it.</summary>
+    [Parameter]
+    public string Identity { get; set; } = string.Empty;
+
+    /// <summary>A number the page raises whenever it wants the glance read again (its poll tick).</summary>
+    [Parameter]
+    public long Refresh { get; set; }
+}

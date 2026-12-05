@@ -14,6 +14,7 @@
 @using DataStudio.Postgres.Components.Shared
 @using DataStudio.Postgres.Services
 @using DataStudio.Postgres.Services.Health
+@using DataStudio.StoreKit.Components.Slots
 @using DataStudio.Postgres.Services.Live
 @using DataStudio.Database.Services.Health
 @implements IAsyncDisposable
@@ -28,6 +29,7 @@
 @inject IOptions<MartenOptions> Options
 @inject IStudioSettings StudioSettings
 @inject IHealthService Health
+@inject StoreSlots Slots
 @inject IServiceProvider Services
 @inject DataStudio.Marten.Services.Events.IEventDataService EventData
 @inject NavigationManager Navigation
@@ -120,142 +122,13 @@
             </div>
         }
 
-        @* D01 and D02, from the health advisor's last regular sweep of this database - read from its cache on
-           every poll, never by starting a sweep (pg_locks is read at the health cadence, by the Health page and
+        @* D01 and D02, from the health advisor's last regular sweep of this database - read from its cache by the module's banner slot on every
+           poll, never by starting a sweep (pg_locks is read at the health cadence, by the Health page and
            the Overview). With no recent sweep there is nothing here, and nothing here claims the store is
            healthy either: absence is "not checked", not "fine". *@
-        @foreach (HealthReportFinding finding in healthBanners)
+        @if (Slots.HealthBanner is { } healthBanner)
         {
-            bool critical = finding.Severity == HealthSeverity.Critical;
-
-            <section class="@("ms-alert ms-health-banner ms-health-banner-" + finding.Code.ToLowerInvariant() + (critical ? " ms-alert-error" : " ms-alert-warning"))"
-                     role="@(critical ? "alert" : "status")"
-                     aria-label="@("Health finding " + finding.Code)"
-                     @key="finding.MuteKey">
-                <div class="ms-alert-content">
-                    <p class="ms-health-banner-title">
-                        <span class="@HealthBannerChip(finding)">@finding.Severity</span>
-                        <code class="ms-health-banner-code">@finding.Code</code>
-                        @finding.Finding.Title
-                    </p>
-                    <p class="ms-muted ms-health-banner-meta">
-                        From the health advisor's check at @Preferences.FormatInSelectedTimeZone(finding.Finding.MeasuredAt).
-                        <a class="ms-health-banner-link" href="@HealthLinks.ToFinding(State.ActiveScope, finding)">Why, and what to change</a>
-                    </p>
-
-                    @if (string.Equals(finding.Code, "D01", StringComparison.Ordinal))
-                    {
-                        <div class="ms-health-banner-actions">
-                            <button type="button"
-                                    class="ms-button ms-btn-sm ms-high-water-explain"
-                                    disabled="@explaining"
-                                    title="Asks the database, once, which open transactions could be holding the mark: Marten's own gap-liveness questions, plus prepared transactions."
-                                    @onclick="ExplainHighWaterAsync">
-                                @(explaining ? "Asking..." : "Explain")
-                            </button>
-                        </div>
-
-                        @if (explanation is { } explained)
-                        {
-                            <div class="ms-high-water-explanation" role="region" aria-label="What could be holding the high-water mark">
-                                <p class="ms-high-water-explanation-summary">@explained.Summary</p>
-
-                                @if (explained.Unavailable is null && explained.IsPinned)
-                                {
-                                    <dl class="ms-high-water-explanation-counts">
-                                        <div><dt>Open since before the pin</dt><dd class="ms-mono">@explained.OpenTransactions</dd></div>
-                                        <div><dt>Of them, mid-append on mt_events</dt><dd class="ms-mono">@explained.EventsWriteLockHolders</dd></div>
-                                        <div><dt>Of them, writing</dt><dd class="ms-mono">@explained.Writers</dd></div>
-                                        <div><dt>Ruled out, as Marten rules them out</dt><dd class="ms-mono">@explained.RuledOut</dd></div>
-                                        <div><dt>Prepared before the pin</dt><dd class="ms-mono">@explained.PreparedBeforePin of @explained.PreparedTransactions</dd></div>
-                                        <div><dt>Other roles' writers this role cannot date</dt><dd class="ms-mono">@explained.HiddenWriters</dd></div>
-                                        @if (explained.OldestOpenTransaction is { } oldest)
-                                        {
-                                            <div><dt>Oldest open transaction</dt><dd class="ms-mono">@DaemonCheckConfiguration.Format(oldest)</dd></div>
-                                        }
-                                    </dl>
-
-                                    @if (explained.DetailsShown && explained.Sessions.Count > 0)
-                                    {
-                                        <TableScroll Label="Sessions that could be holding the high-water mark">
-                                            <table class="ms-table ms-high-water-sessions">
-                                                <thead>
-                                                    <tr>
-                                                        <th scope="col">pid</th>
-                                                        <th scope="col">Role</th>
-                                                        <th scope="col">Application</th>
-                                                        <th scope="col">Client</th>
-                                                        <th scope="col">Transaction began</th>
-                                                        <th scope="col">State</th>
-                                                        <th scope="col">Holding the mark?</th>
-                                                        <th scope="col">Statement</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    @foreach (HighWaterSuspect suspect in explained.Sessions)
-                                                    {
-                                                        <tr class="ms-table-row" @key="suspect.Pid">
-                                                            <td class="ms-table-cell ms-table-cell-mono">@suspect.Pid</td>
-                                                            <td class="ms-table-cell">@(suspect.User ?? "not visible")</td>
-                                                            <td class="ms-table-cell">@suspect.Application</td>
-                                                            <td class="ms-table-cell ms-table-cell-mono">@suspect.ClientAddress</td>
-                                                            <td class="ms-table-cell ms-table-cell-mono">@(suspect.TransactionStart is { } began ? Preferences.FormatInSelectedTimeZone(began) : string.Empty)</td>
-                                                            <td class="ms-table-cell">@(suspect.State + (suspect.Wait is { } wait ? " (" + wait + ")" : string.Empty))</td>
-                                                            <td class="ms-table-cell">@SuspectVerdict(suspect)</td>
-                                                            <td class="ms-table-cell ms-table-cell-mono ms-high-water-statement" title="@suspect.Query">@suspect.Query</td>
-                                                        </tr>
-                                                    }
-                                                </tbody>
-                                            </table>
-                                        </TableScroll>
-                                    }
-
-                                    @if (explained.DetailsShown && explained.Prepared.Count > 0)
-                                    {
-                                        <TableScroll Label="Prepared transactions in this database">
-                                            <table class="ms-table ms-high-water-prepared">
-                                                <thead>
-                                                    <tr>
-                                                        <th scope="col">Transaction</th>
-                                                        <th scope="col">Owner</th>
-                                                        <th scope="col">Prepared</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    @foreach (PreparedTransactionInfo prepared in explained.Prepared)
-                                                    {
-                                                        <tr class="ms-table-row" @key="prepared.Gid">
-                                                            <td class="ms-table-cell ms-table-cell-mono">@prepared.Gid</td>
-                                                            <td class="ms-table-cell">@prepared.Owner</td>
-                                                            <td class="ms-table-cell ms-table-cell-mono">@Preferences.FormatInSelectedTimeZone(prepared.Prepared)</td>
-                                                        </tr>
-                                                    }
-                                                </tbody>
-                                            </table>
-                                        </TableScroll>
-                                    }
-
-                                    @if (!explained.DetailsShown && explained.DetailsWithheldReason is { Length: > 0 } withheld)
-                                    {
-                                        <p class="ms-muted ms-high-water-withheld">@withheld</p>
-                                    }
-
-                                    <p class="ms-muted ms-high-water-remedy">
-                                        End the transaction that holds it, or use <strong>Advance high water mark</strong> above:
-                                        it moves the mark to the latest committed event, and anything that commits inside the
-                                        gap afterwards is never projected.
-                                    </p>
-                                }
-
-                                @foreach (HealthStatement statement in explained.Statements)
-                                {
-                                    <SqlDisclosure Sql="@statement.Sql" ParameterNames="statement.ParameterNames" />
-                                }
-                            </div>
-                        }
-                    }
-                </div>
-            </section>
+            <DynamicComponent Type="healthBanner" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, BannerCodes, StoreHealthBannerSlot.Projections, HighWaterActions, bannerTick, EventCallback.Factory.Create<object>(this, OnBannerFindings))" />
         }
 
         <DaemonStatusCard IsHostedHere="view.Daemon.IsHostedHere"
@@ -912,7 +785,10 @@
     /// D01 and D02 as this visitor may see them, from the advisor's last regular sweep - read from its cache on every
     /// poll, never by asking for a sweep. Empty when no recent sweep exists, which is "not checked", never "healthy".
     /// </summary>
-    private IReadOnlyList<HealthReportFinding> healthBanners = [];
+    private HashSet<string> bannerCodes = [];
+
+    /// <summary>Raised on every poll, so the banner slot reads the advisor's cache again.</summary>
+    private long bannerTick;
 
     /// <summary>The health finding the rebuild dialog reads: D08, H6's - unknown to this build until H6 lands.</summary>
     private static readonly string[] RebuildCodes = ["D08"];
@@ -1074,7 +950,7 @@
 
             // Both read what the health advisor already has - its cache and its in-memory history - and neither asks
             // for a sweep: this is the 5 s poll, and pg_locks is read only at the health cadence (H2, criterion 5).
-            await LoadHealthAsync(scope, cancellationToken);
+            bannerTick++;
         }
         catch (OperationCanceledException)
         {
@@ -1146,6 +1022,7 @@
         // explain the new scope with the old one's facts. The Explain was about that database's sessions.
         agentRefusal = null;
         explanation = null;
+        bannerCodes = [];
 
         // A confirmation opened under the last scope's header confirms nothing about this one: an intercepted Back or Forward moves the
         // scope and keeps this page, with its dialogs (1.2-FINAL-FIX).
@@ -1410,29 +1287,132 @@
     // The health advisor's half: banners, trends and the Explain. Read from what the advisor already has.
     // ------------------------------------------------------------------------------------------------
 
-    /// <summary>The banners, from the advisor's cache - never a sweep. The trends come with the view.</summary>
-    private async Task LoadHealthAsync(StudioScope scope, CancellationToken cancellationToken)
+    private bool HasHealthBanner(string code) =>
+        bannerCodes.Contains(code);
+
+    /// <summary>The banner slot read the cache: remember which codes it drew, for what stands down for them.</summary>
+    private Task OnBannerFindings(object found)
     {
-        try
-        {
-            healthBanners = await Health.CachedFindingsAsync(scope, BannerCodes, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            // A banner is a decoration: one that could not be read is no banner, never a broken page.
-            healthBanners = [];
-        }
+        bannerCodes = [.. ((IReadOnlyList<StoreHealthFinding>) found).Select(static x => x.Code)];
+
+        return Task.CompletedTask;
     }
 
-    private bool HasHealthBanner(string code) =>
-        healthBanners.Any(x => string.Equals(x.Code, code, StringComparison.Ordinal));
+    /// <summary>What the banner slot draws under a finding's banner: D01's Explain and what it found. The slot gives the finding's code.</summary>
+    private RenderFragment<string> HighWaterActions => code => @<text>
+            @if (string.Equals(code, "D01", StringComparison.Ordinal))
+            {
+                <div class="ms-health-banner-actions">
+                    <button type="button"
+                            class="ms-button ms-btn-sm ms-high-water-explain"
+                            disabled="@explaining"
+                            title="Asks the database, once, which open transactions could be holding the mark: Marten's own gap-liveness questions, plus prepared transactions."
+                            @onclick="ExplainHighWaterAsync">
+                        @(explaining ? "Asking..." : "Explain")
+                    </button>
+                </div>
 
-    private static string HealthBannerChip(HealthReportFinding finding) =>
-        DataStudio.Postgres.Components.Pages.Health.HealthPresentation.ChipClass(finding.Severity);
+                @if (explanation is { } explained)
+                {
+                    <div class="ms-high-water-explanation" role="region" aria-label="What could be holding the high-water mark">
+                        <p class="ms-high-water-explanation-summary">@explained.Summary</p>
+
+                        @if (explained.Unavailable is null && explained.IsPinned)
+                        {
+                            <dl class="ms-high-water-explanation-counts">
+                                <div><dt>Open since before the pin</dt><dd class="ms-mono">@explained.OpenTransactions</dd></div>
+                                <div><dt>Of them, mid-append on mt_events</dt><dd class="ms-mono">@explained.EventsWriteLockHolders</dd></div>
+                                <div><dt>Of them, writing</dt><dd class="ms-mono">@explained.Writers</dd></div>
+                                <div><dt>Ruled out, as Marten rules them out</dt><dd class="ms-mono">@explained.RuledOut</dd></div>
+                                <div><dt>Prepared before the pin</dt><dd class="ms-mono">@explained.PreparedBeforePin of @explained.PreparedTransactions</dd></div>
+                                <div><dt>Other roles' writers this role cannot date</dt><dd class="ms-mono">@explained.HiddenWriters</dd></div>
+                                @if (explained.OldestOpenTransaction is { } oldest)
+                                {
+                                    <div><dt>Oldest open transaction</dt><dd class="ms-mono">@DaemonCheckConfiguration.Format(oldest)</dd></div>
+                                }
+                            </dl>
+
+                            @if (explained.DetailsShown && explained.Sessions.Count > 0)
+                            {
+                                <TableScroll Label="Sessions that could be holding the high-water mark">
+                                    <table class="ms-table ms-high-water-sessions">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">pid</th>
+                                                <th scope="col">Role</th>
+                                                <th scope="col">Application</th>
+                                                <th scope="col">Client</th>
+                                                <th scope="col">Transaction began</th>
+                                                <th scope="col">State</th>
+                                                <th scope="col">Holding the mark?</th>
+                                                <th scope="col">Statement</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (HighWaterSuspect suspect in explained.Sessions)
+                                            {
+                                                <tr class="ms-table-row" @key="suspect.Pid">
+                                                    <td class="ms-table-cell ms-table-cell-mono">@suspect.Pid</td>
+                                                    <td class="ms-table-cell">@(suspect.User ?? "not visible")</td>
+                                                    <td class="ms-table-cell">@suspect.Application</td>
+                                                    <td class="ms-table-cell ms-table-cell-mono">@suspect.ClientAddress</td>
+                                                    <td class="ms-table-cell ms-table-cell-mono">@(suspect.TransactionStart is { } began ? Preferences.FormatInSelectedTimeZone(began) : string.Empty)</td>
+                                                    <td class="ms-table-cell">@(suspect.State + (suspect.Wait is { } wait ? " (" + wait + ")" : string.Empty))</td>
+                                                    <td class="ms-table-cell">@SuspectVerdict(suspect)</td>
+                                                    <td class="ms-table-cell ms-table-cell-mono ms-high-water-statement" title="@suspect.Query">@suspect.Query</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </TableScroll>
+                            }
+
+                            @if (explained.DetailsShown && explained.Prepared.Count > 0)
+                            {
+                                <TableScroll Label="Prepared transactions in this database">
+                                    <table class="ms-table ms-high-water-prepared">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Transaction</th>
+                                                <th scope="col">Owner</th>
+                                                <th scope="col">Prepared</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (PreparedTransactionInfo prepared in explained.Prepared)
+                                            {
+                                                <tr class="ms-table-row" @key="prepared.Gid">
+                                                    <td class="ms-table-cell ms-table-cell-mono">@prepared.Gid</td>
+                                                    <td class="ms-table-cell">@prepared.Owner</td>
+                                                    <td class="ms-table-cell ms-table-cell-mono">@Preferences.FormatInSelectedTimeZone(prepared.Prepared)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </TableScroll>
+                            }
+
+                            @if (!explained.DetailsShown && explained.DetailsWithheldReason is { Length: > 0 } withheld)
+                            {
+                                <p class="ms-muted ms-high-water-withheld">@withheld</p>
+                            }
+
+                            <p class="ms-muted ms-high-water-remedy">
+                                End the transaction that holds it, or use <strong>Advance high water mark</strong> above:
+                                it moves the mark to the latest committed event, and anything that commits inside the
+                                gap afterwards is never projected.
+                            </p>
+                        }
+
+                        @foreach (HealthStatement statement in explained.Statements)
+                        {
+                            <SqlDisclosure Sql="@statement.Sql" ParameterNames="statement.ParameterNames" />
+                        }
+                    </div>
+                }
+            }
+    </text>;
+
 
     /// <summary>
     /// A shard's trend, as the service judged it - read behind the database gate, recent, and withheld where a pause, a

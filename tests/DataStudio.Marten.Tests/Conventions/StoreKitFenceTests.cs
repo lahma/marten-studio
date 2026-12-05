@@ -34,11 +34,17 @@ public class StoreKitFenceTests
         "DataStudio.Postgres", "DataStudio.Marten", "DataStudio.Kafka", "DataStudio.Sqlite", "DataStudio.Fisher",
     ];
 
-    /// <summary>A name the kit's code may not bind: a store, a driver or a module, as a word or the head of a qualified name.</summary>
+    /// <summary>
+    /// A word the kit's code may not say: a store, a driver, a module or the name of a table or a catalog (<c>mt_</c>, <c>pg_</c>), as a word or the head of a qualified name, in any case - MAP-P301 section 2.2's
+    /// list. Strings and markup count: a sentence that names one is a <c>StoreText</c> member the module answers, never the kit's own.
+    /// </summary>
     private static readonly Regex ForeignName = new(
-        @"(?<![A-Za-z0-9_])(?:Marten|Npgsql|Postgres|Fisher)",
-        RegexOptions.CultureInvariant,
+        @"(?<![A-Za-z0-9_])(?:Marten|Npgsql|PostgreSQL|Postgres|Weasel|Fisher|mt_|pg_)",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
         TimeSpan.FromSeconds(5));
+
+    /// <summary>A C# comment: a block comment, or a line comment that starts a line or follows a space (never the <c>//</c> of an address inside a string).</summary>
+    private static readonly Regex CSharpComment = new(@"/\*[\s\S]*?\*/|^[ \t]*//[^\n]*|(?<=\s)//(?=\s)[^\n]*", RegexOptions.Multiline | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
 
     /// <summary>A Razor comment, a C# block comment or a whole line that is a C# line comment: prose.</summary>
     private static readonly Regex RazorComment = new(@"@\*[\s\S]*?\*@|/\*[\s\S]*?\*/|^[ \t]*//[^\n]*", RegexOptions.Multiline | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
@@ -90,16 +96,30 @@ public class StoreKitFenceTests
     {
         string[] references = [.. typeof(DataStudio.StoreKit.StoreKitAssembly).Assembly.GetReferencedAssemblies().Select(static x => x.Name!)];
 
-        // Not vacuous: the list is the real one (the framework's, at the least).
+        // Not vacuous: the list is the real one (the framework's, at the least), and holds what the kit is built on - the code it has now names the shell, the core, the database kit and JasperFx.Events.
         references.Should().NotBeEmpty().And.Contain("System.Runtime");
+        // JasperFx.Events is the project's one package, but the compiler writes a reference only for an assembly the code uses and no kit code names a JasperFx.Events type yet (the models that do move in
+        // with F2): the line that completes this half is in the restore-graph check above, which holds it, and the assertion for the built reference is the first thing F2 adds.
+        references.Should().Contain("DataStudio").And.Contain("DataStudio.Database.Core").And.Contain("DataStudio.Database");
 
         references.Where(IsForbidden).Should().BeEmpty(
             "DataStudio.JasperFx.dll is the kit alone: " + string.Join(", ", references.Where(IsForbidden)));
     }
 
-    /// <summary>The kit's code names none of Marten, Npgsql, Postgres or Fisher: not a using, not a qualified name, not a type. Comments and strings are prose and never fail it.</summary>
+    /// <summary>
+    /// The kit's code says none of Marten, Npgsql, Postgres, PostgreSQL, Weasel, Fisher, <c>mt_</c> or <c>pg_</c>, in any case: not a using, not a qualified name, not a type, not a sentence or a table's name in a string
+    /// or in markup. A sentence that needs one is a <c>StoreText</c> member the module answers. Comments are prose and never fail it.
+    /// </summary>
+    /// <summary>The anchor type names the assembly the way the Marten module's version guard does, so a rename of the kit moves all three together.</summary>
     [Fact]
-    public void No_source_file_of_the_kit_names_Marten_Npgsql_Postgres_or_Fisher()
+    public void The_anchor_names_the_kits_assembly_as_the_version_guard_does()
+    {
+        DataStudio.StoreKit.StoreKitAssembly.Name.Should().Be(typeof(DataStudio.StoreKit.StoreKitAssembly).Assembly.GetName().Name).And.Be(Kit);
+        DataStudio.StoreKit.StoreKitAssembly.Name.Should().Be(DataStudio.Marten.Internal.PostgresVersionGuard.StoreKitAssemblyName);
+    }
+
+    [Fact]
+    public void No_source_file_of_the_kit_names_a_store_a_driver_a_module_or_a_table()
     {
         string[] files = SourceFiles();
 
@@ -185,7 +205,15 @@ public class StoreKitFenceTests
     [InlineData("using DataStudio.Postgres.Services;", false, "Postgres")]
     [InlineData("using DataStudio.Fisher;", false, "Fisher")]
     [InlineData("// the Marten module draws it; Npgsql, Postgres and Fisher are not named here", false, "")]
-    [InlineData("string s = \"as Postgres prints it\";", false, "")]
+    [InlineData("string s = \"as Postgres prints it\";", false, "Postgres")]
+    [InlineData("string s = \"select 1 from mt_events\";", false, "mt_")]
+    [InlineData("string s = \"Estimated from pg_class.reltuples\";", false, "pg_")]
+    [InlineData("string s = \"PostgreSQL has not analysed it\";", false, "PostgreSQL")]
+    [InlineData("string s = \"Weasel migrates it\";", false, "Weasel")]
+    [InlineData("string s = \"a MARTEN store\";", false, "MARTEN")]
+    [InlineData("var url = \"https://example.org/\"; // the Marten module draws it", false, "")]
+    [InlineData("<p>This store registers no event type, and none has been seen in <code>mt_events</code>.</p>", true, "mt_")]
+    [InlineData("<p>Marten creates the tables the first time something appends.</p>", true, "Marten")]
     [InlineData("var y = ReMartenize; var z = NotMarten;", false, "")]
     [InlineData("@using DataStudio.Marten.Services\n<p>None of these belong to anyone.</p>", true, "Marten")]
     [InlineData("@* @using Npgsql *@\n<p>What the store said</p>", true, "")]
@@ -195,10 +223,10 @@ public class StoreKitFenceTests
         Names(text, razor).Should().Equal(expected.Length == 0 ? Array.Empty<string>() : new[] { expected });
     }
 
-    /// <summary>The names a file binds: matches in its code with comments and C# strings blanked (a C# file), or in its markup and code with Razor comments removed (a Razor file).</summary>
+    /// <summary>The names a file binds: matches in its code, its strings and its markup, with the comments removed (a C# file's, or a Razor file's).</summary>
     private static IEnumerable<string> Names(string text, bool razor)
     {
-        string code = razor ? RazorComment.Replace(text, string.Empty) : SourceScanner.StripCommentsAndStrings(text);
+        string code = razor ? RazorComment.Replace(text, string.Empty) : CSharpComment.Replace(text, string.Empty);
 
         foreach (Match match in ForeignName.Matches(code))
         {

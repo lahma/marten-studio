@@ -11,10 +11,10 @@
 @using DataStudio.Marten.Services.Health
 @using DataStudio.Postgres.Components.Shared
 @using DataStudio.Postgres.Services
-@using DataStudio.Postgres.Services.Health
+@using DataStudio.StoreKit.Components.Slots
 @implements IAsyncDisposable
 @inject IEventDataService Events
-@inject IHealthService Health
+@inject StoreSlots Slots
 @inject StudioState State
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
@@ -49,31 +49,13 @@
         </p>
     }
 
-    @* E05 from the health advisor's last regular sweep, read from its cache: this page never starts a sweep.
+    @* E05 from the health advisor's last regular sweep, read from its cache by the module's banner slot: this page never starts a sweep.
        With no recent sweep there is nothing here - and nothing here says the store is healthy either, because
        absence is "not checked", not "fine". The table's own "not registered" marks below are this page's own
        read and do not depend on it. *@
-    @foreach (HealthReportFinding finding in healthFindings)
+    @if (Slots.HealthBanner is { } healthBanner)
     {
-        bool critical = finding.Severity == HealthSeverity.Critical;
-
-        <section class="@("ms-alert ms-health-banner ms-event-types-health ms-health-banner-" + finding.Code.ToLowerInvariant() + (critical ? " ms-alert-error" : " ms-alert-warning"))"
-                 role="@(critical ? "alert" : "status")"
-                 aria-label="@("Health finding " + finding.Code)"
-                 @key="finding.MuteKey">
-            <div class="ms-alert-content">
-                <p class="ms-health-banner-title">
-                    <span class="@HealthPresentation.ChipClass(finding.Severity)">@HealthPresentation.Label(finding.Severity)</span>
-                    <code class="ms-health-banner-code">@finding.Code</code>
-                    @finding.Finding.Title
-                </p>
-                <p class="ms-event-types-health-why">@finding.Finding.WhyItMatters</p>
-                <p class="ms-muted ms-health-banner-meta">
-                    From the health advisor's check at @Preferences.FormatInSelectedTimeZone(finding.Finding.MeasuredAt).
-                    <a class="ms-health-banner-link" href="@HealthLinks.ToFinding(State.ActiveScope, finding)">Why, and what to change</a>
-                </p>
-            </div>
-        </section>
+        <DynamicComponent Type="healthBanner" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, EventTypesHealth.BannerCodes, StoreHealthBannerSlot.EventTypes)" />
     }
 
     @* 1.2-SHAPE: a scope change re-creates the panel (its key changes), and it starts its checks when it is created. *@
@@ -299,9 +281,6 @@
     /// <summary>The store's DCB tag types; empty on a store with none.</summary>
     private EventTagTypeList tagTypes = EventTagTypeList.None;
 
-    /// <summary>E05 as this visitor may see it, from the advisor's last regular sweep; empty without one.</summary>
-    private IReadOnlyList<HealthReportFinding> healthFindings = [];
-
     private string TagStorageSentence => tagTypes.Storage == EventTagStorage.HStore
         ? "Kept inline in mt_events.tags, an hstore keyed by each type's table suffix, with one GIN index over the column - "
             + "so an event's tags come with the event, and tag: is a containment test the index serves."
@@ -411,29 +390,6 @@
         finally
         {
             loading = false;
-        }
-
-        await LoadHealthAsync(scope);
-    }
-
-    /// <summary>
-    /// E05 from the advisor's cache. A banner is a decoration: one that could not be read is no banner, never
-    /// a broken page - and no banner is never a claim that the store is healthy.
-    /// </summary>
-    private async Task LoadHealthAsync(StudioScope scope)
-    {
-        try
-        {
-            healthFindings = await Health.CachedFindingsAsync(scope, EventTypesHealth.BannerCodes, pageCancellation.Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception)
-        {
-            // Debug: the page loses only a decoration, and the advisor logs its own failures where they happen.
-            Logger.LogDebug(exception, "Data Studio's Event types screen could not read the health advisor's cached E05 finding");
-            healthFindings = [];
         }
     }
 

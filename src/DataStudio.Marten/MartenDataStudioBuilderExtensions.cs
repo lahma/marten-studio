@@ -6,6 +6,7 @@ using DataStudio.Marten.Internal;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
+using DataStudio.Marten.Components.Slots;
 using DataStudio.Marten.Services.Connection;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Events;
@@ -31,6 +32,8 @@ using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
 using DataStudio.Database.Services.Find;
 using DataStudio.Database.Services.Settings;
+using DataStudio.Postgres.Services;
+using DataStudio.StoreKit.Services;
 
 namespace DataStudio;
 
@@ -98,6 +101,9 @@ public static class MartenDataStudioBuilderExtensions
         Action<MartenOptions>? configure)
     {
         IServiceCollection services = builder.Services;
+
+        // The store kit builds its addresses from the module's segment and the one the database kit's pages are served at; assigned before anything reads one, once per process (D51).
+        StoreRoutes.Configure(MartenRoutes.Root, PostgresRoutes.Root);
 
         // First, so that a second database module in this container is refused before anything of this one is registered.
         // Everything the database pages need - the scope and audit services, the database browser, Sessions, the health
@@ -235,6 +241,10 @@ public static class MartenDataStudioBuilderExtensions
         services.TryAddSingleton<ProjectionLagHistory>();
         services.TryAddScoped<DaemonAccessor>();
         services.TryAddScoped<IProjectionDataService, ProjectionDataService>();
+
+        // The store kit's holes, filled with this module's components (Postgres-module health and what-if), then the kit's own registration, after the module's seams.
+        services.TryAddSingleton(MartenStoreSlots.Instance);
+        StoreKitRegistration.AddStoreKit(services);
 
         // W5-API: the diagnostics API for the host's own code (D31) is the engine's, registered by StudioCoreRegistration above,
         // over this module's stores, checks and descriptor.
