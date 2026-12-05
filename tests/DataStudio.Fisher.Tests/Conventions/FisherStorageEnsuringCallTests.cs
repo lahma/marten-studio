@@ -70,6 +70,8 @@ public partial class FisherStorageEnsuringCallTests
     /// <summary>
     /// Calls the module may make today: the outermost type that makes it (full name), the member it calls and what gates it. Each is used by the compiled module (a stale entry fails), and is
     /// allowed in the source only in the file named after its type.
+    /// The one write is the Schema page's apply (P401D), which <c>FisherSchemaService</c> reaches only after the capability, both policies, the typed
+    /// confirmation and the preview.
     /// </summary>
     private static readonly (string Type, string Member, string Needs)[] Allowed =
     [
@@ -82,6 +84,11 @@ public partial class FisherStorageEnsuringCallTests
         // (MasterTableTenantSource, whose AllAsync creates its file and table) is read with the studio's own SQL instead, never through AllAsync.
         ("DataStudio.Fisher.Services.FisherTenancyReader", "AllAsync",
             "nothing: asked only of the sealed DirectoryTenantSource and InMemoryTenantSource, which list without writing; a registry is read by the studio's own SQL"),
+        // The apply (D-5): the one database of a file the visitor resolved, and the one migration Fisher runs on it, under AutoCreate.CreateOrUpdate and never All.
+        ("DataStudio.Fisher.Services.Schema.FisherSchemaApplier", "ExistingDatabaseFor",
+            "ApplySchemaChanges: a runtime tenant's database, asked for only after the tenant source's TryFindExisting reported its file; it REGISTERS the tenant in the running process, which the page says before it asks"),
+        ("DataStudio.Fisher.Services.Schema.FisherSchemaApplier", "ApplyAllConfiguredChangesToDatabaseAsync",
+            "ApplySchemaChanges: creates or migrates the tables of one file under CreateOrUpdate, after the typed confirmation of the file's name and the rendered preview; audited on failure as on success"),
     ];
 
     private static readonly Regex SourceCall = new(
@@ -108,6 +115,7 @@ public partial class FisherStorageEnsuringCallTests
         string[] files = SourceFiles();
         files.Should().NotBeEmpty();
 
+        // A call is judged by the type its file declares and the member it names: a file that is allowed one call is not allowed another.
         string[] offenders =
         [
             .. files.SelectMany(file => Offences(Path.GetFileNameWithoutExtension(file), File.ReadAllText(file), Allowed)

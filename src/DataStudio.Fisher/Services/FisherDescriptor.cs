@@ -33,6 +33,21 @@ internal static class FisherDescriptor
     /// <summary>What <c>AddFisher()</c> claims, so a second database module in the same container is refused.</summary>
     public static StudioRegistrationMarker Marker { get; } = new(Key, "the Fisher module", "AddFisher()");
 
+    /// <summary>The SQLite module's sidebar with the module's own Schema entry, after Storage in the "Database" section.</summary>
+    private static IReadOnlyList<StudioNavSection> WithSchema(IReadOnlyList<StudioNavSection> sections) =>
+    [
+        .. sections.Select(static section => section.Title == "Database"
+            ? section with
+            {
+                Items =
+                [
+                    .. section.Items,
+                    new StudioNavItem("Schema", FisherRoutes.SchemaRoute, "schema", Title: "This file against this application's Fisher options: check, preview and apply"),
+                ],
+            }
+            : section),
+    ];
+
     private static StudioDescriptor Create()
     {
         StudioDescriptor sqlite = SqliteDescriptor.Instance;
@@ -50,7 +65,7 @@ internal static class FisherDescriptor
             SqlText = sqlite.SqlText,
             IsSystemSchema = sqlite.IsSystemSchema,
             HealthCheckAssemblies = sqlite.HealthCheckAssemblies,
-            Navigation = sqlite.Navigation,
+            Navigation = studio => WithSchema(sqlite.Navigation(studio)),
             Summary = "Documents, event streams, projections and the SQLite databases under them.",
             QueryComponent = sqlite.QueryComponent,
             SourceQueryParameter = sqlite.SourceQueryParameter,

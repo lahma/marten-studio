@@ -121,4 +121,114 @@ internal static class FisherWords
     /// <summary>The store's tenant source is the application's own, which Data Studio does not ask to list its tenants.</summary>
     public static string SourceNotListed =>
         "The store's tenants come from a source of the application's own, which Data Studio does not ask to list: only the default tenant is shown.";
+
+    // ---- The Schema page (this file against this host's Fisher options) ----
+
+    /// <summary>The audit entry's name for an apply.</summary>
+    public static string ApplySchemaAction => "Apply schema changes";
+
+    /// <summary>What the Schema page says to a visitor the store policy refused.</summary>
+    public static string SchemaNotAuthorized =>
+        "Your account may not see this database's schema. The source policy (FisherOptions.StoreAuthorizationPolicy) refused it, and the schema of a database belongs to no tenant.";
+
+    /// <summary>What the Schema page says it compares.</summary>
+    public static string SchemaLead =>
+        "This file against this application's Fisher options: what the options declare for the store (its event store, its document types and its projections' tables) and what the file holds. "
+        + "Checking reads the file's catalog on Data Studio's own read-only connection and changes nothing; a file that does not exist is not created.";
+
+    /// <summary>The note above the check's button.</summary>
+    public static string SchemaCheckNote =>
+        "Nothing on this page runs until you press a button. Check schema compares the file with the options; Preview migration renders the SQL Fisher's own migration would run, without running it.";
+
+    /// <summary>A file the check was asked about that does not exist.</summary>
+    /// <param name="file">The file's name, without its directory.</param>
+    public static string SchemaNotCreated(string file) =>
+        "The file '" + file + "' does not exist yet: nothing was opened, and Data Studio never creates one. Fisher creates it when the application first writes to it or applies its schema.";
+
+    /// <summary>The file matches.</summary>
+    public static string SchemaMatches => "Every object the options declare is in the file as declared.";
+
+    /// <summary>The file differs.</summary>
+    /// <param name="count">How many declared objects differ.</param>
+    public static string SchemaDiffers(int count) =>
+        count + " of the objects the options declare " + (count == 1 ? "is" : "are") + " missing from the file or differ" + (count == 1 ? "s" : string.Empty) + " from it.";
+
+    /// <summary>One difference: the declared object is not in the file.</summary>
+    public static string SchemaObjectMissing => "missing from the file";
+
+    /// <summary>One difference: the file has the object, not as declared.</summary>
+    public static string SchemaObjectDiffers => "differs from the file";
+
+    /// <summary>One difference: Fisher's migration will not change the object under the mode Data Studio applies with.</summary>
+    public static string SchemaObjectInvalid => "differs, and Fisher's migration will refuse to change it";
+
+    /// <summary>The check could not complete.</summary>
+    /// <param name="reason">Why, already bounded.</param>
+    public static string SchemaCheckFailed(string reason) => "The schema could not be checked: " + reason;
+
+    /// <summary>The check ran out of its budget.</summary>
+    /// <param name="seconds">The budget in seconds.</param>
+    public static string SchemaCheckStopped(string seconds) =>
+        "The check was stopped after " + seconds + " seconds (FisherOptions.QueryTimeout); the file was not changed.";
+
+    /// <summary>Nothing could be previewed for a file that does not exist.</summary>
+    public static string SchemaPreviewNotCreated =>
+        "There is no file to compare, so there is nothing to preview: Data Studio never creates one.";
+
+    /// <summary>The note over a rendered preview.</summary>
+    public static string SchemaPreviewNote =>
+        "None of it has been run: producing this reads the file's catalog and writes to a string.";
+
+    /// <summary>What an apply is, said plainly.</summary>
+    public static string SchemaApplyNote =>
+        "Applying runs Fisher's own migration for this one file, with AutoCreate.CreateOrUpdate: the same mode the preview was rendered in, so what runs is what you read. It never uses AutoCreate.All.";
+
+    /// <summary>What an apply can do to a file, said plainly (never that it is safe).</summary>
+    public static string SchemaApplyCaution =>
+        "The migration rewrites the file. Fisher's migration for SQLite can rebuild a table - create it again, copy its rows across and replace the old one, with foreign keys switched off meanwhile - "
+        + "and it can drop a column or an index the options do not declare. Read the SQL above; the preview is the whole of what runs. Take a copy of the file first if you cannot afford to lose it.";
+
+    /// <summary>What an apply on a file of a runtime tenant also does.</summary>
+    /// <param name="tenant">The tenant's id, escaped and bounded.</param>
+    public static string SchemaDynamicTenantNote(string tenant) =>
+        "This file belongs to the runtime tenant '" + tenant + "'. Applying asks Fisher for that tenant's database, and Fisher keeps the tenant registered in the running process afterwards.";
+
+    /// <summary>The apply is not offered for a file that has no name on disk.</summary>
+    public static string SchemaNoFileToApply =>
+        "This database has no file on disk (it is a memory database), so there is no file for Fisher's migration to change here.";
+
+    /// <summary>A runtime tenant whose file its source does not report as existing.</summary>
+    /// <param name="tenant">The tenant's id, escaped and bounded.</param>
+    public static string SchemaTenantNotExisting(string tenant) =>
+        "The tenant source does not report a file for the tenant '" + tenant + "', so Data Studio will not ask Fisher for its database: that would register it.";
+
+    /// <summary>Data Studio could not find the Fisher database behind the file.</summary>
+    /// <param name="file">The file's name, without its directory.</param>
+    public static string SchemaNoFisherDatabase(string file) =>
+        "The store has no database for the file '" + file + "' that Data Studio can ask Fisher to change.";
+
+    /// <summary>The typed confirmation did not match.</summary>
+    public static string SchemaConfirmationMismatch => "The typed confirmation did not match the database file's name.";
+
+    /// <summary>The apply found nothing to change.</summary>
+    /// <param name="file">The file's name, without its directory.</param>
+    public static string SchemaNothingToApply(string file) => "'" + file + "' already matches the options: there was nothing to apply, and Fisher was not asked to change it.";
+
+    /// <summary>The apply succeeded.</summary>
+    /// <param name="file">The file's name, without its directory.</param>
+    /// <param name="difference">What Fisher's migration reported.</param>
+    public static string SchemaApplied(string file, string difference) => "Applied to '" + file + "'. Fisher reported " + difference + ".";
+
+    /// <summary>The apply failed.</summary>
+    /// <param name="reason">Why, already bounded.</param>
+    public static string SchemaApplyFailed(string reason) =>
+        "The migration failed: " + reason + " Part of it may have been applied; check the schema again.";
+
+    /// <summary>The audit entry's message for a failed apply: the kind of failure, never its words.</summary>
+    /// <param name="exceptionType">The exception's type name.</param>
+    public static string SchemaApplyFailedAudit(string exceptionType) => "Failed (" + exceptionType + ").";
+
+    /// <summary>The audit entry's message for an apply that was cancelled half way.</summary>
+    public static string SchemaApplyCancelledAudit =>
+        "Cancelled while applying; the migration runs as separate statements, so part of it may have been applied.";
 }

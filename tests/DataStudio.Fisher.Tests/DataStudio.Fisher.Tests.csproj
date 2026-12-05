@@ -21,6 +21,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="GitHubActionsTestLogger" />
     <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="bunit" />
     <PackageReference Include="Verify.XunitV3" />
     <PackageReference Include="PublicApiGenerator" />
   </ItemGroup>
