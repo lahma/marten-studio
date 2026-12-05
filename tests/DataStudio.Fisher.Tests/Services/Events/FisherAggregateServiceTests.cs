@@ -425,6 +425,8 @@ public class FisherAggregateServiceTests
             plan.EventsToFold.Should().Be(4);
             plan.Version.Should().Be(4);
             plan.SkippedEventsStay.Should().BeFalse("Fisher records no skipped events");
+            plan.TagRowsFoldWithEvents.Should().BeTrue("Fisher deletes a compacted event's tag rows before the events");
+            plan.TagTablesMayRefuse.Should().BeFalse("a tag table's foreign key never refuses a Fisher compaction");
         }
     }
 
