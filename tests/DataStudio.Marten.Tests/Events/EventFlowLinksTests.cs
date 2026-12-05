@@ -7,10 +7,10 @@ using DataStudio.Marten.Tests.Components;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Marten.Components.Pages.Projections;
+using DataStudio.StoreKit.Components.Pages.Projections;
 
 using EventTypesPage = DataStudio.StoreKit.Components.Pages.Events.EventTypes;
-using ProjectionsPage = DataStudio.Marten.Components.Pages.Projections.Projections;
+using ProjectionsPage = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 
 namespace DataStudio.Marten.Tests.Events;
 

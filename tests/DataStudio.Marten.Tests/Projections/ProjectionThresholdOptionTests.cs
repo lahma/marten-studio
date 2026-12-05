@@ -10,7 +10,7 @@ using DataStudio.Marten.Tests.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-using Page = DataStudio.Marten.Components.Pages.Projections.Projections;
+using Page = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 
 namespace DataStudio.Marten.Tests.Projections;
 

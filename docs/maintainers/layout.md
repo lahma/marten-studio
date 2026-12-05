@@ -59,7 +59,7 @@ src/DataStudio.JasperFx/Components/Pages/  The kit's pages, by area (the page pa
 src/DataStudio.JasperFx/Components/Pages/Configuration/  The configuration screen's value row
 src/DataStudio.JasperFx/Components/Pages/Documents/  The documents browser's parts
 src/DataStudio.JasperFx/Components/Pages/Events/  The event screens: streams, stream detail and its stepper, feed, event types, dead letters and their groups by cause, the event flow and its parts
-src/DataStudio.JasperFx/Components/Pages/Projections/  The projections screen's parts: the shard progress bar
+src/DataStudio.JasperFx/Components/Pages/Projections/  The projections screen and its parts: the daemon card, the projection row, the shard progress bar and lag chart, the operation status and the rebuild dialog
 src/DataStudio.JasperFx/Components/Shapes/  The shape check's panels and the findings table (documents and events share them)
 src/DataStudio.JasperFx/Components/Shared/  The kit's building blocks: RecordSearchLinkButton, the module's search from a record screen
 src/DataStudio.JasperFx/Components/Slots/  The slots: the holes the kit's pages leave for a module's own components (StoreSlots) and each slot's contract: the parameters a module's component declares
@@ -306,7 +306,6 @@ src/DataStudio.Postgres/Services/Settings/     The studio's settings seam (it ex
 src/DataStudio.Postgres.Diagnostics/Services/Sources/  The table and lock seams and the statement classifier, and the one way from the neutral
                                          source seam to Npgsql (the seam itself is in src/DataStudio.Database.Core/Services/Sources/)
 src/DataStudio.Postgres/Services/Sources/      The SQL console's seam and the Postgres module's own source seams (the resolver is the kit's)
-src/DataStudio.Marten/Components/Pages/Projections/  The projections screen and its parts
 samples/DataStudio.Sample.Marten.Domain/Events/ The demo events and the three projections
 tests/DataStudio.Marten.Tests/Projections/     Daemon accessor, snapshot cache, live updates, operation tracker, page
 tests/DataStudio.Marten.Integration.Tests/Projections/  Live Postgres + a real Solo daemon

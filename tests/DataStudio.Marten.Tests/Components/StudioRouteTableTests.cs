@@ -65,12 +65,12 @@ public class StudioRouteTableTests
         StudioRouteTable table = new(
         [
             (typeof(Activity), "/"),
-            (typeof(DataStudio.Marten.Components.Pages.Projections.Projections), "/marten"),
+            (typeof(DataStudio.StoreKit.Components.Pages.Projections.Projections), "/store"),
             (typeof(ElsewherePage), "/elsewhere"),
         ]);
 
         table.Match("activity")!.PageType.Should().Be<Activity>();
-        table.Match("marten/projections")!.PageType.Should().Be<DataStudio.Marten.Components.Pages.Projections.Projections>();
+        table.Match("store/projections")!.PageType.Should().Be<DataStudio.StoreKit.Components.Pages.Projections.Projections>();
         table.Match("elsewhere/other")!.PageType.Should().Be<ElsewherePage>();
         table.Match("projections").Should().BeNull("a template is stored with its root, never relative to it");
         table.Match("other").Should().BeNull();

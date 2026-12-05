@@ -321,6 +321,29 @@ internal sealed record FlowReads(FlowInput Input, IReadOnlyList<string> Aliases,
             : string.Join(", ", distinct.Take(SentenceLimit)) + " and " + (distinct.Length - SentenceLimit) + " more";
     }
 
+    /// <summary>
+    /// What the Rebuild dialog's "Event types read" row says: the event types the projection reads, by alias, and the store's own after them - or that it declares none and so reads every event.
+    /// </summary>
+    /// <param name="text">The module's words for the event types its store declares itself.</param>
+    public string Describe(StoreText text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        if (Input == FlowInput.Everything)
+        {
+            return ThroughMember ? "every event type (a member declares none)" : "every event type (it declares none)";
+        }
+
+        string own = StoreOwnAliases.Count == 0 ? string.Empty : text.OwnEventsPrefix + Names(StoreOwnAliases);
+
+        return (Aliases.Count, StoreOwnAliases.Count) switch
+        {
+            (0, 0) => "none listed",
+            (0, _) => own,
+            (_, 0) => Names(Aliases),
+            _ => Names(Aliases) + " (and " + own + ")",
+        };
+    }
 }
 
 /// <summary>What the data service answers: the model, or why it could not be built.</summary>

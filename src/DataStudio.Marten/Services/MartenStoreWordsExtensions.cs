@@ -30,26 +30,7 @@ internal static class MartenStoreWordsExtensions
         /// What the Rebuild dialog's "Event types read" row says: the event types the projection reads, by alias, and Marten's own
         /// after them - or that it declares none and so reads every event.
         /// </summary>
-        public string Sentence
-        {
-            get
-            {
-                if (reads.Input == FlowInput.Everything)
-                {
-                    return reads.ThroughMember ? "every event type (a member declares none)" : "every event type (it declares none)";
-                }
-
-                string own = reads.StoreOwnAliases.Count == 0 ? string.Empty : MartenStoreText.Instance.OwnEventsPrefix + FlowReads.Names(reads.StoreOwnAliases);
-
-                return (reads.Aliases.Count, reads.StoreOwnAliases.Count) switch
-                {
-                    (0, 0) => "none listed",
-                    (0, _) => own,
-                    (_, 0) => FlowReads.Names(reads.Aliases),
-                    _ => FlowReads.Names(reads.Aliases) + " (and " + own + ")",
-                };
-            }
-        }
+        public string Sentence => reads.Describe(MartenStoreText.Instance);
     }
 
     extension(ShapeCheckText)
@@ -59,15 +40,5 @@ internal static class MartenStoreWordsExtensions
 
         /// <summary>The spread branch had no statistics.</summary>
         public static string NotAnalysed => MartenStoreText.Instance.ShapeNotAnalysed;
-    }
-
-    extension(HighWaterExplanation explanation)
-    {
-        /// <summary>The answer in one line, for a person: who might be holding it.</summary>
-        public string Summary => explanation.Unavailable ?? (!explanation.IsPinned
-            ? "The high-water mark is not pinned behind a gap right now."
-            : explanation.OpenTransactions + explanation.PreparedBeforePin + explanation.HiddenWriters == 0
-                ? MartenStoreText.Instance.HighWaterNoReserver
-                : string.Join(", ", explanation.Parts()) + " could still fill the gap.");
     }
 }

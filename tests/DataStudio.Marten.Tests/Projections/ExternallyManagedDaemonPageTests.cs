@@ -4,7 +4,7 @@ using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 
-using Page = DataStudio.Marten.Components.Pages.Projections.Projections;
+using Page = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 
 namespace DataStudio.Marten.Tests.Projections;
 

@@ -6,10 +6,11 @@ using Bunit;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Health;
+using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using Page = DataStudio.Marten.Components.Pages.Projections.Projections;
+using Page = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
 
@@ -39,6 +40,9 @@ public class ProjectionsHealthPageTests
 
         public int CachedReads { get; private set; }
 
+        /// <summary>When set, the cache-only read waits for it: the answer that has not arrived yet.</summary>
+        public TaskCompletionSource? Hold { get; set; }
+
         public int ReportRequests { get; private set; }
 
         public Task<HealthReport> GetReportAsync(StudioScope scope, HealthReportRequest request, CancellationToken cancellationToken = default)
@@ -53,19 +57,25 @@ public class ProjectionsHealthPageTests
         public Task<HealthGlance?> CheckAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
             Task.FromResult<HealthGlance?>(null);
 
-        public Task<IReadOnlyList<HealthReportFinding>> CachedFindingsAsync(
+        public async Task<IReadOnlyList<HealthReportFinding>> CachedFindingsAsync(
             StudioScope scope,
             IReadOnlyCollection<string> codes,
             CancellationToken cancellationToken = default)
         {
             CachedReads++;
-            return Task.FromResult<IReadOnlyList<HealthReportFinding>>([.. Cached.Where(x => codes.Contains(x.Code))]);
+
+            if (Hold is { } hold)
+            {
+                await hold.Task.Bounded();
+            }
+
+            return [.. Cached.Where(x => codes.Contains(x.Code))];
         }
     }
 
-    private static HealthReportFinding Shown(string code, HealthSeverity severity, string title) =>
+    private static HealthReportFinding Shown(string code, HealthSeverity severity, string title, string? subject = null) =>
         new(
-            FakeHealthService.Finding(code, severity, title, HealthArea.Daemon) with { MeasuredAt = MeasuredAt },
+            FakeHealthService.Finding(code, severity, title, HealthArea.Daemon, subject) with { MeasuredAt = MeasuredAt },
             [],
             "default|localhost.marten|" + code,
             "https://example.invalid/docs/health/daemon.md#" + code.ToLowerInvariant(),
@@ -132,7 +142,7 @@ public class ProjectionsHealthPageTests
     [Fact]
     public void The_projections_screen_and_service_never_name_a_sweep_or_a_lock_table_read()
     {
-        string page = File.ReadAllText(Conventions.RepositoryRoot.Combine("src/DataStudio.Marten/Components/Pages/Projections/Projections.razor"));
+        string page = File.ReadAllText(Conventions.RepositoryRoot.Combine("src/DataStudio.JasperFx/Components/Pages/Projections/Projections.razor"));
         string banner = File.ReadAllText(Conventions.RepositoryRoot.Combine("src/DataStudio.Marten/Components/Slots/HealthBanner.razor"));
         string[] service = [.. Directory.GetFiles(Conventions.RepositoryRoot.Combine("src/DataStudio.Marten/Services/Projections"), "*.cs").Select(File.ReadAllText)];
 
@@ -187,6 +197,76 @@ public class ProjectionsHealthPageTests
 
         page.FindAll(".ms-health-banner").Should().BeEmpty();
         page.Markup.Should().NotContain("healthy");
+    }
+
+    /// <summary>
+    /// REVIEW-3C finding 1: the page's own no-daemon alert stands down for D02, so it waits for the banner slot's first answer - drawn before it, it would flash in and out
+    /// and a screen reader would announce it, and then D02, as two alerts.
+    /// </summary>
+    [Fact]
+    public async Task The_own_no_daemon_alert_is_held_back_until_the_banner_slot_has_answered()
+    {
+        TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        CachedHealth health = new() { Hold = hold };
+        await using StudioComponentContext context = await ReadyAsync(
+            health,
+            static data => data.WithNoDaemonHere().WithProjection("ShipmentTracker", sequence: 0, hasProgressRow: false),
+            dailySales: false);
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+
+        page.FindAll(".ms-no-daemon-banner").Should().BeEmpty("the advisor's answer, which may be D02, has not arrived");
+
+        hold.SetResult();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-no-daemon-banner").Should().ContainSingle("the advisor said nothing of D02, so the page says it itself"));
+    }
+
+    /// <summary>The same wait, with D02 in the answer: the alert never shows at all.</summary>
+    [Fact]
+    public async Task The_own_no_daemon_alert_never_shows_when_the_answer_is_D02()
+    {
+        TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        CachedHealth health = new()
+        {
+            Hold = hold,
+            Cached = [Shown("D02", HealthSeverity.Critical, "Nothing appears to be running the daemon")],
+        };
+        await using StudioComponentContext context = await ReadyAsync(
+            health,
+            static data => data.WithNoDaemonHere().WithProjection("ShipmentTracker", sequence: 0, hasProgressRow: false),
+            dailySales: false);
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+
+        hold.SetResult();
+
+        page.WaitForElement(".ms-health-banner-d02");
+        page.FindAll(".ms-no-daemon-banner").Should().BeEmpty();
+    }
+
+    /// <summary>The rebuild dialog's D08 warning (H6): the findings of the cache-only read that name this projection, and no other's.</summary>
+    [Fact]
+    public async Task The_rebuild_dialog_carries_the_D08_warnings_of_its_own_projection()
+    {
+        CachedHealth health = new()
+        {
+            Cached =
+            [
+                Shown("D08", HealthSeverity.Warning, "DailySales is being rebuilt somewhere", "DailySales"),
+                Shown("D08", HealthSeverity.Warning, "Another is being rebuilt somewhere", "Another"),
+            ],
+        };
+        await using StudioComponentContext context = await ReadyAsync(health);
+
+        IRenderedComponent<Page> page = context.Render<Page>();
+        page.WaitForAssertion(() => health.CachedReads.Should().BePositive());
+
+        page.Find(".ms-projection-rebuild").Click();
+
+        IElement warning = page.WaitForElement(".ms-rebuild-health-warning");
+        warning.TextContent.Should().Contain("DailySales is being rebuilt somewhere").And.NotContain("Another");
+        page.FindAll(".ms-health-banner").Should().BeEmpty("the slot that reads D08 draws nothing");
     }
 
     [Fact]

@@ -6,10 +6,9 @@ using Bunit;
 using JasperFx.Events.Projections;
 
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 
-using Page = DataStudio.Marten.Components.Pages.Projections.Projections;
+using Page = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 using DataStudio.Database.Services;
 using Microsoft.AspNetCore.Components.Web;
 
@@ -595,7 +594,7 @@ public class ProjectionsPageTests
         var section = page.Find(".ms-orphaned-progression");
         section.QuerySelector("h2")!.TextContent.Should().Be("Orphaned progression rows");
         section.QuerySelector(".ms-orphaned-progression-count")!.TextContent.Should().Be("1 orphaned progression row");
-        section.QuerySelector(".ms-orphaned-progression-note")!.TextContent.Should().Be(OrphanWording.HandOver);
+        section.QuerySelector(".ms-orphaned-progression-note")!.TextContent.Should().Be(MartenStoreText.Instance.OrphanHandOver);
 
         var row = page.Find("[data-orphaned-row='RetiredProjection:All']");
         row.TextContent.Should().Contain("17");
@@ -607,7 +606,7 @@ public class ProjectionsPageTests
         // button here and is off without CorrectProgression.
         page.Find(".ms-orphaned-progression-sql summary").TextContent.Should().Be("For your own migrations - the studio never runs this");
         page.FindAll(".ms-orphaned-progression-sql .ms-orphaned-progression-calls").Should().BeEmpty("the Remove button runs that call");
-        page.Find(".ms-orphaned-progression-call p").TextContent.Should().Be(OrphanWording.CallLead)
+        page.Find(".ms-orphaned-progression-call p").TextContent.Should().Be(MartenStoreText.Instance.OrphanCallLead)
             .And.Contain("the call the Remove button runs");
         page.Find(".ms-orphaned-progression-calls").TextContent
             .Should().Be("""await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("RetiredProjection:All");""");

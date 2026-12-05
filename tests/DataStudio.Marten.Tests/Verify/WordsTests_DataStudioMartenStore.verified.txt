@@ -1,3 +1,9 @@
+[AddProjectionExample]
+opts.Projections.Add(...)
+
+[AddSnapshotExample]
+opts.Projections.Snapshot<T>(...)
+
 [AggregateDeletedHere]
 Marten's aggregator answers nothing after this event: the aggregate is deleted here.
 
@@ -249,6 +255,9 @@ Stopping waits for each agent to finish what it is processing, with no time limi
 
 [StorageEnsureNone]
  Marten first ensures the event store's storage, which under this database's AutoCreate (None) creates nothing.
+
+[StoreOptionsName]
+StoreOptions
 
 [StoredSizeTitle]
 pg_column_size(data) - the on-disk width of the jsonb value, compression included
