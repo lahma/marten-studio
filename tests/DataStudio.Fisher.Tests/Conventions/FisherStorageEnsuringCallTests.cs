@@ -17,9 +17,10 @@ namespace DataStudio.Fisher.Tests.Conventions;
 /// <para>
 /// <b>Two layers, one list.</b> The <em>source</em> layer reads <c>src/DataStudio.Fisher</c> after comments and strings are blanked and matches a member access to a listed name, so it can mistake a studio method
 /// of the same name; the <em>compiled</em> layer reads the IL of <c>DataStudio.Fisher.dll</c> and matches a call, a virtual call or a method group whose target is declared in Fisher, JasperFx or Weasel, so it
-/// sees a lambda's body and never a studio method that shares a name. A method token it cannot resolve is a failure, not a skip. Both are held to <see cref="Allowed" />, which holds pure reads (the store's
-/// <c>Subject</c>, a uri built from its name, asked of the event store and of the diagnostics writer, and a directory or in-memory tenant source's <c>AllAsync</c>) and the
-/// two calls of the Schema page's apply; a write that comes later adds its own entries, each named with the capability that gates it.
+/// sees a lambda's body and never a studio method that shares a name. A method token it cannot resolve is a failure, not a skip. Both are held to <see cref="Allowed" />, which holds the pure reads (the store's
+/// <c>Subject</c>, a uri built from its name, asked of the event store and of the diagnostics writer, and a directory or in-memory tenant source's <c>AllAsync</c>) and the two gated writes of the
+/// Schema page (<c>ITenancy.ExistingDatabaseFor</c> and <c>FisherDatabase.ApplyAllConfiguredChangesToDatabaseAsync</c>, both in <c>FisherSchemaApplier</c>, both gated by <c>ApplySchemaChanges</c>); a later
+/// write adds its own entry, named with the capability that gates it.
 /// </para>
 /// <para>
 /// <b>What is listed.</b> The names MAP-P401 marks as provisioning or registering - <c>DatabaseFor</c>, <c>ExistingDatabaseFor</c>, <c>RefreshAsync</c>, <c>Tenancy.Default</c> (a dynamic tenancy registers the

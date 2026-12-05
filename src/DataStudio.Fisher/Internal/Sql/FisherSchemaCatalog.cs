@@ -80,7 +80,7 @@ internal static class FisherSchemaCatalog
                     {
                         SchemaPatchDifference.Create => FisherWords.SchemaObjectMissing,
                         SchemaPatchDifference.Update => FisherWords.SchemaObjectDiffers,
-                        _ => FisherWords.SchemaObjectInvalid,
+                        _ => x is ISchemaObjectDeltaWithRebuild { CanRebuildInPlace: true } ? FisherWords.SchemaObjectRebuilt : FisherWords.SchemaObjectInvalid,
                     })),
         ];
     }

@@ -29,7 +29,8 @@ internal sealed record FisherSchemaObject(string Name, string Kind, string Diffe
 /// <param name="SizeBytes">Its size on disk, or <see langword="null" /> when the file is not there.</param>
 /// <param name="Connection">What the file said of itself (its journal mode, <c>user_version</c> and <c>application_id</c>, the library's version), or <see langword="null" /> when it was not read.</param>
 /// <param name="RuntimeTenant">The id of the runtime tenant whose file this is, when the store's tenants come from a source and an apply registers the tenant (D-5); <see langword="null" /> otherwise.</param>
-internal sealed record FisherSchemaFileFacts(string FileName, long? SizeBytes, SqliteConnectionFacts? Connection, string? RuntimeTenant = null);
+/// <param name="ConfirmationPhrase">What the visitor types to apply this file: its name and the store and database it belongs to, which the service compares again.</param>
+internal sealed record FisherSchemaFileFacts(string FileName, long? SizeBytes, SqliteConnectionFacts? Connection, string? RuntimeTenant = null, string ConfirmationPhrase = "");
 
 /// <summary>What this host's Fisher options say, read from the store's configuration and nothing else.</summary>
 /// <param name="FisherVersion">The Fisher version the host runs.</param>

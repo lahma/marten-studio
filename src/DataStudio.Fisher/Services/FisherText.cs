@@ -185,6 +185,9 @@ internal static class FisherWords
     /// <summary>One difference: Fisher's migration will not change the object under the mode Data Studio applies with.</summary>
     public static string SchemaObjectInvalid => "differs, and Fisher's migration will refuse to change it";
 
+    /// <summary>One difference: the table exists and differs in a way Weasel's SQLite migrator mends by rebuilding it in place.</summary>
+    public static string SchemaObjectRebuilt => "differs, and Fisher's migration will rebuild it in place (create it again and copy its rows across)";
+
     /// <summary>The check could not complete.</summary>
     /// <param name="reason">Why, already bounded.</param>
     public static string SchemaCheckFailed(string reason) => "The schema could not be checked: " + reason;
@@ -204,12 +207,13 @@ internal static class FisherWords
 
     /// <summary>What an apply is, said plainly.</summary>
     public static string SchemaApplyNote =>
-        "Applying runs Fisher's own migration for this one file, with AutoCreate.CreateOrUpdate: the same mode the preview was rendered in, so what runs is what you read. It never uses AutoCreate.All.";
+        "Applying runs Fisher's own migration for this one file, with AutoCreate.CreateOrUpdate, the mode the preview was rendered in. It never uses AutoCreate.All. The SQL above is what the migration plans for the file as it is now: "
+        + "Fisher works the migration out again on its own connection when you apply, and that connection also sets the file's own settings, so a journal mode of WAL may be written to a file that was not using it.";
 
     /// <summary>What an apply can do to a file, said plainly (never that it is safe).</summary>
     public static string SchemaApplyCaution =>
         "The migration rewrites the file. Fisher's migration for SQLite can rebuild a table - create it again, copy its rows across and replace the old one, with foreign keys switched off meanwhile - "
-        + "and it can drop a column or an index the options do not declare. Read the SQL above; the preview is the whole of what runs. Take a copy of the file first if you cannot afford to lose it.";
+        + "and it can drop a column or an index the options do not declare. Read the SQL above: a rebuild is wrapped in a transaction with a foreign-key check that the preview does not list statement by statement. Take a copy of the file first if you cannot afford to lose it.";
 
     /// <summary>What an apply on a file of a runtime tenant also does.</summary>
     /// <param name="tenant">The tenant's id, escaped and bounded.</param>
@@ -231,7 +235,30 @@ internal static class FisherWords
         "The store has no database for the file '" + file + "' that Data Studio can ask Fisher to change.";
 
     /// <summary>The typed confirmation did not match.</summary>
-    public static string SchemaConfirmationMismatch => "The typed confirmation did not match the database file's name.";
+    public static string SchemaConfirmationMismatch => "The typed confirmation did not match the file, the store and the database it was asked for.";
+
+    /// <summary>
+    /// What the visitor types to confirm an apply: the file's name and the store and database it belongs to, so that a confirmation read for one file cannot apply another's, whatever the two are called.
+    /// </summary>
+    /// <param name="storeKey">The store's key.</param>
+    /// <param name="database">The database's identity.</param>
+    /// <param name="file">The file's name, without its directory.</param>
+    public static string SchemaConfirmationPhrase(string storeKey, string database, string file) => file + " in " + storeKey + "/" + database;
+
+    /// <summary>A runtime tenant of the file is suspended: Fisher will not give out its database.</summary>
+    /// <param name="tenant">The tenant's id, escaped and bounded.</param>
+    public static string SchemaTenantSuspended(string tenant) =>
+        "The tenant '" + tenant + "' of this file is suspended, so Fisher will not give out its database and nothing was changed. Resume the tenant in the application first.";
+
+    /// <summary>Fisher could not give out the database for the file.</summary>
+    /// <param name="exceptionType">The exception's type name; its words are never shown.</param>
+    public static string SchemaLookupFailed(string exceptionType) =>
+        "Fisher could not give out the database for this file (" + exceptionType + "), so nothing was changed.";
+
+    /// <summary>Fisher's tenancy holds another file for the tenant than the one that was confirmed.</summary>
+    /// <param name="file">The file the visitor confirmed, without its directory.</param>
+    public static string SchemaFisherOtherFile(string file) =>
+        "Fisher's tenancy names another file for this tenant than '" + file + "' (it keeps the databases it has already resolved), so nothing was changed. Restart the application or refresh its tenants, then check again.";
 
     /// <summary>The apply found nothing to change.</summary>
     /// <param name="file">The file's name, without its directory.</param>
