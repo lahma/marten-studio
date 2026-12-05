@@ -36,8 +36,9 @@ a `SET TRANSACTION READ ONLY` and a `statement_timeout` do not exist there. Ever
 
 1. **`Mode=ReadOnly`.** The connection is built from the host's connection string (every other keyword the host set is kept: `Password`, `Foreign Keys`, …)
    with `Mode=ReadOnly`, `Pooling=False`, a **private cache** for a file (whatever `Cache` or a URI's `cache=shared` the host wrote: in the host's shared cache the
-   locks are table locks that do not wait, and a studio read would fail the host's writer with `SQLITE_LOCKED`), a **2 s busy timeout** (Microsoft.Data.Sqlite's
-   30 s default is too long to hold a host's writer, and 0 would wait for ever) and a **64 MiB value limit** (`SQLITE_LIMIT_LENGTH`: SQLite's default is a billion
+   locks are table locks that do not wait, and a studio read would fail the host's writer with `SQLITE_LOCKED`), a **2 s busy timeout** (the longest a studio read
+   waits for the host's writer before it fails with `SQLITE_BUSY`: Microsoft.Data.Sqlite's 30 s default is too long for a page to wait, and 0 would wait
+   for ever; how long a read holds the writer off is `QueryTimeout`'s) and a **64 MiB value limit** (`SQLITE_LIMIT_LENGTH`: SQLite's default is a billion
    bytes, and one `randomblob(900000000)` makes it allocate about a gigabyte inside the host's process, which an interrupt cannot stop). It is **never taken from the
    host's `DbDataSource`**, and never pooled: on a pooled connection the guard outlives `Close()` and the host's next connection with the same string would inherit
    it.
