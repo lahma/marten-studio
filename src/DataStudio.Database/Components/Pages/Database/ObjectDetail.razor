@@ -523,7 +523,7 @@
             </div>
 
             <div class="ms-db-object-meta">
-                <CopyBadge Value="@DatabaseLinks.QualifiedName(relation.Schema, relation.Name)" />
+                <QualifiedNameBadge Value="@DatabaseLinks.QualifiedName(relation.Schema, relation.Name)" />
                 <span class="ms-db-badge ms-db-badge-kind">@DatabasePresentation.KindLabel(relation.Kind)</span>
                 <DatabaseOwnerBadge Model="relation.Ownership" />
                 <DatabaseRelationBadges Model="relation" />

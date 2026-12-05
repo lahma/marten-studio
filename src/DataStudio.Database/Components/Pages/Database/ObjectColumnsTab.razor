@@ -26,14 +26,17 @@
                     <th scope="col">Null</th>
                     <th scope="col">Default</th>
                     <th scope="col">Key</th>
-                    <th scope="col">Comment</th>
+                    @if (Settings.Text.HasObjectComments)
+                    {
+                        <th scope="col">Comment</th>
+                    }
                 </tr>
             </thead>
             <tbody>
                 @if (detail.Columns.Count == 0)
                 {
                     <tr>
-                        <td class="ms-table-empty" colspan="7">It has no columns.</td>
+                        <td class="ms-table-empty" colspan="@(Settings.Text.HasObjectComments ? 7 : 6)">It has no columns.</td>
                     </tr>
                 }
 
@@ -106,12 +109,15 @@
                                 }
                             }
                         </td>
-                        <td class="ms-db-cell-comment">
-                            @if (column.Comment is { Length: > 0 } comment)
-                            {
-                                <span class="ms-db-comment" title="@comment">@comment</span>
-                            }
-                        </td>
+                        @if (Settings.Text.HasObjectComments)
+                        {
+                            <td class="ms-db-cell-comment">
+                                @if (column.Comment is { Length: > 0 } comment)
+                                {
+                                    <span class="ms-db-comment" title="@comment">@comment</span>
+                                }
+                            </td>
+                        }
                     </tr>
                 }
             </tbody>

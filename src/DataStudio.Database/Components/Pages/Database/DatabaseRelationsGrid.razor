@@ -24,7 +24,10 @@
         <thead>
             <tr>
                 @Header("name", "Name")
-                @Header("owner", "Owner")
+                @if (Settings.Text.HasObjectOwners)
+                {
+                    @Header("owner", "Owner")
+                }
                 @Header("rows", "~Rows", numeric: true)
                 @if (Settings.Text.KnowsRelationSizes)
                 {
@@ -56,7 +59,10 @@
                         <a class="ms-db-name ms-db-name-cut" href="@ObjectHref(relation)" title="@DatabaseLinks.QualifiedName(relation.Schema, relation.Name)"><span class="ms-db-schema-prefix">@(ShowSchema ? relation.Schema + "." : null)</span>@relation.Name</a>
                         <DatabaseRelationBadges Model="relation" />
                     </td>
-                    <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="relation.Ownership" /></td>
+                    @if (Settings.Text.HasObjectOwners)
+                    {
+                        <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="relation.Ownership" /></td>
+                    }
                     <td class="ms-db-cell-number" title="@DatabasePresentation.RowsTitle(relation, Settings.Text)">@DatabasePresentation.Rows(relation)</td>
                     @if (Settings.Text.KnowsRelationSizes)
                     {
@@ -128,8 +134,8 @@
 
     private List<DatabaseRelationSummary> Relations => [.. (List?.Items ?? []).OfType<DatabaseRelationSummary>()];
 
-    /// <summary>The columns drawn: name, owner and the row estimate, then what the engine knows - a size, a key and its foreign keys (not for views), a comment.</summary>
-    private int ColumnCount => 3 + (Settings.Text.KnowsRelationSizes ? 1 : 0) + (IsViews ? 0 : 2) + (Settings.Text.HasObjectComments ? 1 : 0);
+    /// <summary>The columns drawn: name, owner (where the engine has owners) and the row estimate, then what the engine knows - a size, a key and its foreign keys (not for views), a comment.</summary>
+    private int ColumnCount => 2 + (Settings.Text.HasObjectOwners ? 1 : 0) + (Settings.Text.KnowsRelationSizes ? 1 : 0) + (IsViews ? 0 : 2) + (Settings.Text.HasObjectComments ? 1 : 0);
 
     private bool IsViews => List?.Query.Category == DatabaseObjectCategory.Views;
 

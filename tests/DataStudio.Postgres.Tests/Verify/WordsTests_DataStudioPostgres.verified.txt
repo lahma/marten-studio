@@ -131,11 +131,26 @@ SQLSTATE
 // Fewer connections per process, in the connection string each data source is built from:
 Maximum Pool Size=50
 
+[FilterComparisonCode]
+007
+
+[FilterComparisonLead]
+a comparison in the column's own type: an enum label, a date,
+
+[FilterComparisonTail]
+in a text column all mean what they would in psql
+
+[FilterExample]
+state = WAITING next_fire_time > 0
+
 [FilterValuesHaveKinds]
 false
 
 [FindHint]
 An exact table or view name, or a statement's queryid
+
+[FindLabel]
+Find by id
 
 [FindNamesScopeLikeThePickers]
 true
@@ -152,8 +167,17 @@ This view reads a foreign table - directly, or through a partition or an inherit
 [GenericPlanPlaceholders]
  are placeholders; a filter that needs its constant to match an expression index, or a partial index's WHERE clause, cannot use that index in that plan, so a sequential scan filtering on one does not show that the table lacks an index.
 
+[HasIndexStatistics]
+true
+
 [HasObjectComments]
 true
+
+[HasObjectOwners]
+true
+
+[HasTenants]
+false
 
 [HasTriggerFunctions]
 true
@@ -271,6 +295,9 @@ pg_stat_statements has recorded no statement of the data source's own role in th
 
 [OneOfTheTables]
 one of them
+
+[OnlySchemaName]
+
 
 [OpaqueDependencyDenial]
 It calls a function; the studio cannot tell what that function reads.

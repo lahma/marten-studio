@@ -110,6 +110,11 @@
                 <StatCard Title="Indexes" Value="@Number(objects.Indexes)" Color="info" />
                 <StatCard Title="Triggers" Value="@Number(objects.Triggers)" Color="info" />
             </div>
+            @if (objects.SqliteTables > 0)
+            {
+                @* The browser lists SQLite's own tables too, so its count of tables is higher than this one's: say how many this one leaves out. *@
+                <p class="ms-muted">@SqliteWords.OverviewSqliteTables(objects.SqliteTables)</p>
+            }
         }
     }
 </div>

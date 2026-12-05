@@ -28,6 +28,13 @@
                 {
                     <p class="ms-muted">@denial</p>
                 }
+                else if (OnlySchema is not null)
+                {
+                    @* A module with one schema and no option that widens it: there is no "*" and no other schema to name. *@
+                    <p class="ms-muted">
+                        Rows need <code>@Settings.OptionName("Capabilities.BrowseDatabase")</code>.
+                    </p>
+                }
                 else
                 {
                     <p class="ms-muted">
@@ -35,11 +42,21 @@
                         "*"@(WithheldPhrase(access)), need <code>@Settings.OptionName("Capabilities.BrowseDatabase")</code>.
                     </p>
                 }
-                <p class="ms-muted">
-                    The structure and the definitions of views, functions, triggers, sequences and types in the schemas
-                    <code>@Settings.OptionName("BrowsableSchemas")</code> names exactly are shown
-                    (<code>Capabilities.ViewDefinitions</code>).
-                </p>
+                @if (OnlySchema is { } onlyDefinitions)
+                {
+                    <p class="ms-muted">
+                        The structure and the definitions of views and triggers in <code>@onlyDefinitions</code> are shown
+                        (<code>Capabilities.ViewDefinitions</code>).
+                    </p>
+                }
+                else
+                {
+                    <p class="ms-muted">
+                        The structure and the definitions of views, functions, triggers, sequences and types in the schemas
+                        <code>@Settings.OptionName("BrowsableSchemas")</code> names exactly are shown
+                        (<code>Capabilities.ViewDefinitions</code>).
+                    </p>
+                }
             }
             else
             {
@@ -58,6 +75,15 @@
                 <p class="ms-muted">
                     @switch (access.Refusal)
                     {
+                        case DatabaseRefusal.CapabilityOff when OnlySchema is not null:
+                        case DatabaseRefusal.ReadOnly when OnlySchema is not null:
+                            <text>
+                                What is shown is the structure of <code>@OnlySchema</code>. With <code>Capabilities.ViewDefinitions</code>
+                                on, this screen would also show the definitions of views and triggers in it; with
+                                <code>Capabilities.BrowseDatabase</code> on, also the rows of its tables.
+                            </text>
+                            break;
+
                         case DatabaseRefusal.CapabilityOff:
                         case DatabaseRefusal.ReadOnly:
                             <text>
@@ -70,10 +96,20 @@
                             break;
 
                         default:
-                            <text>
-                                The structure of the schemas <code>@Settings.OptionName("BrowsableSchemas")</code> names is
-                                still shown. The policy is asked about the database as a whole.
-                            </text>
+                            if (OnlySchema is { } onlyShown)
+                            {
+                                <text>
+                                    The structure of its one schema, <code>@onlyShown</code>, is still shown. The policy is asked about the
+                                    database as a whole.
+                                </text>
+                            }
+                            else
+                            {
+                                <text>
+                                    The structure of the schemas <code>@Settings.OptionName("BrowsableSchemas")</code> names is
+                                    still shown. The policy is asked about the database as a whole.
+                                </text>
+                            }
                             break;
                     }
                 </p>
@@ -124,6 +160,9 @@
     public object? Model { get; set; }
 
     private DatabaseAccessState? Access => Model as DatabaseAccessState;
+
+    /// <summary>The module's one schema, which it says instead of an option that names schemas, or <see langword="null" /> where an option does.</summary>
+    private string? OnlySchema => Settings.Text.OnlySchemaName is { Length: > 0 } name ? name : null;
 
     private static string Headline(DatabaseRefusal refusal) => refusal switch
     {

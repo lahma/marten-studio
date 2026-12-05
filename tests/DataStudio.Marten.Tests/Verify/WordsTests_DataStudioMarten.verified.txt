@@ -132,11 +132,26 @@ SQLSTATE
 // Fewer connections per process - every data source Marten builds from a connection string:
 opts.ConfigureNpgsqlDataSourceBuilder(b => b.ConnectionStringBuilder.MaxPoolSize = 50);
 
+[FilterComparisonCode]
+007
+
+[FilterComparisonLead]
+a comparison in the column's own type: an enum label, a date,
+
+[FilterComparisonTail]
+in a text column all mean what they would in psql
+
+[FilterExample]
+state = WAITING next_fire_time > 0
+
 [FilterValuesHaveKinds]
 false
 
 [FindHint]
 A document or stream id, a natural key, #sequence, an exact table or view name or a queryid
+
+[FindLabel]
+Find by id
 
 [FindNamesScopeLikeThePickers]
 false
@@ -153,7 +168,16 @@ This view reads a foreign table - directly, or through a partition or an inherit
 [GenericPlanPlaceholders]
  - the JSON member names Marten writes into its SQL included - are placeholders; a filter on data ->> $n can never use an expression index in that plan, so a sequential scan filtering on one does not show that the table lacks an index.
 
+[HasIndexStatistics]
+true
+
 [HasObjectComments]
+true
+
+[HasObjectOwners]
+true
+
+[HasTenants]
 true
 
 [HasTriggerFunctions]
@@ -274,6 +298,9 @@ pg_stat_statements has recorded no statement of the store's own role in this dat
 
 [OneOfTheTables]
 one of its tables
+
+[OnlySchemaName]
+
 
 [OpaqueDependencyDenial]
 It calls a function; the studio cannot tell what that function reads.

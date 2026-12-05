@@ -17,7 +17,7 @@
     the name looks like a known library's, a neutral grey hint says so and says it is a guess.
 *@
 
-@if (Ownership is { } owner)
+@if (Settings.Text.HasObjectOwners && Ownership is { } owner)
 {
     string title = DatabasePresentation.OwnerTitle(owner, Settings.Text);
     string? href = DatabaseLinks.ToWhereItLives(Links, State.ActiveScope, owner);

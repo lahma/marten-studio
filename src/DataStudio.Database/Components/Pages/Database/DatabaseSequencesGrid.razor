@@ -29,14 +29,17 @@
                 <th scope="col">Range</th>
                 <th scope="col">Cycles</th>
                 <th scope="col">Type</th>
-                @Header("owner", "Owner")
+                @if (Settings.Text.HasObjectOwners)
+                {
+                    @Header("owner", "Owner")
+                }
             </tr>
         </thead>
         <tbody>
             @if (Sequences.Count == 0)
             {
                 <tr>
-                    <td class="ms-table-empty" colspan="8">@EmptyText</td>
+                    <td class="ms-table-empty" colspan="@(Settings.Text.HasObjectOwners ? 8 : 7)">@EmptyText</td>
                 </tr>
             }
 
@@ -136,7 +139,10 @@
                     <td class="ms-db-cell-range" title="@(DatabasePresentation.Number(sequence.Minimum) + " to " + DatabasePresentation.Number(sequence.Maximum) + ", starting at " + DatabasePresentation.Number(sequence.Start))">@Bound(sequence.Minimum, sequence.DataType) … @Bound(sequence.Maximum, sequence.DataType)</td>
                     <td>@(sequence.Cycles ? "yes" : "no")</td>
                     <td class="ms-db-cell-type">@sequence.DataType</td>
-                    <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="sequence.Ownership" /></td>
+                    @if (Settings.Text.HasObjectOwners)
+                    {
+                        <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="sequence.Ownership" /></td>
+                    }
                 </tr>
             }
         </tbody>

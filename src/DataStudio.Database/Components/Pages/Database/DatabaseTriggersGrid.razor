@@ -41,7 +41,10 @@
                     <th scope="col">Function</th>
                     @Header("state", "State")
                 }
-                <th scope="col">Owner</th>
+                @if (Settings.Text.HasObjectOwners)
+                {
+                    <th scope="col">Owner</th>
+                }
             </tr>
         </thead>
         <tbody>
@@ -102,7 +105,10 @@
                             <span class="ms-db-state ms-db-state-@StateToken(trigger.EnabledMode)" title="@StateTitle(trigger.EnabledMode)">@StateLabel(trigger.EnabledMode)</span>
                         </td>
                     }
-                    <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="trigger.Ownership" /></td>
+                    @if (Settings.Text.HasObjectOwners)
+                    {
+                        <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="trigger.Ownership" /></td>
+                    }
                 </tr>
 
                 @if (open)
@@ -169,7 +175,7 @@
     [Parameter]
     public string EmptyText { get; set; } = "Nothing here.";
 
-    private int ColumnSpan => (ShowTable ? 9 : 8) - (Settings.Text.HasTriggerFunctions ? 0 : 2);
+    private int ColumnSpan => (ShowTable ? 9 : 8) - (Settings.Text.HasTriggerFunctions ? 0 : 2) - (Settings.Text.HasObjectOwners ? 0 : 1);
 
     /// <summary>The gate: the list's own, or the one the page handed over.</summary>
     private DatabaseAccessState? AccessState => (Model as DatabaseObjectList)?.Access ?? Access as DatabaseAccessState;

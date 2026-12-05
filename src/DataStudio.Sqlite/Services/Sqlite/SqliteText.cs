@@ -33,6 +33,12 @@ internal sealed class SqliteText : DatabaseText
         ModulePages = "the SQLite pages",
         ScopeDeniedEntry = "Not authorized for this data source or database.",
         FindHint = "An exact table or view name",
+        FindLabel = "Find a table or view",
+        OnlySchemaName = "main",
+        FilterComparisonLead = "a comparison by the kind of the value you write: a bare number is a number, a quoted value is a text, and",
+        FilterComparisonCode = "\"007\"",
+        FilterComparisonTail = "matches the text 007 and never the number 7",
+        FilterExample = "country = \"FI\" id > 100",
         FindNamesScopeLikeThePickers = true,
         NamedSchemasAreOwn = true,
         ConfigurationDeclaresTables = false,
@@ -106,6 +112,8 @@ internal sealed class SqliteText : DatabaseText
         HasTriggerFunctions = false,
         KnowsRelationSizes = false,
         HasObjectComments = false,
+        HasObjectOwners = false,
+        HasIndexStatistics = false,
         TablesHaveDefinitions = true,
         StrictTableTitle = "A STRICT table: SQLite enforces each column's declared type, and refuses a value of another type instead of converting it",
         WithoutRowIdTitle =
@@ -232,6 +240,12 @@ internal static class SqliteWords
     /// <param name="reason">What a page may say of the failure.</param>
     public static string DatabaseCouldNotBeOpened(string identity, string reason) =>
         "its database '" + identity + "' could not be opened: " + reason;
+
+    /// <summary>What the overview says of the tables SQLite keeps for itself, which its count of tables leaves out and the browser lists.</summary>
+    /// <param name="count">How many there are (at least one).</param>
+    public static string OverviewSqliteTables(int count) =>
+        "The tables count leaves out " + count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " table" : " tables")
+        + " SQLite keeps for itself (names that start with sqlite_), which the browser lists.";
 
     /// <summary>What a page says when the overview could not read a database.</summary>
     /// <param name="reason">What a page may say of the failure (<c>SqliteHostFailure.Words</c>).</param>

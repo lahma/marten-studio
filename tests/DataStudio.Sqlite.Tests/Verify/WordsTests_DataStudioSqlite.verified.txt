@@ -67,11 +67,26 @@ Plans the statement with EXPLAIN QUERY PLAN and draws the plan. Nothing runs.
 [FailureCodeTitle]
 SQLite result code
 
+[FilterComparisonCode]
+"007"
+
+[FilterComparisonLead]
+a comparison by the kind of the value you write: a bare number is a number, a quoted value is a text, and
+
+[FilterComparisonTail]
+matches the text 007 and never the number 7
+
+[FilterExample]
+country = "FI" id > 100
+
 [FilterValuesHaveKinds]
 true
 
 [FindHint]
 An exact table or view name
+
+[FindLabel]
+Find a table or view
 
 [FindNamesScopeLikeThePickers]
 true
@@ -85,7 +100,16 @@ No index on the pointing table leads with the key's columns, so every delete fro
 [ForeignViewDenial]
 This view reads a foreign table, so reading its rows would reach another server, and they are never read.
 
+[HasIndexStatistics]
+false
+
 [HasObjectComments]
+false
+
+[HasObjectOwners]
+false
+
+[HasTenants]
 false
 
 [HasTriggerFunctions]
@@ -123,6 +147,9 @@ A table with no key pages by offset.
 
 [NoSelectPrivilege]
 It is a virtual table whose module this SQLite library does not have, so it cannot be opened here.
+
+[OnlySchemaName]
+main
 
 [OpaqueDependencyDenial]
 It calls a function; the studio cannot tell what that function reads.
@@ -623,6 +650,9 @@ SQLite <version> is older than 3.50.2, which fixes CVE-2025-6965 (memory corrupt
 
 [OpensWithinTimeout("<seconds>")]
 Each statement runs inside QueryTimeout (<seconds> s) and is interrupted when it runs out.
+
+[OverviewSqliteTables(3)]
+The tables count leaves out 3 tables SQLite keeps for itself (names that start with sqlite_), which the browser lists.
 
 [OverviewUnreadable("<reason>")]
 The database could not be read: <reason>
