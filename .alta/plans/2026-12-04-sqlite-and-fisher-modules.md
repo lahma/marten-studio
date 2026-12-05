@@ -261,14 +261,18 @@ Phase 1 merged to main on 2026-12-04 (PR #130, `45ab97cda`).
 
 ### Phase 3: the store kit (no behaviour change)
 
-- [ ] 3.1 `DataStudio.JasperFx`: move the service interfaces and models of documents, events, projections, tenants,
+- [x] 3.1 `DataStudio.JasperFx`: move the service interfaces and models of documents, events, projections, tenants,
   stores, shapes and configuration. The pages read the store module's settings through a kit seam instead of
-  `IOptions<MartenOptions>` (21 pages inject it today).
-- [ ] 3.2 Move the pages and components, compiled at `/store` and served at `/marten`. Marten's Query body and Schema
-  page stay in the Marten module.
-- [ ] 3.3 Move the logic that depends on no store: the daemon accessor over `IProjectionCoordinator`, lag history,
-  dead-letter grouping, the operation tracker, the shape-check core and the route links.
-- [ ] 3.4 Write decision D53 and the kit's `AGENTS.md`.
+  `IOptions<MartenOptions>` (21 pages inject it today). (P300, P300b, F1, F2: `IStoreSettings`, `StoreText`, `StoreRoutes`,
+  `StoreSlots`; the health history's pure types went to the core.)
+- [x] 3.2 Move the pages and components, compiled at `/store` and served at `/marten`. Marten's Query body and Schema
+  page stay in the Marten module. (G-A to G-D; the Marten health tile, Health column, what-if, accepted checks and
+  connection link are slots the module fills.)
+- [x] 3.3 Move the logic that depends on no store: the daemon accessor over `IProjectionCoordinator`, lag history,
+  dead-letter grouping, the operation tracker, the shape-check core and the route links. (F2, H: `AddStoreKit` registers
+  them. The daemon accessor stays in the Marten module, because it reads Marten's own `IProjectionCoordinator` and
+  `IDocumentStore`; the kit holds the daemon's topology, thresholds and control state.)
+- [x] 3.4 Write decision D53 and the kit's `AGENTS.md`. (TEXT-3)
 
 ### Phase 4: the Fisher module
 
@@ -287,9 +291,9 @@ Phase 1 merged to main on 2026-12-04 (PR #130, `45ab97cda`).
 
 ## How it is verified
 
-- [ ] After phases 1 and 3: every suite (fast, live, browser) is green, no `.verified.txt` of an existing package
+- [x] After phases 1 and 3: every suite (fast, live, browser) is green, no `.verified.txt` of an existing package
   changes, and every Postgres and Marten address answers as before (`FirstNavigationLiveTests`).
-- [ ] Each new package has a fence test, and the existing fences pass unchanged.
+- [x] Each new package has a fence test, and the existing fences pass unchanged.
 - [x] SQLite, a read never writes (P208A: the browser suite's walk; the only files a read adds are the `-shm` and empty `-wal` a read-only
   open of a WAL database makes): after every page has been visited, each file's bytes, its `-wal` size and
   `PRAGMA data_version` are unchanged, and a missing file has not been created.
