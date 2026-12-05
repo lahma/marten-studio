@@ -99,7 +99,7 @@ only with `DATASTUDIO_KAFKA_SAMPLE_REUSE`.
 
 ## D30
 
-**D30 — One shell, three modules, and an engine you can take alone.** Data Studio is one product in eleven packages. The shell,
+**D30 — One shell, three modules, and an engine you can take alone.** Data Studio is one product in twelve packages. The shell,
 **`DataStudio`**, is the chrome every module draws into: the mount, the layout and rail, the front page, the Activity page, the
 authorization of every endpoint, the JSON toolkit, the stylesheet, the script and the assets; it references ASP.NET Core and
 nothing else, so a host with only Kafka gets no Npgsql and no Marten through it (hard rule 16). A **module** is what the shell
@@ -113,7 +113,7 @@ Sessions, the Health page, the SQL console, Relationships, the router's database
 `DataStudio.Database.Core`, the core under the engine and the kit (no ASP.NET Core, no driver: D51), `DataStudio.Kafka.Core`, which holds no Kafka client, and its two drivers, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka.Dekaf` (D36). A host calls `AddDataStudio()` once and adds a module to the builder it returns:
 `AddPostgres()`, `AddMarten()` and `AddKafka()`, in the order it wants them shown, and `MapDataStudio()` serves them all.
 
-*The references.* Marten → Postgres → kit → shell, kit → core and Postgres → engine → core; Sqlite → kit, shell and core (not packed yet); Kafka → shell and Kafka.Core; Kafka.Confluent → Kafka.Core; Kafka.Dekaf → Kafka.Core; Kafka.Wolverine → Kafka.Core.
+*The references.* Marten → Postgres → kit → shell, kit → core and Postgres → engine → core; Sqlite → kit, shell and core; Kafka → shell and Kafka.Core; Kafka.Confluent → Kafka.Core; Kafka.Dekaf → Kafka.Core; Kafka.Wolverine → Kafka.Core.
 Each package is packed with an **exact** dependency (`[x.y.z]`) on the ones it is built on and checks it at startup, so the
 packages are one program in many files, as the nuspec says (*Build*): the Marten module is packed with
 `DataStudio.Postgres [x.y.z]` (`DataStudioMartenPinsPostgresExactly`), the Postgres module with `DataStudio.Postgres.Diagnostics [x.y.z]`,

@@ -4,7 +4,7 @@ This is the full text of D3, D21, the *Package budget changes* and *Held deliber
 
 ## D3
 
-**D3 — Few dependencies a package, a floor on each, and an upper bound only at a next major known to break the build (Marten 11, WolverineFx.Kafka 8, Confluent.Kafka 3 and later):** one build of the Marten module or the Wolverine adapter cannot run on both majors, and Confluent.Kafka 4 is another client. Eleven packages, one version:
+**D3 — Few dependencies a package, a floor on each, and an upper bound only at a next major known to break the build (Marten 11, WolverineFx.Kafka 8, Confluent.Kafka 3 and later):** one build of the Marten module or the Wolverine adapter cannot run on both majors, and Confluent.Kafka 4 is another client. Twelve packages, one version:
 
 | Package | Takes |
 |---|---|
