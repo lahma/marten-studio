@@ -189,9 +189,23 @@ internal sealed class FisherEventWriteFile : IAsyncDisposable
             }
         }
 
-        SqliteConnection.ClearAllPools();
+        Release(file.FilePath);
 
         return file;
+    }
+
+    /// <summary>
+    /// Releases the pooled connections of the files' own connection string, and only those: clearing every pool of the process is not done in a test, because it would close the pooled connections of
+    /// other tests in the middle of their proofs.
+    /// </summary>
+    /// <param name="paths">The files' paths.</param>
+    public static void Release(params string[] paths)
+    {
+        foreach (string path in paths)
+        {
+            using SqliteConnection connection = new("Data Source=" + path);
+            SqliteConnection.ClearPool(connection);
+        }
     }
 
     /// <summary>The application's own store over the file, to append more events or to read what Fisher stored. Dispose it before the file is handed to a host.</summary>
@@ -206,7 +220,7 @@ internal sealed class FisherEventWriteFile : IAsyncDisposable
         session.Events.Append(streamKey, [.. amounts.Select(static x => (object) new AccountAdded(x))]);
         await session.SaveChangesAsync();
         await store.DisposeAsync();
-        SqliteConnection.ClearAllPools();
+        Release(FilePath);
     }
 
     /// <summary>Appends <paramref name="amounts" /> to a GUID stream, through the application's own store.</summary>
@@ -217,7 +231,7 @@ internal sealed class FisherEventWriteFile : IAsyncDisposable
         session.Events.Append(streamId, [.. amounts.Select(static x => (object) new TallyAdded(x))]);
         await session.SaveChangesAsync();
         await store.DisposeAsync();
-        SqliteConnection.ClearAllPools();
+        Release(FilePath);
     }
 
     /// <summary>One value of the file, read on a connection of the test's own.</summary>
@@ -281,7 +295,7 @@ internal sealed class FisherEventWriteFile : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        SqliteConnection.ClearAllPools();
+        Release(FilePath);
 
         try
         {
