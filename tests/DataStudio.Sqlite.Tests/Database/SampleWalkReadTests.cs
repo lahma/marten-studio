@@ -35,6 +35,9 @@ public sealed class SampleWalkReadTests : IAsyncLifetime
             TestDatabase.Execute(connection, "INSERT INTO wr VALUES (1, X'', NULL), (2, NULL, X'CAFE'), (3, 'text', 2.5), (4, 42, ''), (5, X'DEAD', X''), (6, NULL, NULL)");
             TestDatabase.Execute(connection, "CREATE TABLE plain (id INTEGER PRIMARY KEY, v, w)");
             TestDatabase.Execute(connection, "INSERT INTO plain SELECT k, v, w FROM wr");
+            // The same two values in a column of each affinity: SQLite converts a value to the column's type before it compares.
+            TestDatabase.Execute(connection, "CREATE TABLE aff (id INTEGER PRIMARY KEY, n INTEGER, r REAL, s TEXT)");
+            TestDatabase.Execute(connection, "INSERT INTO aff VALUES (1, 7, 7.0, '007'), (2, 8, 8.0, '7'), (3, 9, 9.0, 'x')");
             TestDatabase.Execute(connection, "ANALYZE");
         }
 
@@ -172,6 +175,29 @@ public sealed class SampleWalkReadTests : IAsyncLifetime
         {
             (await rows.ListRowsAsync(context.State.ActiveScope!, "main", table, new TableRowRequest(), Token)).State.Should().Be(TableRowPageState.Loaded, table);
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------------
+    // 4. What the filter help says SQLite compares
+    // ---------------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("n = \"007\"", "i:1")]
+    [InlineData("n = 7", "i:1")]
+    [InlineData("r = \"007\"", "i:1")]
+    [InlineData("s = \"007\"", "i:1")]
+    [InlineData("s = 7", "i:2")]
+    [InlineData("s = \"7\"", "i:2")]
+    public async Task A_filter_value_is_compared_by_the_columns_type_as_SQLite_compares_it(string filter, string expected)
+    {
+        using IServiceScope scope = context.Services.CreateScope();
+        ITableRowService rows = scope.ServiceProvider.GetRequiredService<ITableRowService>();
+
+        TableRowPage page = await rows.ListRowsAsync(context.State.ActiveScope!, "main", "aff", new TableRowRequest { Filter = filter }, Token);
+
+        page.Error.Should().BeNull();
+        page.State.Should().Be(TableRowPageState.Loaded);
+        page.Rows.Select(static x => x.Key!["id"]).Should().Equal([expected], "a quoted \"007\" matches 7 in an INTEGER or REAL column and only '007' in a TEXT one; a bare 7 matches '7' in a TEXT column");
     }
 
     private static int IndexOf(IReadOnlyList<TableRowColumn> columns, string name) =>

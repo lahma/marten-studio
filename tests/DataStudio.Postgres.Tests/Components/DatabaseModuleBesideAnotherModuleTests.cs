@@ -291,9 +291,9 @@ public sealed class DatabaseModuleBesideAnotherModuleTests
 
     private static string Separator => "<span class=\"ms-activity-scope-separator\"> · </span>";
 
-    /// <summary>The Activity page draws a database entry's scope from what the database module says, with the separator spans it always had.</summary>
+    /// <summary>The Activity page draws a database entry's scope from what the database module says, with the separator spans it always had: a Postgres entry has no tenant, so its scope is two parts.</summary>
     [Fact]
-    public async Task A_database_entry_renders_the_row_the_page_always_drew_beside_another_module()
+    public async Task A_database_entry_of_a_module_with_no_tenants_renders_a_two_part_scope_with_no_tenant_beside_another_module()
     {
         await using PostgresComponentContext context = new(SecondModule.AddTo);
         await context.ReadyAsync();
@@ -302,14 +302,14 @@ public sealed class DatabaseModuleBesideAnotherModuleTests
         StudioActionLogService ring = context.Services.GetRequiredService<StudioActionLogService>();
         DateTimeOffset at = new(2026, 11, 14, 9, 30, 15, TimeSpan.Zero);
 
-        ring.Record(new StudioActionLogEntry(at, "ops", new DatabaseAuditScope("default", "main", "acme").ToAuditScope(PostgresDescriptor.Key), "OpenRow", "public.orders", true, "done", null));
-        ring.Record(new StudioActionLogEntry(at.AddMinutes(1), "viewer", new DatabaseAuditScope("default", "main", null).ToAuditScope(PostgresDescriptor.Key), "OpenAll", "public.orders", false, "nope", null));
+        ring.Record(new StudioActionLogEntry(at, "ops", new DatabaseAuditScope("default", "main", null).ToAuditScope(PostgresDescriptor.Key, hasTenants: false), "OpenRow", "public.orders", true, "done", null));
+        ring.Record(new StudioActionLogEntry(at.AddMinutes(1), "viewer", new DatabaseAuditScope("default", "main", null).ToAuditScope(PostgresDescriptor.Key, hasTenants: false), "OpenAll", "public.orders", false, "nope", null));
 
         IRenderedComponent<Activity> page = context.Render<Activity>();
 
         page.FindAll("tbody tr").Select(static x => x.OuterHtml).Should().Equal(
-            Row("2026-11-14 09:31:15 +00:00", "viewer", "default" + Separator + "main" + Separator + "all", "Store default, database main, tenant all", "OpenAll", "public.orders", false, "nope"),
-            Row("2026-11-14 09:30:15 +00:00", "ops", "default" + Separator + "main" + Separator + "acme", "Store default, database main, tenant acme", "OpenRow", "public.orders", true, "done"));
+            Row("2026-11-14 09:31:15 +00:00", "viewer", "default" + Separator + "main", "Store default, database main", "OpenAll", "public.orders", false, "nope"),
+            Row("2026-11-14 09:30:15 +00:00", "ops", "default" + Separator + "main", "Store default, database main", "OpenRow", "public.orders", true, "done"));
     }
 
     /// <summary>The front page of two modules: one tile each, in registration order, each linking to its module's home. It redirects for one module and draws no tile.</summary>

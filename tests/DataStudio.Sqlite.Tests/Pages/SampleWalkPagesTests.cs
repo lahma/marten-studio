@@ -39,6 +39,57 @@ public sealed class SampleWalkPagesTests : IDisposable
         new(true, false, refusal == DatabaseRefusal.CapabilityOff ? null : false, true, [], [], 0, refusal, "The reason, in the gate's words.");
 
     // ---------------------------------------------------------------------------------------------------
+    // 1 and 2. The two reads the walk found failing, as the pages draw them
+    // ---------------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("sqlite_stat1")]
+    [InlineData("sqlite_sequence")]
+    public async Task The_references_panel_of_a_keyless_rowid_row_renders_without_an_error(string table)
+    {
+        await using SqliteComponentContext context = await ContextAsync();
+        context.Navigate("studio/sqlite/database/row?schema=main&name=" + table + "&key.rowid=i:1");
+
+        IRenderedComponent<RowDetail> detail = context.Render<RowDetail>();
+        detail.WaitForAssertion(() => detail.FindAll(".ms-row-detail-references .ms-loading-spinner").Should().BeEmpty(), Wait);
+        detail.WaitForAssertion(() => detail.FindAll(".ms-row-refs").Should().HaveCount(2), Wait);
+
+        detail.FindAll(".ms-row-detail-references .ms-db-refusal").Should().BeEmpty("a failed read of the references is drawn as a refusal");
+        detail.Find(".ms-row-detail-references").TextContent
+            .Should().Contain("No foreign key goes out of this table.").And.Contain("No foreign key from a table you can see points at this table.")
+            .And.NotContain("refused");
+    }
+
+    [Fact]
+    public async Task The_rows_tab_of_a_table_whose_column_holds_an_empty_blob_draws_it_as_zero_bytes()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+
+        using (Microsoft.Data.Sqlite.SqliteConnection connection = new(TestDatabase.HostString(path)))
+        {
+            connection.Open();
+            TestDatabase.Execute(connection, "CREATE TABLE blobby (k PRIMARY KEY, v) WITHOUT ROWID");
+            TestDatabase.Execute(connection, "INSERT INTO blobby VALUES (1, X''), (2, X'CAFE')");
+        }
+
+        await using SqliteComponentContext context = await new SqliteComponentContext(
+            options =>
+            {
+                options.Capabilities = new SqliteCapabilities { BrowseDatabase = true };
+                options.AddDataSource("db", _ => new SqliteTestDataSource(TestDatabase.HostString(path)));
+            }).ReadyAsync();
+        context.Navigate("studio/sqlite/database/object?schema=main&name=blobby&tab=rows");
+
+        IRenderedComponent<ObjectDetail> page = context.Render<ObjectDetail>();
+        page.WaitForAssertion(() => page.FindAll(".ms-row-grid tbody td").Should().NotBeEmpty(), Wait);
+
+        page.FindAll(".ms-db-refusal, .ms-alert-error").Should().BeEmpty();
+        string cells = string.Join(" | ", page.FindAll(".ms-row-grid tbody td").Select(static x => x.TextContent.Trim()));
+        cells.Should().Contain("x'' (0 bytes)").And.Contain("x'cafe' (2 bytes)");
+    }
+
+    // ---------------------------------------------------------------------------------------------------
     // 3. A refusal names an option the module has
     // ---------------------------------------------------------------------------------------------------
 
@@ -52,7 +103,7 @@ public sealed class SampleWalkPagesTests : IDisposable
         page.WaitForAssertion(() => page.FindAll(".ms-db-access").Should().NotBeEmpty(), Wait);
 
         string notice = page.Find(".ms-db-access").TextContent;
-        notice.Should().Contain("the structure of main").And.Contain("SqliteOptions.Capabilities.BrowseDatabase").And.NotContain("BrowsableSchemas").And.NotContain("\"*\"");
+        notice.Should().Contain("the structure of main").And.Contain("definitions of tables, views and triggers in it").And.Contain("SqliteOptions.Capabilities.BrowseDatabase").And.NotContain("BrowsableSchemas").And.NotContain("\"*\"");
     }
 
     [Theory]
@@ -77,7 +128,7 @@ public sealed class SampleWalkPagesTests : IDisposable
 
         notice.Find(".ms-db-access").TextContent
             .Should().Contain("Definitions are shown").And.Contain("Rows need SqliteOptions.Capabilities.BrowseDatabase")
-            .And.Contain("definitions of views and triggers in main")
+            .And.Contain("definitions of tables, views and triggers in main")
             .And.NotContain("BrowsableSchemas").And.NotContain("\"*\"");
     }
 
@@ -96,7 +147,8 @@ public sealed class SampleWalkPagesTests : IDisposable
 
         string help = page.Find(".ms-row-syntax-popover").TextContent;
         help.Should().NotContain("psql").And.NotContain("WAITING").And.NotContain("next_fire_time").And.NotContain("enum");
-        help.Should().Contain("a bare number is a number, a quoted value is a text").And.Contain("country = \"FI\" id > 100");
+        help.Should().Contain("a bare number is a number, a quoted value is a text").And.Contain("is compared by the column's type, as SQLite does").And.Contain("country = \"FI\" id > 100");
+        help.Should().NotContain("never the number");
     }
 
     // ---------------------------------------------------------------------------------------------------

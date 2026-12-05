@@ -20,7 +20,7 @@ internal sealed record DatabaseAuditScope(string StoreKey, string DatabaseId, st
     /// Whether the module has tenants. When it has none the Scope cell says the store and the database and no tenant part: its label is two parts and its title has no tenant clause. What
     /// the entry carries (<see cref="DatabaseAuditScope" /> itself) and what the log says are the same either way.
     /// </param>
-    public StudioAuditScope ToAuditScope(string kind, bool hasTenants = true) => hasTenants
+    public StudioAuditScope ToAuditScope(string kind, bool hasTenants) => hasTenants
         ? new(
             kind,
             [StoreKey, DatabaseId, TenantId ?? AllTenants],

@@ -80,7 +80,7 @@ public class KafkaAuditBesidePostgresTests
         using IServiceScope scope = provider.CreateScope();
 
         provider.GetRequiredService<StudioActionLogService>().Record(new StudioActionLogEntry(
-            DateTimeOffset.UnixEpoch, "ops", new DatabaseAuditScope("default", "main", null).ToAuditScope(PostgresDescriptor.Key), "OpenRow", "public.orders", true, "done", null));
+            DateTimeOffset.UnixEpoch, "ops", new DatabaseAuditScope("default", "main", null).ToAuditScope(PostgresDescriptor.Key, hasTenants: false), "OpenRow", "public.orders", true, "done", null));
 
         List<StudioActionLogEntry> visible = await scope.ServiceProvider.GetRequiredService<StudioActivity>().GetVisibleAsync(cancellationToken: Ct);
 

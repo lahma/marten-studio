@@ -84,7 +84,7 @@ internal sealed class StudioActionLog
         string user = UserName();
 
         activity.Record(
-            new DatabaseAuditScope(storeKey, databaseId, tenantId).ToAuditScope(descriptor.Key, text.HasTenants),
+            new DatabaseAuditScope(storeKey, databaseId, tenantId).ToAuditScope(descriptor.Key, hasTenants: text.HasTenants),
             action,
             target,
             succeeded,
