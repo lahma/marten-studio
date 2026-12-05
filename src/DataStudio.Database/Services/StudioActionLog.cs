@@ -103,14 +103,19 @@ internal sealed class StudioActionLog
 
     /// <summary>
     /// Records a capability refusal: the ring entry a person reads, and event 9202 for whoever is
-    /// watching the application's log.
+    /// watching the application's log - except for a capability the module does not offer, which has no option
+    /// 9202 could name (the ring entry and 9201 say what was refused).
     /// </summary>
     public void RecordCapabilityDenied(StudioCapabilityDeniedException denial, string action, string target)
     {
         ArgumentNullException.ThrowIfNull(denial);
 
         Record(action, target, succeeded: false, denial.Message, denial.Capability);
-        logger.CapabilityDenied(UserName(), denial.Capability.ToString(), denial.CapabilityOption);
+
+        if (denial.Reason != CapabilityDenialReason.NotOffered)
+        {
+            logger.CapabilityDenied(UserName(), denial.Capability.ToString(), denial.CapabilityOption);
+        }
     }
 
     /// <summary>

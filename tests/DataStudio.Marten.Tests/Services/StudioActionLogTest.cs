@@ -122,6 +122,23 @@ public class StudioActionLogTest
     }
 
     /// <summary>
+    /// A capability the module does not offer has no option a host could set, so it is recorded in the ring and not as 9202, which
+    /// would name an empty option (P402-K).
+    /// </summary>
+    [Fact]
+    public void A_capability_the_module_does_not_offer_is_recorded_without_9202()
+    {
+        using var harness = CreateHarness();
+        harness.Users.SignIn("viewer");
+
+        var denial = MartenSpine.Denied(StudioCapability.EditDocuments, CapabilityDenialReason.NotOffered);
+        harness.Log.RecordCapabilityDenied(denial, "EditDocument", "customer/42");
+
+        harness.Ring.GetLatest().Should().ContainSingle().Which.Message.Should().Contain("does not offer it");
+        harness.Captured.Entries.Should().NotContain(static x => x.EventId.Id == 9202);
+    }
+
+    /// <summary>
     /// The refused scope is named in the log and never to the visitor: whoever administers the process
     /// has to be able to reconstruct the refusal, and the person refused must not learn which stores,
     /// databases and tenants exist.
