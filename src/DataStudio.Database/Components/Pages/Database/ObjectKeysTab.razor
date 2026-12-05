@@ -93,9 +93,12 @@
                         <tr>
                             <th scope="col">Name</th>
                             <th scope="col">Definition</th>
-                            <th scope="col">Size</th>
-                            <th scope="col">Scans</th>
-                            <th scope="col">Last scan</th>
+                            @if (Settings.Text.HasIndexStatistics)
+                            {
+                                <th scope="col">Size</th>
+                                <th scope="col">Scans</th>
+                                <th scope="col">Last scan</th>
+                            }
                         </tr>
                     </thead>
                     <tbody>
@@ -135,15 +138,21 @@
                                         <VectorIndexSummary Model="vector" />
                                     }
                                 </td>
-                                <td class="ms-db-cell-number">@(index.SizeBytes is { } size ? "~" + SchemaFormat.Bytes(size) : "—")</td>
-                                <td class="ms-db-cell-number" title="@ScansTitle(index)">@(index.Scans is { } scans ? DatabasePresentation.Number(scans) : "—")</td>
-                                <td class="ms-db-cell-number">@(index.LastScan is { } last ? last.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture) : "—")</td>
+                                @if (Settings.Text.HasIndexStatistics)
+                                {
+                                    <td class="ms-db-cell-number">@(index.SizeBytes is { } size ? "~" + SchemaFormat.Bytes(size) : "—")</td>
+                                    <td class="ms-db-cell-number" title="@ScansTitle(index)">@(index.Scans is { } scans ? DatabasePresentation.Number(scans) : "—")</td>
+                                    <td class="ms-db-cell-number">@(index.LastScan is { } last ? last.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture) : "—")</td>
+                                }
                             </tr>
                         }
                     </tbody>
                 </table>
             </TableScroll>
-            <p class="ms-muted ms-db-index-note">@Settings.Text.IndexStatisticsNote</p>
+            @if (Settings.Text.HasIndexStatistics)
+            {
+                <p class="ms-muted ms-db-index-note">@Settings.Text.IndexStatisticsNote</p>
+            }
         }
     </section>
 

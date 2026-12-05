@@ -1,4 +1,6 @@
 @using DataStudio.Database.Services.Database
+@using DataStudio.Database.Services.Settings
+@inject IDatabaseSettings Settings
 @*
     The row above the grid: the filter box and its Syntax popover, the column chooser, the page size and - where
     the relation can be walked by key - the paging mode. The documents toolbar's shape and classes, so the two
@@ -41,7 +43,7 @@
             <p class="ms-doc-syntax-title">Row filter syntax</p>
             <dl class="ms-doc-syntax-list">
                 <dt><code>col = value</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code></dt>
-                <dd>a comparison in the column's own type: an enum label, a date, <code>007</code> in a text column all mean what they would in psql</dd>
+                <dd>@Settings.Text.FilterComparisonLead <code>@Settings.Text.FilterComparisonCode</code> @Settings.Text.FilterComparisonTail</dd>
 
                 <dt><code>col ~ text</code></dt>
                 <dd>contains, case-insensitive, over the value's text - no index serves it</dd>
@@ -55,7 +57,7 @@
                 <dt><code>"Mixed Case" = x</code></dt>
                 <dd>a quoted column name matches exactly; a bare one ignores case</dd>
 
-                <dt><code>state = WAITING next_fire_time &gt; 0</code></dt>
+                <dt><code>@Settings.Text.FilterExample</code></dt>
                 <dd>terms separated by spaces must all hold</dd>
             </dl>
         </div>

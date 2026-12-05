@@ -17,14 +17,17 @@
                 <th scope="col">Kind</th>
                 <th scope="col">Definition</th>
                 <th scope="col" class="ms-db-col-number">Used by</th>
-                @Header("owner", "Owner")
+                @if (Settings.Text.HasObjectOwners)
+                {
+                    @Header("owner", "Owner")
+                }
             </tr>
         </thead>
         <tbody>
             @if (Types.Count == 0)
             {
                 <tr>
-                    <td class="ms-table-empty" colspan="5">@EmptyText</td>
+                    <td class="ms-table-empty" colspan="@(Settings.Text.HasObjectOwners ? 5 : 4)">@EmptyText</td>
                 </tr>
             }
 
@@ -37,7 +40,10 @@
                     <td><span class="ms-db-badge">@DatabasePresentation.KindLabel(type.Kind)</span></td>
                     <td class="ms-db-cell-definition"><DatabaseTypeDescription Model="type" /></td>
                     <td class="ms-db-cell-number">@(type.UsedByColumns == 1 ? "1 column" : DatabasePresentation.Number(type.UsedByColumns) + " columns")</td>
-                    <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="type.Ownership" /></td>
+                    @if (Settings.Text.HasObjectOwners)
+                    {
+                        <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="type.Ownership" /></td>
+                    }
                 </tr>
             }
         </tbody>

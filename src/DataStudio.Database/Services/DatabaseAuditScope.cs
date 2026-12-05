@@ -16,11 +16,21 @@ internal sealed record DatabaseAuditScope(string StoreKey, string DatabaseId, st
 
     /// <summary>The scope as the ring records it, under <paramref name="kind" />: the database module's key.</summary>
     /// <param name="kind">The database module's key, which names the gate that judges the entry.</param>
-    public StudioAuditScope ToAuditScope(string kind) => new(
-        kind,
-        [StoreKey, DatabaseId, TenantId ?? AllTenants],
-        "Store " + StoreKey + ", database " + DatabaseId + ", tenant " + (TenantId ?? AllTenants),
-        this);
+    /// <param name="hasTenants">
+    /// Whether the module has tenants. When it has none the Scope cell says the store and the database and no tenant part: its label is two parts and its title has no tenant clause. What
+    /// the entry carries (<see cref="DatabaseAuditScope" /> itself) and what the log says are the same either way.
+    /// </param>
+    public StudioAuditScope ToAuditScope(string kind, bool hasTenants = true) => hasTenants
+        ? new(
+            kind,
+            [StoreKey, DatabaseId, TenantId ?? AllTenants],
+            "Store " + StoreKey + ", database " + DatabaseId + ", tenant " + (TenantId ?? AllTenants),
+            this)
+        : new(
+            kind,
+            [StoreKey, DatabaseId],
+            "Store " + StoreKey + ", database " + DatabaseId,
+            this);
 }
 
 /// <summary>What a reader of the ring asks of an entry the database module recorded.</summary>

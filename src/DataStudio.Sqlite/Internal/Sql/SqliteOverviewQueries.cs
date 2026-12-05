@@ -17,6 +17,7 @@ namespace DataStudio.Sqlite.Internal.Sql;
 /// <param name="Indexes">The indexes the host made (not SQLite's own automatic ones).</param>
 /// <param name="Triggers">The triggers.</param>
 /// <param name="MainFile">The absolute path of the file SQLite opened for <c>main</c> (<c>PRAGMA database_list</c>), or empty for a memory or temporary database, which has none.</param>
+/// <param name="SqliteTables">The tables SQLite keeps for itself (<c>sqlite_sequence</c>, <c>sqlite_stat1</c>): not in <paramref name="Tables" />, and listed by the browser all the same.</param>
 internal sealed record SqliteOverviewFacts(
     long PageSize,
     long PageCount,
@@ -29,7 +30,8 @@ internal sealed record SqliteOverviewFacts(
     int Views,
     int Indexes,
     int Triggers,
-    string MainFile);
+    string MainFile,
+    int SqliteTables = 0);
 
 /// <summary>
 /// The overview's reads (AGENTS.md hard rule 4): a handful of pragmas and one count over <c>sqlite_master</c>, all through the guarded connection
@@ -58,24 +60,31 @@ internal static class SqliteOverviewQueries
         long userVersion = Pragma(connection, "user_version");
         string version = Convert.ToString(Scalar(connection, "SELECT sqlite_version()"), CultureInfo.InvariantCulture) ?? string.Empty;
 
-        int tables = 0, views = 0, indexes = 0, triggers = 0;
+        int tables = 0, views = 0, indexes = 0, triggers = 0, sqliteTables = 0;
 
         using (SqliteCommand command = connection.CreateCommand())
         {
             // SQLite's own objects (sqlite_sequence, sqlite_stat1, the automatic indexes of a unique constraint) are not the host's; the underscore is escaped with !, because _ is a wildcard.
+            // The tables of SQLite's own are counted apart: the browser lists them, and the overview says how many it leaves out of its count of tables.
             command.CommandText =
-                "SELECT type, count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite!_%' ESCAPE '!' AND type IN ('table', 'view', 'index', 'trigger') GROUP BY type";
+                "SELECT type, name LIKE 'sqlite!_%' ESCAPE '!', count(*) FROM sqlite_master WHERE type IN ('table', 'view', 'index', 'trigger') GROUP BY type, name LIKE 'sqlite!_%' ESCAPE '!'";
 
             using SqliteDataReader reader = command.ExecuteReader();
 
             while (reader.Read())
             {
-                int count = (int) reader.GetInt64(1);
+                int count = (int) reader.GetInt64(2);
+                bool own = reader.GetInt64(1) != 0;
 
                 switch (reader.GetString(0))
                 {
+                    case "table" when own:
+                        sqliteTables = count;
+                        break;
                     case "table":
                         tables = count;
+                        break;
+                    case "view" or "index" or "trigger" when own:
                         break;
                     case "view":
                         views = count;
@@ -90,7 +99,7 @@ internal static class SqliteOverviewQueries
             }
         }
 
-        return new SqliteOverviewFacts(pageSize, pageCount, freelist, journal, autoVacuum, userVersion, version, tables, views, indexes, triggers, MainFile(connection));
+        return new SqliteOverviewFacts(pageSize, pageCount, freelist, journal, autoVacuum, userVersion, version, tables, views, indexes, triggers, MainFile(connection), sqliteTables);
     }
 
     /// <summary>

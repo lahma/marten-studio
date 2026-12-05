@@ -42,6 +42,28 @@ internal class DatabaseText
     /// <summary>What the header's Find box offers to find, for a screen reader.</summary>
     public required string FindHint { get; init; }
 
+    /// <summary>What the header's Find box is called, for its placeholder, its accessible name and its button: <c>Find by id</c>. A module whose box finds something else says what.</summary>
+    public string FindLabel { get; init; } = "Find by id";
+
+    /// <summary>
+    /// What the database notice says is still shown when a policy refuses the database as a whole, in a module whose own schemas are the source's: <c>the structure of the schemas
+    /// ModuleOptions.BrowsableSchemas names</c>. A module that has one schema it cannot widen, and no such option, says which instead (the schema's name, as the notice quotes it); empty is the
+    /// option's own sentence.
+    /// </summary>
+    public string OnlySchemaName { get; init; } = string.Empty;
+
+    /// <summary>The row filter's help, on a comparison (<c>col = value</c>): how the value is compared, before <see cref="FilterComparisonCode" />.</summary>
+    public string FilterComparisonLead { get; init; } = "a comparison in the column's own type: an enum label, a date,";
+
+    /// <summary>The row filter's help, on a comparison: the value the lead's sentence is about, drawn as code.</summary>
+    public string FilterComparisonCode { get; init; } = "007";
+
+    /// <summary>The row filter's help, on a comparison: what follows the code, which says what the engine does with such values.</summary>
+    public string FilterComparisonTail { get; init; } = "in a text column all mean what they would in psql";
+
+    /// <summary>The row filter's help: the example of two terms, as the filter box reads them, drawn as code.</summary>
+    public string FilterExample { get; init; } = "state = WAITING next_fire_time > 0";
+
     /// <summary>
     /// Whether Find's empty result names the scope as the header's pickers do, with their labels ("Source Default › Database admin")
     /// rather than bare ("Default › primary").
@@ -218,6 +240,12 @@ internal class DatabaseText
     /// </summary>
     public required string TenantlessScopeClause { get; init; }
 
+    /// <summary>
+    /// Whether the module has tenants at all (<see cref="TenantlessScopeClause" /> is not empty). Where it has none, a scope's tenant part is not drawn: "all" of no tenants is a word with
+    /// nothing to say.
+    /// </summary>
+    public bool HasTenants => TenantlessScopeClause.Length != 0;
+
     /// <summary>The option that switches <paramref name="capability" /> on: <c>ModuleOptions.Capabilities.BrowseDatabase</c>.</summary>
     /// <param name="capability">The capability's name.</param>
     public string CapabilityOption(string capability) => OptionName("Capabilities." + capability);
@@ -357,6 +385,18 @@ internal class DatabaseText
 
     /// <summary>Whether the engine keeps a comment on an object. <see langword="false" /> where it does not, and then the browser draws no Comment column.</summary>
     public bool HasObjectComments { get; init; } = true;
+
+    /// <summary>
+    /// Whether an object has an owner worth a column: <see langword="true" /> where a store or a library can own it (the Owner column, the chip beside an object's name, the owner sort). <see langword="false" />
+    /// where every object is the application's own and the chip could only say <c>other</c>, and then the browser draws none.
+    /// </summary>
+    public bool HasObjectOwners { get; init; } = true;
+
+    /// <summary>
+    /// Whether the engine keeps an index's size and how often and when it was scanned - and then an index table draws a Size, a Scans and a Last scan column and
+    /// <see cref="IndexStatisticsNote" /> under it. <see langword="false" /> where it keeps none of them, and then the table draws neither.
+    /// </summary>
+    public bool HasIndexStatistics { get; init; } = true;
 
     /// <summary>
     /// Whether the engine keeps the text a table was created with, which the Definition tab then shows beside a view's query under the same two ways in

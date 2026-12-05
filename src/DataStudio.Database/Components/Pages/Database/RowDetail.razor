@@ -393,7 +393,7 @@
         }
 
         <div class="ms-db-object-meta ms-row-detail-meta">
-            <CopyBadge Value="@DatabaseLinks.QualifiedName(row.Schema ?? Schema!, row.Name ?? Name!)" />
+            <QualifiedNameBadge Value="@DatabaseLinks.QualifiedName(row.Schema ?? Schema!, row.Name ?? Name!)" />
             @if (row.Ownership is { } ownership)
             {
                 <DatabaseOwnerBadge Model="ownership" />

@@ -330,7 +330,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
 
             if (typeOf == "blob")
             {
-                byte[] bytes = (byte[]) reader.GetValue(cell.ValueOrdinal);
+                byte[] bytes = BlobBytes(reader, cell.ValueOrdinal);
                 return Task.FromResult(shell with { Found = true, Bytes = bytes, Truncated = length > bytes.Length, FullLength = length });
             }
 
@@ -479,6 +479,12 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
             return (T) Convert.ChangeType(value!, typeof(T), CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// The bytes of a blob value. SQLite answers <c>substr</c> of a zero-length blob with NULL, not with an empty blob (a shadow table's block can be one), so a NULL here is a blob that holds
+        /// nothing: <c>typeof</c> said blob, and the length beside it says 0.
+        /// </summary>
+        private static byte[] BlobBytes(SqliteDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? [] : (byte[]) reader.GetValue(ordinal);
+
         private static SqlCell ReadCell(SqliteDataReader reader, SqliteCellLayout layout, TableRowCaps caps, bool overBudget)
         {
             string typeOf = reader.GetString(layout.TypeOrdinal);
@@ -494,7 +500,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
             if (typeOf == "blob")
             {
                 return TableRowService.BinaryCell(
-                    (byte[]) reader.GetValue(layout.ValueOrdinal),
+                    BlobBytes(reader, layout.ValueOrdinal),
                     length,
                     overBudget ? Math.Min(caps.Binary, Math.Max(caps.OverBudget / 2, 1)) : caps.Binary,
                     "x'",

@@ -1,0 +1,43 @@
+@inject Microsoft.JSInterop.IJSRuntime JsRuntime
+
+@*
+    A relation's qualified name, shown in the same box as the shell's CopyBadge, with a button that says what it copies: the name. (The shell's badge copies a
+    stream's or a document's key and says so; a relation has no key to copy, and a button that says "Copy key" over a name tells a screen reader the wrong thing.)
+*@
+
+<span class="ms-copy-badge" title="@Value">
+    <span class="ms-copy-badge-value">@Value</span>
+    <button type="button"
+            class="ms-copy-badge-copy"
+            aria-label="Copy name"
+            @onclick="CopyAsync"
+            @onclick:stopPropagation="true"
+            @onclick:preventDefault="true">
+        @(copied ? "Copied" : "Copy")
+    </button>
+</span>
+
+@code {
+    private bool copied;
+
+    /// <summary>The qualified name to show and copy.</summary>
+    [Parameter]
+    public string Value { get; set; } = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        copied = false;
+    }
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            copied = await JsRuntime.InvokeAsync<bool>("martenStudio.clipboard.copyText", new object?[] { Value });
+        }
+        catch (Exception e) when (StudioLiveUpdates.IsInteropUnavailable(e))
+        {
+            copied = false;
+        }
+    }
+}

@@ -34,7 +34,10 @@
                 <th scope="col">Language</th>
                 <th scope="col">Volatility</th>
                 <th scope="col">Security</th>
-                @Header("owner", "Owner")
+                @if (Settings.Text.HasObjectOwners)
+                {
+                    @Header("owner", "Owner")
+                }
             </tr>
         </thead>
         <tbody>
@@ -84,7 +87,10 @@
                             <span class="ms-db-none" title="Runs with the caller's privileges">invoker</span>
                         }
                     </td>
-                    <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="routine.Ownership" /></td>
+                    @if (Settings.Text.HasObjectOwners)
+                    {
+                        <td class="ms-db-cell-owner"><DatabaseOwnerBadge Model="routine.Ownership" /></td>
+                    }
                 </tr>
 
                 @if (open)
@@ -117,7 +123,7 @@
 </TableScroll>
 
 @code {
-    private const int ColumnSpan = 8;
+    private int ColumnSpan => Settings.Text.HasObjectOwners ? 8 : 7;
 
     /// <summary>The badge of a SECURITY DEFINER routine that does not pin <c>search_path</c> (W5-B1; <c>search_path=""</c> pins it).</summary>
     internal const string UnpinnedText = "SECURITY DEFINER, search_path not pinned";

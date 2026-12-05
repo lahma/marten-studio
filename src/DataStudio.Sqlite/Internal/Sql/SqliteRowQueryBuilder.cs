@@ -268,6 +268,13 @@ internal static class SqliteRowQueryBuilder
         List<int> keyOrdinals = [.. keyColumns.Select(column => items.Add(TextOf(Column(column))))];
         List<int> valueOrdinals = [.. wanted.Select(column => items.Add(TextOf(Column(column))))];
 
+        // A row with nothing to compare - no key of its own and no key a reference points through (sqlite_stat1, a plain table with no key) - is still read, to say whether it is there: a
+        // select list is never empty.
+        if (keyOrdinals.Count == 0 && valueOrdinals.Count == 0)
+        {
+            items.Add("1");
+        }
+
         sql.Append("\nfrom ").Append(Relation(schema, name)).Append(AsAlias);
         AppendWhere(sql, ByKey(keyColumns, keyValues, locator, parameters));
         sql.Append("limit 1");
