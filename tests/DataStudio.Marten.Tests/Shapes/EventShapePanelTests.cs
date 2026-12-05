@@ -2,7 +2,7 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Components.Pages.Events;
+using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Tests.Components;
 
 using Microsoft.AspNetCore.Components.Web;

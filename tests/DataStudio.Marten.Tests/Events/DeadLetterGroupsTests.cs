@@ -3,7 +3,7 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Components.Pages.Events;
+using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Conventions;
@@ -336,7 +336,7 @@ public class DeadLetterGroupsTests
         context.EventData.Shape = context.EventData.Shape with { ParksFailures = true };
         context.EventData.Groups = FakeEventDataService.GroupList();
 
-        Render(context, GroupedUri).Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(DeadLetterParking.Notice);
+        Render(context, GroupedUri).Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkingNotice);
     }
 
     [Fact]
@@ -348,7 +348,7 @@ public class DeadLetterGroupsTests
         IElement skip = Render(context, GroupedUri).Find(".ms-dl-group-skip");
 
         skip.HasAttribute("disabled").Should().BeTrue();
-        skip.GetAttribute("title").Should().Be(DeadLetterGroupText.NothingLeft);
+        skip.GetAttribute("title").Should().Be(MartenStoreText.Instance.DeadLetterNothingLeft);
     }
 
     /// <summary>

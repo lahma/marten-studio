@@ -52,7 +52,7 @@ public class ConfirmsHoldToTheirScopeTests
         context.EventData.Shape = context.EventData.Shape with { HasIsSkipped = true };
         context.EventData.DeadLetters = new DeadLetterPage([FakeEventDataService.DeadLetter(new Guid("22222222-2222-2222-2222-222222222222"), sequence: 77)], false);
 
-        IRenderedComponent<DataStudio.Marten.Components.Pages.Events.DeadLetters> page = context.Render<DataStudio.Marten.Components.Pages.Events.DeadLetters>();
+        IRenderedComponent<DataStudio.StoreKit.Components.Pages.Events.DeadLetters> page = context.Render<DataStudio.StoreKit.Components.Pages.Events.DeadLetters>();
         await page.Find("tbody tr td.ms-table-cell-actions button").ClickAsync(new());
         await page.FindAll(".ms-dead-letter-actions button").Single(static x => x.TextContent.Contains("Skip event", StringComparison.Ordinal)).ClickAsync(new());
         page.FindAll(".ms-confirm-dialog").Should().ContainSingle("the premise: the dialog is open");

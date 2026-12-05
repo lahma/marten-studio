@@ -20,6 +20,13 @@ internal enum AggregateStepMode
     FromTheStart,
 }
 
+/// <summary>The stepper's bounds, which the page names and the store's service keeps.</summary>
+internal static class AggregateStepLimits
+{
+    /// <summary>How many events the search for the next change looks at, at most.</summary>
+    public const int SearchLimit = 5_000;
+}
+
 /// <summary>How the stepper may step one store's aggregate.</summary>
 /// <param name="Mode">How it folds.</param>
 /// <param name="Reason">Why it folds from the start, in a sentence the page shows; <see langword="null" /> event by event.</param>

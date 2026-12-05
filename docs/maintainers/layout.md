@@ -58,7 +58,7 @@ src/DataStudio.JasperFx/Components/       The kit's components
 src/DataStudio.JasperFx/Components/Pages/  The kit's pages, by area (the page packets move them in)
 src/DataStudio.JasperFx/Components/Pages/Configuration/  The configuration screen's value row
 src/DataStudio.JasperFx/Components/Pages/Documents/  The documents browser's parts
-src/DataStudio.JasperFx/Components/Pages/Events/  The event screens' parts: the event flow's row
+src/DataStudio.JasperFx/Components/Pages/Events/  The event screens: streams, stream detail and its stepper, feed, event types, dead letters and their groups by cause, the event flow and its parts
 src/DataStudio.JasperFx/Components/Pages/Projections/  The projections screen's parts: the shard progress bar
 src/DataStudio.JasperFx/Components/Shapes/  The shape check's panels and the findings table (documents and events share them)
 src/DataStudio.JasperFx/Components/Shared/  The kit's building blocks: RecordSearchLinkButton, the module's search from a record screen
@@ -313,8 +313,6 @@ tests/DataStudio.Marten.Integration.Tests/Projections/  Live Postgres + a real S
 tests/DataStudio.Marten.Integration.Tests/Logging/  Live hosts with no daemon and an externally managed one: no Warning from polling
 src/DataStudio.Marten/Services/Events/         The Marten half of the event services (the kit holds their seam and models): the event data service, the aggregate invoker, the event flow's graph and cache,
                                          the stream compaction and skipping invokers, the tag and natural-key readers
-src/DataStudio.Marten/Components/Pages/Events/ Streams, stream detail and its stepper, feed, event types, dead letters and
-                                         their groups by cause
 tests/DataStudio.Marten.Tests/Events/          Event builder cases, links, the page tests, the stepper's fold and the
                                          dead-letter groups - no database
 tests/DataStudio.Marten.Integration.Tests/Events/  Live Postgres: the event reads and the dead-letter writes, the stepper

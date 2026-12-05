@@ -1,15 +1,11 @@
 @using System.Globalization
 @using System.Text.Json
 @using DataStudio.Components.Json
-@using DataStudio.Marten.Services
 @using DataStudio.Services.Json
-@using DataStudio.Marten.Services.Live
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
-@using DataStudio.Postgres.Services.Live
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
 @inject IJSRuntime JsRuntime
+@inject IStoreSettings Settings
 
 @* One event, on the timeline or in the feed.
 
@@ -198,9 +194,6 @@
 </div>
 
 @code {
-    /// <summary>The <c>mt_events</c> column whose value is an assembly-qualified .NET type name.</summary>
-    private const string DotNetTypeColumn = "mt_dotnet_type";
-
     /// <summary>How deep <see cref="Shorten" /> will walk a nested generic before it gives up.</summary>
     /// <remarks>
     /// This walks a string that came out of a database column, not a <see cref="Type" />. Marten writes
@@ -361,11 +354,11 @@
 
     /// <summary>
     /// What a metadata chip shows. Everything is shown as the column holds it except
-    /// <c>mt_dotnet_type</c>, whose assembly-qualified value is the widest string on the page and whose
+    /// the events table's .NET type column (<c>mt_dotnet_type</c> on Marten), whose assembly-qualified value is the widest string on the page and whose
     /// interesting part is the last segment; the whole of it stays in the chip's <c>title</c>.
     /// </summary>
-    private static string? ChipText(string column, string? value) =>
-        string.Equals(column, DotNetTypeColumn, StringComparison.Ordinal) ? ShortDotNetTypeName(value) : value;
+    private string? ChipText(string column, string? value) =>
+        string.Equals(column, Settings.StoreText.DotNetTypeColumn, StringComparison.Ordinal) ? ShortDotNetTypeName(value) : value;
 
     /// <summary>
     /// The readable short name of an assembly-qualified .NET type name -

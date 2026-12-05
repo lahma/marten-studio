@@ -1,18 +1,13 @@
 @using DataStudio.Database.Components.Shared
 @using DataStudio.Database.Services
 @using System.Globalization
-@using Microsoft.Extensions.Options
-@using DataStudio.Marten.Services
-@using DataStudio.Marten.Services.Events
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
 @implements IAsyncDisposable
 @inject IEventDataService Events
 @inject StudioState State
 @inject StudioCapabilityGuard Capabilities
 @inject StudioAuthorization Authorization
 @inject ToastService Toasts
-@inject IOptions<MartenOptions> Options
+@inject IStoreSettings Settings
 
 @* M3: the dead letters grouped by cause - Events > Dead letters with ?view=grouped. A component of its own, so the list
    page around it changes by a few lines. Opening a group is a link back to that list with ?group=, where every
@@ -24,7 +19,7 @@
 
     @if (shape is { ParksFailures: true })
     {
-        <p class="ms-muted ms-dl-parked-notice">@DeadLetterParking.Notice</p>
+        <p class="ms-muted ms-dl-parked-notice">@Settings.StoreText.DeadLetterParkingNotice</p>
     }
 
     @if (!CanManage)
@@ -39,7 +34,7 @@
     else if (list is { IsHidden: true })
     {
         <div class="ms-empty ms-dead-letters-hidden">
-            <p class="ms-empty-title">@DeadLetterVisibility.HiddenMessage</p>
+            <p class="ms-empty-title">@Settings.StoreText.DeadLettersHidden</p>
         </div>
     }
     else if ((list?.Error ?? shape?.Error) is { } error)
@@ -108,7 +103,7 @@
                                 }
                                 else
                                 {
-                                    <span class="ms-dl-group-type-missing">not in mt_events</span>
+                                    <span class="ms-dl-group-type-missing">@Settings.StoreText.DeadLetterGroupTypeMissing</span>
                                 }
                             </td>
                             <td class="ms-table-cell">
@@ -199,7 +194,7 @@
         <div class="ms-kv ms-dl-group-plan">
             <div class="ms-kv-row">
                 <span class="ms-kv-key">Group</span>
-                <span class="ms-kv-value ms-mono">@group.Key.Describe()</span>
+                <span class="ms-kv-value ms-mono">@group.Key.Describe(Settings.StoreText)</span>
             </div>
             <div class="ms-kv-row">
                 <span class="ms-kv-key">Events this action skips</span>
@@ -366,12 +361,12 @@
         // The setting first, as the service refuses it: one sentence for one state, whether or not the column is there.
         if (list is { SkippingEnabled: false })
         {
-            return EventDataService.SkippingOffMessage;
+            return Settings.StoreText.SkippingOffMessage;
         }
 
         if (list is not { RecordsSkips: true })
         {
-            return EventDataService.NoSkipColumnMessage;
+            return Settings.StoreText.NoSkipColumnMessage;
         }
 
         if (SkipScope(group) is null)
@@ -379,7 +374,7 @@
             return DeadLetterGroupText.SkipNeedsOneTenant(group.TenantCount);
         }
 
-        return group.EventsNotSkipped is null or 0 ? DeadLetterGroupText.NothingLeft : null;
+        return group.EventsNotSkipped is null or 0 ? Settings.StoreText.DeadLetterNothingLeft : null;
     }
 
     private static string SkipTitle(DeadLetterGroup group) =>
@@ -424,7 +419,7 @@
 
             if (described.ToSkip == 0)
             {
-                actionError = DeadLetterGroupText.NothingLeft;
+                actionError = Settings.StoreText.DeadLetterNothingLeft;
                 return;
             }
 

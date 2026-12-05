@@ -1,10 +1,6 @@
 @using DataStudio.Database.Services
-@using Microsoft.Extensions.Options
-@using DataStudio.Marten.Services
-@using DataStudio.Marten.Services.Events
-@using DataStudio.Postgres.Services
 @inject StudioState State
-@inject IOptions<MartenOptions> Options
+@inject IStoreSettings Settings
 
 @* M3: the dead-letter page's two views - the list and the groups - as links, so the view is in the query string (D9),
    and, on the list, the group it was opened on with a way back. Its own component so the list page changes by a line. *@
@@ -20,7 +16,7 @@
         @if (DeadLetterGroupKey.Decode(Group) is { } key)
         {
             <span class="ms-dl-group-filter-label">One group:</span>
-            <code class="ms-dl-group-filter-key">@key.Describe()</code>
+            <code class="ms-dl-group-filter-key">@key.Describe(Settings.StoreText)</code>
         }
         else
         {

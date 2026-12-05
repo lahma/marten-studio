@@ -51,7 +51,7 @@ internal sealed partial class EventDataService
     internal const int StepWindowSize = 20;
 
     /// <summary>How many events the search for the next change looks at, at most.</summary>
-    internal const int StepSearchLimit = 5_000;
+    internal const int StepSearchLimit = AggregateStepLimits.SearchLimit;
 
     /// <inheritdoc />
     public async Task<StreamStepWindow> StepAsync(

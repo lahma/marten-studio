@@ -86,6 +86,9 @@ internal sealed class FixedStoreText : StoreText
     public override string DeadLetterNotInEvents => "<DeadLetterNotInEvents>";
     public override string DeadLetterParkingNotice => "<DeadLetterParkingNotice>";
     public override string DeadLettersHidden => "<DeadLettersHidden>";
+    public override string DeadLetterGroupTypeMissing => "<DeadLetterGroupTypeMissing>";
+    public override string SkippingOffMessage => "<SkippingOffMessage>";
+    public override string NoSkipColumnMessage => "<NoSkipColumnMessage>";
     public override string RewindTenantNotAddressable(string tenant) => "<RewindTenantNotAddressable(" + string.Join(", ", new object?[] { tenant }) + ")>";
     public override string SubscriptionNotRecognised(string projection, string? tenantId) => "<SubscriptionNotRecognised(" + string.Join(", ", new object?[] { projection, tenantId }) + ")>";
     public override string TaggedStreamRefused(string? table) => "<TaggedStreamRefused(" + string.Join(", ", new object?[] { table }) + ")>";

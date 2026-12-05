@@ -1,17 +1,12 @@
 @using DataStudio.Database.Services
-@page "/marten/events/streams/step"
+@page "/store/events/streams/step"
 @using System.Globalization
-@using Microsoft.Extensions.Options
-@using DataStudio.Marten.Services
-@using DataStudio.Marten.Services.Events
 @using DataStudio.Components.Json
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
 @implements IAsyncDisposable
 @inject IEventDataService Events
 @inject StudioState State
 @inject NavigationManager Navigation
-@inject IOptions<MartenOptions> Options
+@inject IStoreSettings Settings
 
 @* M1, the projection stepper: one stream folded into one aggregate type an event at a time.
 
@@ -177,8 +172,7 @@
                 @if (FoldsOnlyTheTenant)
                 {
                     <p class="ms-stepper-note" role="note">
-                        Folds only the events appended under this tenant, as the stream's timeline shows; Marten's own aggregate
-                        folds every event of the stream. Choose All tenants to step it as Marten folds it.
+                        @Settings.StoreText.StepperTenantNote
                     </p>
                 }
 
@@ -246,8 +240,7 @@
                                 <div class="ms-alert ms-alert-error ms-stepper-failure" role="alert">
                                     <p>Applying this event threw <code>@failure.ExceptionType</code>: @failure.Message</p>
                                     <p>
-                                        The stepper stops here. Marten's aggregate of this stream at this version, or any later one, is
-                                        this failure, so nothing after it is folded. The aggregate before it is shown below.
+                                        @Settings.StoreText.StepperStopsHere
                                     </p>
                                 </div>
                             }
@@ -313,7 +306,7 @@
             }
 
             <p class="ms-stepper-note">
-                Each step is the aggregate as Marten's own aggregator folds this stream's events up to it, serialized with this
+                Each step is the aggregate as @Settings.StoreText.OwnAggregator folds this stream's events up to it, serialized with this
                 store's own serializer. The events are read without creating or migrating any table, nothing is written and no
                 projection is run, but the projection's own <code>Create</code>, <code>Apply</code>, <code>ShouldDelete</code>
                 and <code>Evolve</code> methods run here, as they do for time travel - one that loads other documents does so
@@ -552,15 +545,15 @@
         step.Failure is not null
             ? "There was no aggregate before this event."
             : Before(step) is null
-                ? "There is no aggregate yet: Marten's aggregator has produced nothing from the events up to this one."
-                : "Marten's aggregator answers nothing after this event: the aggregate is deleted here.";
+                ? Settings.StoreText.NoAggregateYet
+                : Settings.StoreText.AggregateDeletedHere;
 
     private string ChangeText(AggregateStep step) =>
         (Before(step), step.StateJson) switch
         {
             (null, null) => "No aggregate before this event and none after it.",
             (null, _) => "This event created the aggregate: there was none before it.",
-            _ => "This event deleted the aggregate: Marten's aggregator answers nothing after it.",
+            _ => Settings.StoreText.EventDeletedAggregate,
         };
 
     private string StoppedText(long stoppedAt) =>
@@ -570,8 +563,7 @@
     private string MissingText(AggregateMissingReason reason) => reason switch
     {
         AggregateMissingReason.StreamArchived =>
-            "This stream is archived, and Marten's stream read never returns archived events - so there is nothing to step "
-            + "through, whatever the aggregate does.",
+            Settings.StoreText.StepperArchived,
         AggregateMissingReason.StreamMissing =>
             "There is no such stream in this scope any more - it may have been archived, or it may belong to another tenant.",
         AggregateMissingReason.TenantRequired =>
@@ -873,7 +865,7 @@
                 { ScannedThrough: { } through, ReachedLimit: true } =>
                     $"No event from version {(after + 1).ToString(CultureInfo.InvariantCulture)} to "
                     + $"{through.ToString(CultureInfo.InvariantCulture)} changed {search.Path}. The search looks at "
-                    + $"{EventDataService.StepSearchLimit.ToString("N0", CultureInfo.InvariantCulture)} events at a time: step to "
+                    + $"{AggregateStepLimits.SearchLimit.ToString("N0", CultureInfo.InvariantCulture)} events at a time: step to "
                     + $"version {through.ToString(CultureInfo.InvariantCulture)} and search again to look further.",
                 { ScannedThrough: { } through } =>
                     $"No event after version {after.ToString(CultureInfo.InvariantCulture)} changed {search.Path}, up to the "

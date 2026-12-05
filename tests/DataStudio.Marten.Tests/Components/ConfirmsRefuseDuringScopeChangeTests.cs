@@ -2,7 +2,7 @@ using Bunit;
 
 using JasperFx.Descriptors;
 
-using DataStudio.Marten.Components.Pages.Events;
+using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Documents;
 using DataStudio.Marten.Tests.Events;

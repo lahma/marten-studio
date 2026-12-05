@@ -98,6 +98,21 @@ internal sealed record DeadLetterGroupKey(
     /// <summary>The longest part a <c>?group=</c> value may carry. Longer is not a key this page wrote.</summary>
     public const int MaxPartLength = 4_000;
 
+    /// <summary>
+    /// The key as one line, for the audit entry and the list's filter chip: <c>projection:shard, event type, exception
+    /// type, "fingerprint"</c>, a missing part named as missing.
+    /// </summary>
+    /// <param name="words">The store module's words: how a group whose event is not in the events table is named.</param>
+    public string Describe(StoreText words)
+    {
+        ArgumentNullException.ThrowIfNull(words);
+
+        return (ProjectionName ?? "(no projection)") + ":" + (ShardName ?? "(no shard)")
+            + ", event " + (EventType ?? words.DeadLetterNotInEvents)
+            + ", " + (ExceptionType ?? "(no exception type)")
+            + ", " + (Fingerprint is null ? "(no message)" : "\"" + Fingerprint + "\"");
+    }
+
     /// <summary>The key as one opaque <c>?group=</c> value (D9: a pasted link reopens the same group).</summary>
     /// <remarks>
     /// Opaque for <c>DocumentLinks.Encode</c>'s reason: every part is arbitrary text, a fingerprint has spaces, quotes and

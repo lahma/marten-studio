@@ -40,6 +40,9 @@
 [DaemonModeTitle]
 <DaemonModeTitle>
 
+[DeadLetterGroupTypeMissing]
+<DeadLetterGroupTypeMissing>
+
 [DeadLetterNotInEvents]
 <DeadLetterNotInEvents>
 
@@ -124,6 +127,9 @@
 [NoAggregateYet]
 <NoAggregateYet>
 
+[NoSkipColumnMessage]
+<NoSkipColumnMessage>
+
 [NoStoreAuthorized]
 <NoStoreAuthorized>
 
@@ -207,6 +213,9 @@
 
 [ShapeTableMissing]
 <ShapeTableMissing>
+
+[SkippingOffMessage]
+<SkippingOffMessage>
 
 [SoftDeletedBadgeTitle]
 <SoftDeletedBadgeTitle>

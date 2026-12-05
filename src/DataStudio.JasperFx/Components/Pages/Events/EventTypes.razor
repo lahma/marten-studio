@@ -1,23 +1,17 @@
 @using DataStudio.Database.Services
 @using DataStudio.Database.Services.Query
-@page "/marten/events/types"
+@page "/store/events/types"
 @using System.Globalization
+@using DataStudio.StoreKit.Components.Shapes
 @using Microsoft.Extensions.Logging
-@using Microsoft.Extensions.Options
-@using DataStudio.Postgres.Components.Pages.Health
-@using DataStudio.Marten.Services
-@using DataStudio.Marten.Services.Events
-@using DataStudio.Marten.Services.Health
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
 @using DataStudio.StoreKit.Components.Slots
 @implements IAsyncDisposable
 @inject IEventDataService Events
 @inject StoreSlots Slots
+@inject IStoreSettings Settings
 @inject StudioState State
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject StudioPreferences Preferences
-@inject IOptions<MartenOptions> Options
 @inject ILogger<EventTypes> Logger
 
 <PageTitle>Event types</PageTitle>
@@ -54,7 +48,7 @@
        read and do not depend on it. *@
     @if (Slots.HealthBanner is { } healthBanner)
     {
-        <DynamicComponent Type="healthBanner" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, EventTypesHealth.BannerCodes, StoreHealthBannerSlot.EventTypes)" />
+        <DynamicComponent Type="healthBanner" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, EventTypesHealth.BannerCodes, StoreHealthBannerSlot.EventTypes, refresh: bannerTick)" />
     }
 
     @* 1.2-SHAPE: a scope change re-creates the panel (its key changes), and it starts its checks when it is created. *@
@@ -79,7 +73,7 @@
         <div class="ms-empty">
             <p class="ms-empty-title">No event types</p>
             <p class="ms-empty-description">
-                This store registers no event type, and none has been seen in <code>mt_events</code>.
+                This store registers no event type, and none has been seen in <code>@Settings.StoreText.EventsTable</code>.
             </p>
         </div>
     }
@@ -137,7 +131,7 @@
                                 @if (type.IsUnregistered)
                                 {
                                     <span class="ms-event-flag ms-event-flag-skipped"
-                                          title="Present in mt_events, absent from this store's configuration">
+                                          title="Present in @Settings.StoreText.EventsTable, absent from this store's configuration">
                                         not registered
                                     </span>
                                 }
@@ -241,7 +235,7 @@
             @if (tagTypes.VersionTableExists)
             {
                 <p class="ms-muted ms-event-tag-version">
-                    <code>mt_dcb_tag_version</code>, the boundary-version row every DCB save bumps:
+                    <code>@Settings.StoreText.TagVersionTable</code>, the boundary-version row every DCB save bumps:
                     @tagTypes.VersionRows.Display rows.
                 </p>
             }
@@ -280,9 +274,11 @@
     /// <summary>The store's DCB tag types; empty on a store with none.</summary>
     private EventTagTypeList tagTypes = EventTagTypeList.None;
 
+    // Raised by Retry; a change makes the banner slot read the advisor's cache again, the same value does not.
+    private long bannerTick;
+
     private string TagStorageSentence => tagTypes.Storage == EventTagStorage.HStore
-        ? "Kept inline in mt_events.tags, an hstore keyed by each type's table suffix, with one GIN index over the column - "
-            + "so an event's tags come with the event, and tag: is a containment test the index serves."
+        ? Settings.StoreText.TagStorageHStore
         : "Kept in one table per tag type, keyed " + (tagTypes.IsConjoined ? "(value, tenant_id, seq_id)" : "(value, seq_id)")
             + " - so tag: on the feed reads only that value's rows, while finding one event's tags reads the whole table, "
             + "which is why the feed only does that for small ones.";
@@ -357,6 +353,10 @@
     private Task ReloadAsync()
     {
         signature = Signature();
+
+        // The error's Retry reads the advisor's cached E05 again too, as it did before the banner became a slot of its own.
+        bannerTick++;
+
         return LoadAsync();
     }
 

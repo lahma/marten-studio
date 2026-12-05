@@ -9,7 +9,8 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
-using FlowPage = DataStudio.Marten.Components.Pages.Events.EventFlow;
+using DataStudio.StoreKit.Components.Pages.Events;
+using FlowPage = DataStudio.StoreKit.Components.Pages.Events.EventFlow;
 
 namespace DataStudio.Marten.Tests.Events;
 

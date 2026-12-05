@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using DataStudio.Marten.Services.Events;
 
 namespace DataStudio.Marten.Services;
 
@@ -270,6 +271,15 @@ internal sealed class MartenStoreText : StoreText
 
     /// <inheritdoc />
     public override string DeadLettersHidden => "Dead letters are hidden by MartenOptions.IsDocumentTypeVisible.";
+
+    /// <inheritdoc />
+    public override string DeadLetterGroupTypeMissing => "not in mt_events";
+
+    /// <inheritdoc />
+    public override string SkippingOffMessage => EventSkipping.DisabledMessage;
+
+    /// <inheritdoc />
+    public override string NoSkipColumnMessage => EventSkipping.NoColumnMessage;
 
     // ---- Stream compaction and rewind ----
 
