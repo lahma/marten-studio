@@ -105,7 +105,10 @@
     private bool showAll;
     private bool disposed;
 
-    /// <summary>The textarea is replaced, not emptied, to clear it: it is not bound, so the server has no value to reset.</summary>
+    /// <summary>
+    /// The textarea is replaced, not emptied, to clear it: it is not bound, so the server has no value to reset. A call that started under
+    /// another generation was overtaken by Clear, and drops what it gets.
+    /// </summary>
     private int generation;
 
     /// <summary>A chunked hand-over begins: whatever an earlier one left is dropped. Called by studio.js.</summary>
@@ -163,7 +166,7 @@
             }
             catch (Exception exception) when (StudioLiveUpdates.IsInteropUnavailable(exception))
             {
-                failure = "The text did not reach the server: the browser's connection to it ended.";
+                failure = generation == started ? "The text did not reach the server: the browser's connection to it ended." : null;
                 return;
             }
 

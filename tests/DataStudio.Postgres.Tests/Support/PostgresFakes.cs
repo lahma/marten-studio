@@ -337,15 +337,25 @@ internal sealed class FakeConnectionCompareService : DataStudio.Postgres.Service
 
     public Exception? Failure { get; set; }
 
+    /// <summary>When set, a request waits for it before it answers or fails, so a test can act while the service is working.</summary>
+    public TaskCompletionSource? Hold { get; set; }
+
+    /// <summary>Completed when the first request arrives.</summary>
+    public TaskCompletionSource Called { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public List<(StudioScope Scope, string? Text)> Requests { get; } = [];
 
-    public Task<DataStudio.Postgres.Services.Connection.ConnectionCompareView> CompareAsync(StudioScope scope, string? pasted, CancellationToken cancellationToken = default)
+    public async Task<DataStudio.Postgres.Services.Connection.ConnectionCompareView> CompareAsync(StudioScope scope, string? pasted, CancellationToken cancellationToken = default)
     {
         Requests.Add((scope, pasted));
+        Called.TrySetResult();
 
-        return Failure is not null
-            ? Task.FromException<DataStudio.Postgres.Services.Connection.ConnectionCompareView>(Failure)
-            : Task.FromResult(Answer is { } answer ? answer(pasted) : View);
+        if (Hold is { } hold)
+        {
+            await hold.Task.WaitAsync(cancellationToken);
+        }
+
+        return Failure is not null ? throw Failure : Answer is { } answer ? answer(pasted) : View;
     }
 }
 
