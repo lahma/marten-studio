@@ -220,8 +220,8 @@ browser's own connection keeps its 64 MiB value limit and reads values up to tha
   lost. A larger stored value is not selected in the console (the statement fails with `SQLITE_TOOBIG`), while `length()`, `typeof()` and
   `octet_length()` of it still answer, and the database browser shows its start;
 - **a statement is at most 32 KiB**;
-- **a result, or an intermediate row, has at most 100 columns.** A `select` through a host view wider than 100 columns is therefore refused in
-  the console; the browser reads it.
+- **a result, or an intermediate row, has at most 100 columns,** and a statement at most 100 aggregate terms (SQLite counts them against
+  the same limit). A `select` through a host view wider than 100 columns is therefore refused in the console; the browser reads it.
 
 **What this bounds.** The memory a statement can make SQLite use grows with the statement's length, and at these limits it stays under about
 300 MB for the longest statement the console accepts.
