@@ -70,27 +70,24 @@ public static class FisherDataStudioBuilderExtensions
     {
         IServiceCollection services = builder.Services;
 
-        // First, so that an engine registered alone, and a second database module in this container, are refused before anything of this one is registered: the claim on the source
-        // seam is the core's and the module's marker the shell's. The SQLite module's registration below makes both again with this module's name, which changes nothing.
-        StudioSourceSeamClaim.Claim(services, FisherDescriptor.Marker.RegisteredBy, byModule: true, SqliteWords.EngineBesideModule);
-        StudioRegistrationMarker.Claim(services, FisherDescriptor.Marker);
-
-        // What makes this module's source seam its own: the stores it registered, their files and their tenants, in place of the SQLite module's data sources. Registered before the SQLite
-        // module's registration, which only adds its own provider where none is registered (TryAdd), so that the one that answers is this one. Nothing here connects, builds a store or
-        // reads a file: the registry scans the collection on first use, and the reader opens nothing of Fisher's.
-        services.TryAddSingleton(new FisherStoreRegistry(services));
-        services.TryAddSingleton<FisherTenancyReader>();
-        services.TryAddScoped<FisherTenantDiscovery>();
-        services.TryAddScoped<IStudioSourceProvider, FisherSourceProvider>();
-
-        // Everything the SQLite pages render with is registered there; what follows is this module's own options.
+        // The SQLite module's registration makes both claims first - the seam's and the module's marker - so that an engine registered alone and a second database module in this
+        // container are refused before anything of this one is registered, and then registers everything the SQLite pages render with. It is given this module's source provider
+        // in place of its own: the stores' files are the only sources under this module, never the application's own SQLite data sources.
         SqliteCoreRegistration.Add(
             services,
             FisherDescriptor.Marker,
             FisherDescriptor.Instance,
             static provider => new FisherSettings(
                 provider.GetRequiredService<IOptions<FisherOptions>>(),
-                provider.GetRequiredService<IShellSettings>()));
+                provider.GetRequiredService<IShellSettings>()),
+            registerSources: static sources =>
+            {
+                // The registry scans the collection lazily and the reader opens nothing of Fisher's: registering connects to nothing and reads no file.
+                sources.TryAddSingleton(new FisherStoreRegistry(sources));
+                sources.TryAddSingleton<FisherTenancyReader>();
+                sources.TryAddScoped<FisherTenantDiscovery>();
+                sources.TryAddScoped<IStudioSourceProvider, FisherSourceProvider>();
+            });
 
         // The bounds the options share with every database module.
         OptionsBuilder<FisherOptions> optionsBuilder = services

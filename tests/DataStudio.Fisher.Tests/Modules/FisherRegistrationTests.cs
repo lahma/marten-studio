@@ -69,6 +69,39 @@ public class FisherRegistrationTests
         services.Where(static x => x.ServiceType == typeof(StudioRegistrationMarker)).Should().ContainSingle("nothing of the refused module is registered");
     }
 
+    /// <summary>A refused <c>AddFisher</c> registers nothing at all: not the claim on the source seam, not a source provider, not the marker.</summary>
+    [Fact]
+    public void A_refused_AddFisher_leaves_the_registrations_as_it_found_them()
+    {
+        // Beside the SQLite module, which owns the seam and the marker.
+        ServiceCollection beside = new();
+        DataStudioBuilder builder = beside.AddDataStudio();
+        builder.AddSqlite();
+        ServiceDescriptor[] before = [.. beside];
+
+        FluentActions.Invoking(() => builder.AddFisher()).Should().Throw<InvalidOperationException>();
+        beside.Should().Equal(before, "nothing of the refused module is registered");
+
+        // Beside a module that holds the shell's marker but not the seam (the test builds what the others' registrations build): the seam's claim must not be left behind.
+        ServiceCollection marked = new();
+        DataStudioBuilder markedBuilder = marked.AddDataStudio();
+        StudioRegistrationMarker.Claim(marked, new StudioRegistrationMarker("postgres", "the Postgres module", "AddPostgres()"));
+        before = [.. marked];
+
+        FluentActions.Invoking(() => markedBuilder.AddFisher()).Should().Throw<InvalidOperationException>();
+        marked.Should().Equal(before, "the claim on the source seam is rolled back with the refusal");
+        marked.Where(static x => x.ServiceType == typeof(StudioSourceSeamClaim)).Should().BeEmpty();
+
+        // Beside the engine alone, which holds the seam but not the marker.
+        ServiceCollection engine = new();
+        DataStudioBuilder engineBuilder = engine.AddDataStudio();
+        StudioSourceSeamClaim.Claim(engine, "AddPostgresDiagnostics()", byModule: false);
+        before = [.. engine];
+
+        FluentActions.Invoking(() => engineBuilder.AddFisher()).Should().Throw<InvalidOperationException>();
+        engine.Should().Equal(before);
+    }
+
     [Fact]
     public void The_SQLite_module_is_refused_after_it_in_the_existing_words()
     {
