@@ -67,6 +67,14 @@ internal sealed class SqliteConsoleEngine : IDatabaseConsoleEngine
             return new ConsoleGuardResult(false, "Empty", SqliteWords.ConsoleEmpty, null, 0);
         }
 
+        // SQLite stops reading a statement at a NUL, so what follows would be audited and never run: refused, so that the record is what ran.
+        int nul = statement.IndexOf('\0', StringComparison.Ordinal);
+
+        if (nul >= 0)
+        {
+            return new ConsoleGuardResult(false, "NulCharacter", SqliteWords.ConsoleNul, null, nul);
+        }
+
         string? word = SqliteConsoleStatements.FirstWord(statement, out int start);
 
         return word is null
@@ -146,7 +154,17 @@ internal sealed class SqliteConsoleEngine : IDatabaseConsoleEngine
                 return libraryVersion;
             }
 
-            string? read = readLibraryVersion();
+            string? read;
+
+            try
+            {
+                read = readLibraryVersion();
+            }
+            catch (Exception)
+            {
+                // Whatever the read threw - a provider that is not set, a library that will not load - is a version that cannot be read: the refusal, audited, and never an exception past the gate.
+                return null;
+            }
 
             if (!string.IsNullOrWhiteSpace(read) && SqliteLibrary.TryParseVersion(read, out _))
             {
@@ -159,13 +177,16 @@ internal sealed class SqliteConsoleEngine : IDatabaseConsoleEngine
 
     private static string? LibraryVersion()
     {
+        // The provider is set by SqliteConnection's static initialization, so a process whose first SQLite use is the console would find none: it is run first, and what is read is the
+        // library a connection would load. A failure of either is a version that cannot be read (the caller fails closed).
         try
         {
+            System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(SqliteConnection).TypeHandle);
+
             return raw.sqlite3_libversion().utf8_to_string();
         }
-        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or NullReferenceException)
+        catch (Exception)
         {
-            // No provider is set: there is no library to ask.
             return null;
         }
     }

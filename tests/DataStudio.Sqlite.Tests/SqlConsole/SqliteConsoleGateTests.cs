@@ -14,6 +14,9 @@ namespace DataStudio.Sqlite.Tests.SqlConsole;
 /// </summary>
 public sealed class SqliteConsoleGateTests
 {
+    /// <summary>What SQLitePCLRaw 2.1.6 throws when no provider is set: a plain exception of a type of nobody's, with its own sentence.</summary>
+    private sealed class ProviderNotSetException() : Exception("You need to call SQLitePCL.raw.SetProvider()");
+
     private static CancellationToken Token => Xunit.TestContext.Current.CancellationToken;
 
     private static Action<IServiceCollection> EngineReading(Func<string?> version) =>
@@ -101,9 +104,51 @@ public sealed class SqliteConsoleGateTests
         }
 
         bed.Audit.Should().HaveCount(2).And.OnlyContain(static x => !x.Succeeded && x.Action == "RunSql" && x.Capability == "RunSql" && x.Message!.Contains("CVE-2025-6965", StringComparison.Ordinal));
+        bed.Audit.Should().OnlyContain(static x => x.DatabaseScope()!.StoreKey == "db" && x.DatabaseScope()!.DatabaseId == "db" && x.DatabaseScope()!.TenantId == null, "the database as a whole, never a tenant");
         bed.Logs.Lines.Where(static x => x.EventId == 9205).Should().HaveCount(2);
         bed.Logs.Lines.Should().NotContain(static x => x.EventId == 9204);
         bed.ShouldBeUnchanged(fingerprint, files);
+    }
+
+    [Fact]
+    public void A_version_read_that_throws_is_a_version_that_cannot_be_read_and_never_an_exception_past_the_gate()
+    {
+        SqliteConsoleEngine engine = new(null, () => throw new ProviderNotSetException());
+
+        ConsoleRefusal? refusal = engine.RefuseBeforeRun();
+
+        refusal.Should().NotBeNull();
+        refusal!.Reason.Should().Be("LibraryUnreadable");
+        refusal.Message.Should().NotContain("SetProvider", "a third party's sentence is never the visitor's");
+    }
+
+    [Fact]
+    public async Task A_version_read_that_throws_refuses_the_run_audited_once_and_logged_once_and_reaches_no_database()
+    {
+        await using ConsoleBed bed = await ConsoleBed.CreateAsync(register: EngineReading(() => throw new ProviderNotSetException()));
+        (IReadOnlyDictionary<string, string> fingerprint, string[] files) = bed.Snapshot();
+
+        SqlConsoleResult result = await bed.RunAsync("select 1", cancellationToken: Token);
+
+        result.Rejection!.Reason.Should().Be("LibraryUnreadable");
+        bed.Audit.Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        bed.Logs.Lines.Should().ContainSingle(static x => x.EventId == 9205);
+        bed.ShouldBeUnchanged(fingerprint, files);
+    }
+
+    [Fact]
+    public async Task A_text_with_a_nul_character_is_refused_because_sqlite_stops_reading_at_it_and_the_record_must_be_what_ran()
+    {
+        await using ConsoleBed bed = await ConsoleBed.CreateAsync();
+
+        SqlConsoleResult result = await bed.RunAsync("select 1\0delete from t", cancellationToken: Token);
+
+        result.Rejection!.Reason.Should().Be("NulCharacter");
+        result.Rejection.Position.Should().Be(8);
+        result.Rejection.Message.Should().Contain("NUL character");
+        bed.Audit.Should().ContainSingle().Which.Succeeded.Should().BeFalse();
+        bed.Logs.Lines.Should().ContainSingle(static x => x.EventId == 9205);
+        (await bed.RunAsync("select count(*) from t", cancellationToken: Token)).Rows[0][0].Text.Should().Be("100");
     }
 
     [Fact]

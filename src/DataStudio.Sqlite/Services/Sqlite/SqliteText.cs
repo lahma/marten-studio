@@ -55,8 +55,9 @@ internal sealed class SqliteText : DatabaseText
         // The console's sentences, each true for SQLite. Three are never shown by construction, and say so: SQLite has no notice channel (the engine's HasNotices is false, so the Messages tab is not
         // drawn and ConsoleNoNotices is not read) and no EXPLAIN ANALYZE (the engine offers the Explain button only, so ConsoleAnalyzedStatus is not read).
         ConsoleNote =
-            "One statement at a time, on a connection that only reads: the file is opened read-only, `PRAGMA query_only` is on, and an authorizer refuses anything that writes, attaches a database or loads code. "
-            + "A statement that runs past the query timeout is interrupted. The row cap stops the reader; no `limit` is ever appended to what you typed. "
+            "One statement at a time, on a connection that only reads: the file is opened read-only (a shared-memory database cannot be), `PRAGMA query_only` is on, and an authorizer refuses anything that writes, attaches a database or loads code. "
+            + "No value over 1 MiB and no result of over 100 columns is read. A statement that runs past the query timeout is interrupted between rows, never inside one. "
+            + "The row cap stops the reader; no `limit` is ever appended to what you typed. "
             + "Explain draws the statement's query plan as SQLite plans it, and nothing runs.",
         ExplainTitle = "Plans the statement with EXPLAIN QUERY PLAN and draws the plan. Nothing runs.",
         FailureCodeTitle = "SQLite result code",
@@ -302,6 +303,27 @@ internal static class SqliteWords
     /// <summary>The console's refusal of a statement with nothing in it.</summary>
     public static string ConsoleEmpty => "There is no statement to run.";
 
+    /// <summary>The console's refusal of a text that holds a NUL character.</summary>
+    public static string ConsoleNul =>
+        "The SQL console cannot run a statement with a NUL character in it: SQLite stops reading at one, so what follows it would never run. Remove it. Nothing ran.";
+
+    /// <summary>What the console says of a result with more columns than it shows; nothing ran.</summary>
+    /// <param name="columns">How many columns the statement returns.</param>
+    /// <param name="limit">The most the console returns.</param>
+    public static string ConsoleTooManyColumns(int columns, int limit) =>
+        "This statement returns " + columns.ToString(CultureInfo.InvariantCulture) + " columns, and the SQL console returns at most " + limit.ToString(CultureInfo.InvariantCulture)
+        + ": name the columns you want. Nothing ran.";
+
+    /// <summary>The headline of a value larger than the console reads.</summary>
+    public static string ConsoleValueTooLarge =>
+        "A value is larger than the 1 MiB the SQL console reads. Only length() works on it; the database browser's table pages show its start.";
+
+    /// <summary>What the console says when the database's own schema uses a function with more arguments than the console reads; the database is not damaged.</summary>
+    /// <param name="limit">The most arguments the console's connection allows a function.</param>
+    public static string ConsoleSchemaFunctionLimit(int limit) =>
+        "A table, view or trigger of this database uses a function with more than " + limit.ToString(CultureInfo.InvariantCulture)
+        + " arguments, which the SQL console's connection does not read, so no statement can run here. The database is not damaged, and the database browser's pages read it.";
+
     /// <summary>The console's refusal of a text that is only comments.</summary>
     public static string ConsoleOnlyComments => "There is no statement to run, only comments.";
 
@@ -315,7 +337,7 @@ internal static class SqliteWords
     /// <summary>The headline above SQLite's own message when the studio's read guard refused a statement while SQLite prepared it; nothing ran.</summary>
     public static string ConsoleRefusedByGuard =>
         "Refused by the read guard. The SQL console only reads: the connection is read-only, query_only is on and an authorizer allows only reads, "
-        + "so a statement that writes, attaches a database or loads code is refused before it runs.";
+        + "so a statement that writes, attaches a database or loads code is refused, and nothing is written.";
 
     /// <summary>The headline of a statement the query timeout stopped.</summary>
     /// <param name="optionName">The option that sets the time, as a host spells it.</param>

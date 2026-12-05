@@ -1,6 +1,8 @@
 using System.Diagnostics;
 
 using DataStudio.Database.Services.Query;
+using DataStudio.Sqlite.Internal.Sql;
+using DataStudio.Sqlite.Services.Sqlite;
 using DataStudio.Sqlite.Tests.Support;
 
 namespace DataStudio.Sqlite.Tests.SqlConsole;
@@ -138,9 +140,11 @@ public sealed class SqliteConsoleStatementTests
         "explain insert into t (x) values ('y')",
     ];
 
+    // Every one is refused by the authorizer while SQLite prepares it, but VACUUM and VACUUM INTO: they prepare, and are refused at their first step by the ATTACH they run (measured: no
+    // file is created). The outcome is the same - SQLITE_AUTH, nothing written - which is what the test holds.
     [Theory]
     [MemberData(nameof(Writes))]
-    public async Task A_statement_that_writes_is_refused_while_sqlite_prepares_it_so_nothing_ran_and_the_file_is_byte_identical(string statement)
+    public async Task A_statement_that_writes_is_refused_so_nothing_is_written_and_the_file_is_byte_identical(string statement)
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
         (IReadOnlyDictionary<string, string> fingerprint, string[] files) = bed.Snapshot();
@@ -206,6 +210,21 @@ public sealed class SqliteConsoleStatementTests
         (await bed.RunAsync("select count(*) from t", cancellationToken: Token)).Rows[0][0].Text.Should().Be("100", "the next call has a connection of its own: nothing is left open");
     }
 
+    [Theory]
+    [InlineData("begin immediate")]
+    [InlineData("begin exclusive")]
+    public async Task A_transaction_that_would_take_the_write_lock_is_refused_as_read_only_with_the_guards_headline(string statement)
+    {
+        await using ConsoleBed bed = await ConsoleBed.CreateAsync();
+        IDatabaseConsoleEngine engine = bed.Context.Services.GetService<IDatabaseConsoleEngine>()!;
+
+        SqlConsoleResult result = await bed.RunAsync(statement, cancellationToken: Token);
+
+        result.Error!.SqlState.Should().Be("SQLITE_READONLY");
+        engine.DescribeError(result.Error, TimeSpan.FromSeconds(30), bed.Context.Services.GetService<DataStudio.Database.Services.Settings.IDatabaseSettings>()!.Text)
+            .Should().Be(SqliteWords.ConsoleRefusedByGuard);
+    }
+
     [Fact]
     public async Task A_runaway_statement_is_interrupted_when_the_budget_runs_out_and_the_visitor_is_told_which_option_sets_it()
     {
@@ -227,17 +246,43 @@ public sealed class SqliteConsoleStatementTests
     }
 
     [Fact]
-    public async Task A_cancelled_run_stops_the_statement_is_audited_as_cancelled_and_rethrown()
+    public async Task A_run_cancelled_through_the_circuits_token_is_audited_as_cancelled_and_rethrown()
     {
         await using ConsoleBed bed = await ConsoleBed.CreateAsync();
         using CancellationTokenSource cancel = new();
-
-        Task<SqlConsoleResult> run = bed.RunAsync("with recursive c(x) as (select 1 union all select x + 1 from c) select count(*) from c", cancellationToken: cancel.Token);
-        await Task.Delay(300, Token);
         await cancel.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => bed.RunAsync("with recursive c(x) as (select 1 union all select x + 1 from c) select count(*) from c", cancellationToken: cancel.Token));
+
         bed.Audit.Should().ContainSingle().Which.Should().Match<DataStudio.Services.StudioActionLogEntry>(static x => !x.Succeeded && x.Message == "cancelled");
+    }
+
+    [Fact]
+    public async Task A_runaway_statement_of_the_console_is_stopped_inside_the_call_when_the_token_is_cancelled_once_it_is_running()
+    {
+        using TempFolder folder = new();
+        string path = TestDatabase.Create(folder);
+        SqliteStatementRunner runner = new(TimeSpan.FromSeconds(60));
+        using CancellationTokenSource cancel = new();
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ConsoleLimits limits = new(500, TimeSpan.FromSeconds(60), ConsoleCellCaps.Default);
+
+        // The delegate says it is about to run the statement; the interrupt is repeated until the call ends, so it lands whether the statement has begun or not - what it proves is that the
+        // console's run is the one the interrupt stops, and that it ends as the caller's cancellation and not as a result.
+        Task<ConsoleOutcome> call = runner.RunAsync(
+            TestDatabase.HostString(path),
+            connection =>
+            {
+                started.SetResult();
+                return SqliteConsoleRunner.Run(connection, "with recursive c(x) as (select 1 union all select x + 1 from c) select count(*) from c", limits);
+            },
+            cancel.Token);
+
+        await started.Task.WaitAsync(Token);
+        await cancel.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call.WaitAsync(TimeSpan.FromSeconds(30), Token));
     }
 
     [Fact]
@@ -253,32 +298,6 @@ public sealed class SqliteConsoleStatementTests
         capped.RowLimit.Should().Be(5);
         exact.Rows.Should().HaveCount(5);
         exact.Truncated.Should().BeFalse("exactly the cap is not past it");
-    }
-
-    [Fact]
-    public async Task A_value_of_tens_of_megabytes_is_capped_before_it_is_copied_text_and_blob_alike()
-    {
-        await using ConsoleBed bed = await ConsoleBed.CreateAsync(options => options.MaxSqlConsoleRows = 100);
-        long before = GC.GetTotalAllocatedBytes(precise: false);
-
-        SqlConsoleResult result = await bed.RunAsync(
-            "with recursive n(i) as (select 1 union all select i + 1 from n where i < 10) select hex(zeroblob(20000000)) as t, zeroblob(40000000) as b from n",
-            cancellationToken: Token);
-
-        long allocated = GC.GetTotalAllocatedBytes(precise: false) - before;
-        result.Succeeded.Should().BeTrue(result.Error?.MessageText);
-        result.Rows.Should().HaveCount(10);
-        SqlCell text = result.Rows[0][0];
-        text.IsTruncated.Should().BeTrue();
-        text.FullLength.Should().Be(40_000_000, "the value's length in bytes");
-        text.Text.Length.Should().BeLessThanOrEqualTo(ConsoleCellCaps.DefaultMaxCellLength + 1);
-        SqlCell blob = result.Rows[0][1];
-        blob.IsTruncated.Should().BeTrue();
-        blob.FullLength.Should().Be(40_000_000);
-        blob.Text.Should().StartWith("x'00000000").And.Contain("(40000000 bytes)");
-
-        // A copy of one such text is 80 MB as a string; ten rows of it would be most of a gigabyte. Nothing near it was allocated.
-        allocated.Should().BeLessThan(200L * 1024 * 1024);
     }
 
     [Fact]
@@ -307,7 +326,7 @@ public sealed class SqliteConsoleStatementTests
         result.Error!.SqlState.Should().Be("SQLITE_TOOBIG");
         result.Error.MessageText.Should().Contain("too big");
         engine.DescribeError(result.Error, TimeSpan.FromSeconds(30), bed.Context.Services.GetService<DataStudio.Database.Services.Settings.IDatabaseSettings>()!.Text)
-            .Should().Be("A value is larger than the 64 MiB the studio reads.");
+            .Should().Be(SqliteWords.ConsoleValueTooLarge).And.Contain("1 MiB");
     }
 
     [Theory]

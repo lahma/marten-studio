@@ -70,17 +70,27 @@ public sealed class SqliteConsolePlanTests
     }
 
     [Fact]
-    public async Task A_plan_cut_by_the_row_cap_is_drawn_as_far_as_it_goes_and_its_orphans_are_roots()
+    public async Task A_plan_cut_by_the_row_cap_is_a_prefix_whose_every_line_has_its_parent_so_it_draws_whole_as_far_as_it_goes()
     {
-        await using ConsoleBed bed = await ConsoleBed.CreateAsync(options => options.MaxSqlConsoleRows = 1);
+        const string Nested =
+            "select (select count(*) from t where t.owner = o.id) as n, (select max(id) from seq) as m from o where o.id in (select owner from t) "
+            + "union all select id, 1 from t where owner in (select id from o where id in (select owner from t where x = 'row1')) order by 1";
+        await using ConsoleBed whole = await ConsoleBed.CreateAsync(options => options.MaxSqlConsoleRows = 100);
+        await using ConsoleBed cut = await ConsoleBed.CreateAsync(options => options.MaxSqlConsoleRows = 7);
 
-        SqlConsoleResult result = await bed.RunAsync(
-            "select * from t where owner in (select id from o where id in (select owner from t where x = 'row1'))",
-            SqlExplain.Plan,
-            Token);
+        SqlConsoleResult all = await whole.RunAsync(Nested, SqlExplain.Plan, Token);
+        SqlConsoleResult cutResult = await cut.RunAsync(Nested, SqlExplain.Plan, Token);
 
-        result.Truncated.Should().BeTrue();
-        result.PlanTree.Should().HaveCount(1);
+        all.Truncated.Should().BeFalse();
+        all.PlanTree!.Count.Should().BeGreaterThan(7, "the statement's plan is longer than the cap, or the test proves nothing");
+        cutResult.Truncated.Should().BeTrue();
+        cutResult.PlanTree.Should().HaveCount(7);
+
+        // SQLite gives a line after the line it belongs under, so a cut at the tail never leaves a line without its parent: the cut plan is the first lines of the whole one, and draws.
+        cutResult.PlanTree.Should().Equal(all.PlanTree!.Take(7));
+        cutResult.PlanTree!.Where(static x => x.ParentId != 0).Should().OnlyContain(x => cutResult.PlanTree!.Any(y => y.Id == x.ParentId));
+        ConsolePlanTree.Build(cutResult.PlanTree!, out IReadOnlyList<ConsolePlanTreeNode>? roots).Should().Be(ConsolePlanTreeProblem.None);
+        roots.Should().NotBeEmpty();
     }
 
     [Fact]
@@ -120,6 +130,15 @@ public sealed class SqliteConsolePlanTests
         ConsoleGuardResult result = new SqliteConsoleEngine().Check(statement);
 
         (result.Allowed, result.Reason, result.Message).Should().Be((allowed, reason, message));
+    }
+
+    [Fact]
+    public void The_check_refuses_a_nul_character_at_its_position_because_sqlite_would_stop_reading_there()
+    {
+        ConsoleGuardResult result = new SqliteConsoleEngine().Check("select 1\0delete from t");
+
+        (result.Allowed, result.Reason, result.Position).Should().Be((false, "NulCharacter", 8));
+        result.Message.Should().Contain("NUL character");
     }
 
     [Theory]
@@ -176,11 +195,15 @@ public sealed class SqliteConsolePlanTests
         (IReadOnlyDictionary<string, string> fingerprint, string[] files) = bed.Snapshot();
         DateTime modified = File.GetLastWriteTimeUtc(bed.Path);
 
-        foreach (string statement in new[] { Join, "select * from docs", "pragma table_info(t)", "begin", "savepoint a", "insert into t (x) values ('y')", "select 1; select 2", "vacuum into 'copy.db'" })
+        string copy = bed.Folder.Replace('\\', '/') + "/copy.db";
+
+        foreach (string statement in new[] { Join, "select * from docs", "pragma table_info(t)", "begin", "savepoint a", "insert into t (x) values ('y')", "select 1; select 2", "vacuum into '" + copy + "'" })
         {
             await bed.RunAsync(statement, cancellationToken: Token);
             await bed.RunAsync(statement, SqlExplain.Plan, Token);
         }
+
+        File.Exists(copy).Should().BeFalse("VACUUM INTO wrote no copy, in the folder the test can see");
 
         bed.ShouldBeUnchanged(fingerprint, files, "no -wal, -shm, -journal or copy was created and the bytes are the same");
         File.GetLastWriteTimeUtc(bed.Path).Should().Be(modified);
