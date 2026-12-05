@@ -101,8 +101,8 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
    - **`DataStudio.Sqlite`** (`tests/DataStudio.Sqlite.Tests`, `PublicApiTest_DataStudioSqlite.verified.txt`), one static class, two classes, one interface and one record:
      `SqliteDataStudioBuilderExtensions` (`AddSqlite`), `SqliteOptions`, `SqliteCapabilities`, `ISqliteDatabaseSource` and `SqliteResource`.
    - **`DataStudio.Fisher`** (`tests/DataStudio.Fisher.Tests`, `PublicApiTest_DataStudioFisher.verified.txt`), one static class, two classes and one record:
-     `FisherDataStudioBuilderExtensions` (`AddFisher`), `FisherOptions`, `FisherCapabilities` and `FisherStoreResource`. The module is not packed yet, and its baseline is held already;
-     a change to it takes no CHANGELOG entry until the release that packs the module, whose entry describes the surface it ships.
+     `FisherDataStudioBuilderExtensions` (`AddFisher`), `FisherOptions`, `FisherCapabilities` and `FisherStoreResource`. The module was first packed in 3.0.0-preview.6,
+     whose CHANGELOG entry names the surface it ships.
    - **`DataStudio.Kafka`** (`tests/DataStudio.Kafka.Tests`), one static class, two classes and one record:
      `KafkaDataStudioBuilderExtensions` (`AddKafka`), `KafkaOptions`, `KafkaCapabilities` and `KafkaTopicResource`.
      **`DataStudio.Kafka.Core`**'s is its own, beside it: the builders, limits, decoders and the record-index seam, under

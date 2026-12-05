@@ -59,7 +59,7 @@ The sixth preview of 3.0.
   read when Edit was pressed, behind a round-trip diff; a projection-owned document is refused), `DeleteDocuments`, `ArchiveStreams`, `CompactStreams`, `ControlDaemon`,
   `RebuildProjections`, `CorrectProgression` and `ApplySchemaChanges` (one file at a time, never all, and never additive: Fisher's migration can rebuild a table), and the three
   reads authorized like writes, `BrowseDatabase`, `ViewDefinitions` and `RunSql`. Its log events are 9800 to 9807.
-- Fisher (D54): a read never provisions. The module reads Fisher's tables with its own SQL on the SQLite module's read-only connection, and creates no file or table, migrates,
+- Fisher (D54): a read never provisions. The module reads Fisher's tables with its own SQL on the SQLite module's read-only connection, and creates no file or table, runs no migration,
   opens no Fisher session and registers no tenant to show a page; a runtime tenancy's registry is read, never listed through Fisher. It starts no daemon of its own and connects
   to nothing at registration.
 - Fisher: a host runs one database module: `.AddFisher()` beside `.AddSqlite()`, `.AddPostgres()` or `.AddMarten()` is refused (and the store kit, which the Marten module also

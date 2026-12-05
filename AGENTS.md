@@ -28,9 +28,9 @@ endpoint pipeline:
   driver) holds the scope, the source seam, the browser's model and the words, settings and log events every database module answers, and
   `DataStudio.Database` the pages and services built on it. The SQLite module (`DataStudio.Sqlite`) is built on them too.
 - **The store kit** is what the event-store modules share, and a host never references it (D53): `DataStudio.JasperFx` holds the pages and services for documents, events, projections, tenants
-  and stores, which the Marten module brings. **The Fisher module** (`DataStudio.Fisher`, for [Fisher](https://github.com/JasperFx/fisher), the SQLite event store) is built on the SQLite module and is not packed yet (D54).
+  and stores, which the Marten and Fisher modules bring. **The Fisher module** (`DataStudio.Fisher`, for [Fisher](https://github.com/JasperFx/fisher), the SQLite event store) is built on the SQLite module and the store kit (D54).
 
-That is thirteen packages at one version, each pinned exactly to the ones below it. Data Studio is not a standalone
+That is fourteen packages at one version, each pinned exactly to the ones below it. Data Studio is not a standalone
 application, a fleet monitor or a connection-string tool. Everything the Marten module knows, it knows because the host
 configured Marten that way: aliases, duplicated fields, soft delete, tenancy, projections and metadata columns all come from
 `StoreOptions`. That is the whole reason a Marten UI is better than pgAdmin, and it is why the data layer is keyed on
@@ -266,7 +266,7 @@ The Postgres module takes the shell, the kit and `DataStudio.Postgres.Diagnostic
 (`Marten`, floor `10.0.0-rc.4` and below 11.0.0, and the Postgres module and the store kit, each at exactly its own version), plus the framework reference; it has no direct `Npgsql`, which
 arrives through `Weasel.Postgresql`. The engine (`DataStudio.Postgres.Diagnostics`) takes the core at exactly its own version, `Npgsql` (floor `9.0.4`) and four
 `Microsoft.Extensions.*` abstractions (floor `10.0.0`), with no framework reference at all. The SQLite module (`DataStudio.Sqlite`) takes
-the shell, the core, the kit and `Microsoft.Data.Sqlite.Core` (floor `8.0.0`), never a native SQLite bundle. The store kit (`DataStudio.JasperFx`) takes the shell, the core and the database kit, each at exactly its own version, the framework reference and `JasperFx.Events` (floor `3.20.0`, the lowest Marten 10 and Fisher 2 declare, through a row only the kit sees), and no store library. The Fisher module (`DataStudio.Fisher`, not packed yet) takes the shell, the core, the database kit and the SQLite module as project references and `Fisher` (`[2.0.0-rc.4, 3.0.0)`: one build cannot run on two majors; the floor moves to 2.0.0 once it is stable), which brings Weasel.Sqlite, Microsoft.Data.Sqlite and a native SQLite. The Kafka module takes the shell and
+the shell, the core, the kit and `Microsoft.Data.Sqlite.Core` (floor `8.0.0`), never a native SQLite bundle. The store kit (`DataStudio.JasperFx`) takes the shell, the core and the database kit, each at exactly its own version, the framework reference and `JasperFx.Events` (floor `3.20.0`, the lowest Marten 10 and Fisher 2 declare, through a row only the kit sees), and no store library. The Fisher module (`DataStudio.Fisher`) takes the shell, the core, the database kit, the SQLite module and the store kit, each at exactly its own version, and `Fisher` (`[2.0.0-rc.4, 3.0.0)`: one build cannot run on two majors; the floor moves to 2.0.0 once it is stable), which brings Weasel.Sqlite, Microsoft.Data.Sqlite and a native SQLite. The Kafka module takes the shell and
 `DataStudio.Kafka.Core`, each at exactly its own version, plus the framework reference; the Kafka engine takes three `Microsoft.Extensions.*` abstractions (floor `10.0.0`, nothing it takes raises it)
 and no Kafka client; the Confluent driver `DataStudio.Kafka.Confluent` takes `DataStudio.Kafka.Core` at exactly its own version, `Confluent.Kafka` (floor
 `2.14.0`) and the same three abstractions at `10.0.0`; the Dekaf driver `DataStudio.Kafka.Dekaf` `DataStudio.Kafka.Core` at exactly its own version, `Dekaf` and its three codec packages (floor
@@ -348,7 +348,7 @@ longer exists. The roots in brief:
 - `src/DataStudio/` is the shell; `src/DataStudio.Database.Core/` and `src/DataStudio.Database/` are the database core and the database kit under every
   database module (D51); `src/DataStudio.Postgres/` is the Postgres module, with no Marten, and
   `src/DataStudio.Postgres.Diagnostics/` the engine under it; `src/DataStudio.Marten/` holds the Marten screens and checks;
-  `src/DataStudio.Sqlite/` is the SQLite module; `src/DataStudio.JasperFx/` is the store kit under the event-store modules (D53) and `src/DataStudio.Fisher/` the Fisher module on the SQLite module (D54, not packed yet);
+  `src/DataStudio.Sqlite/` is the SQLite module; `src/DataStudio.JasperFx/` is the store kit under the event-store modules (D53) and `src/DataStudio.Fisher/` the Fisher module on the SQLite module and the store kit (D54);
   `src/DataStudio.Kafka/`, `src/DataStudio.Kafka.Core/`, `src/DataStudio.Kafka.Confluent/`, `src/DataStudio.Kafka.Dekaf/` and `src/DataStudio.Kafka.Wolverine/` are the Kafka module, its engine,
   the engine's Confluent.Kafka and Dekaf drivers and its Wolverine adapter. A module has `Components/`, `Services/` and, where it has SQL, `Internal/Sql/` (hard rule 4).
 - `analyzers/` holds DS1305, the culture guard every project under `src/` compiles with (`src/Directory.Build.props`).
@@ -369,7 +369,7 @@ projects that set `DataStudioPostgresPinsNpgsql`, and the shell they reference, 
 
 ```powershell
 .\build.ps1 Test                           # restore, compile, run all ten test projects
-.\build.ps1 Pack                           # the thirteen NuGet packages into artifacts/packages
+.\build.ps1 Pack                           # the fourteen NuGet packages into artifacts/packages
 dotnet test tests\DataStudio.Marten.Tests   # one fast suite alone
 ```
 
