@@ -248,7 +248,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
 
         /// <summary>
         /// Set once what the call had left stopped a check: the call's time is then gone. The check's timer can fire a few milliseconds before its limit has passed by the
-        /// stopwatch <see cref="LimitOf" /> reads (it truncates to whole milliseconds and, on Linux, keeps a coarse monotonic clock), which would leave a sliver in which a
+        /// stopwatch <see cref="LimitOf" /> reads (it truncates to whole milliseconds and keeps a coarse clock: one kernel tick on Linux, the system timer on Windows), which would leave a sliver in which a
         /// quick next check starts past the call's time (task 5jk6). Only the connection's own worker thread reads and writes it.
         /// </summary>
         private bool callSpent;
