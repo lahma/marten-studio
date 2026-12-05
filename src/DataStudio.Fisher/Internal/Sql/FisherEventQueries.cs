@@ -10,8 +10,14 @@ namespace DataStudio.Fisher.Internal.Sql;
 /// is never taken for the event's JSON.
 /// </para>
 /// <para>
-/// <b>Conjoined tenancy.</b> Every predicate carries <c>tenant_id</c> when the store is conjoined and a tenant is given, and the join to <c>fi_streams</c> (for a stream's aggregate type) joins on
-/// <c>(tenant_id, stream_id)</c>. Archived events are hidden unless the read asks (<c>is_archived</c>, served by the daemon's own index).
+/// <b>Tenants.</b> Fisher writes the session's tenant into <c>fi_events.tenant_id</c> whether or not the events are conjoined, so every read carries <c>tenant_id</c> whenever a tenant is given and the
+/// column is there (the tenant is the scope's, <see langword="null" /> for none). Under conjoined events a stream is <c>(tenant_id, id)</c>: <see cref="BuildStreamEvents" /> takes the tenant and refuses to
+/// run without one, so two tenants' streams that share an id are never read as one (<see cref="FisherStreamQueries.BuildTenantsOfStream" /> says which tenants have the id), and the join to
+/// <c>fi_streams</c> (for a stream's aggregate type) joins on <c>(tenant_id, stream_id)</c>. Archived events are hidden unless the read asks (<c>is_archived</c>, served by the daemon's own index).
+/// </para>
+/// <para>
+/// <b>A list read is bounded in bytes as well as rows.</b> The lists (<see cref="BuildStreamEvents" />, <see cref="BuildFeed" />, the tag events) bring a JSON body back only up to
+/// <c>maxInlineBytes</c> (the module's <c>MaxInlineValueBytes</c>) and its size beside it; one event (<see cref="BuildBySequence" />) brings the whole value.
 /// </para>
 /// </remarks>
 internal static class FisherEventQueries
@@ -27,12 +33,19 @@ internal static class FisherEventQueries
     /// <param name="tenantId">The tenant, or <see langword="null" />.</param>
     /// <param name="fromVersion">The first version to read, or <see langword="null" /> for the start.</param>
     /// <param name="includeArchived">Whether archived events are shown.</param>
+    /// <param name="maxInlineBytes">The most bytes of a JSON body the page brings back.</param>
     /// <param name="limit">The page's size, bounded.</param>
-    public static FisherStatement? BuildStreamEvents(FisherSchema schema, object streamId, string? tenantId, long? fromVersion, bool includeArchived, int limit)
+    /// <exception cref="InvalidOperationException">The store is conjoined and no tenant was given: a stream is <c>(tenant_id, id)</c>, and one id may be two streams.</exception>
+    public static FisherStatement? BuildStreamEvents(FisherSchema schema, object streamId, string? tenantId, long? fromVersion, bool includeArchived, int maxInlineBytes, int limit)
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(streamId);
         FisherTableInfo events = schema.Events;
+
+        if (schema.ConjoinedEvents && tenantId is null)
+        {
+            throw new InvalidOperationException("A stream of a conjoined store is read for one tenant: two tenants may use one stream id.");
+        }
 
         if (!events.HasAll("seq_id", "stream_id", "version", "data", "type"))
         {
@@ -40,7 +53,7 @@ internal static class FisherEventQueries
         }
 
         FisherStatementWriter writer = new();
-        Columns(writer, schema, withStreamType: false);
+        Columns(writer, schema, withStreamType: false, maxInlineBytes);
         writer.Append("\nfrom ").Append(events.Quoted).Append(" as ").Identifier(Alias).Line("");
         writer.Append("where ").Column(Alias, "stream_id").Append(" = ").Value(streamId).Line("");
         AppendFilters(writer, schema, tenantId, type: null, includeArchived);
@@ -65,6 +78,7 @@ internal static class FisherEventQueries
     /// <param name="newestFirst">Whether the highest sequence comes first.</param>
     /// <param name="includeArchived">Whether archived events are shown.</param>
     /// <param name="withStreamType">Whether each row also carries its stream's aggregate type.</param>
+    /// <param name="maxInlineBytes">The most bytes of a JSON body the page brings back.</param>
     /// <param name="limit">The page's size, bounded.</param>
     public static FisherStatement? BuildFeed(
         FisherSchema schema,
@@ -75,6 +89,7 @@ internal static class FisherEventQueries
         bool newestFirst,
         bool includeArchived,
         bool withStreamType,
+        int maxInlineBytes,
         int limit)
     {
         ArgumentNullException.ThrowIfNull(schema);
@@ -87,7 +102,7 @@ internal static class FisherEventQueries
 
         bool join = withStreamType && CanJoinStreams(schema);
         FisherStatementWriter writer = new();
-        Columns(writer, schema, join);
+        Columns(writer, schema, join, maxInlineBytes);
         writer.Append("\nfrom ").Append(events.Quoted).Append(" as ").Identifier(Alias).Line("");
 
         if (join)
@@ -114,7 +129,7 @@ internal static class FisherEventQueries
         return writer.Build();
     }
 
-    /// <summary>One event by its global sequence.</summary>
+    /// <summary>One event by its global sequence, with its whole body.</summary>
     public static FisherStatement? BuildBySequence(FisherSchema schema, long seqId, string? tenantId, bool withStreamType)
     {
         ArgumentNullException.ThrowIfNull(schema);
@@ -127,7 +142,7 @@ internal static class FisherEventQueries
 
         bool join = withStreamType && CanJoinStreams(schema);
         FisherStatementWriter writer = new();
-        Columns(writer, schema, join);
+        Columns(writer, schema, join, maxInlineBytes: null);
         writer.Append("\nfrom ").Append(events.Quoted).Append(" as ").Identifier(Alias).Line("");
 
         if (join)
@@ -194,6 +209,7 @@ internal static class FisherEventQueries
             row.Text("stream_id") ?? string.Empty,
             row.Long("version") ?? 0,
             binary is null ? row.Text("data") : null,
+            binary is null ? row.Long("data_bytes") : null,
             binary,
             row.Text("type") ?? string.Empty,
             row.Moment("timestamp"),
@@ -210,8 +226,11 @@ internal static class FisherEventQueries
     /// <summary>Whether the events can be joined to their streams: both tables are there and the stream's type is.</summary>
     internal static bool CanJoinStreams(FisherSchema schema) => schema.Streams.HasAll("id", "type");
 
-    /// <summary>Writes the select list of an event: the columns the file has, the binary length in place of the bytes, and the stream's type when joined.</summary>
-    internal static void Columns(FisherStatementWriter writer, FisherSchema schema, bool withStreamType)
+    /// <summary>
+    /// Writes the select list of an event: the columns the file has, the binary length in place of the bytes, the stream's type when joined, and the JSON capped at <paramref name="maxInlineBytes" /> with its
+    /// size beside it - or whole when that is <see langword="null" />.
+    /// </summary>
+    internal static void Columns(FisherStatementWriter writer, FisherSchema schema, bool withStreamType, int? maxInlineBytes)
     {
         FisherTableInfo events = schema.Events;
         writer.Append("select ");
@@ -231,7 +250,15 @@ internal static class FisherEventQueries
             }
 
             first = false;
-            writer.Column(Alias, column);
+
+            if (maxInlineBytes is { } cap && column == "data")
+            {
+                writer.CappedValue(Alias, column, cap);
+            }
+            else
+            {
+                writer.Column(Alias, column);
+            }
         }
 
         writer.Append(", ");
@@ -251,13 +278,13 @@ internal static class FisherEventQueries
         }
     }
 
-    /// <summary>Writes the left join of an event to its stream, on the stream's key: <c>(tenant_id, id)</c> when the store is conjoined.</summary>
+    /// <summary>Writes the left join of an event to its stream, on the stream's key: <c>(tenant_id, id)</c> when the streams are keyed by tenant.</summary>
     internal static void StreamJoin(FisherStatementWriter writer, FisherSchema schema)
     {
         writer.Append("left join ").Append(schema.Streams.Quoted).Append(" as ").Identifier(StreamAlias).Append(" on ")
             .Column(StreamAlias, "id").Append(" = ").Column(Alias, "stream_id");
 
-        if (schema.ConjoinedEvents && schema.Events.Has("tenant_id") && schema.Streams.Has("tenant_id"))
+        if (schema.Streams.IsTenantKeyed && schema.Events.Has("tenant_id"))
         {
             writer.Append(" and ").Column(StreamAlias, "tenant_id").Append(" = ").Column(Alias, "tenant_id");
         }
@@ -265,12 +292,12 @@ internal static class FisherEventQueries
         writer.Line("");
     }
 
-    /// <summary>Writes the tenant, type and archive predicates of an event read, each as <c>and ...</c> after a <c>where</c>.</summary>
+    /// <summary>Writes the tenant, type and archive predicates of an event read, each as <c>and ...</c> after a <c>where</c>; the tenant is the scope's, <see langword="null" /> for none.</summary>
     internal static void AppendFilters(FisherStatementWriter writer, FisherSchema schema, string? tenantId, string? type, bool includeArchived)
     {
         FisherTableInfo events = schema.Events;
 
-        if (tenantId is not null && schema.ConjoinedEvents && events.Has("tenant_id"))
+        if (tenantId is not null && events.Has("tenant_id"))
         {
             writer.Append("  and ").Column(Alias, "tenant_id").Append(" = ").Value(tenantId).Line("");
         }

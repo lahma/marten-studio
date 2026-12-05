@@ -17,15 +17,24 @@ namespace DataStudio.Fisher.Tests.Conventions;
 /// <para>
 /// <b>Two layers, one list.</b> The <em>source</em> layer reads <c>src/DataStudio.Fisher</c> after comments and strings are blanked and matches a member access to a listed name, so it can mistake a studio method
 /// of the same name; the <em>compiled</em> layer reads the IL of <c>DataStudio.Fisher.dll</c> and matches a call, a virtual call or a method group whose target is declared in Fisher, JasperFx or Weasel, so it
-/// sees a lambda's body and never a studio method that shares a name. A method token it cannot resolve is a failure, not a skip. Both are held to <see cref="Allowed" />, which holds one pure read today (the store's
-/// <c>IEventStore.Subject</c>, a uri built from its name); 4.4's writes add their own entries, each named with the capability that gates it.
+/// sees a lambda's body and never a studio method that shares a name. A method token it cannot resolve is a failure, not a skip. Both are held to <see cref="Allowed" />, which holds two pure reads today (the store's
+/// <c>IEventStore.Subject</c>, a uri built from its name, and a directory or in-memory tenant source's <c>AllAsync</c>); 4.4's writes add their own entries, each
+/// named with the capability that gates it.
 /// </para>
 /// <para>
 /// <b>What is listed.</b> The names MAP-P401 marks as provisioning or registering - <c>DatabaseFor</c>, <c>ExistingDatabaseFor</c>, <c>RefreshAsync</c>, <c>Tenancy.Default</c> (a dynamic tenancy registers the
 /// default tenant), <c>MasterTableTenantSource.AllAsync</c> (creates the registry file and writes its seed rows), <c>OpenConnectionAsync</c>, any session, <c>CreateMigrationAsync</c>,
 /// <c>CreateAllMigrationsAsync</c>, <c>AssertDatabaseMatchesConfigurationAsync</c>, <c>PreviewHighWaterAdvanceAsync</c>, <c>AdvanceHighWaterMarkToLatestAsync</c>, <c>AllProjectionProgress</c>,
-/// <c>BuildProjectionDaemonAsync</c> - and every member of <c>IDocumentStoreDiagnostics</c>, <c>IDocumentStoreDiagnosticsWriter</c>, <c>IEventStore</c> and the session interfaces. It is not proven complete;
+/// <c>BuildProjectionDaemonAsync</c> - and every member of <c>IDocumentStoreDiagnostics</c>, <c>IDocumentStoreDiagnosticsWriter</c>, <c>IEventStore</c>, <c>IDocumentCleaner</c> and the session interfaces.
+/// A tenant source's <c>AllAsync</c> is listed through its interface and every class (<c>ITenantSource</c>, <c>DirectoryTenantSource</c>, the registry's), because the registry's creates its file and table and writes its
+/// seed rows; so are the registry base's reads (<c>BuildDatabasesAsync</c>, <c>AllDisabledAsync</c> and <c>TryFindDatabaseAsync</c> create the tenants table first) and writes - every member of
+/// <c>MasterTableTenancyBase</c> and <c>MasterTableTenantSource</c> but the pure <c>QualifiedTableName</c>, <c>Options</c> and <c>TryFind</c> - the destructive <c>Advanced</c> calls
+/// (<c>ResetAllDataAsync</c>, <c>DeleteAllTenantDataAsync</c>, <c>Clean</c>) and the constructor of <c>DirectoryTenantSource</c>, which creates its directory. It is not proven complete;
 /// <c>FisherReadsLeaveTheFileAloneTests</c> is what sees a read that provisions anything else.
+/// </para>
+/// <para>
+/// <b>The allow-list is checked both ways.</b> A call that is not in <see cref="Allowed" /> fails, and an entry no call uses fails too (a stale entry would let the next call through unseen): the compiled
+/// scan must find every entry, and the source scan allows a name only in the file that declares the entry's type.
 /// </para>
 /// </remarks>
 public partial class FisherStorageEnsuringCallTests
@@ -35,32 +44,60 @@ public partial class FisherStorageEnsuringCallTests
     [
         "DatabaseFor", "ExistingDatabaseFor", "RefreshAsync", "RefreshTenantsAsync", "OpenConnectionAsync", "EnsureMigratedAsync",
         "CreateMigrationAsync", "CreateAllMigrationsAsync", "AssertDatabaseMatchesConfigurationAsync", "ApplyAllConfiguredChangesToDatabaseAsync",
-        "PreviewHighWaterAdvanceAsync", "AdvanceHighWaterMarkToLatestAsync", "AllProjectionProgress",
+        "PreviewHighWaterAdvanceAsync", "AdvanceHighWaterMarkToLatestAsync", "TryCorrectProgressInDatabaseAsync", "AllProjectionProgress",
         "BuildProjectionDaemonAsync", "BuildProjectionDaemonsAsync",
         "QuerySession", "LightweightSession", "OpenSession", "OpenReadOnlyEventStore",
         "DocumentTypesAsync", "QueryDocumentsAsync", "LoadDocumentJsonAsync", "SaveDocumentJsonAsync", "DeleteDocumentAsync", "UndeleteDocumentAsync", "PreviewDocumentJsonAsync",
-        "GetRecentStreamsAsync", "ReadStreamAsync", "GetStreamMetadataAsync", "EnsureDocumentTableAsync", "EnsureEventStorageAsync",
+        "GetRecentStreamsAsync", "ReadStreamAsync", "GetStreamMetadataAsync",
+        "EnsureDocumentTableAsync", "EnsureEventStorageAsync", "EnsureStorageExistsAsync",
+        "ResetAllDataAsync", "DeleteAllTenantDataAsync",
+        "AllAsync", "BuildDatabasesAsync", "AllDisabledAsync", "TryFindDatabaseAsync",
+        "AddTenantAsync", "DisableTenantAsync", "RemoveTenantAsync", "EnableTenantAsync", "AddDatabaseRecordAsync",
     ];
 
     /// <summary>The interfaces of which every member is listed.</summary>
     private static readonly string[] Types =
     [
-        "IDocumentStoreDiagnostics", "IDocumentStoreDiagnosticsWriter", "IEventStore", "IQuerySession", "IDocumentSession", "IDocumentOperations", "ISessionFactory",
+        "IDocumentStoreDiagnostics", "IDocumentStoreDiagnosticsWriter", "IEventStore", "IQuerySession", "IDocumentSession", "IDocumentOperations", "ISessionFactory", "IDocumentCleaner",
     ];
 
-    /// <summary>Calls the module may make today, by type and member, each with the capability that gates it and why. Empty: the module only reads.</summary>
+    /// <summary>Members of the registry's classes that read nothing and write nothing: the table's name, the options and the cached lookup.</summary>
+    private static readonly string[] PureRegistryMembers = ["get_QualifiedTableName", "get_Options", "TryFind"];
+
+    /// <summary>
+    /// Calls the module may make today: the outermost type that makes it (full name), the member it calls and what gates it. Each is used by the compiled module (a stale entry fails), and is
+    /// allowed in the source only in the file named after its type.
+    /// </summary>
     private static readonly (string Type, string Member, string Needs)[] Allowed =
     [
         // A pure read, listed because the scan bans every IEventStore member: at rc.4 IEventStore.Subject is
         // StoreSubject.For(Options.StoreName) (DocumentStore.EventStore.cs:68), a uri built from the store's name.
         ("DataStudio.Fisher.Services.FisherStoreRegistry", "get_Subject",
             "nothing: a uri built from the store's name, to match a store to its IEventStore; it opens no connection and registers nothing"),
+        // The tenancy reader lists a dynamic tenancy's tenants with its source's AllAsync only when the source is the sealed DirectoryTenantSource
+        // or InMemoryTenantSource, whose AllAsync reads a directory listing or a list and writes nothing (MAP-P401 2.1; P0 A3); a registry
+        // (MasterTableTenantSource, whose AllAsync creates its file and table) is read with the studio's own SQL instead, never through AllAsync.
+        ("DataStudio.Fisher.Services.FisherTenancyReader", "AllAsync",
+            "nothing: asked only of the sealed DirectoryTenantSource and InMemoryTenantSource, which list without writing; a registry is read by the studio's own SQL"),
     ];
 
     private static readonly Regex SourceCall = new(
-        @"\.\s*(?:" + string.Join("|", Members) + @")\s*(?:<[^>;]*>)?\s*\(|\bTenancy\s*\.\s*Default\b|\bMasterTableTenantSource\b[^;]*\.\s*AllAsync\s*\(",
+        @"\.\s*(?<member>" + string.Join("|", Members) + @")\s*(?:<[^>;]*>)?\s*\("
+            + @"|\b(?<default>Tenancy\s*\.\s*Default)\b"
+            + @"|\bnew\s+(?<ctor>DirectoryTenantSource|MasterTableTenantSource)\b"
+            + @"|\.\s*(?<clean>Clean)\s*\.",
         RegexOptions.CultureInvariant | RegexOptions.Compiled,
         TimeSpan.FromSeconds(5));
+
+    /// <summary>The members a stripped source calls that are listed, as the compiled scan names them (<c>get_Default</c>, <c>.ctor</c>, <c>get_Clean</c>).</summary>
+    private static IEnumerable<string> SourceMembers(string stripped) =>
+        SourceCall.Matches(stripped).Select(static m =>
+            m.Groups["default"].Success ? "get_Default"
+            : m.Groups["ctor"].Success ? ".ctor"
+            : m.Groups["clean"].Success ? "get_Clean"
+            : m.Groups["member"].Value);
+
+    private static string TypeStem(string typeFullName) => typeFullName[(typeFullName.LastIndexOf('.') + 1)..];
 
     [Fact]
     public void No_source_file_of_the_module_calls_an_api_that_provisions()
@@ -70,22 +107,51 @@ public partial class FisherStorageEnsuringCallTests
 
         string[] offenders =
         [
-            .. files.Where(static x => SourceCall.IsMatch(Strip(File.ReadAllText(x))))
-                .Select(static x => Path.GetRelativePath(RepositoryRoot.Combine("src"), x).Replace('\\', '/')),
+            .. files.SelectMany(file => Offences(Path.GetFileNameWithoutExtension(file), File.ReadAllText(file), Allowed)
+                .Select(member => Path.GetRelativePath(RepositoryRoot.Combine("src"), file).Replace('\\', '/') + ": " + member))
+                .Distinct(),
         ];
 
-        offenders.Where(x => !Allowed.Any(a => x.Contains(a.Type, StringComparison.Ordinal))).Should().BeEmpty("a read never provisions: a gated write names its call in Allowed");
+        offenders.Should().BeEmpty("a read never provisions: a gated write names its call in Allowed, in the file of the type that makes it");
     }
 
     [Fact]
-    public void No_method_of_the_compiled_module_calls_an_api_that_provisions()
+    public void No_method_of_the_compiled_module_calls_an_api_that_provisions_and_every_allowed_call_is_made()
     {
         IlScan.Result scan = IlScan.Scan(typeof(FisherOptions).Assembly, Provisions);
 
         scan.Unresolved.Should().BeEmpty("a call the scan cannot judge is a failure, never a skip");
         scan.Calls.Keys.Where(x => !Allowed.Any(a => a.Type == x.Type && a.Member == x.Member)).Should().BeEmpty();
         Allowed.Should().OnlyContain(static x => !string.IsNullOrWhiteSpace(x.Needs), "every allowed call says what gates it");
+        Stale(Allowed, scan.Calls.Keys).Should().BeEmpty("an entry no compiled call uses is stale, and a stale entry lets the next call through");
     }
+
+    [Fact]
+    public void The_source_allows_a_name_only_in_the_file_of_the_type_that_is_allowed_it()
+    {
+        (string Type, string Member, string Needs)[] allowed = [("DataStudio.Fisher.Services.FisherTenancyReader", "AllAsync", "x")];
+        const string code = "await source.AllAsync(token);";
+
+        Offences("FisherTenancyReader", code, allowed).Should().BeEmpty();
+        Offences("FisherOtherReader", code, allowed).Should().Equal("AllAsync");
+        Offences("FisherTenancyReader", "await source.DatabaseFor(t);", allowed).Should().Equal("DatabaseFor");
+    }
+
+    private static IEnumerable<string> Offences(string fileStem, string code, IEnumerable<(string Type, string Member, string Needs)> allowed) =>
+        SourceMembers(Strip(code)).Where(member => !allowed.Any(a => a.Member == member && TypeStem(a.Type) == fileStem));
+
+    [Fact]
+    public void An_allowed_entry_nothing_calls_is_stale()
+    {
+        (string Type, string Member, string Needs)[] allowed = [("A.B", "DatabaseFor", "x"), ("A.C", "AllAsync", "y")];
+        (string Type, string Member)[] calls = [("A.B", "DatabaseFor")];
+
+        Stale(allowed, calls).Should().Equal([("A.C", "AllAsync")]);
+        Stale(allowed, [("A.B", "DatabaseFor"), ("A.C", "AllAsync")]).Should().BeEmpty();
+    }
+
+    private static List<(string Type, string Member)> Stale(IEnumerable<(string Type, string Member, string Needs)> allowed, IEnumerable<(string Type, string Member)> calls) =>
+        [.. allowed.Where(a => !calls.Contains((a.Type, a.Member))).Select(static a => (a.Type, a.Member))];
 
     [Fact]
     public void The_compiled_scan_sees_each_way_of_calling_one()
@@ -94,8 +160,12 @@ public partial class FisherStorageEnsuringCallTests
         string[] found = [.. scan.Calls.Where(static x => x.Key.Type == typeof(FisherStorageEnsuringCallTests).FullName).Select(static x => x.Key.Member).Distinct().Order(StringComparer.Ordinal)];
 
         found.Should().Contain(
-            ["CreateMigrationAsync", "DatabaseFor", "DocumentTypesAsync", "GetRecentStreamsAsync", "LightweightSession", "QuerySession", "get_Default"],
-            "the scan reads a direct call, an interface member, a property, a lambda's body and a method group");
+            [
+                "AllAsync", "AllDisabledAsync", "BuildDatabasesAsync", "CreateMigrationAsync", "DatabaseFor", "DocumentTypesAsync", "GetRecentStreamsAsync", "LightweightSession", "QuerySession",
+                "ResetAllDataAsync", "TryCorrectProgressInDatabaseAsync", "get_Clean", "get_Default", ".ctor",
+            ],
+            "the scan reads a direct call, an interface member, a registry's read, a property, a constructor, a lambda's body and a method group");
+        found.Should().NotContain(PureRegistryMembers, "the table's name, the options and the cached lookup are pure");
         scan.Calls.Values.SelectMany(static x => x).Should().NotContain(nameof(Probe.Harmless), "a studio method that shares a name is not a Fisher call");
     }
 
@@ -107,11 +177,19 @@ public partial class FisherStorageEnsuringCallTests
     [InlineData("// store.Tenancy.DatabaseFor(\"t\")", false)]
     [InlineData("var s = \"store.QuerySession()\";", false)]
     [InlineData("var s = store.QuerySession();", true)]
-    [InlineData("var s = new MasterTableTenantSource(x).AllAsync();", true)]
-    [InlineData("var s = directory.AllAsync();", false)]
+    [InlineData("var s = new MasterTableTenantSource(x);", true)]
+    [InlineData("var s = await dynamic.Source.AllAsync();", true)]
+    [InlineData("var s = await registry.BuildDatabasesAsync();", true)]
+    [InlineData("var s = await registry.AllDisabledAsync(token);", true)]
+    [InlineData("await store.Advanced.TryCorrectProgressInDatabaseAsync();", true)]
+    [InlineData("await database.EnsureStorageExistsAsync(token);", true)]
+    [InlineData("await store.Advanced.ResetAllDataAsync();", true)]
+    [InlineData("await store.Advanced.Clean.DeleteAllDocumentsAsync();", true)]
+    [InlineData("var s = new DirectoryTenantSource(path);", true)]
+    [InlineData("var q = registry.QualifiedTableName;", false)]
     public void The_source_scan_sees_a_call_and_not_a_comment_or_a_string(string code, bool matches)
     {
-        SourceCall.IsMatch(Strip(code)).Should().Be(matches);
+        SourceMembers(Strip(code)).Any().Should().Be(matches);
     }
 
     // ---- the scans ----
@@ -126,10 +204,15 @@ public partial class FisherStorageEnsuringCallTests
             return false;
         }
 
+        string ownerName = owner.Name.Split('`')[0];
+
         return Members.Contains(target.Name, StringComparer.Ordinal)
-            || Types.Contains(owner.Name.Split('`')[0], StringComparer.Ordinal)
-            || (target.Name == "get_Default" && owner.Name.Contains("Tenancy", StringComparison.Ordinal))
-            || (target.Name == "AllAsync" && owner.Name.Contains("MasterTable", StringComparison.Ordinal));
+            || Types.Contains(ownerName, StringComparer.Ordinal)
+            || (target.Name == "get_Default" && ownerName.Contains("Tenancy", StringComparison.Ordinal))
+            || (target.Name == "get_Clean" && ownerName == "AdvancedOperations")
+            || (target.Name == "AllAsync" && ownerName.Contains("TenantSource", StringComparison.Ordinal))
+            || (ownerName.StartsWith("MasterTable", StringComparison.Ordinal) && !PureRegistryMembers.Contains(target.Name, StringComparer.Ordinal))
+            || (ownerName == "DirectoryTenantSource" && target is ConstructorInfo);
     }
 
     private static string[] SourceFiles() =>
@@ -231,6 +314,22 @@ public partial class FisherStorageEnsuringCallTests
         public static Func<Task> Lambda(JasperFx.Documents.IDocumentStoreDiagnostics diagnostics) => () => diagnostics.DocumentTypesAsync(default);
 
         public static Task<IReadOnlyList<JasperFx.Descriptors.StreamSummary>> Explorer(JasperFx.Events.IEventStore store) => store.GetRecentStreamsAsync(default!, default);
+
+        public static ValueTask<IReadOnlyList<global::Fisher.Storage.TenantRegistration>> Source(global::Fisher.Storage.ITenantSource source) => source.AllAsync();
+
+        public static global::Fisher.Storage.DirectoryTenantSource Directory() => new("somewhere");
+
+        public static Task<IReadOnlyList<string>> RegistryRead(global::Fisher.Storage.MasterTableTenantSource registry) => registry.AllDisabledAsync();
+
+        public static Task<IReadOnlyList<global::Fisher.Storage.TenantRegistration>> RegistryBuild(global::Fisher.Storage.MasterTableTenantSource registry) => registry.BuildDatabasesAsync();
+
+        public static Task Correct(IDocumentStore store) => store.Advanced.TryCorrectProgressInDatabaseAsync();
+
+        public static Task Reset(IDocumentStore store) => store.Advanced.ResetAllDataAsync();
+
+        public static object Cleaner(IDocumentStore store) => store.Advanced.Clean;
+
+        public static string PureName(global::Fisher.Storage.MasterTableTenantSource registry) => registry.QualifiedTableName;
 
         public static int Harmless(Namesake namesake) => namesake.DatabaseFor("x");
     }

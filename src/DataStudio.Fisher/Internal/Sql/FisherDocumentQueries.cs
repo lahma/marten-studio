@@ -28,7 +28,7 @@ internal static class FisherDocumentQueries
     private static readonly HashSet<string> KnownColumns = new(StringComparer.OrdinalIgnoreCase)
     {
         "id", "tenant_id", "data", "dotnet_type", "doc_type", "last_modified", "is_deleted", "deleted_at", "guid_version", "revision",
-        "created_at", "correlation_id", "causation_id", "last_modified_by", "headers",
+        "created_at", "correlation_id", "causation_id", "last_modified_by", "headers", "data_bytes",
     };
 
     /// <summary>One page of the table, ordered by id (then tenant), after <paramref name="afterId" />.</summary>
@@ -38,6 +38,7 @@ internal static class FisherDocumentQueries
     /// <param name="docType">A hierarchy's type alias to keep, or <see langword="null" />.</param>
     /// <param name="afterId">The id the page starts after, typed (a Guid, a number or a string).</param>
     /// <param name="afterTenantId">With no tenant, the tenant of the row the page starts after.</param>
+    /// <param name="maxInlineBytes">The most bytes of a document's JSON the page brings back (the module's <c>MaxInlineValueBytes</c>): a larger document's <c>Json</c> is <see langword="null" /> and its size is beside it.</param>
     /// <param name="limit">The page's size, bounded.</param>
     public static FisherStatement? BuildPage(
         FisherTableInfo table,
@@ -46,6 +47,7 @@ internal static class FisherDocumentQueries
         string? docType,
         object? afterId,
         string? afterTenantId,
+        int maxInlineBytes,
         int limit)
     {
         ArgumentNullException.ThrowIfNull(table);
@@ -57,7 +59,7 @@ internal static class FisherDocumentQueries
 
         FisherStatementWriter writer = new();
         writer.Append("select ");
-        AppendColumns(writer, table);
+        AppendColumns(writer, table, maxInlineBytes);
         writer.Append("\nfrom ").Append(table.Quoted).Append(" as ").Identifier(Alias).Line("");
         AppendWhere(writer, table, tenantId, deleted, docType);
 
@@ -87,7 +89,7 @@ internal static class FisherDocumentQueries
         return writer.Build();
     }
 
-    /// <summary>One document by id; with no tenant on a conjoined table, the one of the lowest tenant id.</summary>
+    /// <summary>One document by id, with its whole JSON; with no tenant on a conjoined table, the one of the lowest tenant id.</summary>
     public static FisherStatement? BuildOne(FisherTableInfo table, object id, string? tenantId)
     {
         ArgumentNullException.ThrowIfNull(table);
@@ -100,7 +102,7 @@ internal static class FisherDocumentQueries
 
         FisherStatementWriter writer = new();
         writer.Append("select ");
-        AppendColumns(writer, table);
+        AppendColumns(writer, table, maxInlineBytes: null);
         writer.Append("\nfrom ").Append(table.Quoted).Append(" as ").Identifier(Alias).Line("");
         writer.Append("where ").Column(Alias, "id").Append(" = ").Value(id).Line("");
         AppendTenant(writer, table, tenantId);
@@ -157,6 +159,7 @@ internal static class FisherDocumentQueries
             row.Text("id") ?? string.Empty,
             row.Text("tenant_id"),
             row.Text("data"),
+            row.Long("data_bytes"),
             row.Text("dotnet_type"),
             row.Text("doc_type"),
             row.Moment("last_modified"),
@@ -172,7 +175,7 @@ internal static class FisherDocumentQueries
             extra);
     }
 
-    private static void AppendColumns(FisherStatementWriter writer, FisherTableInfo table)
+    private static void AppendColumns(FisherStatementWriter writer, FisherTableInfo table, int? maxInlineBytes)
     {
         bool first = true;
 
@@ -184,7 +187,15 @@ internal static class FisherDocumentQueries
             }
 
             first = false;
-            writer.Column(Alias, column);
+
+            if (maxInlineBytes is { } cap && string.Equals(column, "data", StringComparison.OrdinalIgnoreCase))
+            {
+                writer.CappedValue(Alias, column, cap);
+            }
+            else
+            {
+                writer.Column(Alias, column);
+            }
         }
     }
 
