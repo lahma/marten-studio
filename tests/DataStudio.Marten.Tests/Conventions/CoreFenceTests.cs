@@ -426,7 +426,7 @@ public class CoreFenceTests
             "each is declared in a .cs file under src/DataStudio.Marten/ - MartenTable as a global alias");
 
         stayBehind.Components.Should().Contain(
-            ["Projections", "Overview", "Schema"],
+            ["Projections", "OverviewHealth", "Schema"],
             "each is a component under src/DataStudio.Marten/");
 
         stayBehind.All.Should().NotContain(

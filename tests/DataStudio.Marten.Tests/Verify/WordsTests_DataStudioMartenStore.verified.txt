@@ -34,6 +34,12 @@ This stream's aggregate type is not one this store registers a single-stream pro
 [CompactionTagTablesRefuse]
 This store keeps DCB tags in tag tables, and each tag row references its event by a foreign key with no cascade: if any event before the last carries a tag, Postgres refuses the delete and nothing changes. (From Marten 9.51 the folded events' tag rows are deleted with them.)
 
+[ConjoinedCall]
+MultiTenanted()
+
+[ConnectionSectionTitle]
+How Marten uses this connection
+
 [CrossTenantEstimateNote]
 No estimate in this scope: pg_class.reltuples counts every tenant's tags, and this event store is conjoined-tenanted.
 
@@ -66,6 +72,9 @@ mt_doc_type
 
 [DotNetTypeColumn]
 mt_dotnet_type
+
+[DuplicatedFieldCall]
+StoreOptions.Schema.For<T>().Duplicate(x => x.Property)
 
 [EngineName]
 Marten
@@ -108,6 +117,9 @@ No transaction that Marten would count as a reserver is open: the daemon should 
 
 [HighWaterTitle]
 select last_value from the event store's mt_events_sequence (0 until it has handed one out) - or, on a store with tenant-partitioned events, coalesce(max(seq_id), 0) from mt_events
+
+[KnownTenantIdsName]
+KnownTenantIds
 
 [LastModifiedColumn]
 mt_last_modified

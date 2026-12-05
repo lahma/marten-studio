@@ -2,7 +2,7 @@ using Bunit;
 
 using DataStudio.Components.Pages;
 using DataStudio.Services;
-using DataStudio.Marten.Components.Pages;
+using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Services;
 
 using DataStudio.Database.Services;

@@ -1,7 +1,7 @@
 using Bunit;
 
 using DataStudio.Services;
-using DataStudio.Marten.Components.Pages;
+using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Tests.Projections;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +19,7 @@ public class LiveStartAfterDisposeTests
 {
     private const string Muted = "martenStudio.health.getMuted";
     private const string Watch = "martenStudio.visibility.watch";
+    private const string Unwatch = "martenStudio.visibility.unwatch";
 
     [Fact]
     public async Task The_Overview_left_during_its_first_reads_starts_no_loop_and_ends_no_circuit()
@@ -42,7 +43,12 @@ public class LiveStartAfterDisposeTests
         string said = unhandled.IsCompleted ? (await unhandled).ToString() : string.Empty;
 
         unhandled.IsCompleted.Should().BeFalse("an exception out of OnAfterRenderAsync ends a circuit: " + said);
-        context.JSInterop.Invocations.Select(static x => x.Identifier).Should().NotContain(Watch, "a loop was started after the page was disposed");
+
+        // The page's own loop starts in its first render - the health reads it used to wait behind are the Overview's health slot's now, which waits for the mutes alone - so a loop was started before the
+        // page was left; what must hold is that it was ended, and that the slot, left during its mutes read, made no report read for a page that is gone.
+        string[] calls = [.. context.JSInterop.Invocations.Select(static x => x.Identifier)];
+        calls.Count(static x => x == Watch).Should().Be(calls.Count(static x => x == Unwatch), "every loop the page started was disposed with it");
+        context.Health.Requests.Should().BeEmpty("the health slot, left during its mutes read, reads no report for a page that is gone");
     }
 
     /// <summary>

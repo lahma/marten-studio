@@ -1,19 +1,12 @@
+@page "/store/tenants"
+@using System.Globalization
 @using DataStudio.Database.Components.Shared
 @using DataStudio.Database.Services
-@page "/marten/tenants"
-@using System.Globalization
-@using DataStudio.Marten.Services
-@using DataStudio.Marten.Services.Documents
-@using DataStudio.Marten.Services.Events
-@using DataStudio.Marten.Services.Tenants
-@using Microsoft.Extensions.Options
-@using DataStudio.Postgres.Components.Shared
-@using DataStudio.Postgres.Services
 @implements IAsyncDisposable
 @inject ITenantOverviewService Data
 @inject StudioState State
 @inject NavigationManager Navigation
-@inject IOptions<MartenOptions> Options
+@inject IStoreSettings Settings
 
 @*
     1.2 SCOPE-2: the tenants the visitor may address, placed in their databases, with the volumes that compare them. Read-only: nothing
@@ -62,7 +55,7 @@
         <div class="ms-empty ms-tenants-none">
             <p class="ms-empty-title">This store keeps no data per tenant</p>
             <p class="ms-empty-description">
-                No document type is conjoined (<code>MultiTenanted()</code>) and neither is the event store.
+                No document type is conjoined (<code>@Settings.StoreText.ConjoinedCall</code>) and neither is the event store.
             </p>
         </div>
     }
@@ -98,7 +91,7 @@
 
             @if (view.IdsWithoutDatabases)
             {
-                <p class="ms-muted ms-tenants-unplaced">KnownTenantIds names tenants without their databases; pick a database in the header to read one.</p>
+                <p class="ms-muted ms-tenants-unplaced">@Settings.StoreText.KnownTenantIdsName names tenants without their databases; pick a database in the header to read one.</p>
             }
 
             @if (!view.VolumesShown && view.VolumesWithheldReason is { Length: > 0 } why)
@@ -114,7 +107,7 @@
 
         @if (view.ListUnavailable)
         {
-            <p class="ms-muted ms-tenants-unavailable">Tenant discovery is off and the host listed no tenants (KnownTenantIds): there is nothing to list.</p>
+            <p class="ms-muted ms-tenants-unavailable">Tenant discovery is off and the host listed no tenants (@Settings.StoreText.KnownTenantIdsName): there is nothing to list.</p>
         }
         else if (view.Rows.Count == 0)
         {
@@ -310,7 +303,7 @@
         }
         catch (Exception exception)
         {
-            loadError = StudioHostFailure.Words(exception, MartenText.Instance);
+            loadError = StudioHostFailure.Words(exception, Settings.Text);
         }
         finally
         {
@@ -325,7 +318,7 @@
 
     private string PageHref(int page) =>
         EventLinks.To(
-            MartenDescriptor.TenantsRoute,
+            StoreRoutes.TenantsRoute,
             State.ActiveScope,
             new KeyValuePair<string, string?>("filter", loadedFilter),
             new KeyValuePair<string, string?>("page", (page + 1).ToString(CultureInfo.InvariantCulture)));
@@ -346,7 +339,7 @@
     private Task ApplyFilterAsync()
     {
         string? filter = string.IsNullOrWhiteSpace(filterText) ? null : filterText.Trim();
-        Navigation.NavigateTo(EventLinks.To(MartenDescriptor.TenantsRoute, State.ActiveScope, new KeyValuePair<string, string?>("filter", filter)));
+        Navigation.NavigateTo(EventLinks.To(StoreRoutes.TenantsRoute, State.ActiveScope, new KeyValuePair<string, string?>("filter", filter)));
 
         return Task.CompletedTask;
     }
@@ -364,7 +357,7 @@
         }
         catch (Exception exception)
         {
-            actionError = StudioHostFailure.Words(exception, MartenText.Instance);
+            actionError = StudioHostFailure.Words(exception, Settings.Text);
         }
     }
 

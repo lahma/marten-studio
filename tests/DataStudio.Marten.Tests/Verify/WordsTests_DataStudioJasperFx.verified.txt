@@ -34,6 +34,12 @@
 [CompactionTagTablesRefuse]
 <CompactionTagTablesRefuse>
 
+[ConjoinedCall]
+<ConjoinedCall>
+
+[ConnectionSectionTitle]
+<ConnectionSectionTitle>
+
 [CrossTenantEstimateNote]
 <CrossTenantEstimateNote>
 
@@ -66,6 +72,9 @@
 
 [DotNetTypeColumn]
 <DotNetTypeColumn>
+
+[DuplicatedFieldCall]
+<DuplicatedFieldCall>
 
 [EngineName]
 <EngineName>
@@ -108,6 +117,9 @@
 
 [HighWaterTitle]
 <HighWaterTitle>
+
+[KnownTenantIdsName]
+<KnownTenantIdsName>
 
 [LastModifiedColumn]
 <LastModifiedColumn>

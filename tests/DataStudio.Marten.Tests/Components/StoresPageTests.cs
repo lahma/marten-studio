@@ -4,7 +4,8 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Components.Pages;
+using DataStudio.Marten.Components.Slots;
+using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Tests.Database;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
@@ -164,7 +165,7 @@ public class StoresPageTests
         events.Should().Be("Guid stream ids, Quick append, Single tenancy, partitioned by tenant");
         page.Find(".ms-stores-daemon .ms-kv-value").TextContent.Trim()
             .Should().Be("A projection coordinator is registered in this process (Solo); Projections says whether it runs");
-        page.Find(".ms-stores-postgres .ms-kv-value").TextContent.Trim().Should().Be("17.2");
+        page.Find(".ms-stores-server .ms-kv-value").TextContent.Trim().Should().Be("17.2");
     }
 
     [Fact]
@@ -406,7 +407,7 @@ public class StoresPageTests
     [InlineData(0, 0, 0, 2, "2 suggestions")]
     [InlineData(0, 0, 0, 0, "nothing to report")]
     public void The_chip_text(int critical, int warning, int withheld, int suggestions, string text) =>
-        Stores.Chip(Glance(critical, warning, withheld, suggestions)).Text.Should().Be(text);
+        StoresHealthCell.Chip(Glance(critical, warning, withheld, suggestions)).Text.Should().Be(text);
 
     /// <summary>A chip is never green when a check could not run: the sweep is incomplete, and "nothing to report" would say it is not.</summary>
     [Theory]
@@ -416,7 +417,7 @@ public class StoresPageTests
     [InlineData(1, 0, 4, "1 check could not run")]
     public void A_failed_check_is_never_nothing_to_report_nor_green(int failedChecks, int suggestions, int withheld, string text)
     {
-        (string chipText, string css) = Stores.Chip(Glance(suggestions: suggestions, withheld: withheld, failedChecks: failedChecks));
+        (string chipText, string css) = StoresHealthCell.Chip(Glance(suggestions: suggestions, withheld: withheld, failedChecks: failedChecks));
 
         chipText.Should().Be(text);
         css.Should().Contain("ms-health-severity-warning").And.NotContain("ms-stores-chip-ok");
@@ -424,8 +425,8 @@ public class StoresPageTests
 
     [Fact]
     public void A_critical_finding_still_outranks_a_failed_check() =>
-        Stores.Chip(Glance(critical: 1, failedChecks: 2)).Text.Should().Be("1 critical");
+        StoresHealthCell.Chip(Glance(critical: 1, failedChecks: 2)).Text.Should().Be("1 critical");
 
     [Fact]
-    public void No_glance_is_not_checked_recently() => Stores.Chip(null).Text.Should().Be("not checked recently");
+    public void No_glance_is_not_checked_recently() => StoresHealthCell.Chip(null).Text.Should().Be("not checked recently");
 }

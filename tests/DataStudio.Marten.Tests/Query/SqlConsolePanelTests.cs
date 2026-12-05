@@ -1,6 +1,6 @@
 using Bunit;
 
-using DataStudio.Marten.Components.Pages;
+using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Marten.Tests.Components;

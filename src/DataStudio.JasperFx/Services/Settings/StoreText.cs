@@ -104,6 +104,18 @@ internal abstract class StoreText
     /// <summary>A page's empty state when no store is authorized to the visitor.</summary>
     public abstract string NoStoreAuthorized { get; }
 
+    /// <summary>The call that makes a document type keep a row per tenant, as the Tenants page spells it.</summary>
+    public abstract string ConjoinedCall { get; }
+
+    /// <summary>The option a host lists its tenants' ids in, as the Tenants page names it.</summary>
+    public abstract string KnownTenantIdsName { get; }
+
+    /// <summary>The heading of the connection page's section on how the store uses the connection, which the Configuration page links to.</summary>
+    public abstract string ConnectionSectionTitle { get; }
+
+    /// <summary>The call that duplicates a member into a column of its own, as the Configuration page spells it.</summary>
+    public abstract string DuplicatedFieldCall { get; }
+
 
     // ---- Documents ----
 

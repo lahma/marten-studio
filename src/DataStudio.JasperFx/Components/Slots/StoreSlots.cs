@@ -193,7 +193,11 @@ internal static class StoreOverviewHealthSlot
     }
 }
 
-/// <summary>The Health column cell of one database row of the Stores page. Parameters: the database's scope as its three strings (no tenant); <c>Identity</c>, the database's identity as the table shows it; and <c>Refresh</c>.</summary>
+/// <summary>
+/// The Health column cell of one database row of the Stores page. Parameters: the database's scope as its three strings (no tenant); <c>Identity</c>, the database's identity as the table shows it;
+/// <c>Refresh</c>, a number the page raises whenever it wants the glance read again; and <c>Checks</c>, the page's <see cref="StoresHealthChecks" /> (an <see cref="object" />, because a public component
+/// parameter cannot be an internal type), which holds the row's state and is how the page's "Check all" reaches the cell. The cell draws the <c>td</c> itself.
+/// </summary>
 internal static class StoresHealthCellSlot
 {
     /// <summary>The database's identity as the table shows it.</summary>
@@ -202,17 +206,21 @@ internal static class StoresHealthCellSlot
     /// <summary>A number the page raises whenever it wants the glance read again (its poll tick).</summary>
     public const string Refresh = nameof(Refresh);
 
+    /// <summary>The page's <see cref="StoresHealthChecks" />.</summary>
+    public const string Checks = nameof(Checks);
+
     /// <summary>Every parameter the slot's component declares, with its type.</summary>
     public static IReadOnlyDictionary<string, Type> Contract { get; } = new Dictionary<string, Type>(StoreSlotScope.Contract(), StringComparer.Ordinal)
     {
         [Identity] = typeof(string),
         [Refresh] = typeof(long),
+        [Checks] = typeof(object),
     };
 
     /// <summary>The parameters of the slot, as <see cref="DynamicComponent.Parameters" /> takes them.</summary>
-    public static IDictionary<string, object?> Parameters(StudioScope? scope, string identity, long refresh = 0)
+    public static IDictionary<string, object?> Parameters(StudioScope? scope, string identity, long refresh = 0, StoresHealthChecks? checks = null)
     {
-        Dictionary<string, object?> parameters = new(StringComparer.Ordinal) { [Identity] = identity, [Refresh] = refresh };
+        Dictionary<string, object?> parameters = new(StringComparer.Ordinal) { [Identity] = identity, [Refresh] = refresh, [Checks] = checks };
         StoreSlotScope.AddTo(parameters, scope);
 
         return parameters;

@@ -24,12 +24,6 @@ internal static class MartenStoreWordsExtensions
         public string Describe() => key.Describe(MartenStoreText.Instance);
     }
 
-    extension(RecentStreams streams)
-    {
-        /// <summary>Why it is called that, for the line under the heading.</summary>
-        public string Explanation => MartenStoreText.Instance.StreamOrderExplanation(streams.TimestampTracksAppends, streams.AppendMode.ToString());
-    }
-
     extension(FlowReads reads)
     {
         /// <summary>

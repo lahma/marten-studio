@@ -9,7 +9,7 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-using ConfigurationPage = DataStudio.Marten.Components.Pages.Configuration.Configuration;
+using ConfigurationPage = DataStudio.StoreKit.Components.Pages.Configuration.Configuration;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Tests.Configuration;

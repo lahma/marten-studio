@@ -322,7 +322,6 @@ src/DataStudio.Postgres.Diagnostics/Services/Schema/  The DDL tokenizer, storage
                                          and foreign-key coverage the table checks judge by
 src/DataStudio.Marten/Services/Configuration/  The read-only StoreOptions describer and its service, the runtime probe table (RuntimeFeature) and the packages of a Marten host
 src/DataStudio.Marten/Components/Pages/Schema/ The schema screen's five tabs and their parts
-src/DataStudio.Marten/Components/Pages/Configuration/  The configuration dump screen
 tests/DataStudio.Marten.Tests/Schema/          Index advice, the tokenizer, the schema page - no database
 tests/DataStudio.Marten.Tests/Configuration/   The describer and the configuration page - no database
 tests/DataStudio.Marten.Integration.Tests/Schema/  Live Postgres: drift, migration preview, catalog reads

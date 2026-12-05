@@ -36,6 +36,10 @@ internal sealed class FixedStoreText : StoreText
     public override string NoStoreTitle => "<NoStoreTitle>";
     public override string NoStoreSelected => "<NoStoreSelected>";
     public override string NoStoreAuthorized => "<NoStoreAuthorized>";
+    public override string ConjoinedCall => "<ConjoinedCall>";
+    public override string KnownTenantIdsName => "<KnownTenantIdsName>";
+    public override string ConnectionSectionTitle => "<ConnectionSectionTitle>";
+    public override string DuplicatedFieldCall => "<DuplicatedFieldCall>";
     public override string OptimisticConcurrencyFlagTitle => "<OptimisticConcurrencyFlagTitle>";
     public override string NeverAnalysedLabel => "<NeverAnalysedLabel>";
     public override string EstimatedCountLabel => "<EstimatedCountLabel>";
