@@ -58,8 +58,12 @@ public partial class KitNeutralityTests
             "a new name is a leak of one engine into the kit, and a name that went should leave the list: " + string.Join("; ", found));
     }
 
-    /// <summary>A string literal that is a Postgres SQLSTATE: five characters, in one of the classes Postgres uses (an error class, then three of digits and capitals).</summary>
-    [GeneratedRegex(@"""(?:00|01|02|03|08|09|0A|0B|0F|0L|0P|20|21|22|23|24|25|26|27|28|2B|2D|2F|34|38|39|3B|3D|3F|40|42|44|53|54|55|57|58|72|F0|HV|P0|XX)[0-9A-Z]{3}""", RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// A string literal that is a Postgres SQLSTATE - five characters, in one of the classes Postgres uses (an error class, then three of digits and capitals) - or a class alone,
+    /// two characters, compared as a prefix (<c>code.StartsWith("22")</c>), which is the same table of one engine's codes in shorter form. The classes are every class of Appendix A
+    /// of Postgres' manual, <c>0Z</c> and <c>10</c> included.
+    /// </summary>
+    [GeneratedRegex(@"""(?:00|01|02|03|08|09|0A|0B|0F|0L|0P|0Z|10|20|21|22|23|24|25|26|27|28|2B|2D|2F|34|38|39|3B|3D|3F|40|42|44|53|54|55|57|58|72|F0|HV|P0|XX)[0-9A-Z]{3}""|\.StartsWith\(""(?:00|01|02|03|08|09|0A|0B|0F|0L|0P|0Z|10|20|21|22|23|24|25|26|27|28|2B|2D|2F|34|38|39|3B|3D|3F|40|42|44|53|54|55|57|58|72|F0|HV|P0|XX)""", RegexOptions.CultureInvariant)]
     private static partial Regex SqlStates();
 
     /// <summary>
@@ -100,10 +104,17 @@ public partial class KitNeutralityTests
     [InlineData("\"55P03\"", true)]
     [InlineData("\"22003\"", true)]
     [InlineData("\"57014\"", true)]
+    [InlineData("\"0Z002\"", true)]
+    [InlineData("\"10608\"", true)]
+    [InlineData("code.StartsWith(\"22\", StringComparison.Ordinal)", true)]
+    [InlineData("code.StartsWith(\"0Z\")", true)]
+    [InlineData("code.StartsWith(\"10\")", true)]
+    [InlineData("code.StartsWith(\"SQLITE_BUSY\", StringComparison.Ordinal)", false)]
+    [InlineData("code.StartsWith(\"2\")", false)]
     [InlineData("\"SQLITE_BUSY\"", false)]
     [InlineData("\"12345\"", false)]
     [InlineData("\"4201\"", false)]
-    public void A_sqlstate_shaped_literal_is_one_of_five_characters_in_a_class_postgres_uses(string literal, bool matches) =>
+    public void A_sqlstate_shaped_literal_is_five_characters_or_a_class_prefix_in_a_class_postgres_uses(string literal, bool matches) =>
         SqlStates().IsMatch(literal).Should().Be(matches);
 
     /// <summary>The files of the SQL console's shared half (P205A): the kit holds the gate, the audit and the panel, and none of the engine's own words.</summary>

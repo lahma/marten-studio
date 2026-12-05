@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
-<!-- 3.0.0-preview.6 (P104): the Razor components the Postgres module shared with the other database modules moved into DataStudio.Database. They are the studio's UI, not API anyone calls (D20), and a breaking change is allowed in 3.0 (no shims). Drop this file with the baseline that follows this release (Directory.Build.props). -->
+<!-- 3.0.0-preview.6 (P104, and P205A for the three Query components): the Razor components the Postgres module shared with the other database modules moved into DataStudio.Database. They are the studio's UI, not API anyone calls (D20), and a breaking change is allowed in 3.0 (no shims). Drop this file with the baseline that follows this release (Directory.Build.props). -->
 <Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
@@ -369,6 +369,27 @@
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
     <Target>T:DataStudio.Postgres.Components.Shared.WriteRefusal</Target>
+    <Left>lib/net10.0/DataStudio.Postgres.dll</Left>
+    <Right>lib/net10.0/DataStudio.Postgres.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:DataStudio.Postgres.Components.Pages.Query.PostgresQuery</Target>
+    <Left>lib/net10.0/DataStudio.Postgres.dll</Left>
+    <Right>lib/net10.0/DataStudio.Postgres.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:DataStudio.Postgres.Components.Pages.Query.QueryStats</Target>
+    <Left>lib/net10.0/DataStudio.Postgres.dll</Left>
+    <Right>lib/net10.0/DataStudio.Postgres.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:DataStudio.Postgres.Components.Pages.Query.SqlConsolePanel</Target>
     <Left>lib/net10.0/DataStudio.Postgres.dll</Left>
     <Right>lib/net10.0/DataStudio.Postgres.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>

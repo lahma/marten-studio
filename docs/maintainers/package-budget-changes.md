@@ -1046,3 +1046,12 @@ the SQLite module, which references no native SQLite (`SqliteFenceTests`), so th
 `Microsoft.Data.Sqlite.Core` row, at the floor) and `DataStudioSqliteTestBundle`, the switch that selects the bundle's row (named for the test project that introduced it; the row is `2.1.12`, advisory-free). The "used by"
 column of both rows in `build/AGENTS.md` names the sample. The sample is not packed, so nothing a host takes changes.
 The switch was renamed `DataStudioSqliteBundle` on 2026-12-05, since the sample sets it as well as the tests (REVIEW-2B F6).
+
+**2026-12-05 — `DataStudio.Sqlite` is packed (the twelfth package, 3.0.0-preview.6); no new package, no floor moved.** The SQLite module's driver row (`Microsoft.Data.Sqlite.Core`, floor `8.0.0`,
+latest tested `10.0.15`) is the one the 2026-12-04 entry recorded; this change turns `IsPackable` on and nothing else about the budget moves. The nuspec carries `DataStudio`, `DataStudio.Database.Core` and
+`DataStudio.Database` at exactly their own version (`DataStudioSqlitePinsShellExactly`, `DataStudioSqlitePinsCoreExactly`, `DataStudioSqlitePinsDatabaseKitExactly`), `Microsoft.Data.Sqlite.Core` at the floor (a minimum, as NuGet
+reads a bare version) and, as CPM's transitive pinning, the assets pack that carries `blazor.web.js`; never `Microsoft.Data.Sqlite` or a `SQLitePCLRaw` bundle, which `Pack` asserts by an exact set. It is packed at the floor only:
+`build/Build.Sqlite.cs` adds `--sqlite-version` (env `SQLITE_VERSION`, `floor`, `latest` or an exact version) beside the Marten, Npgsql, Confluent and Dekaf switches, passes the resolved version to Restore, Compile and
+Test, and `Pack` refuses any but the floor (`AssertPackingAtTheSqliteFloor`), with `SqlitePackOnlyAtTheSqliteFloor` in the project as the second guard for a bare `dotnet pack`. No workflow asks for the latest yet: the latest-tested
+version is run by hand. The id is new, so package validation has no release to compare with and its baseline is emptied in the project until the release after the first. The sample host and the test bundle rows are unchanged
+and are still not packed.

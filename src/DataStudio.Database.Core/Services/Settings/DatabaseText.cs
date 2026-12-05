@@ -124,6 +124,16 @@ internal class DatabaseText
     /// </summary>
     public required string ConsoleNote { get; init; }
 
+    /// <summary>
+    /// The tooltip of the console's Explain button: what the engine plans the statement with, in its own words (the statement it prefixes the typed one with), and that nothing runs.
+    /// </summary>
+    public required string ExplainTitle { get; init; }
+
+    /// <summary>
+    /// The tooltip of the code chip a failed read of a table's rows carries: what the engine calls its code for the failure.
+    /// </summary>
+    public required string FailureCodeTitle { get; init; }
+
     /// <summary>What the console's Messages tab says when the engine raised no notices.</summary>
     public required string ConsoleNoNotices { get; init; }
 

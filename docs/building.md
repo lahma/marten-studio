@@ -5,7 +5,7 @@ How to build, test and pack the repository. [`AGENTS.md`](../AGENTS.md) has the 
 ```powershell
 .\build.ps1 Test                 # restore, compile, run all nine test projects
 .\build.ps1 Test --playwright    # ... and install the Chromium build the browser suites drive first
-.\build.ps1 Pack                 # the eleven NuGet packages into artifacts/packages
+.\build.ps1 Pack                 # the twelve NuGet packages into artifacts/packages
 ```
 
 The fast suites need nothing:
@@ -14,6 +14,7 @@ The fast suites need nothing:
 dotnet test tests\DataStudio.Tests
 dotnet test tests\DataStudio.Marten.Tests
 dotnet test tests\DataStudio.Postgres.Tests
+dotnet test tests\DataStudio.Sqlite.Tests
 dotnet test tests\DataStudio.Kafka.Tests
 dotnet test tests\DataStudio.Kafka.Wolverine.Tests
 ```

@@ -30,6 +30,13 @@ public class SqliteWordsTests
         }
     }
 
+    [Fact]
+    public void The_code_a_failed_read_carries_is_called_by_SQLites_own_words_and_the_explain_button_plans_with_EXPLAIN_QUERY_PLAN()
+    {
+        SqliteText.Instance.FailureCodeTitle.Should().Be("SQLite result code").And.NotContain("SQLSTATE");
+        SqliteText.Instance.ExplainTitle.Should().Contain("EXPLAIN QUERY PLAN").And.NotContain("FORMAT JSON");
+    }
+
     private static string Snapshot()
     {
         string text = WordsSnapshot.OfInstance(SqliteText.Instance, new Dictionary<string, object?[][]>(StringComparer.Ordinal)

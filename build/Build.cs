@@ -26,9 +26,9 @@ using Project = Fallout.Solutions.Project;
 /// <c>Build.Publish.cs</c>, the Playwright browser install in <c>Build.Browsers.cs</c>, the choice of
 /// Marten - the floor, or the latest-tested 9.x - in <c>Build.Marten.cs</c>, and the choice of Npgsql for
 /// the Postgres-only projects, with its second pass over <c>data-studio-postgres.slnf</c>, in
-/// <c>Build.Npgsql.cs</c>, and the choice of Confluent.Kafka for the Kafka projects in <c>Build.Confluent.cs</c>.
-/// There is no publish or archive target: Data Studio ships as eleven NuGet packages (DataStudio.Database.Core, DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Database,
-/// DataStudio.Postgres, DataStudio.Marten, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka.Dekaf, DataStudio.Kafka and DataStudio.Kafka.Wolverine), released
+/// <c>Build.Npgsql.cs</c>, the choice of Confluent.Kafka for the Kafka projects in <c>Build.Confluent.cs</c>, and the choice of Microsoft.Data.Sqlite.Core for the SQLite module in <c>Build.Sqlite.cs</c>.
+/// There is no publish or archive target: Data Studio ships as twelve NuGet packages (DataStudio.Database.Core, DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Database,
+/// DataStudio.Postgres, DataStudio.Marten, DataStudio.Sqlite, DataStudio.Kafka.Core, DataStudio.Kafka.Confluent, DataStudio.Kafka.Dekaf, DataStudio.Kafka and DataStudio.Kafka.Wolverine), released
 /// together at one version, and nothing else.
 /// </remarks>
 [ShutdownDotNetAfterServerBuild]
@@ -129,6 +129,9 @@ partial class Build : FalloutBuild,
 
         // Build.Dekaf.cs: the floor, or the latest-tested Dekaf for the Dekaf driver and what reaches it.
         ResolveDekafVersion();
+
+        // Build.Sqlite.cs: the floor, or the latest-tested Microsoft.Data.Sqlite.Core for the SQLite module, its tests and its sample.
+        ResolveSqliteVersion();
     }
 
     Target Clean => _ => _
@@ -156,21 +159,24 @@ partial class Build : FalloutBuild,
         .SetProperty(MartenVersionProperty, ResolvedMartenVersion)
         .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)
         .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion)
-        .SetProperty(DekafVersionProperty, ResolvedDekafVersion);
+        .SetProperty(DekafVersionProperty, ResolvedDekafVersion)
+        .SetProperty(SqliteVersionProperty, ResolvedSqliteVersion);
 
     Configure<DotNetBuildSettings> ICompile.CompileSettings => _ => _
         .SetProperty("Version", Version)
         .SetProperty(MartenVersionProperty, ResolvedMartenVersion)
         .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)
         .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion)
-        .SetProperty(DekafVersionProperty, ResolvedDekafVersion);
+        .SetProperty(DekafVersionProperty, ResolvedDekafVersion)
+        .SetProperty(SqliteVersionProperty, ResolvedSqliteVersion);
 
     Configure<DotNetTestSettings> ITest.TestSettings => _ => _
         .SetProperty("Version", Version)
         .SetProperty(MartenVersionProperty, ResolvedMartenVersion)
         .SetProperty(NpgsqlVersionProperty, NpgsqlFloor)
         .SetProperty(ConfluentVersionProperty, ResolvedConfluentVersion)
-        .SetProperty(DekafVersionProperty, ResolvedDekafVersion);
+        .SetProperty(DekafVersionProperty, ResolvedDekafVersion)
+        .SetProperty(SqliteVersionProperty, ResolvedSqliteVersion);
 
     // 1.2-HANG-2: the fast suites run with a ten-minute blame-hang timeout, so a test that waits for ever fails the run within ten
     // minutes with a dump and a sequence file naming it (in artifacts/test-results, which the workflows upload), instead of running to the

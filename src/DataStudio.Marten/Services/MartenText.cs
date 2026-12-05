@@ -118,6 +118,8 @@ internal static class MartenText
             "One statement at a time, inside `BEGIN; SET TRANSACTION READ ONLY` with a statement timeout, and the transaction is always rolled back. "
             + "The row cap stops the reader; no `limit` is ever appended to what you typed. "
             + "Explain plans the statement and draws the plan; Explain analyze runs it, in the same read-only transaction, and draws what it did.",
+        ExplainTitle = "Plans the statement with EXPLAIN (FORMAT JSON) and draws the plan. Nothing runs.",
+        FailureCodeTitle = "SQLSTATE",
         ConsoleNoNotices = "Postgres raised no notices.",
         ConsoleNoPlan =
             "Explain or Explain analyze draws this statement's plan here - as does an EXPLAIN you type with FORMAT JSON among its options.",

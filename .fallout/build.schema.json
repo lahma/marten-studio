@@ -156,6 +156,10 @@
         "Solution": {
           "type": "string",
           "description": "Path to a solution file that is automatically loaded"
+        },
+        "SqliteVersion": {
+          "type": "string",
+          "description": "The Microsoft.Data.Sqlite.Core version the SQLite module, its tests and its sample host are restored, compiled and tested against: 'floor' (the default - the version DataStudio.Sqlite depends on, and the only one Pack packs at), 'latest' (the newest release the suite was run at, pinned in Directory.Packages.props), or an exact version such as 10.0.15. (env: SQLITE_VERSION)"
         }
       }
     },

@@ -40,7 +40,7 @@
                 <button type="button"
                         class="ms-btn ms-btn-sm ms-query-explain"
                         disabled="@Disabled"
-                        title="Plans the statement with EXPLAIN (FORMAT JSON) and draws the plan. Nothing runs."
+                        title="@ExplainTitle"
                         @onclick="ExplainClickAsync">
                     Explain
                 </button>
@@ -179,6 +179,10 @@
     /// <summary>The primary button's tooltip, or <see langword="null" /> for none.</summary>
     [Parameter]
     public string? RunTitle { get; set; }
+
+    /// <summary>The Explain button's tooltip: what the engine plans the statement with, in the module's words (<c>DatabaseText.ExplainTitle</c>).</summary>
+    [Parameter]
+    public string ExplainTitle { get; set; } = "Plans the statement and draws the plan. Nothing runs.";
 
     /// <summary>Whether Save and its Ctrl+S chord are offered: the console's saved queries are, the Plan page has none (X3).</summary>
     [Parameter]

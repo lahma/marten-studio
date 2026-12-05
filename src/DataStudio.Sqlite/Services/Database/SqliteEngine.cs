@@ -151,53 +151,53 @@ internal sealed class SqliteEngine : IDatabaseEngine
 
         if (code.StartsWith("SQLITE_BUSY", StringComparison.Ordinal))
         {
-            return "The database is busy";
+            return SqliteWords.FailureBusyTitle;
         }
 
         if (code.StartsWith("SQLITE_LOCKED", StringComparison.Ordinal))
         {
-            return "The table is locked";
+            return SqliteWords.FailureLockedTitle;
         }
 
         if (code.StartsWith("SQLITE_INTERRUPT", StringComparison.Ordinal) || string.Equals(error.Sentence, SqliteWords.ReadTimedOut, StringComparison.Ordinal))
         {
-            return "The read timed out";
+            return SqliteWords.FailureTimedOutTitle;
         }
 
         if (code.StartsWith("SQLITE_AUTH", StringComparison.Ordinal))
         {
-            return "The studio's read guard refused the statement";
+            return SqliteWords.FailureRefusedByGuardTitle;
         }
 
         if (code.StartsWith("SQLITE_TOOBIG", StringComparison.Ordinal))
         {
-            return "A value is too large to read";
+            return SqliteWords.FailureValueTooLargeTitle;
         }
 
         if (code.StartsWith("SQLITE_CORRUPT", StringComparison.Ordinal) || code.StartsWith("SQLITE_NOTADB", StringComparison.Ordinal))
         {
-            return "The database file is damaged";
+            return SqliteWords.FailureDamagedTitle;
         }
 
         if (code.StartsWith("SQLITE_CANTOPEN", StringComparison.Ordinal))
         {
-            return "The database file could not be opened";
+            return SqliteWords.FailureCannotOpenTitle;
         }
 
         if (code.StartsWith("SQLITE_ERROR", StringComparison.Ordinal))
         {
             if (string.Equals(error.Sentence, SqliteWords.ReadNoSuchRelation, StringComparison.Ordinal) || string.Equals(error.Sentence, SqliteWords.ReadNoSuchColumn, StringComparison.Ordinal))
             {
-                return "The table changed under this page";
+                return SqliteWords.FailureTableChangedTitle;
             }
 
             if (string.Equals(error.Sentence, SqliteWords.ReadNoSuchModule, StringComparison.Ordinal))
             {
-                return "The virtual table's module is not built into this SQLite";
+                return SqliteWords.FailureNoModuleTitle;
             }
         }
 
-        return "The read failed";
+        return SqliteWords.FailureTitleOther;
     }
 
     /// <inheritdoc />
