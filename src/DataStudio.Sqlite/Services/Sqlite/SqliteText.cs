@@ -37,7 +37,7 @@ internal sealed class SqliteText : DatabaseText
         OnlySchemaName = "main",
         FilterComparisonLead = "a comparison by the kind of the value you write: a bare number is a number, a quoted value is a text, and",
         FilterComparisonCode = "\"007\"",
-        FilterComparisonTail = "matches the text 007 and never the number 7",
+        FilterComparisonTail = "is compared by the column's type, as SQLite does: it matches 7 in an INTEGER column, and only 007 in a TEXT one",
         FilterExample = "country = \"FI\" id > 100",
         FindNamesScopeLikeThePickers = true,
         NamedSchemasAreOwn = true,

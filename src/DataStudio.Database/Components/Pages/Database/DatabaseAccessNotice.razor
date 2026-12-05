@@ -45,7 +45,7 @@
                 @if (OnlySchema is { } onlyDefinitions)
                 {
                     <p class="ms-muted">
-                        The structure and the definitions of views and triggers in <code>@onlyDefinitions</code> are shown
+                        The structure and the definitions of @OnlySchemaKinds in <code>@onlyDefinitions</code> are shown
                         (<code>Capabilities.ViewDefinitions</code>).
                     </p>
                 }
@@ -79,7 +79,7 @@
                         case DatabaseRefusal.ReadOnly when OnlySchema is not null:
                             <text>
                                 What is shown is the structure of <code>@OnlySchema</code>. With <code>Capabilities.ViewDefinitions</code>
-                                on, this screen would also show the definitions of views and triggers in it; with
+                                on, this screen would also show the definitions of @OnlySchemaKinds in it; with
                                 <code>Capabilities.BrowseDatabase</code> on, also the rows of its tables.
                             </text>
                             break;
@@ -163,6 +163,9 @@
 
     /// <summary>The module's one schema, which it says instead of an option that names schemas, or <see langword="null" /> where an option does.</summary>
     private string? OnlySchema => Settings.Text.OnlySchemaName is { Length: > 0 } name ? name : null;
+
+    /// <summary>What a definition is of in a module with one schema: its views and triggers, and its tables where the engine keeps the text a table was created with.</summary>
+    private string OnlySchemaKinds => Settings.Text.TablesHaveDefinitions ? "tables, views and triggers" : "views and triggers";
 
     private static string Headline(DatabaseRefusal refusal) => refusal switch
     {
