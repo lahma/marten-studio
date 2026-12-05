@@ -204,8 +204,8 @@ internal sealed partial class FisherEventDataService : IEventDataService
                         id,
                         string.IsNullOrWhiteSpace(request.TypePrefix) ? null : request.TypePrefix,
                         request.IncludeArchived,
-                        request.Order == StreamListOrder.Newest && request.Cursor is { } cursor
-                            ? new FisherStreamListCursor(FisherSqlText.Timestamp(cursor.Timestamp), cursor.Id)
+                        request.Order == StreamListOrder.Newest && request.Cursor is { } cursor && StreamCursorId.TryDecode(cursor.Id, out string cursorTenant, out string cursorId)
+                            ? new FisherStreamListCursor(FisherSqlText.Timestamp(cursor.Timestamp), cursorTenant, cursorId)
                             : null,
                         request.Order == StreamListOrder.RecentlyActive ? Math.Max(0, request.Offset) : 0,
                         pageSize + 1);
@@ -215,7 +215,8 @@ internal sealed partial class FisherEventDataService : IEventDataService
                         return StreamPage.Empty;
                     }
 
-                    List<StreamRow> rows = [.. FisherReads.Rows(connection, statement, FisherStreamQueries.Read).Select(row => ToStreamRow(schema, row))];
+                    List<FisherStreamRow> read = FisherReads.Rows(connection, statement, FisherStreamQueries.Read);
+                    List<StreamRow> rows = [.. read.Select(row => ToStreamRow(schema, row))];
 
                     // One more than asked for, so "is there another page" is answered without a count.
                     bool hasMore = rows.Count > pageSize;
@@ -230,7 +231,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
                     if (hasMore && request.Order == StreamListOrder.Newest && rows.Count > 0)
                     {
                         // fi_streams.timestamp is NOT NULL with a default, so a row always has one; a table somebody changed by hand may not, and a "Next" that goes nowhere is worse than stopping.
-                        next = rows[^1].LastEvent is { } timestamp ? new StreamCursor(timestamp, rows[^1].Id) : null;
+                        next = rows[^1].LastEvent is { } timestamp ? new StreamCursor(timestamp, StreamCursorId.Encode(read[rows.Count - 1].TenantId, rows[^1].Id)) : null;
                         hasMore = next is not null;
                     }
 
@@ -635,5 +636,35 @@ internal sealed partial class FisherEventDataService : IEventDataService
             row.BinaryLength,
             row.IsBinary ? null : row.Json,
             metadata);
+    }
+}
+
+/// <summary>
+/// The id half of the stream list's cursor. The kit's cursor is a timestamp and an id and has no tenant, and the list orders by timestamp, id and tenant, so the Fisher module carries the tenant inside the
+/// id half, as <c>&lt;length of the tenant&gt;:&lt;tenant&gt;&lt;id&gt;</c>: unambiguous whatever characters either holds, and opaque to the kit, which only hands it back.
+/// </summary>
+internal static class StreamCursorId
+{
+    /// <summary>The id half for a row of <paramref name="tenant" /> with stream id <paramref name="id" />.</summary>
+    public static string Encode(string tenant, string id) =>
+        tenant.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + tenant + id;
+
+    /// <summary>Reads an id half back; a cursor that is not one (an old link, a hand-made one) starts the list from the top.</summary>
+    public static bool TryDecode(string text, out string tenant, out string id)
+    {
+        tenant = id = string.Empty;
+        int colon = text.IndexOf(':', StringComparison.Ordinal);
+
+        if (colon <= 0
+            || !int.TryParse(text.AsSpan(0, colon), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int length)
+            || colon + 1 + length > text.Length)
+        {
+            return false;
+        }
+
+        tenant = text.Substring(colon + 1, length);
+        id = text[(colon + 1 + length)..];
+
+        return true;
     }
 }

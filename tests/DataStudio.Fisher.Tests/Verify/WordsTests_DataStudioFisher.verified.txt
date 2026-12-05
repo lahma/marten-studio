@@ -553,7 +553,7 @@ The page the address names is not one this list issued: open the collection agai
 A document of a conjoined store is read for one tenant: two tenants may use one document id.
 
 [EventShapeNotChecked]
-Checking how the stored events read back into their types is not available for this store yet: the studio does not open a Fisher session to deserialize them, and it has no other way to.
+Checking how the stored events read back into their types is not available for this store yet: the studio can build an event from a stored row without opening a Fisher session, which time travel and the stepper use, but this check is not built on it.
 
 [EventsNotAuthorized]
 Not authorized for this store, database or tenant.

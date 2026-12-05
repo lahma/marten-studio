@@ -65,9 +65,9 @@ internal static partial class FisherWords
     /// <param name="exceptionType">The exception's type name.</param>
     public static string FlowCouldNotDescribeWrites(string exceptionType) => "could not describe what it writes: " + exceptionType;
 
-    /// <summary>The event shape check is not run for Fisher's events yet.</summary>
+    /// <summary>The event shape check does not read stored events back into their types yet.</summary>
     public static string EventShapeNotChecked =>
-        "Checking how the stored events read back into their types is not available for this store yet: the studio does not open a Fisher session to deserialize them, and it has no other way to.";
+        "Checking how the stored events read back into their types is not available for this store yet: the studio can build an event from a stored row without opening a Fisher session, which time travel and the stepper use, but this check is not built on it.";
 
     /// <summary>
     /// What the members of the Events area that a later step supplies say until it does: time travel, the stepper, the compaction's reads, archiving and compaction. Removed with the file that says it
