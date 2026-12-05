@@ -2,6 +2,8 @@ using Fisher;
 using Fisher.Storage;
 
 using JasperFx;
+using JasperFx.Events.Aggregation;
+using JasperFx.Events.Projections;
 using JasperFx.MultiTenancy;
 
 using DataStudio.Fisher.Internal.Sql;
@@ -174,8 +176,9 @@ internal static class FisherCollections
     }
 
     /// <summary>
-    /// Whether a projection writes this type's documents as a single-stream aggregate with numeric revisions. A save through the studio would move the revision past the stream, so the studio does not
-    /// edit them (the kit's <c>ProjectionOwnedDocuments</c>).
+    /// Whether a registered projection writes this type's documents: a single-stream or multi-stream aggregate, a snapshot, or any type a projection publishes, in any lifecycle (inline, async or live).
+    /// A save through the studio would be overwritten by the projection's next event, and where the document keeps a numeric revision it would move it past the stream's version, so the studio does not
+    /// edit them (the kit's <c>ProjectionOwnedDocuments</c>). Read from the options alone: nothing is built, opened or registered (D54).
     /// </summary>
     /// <param name="store">The built store.</param>
     /// <param name="mapping">The mapping.</param>
@@ -184,7 +187,22 @@ internal static class FisherCollections
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(mapping);
 
-        return mapping.UseNumericRevisions && store.Options.Projections.AllAggregateTypes().Contains(mapping.DocumentType);
+        Type documentType = mapping.DocumentType;
+
+        if (store.Options.Projections.AllAggregateTypes().Contains(documentType))
+        {
+            return true;
+        }
+
+        foreach (IProjectionSource<IDocumentSession, IQuerySession> source in store.Options.Projections.All)
+        {
+            if ((source is IAggregateProjection aggregate && aggregate.AggregateType == documentType) || source.PublishedTypes().Contains(documentType))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The collection of the root type of <paramref name="mapping" />, settled against <paramref name="schema" />.</summary>

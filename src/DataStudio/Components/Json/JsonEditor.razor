@@ -77,7 +77,7 @@
         }
         else
         {
-            <span class="ms-editor-hint">Ctrl+Enter saves, Esc cancels. jsonb does not keep member order or whitespace.</span>
+            <span class="ms-editor-hint">Ctrl+Enter saves, Esc cancels.@(StorageNote is { Length: > 0 } note ? " " + note : string.Empty)</span>
         }
     </div>
 
@@ -116,6 +116,10 @@
     /// <summary>The accessible name of the textarea.</summary>
     [Parameter]
     public string Label { get; set; } = "Document JSON";
+
+    /// <summary>What the hint says, after the keys, about how the store keeps what is saved. The editor says none of it by itself: the store's own words.</summary>
+    [Parameter]
+    public string? StorageNote { get; set; }
 
     /// <summary>How tall the textarea is, in rows.</summary>
     [Parameter]

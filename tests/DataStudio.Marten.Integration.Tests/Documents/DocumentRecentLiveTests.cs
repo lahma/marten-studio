@@ -65,6 +65,21 @@ public class DocumentRecentLiveTests(DocumentRecentLiveTests.Fixture fixture)
     }
 
     /// <summary>
+    /// UI-4 D1: a row of a conjoined collection carries its own tenant (one id lives under many), and a row of any other collection carries none.
+    /// </summary>
+    [PostgresFact]
+    public async Task The_recent_rows_of_a_conjoined_collection_carry_their_tenant_and_the_others_none()
+    {
+        using var documents = Documents();
+
+        RecentDocuments recent = await documents.Service.ListRecentAsync(Scope, 200, Token);
+
+        recent.Rows.Where(x => x.Alias == "invoice").Should().NotBeEmpty().And.OnlyContain(x => !string.IsNullOrEmpty(x.TenantId));
+        recent.Rows.Where(x => x.Alias == "customer").Should().NotBeEmpty().And.OnlyContain(x => x.TenantId == null);
+        recent.Rows.Select(x => (x.Alias, x.Id, x.TenantId)).Should().OnlyHaveUniqueItems();
+    }
+
+    /// <summary>
     /// A union that cannot finish inside the query timeout renders "too large to scan" — a value.
     /// </summary>
     [PostgresFact]

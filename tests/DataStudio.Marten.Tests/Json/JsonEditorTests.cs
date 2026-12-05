@@ -24,6 +24,19 @@ public class JsonEditorTests
         view.Instance.Text.Should().Be("""{"a":1}""");
     }
 
+    /// <summary>UI-4 D4: what the hint says of the store is the store's own word; the editor alone says nothing of jsonb.</summary>
+    [Fact]
+    public void The_hint_says_what_the_store_gives_it_and_nothing_of_jsonb_by_itself()
+    {
+        using var context = new JsonTestContext();
+
+        var plain = context.Render<JsonEditor>(p => p.Add(c => c.Json, "{}"));
+        var told = context.Render<JsonEditor>(p => p.Add(c => c.Json, "{}").Add(c => c.StorageNote, "jsonb does not keep member order or whitespace."));
+
+        plain.Find(".ms-editor-hint").TextContent.Should().Be("Ctrl+Enter saves, Esc cancels.");
+        told.Find(".ms-editor-hint").TextContent.Should().Be("Ctrl+Enter saves, Esc cancels. jsonb does not keep member order or whitespace.");
+    }
+
     [Fact]
     public void Validating_bad_json_names_the_line_and_column_and_draws_a_caret()
     {

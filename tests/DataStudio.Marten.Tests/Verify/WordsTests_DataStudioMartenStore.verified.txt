@@ -46,6 +46,9 @@ MultiTenanted()
 [ConnectionSectionTitle]
 How Marten uses this connection
 
+[ContainmentFilterNote]
+jsonb containment, the one filter a GIN index serves
+
 [CrossTenantEstimateNote]
 No estimate in this scope: pg_class.reltuples counts every tenant's tags, and this event store is conjoined-tenanted.
 
@@ -81,6 +84,9 @@ mt_dotnet_type
 
 [DuplicatedFieldCall]
 StoreOptions.Schema.For<T>().Duplicate(x => x.Property)
+
+[EditorStorageNote]
+jsonb does not keep member order or whitespace.
 
 [EngineName]
 Marten
@@ -210,6 +216,9 @@ mt_event_progression
 
 [ProjectionThresholdsOption]
 MartenOptions.ProjectionThresholds
+
+[RawJsonNote]
+jsonb does not preserve member order or whitespace. This is Postgres's copy, re-indented - not the bytes the application wrote.
 
 [RebuildShardTimeoutOption]
 MartenOptions.RebuildShardTimeout
@@ -396,6 +405,9 @@ await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("a\"b
 
 [ProjectionOwnedEditRefusal("<id>")]
 This document is written by its projection from the events of stream '<id>'; an edit would move its revision past the stream and the daemon would skip the next event. Change the events, or rebuild the projection.
+
+[ProjectionOwnedNote("<id>")]
+Written by its projection from the events of stream '<id>': the studio does not edit it.
 
 [RemovalAlreadyGone("<name>")]
 The row <name> was already gone when Marten's call was about to be made, so nothing was removed.

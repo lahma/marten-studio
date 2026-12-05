@@ -162,10 +162,15 @@ internal static partial class FisherWords
     public static string WriteBulkNotAttempted =>
         "Not attempted: an earlier document of this selection could not be deleted. Fisher deletes one document at a time, so the ones before it are deleted.";
 
-    /// <summary>A document a projection writes: an edit would move its revision off its stream's version.</summary>
-    /// <param name="id">The document's id, which is also the id of the stream its projection reads, escaped and bounded.</param>
+    /// <summary>A document a projection writes: an edit would be overwritten by the projection's next event, and a revision it keeps would move off its stream's version.</summary>
+    /// <param name="id">The document's id, escaped and bounded.</param>
     public static string WriteProjectionOwned(string id) =>
-        "This document is written by its projection from the events of stream '" + id + "': Fisher stores its revision as the version of that stream, and an edit would move the revision one past it. Change the events, or rebuild the projection.";
+        "The document '" + id + "' is written by a projection from the events it reads: the projection rewrites it at the next event that touches it, and a revision it keeps as its stream's version would be moved off it. Change the events, or rebuild the projection.";
+
+    /// <summary>The note on a document a projection writes.</summary>
+    /// <param name="id">The document's id, as the page shows it.</param>
+    public static string ProjectionOwnedNote(string id) =>
+        "The document '" + id + "' is written by a projection from the events it reads: the studio does not edit it.";
 
     /// <summary>The stem of the note a cancelled bulk delete leaves in the audit entry.</summary>
     public const string WriteBulkCancelledStem = "Cancelled after ";

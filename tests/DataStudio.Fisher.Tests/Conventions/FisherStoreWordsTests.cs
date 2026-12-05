@@ -33,6 +33,7 @@ public class FisherStoreWordsTests
     private static Dictionary<string, object?[][]> Samples() => new(StringComparer.Ordinal)
     {
         ["ProjectionOwnedEditRefusal"] = [["<id>"]],
+        ["ProjectionOwnedNote"] = [["<id>"]],
         ["SoftDeleteDocumentTail"] = [["<table>"]],
         ["BulkSoftDeleteMessage"] = [["<alias>"]],
         ["ArchiveMessage"] = [["<id>"]],
@@ -133,7 +134,7 @@ public class FisherStoreWordsTests
 
         text.ExplicitCoordination("3 shards").Should().StartWith("Fisher's own coordinator, which has no leadership loop.").And.EndWith("It runs 3 shards now.");
         text.ProjectionOwnedEditRefusal("abc").Should().Be(FisherWords.WriteProjectionOwned("abc"))
-            .And.Contain("stream 'abc'").And.Contain("an edit would move the revision one past it").And.NotContain("skip the next event");
+            .And.Contain("The document 'abc' is written by a projection from the events it reads").And.Contain("moved off it").And.NotContain("stream 'abc'", "a multi-stream projection's document is no stream's").And.NotContain("skip the next event");
         ProjectionOwnedDocuments.EditRefusal(text, "a\r\nb").Should().NotContain("\r").And.NotContain("\n");
     }
 

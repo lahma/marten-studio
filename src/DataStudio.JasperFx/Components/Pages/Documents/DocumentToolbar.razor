@@ -61,9 +61,12 @@
                 <dt><code>field ~ text</code></dt>
                 <dd>contains, case-insensitive</dd>
 
-                <dt><code>@("@>") {"status":"open"}</code></dt>
-                <dd>jsonb containment, the one filter a GIN index serves</dd>
+                @if (Settings.StoreText.ContainmentFilterNote is { Length: > 0 } containment)
+                {
+                    <dt><code>@("@>") {"status":"open"}</code></dt>
+                    <dd>@containment</dd>
 
+                }
                 <dt><code>is:deleted</code>, <code>is:not-deleted</code>, <code>tenant:acme</code></dt>
                 <dd>the row's own state rather than its contents</dd>
 

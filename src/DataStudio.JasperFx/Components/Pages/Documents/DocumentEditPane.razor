@@ -3,6 +3,7 @@
 @using DataStudio.Components.Json
 @implements IDisposable
 @inject IDocumentWriteService Writes
+@inject IStoreSettings Settings
 @inject StudioState State
 @inject ToastService Toasts
 
@@ -61,6 +62,7 @@
     <JsonEditor Json="@Json"
                 Label="@($"{Alias} {Id}")"
                 SaveLabel="@SaveLabel"
+                StorageNote="@Settings.StoreText.EditorStorageNote"
                 Busy="busy"
                 OnPreview="PreviewAsync"
                 OnSave="SaveAsync"

@@ -67,6 +67,7 @@
                      ShowLineNumbers="_lineNumbers"
                      MaxBytes="MaxBytesForRaw"
                      MaxLines="MaxRawLines"
+                     StorageNote="@StorageNote"
                      Label="@Label" />
     }
     else
@@ -283,6 +284,10 @@
     /// </summary>
     [Parameter]
     public string? LinqPathLabel { get; set; }
+
+    /// <summary>The raw view's footnote about how the store keeps the text, or <see langword="null" /> for the default (Postgres's jsonb).</summary>
+    [Parameter]
+    public string? StorageNote { get; set; }
 
     /// <summary>
     /// Given a node's path (a member name, or <see langword="null" /> and an index, for each step) and its value as JSON, answers a search

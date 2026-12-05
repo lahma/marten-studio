@@ -141,6 +141,21 @@ public class DocumentBrowseQueriesTests
     }
 
     /// <summary>
+    /// UI-4 D1: one id lives under many tenants of a conjoined collection, so the recent union selects the row's own tenant (and a single-tenanted collection's branch says
+    /// <c>null</c>, so every branch has the same columns).
+    /// </summary>
+    [Fact]
+    public void The_recent_union_selects_the_rows_own_tenant_of_a_conjoined_collection_and_null_for_the_others()
+    {
+        using NpgsqlCommand? conjoined = DocumentBrowseQueries.BuildRecent([SqlTestTables.FullyFeatured()], null, 10, 20);
+        using NpgsqlCommand? single = DocumentBrowseQueries.BuildRecent([SqlTestTables.StringKeyed()], null, 10, 20);
+
+        conjoined!.CommandText.Should().Contain("\"tenant_id\"::text as tenant_id");
+        conjoined.CommandText.Should().NotContain("where \"tenant_id\"", "no tenant is selected, so the read is not narrowed");
+        single!.CommandText.Should().Contain("null::text as tenant_id").And.NotContain("\"tenant_id\"::text");
+    }
+
+    /// <summary>
     /// A collection with no <c>mt_last_modified</c> contributes no branch, and a union of no branches is
     /// no query at all.
     /// </summary>

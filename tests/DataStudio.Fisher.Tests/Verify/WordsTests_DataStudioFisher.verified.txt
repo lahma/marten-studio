@@ -897,6 +897,9 @@ Removed the progression row <row>.
 [OtherStoreNotBuiltNamed("<storeKey>", "<reason>")]
 Fisher store '<storeKey>': <reason> The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
 
+[ProjectionOwnedNote("<id>")]
+The document '<id>' is written by a projection from the events it reads: the studio does not edit it.
+
 [ReadFailed("<exceptionType>")]
 The read failed (<exceptionType>): the application's own log has the detail at Debug level.
 
@@ -1084,7 +1087,7 @@ Nothing was written: database '<database>' of Fisher store '<storeKey>' (file '<
 '<alias>' is not soft-deleted, so a deleted document of this type is gone and there is nothing to bring back.
 
 [WriteProjectionOwned("<id>")]
-This document is written by its projection from the events of stream '<id>': Fisher stores its revision as the version of that stream, and an edit would move the revision one past it. Change the events, or rebuild the projection.
+The document '<id>' is written by a projection from the events it reads: the projection rewrites it at the next event that touches it, and a revision it keeps as its stream's version would be moved off it. Change the events, or rebuild the projection.
 
 [WriteRefusedByTheStore("<exceptionType>", "<message>")]
 Fisher refused the write (<exceptionType>): <message> Nothing was written.

@@ -123,6 +123,7 @@ internal sealed partial class FisherDocumentDataService
             TenantId = row.TenantId,
             DocumentTypeAlias = row.DocType,
             IdColumnType = collection.IdColumnType,
+            IdColumnTypeText = collection.Table.TypeOf("id")?.ToLowerInvariant(),
         });
     }
 
