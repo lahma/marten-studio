@@ -244,18 +244,19 @@ Phase 1 merged to main on 2026-12-04 (PR #130, `45ab97cda`).
 
 ### Phase 2: the SQLite module
 
-- [ ] 2.1 The package, and a budget entry for `Microsoft.Data.Sqlite.Core` at the lowest version that works, measured.
-  The public surface and its baseline, and the version guard. (Done but packing: `AddSqlite()`, the surface, its baseline
-  and the guard came with P202/P202b; packing waits for the browser.)
+- [x] 2.1 The package, and a budget entry for `Microsoft.Data.Sqlite.Core` at the lowest version that works, measured.
+  The public surface and its baseline, and the version guard (P202/P202b; packed since P206, twelve packages).
 - [x] 2.2 The sources: DI `DbDataSource` registrations that make `SqliteConnection`s, `AddDataSource` and
   `AddDatabaseSource`. The read guard from 0.2, written down as D52.
-- [ ] 2.3 The dialect: the catalog, estimates from `sqlite_stat1`, rows keyed on rowid or the primary key, and foreign
+- [x] 2.3 The dialect: the catalog, estimates from `sqlite_stat1`, rows keyed on rowid or the primary key, and foreign
   keys, in `src/DataStudio.Sqlite/Internal/Sql/`. Hard rule 4 gains the folder.
-- [ ] 2.4 The console, and `EXPLAIN QUERY PLAN` drawn as a tree.
+- [x] 2.4 The console, and `EXPLAIN QUERY PLAN` drawn as a tree (P205A-F; its containment decided in task p9dr: none in the
+  module, SQLite's hard heap limit is the host's lever, D52).
 - [x] 2.5 The SQLite pages: Overview, Connection and Storage (P202, P203, P203b; measuring table sizes is a gated,
   audited read, REVIEW-2B).
-- [ ] 2.6 `samples/DataStudio.Sample.Sqlite`: a schema with foreign keys, a view, a trigger and an FTS5 table. (The sample
-  and its smoke test are done, P203/P203b; the browser suite's pages, the CHANGELOG and `docs/sqlite.md` remain.)
+- [ ] 2.6 `samples/DataStudio.Sample.Sqlite`: a schema with foreign keys, a view, a trigger and an FTS5 table. (Done: the sample
+  and its smoke test, P203/P203b; the CHANGELOG and `docs/sqlite.md`, P206; a real-browser walk of every page, UI-2, fixed in P207.
+  Remains: the browser suite's pages, P208.)
   `tests/DataStudio.Sqlite.Tests` on real files, with no Docker; the browser suite's pages; the CHANGELOG and
   `docs/sqlite.md`.
 
