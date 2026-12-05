@@ -26,6 +26,7 @@
     <Project Path="src/DataStudio.Marten/DataStudio.Marten.csproj" />
     <Project Path="src/DataStudio.Database.Core/DataStudio.Database.Core.csproj" />
     <Project Path="src/DataStudio.Database/DataStudio.Database.csproj" />
+    <Project Path="src/DataStudio.JasperFx/DataStudio.JasperFx.csproj" />
     <Project Path="src/DataStudio.Postgres.Diagnostics/DataStudio.Postgres.Diagnostics.csproj" />
     <Project Path="src/DataStudio.Postgres/DataStudio.Postgres.csproj" />
     <Project Path="src/DataStudio.Sqlite/DataStudio.Sqlite.csproj" />

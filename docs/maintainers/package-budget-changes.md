@@ -1055,3 +1055,23 @@ reads a bare version) and, as CPM's transitive pinning, the assets pack that car
 Test, and `Pack` refuses any but the floor (`AssertPackingAtTheSqliteFloor`), with `SqlitePackOnlyAtTheSqliteFloor` in the project as the second guard for a bare `dotnet pack`. No workflow asks for the latest yet: the latest-tested
 version is run by hand. The id is new, so package validation has no release to compare with and its baseline is emptied in the project until the release after the first. The sample host and the test bundle rows are unchanged
 and are still not packed.
+
+**2026-12-05 — `JasperFx.Events` 3.20.0 added to the new `DataStudio.JasperFx` (the store kit, the thirteenth package); floor 3.20.0, no upper bound.** The store kit is the home of the pages and services every event-store module
+shares (documents, streams and events, projections and the async daemon, tenants and stores), lifted out of the Marten module in the packets that follow; this change creates the package, empty and wired, and moves no code.
+The models the kit will take are written in `JasperFx.Events`'s types (the event, stream and projection vocabulary), so the kit takes it as a package reference of its own, and nothing else in the budget can do the job: the
+Marten module gets it through `Marten`, but the kit must not reference `Marten` (hard rule 16, `StoreKitFenceTests`), so that a second event-store module builds on the kit without Marten. It replaces nothing. `JasperFx.Events` brings
+`JasperFx` at the same version (`3.20.0`) and what that brings (`FastExpressionCompiler`, `ImTools`, `Polly.Core`, `Spectre.Console`, `System.Linq.Dynamic.Core`, `Microsoft.Extensions.*` abstractions at 10.0.0); no new row
+for any of them.
+
+*Floor, by the rule for floors (D3).* `3.20.0` is the minimum that both `Marten` 10.0.0-rc.4 and Fisher 2.0.0-rc.4 declare for `JasperFx.Events` (read in their nuspecs), so a host that adds either store module resolves it from them
+and the kit raises nothing; it is also the lowest version the kit builds against (restored and built at exactly `3.20.0`, `DataStudioJasperFxFloor`). The GitHub advisory database has no advisory for `JasperFx.Events` or
+for `JasperFx` (queried 2026-12-05, `securityVulnerabilities(ecosystem: NUGET)`: no nodes for either), and NuGet audit raises none at this floor. No upper bound: JasperFx 4 is not known to break the build, and a bound would only
+add a restore failure for a host that moves ahead (D3).
+
+*The row.* `Directory.Packages.props` gains `DataStudioJasperFxFloor` and one conditional `PackageVersion` row for `JasperFx.Events`, selected by `DataStudioStoreKitPinsJasperFx`, which only `DataStudio.JasperFx.csproj` sets, as
+the SQLite module selects its row with `DataStudioSqlitePinsSqlite`. No existing row served `JasperFx.Events`, and an unconditional row would pin it, through `CentralPackageTransitivePinningEnabled`, in every graph that holds it
+(Marten's, and Wolverine 7.0.0-rc.5's, which asks for `JasperFx` 3.20.1) and fail those with `NU1109`. Packed, the kit's nuspec carries `DataStudio`, `DataStudio.Database.Core` and `DataStudio.Database` at exactly their own
+version (`DataStudioStoreKitPinsShellExactly`, `DataStudioStoreKitPinsCoreExactly`, `DataStudioStoreKitPinsDatabaseKitExactly`), `JasperFx.Events` at the floor (a minimum, as NuGet reads a bare version) and, as CPM's transitive
+pinning, the assets pack that carries `blazor.web.js`; `Pack` asserts that exact set. `DataStudio.Marten` is packed with an exact dependency on the kit (`DataStudioMartenPinsStoreKitExactly`), and `AddMarten()`'s startup version guard
+checks it beside the shell, the core, the database kit and the Postgres module. The id is new, so package validation has no release to compare with and its baseline is empty until the release after the first.
+Exit: the floor rises for a bug, a missing member or an advisory below it, or when a store module the kit serves asks for more (*The rule for floors*).

@@ -41,6 +41,8 @@
          host, D22 - lives in DataStudio.csproj (the shell) and reaches the host through this reference and DataStudio.Postgres's: two
          hops, measured by PS-0 on 2026-10-20 (200 for /_framework/blazor.web.js and under {Path}). -->
     <ProjectReference Include="../DataStudio.Postgres/DataStudio.Postgres.csproj" />
+    <!-- The store kit: the pages and services every event-store module shares (documents, streams, projections, tenants). Packed with an exact pin, as the Postgres module is. -->
+    <ProjectReference Include="../DataStudio.JasperFx/DataStudio.JasperFx.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -153,6 +155,21 @@
     </ItemGroup>
     <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Postgres'))' == ''"
            Text="DataStudio.Marten must depend on exactly its own DataStudio.Postgres build, and pack found no DataStudio.Postgres project reference to pin." />
+  </Target>
+
+  <!--
+    DataStudio.Marten depends on exactly its own DataStudio.JasperFx, for the reason and by the mechanism of DataStudioMartenPinsPostgresExactly above: the store kit grants this assembly its
+    internals, so `DataStudio.JasperFx [x.y.z]` goes into the nuspec, not NuGet's default `>=`. A host that ends up with another build anyway is stopped at startup by
+    Internal/PostgresVersionGuard.cs.
+  -->
+  <Target Name="DataStudioMartenPinsStoreKitExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.JasperFx'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.JasperFx'))' == ''"
+           Text="DataStudio.Marten must depend on exactly its own DataStudio.JasperFx build, and pack found no DataStudio.JasperFx project reference to pin." />
   </Target>
 
 </Project>

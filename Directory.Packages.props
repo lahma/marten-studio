@@ -215,6 +215,21 @@
   </ItemGroup>
 
   <!--
+    The JasperFx.Events version of the store kit (src/DataStudio.JasperFx; AGENTS.md D3; Package budget changes, 2026-12-05). DataStudioJasperFxFloor is 3.20.0, the minimum Marten 10.0.0-rc.4 and Fisher 2.0.0-rc.4 both
+    declare (JasperFx.Events 3.20.0 brings JasperFx 3.20.0): the lowest version the kit's models, which are written in its types, build against, with no known security advisory. A floor, no upper bound:
+    JasperFx 4 is not known to break the build. The row is for the kit alone: only a project that sets DataStudioStoreKitPinsJasperFx sees it, because an unconditional row would pin, through
+    CentralPackageTransitivePinningEnabled, the JasperFx.Events every Marten and Wolverine graph resolves (Wolverine 7.0.0-rc.5 asks for JasperFx 3.20.1) and fail them with NU1109. A graph that holds the
+    kit and a store library resolves the higher of the two minimums, as before.
+  -->
+  <PropertyGroup Label="Store kit JasperFx.Events version">
+    <DataStudioJasperFxFloor>3.20.0</DataStudioJasperFxFloor>
+  </PropertyGroup>
+
+  <ItemGroup Label="Store kit (src/DataStudio.JasperFx; it sets DataStudioStoreKitPinsJasperFx)" Condition="'$(DataStudioStoreKitPinsJasperFx)' == 'true'">
+    <PackageVersion Include="JasperFx.Events" Version="$(DataStudioJasperFxFloor)" />
+  </ItemGroup>
+
+  <!--
     The Confluent.Kafka version of the Kafka projects, defined once and tested at both ends, like Marten's above.
     DataStudioConfluentFloor is what DataStudio.Kafka.Confluent, the Confluent driver of the engine, depends on: 2.14.0, the version WolverineFx.Kafka 6.61 pinned (a Wolverine 7
     host has no Confluent.Kafka: Dekaf is its client, and DataStudio.Kafka.Core references no client; AGENTS.md, Package budget changes, 2026-11-09 and 2026-11-28). DataStudioConfluentLatest is the newest
