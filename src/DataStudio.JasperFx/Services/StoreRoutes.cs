@@ -10,14 +10,14 @@ namespace DataStudio.StoreKit.Services;
 /// <see langword="static" /> properties over these, so the 226 sites that name them compile as they did and read the module's own segment at run time.
 /// </para>
 /// <para>
-/// Reading either before the module assigned it throws <see cref="InvalidOperationException" />: an address built from nothing is never served. the store module's registration assigns them (<c>AddMarten()</c>); the test projects'
+/// Reading either before the module assigned it throws <see cref="InvalidOperationException" />: an address built from nothing is never served. The store module's registration assigns them (<c>AddMarten()</c>); the test projects'
 /// own module initializers assign the same values, so a test that builds an address needs no host.
 /// </para>
 /// </remarks>
 internal static class StoreRoutes
 {
     private static readonly object Gate = new();
-    private static (string Root, string PagesSegment)? configured;
+    private static Segments? configured;
 
     /// <summary>The store module's segment below the mount: <c>marten</c>.</summary>
     public static string Root => Read().Root;
@@ -78,7 +78,7 @@ internal static class StoreRoutes
         {
             if (configured is { } existing)
             {
-                if (existing != (root, pagesSegment))
+                if (existing.Root != root || existing.PagesSegment != pagesSegment)
                 {
                     throw new InvalidOperationException(
                         "The store kit's routes were assigned " + existing.Root + "/" + existing.PagesSegment + " and are now asked to be " + root + "/" + pagesSegment
@@ -88,16 +88,14 @@ internal static class StoreRoutes
                 return;
             }
 
-            configured = (root, pagesSegment);
+            Volatile.Write(ref configured, new Segments(root, pagesSegment));
         }
     }
 
-    private static (string Root, string PagesSegment) Read()
-    {
-        lock (Gate)
-        {
-            return configured
-                ?? throw new InvalidOperationException("The store kit's routes were read before a store module assigned them: register the store module first.");
-        }
-    }
+    // Assigned once, then only read: a reader needs no lock for an immutable holder published with Volatile.Write.
+    private static Segments Read() =>
+        Volatile.Read(ref configured)
+            ?? throw new InvalidOperationException("The store kit's routes were read before a store module assigned them: register the store module first.");
+
+    private sealed record Segments(string Root, string PagesSegment);
 }

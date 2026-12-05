@@ -128,7 +128,7 @@
            healthy either: absence is "not checked", not "fine". *@
         @if (Slots.HealthBanner is { } healthBanner)
         {
-            <DynamicComponent Type="healthBanner" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, BannerCodes, StoreHealthBannerSlot.Projections, HighWaterActions, bannerTick, EventCallback.Factory.Create<object>(this, OnBannerFindings))" />
+            <DynamicComponent Type="healthBanner" Parameters="@StoreHealthBannerSlot.Parameters(State.ActiveScope, BannerCodes, StoreHealthBannerSlot.Projections, HighWaterActions, bannerTick, EventCallback.Factory.Create<IReadOnlyList<(string Code, string Title, string? Subject)>>(this, OnBannerFindings))" />
         }
 
         <DaemonStatusCard IsHostedHere="view.Daemon.IsHostedHere"
@@ -1291,9 +1291,9 @@
         bannerCodes.Contains(code);
 
     /// <summary>The banner slot read the cache: remember which codes it drew, for what stands down for them.</summary>
-    private Task OnBannerFindings(object found)
+    private Task OnBannerFindings(IReadOnlyList<(string Code, string Title, string? Subject)> found)
     {
-        bannerCodes = [.. ((IReadOnlyList<StoreHealthFinding>) found).Select(static x => x.Code)];
+        bannerCodes = [.. found.Select(static x => x.Code)];
 
         return Task.CompletedTask;
     }

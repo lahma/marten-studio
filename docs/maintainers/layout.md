@@ -62,7 +62,7 @@ src/DataStudio.JasperFx/Components/Pages/Events/  The event screens' parts: the 
 src/DataStudio.JasperFx/Components/Pages/Projections/  The projections screen's parts: the shard progress bar
 src/DataStudio.JasperFx/Components/Shapes/  The shape check's panels and the findings table (documents and events share them)
 src/DataStudio.JasperFx/Components/Shared/  The kit's building blocks: RecordSearchLinkButton, the module's search from a record screen
-src/DataStudio.JasperFx/Components/Slots/  The slots: the holes the kit's pages leave for a module's own components (StoreSlots) and the base class each slot's component derives from, which holds its parameters
+src/DataStudio.JasperFx/Components/Slots/  The slots: the holes the kit's pages leave for a module's own components (StoreSlots) and each slot's contract: the parameters a module's component declares
 src/DataStudio.JasperFx/Services/         The kit's services: its routes (StoreRoutes), its log events, its sidebar entries and its one registration
 src/DataStudio.JasperFx/Services/Settings/  The kit's settings seam (IStoreSettings) and the words a store module says in its own voice (StoreText)
 src/DataStudio.JasperFx/Services/Configuration/  The configuration dump's models and the open list of the packages a host runs (RuntimePackage)

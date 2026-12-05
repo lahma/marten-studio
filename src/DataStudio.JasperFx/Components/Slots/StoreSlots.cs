@@ -59,12 +59,6 @@ internal sealed record StoreSlots
     }
 }
 
-/// <summary>One cached finding a slot read, as the kit sees it: enough for a page to decide what to say beside it.</summary>
-/// <param name="Code">The check's stable code (<c>D01</c>).</param>
-/// <param name="Title">The finding's title.</param>
-/// <param name="Subject">What the finding is about (a projection or shard name), or <see langword="null" /> for the database as a whole.</param>
-internal sealed record StoreHealthFinding(string Code, string Title, string? Subject);
-
 /// <summary>The slot parameters every scoped slot shares: a scope as its three strings, and the scope read back.</summary>
 internal static class StoreSlotScope
 {
@@ -102,7 +96,7 @@ internal static class StoreSlotScope
 /// The health banners of one page, read from the health advisor's cache - never a sweep. A banner is a decoration: one that could not be read is no banner, never a broken page, and no banner is never a
 /// claim that the store is healthy. Parameters: the scope's three strings; <c>Codes</c>, the check codes to read and draw; <c>Layout</c>, which page's markup (<see cref="EventTypes" />,
 /// <see cref="Projections" />, or <see cref="Silent" />, which draws nothing and only reports); <c>FindingActions</c>, what the page draws under a finding's banner (its argument is the finding's code);
-/// <c>Refresh</c>, a number the page raises whenever it wants the cache read again; and <c>OnFindings</c>, raised with an <c>IReadOnlyList&lt;StoreHealthFinding&gt;</c> of what the slot read.
+/// <c>Refresh</c>, a number the page raises whenever it wants the cache read again; and <c>OnFindings</c>, an <c>EventCallback</c> of <c>IReadOnlyList&lt;(string Code, string Title, string? Subject)&gt;</c> - what the slot read, as the finding's stable code, its title and what it is about (a projection or shard name, or <see langword="null" /> for the database as a whole) - raised when what the slot read for the scope it is given first arrives and whenever its codes change, never on a re-read that found the same.
 /// </summary>
 internal static class StoreHealthBannerSlot
 {
@@ -137,7 +131,7 @@ internal static class StoreHealthBannerSlot
         [Layout] = typeof(string),
         [FindingActions] = typeof(RenderFragment<string>),
         [Refresh] = typeof(long),
-        [OnFindings] = typeof(EventCallback<object>),
+        [OnFindings] = typeof(EventCallback<IReadOnlyList<(string Code, string Title, string? Subject)>>),
     };
 
     /// <summary>The parameters of the slot, as <see cref="DynamicComponent.Parameters" /> takes them.</summary>
@@ -147,7 +141,7 @@ internal static class StoreHealthBannerSlot
         string layout,
         RenderFragment<string>? findingActions = null,
         long refresh = 0,
-        EventCallback<object> onFindings = default)
+        EventCallback<IReadOnlyList<(string Code, string Title, string? Subject)>> onFindings = default)
     {
         Dictionary<string, object?> parameters = new(StringComparer.Ordinal)
         {

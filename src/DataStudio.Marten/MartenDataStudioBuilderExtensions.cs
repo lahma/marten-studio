@@ -100,9 +100,6 @@ public static class MartenDataStudioBuilderExtensions
     {
         IServiceCollection services = builder.Services;
 
-        // The store kit builds its addresses from the module's segment and the one the database kit's pages are served at; assigned before anything reads one, once per process (D51).
-        StoreRoutes.Configure(MartenRoutes.Root, PostgresRoutes.Root);
-
         // First, so that a second database module in this container is refused before anything of this one is registered.
         // Everything the database pages need - the scope and audit services, the database browser, Sessions, the health
         // advisor - is registered there; what follows is the Marten module's own.
@@ -113,6 +110,10 @@ public static class MartenDataStudioBuilderExtensions
             static provider => new MartenSettings(
                 provider.GetRequiredService<IOptions<MartenOptions>>(),
                 provider.GetRequiredService<IShellSettings>()));
+
+        // The store kit builds its addresses from the module's segment and the one the database kit's pages are served at; assigned once per process (D51), and only after the refusal above, so a
+        // refused AddMarten() leaves no process-wide state behind. Nothing registered above reads a route until a page asks.
+        StoreRoutes.Configure(MartenRoutes.Root, PostgresRoutes.Root);
 
         // The store kit reads the same settings object through its own seam (rebuild timeout, lag thresholds, the module's words).
         services.TryAddSingleton<IStoreSettings>(static provider => (IStoreSettings) provider.GetRequiredService<IStudioSettings>());

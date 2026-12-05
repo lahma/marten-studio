@@ -78,6 +78,9 @@ internal sealed class FakeHealthService : IHealthService
         return Task.FromResult(swept);
     }
 
+    /// <summary>What answers a banner read instead of <see cref="Report" />, for a test about which read a banner keeps (the scope it was asked for, and when it finished).</summary>
+    public Func<StudioScope, IReadOnlyCollection<string>, CancellationToken, Task<IReadOnlyList<HealthReportFinding>>>? CachedReadOverride { get; set; }
+
     /// <summary>How many banner reads were asked for, and with which codes.</summary>
     public List<IReadOnlyCollection<string>> CachedReads { get; } = [];
 
@@ -91,6 +94,11 @@ internal sealed class FakeHealthService : IHealthService
         CancellationToken cancellationToken = default)
     {
         CachedReads.Add(codes);
+
+        if (CachedReadOverride is { } overridden)
+        {
+            return overridden(scope, codes, cancellationToken);
+        }
 
         return Task.FromResult<IReadOnlyList<HealthReportFinding>>(
             [.. Report.Findings.Where(x => codes.Contains(x.Code, StringComparer.Ordinal))]);

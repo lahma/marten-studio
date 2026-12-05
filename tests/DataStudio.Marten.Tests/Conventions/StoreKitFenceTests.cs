@@ -105,10 +105,6 @@ public class StoreKitFenceTests
             "DataStudio.JasperFx.dll is the kit alone: " + string.Join(", ", references.Where(IsForbidden)));
     }
 
-    /// <summary>
-    /// The kit's code says none of Marten, Npgsql, Postgres, PostgreSQL, Weasel, Fisher, <c>mt_</c> or <c>pg_</c>, in any case: not a using, not a qualified name, not a type, not a sentence or a table's name in a string
-    /// or in markup. A sentence that needs one is a <c>StoreText</c> member the module answers. Comments are prose and never fail it.
-    /// </summary>
     /// <summary>The anchor type names the assembly the way the Marten module's version guard does, so a rename of the kit moves all three together.</summary>
     [Fact]
     public void The_anchor_names_the_kits_assembly_as_the_version_guard_does()
@@ -117,6 +113,10 @@ public class StoreKitFenceTests
         DataStudio.StoreKit.StoreKitAssembly.Name.Should().Be(DataStudio.Marten.Internal.PostgresVersionGuard.StoreKitAssemblyName);
     }
 
+    /// <summary>
+    /// The kit's code says none of Marten, Npgsql, Postgres, PostgreSQL, Weasel, Fisher, <c>mt_</c> or <c>pg_</c>, in any case: not a using, not a qualified name, not a type, not a sentence or a table's name in a string
+    /// or in markup. A sentence that needs one is a <c>StoreText</c> member the module answers. Comments are prose and never fail it.
+    /// </summary>
     [Fact]
     public void No_source_file_of_the_kit_names_a_store_a_driver_a_module_or_a_table()
     {
