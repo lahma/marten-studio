@@ -61,6 +61,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
     private readonly DeadLetterGroupCache groups;
     private readonly EventFlowCache flows;
     private readonly EventTypeListingCache listings;
+    private readonly IServiceProvider services;
     private readonly ILogger<FisherEventDataService> logger;
     private readonly TimeProvider timeProvider;
 
@@ -75,6 +76,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
     /// <param name="flows">The event flow's per-store model.</param>
     /// <param name="listings">The counted event types' shared listing.</param>
     /// <param name="aggregates">Time travel, the stepper and the compaction's reads (P402-4).</param>
+    /// <param name="services">The container Fisher's event store is found in, for the archive and the compaction (P402-8).</param>
     /// <param name="logger">The logger.</param>
     /// <param name="timeProvider">The clock; the system's when <see langword="null" />.</param>
     public FisherEventDataService(
@@ -89,6 +91,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         EventFlowCache flows,
         EventTypeListingCache listings,
         FisherAggregateService aggregates,
+        IServiceProvider services,
         ILogger<FisherEventDataService> logger,
         TimeProvider? timeProvider = null)
     {
@@ -103,6 +106,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         ArgumentNullException.ThrowIfNull(flows);
         ArgumentNullException.ThrowIfNull(listings);
         ArgumentNullException.ThrowIfNull(aggregates);
+        ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(logger);
 
         this.scope = scope;
@@ -116,6 +120,7 @@ internal sealed partial class FisherEventDataService : IEventDataService
         this.flows = flows;
         this.listings = listings;
         Aggregates = aggregates;
+        this.services = services;
         this.logger = logger;
         this.timeProvider = timeProvider ?? TimeProvider.System;
     }

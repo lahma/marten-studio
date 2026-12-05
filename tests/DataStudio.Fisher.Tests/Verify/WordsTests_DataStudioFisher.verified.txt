@@ -549,6 +549,9 @@ The edit changes the document's id, so it was refused.
 [ApplySchemaAction]
 Apply schema changes
 
+[ArchiveOutcome]
+archived
+
 [ControlDone]
 Done.
 
@@ -599,9 +602,6 @@ This store registers no DCB tag types, so there are no tags to filter on.
 
 [NotAStreamId]
 That is not a usable stream id: this store identifies its streams by GUID.
-
-[NotAvailableYet]
-This is not available for a Fisher store yet.
 
 [OrphanRemoved]
 Removed one row of fi_event_progression, and with it the parked identities and slice-index rows of the projection version its name belongs to, which nothing registered here uses.
@@ -741,11 +741,26 @@ The document was not deleted; nothing was changed.
 [WriteVersionUnreadable]
 This row's version cannot be read, so the save cannot be checked against a concurrent change and will be refused.
 
+[ArchiveAlreadyArchived("<id>")]
+Stream '<id>' is archived already. Nothing was written.
+
+[ArchiveNotConfirmed("<id>")]
+Archiving stream '<id>' was saved, but the stream does not read back as archived. Reload the page to see what the stream holds now.
+
 [BudgetSpentTitle(3)]
 the 3-second budget for this page was spent before this was read
 
 [CollectionNotCreated("<alias>", "<table>")]
 Collection '<alias>' has no table in this database yet: Fisher creates '<table>' the first time it stores a document of the type, and Data Studio never creates one.
+
+[CompactionReadBackFailed("<exceptionType>")]
+the stream could not be read back (<exceptionType>)
+
+[CompactionRefusedByFisher("<detail>")]
+Fisher refused the compaction and nothing was compacted: <detail>
+
+[CompactionRefusedByFisherAudit("<exceptionType>")]
+Fisher refused the compaction (<exceptionType>); nothing was compacted.
 
 [ControlFailed("<exceptionType>")]
 Failed (<exceptionType>).
@@ -815,6 +830,9 @@ Event 1234 (<eventType>) is an event type the store upcasts before a projection 
 
 [EventNotMapped(1234, "<eventType>")]
 Event 1234 (<eventType>) is not mapped in this process: its stored .NET type is not one of the store's event types here. It is not folded, and the studio does not register it on the application's store to find out.
+
+[EventWriteNoSessionFactory("<storeKey>")]
+Fisher store '<storeKey>' offers the studio no way to open a session pinned to one of its files, so nothing was written.
 
 [FlowCouldNotDescribe("<exceptionType>")]
 could not describe its event types: <exceptionType>
