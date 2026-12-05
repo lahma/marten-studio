@@ -424,8 +424,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
             }
             catch (Exception exception) when (exception is KeyNotFoundException or StudioStoreUnavailableException)
             {
-                // The one thing the gate cannot resolve: the file is not there (or the store will not build). The attempt is audited here, once, as a refused read.
-                gate.Record(FisherWords.VolumesAuditAction, FisherWords.VolumesAuditTarget, succeeded: false, exception.Message, StudioCapability.BrowseDatabase, whole);
+                // The file is not there, or the store will not build: the gate has audited the refused read.
                 answer = new VolumeGate(null, null, exception.Message);
             }
         }

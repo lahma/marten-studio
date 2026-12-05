@@ -279,7 +279,7 @@ internal sealed class FisherStoreInfoService : IStoreInfoService
         {
             version = await session
                 .ReadAsync(
-                    new FisherResolvedScope(new StudioScope(storeKey, file.Identity, null), registration, store, file, file.Database),
+                    new FisherResolvedScope(new StudioScope(storeKey, file.Identity, null), registration, store, file, file.Database, [file]),
                     static connection => Convert.ToString(SqliteOverviewQueries.Scalar(connection, SqliteCatalogQueries.VersionSql), System.Globalization.CultureInfo.InvariantCulture), cancellationToken)
                 .ConfigureAwait(false);
         }
