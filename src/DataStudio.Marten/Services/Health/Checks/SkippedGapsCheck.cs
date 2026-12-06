@@ -13,10 +13,43 @@ namespace DataStudio.Marten.Services.Health.Checks;
 /// <param name="Starting">The mark it moved from.</param>
 /// <param name="Ending">The mark it moved to.</param>
 /// <param name="At">When, in server time.</param>
-internal sealed record SkippedGap(long Starting, long Ending, DateTimeOffset At)
+/// <param name="TenantId">
+/// Whose mark it was: the empty string for the store-global mark, a tenant's id for its own mark under per-tenant partitioned
+/// events. Two marks' sequences are unrelated, so skips of different marks are never compared or spanned.
+/// </param>
+/// <param name="Reason">Why (<c>Proven</c>, <c>LiveTransaction</c>, <c>WallClock</c>, <c>Manual</c>), or <see langword="null" /> when none was recorded.</param>
+/// <param name="Watched">
+/// Whether the daemon still checks the skipped numbers for late events (<c>closed_at is null</c>), or <see langword="null" />
+/// when the table has no <c>closed_at</c>.
+/// </param>
+internal sealed record SkippedGap(
+    long Starting,
+    long Ending,
+    DateTimeOffset At,
+    string TenantId = "",
+    string? Reason = null,
+    bool? Watched = null)
 {
     /// <summary>How many sequence numbers the move spans - the skipped ones and the committed ones between them.</summary>
     public long Spans => Math.Max(0, Ending - Starting);
+
+    /// <summary>Whether this is a skip of the store-global mark.</summary>
+    public bool IsStoreWide => TenantId.Length == 0;
+}
+
+/// <summary>What <c>mt_high_water_late_events</c> holds: events that committed inside a range already skipped.</summary>
+/// <param name="Total">How many were counted, at most <see cref="HealthEventQueries.MaxLateEventRows" /> + 1.</param>
+/// <param name="Recent">Of them, how many were detected in the last day.</param>
+/// <param name="Latest">The latest <c>detected_at</c>, or <see langword="null" /> when there are none.</param>
+/// <param name="Proven">Of them, how many were skipped as <c>Proven</c>: Marten logs these as errors, a bug in its detection.</param>
+/// <param name="Repaired">Of them, how many name a projection Marten rebuilt the stream for.</param>
+internal sealed record LateEventsFacts(long Total, long Recent, DateTimeOffset? Latest, long Proven, long Repaired)
+{
+    /// <summary>Whether the count was cut at its cap, so <see cref="Total" /> is "at least".</summary>
+    public bool Truncated => Total > HealthEventQueries.MaxLateEventRows;
+
+    /// <summary>The count to show: never above the cap.</summary>
+    public long Shown => Math.Min(Total, HealthEventQueries.MaxLateEventRows);
 }
 
 /// <summary>What D07 read.</summary>
@@ -27,7 +60,7 @@ internal sealed record SkippedGap(long Starting, long Ending, DateTimeOffset At)
 /// <param name="SkipDespiteLiveAfter"><c>Projections.SkipStaleGapsDespiteLiveTransactionsAfter</c> (unset by default).</param>
 /// <param name="AppendMode">The store's append mode.</param>
 /// <param name="ExclusiveLockOnConcurrentAppends"><c>Events.UseExclusiveLockOnConcurrentAppends</c>.</param>
-/// <param name="TenantPartitioned">Whether events are partitioned by tenant, whose per-tenant marks record no skips.</param>
+/// <param name="TenantPartitioned">Whether events are partitioned by tenant, which gives each tenant a mark and a sequence of its own.</param>
 internal sealed record SkippedGapsFacts(
     bool HasAsyncWork,
     IReadOnlyList<SkippedGap> Skips,
@@ -38,6 +71,9 @@ internal sealed record SkippedGapsFacts(
     bool ExclusiveLockOnConcurrentAppends,
     bool TenantPartitioned)
 {
+    /// <summary>The late events, or <see langword="null" /> when the database has no table for them.</summary>
+    public LateEventsFacts? LateEvents { get; init; }
+
     /// <summary>Whether the read was cut at its limit, so a count is "at least".</summary>
     public bool Truncated => Skips.Count >= HealthEventQueries.MaxSkipRows;
 
@@ -49,26 +85,35 @@ internal sealed record SkippedGapsFacts(
 }
 
 /// <summary>
-/// D07: the async daemon's high-water detector skipped gaps in the event sequence, recently.
+/// D07: the async daemon's high-water detector skipped gaps in the event sequence, or an event committed inside one it
+/// had skipped, recently.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>What a skip is</b>, at <c>V9.39.0</c> and <c>V9.50.2</c> (<c>HighWaterDetector.DetectInSafeZone</c> and
-/// <c>mt_mark_progression_with_skip</c>): when the mark has been held under a gap for
-/// <c>StaleSequenceThreshold</c> and the transaction evidence shows nobody alive who could still fill it - or the
-/// <c>SkipStaleGapsDespiteLiveTransactionsAfter</c> cap has run out, or the evidence is switched off - the detector
-/// moves the mark past it and, under <c>EnableAdvancedAsyncTracking</c>, records the move in
-/// <c>mt_high_water_skips</c>. Only the store-global mark records them; per-tenant marks never do.
+/// <b>What a skip is</b>, at <c>V10.0.0-rc.5</c> (<c>HighWaterDetector</c> and <c>EventProgressionSkippingTable</c>): when
+/// a mark has been held under a gap for <c>StaleSequenceThreshold</c> and the transaction evidence shows nobody alive who
+/// could still fill it - or the <c>SkipStaleGapsDespiteLiveTransactionsAfter</c> cap has run out, or the evidence is
+/// switched off - the detector moves the mark past it and, under <c>EnableAdvancedAsyncTracking</c>, records the move in
+/// <c>mt_high_water_skips</c> with its <c>reason</c>. The store-global mark records its skips under the empty
+/// <c>tenant_id</c>; under per-tenant partitioned events a tenant's own mark records its skips under the tenant's id, and
+/// its sequence is its own - so skips of different marks are never compared or spanned here.
 /// </para>
 /// <para>
-/// <b>Severity follows the configuration.</b> Under the defaults a skip is a range of numbers that rolled-back
-/// appends drew - lost numbers, not lost events - and is an Info. Where the configuration lets the detector skip past
-/// a live append, a skip in the last hour is a Warning: if that append committed afterwards, every async projection
-/// has already passed its events and will never see them.
+/// <b>What a late event is.</b> An event that commits inside a range already skipped. Marten 10 records it once in
+/// <c>mt_high_water_late_events</c> and rebuilds its stream in every async <i>single-stream</i> projection that handles it
+/// (<c>repaired_projections</c>); multi-stream projections and subscriptions are not repaired and never see it. One whose
+/// range was skipped as <c>Proven</c> is a bug in the detector, which Marten logs as an error.
 /// </para>
 /// <para>
-/// Tier 1: the newest <see cref="HealthEventQueries.MaxSkipRows" /> rows by primary key. The table exists only
-/// under advanced async tracking, so its absence is an expected state - K03 already suggests turning it on.
+/// <b>Severity.</b> Under the defaults a skip is a range of numbers that rolled-back appends drew - lost numbers, not lost
+/// events - and is an Info. A skip in the last hour is a Warning where the configuration may skip live appends, or where
+/// the skip's own recorded reason is <c>LiveTransaction</c> or <c>WallClock</c> (the configuration may have changed since;
+/// the reason is what happened). A late event in the last day is a Warning, whatever the skips.
+/// </para>
+/// <para>
+/// Tier 1: the newest <see cref="HealthEventQueries.MaxSkipRows" /> skips by time, and a bounded sum over the newest late
+/// events. The tables exist only under advanced async tracking (and, for the late events, Marten 10), so their absence is
+/// an expected state - K03 already suggests turning tracking on.
 /// </para>
 /// </remarks>
 [HealthCheck("D07", HealthArea.Daemon, HealthCostTier.Catalog, "Gaps were skipped")]
@@ -77,8 +122,14 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
     /// <summary>A skip this recent, under a configuration that may skip live appends, is a Warning.</summary>
     internal static readonly TimeSpan RecentWindow = TimeSpan.FromHours(1);
 
-    /// <summary>A skip this recent is worth saying anything about.</summary>
+    /// <summary>A skip or a late event this recent is worth saying anything about.</summary>
     internal static readonly TimeSpan DayWindow = TimeSpan.FromDays(1);
+
+    /// <summary>How many marks the "Skips by mark" line names before it says "and N more".</summary>
+    internal const int MarksListed = 5;
+
+    /// <summary>The longest tenant id the evidence prints.</summary>
+    private const int TenantNameLimit = 64;
 
     /// <summary>The projections screen, where D01's Explain sits beside a held mark.</summary>
     internal static string ProjectionsRoute => EventLinks.ProjectionsRoute;
@@ -124,8 +175,10 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
                 "mt_high_water_skips does not exist in this database yet; Marten creates it with the event store's next schema apply.");
         }
 
+        HighWaterSkipsShape skipsShape = HighWaterSkipsShape.Of(shape.Skips);
+
         IReadOnlyList<HighWaterSkipRow> rows = await context.Sql
-            .QueryAsync(HealthEventQueries.HighWaterSkips(shape.Schema), HealthEventQueries.ReadSkip, cancellationToken)
+            .QueryAsync(HealthEventQueries.HighWaterSkips(shape.Schema, skipsShape), HealthEventQueries.ReadSkip, cancellationToken)
             .ConfigureAwait(false);
 
         List<SkippedGap> skips = [];
@@ -133,7 +186,30 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
         {
             if (row is { Ending: { } ending, Starting: { } starting, At: { } at })
             {
-                skips.Add(new SkippedGap(starting, ending, at));
+                skips.Add(new SkippedGap(
+                    starting,
+                    ending,
+                    at,
+                    row.TenantId ?? string.Empty,
+                    row.Reason,
+                    skipsShape.HasClosedAt ? row.ClosedAt is null : null));
+            }
+        }
+
+        LateEventsFacts? late = null;
+        if (shape.LateEvents is { } lateTable && lateTable.Has("detected_at") && lateTable.Has("seq_id") && lateTable.Has("tenant_id"))
+        {
+            IReadOnlyList<LateEventsRow> lateRows = await context.Sql
+                .QueryAsync(
+                    HealthEventQueries.LateEvents(shape.Schema, LateEventsShape.Of(lateTable), (int)DayWindow.TotalSeconds),
+                    HealthEventQueries.ReadLateEvents,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (lateRows.Count > 0)
+            {
+                LateEventsRow row = lateRows[0];
+                late = new LateEventsFacts(row.Total, row.Recent, row.Latest, row.Proven, row.Repaired);
             }
         }
 
@@ -141,6 +217,7 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
         {
             Skips = skips,
             ServerNow = rows.Count > 0 ? rows[0].ServerNow : context.Now,
+            LateEvents = late,
         };
     }
 
@@ -155,60 +232,144 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
             return HealthVerdict.Quiet("The store registers no async projection or subscription, so the daemon has no mark to move.");
         }
 
-        string tenantNote = facts.TenantPartitioned
-            ? " This store partitions its events by tenant, and the per-tenant marks record no skips; only the store-global mark's are here."
+        LateEventsFacts? late = facts.LateEvents;
+        long lateToday = late?.Recent ?? 0;
+        string lateNote = late is { Total: > 0 }
+            ? " " + EventHealth.Count(late.Shown) + (late.Truncated ? " or more" : string.Empty)
+                + (late.Shown == 1 && !late.Truncated ? " late event is" : " late events are") + " recorded in mt_high_water_late_events"
+                + (late.Latest is { } lastLate ? ", the latest detected at " + EventHealth.Time(lastLate) : string.Empty) + "."
             : string.Empty;
 
-        if (facts.Skips.Count == 0)
+        if (facts.Skips.Count == 0 && lateToday == 0)
         {
-            return HealthVerdict.Quiet("mt_high_water_skips is empty: the daemon has never skipped a gap here." + tenantNote);
+            return HealthVerdict.Quiet("mt_high_water_skips is empty: the daemon has never skipped a gap here." + lateNote);
         }
 
         List<SkippedGap> day = [.. facts.Skips.Where(x => facts.ServerNow - x.At <= DayWindow)];
         List<SkippedGap> hour = [.. day.Where(x => facts.ServerNow - x.At <= RecentWindow)];
-        SkippedGap latest = facts.Skips.MaxBy(static x => x.At)!;
+        SkippedGap? latest = facts.Skips.MaxBy(static x => x.At);
 
-        if (day.Count == 0)
+        if (day.Count == 0 && lateToday == 0)
         {
             return HealthVerdict.Quiet(
-                "The latest skip was at " + EventHealth.Time(latest.At) + ", more than a day ago." + tenantNote);
+                "The latest skip was at " + EventHealth.Time(latest!.At) + ", more than a day ago." + lateNote);
         }
 
         bool recent = hour.Count > 0;
-        bool risky = facts.MaySkipLiveAppends;
-        HealthSeverity severity = recent && risky ? HealthSeverity.Warning : HealthSeverity.Info;
+        bool riskyConfiguration = facts.MaySkipLiveAppends;
+        bool riskyReasonToday = day.Any(static x => LiveReason(x.Reason));
+        bool riskyReasonRecent = hour.Any(static x => LiveReason(x.Reason));
+        HealthSeverity severity = (recent && (riskyConfiguration || riskyReasonRecent)) || lateToday > 0
+            ? HealthSeverity.Warning
+            : HealthSeverity.Info;
         string more = facts.Truncated && day.Count == facts.Skips.Count ? " or more" : string.Empty;
 
         List<HealthEvidence> evidence =
         [
             new("Skips in the last hour", EventHealth.Count(hour.Count) + (hour.Count == facts.Skips.Count ? more : string.Empty)),
             new("Skips in the last day", EventHealth.Count(day.Count) + more),
-            new("Latest skip", "#" + EventHealth.Count(latest.Starting) + " to #" + EventHealth.Count(latest.Ending)
-                + " (" + EventHealth.Count(latest.Spans) + " sequence numbers) at " + EventHealth.Time(latest.At)),
-            new("Projections.UseTransactionEvidenceForGapSkipping", facts.TransactionEvidence ? "true" : "false"),
-            new("Projections.SkipStaleGapsDespiteLiveTransactionsAfter", facts.SkipDespiteLiveAfter is { } cap ? EventHealth.Duration(cap) : "not set"),
-            new("Append mode", facts.AppendMode.ToString()),
         ];
 
-        string count = EventHealth.Count(recent ? hour.Count : day.Count) + (recent ? (hour.Count == facts.Skips.Count ? more : string.Empty) : more);
-        string span = recent ? "hour" : "day";
+        if (latest is not null)
+        {
+            evidence.Add(new("Latest skip", "#" + EventHealth.Count(latest.Starting) + " to #" + EventHealth.Count(latest.Ending)
+                + " (" + EventHealth.Count(latest.Spans) + " sequence numbers) at " + EventHealth.Time(latest.At) + ", " + Mark(latest.TenantId)));
+        }
+
+        if (day.Count > 0)
+        {
+            evidence.Add(new("Skips by mark (last day)", ByMark(day)));
+
+            if (day.Any(static x => x.Reason is not null))
+            {
+                evidence.Add(new("Skips by reason (last day)", ByReason(day)));
+            }
+        }
+
+        if (facts.Skips.Any(static x => x.Watched is not null))
+        {
+            int watched = facts.Skips.Count(static x => x.Watched == true);
+            evidence.Add(new("Skips still watched for late events", EventHealth.Count(watched) + (facts.Truncated ? " of the newest " + EventHealth.Count(facts.Skips.Count) : string.Empty)));
+        }
+
+        if (late is { Total: > 0 })
+        {
+            evidence.Add(new(
+                "Late events",
+                EventHealth.Count(late.Shown) + (late.Truncated ? " or more" : string.Empty) + " in all, "
+                + EventHealth.Count(late.Recent) + " in the last day"
+                + (late.Latest is { } latestLate ? ", the latest at " + EventHealth.Time(latestLate) : string.Empty)
+                + "; " + EventHealth.Count(late.Repaired) + " with a projection Marten rebuilt the stream for"));
+
+            if (late.Proven > 0)
+            {
+                evidence.Add(new("Late events skipped as Proven", EventHealth.Count(late.Proven)));
+            }
+        }
+
+        evidence.Add(new("Projections.UseTransactionEvidenceForGapSkipping", facts.TransactionEvidence ? "true" : "false"));
+        evidence.Add(new("Projections.SkipStaleGapsDespiteLiveTransactionsAfter", facts.SkipDespiteLiveAfter is { } cap ? EventHealth.Duration(cap) : "not set"));
+        evidence.Add(new("Append mode", facts.AppendMode.ToString()));
+
+        string title;
+        if (day.Count > 0)
+        {
+            string count = EventHealth.Count(recent ? hour.Count : day.Count) + (recent ? (hour.Count == facts.Skips.Count ? more : string.Empty) : more);
+            string span = recent ? "hour" : "day";
+            title = "The daemon skipped past gaps in the event sequence " + count + (count == "1" ? " time" : " times") + " in the last " + span;
+        }
+        else
+        {
+            title = EventHealth.Count(lateToday) + (lateToday == 1 ? " event" : " events")
+                + " committed inside a range of the event sequence the daemon had skipped, in the last day";
+        }
 
         return HealthVerdict.Of(new HealthFinding
         {
             Code = "D07",
             Severity = severity,
-            Title = "The daemon skipped past gaps in the event sequence " + count + (count == "1" ? " time" : " times") + " in the last " + span,
-            WhyItMatters = risky
-                ? "A skip moves the high-water mark past sequence numbers that were handed out and not committed, so the async "
-                    + "projections can go on. This store lets the detector do that while a transaction that could still fill the gap "
+            Title = title,
+            WhyItMatters = WhyItMatters(facts, day.Count > 0, riskyReasonToday),
+            Evidence = evidence,
+            Caveat =
+                "Read from mt_high_water_skips (the newest " + EventHealth.Count(HealthEventQueries.MaxSkipRows) + " rows by time), which records each move of a "
+                + "high-water mark past a gap, in server time: the store-wide mark's, and under per-tenant partitioned events each "
+                + "tenant's own, whose sequence is its own and never compared with another's. A skip spans the committed numbers "
+                + "between the old mark and the new one as well as the missing ones. Late events are read from "
+                + "mt_high_water_late_events, over its newest " + EventHealth.Count(HealthEventQueries.MaxLateEventRows) + " rows by sequence.",
+            Remedy = Remedy(facts, day.Count > 0),
+            Link = new HealthLink("Open the projections screen (Explain, while the mark is held)", ProjectionsRoute),
+        });
+    }
+
+    private static string WhyItMatters(SkippedGapsFacts facts, bool skippedToday, bool riskyReasonToday)
+    {
+        LateEventsFacts? late = facts.LateEvents;
+        bool hasLate = late is { Total: > 0 };
+        List<string> sentences = [];
+
+        if (skippedToday)
+        {
+            string skipSentence = "A skip moves the high-water mark past sequence numbers that were handed out and not committed, so the async "
+                + "projections can go on.";
+
+            if (facts.MaySkipLiveAppends)
+            {
+                sentences.Add(skipSentence + " This store lets the detector do that while a transaction that could still fill the gap "
                     + "may be alive - " + (facts.TransactionEvidence
                         ? "the SkipStaleGapsDespiteLiveTransactionsAfter cap is set, and past it the evidence is overruled"
                         : "UseTransactionEvidenceForGapSkipping is off, so a gap is skipped on the clock alone")
-                    + ". If such a transaction committed afterwards, its events sit inside a range every async projection and "
-                    + "subscription has already passed, and none of them will ever see those events. Explain, on the projections "
-                    + "screen while the mark is held, names the transactions that could be holding it."
-                : "A skip moves the high-water mark past sequence numbers that were handed out and not committed, so the async "
-                    + "projections can go on. With the transaction evidence on and no cap, Marten skips a gap only once nothing alive "
+                    + ".");
+            }
+            else if (riskyReasonToday)
+            {
+                sentences.Add(skipSentence + " This store skips a gap only once nothing alive could still fill it, but a skip recorded "
+                    + "with the reason LiveTransaction or WallClock was made while a transaction that could fill the gap may have been alive "
+                    + "(the configuration may have changed since; the reason is what happened).");
+            }
+            else
+            {
+                sentences.Add(skipSentence + " With the transaction evidence on and no cap, Marten skips a gap only once nothing alive "
                     + "could still fill it, so each of these is a range of numbers drawn by appends that rolled back - lost numbers, "
                     + "not lost events. Many of them mean many failed appends: "
                     + (facts.AppendMode == EventAppendMode.Rich
@@ -216,18 +377,86 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
                             + "the tombstones did not cover."
                         : "under " + facts.AppendMode + " appends an append that fails inside mt_quick_append_events after drawing "
                             + "its numbers - two appends racing past one version check, most often - leaves a gap rather than a "
-                            + "tombstone."),
-            Evidence = evidence,
-            Caveat =
-                "Read from mt_high_water_skips, which records each move of the store-global mark past a gap, in server time; a skip "
-                + "spans the committed numbers between the old mark and the new one as well as the missing ones."
-                + tenantNote,
-            Remedy = Remedy(facts),
-            Link = new HealthLink("Open the projections screen (Explain, while the mark is held)", ProjectionsRoute),
-        });
+                            + "tombstone."));
+            }
+        }
+
+        if (hasLate || (skippedToday && (facts.MaySkipLiveAppends || riskyReasonToday)))
+        {
+            sentences.Add(
+                "If such a transaction committed afterwards, its events sit inside a range the daemon has already passed. On Marten 10 a "
+                + "late event is taken in by the async single-stream projections that handle it - Marten rebuilds the stream in each, and "
+                + "mt_high_water_late_events.repaired_projections lists them - while multi-stream projections and subscriptions never see "
+                + "it.");
+        }
+
+        if (hasLate)
+        {
+            sentences.Add("Marten recorded " + (late!.Recent > 0
+                ? EventHealth.Count(late.Recent) + (late.Recent == 1 ? " such event" : " such events") + " in the last day."
+                : "such events earlier."));
+        }
+
+        if (late is { Proven: > 0 })
+        {
+            sentences.Add(
+                "One or more of them were in a range skipped as Proven: the detector found nothing alive that could fill it, and an event "
+                + "committed in it anyway. Marten logs that as an error - a bug in its high-water detection, not a configuration "
+                + "problem - so it is worth reporting to Marten with the late event's row.");
+        }
+
+        if (skippedToday && (facts.MaySkipLiveAppends || riskyReasonToday))
+        {
+            sentences.Add("Explain, on the projections screen while the mark is held, names the transactions that could be holding it.");
+        }
+
+        return string.Join(' ', sentences);
     }
 
-    private static HealthRemedy? Remedy(SkippedGapsFacts facts)
+    /// <summary>Whether a recorded skip reason says the detector skipped past something that could still have been alive.</summary>
+    internal static bool LiveReason(string? reason) =>
+        string.Equals(reason, "LiveTransaction", StringComparison.Ordinal) || string.Equals(reason, "WallClock", StringComparison.Ordinal);
+
+    /// <summary>Names a mark: the store-wide one, or one tenant's own.</summary>
+    internal static string Mark(string tenantId)
+    {
+        ArgumentNullException.ThrowIfNull(tenantId);
+
+        if (tenantId.Length == 0)
+        {
+            return "the store-wide mark";
+        }
+
+        string name = tenantId.Length > TenantNameLimit ? tenantId[..TenantNameLimit] + "…" : tenantId;
+
+        return "tenant " + name + "'s mark";
+    }
+
+    private static string ByMark(List<SkippedGap> skips)
+    {
+        List<(string Mark, int Count)> groups =
+        [
+            .. skips.GroupBy(static x => x.TenantId, StringComparer.Ordinal)
+                .Select(static x => (Mark: Mark(x.Key), Count: x.Count()))
+                .OrderByDescending(static x => x.Count)
+                .ThenBy(static x => x.Mark, StringComparer.Ordinal),
+        ];
+
+        string listed = string.Join(", ", groups.Take(MarksListed).Select(static x => x.Mark + ": " + EventHealth.Count(x.Count)));
+
+        return groups.Count > MarksListed ? listed + ", and " + EventHealth.Count(groups.Count - MarksListed) + " more" : listed;
+    }
+
+    private static string ByReason(List<SkippedGap> skips) =>
+        string.Join(
+            ", ",
+            skips.GroupBy(static x => x.Reason ?? "no reason recorded", StringComparer.Ordinal)
+                .Select(static x => (Reason: x.Key, Count: x.Count()))
+                .OrderByDescending(static x => x.Count)
+                .ThenBy(static x => x.Reason, StringComparer.Ordinal)
+                .Select(static x => x.Reason + ": " + EventHealth.Count(x.Count)));
+
+    private static HealthRemedy? Remedy(SkippedGapsFacts facts, bool skippedToday)
     {
         if (!facts.TransactionEvidence)
         {
@@ -247,7 +476,7 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
                 + "chose, and make it longer than your longest legitimate append.");
         }
 
-        if (facts.AppendMode != EventAppendMode.Rich && !facts.ExclusiveLockOnConcurrentAppends)
+        if (skippedToday && facts.AppendMode != EventAppendMode.Rich && !facts.ExclusiveLockOnConcurrentAppends)
         {
             return new HealthRemedy(
                 "opts.Events.UseExclusiveLockOnConcurrentAppends = true;",

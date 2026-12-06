@@ -125,7 +125,73 @@ internal sealed record TrafficProfileShape(
 /// <param name="Ending">The mark the detector moved to, or <see langword="null" /> on the row that only carries the clock.</param>
 /// <param name="Starting">The mark it moved from.</param>
 /// <param name="At">When, in server time.</param>
-internal sealed record HighWaterSkipRow(DateTimeOffset ServerNow, long? Ending, long? Starting, DateTimeOffset? At);
+/// <param name="TenantId">
+/// <c>tenant_id</c>: the empty string for the store-global mark, a tenant's id for its own mark under per-tenant
+/// partitioned events; <see langword="null" /> when the table has no such column (a schema before Marten 10's).
+/// </param>
+/// <param name="Reason">
+/// <c>reason</c> (<c>Proven</c>, <c>LiveTransaction</c>, <c>WallClock</c>, <c>Manual</c>); <see langword="null" /> for a skip
+/// recorded without one, and when the table has no such column.
+/// </param>
+/// <param name="ClosedAt">
+/// <c>closed_at</c>: when the daemon stopped checking the skipped numbers for late events, or <see langword="null" /> while it
+/// still does - and when the table has no such column, which <see cref="HighWaterSkipsShape.HasClosedAt" /> tells apart.
+/// </param>
+internal sealed record HighWaterSkipRow(
+    DateTimeOffset ServerNow,
+    long? Ending,
+    long? Starting,
+    DateTimeOffset? At,
+    string? TenantId = null,
+    string? Reason = null,
+    DateTimeOffset? ClosedAt = null);
+
+/// <summary>Which of the optional columns of <c>mt_high_water_skips</c> the database has.</summary>
+/// <param name="HasTenantId"><c>tenant_id</c>.</param>
+/// <param name="HasReason"><c>reason</c>.</param>
+/// <param name="HasClosedAt"><c>closed_at</c>.</param>
+internal sealed record HighWaterSkipsShape(bool HasTenantId, bool HasReason, bool HasClosedAt)
+{
+    /// <summary>The shape of a table with every column Marten 10 gives it.</summary>
+    public static HighWaterSkipsShape Full { get; } = new(true, true, true);
+
+    /// <summary>Reads the shape off the catalog's listing of the table.</summary>
+    public static HighWaterSkipsShape Of(EventStoreRelation table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+
+        return new HighWaterSkipsShape(table.Has("tenant_id"), table.Has("reason"), table.Has("closed_at"));
+    }
+}
+
+/// <summary>Which of the optional columns of <c>mt_high_water_late_events</c> the database has.</summary>
+/// <param name="HasSkipReason"><c>skip_reason</c>.</param>
+/// <param name="HasRepairedProjections"><c>repaired_projections</c>.</param>
+internal sealed record LateEventsShape(bool HasSkipReason, bool HasRepairedProjections)
+{
+    /// <summary>The shape of a table with every column Marten 10 gives it.</summary>
+    public static LateEventsShape Full { get; } = new(true, true);
+
+    /// <summary>Reads the shape off the catalog's listing of the table.</summary>
+    public static LateEventsShape Of(EventStoreRelation table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+
+        return new LateEventsShape(table.Has("skip_reason"), table.Has("repaired_projections"));
+    }
+}
+
+/// <summary>What <c>mt_high_water_late_events</c> holds, summed over its newest rows, with the server's clock.</summary>
+/// <param name="ServerNow">The server's <c>transaction_timestamp()</c>.</param>
+/// <param name="Total">
+/// How many late events were counted, at most <see cref="HealthEventQueries.MaxLateEventRows" /> + 1; one more than the cap
+/// means "the cap or more".
+/// </param>
+/// <param name="Recent">Of them, how many were detected within the window the statement was given.</param>
+/// <param name="Latest">The latest <c>detected_at</c>, or <see langword="null" /> when there are none.</param>
+/// <param name="Proven">Of them, how many were skipped with the reason <c>Proven</c>: a bug in high-water detection.</param>
+/// <param name="Repaired">Of them, how many have a non-empty <c>repaired_projections</c>.</param>
+internal sealed record LateEventsRow(DateTimeOffset ServerNow, long Total, long Recent, DateTimeOffset? Latest, long Proven, long Repaired);
 
 /// <summary>One progression row as D08 reads it, with the server's clock.</summary>
 /// <param name="ServerNow">The server's <c>transaction_timestamp()</c>.</param>
@@ -182,7 +248,8 @@ internal sealed record EmptySnapshotRow(string Kind, string? Stream, string? Ten
 /// <see cref="EventStoreShape" />, <see cref="EventStatistics" /> and <see cref="DcbTagVersion" /> read the
 /// catalog, <c>pg_stats</c> and the statistics collector's own functions, and touch no event table - which is what
 /// keeps E05-E08 at tier 1. <see cref="HighWaterSkips" /> reads the newest rows of <c>mt_high_water_skips</c> by
-/// its primary key and <see cref="ProgressionModes" /> a few dozen rows of <c>mt_event_progression</c>, each taking
+/// time, <see cref="LateEvents" /> sums the newest thousand of <c>mt_high_water_late_events</c> by its primary key and
+/// <see cref="ProgressionModes" /> reads a few dozen rows of <c>mt_event_progression</c>, each taking
 /// the <c>AccessShareLock</c> a plain read takes on what it reads. <see cref="TrafficProfile" /> is the one tier-2
 /// statement: one backward scan of <c>mt_events</c>' primary key, cut by a <c>limit</c>. None calls a function that locks what it lists
 /// (D27: no <c>pg_partition_*</c>, no size function) - a partition tree is walked through <c>pg_inherits</c>.
@@ -204,11 +271,22 @@ internal static class HealthEventQueries
 
     /// <summary>
     /// Every gap the high-water detector skipped (<c>EventProgressionSkippingTable.Name</c>, verified at
-    /// <c>V9.39.0</c> and <c>V9.50.2</c>): <c>ending_sequence</c> (primary key), <c>starting_sequence</c> and a
-    /// <c>timestamp</c> defaulting to <c>transaction_timestamp()</c>. Created only under
+    /// <c>V10.0.0-rc.5</c>): <c>ending_sequence</c> and <c>tenant_id</c> (primary key; <c>''</c> is the store-global mark),
+    /// <c>starting_sequence</c>, a <c>timestamp</c> defaulting to <c>transaction_timestamp()</c>, <c>reason</c>, <c>gaps</c> and
+    /// <c>closed_at</c>; the last four and <c>tenant_id</c> arrive with Marten 10's migration. Created only under
     /// <c>Events.EnableAdvancedAsyncTracking</c>.
     /// </summary>
     public const string HighWaterSkipsTable = "mt_high_water_skips";
+
+    /// <summary>
+    /// The late events Marten 10 records (<c>LateEventsTable.Name</c>, verified at <c>V10.0.0-rc.5</c>): one row per event that
+    /// committed inside a sequence range the high-water mark had already skipped, with the reason for that skip, when it was
+    /// detected and the async single-stream projections Marten rebuilt the stream for.
+    /// </summary>
+    public const string LateEventsTable = "mt_high_water_late_events";
+
+    /// <summary>The <c>reason</c> a late event's skip carries when the detector proved nothing alive could fill the range.</summary>
+    public const string ProvenReason = "Proven";
 
     /// <summary>
     /// The DCB side table (<c>DcbTagVersionTable</c>, #4591): one row per tag value, its <c>version</c> bumped on
@@ -276,6 +354,9 @@ internal static class HealthEventQueries
     /// <summary>How many skips <see cref="HighWaterSkips" /> returns, newest first.</summary>
     public const int MaxSkipRows = 100;
 
+    /// <summary>How many late events <see cref="LateEvents" /> counts; it reads one more, so 1,001 says "1,000 or more".</summary>
+    public const int MaxLateEventRows = 1_000;
+
     /// <summary>How many progression rows <see cref="ProgressionModes" /> returns.</summary>
     public const int MaxProgressionRows = 1_000;
 
@@ -287,7 +368,7 @@ internal static class HealthEventQueries
 
     /// <summary>The tables <see cref="EventStoreShape" /> asks the catalog about.</summary>
     internal static readonly string[] ShapeTables =
-        [EventsTable, StreamsTable, ProgressionTable, HighWaterSkipsTable, DcbTagVersionTable];
+        [EventsTable, StreamsTable, ProgressionTable, HighWaterSkipsTable, LateEventsTable, DcbTagVersionTable];
 
     /// <summary>The tables <see cref="EventStatistics" /> reads <c>pg_stats</c> for.</summary>
     internal static readonly string[] StatisticsTables = [EventsTable, StreamsTable];
@@ -786,31 +867,47 @@ internal static class HealthEventQueries
     }
 
     /// <summary>
-    /// The newest <see cref="MaxSkipRows" /> rows of <c>mt_high_water_skips</c>, by its primary key, and the
-    /// server's clock - always at least one row, so the clock is there when no gap was ever skipped.
+    /// The newest <see cref="MaxSkipRows" /> rows of <c>mt_high_water_skips</c>, by time, and the server's clock - always at
+    /// least one row, so the clock is there when no gap was ever skipped.
     /// </summary>
     /// <param name="eventSchema">The event store's schema. The table must exist.</param>
+    /// <param name="shape">
+    /// Which of its optional columns exist: one the database does not have yet (a schema before Marten 10's migration) is read as
+    /// <c>null</c>, so the statement never names a column that is not there.
+    /// </param>
     /// <remarks>
-    /// <c>ending_sequence</c> only ever grows - it is the mark the detector moved to, and Marten's
-    /// <c>mt_mark_progression_with_skip</c> inserts it with <c>on conflict do nothing</c> - so the newest skips
-    /// are the last in its primary key, and this is one backward index scan of at most
-    /// <see cref="MaxSkipRows" /> entries however long the table has grown. Columns: <c>server_now</c>,
-    /// <c>ending_sequence</c>, <c>starting_sequence</c>, <c>skipped_at</c>.
+    /// <para>
+    /// The primary key is <c>(ending_sequence, tenant_id)</c>, and a tenant's own mark under per-tenant partitioned events has a
+    /// sequence of its own, so <c>ending_sequence</c> no longer says which skip is newest across marks: the order is
+    /// <c>timestamp</c>, then the mark, then the sequence. The table holds one row per skipped range and the read keeps the top
+    /// <see cref="MaxSkipRows" /> of it, so it is a bounded sort of a small table, not an index walk.
+    /// </para>
+    /// <para>
+    /// Columns: <c>server_now</c>, <c>ending_sequence</c>, <c>starting_sequence</c>, <c>skipped_at</c>, <c>tenant_id</c>,
+    /// <c>reason</c>, <c>closed_at</c>.
+    /// </para>
     /// </remarks>
-    public static HealthQuery HighWaterSkips(string eventSchema)
+    public static HealthQuery HighWaterSkips(string eventSchema, HighWaterSkipsShape? shape = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(eventSchema);
 
+        shape ??= HighWaterSkipsShape.Full;
+
         string sql =
-            "select pg_catalog.transaction_timestamp() as server_now, k.ending_sequence, k.starting_sequence, k.skipped_at\n"
+            "select pg_catalog.transaction_timestamp() as server_now, k.ending_sequence, k.starting_sequence, k.skipped_at, "
+            + "k.tenant_id, k.reason, k.closed_at\n"
             + "from (values (1)) as one(x)\n"
             + "left join lateral (\n"
-            + "  select s.ending_sequence, s.starting_sequence, s.\"timestamp\" as skipped_at\n"
+            + "  select s.ending_sequence, s.starting_sequence, s.\"timestamp\" as skipped_at,\n"
+            + "         " + (shape.HasTenantId ? "s.tenant_id::text" : "null::text") + " as tenant_id,\n"
+            + "         " + (shape.HasReason ? "s.reason::text" : "null::text") + " as reason,\n"
+            + "         " + (shape.HasClosedAt ? "s.closed_at" : "null::timestamptz") + " as closed_at\n"
             + "    from " + SqlIdentifier.Qualify(eventSchema, HighWaterSkipsTable) + " s\n"
-            + "   order by s.ending_sequence desc\n"
+            + "   order by s.\"timestamp\" desc nulls last, "
+            + (shape.HasTenantId ? "s.tenant_id, " : string.Empty) + "s.ending_sequence desc\n"
             + "   limit @limit\n"
             + ") k on true\n"
-            + "order by k.ending_sequence desc nulls last";
+            + "order by k.skipped_at desc nulls last, k.tenant_id, k.ending_sequence desc nulls last";
 
         return new HealthQuery(sql, [Integer("limit", MaxSkipRows)]);
     }
@@ -824,7 +921,74 @@ internal static class HealthEventQueries
             reader.GetFieldValue<DateTimeOffset>(0),
             NullableInt64(reader, 1),
             NullableInt64(reader, 2),
-            NullableTimestamp(reader, 3));
+            NullableTimestamp(reader, 3),
+            reader.IsDBNull(4) ? null : reader.GetString(4),
+            reader.IsDBNull(5) ? null : reader.GetString(5),
+            NullableTimestamp(reader, 6));
+    }
+
+    /// <summary>
+    /// What <c>mt_high_water_late_events</c> holds - how many late events, how many were detected within
+    /// <paramref name="windowSeconds" />, the latest time, how many were skipped as <see cref="ProvenReason" /> and how many have a
+    /// repaired projection - and the server's clock, as one row.
+    /// </summary>
+    /// <param name="eventSchema">The event store's schema. The table must exist.</param>
+    /// <param name="shape">Which of its optional columns exist; one that is not there reads as none.</param>
+    /// <param name="windowSeconds">The length of "recent", in seconds, measured back from the server's clock.</param>
+    /// <remarks>
+    /// <para>
+    /// Bounded: the sums run over a subquery of at most <see cref="MaxLateEventRows" /> + 1 rows - the newest by primary key,
+    /// <c>(seq_id, tenant_id)</c>, an index walk - so a table that grew large costs the same, and a <c>Total</c> of
+    /// <see cref="MaxLateEventRows" /> + 1 means the cap or more. Every value is a parameter.
+    /// </para>
+    /// <para>
+    /// Columns: <c>server_now</c>, <c>total</c>, <c>recent</c>, <c>latest</c>, <c>proven</c>, <c>repaired</c>.
+    /// </para>
+    /// </remarks>
+    public static HealthQuery LateEvents(string eventSchema, LateEventsShape? shape = null, int windowSeconds = 86_400)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(eventSchema);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(windowSeconds);
+
+        shape ??= LateEventsShape.Full;
+
+        string sql =
+            "select pg_catalog.transaction_timestamp() as server_now,\n"
+            + "       pg_catalog.count(*) as total,\n"
+            + "       pg_catalog.count(*) filter (where l.detected_at >= pg_catalog.transaction_timestamp() - (@window_seconds * interval '1 second')) as recent,\n"
+            + "       pg_catalog.max(l.detected_at) as latest,\n"
+            + "       pg_catalog.count(*) filter (where l.skip_reason = @proven) as proven,\n"
+            + "       pg_catalog.count(*) filter (where coalesce(pg_catalog.cardinality(l.repaired_projections), 0) > 0) as repaired\n"
+            + "  from (\n"
+            + "    select e.detected_at,\n"
+            + "           " + (shape.HasSkipReason ? "e.skip_reason::text" : "null::text") + " as skip_reason,\n"
+            + "           " + (shape.HasRepairedProjections ? "e.repaired_projections" : "null::text[]") + " as repaired_projections\n"
+            + "      from " + SqlIdentifier.Qualify(eventSchema, LateEventsTable) + " e\n"
+            + "     order by e.seq_id desc, e.tenant_id desc\n"
+            + "     limit @limit\n"
+            + "  ) l";
+
+        return new HealthQuery(
+            sql,
+            [
+                Integer("window_seconds", windowSeconds),
+                Text("proven", ProvenReason),
+                Integer("limit", MaxLateEventRows + 1),
+            ]);
+    }
+
+    /// <summary>Reads the one row of <see cref="LateEvents" />.</summary>
+    public static LateEventsRow ReadLateEvents(NpgsqlDataReader reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+
+        return new LateEventsRow(
+            reader.GetFieldValue<DateTimeOffset>(0),
+            reader.GetInt64(1),
+            reader.GetInt64(2),
+            NullableTimestamp(reader, 3),
+            reader.GetInt64(4),
+            reader.GetInt64(5));
     }
 
     /// <summary>
