@@ -312,6 +312,12 @@ internal abstract class StoreText
     /// <summary>What the projections page and the parked identities page say when the store's list does not exist yet: one quiet sentence.</summary>
     public abstract string ParkedIdentitiesNotCreated { get; }
 
+    /// <summary>
+    /// What the projections page and the parked identities page say, in one quiet sentence, to a visitor pinned to one tenant when the store records its parked identities without a tenant in a database that
+    /// is not that tenant's alone: it names no other tenant and gives no count.
+    /// </summary>
+    public abstract string ParkedIdentitiesNotAttributable { get; }
+
     /// <summary>What the parked identities page says, reached by its address, for a store that does not park an identity.</summary>
     public abstract string ParkedIdentitiesUnsupported { get; }
 

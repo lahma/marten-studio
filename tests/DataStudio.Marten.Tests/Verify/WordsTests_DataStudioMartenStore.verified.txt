@@ -214,6 +214,9 @@ No identity is parked here for this projection and shard.
 [ParkedIdentitiesNoneTitle]
 Nothing parked
 
+[ParkedIdentitiesNotAttributable]
+Marten records this database's parked identities without their tenant, so they cannot be listed for one tenant. Select All tenants to see them.
+
 [ParkedIdentitiesNotCreated]
 This database's event schema has no mt_parked_identities table yet, so no identity is parked. Marten 10 creates it when it migrates the event store.
 
