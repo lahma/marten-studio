@@ -169,7 +169,7 @@ public class DaemonEventChecksLiveTests(PostgresFixture postgres, GapSkipServerF
         Evidence(finding, "Skips by mark (last day)").Should().Be("the store-wide mark: 3");
         Evidence(finding, "Skips by reason (last day)").Should().Be("LiveTransaction: 1, Manual: 1, Proven: 1");
         Evidence(finding, "Skips still watched for late events").Should().Be("2", "the Manual skip's closed_at is set");
-        Evidence(finding, "Late events").Should().StartWith("2 in all, 2 in the last day, the latest at ").And.EndWith("; 1 settled by the async single-stream projections (each rebuilt the stream, or does not handle the event)");
+        Evidence(finding, "Late events").Should().StartWith("2 in all, 2 in the last day, the latest at ").And.EndWith("; 1 settled by at least one async single-stream projection (each rebuilt the stream, or does not handle the event)");
         Evidence(finding, "Late events skipped as Proven").Should().Be("1");
         finding.Finding.WhyItMatters.Should().Contain("logs that as an error").And.Contain("every subscription never sees it");
 
@@ -205,6 +205,14 @@ public class DaemonEventChecksLiveTests(PostgresFixture postgres, GapSkipServerF
             $"insert into {skips} (ending_sequence, tenant_id, starting_sequence, reason, timestamp) values "
             + "(40, '', 20, 'Proven', now() - interval '3 hours'), (40, 'redwood-inc', 5, 'Proven', now() - interval '2 hours'), "
             + "(12, 'bluebird-ltd', 3, 'WallClock', now() - interval '5 hours')");
+
+        // A hundred older skips of one tenant with high sequence numbers (its own): enough to fill the read's 100 rows if it
+        // were ordered by ending_sequence, which would push the three recent skips of lower-numbered marks out of it. Ordered
+        // by time - what a partitioned store needs, and what the gather's TenantPartitioned fact selects - they stay in.
+        await EventHealthData.ExecuteAsync(
+            postgres,
+            $"insert into {skips} (ending_sequence, tenant_id, starting_sequence, reason, timestamp) "
+            + "select 1000 + g, 'redwood-inc', 900 + g, 'Proven', now() - interval '2 days' from generate_series(1, 100) as g");
         await EventHealthData.ExecuteAsync(
             postgres,
             $"insert into {lateEvents} (seq_id, tenant_id, stream_id, event_type, skip_starting_sequence, skip_ending_sequence, skip_reason, detected_at) values "
@@ -217,6 +225,7 @@ public class DaemonEventChecksLiveTests(PostgresFixture postgres, GapSkipServerF
 
         HealthReportFinding finding = report.Findings.Should().ContainSingle(static x => x.Code == "D07").Subject;
         finding.Severity.Should().Be(HealthSeverity.Warning, "a late event in the last day");
+        Evidence(finding, "Skips in the last day").Should().Be("3", "a partitioned store's skips are read newest by time, so the 100 old high-numbered rows do not crowd the recent ones out");
         Evidence(finding, "Skips by mark (last day)").Should().Be("the store-wide mark: 1; 2 tenants' own marks: 1, 1");
         Evidence(finding, "Latest skip").Should().StartWith("#5 to #40 (35 sequence numbers) at ").And.EndWith(", a tenant's own mark");
         Evidence(finding, "Skips by reason (last day)").Should().Be("Proven: 2, WallClock: 1");
@@ -236,6 +245,36 @@ public class DaemonEventChecksLiveTests(PostgresFixture postgres, GapSkipServerF
         everything.Should().NotContain("redwood").And.NotContain("bluebird");
 
         (await FingerprintAsync(host, skips, lateEvents)).Should().Be(before, "a health read writes nothing to either table");
+    }
+
+    /// <summary>
+    /// Without per-tenant partitioning every skip is the store-wide mark's and the read walks the primary key: the newest
+    /// hundred by <c>ending_sequence</c>. Data of that shape cannot occur naturally - the sequence only grows, so it is time order -
+    /// which is what makes it the pin for the gather's <c>TenantPartitioned</c> wiring: a hundred high-numbered old rows crowd
+    /// out one recent low-numbered one only if the read is ordered by the sequence, as it must be here.
+    /// </summary>
+    [PostgresFact]
+    [HealthQuiet("D07")]
+    public async Task An_unpartitioned_store_reads_its_skips_by_the_primary_key_not_by_time()
+    {
+        await using EventHealthHost host = await EventHealthHost.CreateAsync(postgres, "health_d07_unpartitioned");
+
+        string skips = SqlIdentifier.Qualify(host.EventSchema, HealthEventQueries.HighWaterSkipsTable);
+
+        await EventHealthData.ExecuteAsync(
+            postgres,
+            $"insert into {skips} (ending_sequence, starting_sequence, reason, timestamp) "
+            + "select 1000 + g, 900 + g, 'Proven', now() - interval '2 days' from generate_series(1, 100) as g");
+        await EventHealthData.ExecuteAsync(
+            postgres,
+            $"insert into {skips} (ending_sequence, starting_sequence, reason, timestamp) values (5, 1, 'Proven', now() - interval '10 minutes')");
+
+        HealthReport report = await host.ReportAsync();
+
+        report.Findings.Should().NotContain(static x => x.Code == "D07", "the read is the primary key's last hundred rows, all of them two days old");
+        HealthCheckStatus status = EventHealthHost.Status(report, "D07");
+        status.Outcome.Should().Be(HealthCheckOutcome.Checked, status.Problem);
+        status.Note.Should().Contain("more than a day ago");
     }
 
     /// <summary>

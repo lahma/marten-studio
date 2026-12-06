@@ -341,7 +341,7 @@ once in `mt_high_water_late_events`, and a daemon that runs the shard - in some 
 async **single-stream** projections: each rebuilds the event's stream, or does not handle the event, and
 `repaired_projections` lists the ones that have. **Every other async projection (multi-stream, event and flat-table
 projections) and every subscription never sees it.** The **Late events** line gives how many were recorded, how many in the
-last day, the latest time and how many are settled by the single-stream projections (a non-empty `repaired_projections`).
+last day, the latest time and how many are settled by at least one single-stream projection (a non-empty `repaired_projections`).
 The read covers the 1,000 late events with the highest sequence numbers (under per-tenant partitioned events, sequences of
 different tenants), so once the table holds more, every count is capped at 1,000 and reads "or more". A late event detected in
 the last day is a Warning on its own, and D07 reports it even with no skip in the day. One whose range was skipped as

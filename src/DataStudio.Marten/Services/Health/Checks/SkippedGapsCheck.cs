@@ -331,7 +331,7 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
                 late.Text(late.Total) + " in all, "
                 + late.Text(late.Recent) + " in the last day"
                 + (late.Latest is { } latestLate ? ", the latest at " + EventHealth.Time(latestLate) : string.Empty)
-                + "; " + late.Text(late.Repaired) + " settled by the async single-stream projections (each rebuilt the stream, or does not handle the event)"));
+                + "; " + late.Text(late.Repaired) + " settled by at least one async single-stream projection (each rebuilt the stream, or does not handle the event)"));
 
             if (late.Proven > 0)
             {
@@ -444,7 +444,7 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
         if (late is { Proven: > 0 })
         {
             sentences.Add(
-                "One or more of them were in a range skipped as Proven: the detector found nothing alive that could fill it, and an event "
+                "One or more of these late events were in a range skipped as Proven: the detector found nothing alive that could fill it, and an event "
                 + "committed in it anyway. Marten logs that as an error - a bug in its high-water detection, not a configuration "
                 + "problem - so it is worth reporting to Marten with the late event's row.");
         }
