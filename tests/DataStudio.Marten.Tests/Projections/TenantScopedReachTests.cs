@@ -251,14 +251,45 @@ public partial class TenantScopedReachTests
     }
 
     /// <summary>
-    /// A database the tenancy also writes untenanted data to - <c>AsDefault()</c> - is not exclusively
-    /// anybody's, and the whole-database question is asked again.
+    /// Task 5b4v: a static tenancy's default database (<c>AsDefault()</c>) with default-tenant usage off - what <c>MultiTenantedDatabases</c>
+    /// configures - is acme's alone, since Marten refuses every untenanted session there: the tenant question is the only one asked.
     /// </summary>
     [Theory]
     [MemberData(nameof(TenantOrDatabaseOperations))]
-    public async Task The_default_database_is_never_exclusively_one_tenants(string action)
+    public async Task The_default_database_where_marten_refuses_untenanted_sessions_needs_only_the_tenant(string action)
     {
         await using Harness harness = await Harness.DatabasePerTenantAsync(primaryIsDefault: true);
+        harness.Policies.Allow(resource => resource.DatabaseIdentifier == harness.Database && resource.TenantId == Acme);
+
+        Exception? thrown = null;
+        try
+        {
+            await harness.RunAsync(action, harness.Scope(Acme));
+        }
+        catch (Exception exception)
+        {
+            thrown = exception;
+        }
+
+        thrown.Should().NotBeNull("nothing is listening at this connection string");
+        (thrown is StudioNotAuthorizedException).Should().BeFalse("the default database holds acme and no one else's");
+
+        harness.Policies.Calls.Should().NotContain(
+            x => x.Resource.TenantId == null,
+            "no untenanted session reaches this database, so there is nothing wider to ask about");
+    }
+
+    /// <summary>
+    /// A database the tenancy also writes untenanted data to - <c>AsDefault()</c> with default-tenant usage on - is not exclusively
+    /// anybody's, and the whole-database question is asked again. (Task 5b4v: with the usage off, which is what
+    /// <c>MultiTenantedDatabases</c> configures, Marten refuses every untenanted session there and the answer is the other one - see
+    /// <c>DatabaseReachExclusiveTests</c>.)
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TenantOrDatabaseOperations))]
+    public async Task The_default_database_where_untenanted_sessions_are_allowed_is_never_exclusively_one_tenants(string action)
+    {
+        await using Harness harness = await Harness.DatabasePerTenantAsync(primaryIsDefault: true, defaultTenantUsage: true);
         harness.Policies.Allow(resource => resource.DatabaseIdentifier == harness.Database && resource.TenantId == Acme);
 
         Func<Task> running = () => harness.RunAsync(action, harness.Scope(Acme));
@@ -383,23 +414,36 @@ public partial class TenantScopedReachTests
         /// and no default.
         /// </param>
         /// <param name="moreTenants">Tenants the host lists beyond acme and globex.</param>
+        /// <param name="defaultTenantUsage">
+        /// Set <c>Advanced.DefaultTenantUsageEnabled</c> to <see langword="true" /> after the tenancy, which switched it off: untenanted
+        /// sessions may then reach the default database.
+        /// </param>
         public static Task<Harness> DatabasePerTenantAsync(
             bool primaryIsDefault,
             string[]? primaryTenants = null,
             bool observe = false,
             bool dynamicShape = false,
-            string[]? moreTenants = null) =>
+            string[]? moreTenants = null,
+            bool defaultTenantUsage = false) =>
             CreateAsync(
-                options => options.MultiTenantedDatabases(tenancy =>
+                options =>
                 {
-                    var primary = tenancy.AddMultipleTenantDatabase(PrimaryConnectionString, "primary").ForTenants(primaryTenants ?? [Acme]);
-                    if (primaryIsDefault)
+                    options.MultiTenantedDatabases(tenancy =>
                     {
-                        primary.AsDefault();
-                    }
+                        var primary = tenancy.AddMultipleTenantDatabase(PrimaryConnectionString, "primary").ForTenants(primaryTenants ?? [Acme]);
+                        if (primaryIsDefault)
+                        {
+                            primary.AsDefault();
+                        }
 
-                    tenancy.AddMultipleTenantDatabase(SecondaryConnectionString, "secondary").ForTenants(Globex);
-                }),
+                        tenancy.AddMultipleTenantDatabase(SecondaryConnectionString, "secondary").ForTenants(Globex);
+                    });
+
+                    if (defaultTenantUsage)
+                    {
+                        options.Advanced.DefaultTenantUsageEnabled = true;
+                    }
+                },
                 observe || dynamicShape,
                 dynamicShape,
                 moreTenants);

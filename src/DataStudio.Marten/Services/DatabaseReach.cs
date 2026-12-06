@@ -183,9 +183,18 @@ internal static class DatabaseReach
     /// and is never treated as such.
     /// </description></item>
     /// <item><description>
-    /// It is not the tenancy's default database, where untenanted writes land (<c>AsDefault()</c> on a
-    /// static multi-tenancy). A tenancy with no default - <c>MasterTableTenancy</c> and
-    /// <c>ShardedTenancy</c> throw from <c>Default</c> - has none to be.
+    /// It is not the tenancy's default database <em>while an untenanted session can reach it</em> (<c>AsDefault()</c> on a
+    /// static multi-tenancy, which is also what the first <c>AddSingleTenantDatabase</c> does): untenanted writes land there beside
+    /// the tenant's own. The condition is lifted when both hold - <c>Advanced.DefaultTenantUsageEnabled</c> is
+    /// <see langword="false" /> (read now, so a host that turns it on after its tenancy keeps the condition), and the default tenant's
+    /// own id is <c>*DEFAULT*</c>, which is what Marten's refusal of an untenanted session catches (<c>SessionOptions.Initialize</c>,
+    /// <c>V10.0.0-rc.5</c>) - because then Marten refuses every untenanted session there except an explicit <c>AllowAnyTenant</c> one,
+    /// and what the database holds is its tenant's. <c>MultiTenantedDatabases</c> turns the flag off itself. This widens one thing: a visitor
+    /// allowed only <c>acme</c> can run a whole-database operation on <c>acme</c>'s database without the database-wide grant. The
+    /// one limit is rows Marten cannot tell apart from the tenant's: untenanted rows written before the flag was turned off, or by an
+    /// <c>AllowAnyTenant</c> session. Single-server tenancy keeps the condition: its <c>Default</c> is a real, resolved tenant, so the
+    /// refusal never covers it, and its databases' <c>TenantIds</c> are never filled. A tenancy with no default -
+    /// <c>MasterTableTenancy</c> and <c>ShardedTenancy</c> throw from <c>Default</c> - has none to be.
     /// </description></item>
     /// <item><description>
     /// Its <c>TenantIds</c> are exactly <c>[tenantId]</c>, compared after
@@ -436,14 +445,25 @@ internal static class DatabaseReach
         return tenants is [string only] && string.Equals(only, tenantId, StringComparison.Ordinal);
     }
 
-    /// <summary>Whether <paramref name="database" /> is where the tenancy's default tenant lives.</summary>
+    /// <summary>
+    /// Whether <paramref name="database" /> is where the tenancy's default tenant lives <em>and an untenanted session can reach it</em>.
+    /// </summary>
+    /// <remarks>
+    /// Read at decision time, from the configuration alone (no connection, no enumeration): the default tenant is a
+    /// <c>Tenant</c> with a database, and <c>Advanced.DefaultTenantUsageEnabled</c> a flag. Marten's refusal is
+    /// <c>SessionOptions.Initialize</c> at <c>V10.0.0-rc.5</c>: with the flag off, a session whose tenant is null or whose <c>TenantId</c> is
+    /// <c>*DEFAULT*</c> throws <c>DefaultTenantUsageDisabledException</c>, unless it was opened with <c>AllowAnyTenant</c>. It is the
+    /// default <em>tenant's</em> own id that decides whether the refusal covers the default database: a static tenancy's <c>AsDefault()</c>
+    /// builds <c>new Tenant(*DEFAULT*, database)</c>, which it covers; single-server tenancy's <c>Default</c> is its first resolved tenant, with
+    /// that tenant's own id, which it never catches - so single-server stays strict.
+    /// </remarks>
     private static bool IsDefaultDatabase(IDocumentStore store, IMartenDatabase database)
     {
-        IMartenDatabase? defaultDatabase;
+        Tenant? defaultTenant;
 
         try
         {
-            defaultDatabase = store.Options.Tenancy.Default?.Database;
+            defaultTenant = store.Options.Tenancy.Default;
         }
         catch (NotSupportedException)
         {
@@ -451,8 +471,17 @@ internal static class DatabaseReach
             return false;
         }
 
-        return defaultDatabase is not null
-            && (ReferenceEquals(defaultDatabase, database)
-                || string.Equals(defaultDatabase.Id.Identity, database.Id.Identity, StringComparison.OrdinalIgnoreCase));
+        IMartenDatabase? defaultDatabase = defaultTenant?.Database;
+
+        if (defaultDatabase is null
+            || !(ReferenceEquals(defaultDatabase, database)
+                || string.Equals(defaultDatabase.Id.Identity, database.Id.Identity, StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        // Marten refuses every untenanted session here: nothing untenanted lands in this database, so it is a tenant's.
+        return store.Options.Advanced.DefaultTenantUsageEnabled
+            || !string.Equals(defaultTenant!.TenantId, global::JasperFx.StorageConstants.DefaultTenantId, StringComparison.Ordinal);
     }
 }

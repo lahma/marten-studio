@@ -23,10 +23,10 @@ using ParkedIdentityQuery = DataStudio.StoreKit.Services.Projections.ParkedIdent
 namespace DataStudio.Marten.Integration.Tests.Projections;
 
 /// <summary>
-/// Task x6sz, FU2, live: the most common database-per-tenant setup, <c>AddSingleTenantDatabase</c>, pinned today's answer. Marten makes the <em>first</em> single-tenant database the tenancy's default database
-/// (<c>StaticMultiTenancy.AddSingleTenantDatabase</c> at <c>V10.0.0-rc.5</c>), and the module's exclusivity rule (<c>DatabaseReach.IsExclusivelyTenantsAsync</c>) never calls a default database exclusively one
-/// tenant's - so a visitor pinned to its tenant is told its parked identities cannot be attributed, and sees them only under All tenants. Safe, and strict by decision: widening the rule is authorization work
-/// of its own. This test holds the answer, so that the day the rule is widened the change is seen and chosen.
+/// Task x6sz, FU2, and task 5b4v: the most common database-per-tenant setup, <c>AddSingleTenantDatabase</c>. Marten makes the <em>first</em> single-tenant database the tenancy's default database
+/// (<c>StaticMultiTenancy.AddSingleTenantDatabase</c> at <c>V10.0.0-rc.5</c>), and <c>MultiTenantedDatabases</c> turns <c>Advanced.DefaultTenantUsageEnabled</c> off, so Marten refuses every untenanted session
+/// there: what the database holds is its tenant's, and the module's exclusivity rule (<c>DatabaseReach.IsExclusivelyTenantsAsync</c>) says so. A visitor pinned to the tenant is handed its parked
+/// identities - task x6sz pinned the other answer, <see cref="ParkedAvailability.NotAttributable" />, and this is the day the rule was widened and chosen.
 /// </summary>
 public class ParkedIdentitiesFirstSingleTenantLiveTests(PostgresFixture postgres) : IAsyncLifetime
 {
@@ -119,7 +119,7 @@ public class ParkedIdentitiesFirstSingleTenantLiveTests(PostgresFixture postgres
     }
 
     [PostgresFact]
-    public async Task The_first_single_tenant_database_is_the_default_so_its_tenant_is_told_its_rows_cannot_be_attributed()
+    public async Task The_first_single_tenant_database_is_the_default_and_its_tenant_is_handed_its_parked_identities()
     {
         await using (IDocumentSession session = Store.LightweightSession("acme"))
         {
@@ -141,15 +141,18 @@ public class ParkedIdentitiesFirstSingleTenantLiveTests(PostgresFixture postgres
         Store.Options.Tenancy.Default.Should().NotBeNull();
         Store.Options.Tenancy.Default!.Database.Id.Identity.Should().Be(database.Id.Identity);
 
+        // Marten refuses every untenanted session here, so the database is acme's alone.
+        Store.Options.Advanced.DefaultTenantUsageEnabled.Should().BeFalse();
+
         ParkedCounts counts = await ReadAsync(service => service.GetCountsAsync(pinned, Token));
-        counts.Availability.Should().Be(ParkedAvailability.NotAttributable);
-        counts.Rows.Should().BeEmpty();
+        counts.Availability.Should().Be(ParkedAvailability.Available);
+        counts.CountOf(Projection).Should().BeGreaterThanOrEqualTo(1);
 
         ParkedIdentityPage page = await ReadAsync(service => service.ListAsync(pinned, new ParkedIdentityQuery { ProjectionName = Projection }, Token));
-        page.Availability.Should().Be(ParkedAvailability.NotAttributable);
-        page.Rows.Should().BeEmpty();
+        page.Availability.Should().Be(ParkedAvailability.Available);
+        page.Rows.Should().ContainSingle();
 
-        // Under All tenants it is there.
+        // Pinned or not, it is the same row.
         (await ReadAsync(service => service.ListAsync(everyone, new ParkedIdentityQuery { ProjectionName = Projection }, Token))).Rows.Should().ContainSingle();
     }
 
