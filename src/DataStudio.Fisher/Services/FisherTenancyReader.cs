@@ -59,8 +59,13 @@ internal sealed class FisherFile
     /// <param name="tenantIds">The tenants the tenancy places in this file, in ordinal order; none for a store whose tenants are rows.</param>
     /// <param name="isShared">Whether several tenants share the file.</param>
     /// <param name="isDisabled">Whether the registry has every tenant of the file suspended.</param>
+    /// <param name="tenantListComplete">
+    /// Whether <paramref name="tenantIds" /> is every tenant that shares the file. <see langword="false" /> for a file of a dynamic listing that is not <see cref="FisherTenantListing.Complete" /> (a source or registry the
+    /// studio could not list whole: only the default tenant's file is named, from memory) and for one whose registry was read in part (the cut falls before the rows are grouped by file, so a tenant past it may share
+    /// this file and be missing from it). A file that says <see langword="false" /> is never "exclusively one tenant's".
+    /// </param>
     /// <param name="fixedDatabase">The Fisher database of the file, for a store whose tenancy holds its databases from construction; <see langword="null" /> for a runtime tenant's file.</param>
-    public FisherFile(string identity, string connectionString, IReadOnlyList<string> tenantIds, bool isShared, bool isDisabled, FisherDatabase? fixedDatabase = null)
+    public FisherFile(string identity, string connectionString, IReadOnlyList<string> tenantIds, bool isShared, bool isDisabled, bool tenantListComplete, FisherDatabase? fixedDatabase = null)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(connectionString);
@@ -71,6 +76,7 @@ internal sealed class FisherFile
         TenantIds = tenantIds;
         IsShared = isShared;
         IsDisabled = isDisabled;
+        TenantListComplete = tenantListComplete;
         Database = new SqliteDatabase(identity, connectionString, null);
     }
 
@@ -85,6 +91,12 @@ internal sealed class FisherFile
 
     /// <summary>Whether every tenant of the file is suspended in the registry.</summary>
     public bool IsDisabled { get; }
+
+    /// <summary>
+    /// Whether <see cref="TenantIds" /> is every tenant that shares the file. <see langword="false" /> where the listing could not name them all (a dynamic listing that is not complete, or a registry read in part), so
+    /// that no one may conclude from the list that the file holds one tenant only.
+    /// </summary>
+    public bool TenantListComplete { get; }
 
     /// <summary>The database the SQLite pages read: the one object a scope on this file resolves to.</summary>
     public SqliteDatabase Database { get; }
@@ -271,6 +283,9 @@ internal sealed class FisherTenancyReader
                 break;
         }
 
+        // The registry's cut falls before the rows are grouped by file: a tenant past it may share a listed file and be missing from it. A listing that is not complete names only the default tenant's file.
+        bool tenantListComplete = state == FisherTenantListing.Complete && !truncated;
+
         // The default tenant, which a source answers for from memory (its own contract: a lookup with no I/O), so that its file shows as not created when nothing has made it.
         string defaultTenant = JasperFx.StorageConstants.DefaultTenantId;
         if (!registrations.Any(x => string.Equals(x.TenantId, defaultTenant, StringComparison.OrdinalIgnoreCase))
@@ -294,7 +309,8 @@ internal sealed class FisherTenancyReader
                 group.Key,
                 tenants,
                 isShared: tenants.Length > 1,
-                isDisabled: group.All(static x => !x.IsActive)));
+                isDisabled: group.All(static x => !x.IsActive),
+                tenantListComplete));
         }
 
         // The default tenant's file first - it is the one a scope with no database resolves to - then by identity.
@@ -374,7 +390,7 @@ internal sealed class FisherTenancyReader
     }
 
     private static FisherFile FileOf(FisherDatabase database, string identity, bool shared) =>
-        new(identity, database.ConnectionString, [.. database.TenantIds.Order(StringComparer.Ordinal)], shared, isDisabled: false, fixedDatabase: database);
+        new(identity, database.ConnectionString, [.. database.TenantIds.Order(StringComparer.Ordinal)], shared, isDisabled: false, tenantListComplete: true, fixedDatabase: database);
 
     /// <summary>A store's only file is named by its file name, which is stable and what a person recognizes; a store with no file name at all is <c>Fisher</c>, as Fisher calls it.</summary>
     private static string SingleIdentity(FisherDatabase database)

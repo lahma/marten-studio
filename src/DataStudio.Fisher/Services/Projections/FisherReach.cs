@@ -10,7 +10,8 @@ namespace DataStudio.Fisher.Services.Projections;
 /// <para>
 /// A rebuild, a high-water advance, a correction and the removal of an orphaned row change the file's bookkeeping for every tenant that lives in it, whichever tenant the visitor selected. The
 /// scope resolver authorized <c>(store, file, tenant)</c> and no more, so a tenant-scoped visitor is asked once more about <c>(store, file, no tenant)</c> unless the file is exclusively that
-/// tenant's (a store with a file per tenant, and this tenant the only one in the file). A policy that answers neither question (none configured) asks nothing more.
+/// tenant's (a store with a file per tenant, this tenant the only one in the file, and the file's tenant list known to be whole: a registry read in part, or a listing that is not complete, may leave out a tenant that
+/// shares the file, so it never says "exclusively"). A policy that answers neither question (none configured) asks nothing more.
 /// </para>
 /// <para>
 /// A pause or a resume stops or starts the daemons of <em>every</em> file the coordinator holds, so every file of the store is asked about, with no tenant, and the first refusal is a scope denial.
@@ -130,7 +131,10 @@ internal sealed class FisherReach
         return listing.Files;
     }
 
-    /// <summary>Whether the file is exclusively <paramref name="tenantId" />'s: a file per tenant, and no one else in it.</summary>
+    /// <summary>
+    /// Whether the file is exclusively <paramref name="tenantId" />'s: a file per tenant, no one else in it, and a tenant list that is known to be whole (<see cref="FisherFile.TenantListComplete" />). A file whose list
+    /// may be missing a tenant - a registry read in part, a source the studio does not list - answers <see langword="false" />, the stricter answer: it only ever widens what is asked or hidden.
+    /// </summary>
     /// <param name="resolved">The scope as it resolved.</param>
     /// <param name="tenantId">The tenant.</param>
     internal static bool IsExclusivelyTenants(FisherResolvedScope resolved, string tenantId)
@@ -139,6 +143,7 @@ internal sealed class FisherReach
 
         return FisherTenancyReader.KindOf(resolved.Store) is FisherTenancyKind.Separate or FisherTenancyKind.Dynamic
             && !resolved.File.IsShared
+            && resolved.File.TenantListComplete
             && resolved.File.TenantIds.Count == 1
             && string.Equals(resolved.File.TenantIds[0], tenantId, StringComparison.Ordinal);
     }

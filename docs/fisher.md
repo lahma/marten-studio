@@ -74,6 +74,11 @@ Runtime tenants, the ones that come and go while the process runs, are listed fr
 the studio's own SQL on its read-only connection, never through Fisher's own listing, which would create the registry file and write its seed rows. **A tenant
 whose file does not exist is listed, marked as not created, and never opened.** At most a thousand files of one store are listed.
 
+**A file is one tenant's alone only when the studio can read its tenant list whole.** A registry is read a thousand rows at a time, in tenant order, and the rows are grouped by file afterwards, so a tenant past
+the cut may share a listed file and be missing from it; and where the registry is not created or not readable, or the tenants come from a source of the application's own, only the default tenant's file is
+named, from memory. In those cases no file counts as exclusively one tenant's: a pinned visitor is asked the whole-file question for a rebuild, a correction or an orphan removal as for a shared file, and the
+parked identities of a store whose events are not conjoined are answered as not attributable. The directory and in-memory sources, and the tenancies named when the store was built, list every tenant they hold.
+
 ## Authorization
 
 Three layers, as in every module (D5). The shell's `AuthorizationPolicy` decides who gets in, on every endpoint including the front page.

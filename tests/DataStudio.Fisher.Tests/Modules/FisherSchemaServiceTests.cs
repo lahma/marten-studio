@@ -411,7 +411,7 @@ public class FisherSchemaServiceTests
     {
         using TempFiles files = new();
         await using DocumentStore store = DocumentStore.For(o => o.MultiTenantedDatabasesInDirectory(files.Path));
-        FisherFile ghost = new("ghost", files.ConnectionStringFor("ghost.db"), ["ghost"], isShared: false, isDisabled: false);
+        FisherFile ghost = new("ghost", files.ConnectionStringFor("ghost.db"), ["ghost"], isShared: false, isDisabled: false, tenantListComplete: true);
         int registered = store.Tenancy.AllDatabases().Count;
 
         (global::Fisher.Storage.FisherDatabase? database, string? refusal) = FisherSchemaApplier.Find(store, ghost);
@@ -593,7 +593,7 @@ public class FisherSchemaServiceTests
         DirectoryTenantSource source = new(files.Path);
         using DocumentStore store = DocumentStore.For(o => o.MultiTenantedDatabasesFrom(source));
         source.Suspend("acme");
-        FisherFile acme = new("acme", files.ConnectionStringFor("acme.db"), ["acme"], isShared: false, isDisabled: false);
+        FisherFile acme = new("acme", files.ConnectionStringFor("acme.db"), ["acme"], isShared: false, isDisabled: false, tenantListComplete: true);
 
         (FisherDatabase? database, string? refusal) = FisherSchemaApplier.Find(store, acme);
 
@@ -616,8 +616,8 @@ public class FisherSchemaServiceTests
         _ = store.Tenancy.DatabaseFor("acme");
         source.Add("acme", files.ConnectionStringFor("new.db"));
 
-        FisherFile read = new("acme", files.ConnectionStringFor("new.db"), ["acme"], isShared: false, isDisabled: false);
-        FisherFile same = new("acme", files.ConnectionStringFor("old.db"), ["acme"], isShared: false, isDisabled: false);
+        FisherFile read = new("acme", files.ConnectionStringFor("new.db"), ["acme"], isShared: false, isDisabled: false, tenantListComplete: true);
+        FisherFile same = new("acme", files.ConnectionStringFor("old.db"), ["acme"], isShared: false, isDisabled: false, tenantListComplete: true);
 
         FisherSchemaApplier.Find(store, read).Should().Be(((FisherDatabase?) null, (string?) FisherWords.SchemaFisherOtherFile("new.db")));
         FisherSchemaApplier.Find(store, same).Database.Should().NotBeNull("the control: the file Fisher holds is the one that was read");

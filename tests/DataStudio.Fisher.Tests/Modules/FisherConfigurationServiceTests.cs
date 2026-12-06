@@ -228,7 +228,7 @@ public class FisherConfigurationServiceTests
 
         StoreConfiguration card = FisherConfigurationDescriber.DescribeStore("default", "Default", store, [], null);
         IReadOnlyList<DocumentTypeConfiguration> types = FisherConfigurationDescriber.DescribeDocumentTypes(store);
-        FisherFile described = new("never.db", files.ConnectionStringFor("never.db") + ";Password=" + Secret, [], isShared: false, isDisabled: false);
+        FisherFile described = new("never.db", files.ConnectionStringFor("never.db") + ";Password=" + Secret, [], isShared: false, isDisabled: false, tenantListComplete: true);
 
         JsonSerializer.Serialize(new object[] { card, types, FisherConfigurationDescriber.DescribeEvents(store, DaemonMode.Disabled), FisherConfigurationDescriber.DescribeDatabase(described) })
             .Should().NotContain(Secret).And.NotContain(files.Path);
