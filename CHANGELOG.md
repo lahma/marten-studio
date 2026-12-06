@@ -2,6 +2,10 @@
 
 The sixth preview of 3.0.
 
+- Needs Marten 10.0.0-rc.5 (`Marten [10.0.0-rc.5, 11.0.0)`, which brings JasperFx 3.21.1 and the stable Weasel 10.0.0) and, for the Wolverine
+  adapter, WolverineFx.Kafka 7.0.0-rc.6 (`[7.0.0-rc.6, 8.0.0)`, which brings Dekaf 1.32.1). The Dekaf driver's own floor stays Dekaf 1.31.0.
+- **Fix, Marten module:** dead-letter groups ignore the "See <link>" line Marten 10.0.0-rc.5 adds to exception messages when the link is to an
+  `/errors/` page, so a failure keeps one group across the upgrade and the link stays out of the group's text.
 - The Wolverine adapter lists a broker-per-tenant tenant's own consumer group (`ConfigureConsumers(c => c.GroupId = …)`) for its topics whose group
   is the application's, as Wolverine 7.0.0-rc.5 runs the tenant's listeners in it; before, those topics showed the application's group, which does
   not exist on the tenant's cluster. Retry-tier groups and a topic's own group are unchanged.
