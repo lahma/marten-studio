@@ -48,7 +48,7 @@ public class StoreWordsTests
         ["ParkedBadgeTitle"] = [["<count>"]],
         ["ParkedIdentitiesReadFailed"] = [["<detail>"]],
         ["ParkedRowsRange"] = [["<first>", "<last>"]],
-        ["ParkedIdentitiesPastEnd"] = [["<first>", "<total>"]],
+        ["ParkedIdentitiesPastEnd"] = [[501L, 1L], [501L, 120L], [2_147_483_648L, 1_234_567L]],
         ["ParkedIdentitiesUnknownProjection"] = [["<projection>"]],
         ["DeadLetterParkingNoticeFor"] =
         [

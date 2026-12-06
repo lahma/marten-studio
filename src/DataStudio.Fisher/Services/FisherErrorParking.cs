@@ -33,28 +33,11 @@ internal static class FisherErrorParking
 
     /// <summary>What the continuous agents do with an event whose apply throws.</summary>
     /// <param name="errors">The policy of the continuous agents.</param>
-    public static FailureHandling ApplyHandling(ErrorHandlingOptions errors)
-    {
-        ArgumentNullException.ThrowIfNull(errors);
-
-        return Handling(errors.ApplyErrors);
-    }
+    public static FailureHandling ApplyHandling(ErrorHandlingOptions errors) => FailureHandlings.ApplyOf(errors);
 
     /// <summary>What the continuous agents do with an event that cannot be deserialized.</summary>
     /// <param name="errors">The policy of the continuous agents.</param>
-    public static FailureHandling SerializationHandling(ErrorHandlingOptions errors)
-    {
-        ArgumentNullException.ThrowIfNull(errors);
-
-        return Handling(errors.SerializationErrors);
-    }
-
-    private static FailureHandling Handling(ProjectionErrorAction action) => action switch
-    {
-        ProjectionErrorAction.Park => FailureHandling.Park,
-        ProjectionErrorAction.Pause => FailureHandling.Pause,
-        _ => FailureHandling.Skip,
-    };
+    public static FailureHandling SerializationHandling(ErrorHandlingOptions errors) => FailureHandlings.SerializationOf(errors);
 
     /// <summary>Whether either kind of failing event is parked rather than skipped on this store.</summary>
     /// <param name="options">The store's options.</param>

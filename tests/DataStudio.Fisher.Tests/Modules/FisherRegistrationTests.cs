@@ -31,6 +31,25 @@ public class FisherRegistrationTests
         SqliteDescriptor.Instance.SourceLabel.Should().Be("Database");
     }
 
+    /// <summary>
+    /// REVIEW-620-U F7: the not-authorized page says "view the store Audit Store", never "the data source", in Fisher's own words; the SQLite module keeps its own noun.
+    /// </summary>
+    [Fact]
+    public void Fishers_source_is_a_store_in_its_descriptor_and_its_words_and_sqlites_is_a_data_source()
+    {
+        FisherDescriptor.Instance.SourceNoun.Should().Be("store");
+        FisherText.Instance.SourceNoun.Should().Be("store");
+        FisherText.Instance.SourcePossessive.Should().Be("the store's");
+        FisherText.Instance.ScopeDeniedEntry.Should().Be("Not authorized for this store or database.");
+        FisherText.Instance.ScopePolicyNoun.Should().Be("store");
+
+        SqliteDescriptor.Instance.SourceNoun.Should().Be("data source");
+        SqliteText.Instance.SourceNoun.Should().Be("data source");
+        SqliteText.Instance.SourcePossessive.Should().Be("the data source's");
+        SqliteText.Instance.ScopeDeniedEntry.Should().Be("Not authorized for this data source or database.");
+        SqliteText.Instance.ScopePolicyNoun.Should().Be("source");
+    }
+
     [Fact]
     public void The_module_registers_its_descriptor_its_settings_the_kit_and_the_options()
     {

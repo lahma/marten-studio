@@ -152,7 +152,7 @@ internal static partial class FisherWords
 
     /// <summary>What the Schema page says to a visitor the store policy refused.</summary>
     public static string SchemaNotAuthorized =>
-        "Your account may not see this database's schema. The source policy (FisherOptions.StoreAuthorizationPolicy) refused it, and the schema of a database belongs to no tenant.";
+        "Your account may not see this database's schema. The store policy (FisherOptions.StoreAuthorizationPolicy) refused it, and the schema of a database belongs to no tenant.";
 
     /// <summary>What the Schema page says it compares.</summary>
     public static string SchemaLead =>

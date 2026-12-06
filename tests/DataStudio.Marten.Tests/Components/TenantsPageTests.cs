@@ -142,10 +142,9 @@ public class TenantsPageTests
         IRenderedComponent<Tenants> page = context.Render<Tenants>();
         page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().ContainSingle());
 
-        string cell = page.FindAll("tr.ms-table-row td")[6].TextContent;
-        cell.Should().Contain("#6,131").And.Contain("·", "the separator the projection rows use sits between the sequence and the time");
-        cell.IndexOf('·', StringComparison.Ordinal).Should().BeGreaterThan(cell.IndexOf("#6,131", StringComparison.Ordinal));
-        cell.Should().NotMatchRegex(@"#6,131\d", "the time never runs into the sequence");
+        // The text is exactly the sequence, a space, the separator, a space and the time: "#6,131 · 31s ago", as ProjectionRow's "v1 · 2 shards" reads.
+        string cell = page.FindAll("tr.ms-table-row td")[6].TextContent.Trim();
+        cell.Should().MatchRegex(@"^#6,131 · \d+s ago$");
     }
 
     [Fact]

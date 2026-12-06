@@ -153,9 +153,9 @@
                                     @row.LastEvent.Text
                                     @if (row.LastEvent.At is { } at)
                                     {
-                                        @* Blazor drops the whitespace between a text node and a component: the separator is written, or the sequence and the time run together (#6131s ago). *@
-                                        <span aria-hidden="true">&middot;</span>
-                                        <TimeAgo Timestamp="at" />
+                                        @* Razor drops the whitespace beside a code block and a component, so the spaces are written as content: the sequence and the time would otherwise run together (#6131s ago), and the
+                                           kit's separator (ProjectionRow's) needs a space on both sides. *@
+                                        @(" ")<span aria-hidden="true">&middot;</span>@(" ")<TimeAgo Timestamp="at" />
                                     }
                                 </td>
                                 @if (view.HasProjectionsColumn)

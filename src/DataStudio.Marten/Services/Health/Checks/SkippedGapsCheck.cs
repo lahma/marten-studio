@@ -75,8 +75,15 @@ internal sealed record SkippedGap(
             return range + " (covers " + EventHealth.Count(Spans) + (Spans == 1 ? " sequence number" : " sequence numbers") + ")";
         }
 
-        return range + " (" + EventHealth.Count(missing) + " of the " + EventHealth.Count(Spans) + " sequence numbers after #" + EventHealth.Count(Starting)
-            + (missing == 1 ? " was missing)" : " were missing)");
+        string after = " after #" + EventHealth.Count(Starting);
+
+        // One number covered: "the 1 sequence number after #71 was missing", never "1 of the 1".
+        if (Spans == 1)
+        {
+            return range + " (the 1 sequence number" + after + (missing == 1 ? " was missing)" : " was not missing)");
+        }
+
+        return range + " (" + EventHealth.Count(missing) + " of the " + EventHealth.Count(Spans) + " sequence numbers" + after + (missing == 1 ? " was missing)" : " were missing)");
     }
 
     /// <summary>Whether this is a skip of the store-global mark.</summary>

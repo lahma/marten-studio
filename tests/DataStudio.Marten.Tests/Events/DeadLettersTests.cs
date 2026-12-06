@@ -281,7 +281,7 @@ public class DeadLettersTests
         IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
 
         page.Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkingNotice)
-            .And.Contain("Projections.Errors.ApplyErrors").And.Contain("parked identities");
+            .And.Contain("Projections.Errors.ApplyErrors").And.Contain("Parked identities are Marten's own list");
     }
 
     /// <summary>

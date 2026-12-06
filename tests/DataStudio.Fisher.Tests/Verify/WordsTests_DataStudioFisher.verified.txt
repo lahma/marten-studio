@@ -8,10 +8,10 @@ The rows of objects Fisher does not own need FisherOptions.Capabilities.BrowseDa
 No schema is browsable here: a SQLite database has one, main, and it is not listed.
 
 [BrowseStorePolicyDenial]
-Your account may not browse the database here. The source policy (FisherOptions.StoreAuthorizationPolicy) refused this data source and database.
+Your account may not browse the database here. The store policy (FisherOptions.StoreAuthorizationPolicy) refused this store and database.
 
 [BrowseWritePolicyDenial]
-Your account may not browse the database here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this data source and database.
+Your account may not browse the database here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this store and database.
 
 [ConfigurationDeclaresTables]
 true
@@ -161,10 +161,10 @@ This view calls a function whose body the studio cannot follow, and there are ob
 FisherOptions
 
 [OtherStorePolicyDenial]
-It belongs to another data source, and the source policy (FisherOptions.StoreAuthorizationPolicy) refused your account that data source.
+It belongs to another store, and the store policy (FisherOptions.StoreAuthorizationPolicy) refused your account that store.
 
 [OtherStoreWritePolicyDenial]
-It belongs to another data source, and the write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that data source.
+It belongs to another store, and the write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that store.
 
 [OutboundStoreDocumentReason]
 A Fisher document: its table's rows are never read raw.
@@ -215,13 +215,13 @@ The row it names does not exist: SQLite checks a foreign key only while foreign 
 Running SQL is not available here.
 
 [ScopeDeniedEntry]
-Not authorized for this data source or database.
+Not authorized for this store or database.
 
 [ScopePolicyName]
 StoreAuthorizationPolicy
 
 [ScopePolicyNoun]
-source
+store
 
 [ScopePolicyOption]
 FisherOptions.StoreAuthorizationPolicy
@@ -239,10 +239,10 @@ The role the studio reads as has neither SELECT nor USAGE on it.
 A shadow table: storage a virtual table keeps for itself. Its rows are the module's, shown here as they are stored
 
 [SourceNoun]
-data source
+store
 
 [SourcePossessive]
-the data source's
+the store's
 
 [StoreDefinitionDenial]
 The definitions of Fisher's own objects here need FisherOptions.Capabilities.BrowseDatabase: FisherOptions.Capabilities.ViewDefinitions covers the host's own objects only.
@@ -332,13 +332,13 @@ FisherOptions.ReadOnly is true, which turns FisherOptions.Capabilities.ViewDefin
 DataStudioOptions.ReadOnly is true, which turns FisherOptions.Capabilities.ViewDefinitions and FisherOptions.Capabilities.BrowseDatabase off with every other capability.
 
 [DefinitionWritePolicyDenialFor("ViewDefinitions")]
-Your account may not read definitions here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused ViewDefinitions for this data source and database.
+Your account may not read definitions here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused ViewDefinitions for this store and database.
 
 [DefinitionWritePolicyDenialFor("BrowseDatabase")]
-Your account may not read definitions here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this data source and database.
+Your account may not read definitions here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this store and database.
 
 [DefinitionWritePolicyDenialFor("ViewDefinitions and BrowseDatabase")]
-Your account may not read definitions here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused ViewDefinitions and BrowseDatabase for this data source and database.
+Your account may not read definitions here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused ViewDefinitions and BrowseDatabase for this store and database.
 
 [EveryCapabilityOff("FisherOptions.ReadOnly")]
 every capability of the SQLite pages
@@ -371,7 +371,7 @@ A partitioned table with no key pages by offset: a rowid repeats from one partit
 14: SQLite refused a read. Its own words are withheld: the schemas they may name could not be checked for you.
 
 [ScopePolicyRefused(null)]
-The source policy (FisherOptions.StoreAuthorizationPolicy) refused this data source and database.
+The store policy (FisherOptions.StoreAuthorizationPolicy) refused this store and database.
 
 [ScopeReadRefused("14")]
 The scope could not be resolved: SQLite refused a read (14). Its own words are withheld: the schemas they may name could not be checked for you.
@@ -664,7 +664,7 @@ Every object the options declare is in the file as declared.
 This database has no file on disk (it is a memory database), so there is no file for Fisher's migration to change here.
 
 [SchemaNotAuthorized]
-Your account may not see this database's schema. The source policy (FisherOptions.StoreAuthorizationPolicy) refused it, and the schema of a database belongs to no tenant.
+Your account may not see this database's schema. The store policy (FisherOptions.StoreAuthorizationPolicy) refused it, and the schema of a database belongs to no tenant.
 
 [SchemaObjectDiffers]
 differs from the file

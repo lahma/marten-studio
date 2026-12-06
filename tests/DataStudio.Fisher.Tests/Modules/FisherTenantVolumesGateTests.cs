@@ -1,5 +1,7 @@
 using Fisher;
 
+using JasperFx.MultiTenancy;
+
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
@@ -170,6 +172,80 @@ public class FisherTenantVolumesGateTests
         filtered.Rows.Select(static x => x.TenantId).Should().Equal("globex");
         filtered.Shared.Should().BeNull("acme's file is acme's alone: its collections are not shared by every tenant");
         Entries(scope).Should().ContainSingle("only globex's volumes were read").Which.Message.Should().NotBe(FisherWords.VolumesFooterRead);
+    }
+
+    /// <summary>
+    /// UI-610 follow-up (REVIEW-620-U F1): on a store of several files no one file is shared by every tenant, so there is no footer, no read and no audit entry for the scope's own file - not for a file
+    /// several tenants share (Fisher refuses a collection with no tenant column there, fisher#257, so the footer could only ever find nothing), and not for a file whose tenant list is not whole (it cannot say
+    /// who else is in it, so it must not call its collections shared).
+    /// </summary>
+    [Fact]
+    public async Task A_file_several_tenants_share_has_no_footer_and_nothing_read_or_recorded_for_it()
+    {
+        using TempFiles files = new();
+        Action<StoreOptions> configure = options =>
+        {
+            options.Schema.For<Customer>().MultiTenanted();
+            options.Events.TenancyStyle = TenancyStyle.Conjoined;
+            options.MultiTenantedDatabases(tenants =>
+            {
+                tenants.AddTenant("acme", files.ConnectionStringFor("shared.db"));
+                tenants.AddTenant("globex", files.ConnectionStringFor("shared.db"));
+                tenants.AddTenant("initech", files.ConnectionStringFor("initech.db"));
+            });
+        };
+
+        string sharedIdentity;
+        await using (DocumentStore seeding = DocumentStore.For(configure))
+        {
+            await seeding.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+
+            FisherTenancyListing listing = await new FisherTenancyReader(Microsoft.Extensions.Options.Options.Create(new FisherOptions()), Microsoft.Extensions.Logging.Abstractions.NullLogger<FisherTenancyReader>.Instance)
+                .ListAsync("default", seeding, TestContext.Current.CancellationToken);
+            sharedIdentity = listing.Files.Single(static x => x.TenantIds.Contains("acme")).Identity;
+            listing.Files.Single(static x => x.TenantIds.Contains("acme")).TenantIds.Should().BeEquivalentTo("acme", "globex");
+        }
+
+        using ServiceProvider host = FisherHost.Build(options => options.Capabilities = Browse, services => services.AddFisher(configure));
+        using IServiceScope scope = host.CreateScope();
+
+        TenantOverview overview = await Service(scope).GetAsync(new StudioScope("default", sharedIdentity, null), new TenantOverviewRequest { Filter = "ini" }, TestContext.Current.CancellationToken);
+
+        overview.Refusal.Should().Be(TenantOverviewRefusal.None, overview.Reason);
+        overview.Rows.Select(static x => x.TenantId).Should().Equal("initech");
+        overview.Shared.Should().BeNull("a file several tenants share holds no collection every tenant shares");
+        Entries(scope).Should().ContainSingle("only initech's own file was read; the shared file the scope is on was neither opened nor audited").Which.Message.Should().NotBe(FisherWords.VolumesFooterRead);
+    }
+
+    [Fact]
+    public async Task A_file_whose_tenant_list_is_not_whole_has_no_footer_and_nothing_read_or_recorded_for_it()
+    {
+        using TempFiles files = new();
+        Action<StoreOptions> configure = options =>
+        {
+            options.Schema.For<Customer>();
+            options.MultiTenantedDatabases(tenants =>
+            {
+                // Two spellings of one file: neither list says who else is in it.
+                tenants.AddTenant("acme", files.ConnectionStringFor("one.db"));
+                tenants.AddTenant("globex", "Data Source=" + Path.Combine(files.Path, ".", "one.db"));
+                tenants.AddTenant("initech", files.ConnectionStringFor("initech.db"));
+            });
+        };
+
+        await using (DocumentStore seeding = DocumentStore.For(configure))
+        {
+            await seeding.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+        }
+
+        using ServiceProvider host = FisherHost.Build(options => options.Capabilities = Browse, services => services.AddFisher(configure));
+        using IServiceScope scope = host.CreateScope();
+
+        TenantOverview overview = await Service(scope).GetAsync(new StudioScope("default", "acme", null), new TenantOverviewRequest { Filter = "ini" }, TestContext.Current.CancellationToken);
+
+        overview.Rows.Select(static x => x.TenantId).Should().Equal("initech");
+        overview.Shared.Should().BeNull("its list is not whole, so its collections are not called shared by every tenant");
+        Entries(scope).Should().ContainSingle("only initech's file was read").Which.Message.Should().NotBe(FisherWords.VolumesFooterRead);
     }
 
     private static Action<StoreOptions> Configure(TempFiles files) =>

@@ -308,6 +308,12 @@ internal abstract class StoreText
     public abstract string DeadLetterParkingNotice { get; }
 
     /// <summary>
+    /// The one place a dead letter does come out of parking, said once for every store module: discarding a parked identity replays it, and dead-letters each event that still fails
+    /// (JasperFx's identity rebuild, which Marten and Fisher both run).
+    /// </summary>
+    public virtual string DeadLetterDiscardNote => "Discarding a parked identity writes a dead letter for each of its events that still fails.";
+
+    /// <summary>
     /// What the Dead letters page says when failures park, written from what this store does with each kind: when both are parked it is <see cref="DeadLetterParkingNotice" />, and otherwise it
     /// says, for each kind, whether the failure parks the identity, pauses the projection or is skipped into a dead letter that is listed here.
     /// </summary>
@@ -321,11 +327,12 @@ internal abstract class StoreText
         }
 
         return "On this store, " + FailureClause("a failing apply", apply) + ", and " + FailureClause("an event that cannot be deserialized", serialization)
-            + " (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are " + EngineName + "'s own list.";
+            + " (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). " + DeadLetterDiscardNote + " Parked identities are " + EngineName + "'s own list.";
 
         static string FailureClause(string failure, FailureHandling handling) => handling switch
         {
-            FailureHandling.Park => failure + " parks the identity and writes no dead letter",
+            // Park is the option's name for "park where it can": a projection that cannot find one identity's events again pauses instead.
+            FailureHandling.Park => failure + " parks the identity (or pauses the projection where it cannot) and writes no dead letter",
             FailureHandling.Pause => failure + " pauses the projection and writes no dead letter",
             _ => failure + " is skipped and recorded as a dead letter, which is listed here",
         };
@@ -365,12 +372,14 @@ internal abstract class StoreText
     public virtual string ParkedIdentitiesPastEndTitle => "Past the end of the list";
 
     /// <summary>
-    /// What the parked identities page says, under that heading: where the page starts and how many identities the list holds. Both numbers are already formatted.
+    /// What the parked identities page says, under that heading: where the page starts and how many identities the list holds. The numbers are counts, formatted here (never from an <see cref="int" />,
+    /// whose sum with an offset at its top would wrap).
     /// </summary>
     /// <param name="first">The row the page would start at.</param>
     /// <param name="total">How many identities are parked in this scope for the projection and shard.</param>
-    public virtual string ParkedIdentitiesPastEnd(string first, string total) =>
-        "This page starts at row " + first + ", and only " + total + " identities are parked here for this projection and shard.";
+    public virtual string ParkedIdentitiesPastEnd(long first, long total) =>
+        "This page starts at row " + first.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + ", and only " + total.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+        + (total == 1 ? " identity is" : " identities are") + " parked here for this projection and shard.";
 
     /// <summary>What the parked identities page's heading says for a projection name the store does not register.</summary>
     public virtual string ParkedIdentitiesUnknownProjectionTitle => "No such projection";

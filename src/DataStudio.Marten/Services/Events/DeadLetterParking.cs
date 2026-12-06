@@ -24,7 +24,7 @@ internal static class DeadLetterParking
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        return options.Events.Daemon is global::Marten.Events.Projections.ProjectionOptions projections ? Handling(projections.Errors.ApplyErrors) : FailureHandling.Skip;
+        return options.Events.Daemon is global::Marten.Events.Projections.ProjectionOptions projections ? FailureHandlings.ApplyOf(projections.Errors) : FailureHandling.Skip;
     }
 
     /// <summary>What a continuous async projection does with an event that cannot be deserialized (<c>Projections.Errors.SerializationErrors</c>).</summary>
@@ -33,13 +33,6 @@ internal static class DeadLetterParking
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        return options.Events.Daemon is global::Marten.Events.Projections.ProjectionOptions projections ? Handling(projections.Errors.SerializationErrors) : FailureHandling.Skip;
+        return options.Events.Daemon is global::Marten.Events.Projections.ProjectionOptions projections ? FailureHandlings.SerializationOf(projections.Errors) : FailureHandling.Skip;
     }
-
-    private static FailureHandling Handling(JasperFx.Events.Daemon.ProjectionErrorAction action) => action switch
-    {
-        JasperFx.Events.Daemon.ProjectionErrorAction.Park => FailureHandling.Park,
-        JasperFx.Events.Daemon.ProjectionErrorAction.Pause => FailureHandling.Pause,
-        _ => FailureHandling.Skip,
-    };
 }
