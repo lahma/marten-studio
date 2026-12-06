@@ -114,6 +114,35 @@ public class FisherEventReadsTests
         (await Service(scope).DescribeAsync(Plain, Token)).ParksFailures.Should().Be(expected);
     }
 
+    /// <summary>UI-610 defect 4: the shape carries what each kind of failure does, from the store's own options, so the notice is written for this store.</summary>
+    [Theory]
+    [InlineData(JasperFx.Events.Daemon.ProjectionErrorAction.Skip, JasperFx.Events.Daemon.ProjectionErrorAction.Park, "Skip", "Park")]
+    [InlineData(JasperFx.Events.Daemon.ProjectionErrorAction.Park, JasperFx.Events.Daemon.ProjectionErrorAction.Pause, "Park", "Pause")]
+    public async Task The_shape_says_what_each_kind_of_failure_does_on_this_store(
+        JasperFx.Events.Daemon.ProjectionErrorAction apply,
+        JasperFx.Events.Daemon.ProjectionErrorAction serialization,
+        string expectedApplyName,
+        string expectedSerializationName)
+    {
+        FailureHandling expectedApply = Enum.Parse<FailureHandling>(expectedApplyName);
+        FailureHandling expectedSerialization = Enum.Parse<FailureHandling>(expectedSerializationName);
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = FisherHost.Build(null, services => services.AddFisher(o =>
+        {
+            FisherStoreFile.Configure(o, file.FilePath, tenanted: false);
+            o.Projections.Errors.ApplyErrors = apply;
+            o.Projections.Errors.SerializationErrors = serialization;
+        }));
+        using IServiceScope scope = host.CreateScope();
+
+        EventStoreShape shape = await Service(scope).DescribeAsync(Plain, Token);
+
+        shape.ApplyFailures.Should().Be(expectedApply);
+        shape.SerializationFailures.Should().Be(expectedSerialization);
+        shape.ParksFailures.Should().BeTrue();
+    }
+
     [Fact]
     public async Task The_shape_of_a_conjoined_store_is_conjoined_with_tags_and_a_natural_key()
     {

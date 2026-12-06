@@ -18,7 +18,8 @@ public class SkippedGapsCheckTests
         long ending = 120,
         string tenant = "",
         string? reason = null,
-        bool? watched = null) => new(starting, ending, Now - ago, tenant, reason, watched);
+        bool? watched = null,
+        long[]? gaps = null) => new(starting, ending, Now - ago, tenant, reason, watched, gaps);
 
     private static LateEventsFacts Late(long total = 1, long recent = 1, long proven = 0, long repaired = 0, TimeSpan? ago = null) =>
         new(total, recent, Now - (ago ?? TimeSpan.FromHours(2)), proven, repaired);
@@ -88,13 +89,50 @@ public class SkippedGapsCheckTests
 
         finding.Code.Should().Be("D07");
         finding.Severity.Should().Be(HealthSeverity.Info, "with the transaction evidence on, Marten skips only what nobody alive could fill");
-        finding.Title.Should().Be("The daemon skipped past gaps in the event sequence 1 time in the last hour");
+        finding.Title.Should().Be("The daemon skipped past gaps in the event sequence once in the last hour");
         finding.WhyItMatters.Should().Contain("lost numbers, not lost events");
         finding.Evidence.Should().Contain(new HealthEvidence("Skips in the last hour", "1"));
         finding.Evidence.Should().Contain(new HealthEvidence("Skips in the last day", "2"));
-        finding.Evidence.Should().Contain(static x => x.Label == "Latest skip" && x.Value.StartsWith("#100 to #120 (20 sequence numbers)", StringComparison.Ordinal)
+        finding.Evidence.Should().Contain(static x => x.Label == "Latest skip" && x.Value.StartsWith("#100 to #120 (covers 20 sequence numbers)", StringComparison.Ordinal)
             && x.Value.EndsWith(", the store-wide mark", StringComparison.Ordinal));
         finding.Link!.Route.Should().Be("marten/projections", "D01's Explain sits on the projections screen, beside a held mark");
+    }
+
+    /// <summary>
+    /// The rule: a skip covers the numbers after the old mark up to and including the new one, and what was missing is what the <c>gaps</c> column holds, as inclusive pairs. Moving 71 to 73 with only 72 missing
+    /// is one missing number of two covered, never "2 sequence numbers" lost.
+    /// </summary>
+    [Fact]
+    public void A_skip_counts_the_missing_numbers_from_its_gaps_and_not_the_span_of_the_move()
+    {
+        HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromMinutes(5), starting: 71, ending: 73, gaps: [72, 72])])).Findings.Should().ContainSingle().Subject;
+
+        Line(finding, "Latest skip").Should().StartWith("#71 to #73 (1 of the 2 sequence numbers after #71 was missing) at ");
+    }
+
+    [Theory]
+    [InlineData(new long[] { 5, 9, 12, 12 }, "#4 to #20 (6 of the 16 sequence numbers after #4 were missing) at ")]
+    [InlineData(new long[0], "#4 to #20 (0 of the 16 sequence numbers after #4 were missing) at ")]
+    public void Every_pair_of_gaps_is_inclusive_at_both_ends(long[] gaps, string expected)
+    {
+        HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromMinutes(5), starting: 4, ending: 20, gaps: gaps)])).Findings.Should().ContainSingle().Subject;
+
+        Line(finding, "Latest skip").Should().StartWith(expected);
+    }
+
+    [Fact]
+    public void One_skip_in_the_last_day_is_said_once_and_several_are_counted()
+    {
+        Evaluate(Facts([Skip(TimeSpan.FromHours(3))])).Findings.Should().ContainSingle().Which.Title.Should().EndWith("sequence once in the last day");
+        Evaluate(Facts([Skip(TimeSpan.FromMinutes(2)), Skip(TimeSpan.FromMinutes(5), 10, 20)])).Findings.Should().ContainSingle().Which.Title.Should().EndWith("sequence 2 times in the last hour");
+    }
+
+    [Fact]
+    public void The_Quick_append_sentence_puts_a_comma_after_the_mode()
+    {
+        HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromMinutes(5))])).Findings.Should().ContainSingle().Subject;
+
+        finding.WhyItMatters.Should().Contain("under QuickWithServerTimestamps appends, an append that fails");
     }
 
     [Fact]
@@ -169,7 +207,7 @@ public class SkippedGapsCheckTests
             ],
             tenantPartitioned: true)).Findings.Should().ContainSingle().Subject;
 
-        Line(finding, "Latest skip").Should().StartWith("#1,000 to #1,010 (10 sequence numbers)").And.EndWith(", a tenant's own mark");
+        Line(finding, "Latest skip").Should().StartWith("#1,000 to #1,010 (covers 10 sequence numbers)").And.EndWith(", a tenant's own mark");
     }
 
     [Fact]

@@ -15,8 +15,31 @@ internal static class DeadLetterParking
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        return options.Events.Daemon is global::Marten.Events.Projections.ProjectionOptions projections
-            && (projections.Errors.ApplyErrors == JasperFx.Events.Daemon.ProjectionErrorAction.Park
-                || projections.Errors.SerializationErrors == JasperFx.Events.Daemon.ProjectionErrorAction.Park);
+        return ApplyHandling(options) == FailureHandling.Park || SerializationHandling(options) == FailureHandling.Park;
     }
+
+    /// <summary>What a continuous async projection does with an event whose apply throws (<c>Projections.Errors.ApplyErrors</c>).</summary>
+    /// <param name="options">The store's options.</param>
+    public static FailureHandling ApplyHandling(IReadOnlyStoreOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        return options.Events.Daemon is global::Marten.Events.Projections.ProjectionOptions projections ? Handling(projections.Errors.ApplyErrors) : FailureHandling.Skip;
+    }
+
+    /// <summary>What a continuous async projection does with an event that cannot be deserialized (<c>Projections.Errors.SerializationErrors</c>).</summary>
+    /// <param name="options">The store's options.</param>
+    public static FailureHandling SerializationHandling(IReadOnlyStoreOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        return options.Events.Daemon is global::Marten.Events.Projections.ProjectionOptions projections ? Handling(projections.Errors.SerializationErrors) : FailureHandling.Skip;
+    }
+
+    private static FailureHandling Handling(JasperFx.Events.Daemon.ProjectionErrorAction action) => action switch
+    {
+        JasperFx.Events.Daemon.ProjectionErrorAction.Park => FailureHandling.Park,
+        JasperFx.Events.Daemon.ProjectionErrorAction.Pause => FailureHandling.Pause,
+        _ => FailureHandling.Skip,
+    };
 }

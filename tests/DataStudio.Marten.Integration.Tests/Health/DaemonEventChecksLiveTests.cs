@@ -202,9 +202,9 @@ public class DaemonEventChecksLiveTests(PostgresFixture postgres, GapSkipServerF
         // (ending_sequence, tenant_id) allows it); blue's is the newest, and the sequence of each is its own.
         await EventHealthData.ExecuteAsync(
             postgres,
-            $"insert into {skips} (ending_sequence, tenant_id, starting_sequence, reason, timestamp) values "
-            + "(40, '', 20, 'Proven', now() - interval '3 hours'), (40, 'redwood-inc', 5, 'Proven', now() - interval '2 hours'), "
-            + "(12, 'bluebird-ltd', 3, 'WallClock', now() - interval '5 hours')");
+            $"insert into {skips} (ending_sequence, tenant_id, starting_sequence, reason, gaps, timestamp) values "
+            + "(40, '', 20, 'Proven', null, now() - interval '3 hours'), (40, 'redwood-inc', 5, 'Proven', '{6,8,20,20}', now() - interval '2 hours'), "
+            + "(12, 'bluebird-ltd', 3, 'WallClock', null, now() - interval '5 hours')");
 
         // A hundred older skips of one tenant with high sequence numbers (its own): enough to fill the read's 100 rows if it
         // were ordered by ending_sequence, which would push the three recent skips of lower-numbered marks out of it. Ordered
@@ -227,7 +227,7 @@ public class DaemonEventChecksLiveTests(PostgresFixture postgres, GapSkipServerF
         finding.Severity.Should().Be(HealthSeverity.Warning, "a late event in the last day");
         Evidence(finding, "Skips in the last day").Should().Be("3", "a partitioned store's skips are read newest by time, so the 100 old high-numbered rows do not crowd the recent ones out");
         Evidence(finding, "Skips by mark (last day)").Should().Be("the store-wide mark: 1; 2 tenants' own marks: 1, 1");
-        Evidence(finding, "Latest skip").Should().StartWith("#5 to #40 (35 sequence numbers) at ").And.EndWith(", a tenant's own mark");
+        Evidence(finding, "Latest skip").Should().StartWith("#5 to #40 (4 of the 35 sequence numbers after #5 were missing) at ").And.EndWith(", a tenant's own mark");
         Evidence(finding, "Skips by reason (last day)").Should().Be("Proven: 2, WallClock: 1");
         Evidence(finding, "Late events").Should().StartWith("2 in all, 1 in the last day");
         finding.Finding.Caveat.Should().NotContain("record no skips");
@@ -307,7 +307,7 @@ public class DaemonEventChecksLiveTests(PostgresFixture postgres, GapSkipServerF
         HealthReportFinding finding = report.Findings.Should().ContainSingle(static x => x.Code == "D07").Subject;
         finding.Severity.Should().Be(HealthSeverity.Info);
         Evidence(finding, "Skips in the last day").Should().Be("2");
-        Evidence(finding, "Latest skip").Should().StartWith("#60 to #90 (30 sequence numbers) at ").And.EndWith(", the store-wide mark");
+        Evidence(finding, "Latest skip").Should().StartWith("#60 to #90 (covers 30 sequence numbers) at ").And.EndWith(", the store-wide mark");
         finding.Evidence.Select(static x => x.Label).Should().NotContain(
             ["Skips by mark (last day)", "Skips by reason (last day)", "Skips still watched for late events", "Late events", "Late events skipped as Proven"]);
         finding.Finding.Caveat.Should().NotContain("mt_high_water_late_events");

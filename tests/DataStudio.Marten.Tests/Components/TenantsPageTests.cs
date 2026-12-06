@@ -129,6 +129,25 @@ public class TenantsPageTests
         page.FindAll(".ms-tenants-notes .ms-tenants-events-shared").Should().ContainSingle("it is in the notes above the table, as text");
     }
 
+    /// <summary>UI-610 defect 8: Blazor drops the whitespace between the text node and the time, so the sequence and "31s ago" ran together as <c>#6131s ago</c>.</summary>
+    [Fact]
+    public async Task The_last_event_cell_separates_the_sequence_from_the_time_with_the_kits_separator()
+    {
+        (StudioComponentContext context, _) = await StartAsync(static (_, _) => new TenantOverview
+        {
+            Rows = [FakeTenantOverviewService.Row("acme") with { LastEvent = new TenantCell("#6,131") { At = DateTimeOffset.UtcNow.AddSeconds(-31) } }],
+        });
+        await using StudioComponentContext owned = context;
+
+        IRenderedComponent<Tenants> page = context.Render<Tenants>();
+        page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().ContainSingle());
+
+        string cell = page.FindAll("tr.ms-table-row td")[6].TextContent;
+        cell.Should().Contain("#6,131").And.Contain("·", "the separator the projection rows use sits between the sequence and the time");
+        cell.IndexOf('·', StringComparison.Ordinal).Should().BeGreaterThan(cell.IndexOf("#6,131", StringComparison.Ordinal));
+        cell.Should().NotMatchRegex(@"#6,131\d", "the time never runs into the sequence");
+    }
+
     [Fact]
     public async Task A_store_whose_events_are_kept_per_tenant_says_nothing_of_it()
     {

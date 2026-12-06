@@ -162,4 +162,17 @@ internal sealed class FisherReach
             && file.TenantIds.Count == 1
             && string.Equals(file.TenantIds[0], tenantId, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Whether the file is exclusively <em>some</em> tenant's: <see cref="IsExclusivelyTenants(FisherTenancyKind, FisherFile, string)" /> for the one tenant it lists. What the Tenants page asks of the scope's file
+    /// before it draws "Shared by every tenant": every collection of such a file is that tenant's, so none is shared.
+    /// </summary>
+    /// <param name="kind">How the store spreads its data over files.</param>
+    /// <param name="file">The file.</param>
+    internal static bool IsExclusivelyOneTenants(FisherTenancyKind kind, FisherFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        return file.TenantIds.Count == 1 && IsExclusivelyTenants(kind, file, file.TenantIds[0]);
+    }
 }

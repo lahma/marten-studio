@@ -234,8 +234,10 @@ public class HealthEventQueriesTests
     {
         HealthQuery old = HealthEventQueries.HighWaterSkips(Schema, new HighWaterSkipsShape(false, false, false), partitioned);
 
-        old.Sql.Should().Contain("null::text as tenant_id").And.Contain("null::text as reason").And.Contain("null::timestamptz as closed_at");
-        old.Sql.Should().NotContain("s.tenant_id").And.NotContain("s.reason").And.NotContain("s.closed_at");
+        old.Sql.Should().Contain("null::text as tenant_id").And.Contain("null::text as reason").And.Contain("null::timestamptz as closed_at").And.Contain("null::bigint[] as gaps");
+        old.Sql.Should().NotContain("s.tenant_id").And.NotContain("s.reason").And.NotContain("s.closed_at").And.NotContain("s.gaps");
+
+        HealthEventQueries.HighWaterSkips(Schema, HighWaterSkipsShape.Full, partitioned).Sql.Should().Contain("s.gaps as gaps");
 
         HealthQuery partial = HealthEventQueries.HighWaterSkips(Schema, new HighWaterSkipsShape(true, false, true), partitioned);
         partial.Sql.Should().Contain("s.tenant_id::text").And.Contain("null::text as reason").And.Contain("s.closed_at");
@@ -257,7 +259,8 @@ public class HealthEventQueriesTests
     {
         EventStoreRelation table = new("mt_high_water_skips", "r", ["ending_sequence", "starting_sequence", "timestamp", "tenant_id", "reason"], 0);
 
-        HighWaterSkipsShape.Of(table).Should().Be(new HighWaterSkipsShape(true, true, false));
+        HighWaterSkipsShape.Of(table).Should().Be(new HighWaterSkipsShape(true, true, false, false));
+        HighWaterSkipsShape.Of(new EventStoreRelation("mt_high_water_skips", "r", ["ending_sequence", "starting_sequence", "gaps"], 0)).HasGaps.Should().BeTrue();
     }
 
     [Fact]

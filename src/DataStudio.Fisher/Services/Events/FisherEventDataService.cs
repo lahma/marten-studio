@@ -162,6 +162,8 @@ internal sealed partial class FisherEventDataService : IEventDataService
 
                 // From the store's own options (memory only): Fisher's default error policy parks a failing identity, which records no dead letter, and the page says so.
                 ParksFailures = FisherErrorParking.Parks(resolved.Store.Options),
+                ApplyFailures = FisherErrorParking.ApplyHandling(resolved.Store.Options.Projections.Errors),
+                SerializationFailures = FisherErrorParking.SerializationHandling(resolved.Store.Options.Projections.Errors),
                 HasBinaryData = events.Has("data_binary"),
                 OptionalColumns = [.. MetadataColumnNames.Where(events.Has)],
                 TenantId = scope.TenantId,

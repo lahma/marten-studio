@@ -2,6 +2,7 @@ using DataStudio.Fisher.Services;
 using DataStudio.Marten.Tests.Conventions;
 using DataStudio.StoreKit.Services.Documents;
 using DataStudio.StoreKit.Services.Settings;
+using DataStudio.StoreKit.Services.Events;
 
 namespace DataStudio.Fisher.Tests.Conventions;
 
@@ -66,6 +67,16 @@ public class FisherStoreWordsTests
         ["ParkedBadgeTitle"] = [["<count>"]],
         ["ParkedIdentitiesReadFailed"] = [["<detail>"]],
         ["ParkedRowsRange"] = [["<first>", "<last>"]],
+        ["ParkedIdentitiesPastEnd"] = [["<first>", "<total>"]],
+        ["ParkedIdentitiesUnknownProjection"] = [["<projection>"]],
+        ["DeadLetterParkingNoticeFor"] =
+        [
+            [FailureHandling.Park, FailureHandling.Park],
+            [FailureHandling.Skip, FailureHandling.Park],
+            [FailureHandling.Park, FailureHandling.Skip],
+            [FailureHandling.Pause, FailureHandling.Park],
+            [FailureHandling.Park, FailureHandling.Pause],
+        ],
         ["CorrectionReachTenant"] = [["<tenantId>"]],
         ["CorrectionReachEveryDatabase"] = [[""], [": <a>, <b>"]],
         ["TenantPartitionedMark"] = [["<tenant>"]],

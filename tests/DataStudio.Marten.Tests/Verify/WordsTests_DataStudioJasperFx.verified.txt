@@ -130,6 +130,9 @@
 [HStoreTagIndexName]
 <HStoreTagIndexName>
 
+[HasProjectionThresholdsOption]
+true
+
 [HighWaterNoReserver]
 <HighWaterNoReserver>
 
@@ -222,6 +225,12 @@ So many projections, shards and tenants have identities parked that the counts s
 
 [ParkedIdentitiesNotCreated]
 <ParkedIdentitiesNotCreated>
+
+[ParkedIdentitiesPastEndTitle]
+Past the end of the list
+
+[ParkedIdentitiesUnknownProjectionTitle]
+No such projection
 
 [ParkedIdentitiesUnsupported]
 <ParkedIdentitiesUnsupported>
@@ -403,6 +412,21 @@ So many projections, shards and tenants have identities parked that the counts s
 [CorrectionReachTenant("<tenantId>")]
 <CorrectionReachTenant(<tenantId>)>
 
+[DeadLetterParkingNoticeFor(Park, Park)]
+<DeadLetterParkingNotice>
+
+[DeadLetterParkingNoticeFor(Skip, Park)]
+On this store, a failing apply is skipped and recorded as a dead letter, which is listed here, and an event that cannot be deserialized parks the identity and writes no dead letter (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are <EngineName>'s own list.
+
+[DeadLetterParkingNoticeFor(Park, Skip)]
+On this store, a failing apply parks the identity and writes no dead letter, and an event that cannot be deserialized is skipped and recorded as a dead letter, which is listed here (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are <EngineName>'s own list.
+
+[DeadLetterParkingNoticeFor(Pause, Park)]
+On this store, a failing apply pauses the projection and writes no dead letter, and an event that cannot be deserialized parks the identity and writes no dead letter (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are <EngineName>'s own list.
+
+[DeadLetterParkingNoticeFor(Park, Pause)]
+On this store, a failing apply parks the identity and writes no dead letter, and an event that cannot be deserialized pauses the projection and writes no dead letter (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are <EngineName>'s own list.
+
 [DeleteEventReason("<eventTypeName>")]
 <DeleteEventReason(<eventTypeName>)>
 
@@ -442,8 +466,14 @@ So many projections, shards and tenants have identities parked that the counts s
 [ParkedBadgeTitle("<count>")]
 <ParkedBadgeTitle(<count>)>
 
+[ParkedIdentitiesPastEnd("<first>", "<total>")]
+This page starts at row <first>, and only <total> identities are parked here for this projection and shard.
+
 [ParkedIdentitiesReadFailed("<detail>")]
 <ParkedIdentitiesReadFailed(<detail>)>
+
+[ParkedIdentitiesUnknownProjection("<projection>")]
+This store has no projection named <projection>, so there is no list of parked identities to show for it. Use the badge beside a projection on the projections page.
 
 [ParkedRowsRange("<first>", "<last>")]
 <ParkedRowsRange(<first>, <last>)>

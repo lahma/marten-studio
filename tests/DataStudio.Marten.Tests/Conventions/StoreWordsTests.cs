@@ -48,6 +48,16 @@ public class StoreWordsTests
         ["ParkedBadgeTitle"] = [["<count>"]],
         ["ParkedIdentitiesReadFailed"] = [["<detail>"]],
         ["ParkedRowsRange"] = [["<first>", "<last>"]],
+        ["ParkedIdentitiesPastEnd"] = [["<first>", "<total>"]],
+        ["ParkedIdentitiesUnknownProjection"] = [["<projection>"]],
+        ["DeadLetterParkingNoticeFor"] =
+        [
+            [FailureHandling.Park, FailureHandling.Park],
+            [FailureHandling.Skip, FailureHandling.Park],
+            [FailureHandling.Park, FailureHandling.Skip],
+            [FailureHandling.Pause, FailureHandling.Park],
+            [FailureHandling.Park, FailureHandling.Pause],
+        ],
         ["CorrectionReachTenant"] = [["<tenantId>"]],
         ["CorrectionReachEveryDatabase"] = [[""], [": <a>, <b>"]],
         ["TenantPartitionedMark"] = [["<tenant>"]],

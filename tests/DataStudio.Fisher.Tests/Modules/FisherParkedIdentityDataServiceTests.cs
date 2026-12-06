@@ -78,6 +78,8 @@ public class FisherParkedIdentityDataServiceTests
         first.Rows.Concat(second.Rows).Select(static x => x.ParkedAt).Should().BeInDescendingOrder("newest first");
         beyond.Rows.Should().BeEmpty();
         beyond.LastPageOffset.Should().Be(2);
+        beyond.Total.Should().Be(3, "the page says how many are parked when it is past the end of them");
+        first.Total.Should().BeNull("only a page past the end asks for the count");
     }
 
     [Fact]
@@ -104,7 +106,7 @@ public class FisherParkedIdentityDataServiceTests
 
         counts.Rows.Should().ContainSingle().Which.Should().Match<ParkedCount>(x => x.ProjectionName == "ParkTally" && x.Count == 1);
         page.Rows.Should().ContainSingle().Which.Identity.Should().Be("poison-1");
-        gone.Availability.Should().Be(ParkedAvailability.Available);
+        gone.Availability.Should().Be(ParkedAvailability.UnknownProjection, "a projection the store does not register is not an empty list of one it does");
         gone.Rows.Should().BeEmpty("a projection the store no longer registers has no current version, and the read never falls back to version 0");
     }
 

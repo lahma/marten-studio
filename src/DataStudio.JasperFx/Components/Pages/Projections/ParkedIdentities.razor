@@ -61,12 +61,27 @@
             <p class="ms-empty-description">@Settings.StoreText.ParkedIdentitiesNoProjection</p>
         </div>
     }
+    else if (page is { Availability: ParkedAvailability.UnknownProjection })
+    {
+        <div class="ms-empty ms-parked-unknown-projection">
+            <p class="ms-empty-title">@Settings.StoreText.ParkedIdentitiesUnknownProjectionTitle</p>
+            <p class="ms-empty-description">@Settings.StoreText.ParkedIdentitiesUnknownProjection(Projection!)</p>
+        </div>
+    }
     else if (page is null || page.Rows.Count == 0)
     {
-        <div class="ms-empty">
-            <p class="ms-empty-title">@Settings.StoreText.ParkedIdentitiesNoneTitle</p>
-            <p class="ms-empty-description">@Settings.StoreText.ParkedIdentitiesNone</p>
-            @* A place at or beyond the end: the way back is the last page, not the start. *@
+        @* A place at or beyond the end of a list that holds rows is not an empty list: it says how many are parked, and the way back is the last page, not the start. *@
+        <div class="ms-empty@(page?.LastPageOffset is not null ? " ms-parked-past-end" : string.Empty)">
+            @if (page is { LastPageOffset: not null, Total: { } total })
+            {
+                <p class="ms-empty-title">@Settings.StoreText.ParkedIdentitiesPastEndTitle</p>
+                <p class="ms-empty-description">@Settings.StoreText.ParkedIdentitiesPastEnd((OffsetValue + 1).ToString("N0", CultureInfo.InvariantCulture), total.ToString("N0", CultureInfo.InvariantCulture))</p>
+            }
+            else
+            {
+                <p class="ms-empty-title">@Settings.StoreText.ParkedIdentitiesNoneTitle</p>
+                <p class="ms-empty-description">@Settings.StoreText.ParkedIdentitiesNone</p>
+            }
             @if (page?.LastPageOffset is { } last)
             {
                 <nav class="ms-pagination">

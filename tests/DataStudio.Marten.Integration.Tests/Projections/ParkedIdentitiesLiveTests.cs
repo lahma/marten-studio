@@ -204,6 +204,7 @@ public class ParkedIdentitiesLiveTests(PostgresFixture postgres)
         ParkedIdentityPage beyond = await ReadAsync(host, service => service.ListAsync(host.Scope, new ParkedIdentityQuery { ProjectionName = Projection, Offset = 100 }, Token));
         beyond.Rows.Should().BeEmpty();
         beyond.LastPageOffset.Should().Be(0);
+        beyond.Total.Should().Be(1, "past the end of the one identity parked");
 
         // A projection the store does not register has no current version, so nothing of it is listed - though a row of that name is in the table (it would be listed, were the guard not there).
         await using (NpgsqlConnection connection = await postgres.OpenAsync(Token))
@@ -215,7 +216,10 @@ public class ParkedIdentitiesLiveTests(PostgresFixture postgres)
             await insert.ExecuteNonQueryAsync(Token);
         }
 
-        (await ReadAsync(host, service => service.ListAsync(host.Scope, new ParkedIdentityQuery { ProjectionName = "NotRegistered" }, Token))).Rows.Should().BeEmpty();
+        ParkedIdentityPage notRegistered = await ReadAsync(host, service => service.ListAsync(host.Scope, new ParkedIdentityQuery { ProjectionName = "NotRegistered" }, Token));
+        notRegistered.Rows.Should().BeEmpty();
+        notRegistered.Availability.Should().Be(ParkedAvailability.UnknownProjection, "a name the store has no projection by is said so, never \"nothing parked\"");
+        (await ReadAsync(host, service => service.ListAsync(host.Scope, new ParkedIdentityQuery { ProjectionName = "NoSuchProjection" }, Token))).Availability.Should().Be(ParkedAvailability.UnknownProjection);
     }
 
     /// <summary>

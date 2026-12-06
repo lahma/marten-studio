@@ -22,6 +22,9 @@ internal enum ParkedAvailability
 
     /// <summary>The table is there, and what it holds is what the read found.</summary>
     Available,
+
+    /// <summary>A page asked about a projection the store does not register: not an empty list, a name the store has no projection by.</summary>
+    UnknownProjection,
 }
 
 /// <summary>How many identities one shard of one projection holds parked.</summary>
@@ -196,8 +199,12 @@ internal sealed record ParkedIdentityQuery
 /// For a page that asked for a place at or beyond the end and found nothing: the offset the last page starts at, so the page can link back to it; <see langword="null" /> otherwise (and
 /// when nothing is parked at all).
 /// </param>
-internal sealed record ParkedIdentityPage(ParkedAvailability Availability, IReadOnlyList<ParkedIdentityRow> Rows, bool HasMore, EventDataError? Error = null, int? LastPageOffset = null)
+/// <param name="Total">With <paramref name="LastPageOffset" />: how many identities the list holds in this scope, so that the page can say it is past the end of that many.</param>
+internal sealed record ParkedIdentityPage(ParkedAvailability Availability, IReadOnlyList<ParkedIdentityRow> Rows, bool HasMore, EventDataError? Error = null, int? LastPageOffset = null, long? Total = null)
 {
+    /// <summary>A projection the store does not register.</summary>
+    public static ParkedIdentityPage UnknownProjection { get; } = new(ParkedAvailability.UnknownProjection, [], false);
+
     /// <summary>A store that does not park.</summary>
     public static ParkedIdentityPage Unsupported { get; } = new(ParkedAvailability.Unsupported, [], false);
 

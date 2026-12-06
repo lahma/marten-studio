@@ -39,7 +39,7 @@
     {
     @if (!IsGroupedView && shape is { ParksFailures: true })
     {
-        <p class="ms-muted ms-dl-parked-notice">@Settings.StoreText.DeadLetterParkingNotice</p>
+        <p class="ms-muted ms-dl-parked-notice">@Settings.StoreText.DeadLetterParkingNoticeFor(shape.ApplyFailures, shape.SerializationFailures)</p>
         @* Only where the store module lists them: a store that parks and does not list has nowhere to send a visitor. *@
         @if (ParkedData.Lists)
         {

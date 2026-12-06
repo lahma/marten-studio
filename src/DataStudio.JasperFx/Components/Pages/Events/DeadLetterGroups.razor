@@ -19,7 +19,7 @@
 
     @if (shape is { ParksFailures: true })
     {
-        <p class="ms-muted ms-dl-parked-notice">@Settings.StoreText.DeadLetterParkingNotice</p>
+        <p class="ms-muted ms-dl-parked-notice">@Settings.StoreText.DeadLetterParkingNoticeFor(shape.ApplyFailures, shape.SerializationFailures)</p>
     }
 
     @if (!CanManage)

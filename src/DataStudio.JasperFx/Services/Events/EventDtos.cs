@@ -90,8 +90,17 @@ internal sealed record EventStoreShape
     /// <summary>Whether the store steps over skipped events: <c>EnableEventSkippingInProjectionsOrSubscriptions</c>, <c>EventSkipping</c>.</summary>
     public bool SkippingEnabled { get; init; }
 
-    /// <summary>Whether the store's async projections park a failing identity instead of recording a dead letter (<c>DeadLetterParking</c>).</summary>
+    /// <summary>
+    /// Whether the store's async projections park a failing identity instead of recording a dead letter, for at least one kind of failure (<c>DeadLetterParking</c>): the Dead letters page then explains
+    /// where those went. What each kind does is <see cref="ApplyFailures" /> and <see cref="SerializationFailures" />.
+    /// </summary>
     public bool ParksFailures { get; init; }
+
+    /// <summary>What a continuous async projection does with an event whose apply throws.</summary>
+    public FailureHandling ApplyFailures { get; init; } = FailureHandling.Park;
+
+    /// <summary>What a continuous async projection does with an event that cannot be deserialized or upcast.</summary>
+    public FailureHandling SerializationFailures { get; init; } = FailureHandling.Park;
 
     /// <summary>Whether "Skip event" is an action this store can perform at all: the column to write and the setting that makes the daemon honour it.</summary>
     public bool CanSkip => HasIsSkipped && SkippingEnabled;
@@ -716,4 +725,17 @@ internal sealed record RecentStreams(
     /// <summary>What the panel is called on this store.</summary>
     public string Heading => TimestampTracksAppends ? "Recently active streams" : "Newest streams";
 
+}
+
+/// <summary>What a store's continuous async projections do with an event that fails: the store's error option for one kind of failure, in the kit's own terms.</summary>
+internal enum FailureHandling
+{
+    /// <summary>The failing identity is parked and the projection runs on without it; no dead letter is written.</summary>
+    Park,
+
+    /// <summary>The projection stops at the failing event; no dead letter is written.</summary>
+    Pause,
+
+    /// <summary>The event is skipped and recorded as a dead letter.</summary>
+    Skip,
 }

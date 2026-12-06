@@ -137,6 +137,10 @@ internal sealed record TrafficProfileShape(
 /// <c>closed_at</c>: when the daemon stopped checking the skipped numbers for late events, or <see langword="null" /> while it
 /// still does - and when the table has no such column, which <see cref="HighWaterSkipsShape.HasClosedAt" /> tells apart.
 /// </param>
+/// <param name="Gaps">
+/// <c>gaps</c>: the sequence numbers inside the skipped range (<c>starting_sequence</c>, <c>ending_sequence</c>] that had no committed event, as inclusive bounds in pairs (first1, last1, first2, last2, ...)
+/// (<c>HighWaterDetector.GapsSql</c>, verified at <c>V10.0.0-rc.5</c>); <see langword="null" /> for a skip recorded without them and when the table has no such column.
+/// </param>
 internal sealed record HighWaterSkipRow(
     DateTimeOffset ServerNow,
     long? Ending,
@@ -144,23 +148,25 @@ internal sealed record HighWaterSkipRow(
     DateTimeOffset? At,
     string? TenantId = null,
     string? Reason = null,
-    DateTimeOffset? ClosedAt = null);
+    DateTimeOffset? ClosedAt = null,
+    long[]? Gaps = null);
 
 /// <summary>Which of the optional columns of <c>mt_high_water_skips</c> the database has.</summary>
 /// <param name="HasTenantId"><c>tenant_id</c>.</param>
 /// <param name="HasReason"><c>reason</c>.</param>
 /// <param name="HasClosedAt"><c>closed_at</c>.</param>
-internal sealed record HighWaterSkipsShape(bool HasTenantId, bool HasReason, bool HasClosedAt)
+/// <param name="HasGaps"><c>gaps</c>.</param>
+internal sealed record HighWaterSkipsShape(bool HasTenantId, bool HasReason, bool HasClosedAt, bool HasGaps = false)
 {
     /// <summary>The shape of a table with every column Marten 10 gives it.</summary>
-    public static HighWaterSkipsShape Full { get; } = new(true, true, true);
+    public static HighWaterSkipsShape Full { get; } = new(true, true, true, true);
 
     /// <summary>Reads the shape off the catalog's listing of the table.</summary>
     public static HighWaterSkipsShape Of(EventStoreRelation table)
     {
         ArgumentNullException.ThrowIfNull(table);
 
-        return new HighWaterSkipsShape(table.Has("tenant_id"), table.Has("reason"), table.Has("closed_at"));
+        return new HighWaterSkipsShape(table.Has("tenant_id"), table.Has("reason"), table.Has("closed_at"), table.Has("gaps"));
     }
 }
 
@@ -926,13 +932,14 @@ internal static class HealthEventQueries
 
         string sql =
             "select pg_catalog.transaction_timestamp() as server_now, k.ending_sequence, k.starting_sequence, k.skipped_at, "
-            + "k.tenant_id, k.reason, k.closed_at\n"
+            + "k.tenant_id, k.reason, k.closed_at, k.gaps\n"
             + "from (values (1)) as one(x)\n"
             + "left join lateral (\n"
             + "  select s.ending_sequence, s.starting_sequence, s.\"timestamp\" as skipped_at,\n"
             + "         " + (shape.HasTenantId ? "s.tenant_id::text" : "null::text") + " as tenant_id,\n"
             + "         " + (shape.HasReason ? "s.reason::text" : "null::text") + " as reason,\n"
-            + "         " + (shape.HasClosedAt ? "s.closed_at" : "null::timestamptz") + " as closed_at\n"
+            + "         " + (shape.HasClosedAt ? "s.closed_at" : "null::timestamptz") + " as closed_at,\n"
+            + "         " + (shape.HasGaps ? "s.gaps" : "null::bigint[]") + " as gaps\n"
             + "    from " + SqlIdentifier.Qualify(eventSchema, HighWaterSkipsTable) + " s\n"
             + "   order by " + inner + "\n"
             + "   limit @limit\n"
@@ -954,7 +961,8 @@ internal static class HealthEventQueries
             NullableTimestamp(reader, 3),
             reader.IsDBNull(4) ? null : reader.GetString(4),
             reader.IsDBNull(5) ? null : reader.GetString(5),
-            NullableTimestamp(reader, 6));
+            NullableTimestamp(reader, 6),
+            reader.IsDBNull(7) ? null : reader.GetFieldValue<long[]>(7));
     }
 
     /// <summary>

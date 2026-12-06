@@ -153,6 +153,8 @@
                                     @row.LastEvent.Text
                                     @if (row.LastEvent.At is { } at)
                                     {
+                                        @* Blazor drops the whitespace between a text node and a component: the separator is written, or the sequence and the time run together (#6131s ago). *@
+                                        <span aria-hidden="true">&middot;</span>
                                         <TimeAgo Timestamp="at" />
                                     }
                                 </td>

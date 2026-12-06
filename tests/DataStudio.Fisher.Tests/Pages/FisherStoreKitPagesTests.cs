@@ -203,6 +203,32 @@ public sealed class FisherStoreKitPagesTests
         page.Markup.Should().Contain("FisherOptions.Capabilities.ControlDaemon", "a control that is off names the property that turns it on");
     }
 
+    /// <summary>
+    /// UI-610 defect 9: Fisher has no option that names a projection's lag thresholds, so the footnote says only what is true of it - the shard's own progression row may carry thresholds - and never sets an English
+    /// phrase in a code span as though it were a setting.
+    /// </summary>
+    [Fact]
+    public async Task The_projections_footnote_names_no_option_Fisher_does_not_have()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await file.StopStoreAsync();
+        await using FisherComponentContext context = await FisherKitPagesContext.Create(
+            options =>
+            {
+                FisherStoreFile.Configure(options, file.FilePath, tenanted: false);
+                options.Projections.Add(new DataStudio.Fisher.Tests.Modules.ArchiveTotalsProjection(), JasperFx.Events.Projections.ProjectionLifecycle.Async);
+            },
+            options => options.Capabilities = new FisherCapabilities { BrowseDatabase = true }).ReadyAsync();
+
+        IRenderedComponent<Projections> page = Page<Projections>(context, "studio/fisher/projections");
+
+        page.WaitForAssertion(() => page.FindAll(".ms-projections-footnote").Should().NotBeEmpty());
+        string footnote = System.Text.RegularExpressions.Regex.Replace(page.Find(".ms-projections-footnote").TextContent, @"\s+", " ");
+        footnote.Should().Contain("unless its progression row carries thresholds of its own, which Fisher creates and does not write");
+        footnote.Should().NotContain("the warning and critical thresholds a projection declares").And.NotContain("names the shard's projection");
+        page.FindAll(".ms-projections-footnote code").Should().BeEmpty("nothing in the sentence is a setting to type");
+    }
+
     /// <summary>The kit's pages say nothing of another store module: no sentence a page draws names a product or a table this host does not have.</summary>
     [Fact]
     public async Task No_page_names_the_other_store_modules_tables_or_options()

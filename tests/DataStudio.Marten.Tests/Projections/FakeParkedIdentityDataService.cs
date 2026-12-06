@@ -83,6 +83,7 @@ internal sealed class FakeParkedIdentityDataService : IParkedIdentityDataService
             {
                 ParkedAvailability.Unsupported => ParkedIdentityPage.Unsupported,
                 ParkedAvailability.NotAttributable => ParkedIdentityPage.NotAttributable,
+                ParkedAvailability.UnknownProjection => ParkedIdentityPage.UnknownProjection,
                 _ => ParkedIdentityPage.NotCreated,
             });
         }
@@ -99,6 +100,6 @@ internal sealed class FakeParkedIdentityDataService : IParkedIdentityDataService
         // As the real service: a place at or beyond the end says where the last page starts.
         int? lastPage = page.Count == 0 && query.Offset > 0 && matching.Count > 0 ? (matching.Count - 1) / size * size : null;
 
-        return Task.FromResult(new ParkedIdentityPage(ParkedAvailability.Available, page, matching.Count > Math.Max(0, query.Offset) + size, LastPageOffset: lastPage));
+        return Task.FromResult(new ParkedIdentityPage(ParkedAvailability.Available, page, matching.Count > Math.Max(0, query.Offset) + size, LastPageOffset: lastPage, Total: lastPage is null ? null : matching.Count));
     }
 }

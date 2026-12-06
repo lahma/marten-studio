@@ -480,8 +480,16 @@
                 Lag is the high water mark minus the shard's own sequence. Amber above
                 @ProjectionLagThresholds.Amber.ToString("N0", CultureInfo.InvariantCulture) events, red above
                 @ProjectionLagThresholds.Red.ToString("N0", CultureInfo.InvariantCulture) - unless
-                <code>@Text.ProjectionThresholdsOption</code> names the shard's projection, or its progression
-                row carries thresholds of its own, which @Text.EngineName creates and does not write. The chart, the
+                @if (Text.HasProjectionThresholdsOption)
+                {
+                    <code>@Text.ProjectionThresholdsOption</code> <text>names the shard's projection, or its progression
+                    row carries thresholds of its own, which @Text.EngineName creates and does not write.</text>
+                }
+                else
+                {
+                    <text>its progression row carries thresholds of its own, which @Text.EngineName creates and does not write.</text>
+                }
+                The chart, the
                 arrow and the time to catch up come from this page's own samples, kept each time this page or the
                 Overview reads the database; until there are enough of them, the arrow is the health advisor's, from
                 the samples it takes while the Health page or the Overview is open.
@@ -496,8 +504,12 @@
                             <strong>Lag colours and chart lines:</strong> amber above
                             @DaemonFigures.Number(ProjectionLagThresholds.Amber) events behind, red above
                             @DaemonFigures.Number(ProjectionLagThresholds.Red) - the studio's own - unless
-                            <code>@Text.ProjectionThresholdsOption</code> names a shard's projection, which then
-                            wins for every store of this application, or its progression row carries
+                            @if (Text.HasProjectionThresholdsOption)
+                            {
+                                <code>@Text.ProjectionThresholdsOption</code> <text>names a shard's projection, which then
+                                wins for every store of this application, or</text>
+                            }
+                            its progression row carries
                             <code>warning_behind_threshold</code> or <code>critical_behind_threshold</code>, which win
                             over the studio's. @Text.EngineName creates those two columns and writes neither. A line is drawn on a
                             chart once the lag comes within half of it.

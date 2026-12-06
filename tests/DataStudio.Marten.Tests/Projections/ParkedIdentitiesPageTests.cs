@@ -287,7 +287,7 @@ public class ParkedIdentitiesPageTests
     }
 
     [Fact]
-    public async Task A_place_beyond_the_end_says_nothing_is_parked_and_links_back_to_the_last_page()
+    public async Task A_place_beyond_the_end_says_it_is_past_the_end_with_how_many_are_parked_and_links_back_to_the_last_page()
     {
         using StudioComponentContext context = await NewContextAsync();
         for (int i = 0; i < 120; i++)
@@ -299,8 +299,27 @@ public class ParkedIdentitiesPageTests
 
         IRenderedComponent<ParkedPage> page = context.Render<ParkedPage>();
 
-        page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesNoneTitle), TimeSpan.FromSeconds(5));
+        page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesPastEndTitle), TimeSpan.FromSeconds(5));
+        page.Find(".ms-empty-description").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesPastEnd("501", "120"))
+            .And.Contain("120", "the page says how many identities are parked");
+        page.Markup.Should().NotContain(MartenStoreText.Instance.ParkedIdentitiesNoneTitle, "a list that holds rows is not an empty one");
         page.Find(".ms-parked-last-page").GetAttribute("href").Should().Contain("projection=DailySales").And.Contain("offset=100", "120 rows in pages of 50: the last page starts at 100");
+    }
+
+    /// <summary>A name the store has no projection by is not "Nothing parked": the services know it, and the page says so in its own words.</summary>
+    [Fact]
+    public async Task An_unknown_projection_says_the_store_has_no_projection_by_that_name()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.ParkedData.Availability = ParkedAvailability.UnknownProjection;
+        Open(context, "?projection=NoSuchProjection");
+
+        IRenderedComponent<ParkedPage> page = context.Render<ParkedPage>();
+
+        page.WaitForAssertion(() => page.Find(".ms-parked-unknown-projection .ms-empty-title").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesUnknownProjectionTitle), TimeSpan.FromSeconds(5));
+        page.Find(".ms-parked-unknown-projection .ms-empty-description").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesUnknownProjection("NoSuchProjection"))
+            .And.Contain("NoSuchProjection");
+        page.Markup.Should().NotContain(MartenStoreText.Instance.ParkedIdentitiesNoneTitle);
     }
 
     [Fact]

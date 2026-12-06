@@ -125,8 +125,32 @@ public class FisherTenantVolumesGateTests
         Spelled(refusal).Should().Contain("IArchiveStore");
     }
 
+    /// <summary>
+    /// The footer of a file several tenants share (a single conjoined file here) is read under the file's own ledger key: the volumes of its tenants and its footer are recorded once, not twice.
+    /// (Fisher refuses a collection with no tenant column in a file that tenants share, #257, so only a single-file store has collections to count in the footer.)
+    /// </summary>
     [Fact]
-    public async Task The_footer_of_a_file_that_is_not_on_the_shown_page_is_recorded_once_and_one_that_is_is_not_recorded_twice()
+    public async Task The_footer_of_a_shared_file_is_recorded_under_the_files_one_ledger_key()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = FisherHost.Build(options => options.Capabilities = Browse, services => services.AddFisher(o => FisherStoreFile.Configure(o, file.FilePath, tenanted: true)));
+        using IServiceScope scope = host.CreateScope();
+
+        TenantOverview overview = await Service(scope).GetAsync(new StudioScope("default", "store.db", null), new TenantOverviewRequest { Filter = "ac" }, TestContext.Current.CancellationToken);
+
+        overview.Rows.Select(static x => x.TenantId).Should().Equal(FisherStoreFile.Acme);
+        overview.Shared.Should().NotBeNull("one file holds every tenant, so what has no tenant column is shared by every one of them");
+        Entries(scope).Should().ContainSingle("the file's volumes and its footer are one ledger key").Which.Succeeded.Should().BeTrue();
+        _ = await Service(scope).GetAsync(new StudioScope("default", "store.db", null), new TenantOverviewRequest { Filter = "gl" }, TestContext.Current.CancellationToken);
+        Entries(scope).Should().ContainSingle("the second circuit call adds nothing");
+    }
+
+    /// <summary>
+    /// UI-610 defect 2: a file that is exclusively one tenant's has no "shared by every tenant" footer, and so reads and records nothing for it: its tenant's row already counts every one of its collections.
+    /// </summary>
+    [Fact]
+    public async Task The_footer_of_a_file_that_is_exclusively_one_tenants_is_not_read_or_recorded()
     {
         using TempFiles files = new();
         await using (DocumentStore seeding = DocumentStore.For(Configure(files)))
@@ -141,19 +165,11 @@ public class FisherTenantVolumesGateTests
         using ServiceProvider host = FisherHost.Build(options => options.Capabilities = Browse, services => services.AddFisher(Configure(files)));
         using IServiceScope scope = host.CreateScope();
 
-        // The scope is on acme's file, and the page shows only globex's tenant.
         TenantOverview filtered = await Service(scope).GetAsync(new StudioScope("default", "acme", null), new TenantOverviewRequest { Filter = "glo" }, TestContext.Current.CancellationToken);
 
         filtered.Rows.Select(static x => x.TenantId).Should().Equal("globex");
-        filtered.Shared.Should().NotBeNull();
-        filtered.Shared!.Documents.Text.Should().Be("1");
-        StudioActionLogEntry[] entries = Entries(scope);
-        entries.Should().HaveCount(2, "globex's volumes, and acme's footer, which has no tenant on the page and was read all the same");
-        entries.Should().ContainSingle(static x => x.Message == FisherWords.VolumesFooterRead).Which.Succeeded.Should().BeTrue();
-
-        // Now acme's tenant is on the page: its volumes and its footer are one ledger key, so the second circuit call and the footer add nothing.
-        _ = await Service(scope).GetAsync(new StudioScope("default", "acme", null), new TenantOverviewRequest { Filter = "ac" }, TestContext.Current.CancellationToken);
-        Entries(scope).Should().HaveCount(2, "acme's key was recorded by the footer already, whichever read came first");
+        filtered.Shared.Should().BeNull("acme's file is acme's alone: its collections are not shared by every tenant");
+        Entries(scope).Should().ContainSingle("only globex's volumes were read").Which.Message.Should().NotBe(FisherWords.VolumesFooterRead);
     }
 
     private static Action<StoreOptions> Configure(TempFiles files) =>
