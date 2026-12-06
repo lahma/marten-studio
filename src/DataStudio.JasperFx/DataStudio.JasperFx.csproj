@@ -32,7 +32,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <!-- The event-store vocabulary the models this kit takes are written in: JasperFx.Events (it brings JasperFx), at the floor Marten 10 and Fisher 2 both declare. No store library
+  <!-- The event-store vocabulary the models this kit takes are written in: JasperFx.Events (it brings JasperFx), at the floor Fisher 2 declares and the kit builds against (Marten 10.0.0-rc.5 declares 3.21.1, which a Marten host resolves through Marten). No store library
        (Marten, Fisher), no Weasel, no driver. StoreKitFenceTests holds that at this file, the restore graph and the built references. -->
   <ItemGroup>
     <PackageReference Include="JasperFx.Events" />
