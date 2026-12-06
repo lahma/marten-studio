@@ -5,10 +5,10 @@ release, not carried along. So a release of any size (patch, minor or major) may
 [docs/upgrading.md](upgrading.md) names every break of a release, with what to write instead.
 
 <!-- preview: remove at 3.0.0 -->
-**3.0 is in preview** (`3.0.0-preview.5`), for Marten 10 and Wolverine 7 on their release candidates. A preview is published for
+**3.0 is in preview** (`3.0.0-preview.6`), for Marten 10 and Wolverine 7 on their release candidates. A preview is published for
 trial in real projects: the safety promises below hold for it, and everything else, names and options included, may still move before
 `3.0.0`. Its packages are prereleases, so `dotnet add package` needs `--prerelease` and a central `PackageVersion` names the preview,
-`3.0.0-preview.5`, exactly. Data Studio 2.0.x stays the line for Marten 9 and Wolverine 6.
+`3.0.0-preview.6`, exactly. Data Studio 2.0.x stays the line for Marten 9 and Wolverine 6.
 
 The packages always ship together, at one version, each depending on exactly its own version of the ones below it, and
 each checks at startup that the others are that version. Upgrade them together, and pin the version you tested.
