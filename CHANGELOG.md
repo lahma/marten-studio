@@ -4,6 +4,17 @@ The sixth preview of 3.0.
 
 - Needs Marten 10.0.0-rc.5 (`Marten [10.0.0-rc.5, 11.0.0)`, which brings JasperFx 3.21.1 and the stable Weasel 10.0.0) and, for the Wolverine
   adapter, WolverineFx.Kafka 7.0.0-rc.6 (`[7.0.0-rc.6, 8.0.0)`, which brings Dekaf 1.32.1). The Dekaf driver's own floor stays Dekaf 1.31.0.
+- The Marten module shows parked identities, read-only. Under Marten 10's default error policy a failing identity is parked and its projection
+  keeps running, so the projection looked healthy. Now:
+  - the Projections page puts a warning badge with the count on each projection and shard, counting each projection at its current version only;
+  - a **Parked identities** page lists them, newest first and paged, with their exceptions, and the Dead letters page links to it.
+
+  It is a read under the store policy: no capability, nothing audited, nothing written. A visitor pinned to one tenant sees only that tenant's
+  identities where events are conjoined. Where they are not, Marten records them without their tenant, so a pinned visitor sees them only when the
+  database is exclusively that tenant's; otherwise one sentence says they are listed only under All tenants. An event schema without
+  `mt_parked_identities` yet gets one quiet sentence, and a count that stops at its cap says so.
+- New health check **D11 "Identities parked"** (Marten module, Daemon): a Warning for each projection with parked identities at its current
+  version, with the count and when the oldest was parked.
 - **Fix, Marten module:** dead-letter groups ignore the "See <link>" line Marten 10.0.0-rc.5 adds to exception messages when the link is to an
   `/errors/` page, so a failure keeps one group across the upgrade and the link stays out of the group's text.
 - The Wolverine adapter lists a broker-per-tenant tenant's own consumer group (`ConfigureConsumers(c => c.GroupId = …)`) for its topics whose group
