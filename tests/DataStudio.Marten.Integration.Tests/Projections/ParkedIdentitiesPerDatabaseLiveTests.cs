@@ -73,7 +73,7 @@ public class ParkedIdentitiesPerDatabaseLiveTests(PostgresFixture postgres) : IA
 
                 options.MultiTenantedDatabases(tenancy =>
                 {
-                    tenancy.AddSingleTenantDatabase(first, "acme");
+                    tenancy.AddMultipleTenantDatabase(first, "single").ForTenants("acme");
                     tenancy.AddMultipleTenantDatabase(second, "shared").ForTenants("globex", "initech");
                 });
             })
@@ -156,10 +156,10 @@ public class ParkedIdentitiesPerDatabaseLiveTests(PostgresFixture postgres) : IA
 
     /// <summary>
     /// Records what Marten writes in <c>tenant_id</c> for a parked identity whose event was appended in a database-per-tenant store (its default tenant, <c>*DEFAULT*</c>), and holds the studio's
-    /// narrowing to it: pinned on a database of one tenant, everything in it; pinned on a database of two, the filter stays.
+    /// narrowing to it: pinned on a database that is exclusively one tenant's, everything in it; pinned on a database of two, not attributable.
     /// </summary>
     [PostgresFact]
-    public async Task On_a_database_per_tenant_store_a_one_tenant_database_is_the_scope_and_a_shared_one_keeps_the_filter()
+    public async Task On_a_database_per_tenant_store_a_one_tenant_database_is_the_scope_and_a_shared_one_is_not_attributable()
     {
         await AppendAsync("acme");
         await AppendAsync("globex");
@@ -183,11 +183,19 @@ public class ParkedIdentitiesPerDatabaseLiveTests(PostgresFixture postgres) : IA
         (await ReadAsync(service => service.ListAsync(acmeDatabase with { TenantId = "acme" }, new ParkedIdentityQuery { ProjectionName = Projection }, Token)))
             .Rows.Should().ContainSingle().Which.ExceptionMessage.Should().Contain("tenant acme");
 
-        // A database that holds two: the filter stays, and the rows carry no tenant to match it, so a pinned visitor sees none of them - and never the other tenant's. The unpinned scope sees both.
+        // A database that holds two: the rows carry no tenant to be told apart by, so a pinned visitor is told they cannot be attributed - nothing is read, nothing is counted, no other tenant is named.
+        // The unpinned scope sees both.
         foreach (string tenant in new[] { "globex", "initech" })
         {
-            (await ReadAsync(service => service.GetCountsAsync(sharedDatabase with { TenantId = tenant }, Token))).CountOf(Projection).Should().Be(0);
-            (await ReadAsync(service => service.ListAsync(sharedDatabase with { TenantId = tenant }, new ParkedIdentityQuery { ProjectionName = Projection }, Token))).Rows.Should().BeEmpty();
+            ParkedCounts counts = await ReadAsync(service => service.GetCountsAsync(sharedDatabase with { TenantId = tenant }, Token));
+            counts.Availability.Should().Be(ParkedAvailability.NotAttributable);
+            counts.Rows.Should().BeEmpty();
+            counts.CountOf(Projection).Should().Be(0);
+
+            ParkedIdentityPage page = await ReadAsync(service => service.ListAsync(sharedDatabase with { TenantId = tenant }, new ParkedIdentityQuery { ProjectionName = Projection }, Token));
+            page.Availability.Should().Be(ParkedAvailability.NotAttributable);
+            page.Rows.Should().BeEmpty();
+            page.Error.Should().BeNull("a state, not a failure");
         }
 
         (await ReadAsync(service => service.GetCountsAsync(sharedDatabase, Token))).CountOf(Projection).Should().Be(2);

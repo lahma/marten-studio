@@ -14,6 +14,12 @@ internal enum ParkedAvailability
     /// </summary>
     NotCreated,
 
+    /// <summary>
+    /// The scope is pinned to one tenant and the store records its parked identities without a tenant (a store whose events are not conjoined) in a database that is not exclusively that tenant's, so
+    /// nothing can be told apart for it. Nothing is read; the page says so in one quiet sentence, and never names another tenant or counts theirs.
+    /// </summary>
+    NotAttributable,
+
     /// <summary>The table is there, and what it holds is what the read found.</summary>
     Available,
 }
@@ -47,6 +53,9 @@ internal sealed record ParkedCounts(ParkedAvailability Availability, IReadOnlyLi
 
     /// <summary>A store whose list does not exist yet.</summary>
     public static ParkedCounts NotCreated { get; } = new(ParkedAvailability.NotCreated, []);
+
+    /// <summary>A pinned scope whose rows cannot be told apart.</summary>
+    public static ParkedCounts NotAttributable { get; } = new(ParkedAvailability.NotAttributable, []);
 
     /// <summary>A read that failed.</summary>
     /// <param name="error">What went wrong.</param>
@@ -164,6 +173,9 @@ internal sealed record ParkedIdentityPage(ParkedAvailability Availability, IRead
 
     /// <summary>A store whose list does not exist yet.</summary>
     public static ParkedIdentityPage NotCreated { get; } = new(ParkedAvailability.NotCreated, [], false);
+
+    /// <summary>A pinned scope whose rows cannot be told apart.</summary>
+    public static ParkedIdentityPage NotAttributable { get; } = new(ParkedAvailability.NotAttributable, [], false);
 
     /// <summary>A page that failed.</summary>
     /// <param name="error">What went wrong.</param>

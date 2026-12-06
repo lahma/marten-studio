@@ -214,6 +214,9 @@ No identity is parked here for this projection and shard.
 [ParkedIdentitiesNoneTitle]
 Nothing parked
 
+[ParkedIdentitiesNotAttributable]
+This store records its parked identities without their tenant, so they cannot be listed for one tenant. Select All tenants to see them.
+
 [ParkedIdentitiesNotCreated]
 This store's file has no fi_parked_identities table yet, so no identity is parked.
 

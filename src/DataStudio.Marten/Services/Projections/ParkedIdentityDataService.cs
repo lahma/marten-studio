@@ -54,29 +54,39 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
     public bool Lists => true;
 
     /// <summary>
-    /// The tenant a read is narrowed to, or <see langword="null" /> for none.
+    /// How a pinned scope is narrowed, or that it cannot be.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// A scope pinned to a tenant is narrowed to <c>tenant_id = @tenant</c> - on a store whose events are conjoined, where Marten writes each identity's own tenant. On a store whose events are not
-    /// (a database per tenant, or one database for a few), Marten writes its default tenant id, <c>*DEFAULT*</c>, whichever tenant the failing event was appended in (read live,
-    /// <c>ParkedIdentitiesPerDatabaseLiveTests</c>), so the column says nothing about the tenant there. A database that holds exactly one tenant needs no filter: the resolved database is the scope.
-    /// A database that holds more than one keeps it, and a pinned visitor then sees none of its rows - they carry no tenant to be told apart by - rather than the others' (the safe direction).
+    /// No tenant pinned: the database's rows, whole. A tenant pinned on a store whose events are conjoined: <c>tenant_id = @tenant</c>, because Marten writes each identity's own tenant there.
+    /// </para>
+    /// <para>
+    /// On a store whose events are not conjoined (a database per tenant, or one database for a few), Marten writes its default tenant id, <c>*DEFAULT*</c>, whichever tenant the failing event was
+    /// appended in (read live, <c>ParkedIdentitiesPerDatabaseLiveTests</c>), so the column says nothing about the tenant. The resolved database is then the only thing that can stand for the tenant, and
+    /// only when it is <em>exclusively</em> that tenant's - the module's one rule for that (<see cref="DatabaseReach.IsExclusivelyTenantsAsync" />): not a pooled shard, not the default database, not one of
+    /// two rows over one physical database, and listing exactly the pinned tenant after the tenancy is reconciled. Then no filter is needed and the scope is the database's. Anywhere else the rows cannot
+    /// be told apart for one tenant, nothing is read, and the answer is <see cref="ParkedAvailability.NotAttributable" />: a pinned visitor is told so, and learns nothing of anyone else's failures.
     /// </para>
     /// </remarks>
     /// <param name="resolved">The scope as it resolved.</param>
-    internal static string? TenantFilterFor(ResolvedScope resolved)
+    /// <param name="cancellationToken">Cancels the question.</param>
+    internal static async Task<(bool Attributable, string? TenantFilter)> AttributionAsync(ResolvedScope resolved, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(resolved);
 
         if (resolved.TenantId is not { Length: > 0 } tenant)
         {
-            return null;
+            return (true, null);
         }
 
-        return resolved.Store.Options.Events.TenancyStyle != JasperFx.MultiTenancy.TenancyStyle.Conjoined && resolved.Database.TenantIds.Count == 1
-            ? null
-            : tenant;
+        if (resolved.Store.Options.Events.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined)
+        {
+            return (true, tenant);
+        }
+
+        return await DatabaseReach.IsExclusivelyTenantsAsync(resolved.Store, resolved.Database, tenant, cancellationToken).ConfigureAwait(false)
+            ? (true, null)
+            : (false, null);
     }
 
     /// <summary>
@@ -130,6 +140,13 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
             ResolvedScope resolved = await resolver.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
             string schema = resolved.Store.Options.Events.DatabaseSchemaName;
 
+            // Before any connection: a pinned scope that cannot be told apart reads nothing.
+            (bool attributable, string? tenantFilter) = await AttributionAsync(resolved, cancellationToken).ConfigureAwait(false);
+            if (!attributable)
+            {
+                return ParkedIdentityPage.NotAttributable;
+            }
+
             await using NpgsqlConnection connection = await OpenAsync(resolved, cancellationToken).ConfigureAwait(false);
 
             if (!await TableExistsAsync(connection, schema, cancellationToken).ConfigureAwait(false))
@@ -146,7 +163,7 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
                 return new ParkedIdentityPage(ParkedAvailability.Available, [], false);
             }
 
-            await using NpgsqlCommand command = ParkedIdentityQueries.BuildPage(schema, query, TenantFilterFor(resolved), registered.Version, CommandTimeout);
+            await using NpgsqlCommand command = ParkedIdentityQueries.BuildPage(schema, query, tenantFilter, registered.Version, CommandTimeout);
             command.Connection = connection;
 
             List<ParkedIdentityRow> rows = [];
@@ -170,7 +187,7 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
             int? lastPage = null;
             if (rows.Count == 0 && query.Offset > 0)
             {
-                await using NpgsqlCommand count = ParkedIdentityQueries.BuildListCount(schema, query, TenantFilterFor(resolved), registered.Version, CommandTimeout);
+                await using NpgsqlCommand count = ParkedIdentityQueries.BuildListCount(schema, query, tenantFilter, registered.Version, CommandTimeout);
                 count.Connection = connection;
 
                 long total = Convert.ToInt64(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
@@ -192,6 +209,12 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
     {
         string schema = resolved.Store.Options.Events.DatabaseSchemaName;
 
+        (bool attributable, string? tenantFilter) = await AttributionAsync(resolved, cancellationToken).ConfigureAwait(false);
+        if (!attributable)
+        {
+            return ParkedCounts.NotAttributable;
+        }
+
         await using NpgsqlConnection connection = await OpenAsync(resolved, cancellationToken).ConfigureAwait(false);
 
         if (!await TableExistsAsync(connection, schema, cancellationToken).ConfigureAwait(false))
@@ -199,7 +222,7 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
             return ParkedCounts.NotCreated;
         }
 
-        await using NpgsqlCommand command = ParkedIdentityQueries.BuildCounts(schema, TenantFilterFor(resolved), CurrentVersionsOf(resolved.Store), CommandTimeout);
+        await using NpgsqlCommand command = ParkedIdentityQueries.BuildCounts(schema, tenantFilter, CurrentVersionsOf(resolved.Store), CommandTimeout);
         command.Connection = connection;
 
         List<ParkedCount> rows = [];

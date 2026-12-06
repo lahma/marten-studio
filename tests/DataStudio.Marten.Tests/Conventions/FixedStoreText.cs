@@ -105,6 +105,7 @@ internal sealed class FixedStoreText : StoreText
     public override string ParkedRowsRange(string first, string last) => "<ParkedRowsRange(" + string.Join(", ", new object?[] { first, last }) + ")>";
     public override string ParkedIdentitiesIntro => "<ParkedIdentitiesIntro>";
     public override string ParkedIdentitiesNotCreated => "<ParkedIdentitiesNotCreated>";
+    public override string ParkedIdentitiesNotAttributable => "<ParkedIdentitiesNotAttributable>";
     public override string ParkedIdentitiesUnsupported => "<ParkedIdentitiesUnsupported>";
     public override string ParkedIdentitiesNone => "<ParkedIdentitiesNone>";
     public override string ParkedBadgeTitle(string count) => "<ParkedBadgeTitle(" + string.Join(", ", new object?[] { count }) + ")>";
