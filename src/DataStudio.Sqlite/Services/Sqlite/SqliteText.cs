@@ -112,7 +112,7 @@ internal sealed class SqliteText : DatabaseText
         HostRefusedReadLead = "SQLite refused a read",
 
         // The data source and its policy, in the words every database module uses: a SQLite source is a "data source" and has no tenants.
-        // A module that brings a store library over these pages (Fisher) says "store": its sources are the application's stores.
+        // A module that brings a store library over these pages (it passes its store's facts) says "store": its sources are the application's stores.
         SourceNoun = sourceNoun,
         SourcePossessive = "the " + sourceNoun + "'s",
         ScopePolicyName = scopePolicyName,
