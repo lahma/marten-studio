@@ -83,6 +83,32 @@ public class FisherFileTenantListTests
     }
 
     [Fact]
+    public async Task A_single_stores_file_lists_no_tenant_so_a_listed_tenant_is_always_of_a_separate_or_a_dynamic_tenancy()
+    {
+        using TempFiles files = new();
+        files.Touch("one.db");
+
+        // The placement branch for a file that lists one tenant, not exclusively and not shared, is reached by a list that is not whole alone: a Single store lists none, and a tenancy of the
+        // application's own lists no file at all (the reader's default branch).
+        await using (DocumentStore single = DocumentStore.For(o => o.Connection(files.ConnectionStringFor("one.db"))))
+        await using (DocumentStore conjoined = DocumentStore.For(o =>
+        {
+            o.Connection(files.ConnectionStringFor("one.db"));
+            o.Events.TenancyStyle = JasperFx.MultiTenancy.TenancyStyle.Conjoined;
+        }))
+        {
+            foreach (DocumentStore store in new[] { single, conjoined })
+            {
+                FisherTenancyListing listing = await Reader.ListAsync("default", store, Token);
+
+                listing.Kind.Should().Be(FisherTenancyKind.Single);
+                listing.Files.Should().ContainSingle().Which.TenantIds.Should().BeEmpty("a single store's file holds a tenant as a column value, never as a listed tenant");
+            }
+        }
+
+    }
+
+    [Fact]
     public async Task A_registry_that_is_not_created_names_only_the_default_file_and_says_its_list_is_not_whole()
     {
         using TempFiles files = new();
@@ -230,7 +256,7 @@ public class FisherFileTenantListTests
 
         acme.Placement.Should().Be(TenantPlacement.Shard);
         acme.PlacementText.Should().Be(FisherWords.PlacementTenantsNotAllListed);
-        acme.Documents.Title.Should().NotBe(FisherWords.VolumeDatabaseTitle, "the whole file's rows are not counted as this tenant's: the file may hold others");
+        acme.Documents.Title.Should().Be(FisherWords.VolumeNotSingledOutNotAllListed, "the whole file's rows are not counted as this tenant's, and the file is not said to be shared");
         acme.Documents.Text.Should().NotMatchRegex("^[0-9]", "no count of the file stands in the tenant's cell");
     }
 

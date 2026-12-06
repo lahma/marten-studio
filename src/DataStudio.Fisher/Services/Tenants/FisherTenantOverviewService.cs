@@ -514,11 +514,9 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
                 return (TenantPlacement.Shard, FisherWords.PlacementSharedDatabase);
             }
 
-            // Alone in the list as far as it goes, and the list is not whole: the file is not said to be shared, and not said to be the tenant's own. (A store that does not spread data over files of tenants,
-            // with a whole list, keeps what it always said.)
-            return file.TenantListComplete
-                ? (TenantPlacement.OwnDatabase, FisherWords.PlacementOwnDatabase)
-                : (TenantPlacement.Shard, FisherWords.PlacementTenantsNotAllListed);
+            // Alone in the list as far as it goes, and not exclusively the tenant's: only a Separate or a Dynamic tenancy lists a tenant in its files (a Single store's file lists none, and a tenancy of the
+            // application's own lists no file), so what is left is a list that is not whole. The file is not said to be shared, and not said to be the tenant's own.
+            return (TenantPlacement.Shard, FisherWords.PlacementTenantsNotAllListed);
         }
 
         return rowsPerTenant ? (TenantPlacement.SharedTables, FisherWords.PlacementSharedTables) : (TenantPlacement.Shard, FisherWords.PlacementSharedDatabase);
@@ -561,7 +559,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         {
             if (!volumes.TryGetValue(row.TenantId, out FisherVolume? volume))
             {
-                row.Volumes = TenantCell.Dash(FisherWords.VolumeNotSingledOut);
+                row.Volumes = TenantCell.Dash(row.PlacementText == FisherWords.PlacementTenantsNotAllListed ? FisherWords.VolumeNotSingledOutNotAllListed : FisherWords.VolumeNotSingledOut);
                 continue;
             }
 

@@ -522,6 +522,9 @@ not read
 [VolumeNotSingledOut]
 not singled out: this database is shared with other tenants
 
+[VolumeNotSingledOutNotAllListed]
+not singled out: this database's other tenants are not all listed
+
 [VolumeTenantTitle]
 rows of this tenant, counted
 

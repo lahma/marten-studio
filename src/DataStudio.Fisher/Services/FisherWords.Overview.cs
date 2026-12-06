@@ -112,6 +112,9 @@ internal static partial class FisherWords
     /// <summary>A tenant of a database several tenants share: no count of the file is that tenant's.</summary>
     public const string VolumeNotSingledOut = "not singled out: this database is shared with other tenants";
 
+    /// <summary>A tenant of a database whose tenant list is not whole: no count of the file is that tenant's, and the file is not said to be shared.</summary>
+    public const string VolumeNotSingledOutNotAllListed = "not singled out: this database's other tenants are not all listed";
+
     /// <summary>Why the volumes are not shown: they compare tenants, each is a count of a whole table, and they are authorized like a write.</summary>
     /// <param name="option">The option that turns the capability on, spelled as a host sets it.</param>
     /// <param name="why">What is missing.</param>
