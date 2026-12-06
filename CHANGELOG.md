@@ -27,7 +27,8 @@ The sixth preview of 3.0.
 - **Fix, Marten module:** dead-letter groups ignore the "See <link>" line Marten 10.0.0-rc.5 adds to exception messages when the link is to an
   `/errors/` page, so a failure keeps one group across the upgrade and the link stays out of the group's text.
 - **Fix, Marten module:** health check D07 "Gaps were skipped" reads Marten 10's high-water records. It counts the last day's skips per mark
-  (the store-wide mark, or a tenant's own mark, which it never names) and per recorded reason, how many skips are still watched for late events,
+  (the store-wide mark, or a tenant's own mark, which it never names) and per recorded reason, the sequence numbers a skip really missed (Marten's
+  `gaps`), how many skips are still watched for late events,
   and the late events in `mt_high_water_late_events`. A late event detected in the last day is a Warning, and one in a range skipped as `Proven`
   says that Marten logs it as a bug in its high-water detection. A skip in the last hour recorded as `LiveTransaction` or `WallClock` is a
   Warning whatever the configuration says now. It no longer says that per-tenant marks record no skips, nor that every async projection misses a
