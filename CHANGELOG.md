@@ -1,3 +1,15 @@
+# 3.0.0-preview.7
+
+The seventh preview of 3.0.
+
+- **Fix, Marten module:** the Tenants page no longer labels a per-tenant database's untenanted collections "Shared by every tenant". The footer
+  shows only on a store with one database, and a database that is one tenant's alone counts its untenanted collections in that tenant's row. For
+  any other database on a store of several, the page says in one sentence that a tenant's row counts such collections only where its database is
+  that tenant's alone, and that the others are counted on their database's own pages.
+- **Fix, SQLite and Fisher modules:** with the host's `AppDomain` `DataDirectory` set, a file named `|DataDirectory|a.db` (or by a relative path)
+  that exists is shown as existing, a Fisher tenant registry there is read rather than shown as not created, and the Fisher Schema page reports
+  the file's size: every check of a file on disk reads the path Microsoft.Data.Sqlite opens.
+
 # 3.0.0-preview.6
 
 The sixth preview of 3.0.
