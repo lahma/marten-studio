@@ -8,10 +8,11 @@ namespace DataStudio.Fisher.Services.Projections;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A rebuild, a high-water advance, a correction and the removal of an orphaned row change the file's bookkeeping for every tenant that lives in it, whichever tenant the visitor selected. The
+/// A rebuild, a high-water advance, a correction and an agent's controls change the file's bookkeeping for every tenant that lives in it, whichever tenant the visitor selected. The
 /// scope resolver authorized <c>(store, file, tenant)</c> and no more, so a tenant-scoped visitor is asked once more about <c>(store, file, no tenant)</c> unless the file is exclusively that
 /// tenant's (a store with a file per tenant, this tenant the only one in the file, and the file's tenant list known to be whole: a registry read in part, or a listing that is not complete, may leave out a tenant that
-/// shares the file, so it never says "exclusively"). A policy that answers neither question (none configured) asks nothing more.
+/// shares the file, so it never says "exclusively"). The removal of an orphaned row never skips the question: it is always asked of the whole file. A policy that answers neither question (none configured)
+/// asks nothing more.
 /// </para>
 /// <para>
 /// A pause or a resume stops or starts the daemons of <em>every</em> file the coordinator holds, so every file of the store is asked about, with no tenant, and the first refusal is a scope denial.
@@ -141,10 +142,24 @@ internal sealed class FisherReach
     {
         ArgumentNullException.ThrowIfNull(resolved);
 
-        return FisherTenancyReader.KindOf(resolved.Store) is FisherTenancyKind.Separate or FisherTenancyKind.Dynamic
-            && !resolved.File.IsShared
-            && resolved.File.TenantListComplete
-            && resolved.File.TenantIds.Count == 1
-            && string.Equals(resolved.File.TenantIds[0], tenantId, StringComparison.Ordinal);
+        return IsExclusivelyTenants(FisherTenancyReader.KindOf(resolved.Store), resolved.File, tenantId);
+    }
+
+    /// <summary>
+    /// The rule itself, over a file: the store spreads its data over files of tenants (<see cref="FisherTenancyKind.Separate" /> or <see cref="FisherTenancyKind.Dynamic" />), the file is not shared, its tenant list is
+    /// known to be whole, and it lists exactly <paramref name="tenantId" />. The one place the rule is written: the reach of an operation, the parked identities and the Tenants page's placement all ask it.
+    /// </summary>
+    /// <param name="kind">How the store spreads its data over files.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="tenantId">The tenant.</param>
+    internal static bool IsExclusivelyTenants(FisherTenancyKind kind, FisherFile file, string tenantId)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        return kind is FisherTenancyKind.Separate or FisherTenancyKind.Dynamic
+            && !file.IsShared
+            && file.TenantListComplete
+            && file.TenantIds.Count == 1
+            && string.Equals(file.TenantIds[0], tenantId, StringComparison.Ordinal);
     }
 }

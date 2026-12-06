@@ -64,8 +64,8 @@ internal sealed class FisherParkedIdentityDataService : IParkedIdentityDataServi
     /// <para>
     /// On a store whose events are not conjoined (a file per tenant, or one file for a few), the daemon writes the default tenant id, <c>*DEFAULT*</c>, whichever tenant the failing event was
     /// appended for (read live, <c>FisherParkedIdentityDataServiceTests</c>), so the column says nothing about the tenant. The resolved file is then the only thing that can stand for the tenant,
-    /// and only when it is <em>exclusively</em> that tenant's - the module's one rule for that (<see cref="FisherReach.IsExclusivelyTenants" />): a store with a file per tenant, this file not
-    /// shared, and listing exactly the pinned tenant. Then no filter is needed and the scope is the file's. Anywhere else the rows cannot be told apart for one tenant, nothing is read, and the
+    /// and only when it is <em>exclusively</em> that tenant's - the module's one rule for that (<see cref="FisherReach.IsExclusivelyTenants(FisherResolvedScope, string)" />, which also needs the file's tenant list to be known whole).
+    /// Then no filter is needed and the scope is the file's. Anywhere else the rows cannot be told apart for one tenant, nothing is read, and the
     /// answer is <see cref="ParkedAvailability.NotAttributable" />: a pinned visitor is told so, and learns nothing of anyone else's failures.
     /// </para>
     /// </remarks>

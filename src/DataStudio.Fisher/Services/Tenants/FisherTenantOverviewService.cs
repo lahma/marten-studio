@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Fisher.Internal.Sql;
+using DataStudio.Fisher.Services.Projections;
 using DataStudio.StoreKit.Services.Tenants;
 
 namespace DataStudio.Fisher.Services.Tenants;
@@ -176,7 +177,7 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         bool hasNext = matching.Count > (page + 1) * TenantOverviewRequest.PageSize;
 
         // 4. What the page's files say, one after another, under one budget.
-        List<RowDraft> drafts = [.. shown.Select(x => new RowDraft(x.File, x.TenantId, PlacementOf(x.File, x.TenantId, rowsPerTenant)))];
+        List<RowDraft> drafts = [.. shown.Select(x => new RowDraft(x.File, x.TenantId, PlacementOf(kind, x.File, x.TenantId, rowsPerTenant)))];
 
         using CancellationTokenSource budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(readBudget);
@@ -495,13 +496,29 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
 
     private static readonly TenantCell NotRead = TenantCell.Dash(FisherWords.VolumeNotRead);
 
-    private static (TenantPlacement, string) PlacementOf(FisherFile file, string tenantId, bool rowsPerTenant)
+    /// <summary>
+    /// Where a tenant's rows are. A file that is exclusively the tenant's (<see cref="FisherReach.IsExclusivelyTenants(FisherTenancyKind, FisherFile, string)" />, the one rule) is its own database; one that lists the
+    /// tenant beside others is shared; one that lists the tenant alone but whose list may be missing a tenant is a shard that says so, and is not singled out for a count of the whole file.
+    /// </summary>
+    private static (TenantPlacement, string) PlacementOf(FisherTenancyKind kind, FisherFile file, string tenantId, bool rowsPerTenant)
     {
         if (file.TenantIds.Contains(tenantId, StringComparer.Ordinal))
         {
-            return file.IsShared || file.TenantIds.Count > 1
-                ? (TenantPlacement.Shard, FisherWords.PlacementSharedDatabase)
-                : (TenantPlacement.OwnDatabase, FisherWords.PlacementOwnDatabase);
+            if (FisherReach.IsExclusivelyTenants(kind, file, tenantId))
+            {
+                return (TenantPlacement.OwnDatabase, FisherWords.PlacementOwnDatabase);
+            }
+
+            if (file.IsShared || file.TenantIds.Count > 1)
+            {
+                return (TenantPlacement.Shard, FisherWords.PlacementSharedDatabase);
+            }
+
+            // Alone in the list as far as it goes, and the list is not whole: the file is not said to be shared, and not said to be the tenant's own. (A store that does not spread data over files of tenants,
+            // with a whole list, keeps what it always said.)
+            return file.TenantListComplete
+                ? (TenantPlacement.OwnDatabase, FisherWords.PlacementOwnDatabase)
+                : (TenantPlacement.Shard, FisherWords.PlacementTenantsNotAllListed);
         }
 
         return rowsPerTenant ? (TenantPlacement.SharedTables, FisherWords.PlacementSharedTables) : (TenantPlacement.Shard, FisherWords.PlacementSharedDatabase);

@@ -14,6 +14,7 @@ using DataStudio.Fisher.Services;
 using DataStudio.Fisher.Services.Projections;
 using DataStudio.Fisher.Tests.Support;
 using DataStudio.StoreKit.Services.Projections;
+using DataStudio.StoreKit.Services.Tenants;
 
 namespace DataStudio.Fisher.Tests.Modules;
 
@@ -194,7 +195,56 @@ public class FisherFileTenantListTests
 
         Func<Task> rebuild = () => scope.ServiceProvider.GetRequiredService<IProjectionDataService>().RebuildAsync(Acme, "ParkTally", Token);
 
-        (await rebuild.Should().ThrowAsync<Exception>()).Which.Should().NotBeOfType<StudioNotAuthorizedException>("the no-tenant question was skipped for an exclusive file");
+        await rebuild.Should().ThrowAsync<StudioDaemonNotHostedException>("the call got past the reach and failed where the daemon is looked for: no coordinator is registered here");
+    }
+
+    /// <summary>The Tenants page's row of <c>acme</c> over a registry, as a visitor with the volumes on and no store policy sees it.</summary>
+    private static async Task<TenantRow> AcmeRowAsync(TempFiles files)
+    {
+        using ServiceProvider host = FisherHost.Build(
+            static o => o.Capabilities = new FisherCapabilities { BrowseDatabase = true },
+            services => services.AddFisher(o =>
+            {
+                o.MultiTenantedDatabasesInRegistry(x =>
+                {
+                    x.ConnectionString = files.ConnectionStringFor("registry.db");
+                    x.SeedDatabases.RegisterDefault(files.ConnectionStringFor("default.db"));
+                });
+                o.Schema.For<Sighting>();
+            }));
+        using IServiceScope scope = host.CreateScope();
+
+        TenantOverview overview = await scope.ServiceProvider.GetRequiredService<ITenantOverviewService>().GetAsync(new StudioScope("default", Pinned, null), new TenantOverviewRequest(), Token);
+
+        return overview.Rows.Single(static x => x.TenantId == Pinned);
+    }
+
+    [Fact]
+    public async Task The_tenants_page_does_not_call_a_file_whose_list_was_cut_the_tenants_own_and_does_not_count_the_whole_file_against_it()
+    {
+        using TempFiles files = new();
+        await SeedRegistryAsync(files, fillers: FisherRegistryQueries.MaxRows + 100, sharer: true);
+        files.Touch("acme.db");
+
+        TenantRow acme = await AcmeRowAsync(files);
+
+        acme.Placement.Should().Be(TenantPlacement.Shard);
+        acme.PlacementText.Should().Be(FisherWords.PlacementTenantsNotAllListed);
+        acme.Documents.Title.Should().NotBe(FisherWords.VolumeDatabaseTitle, "the whole file's rows are not counted as this tenant's: the file may hold others");
+        acme.Documents.Text.Should().NotMatchRegex("^[0-9]", "no count of the file stands in the tenant's cell");
+    }
+
+    [Fact]
+    public async Task The_tenants_page_calls_the_same_registry_under_the_cap_the_tenants_own_database()
+    {
+        using TempFiles files = new();
+        await SeedRegistryAsync(files, fillers: 20, sharer: false);
+        files.Touch("acme.db");
+
+        TenantRow acme = await AcmeRowAsync(files);
+
+        acme.Placement.Should().Be(TenantPlacement.OwnDatabase);
+        acme.PlacementText.Should().Be(FisherWords.PlacementOwnDatabase);
     }
 
     [Fact]

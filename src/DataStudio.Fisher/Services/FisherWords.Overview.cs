@@ -53,6 +53,9 @@ internal static partial class FisherWords
     /// <summary>The database is shared by several tenants, each with its own rows or none.</summary>
     public const string PlacementSharedDatabase = "A database shared with other tenants";
 
+    /// <summary>The database lists this tenant alone, but the studio could not list every tenant of the store, so it cannot say that no other tenant uses it.</summary>
+    public const string PlacementTenantsNotAllListed = "A database whose other tenants are not all listed";
+
     /// <summary>The tenant's rows are in tables every tenant of the database uses.</summary>
     public const string PlacementSharedTables = "Shared tables";
 
