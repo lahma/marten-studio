@@ -50,6 +50,10 @@
     {
         <p class="ms-muted ms-parked-not-created">@Settings.StoreText.ParkedIdentitiesNotCreated</p>
     }
+    else if (page is { Availability: ParkedAvailability.NotAttributable })
+    {
+        <p class="ms-muted ms-parked-not-attributable">@Settings.StoreText.ParkedIdentitiesNotAttributable</p>
+    }
     else if (string.IsNullOrWhiteSpace(Projection))
     {
         <div class="ms-empty">

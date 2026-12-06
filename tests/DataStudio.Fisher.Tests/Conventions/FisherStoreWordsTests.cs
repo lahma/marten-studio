@@ -29,7 +29,7 @@ public class FisherStoreWordsTests
         nameof(StoreText.CompactionEmptyStreamIdReason),
         nameof(StoreText.DeadLetterParkedLink), nameof(StoreText.ParkedIdentitiesIntro), nameof(StoreText.ParkedIdentitiesNotCreated), nameof(StoreText.ParkedIdentitiesNone), nameof(StoreText.ParkedBadgeTitle),
         nameof(StoreText.ParkedIdentitiesNoProjectionTitle), nameof(StoreText.ParkedIdentitiesNoProjection), nameof(StoreText.ParkedIdentitiesNoneTitle), nameof(StoreText.ParkedBackToProjections),
-        nameof(StoreText.ParkedIdentitiesReadFailed), nameof(StoreText.ParkedRowsRange),
+        nameof(StoreText.ParkedIdentitiesReadFailed), nameof(StoreText.ParkedRowsRange), nameof(StoreText.ParkedIdentitiesNotAttributable),
     ];
 
     /// <summary>One call of every method of <see cref="StoreText" />, and every arm of each one's branches, so that every sentence is a line of the baseline.</summary>

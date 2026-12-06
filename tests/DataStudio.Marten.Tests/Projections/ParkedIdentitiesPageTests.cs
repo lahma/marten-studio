@@ -327,6 +327,48 @@ public class ParkedIdentitiesPageTests
         page.Find(".ms-empty-description").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesNoProjection);
     }
 
+    // ---- A pinned scope whose rows cannot be told apart ----
+
+    [Fact]
+    public async Task A_pinned_scope_that_cannot_be_attributed_gets_one_quiet_sentence_on_the_projections_page_and_no_badge()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.ProjectionData.WithProjection("DailySales").WithProjection("Orders");
+        context.ParkedData.Counts = ParkedCounts.NotAttributable;
+
+        IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-parked-not-attributable").Should().ContainSingle(), TimeSpan.FromSeconds(5));
+        page.Find(".ms-parked-not-attributable").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesNotAttributable);
+        page.FindAll(".ms-parked-badge, .ms-parked-not-created").Should().BeEmpty("one sentence for the page, and no count that would say anything of anyone");
+        page.FindAll("[data-shard]").Should().HaveCount(2, "the projections are still there");
+    }
+
+    [Fact]
+    public async Task A_pinned_scope_that_cannot_be_attributed_gets_the_sentence_on_the_parked_page_in_place_of_the_table()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.ParkedData.Availability = ParkedAvailability.NotAttributable;
+        context.ParkedData.Rows.Add(FakeParkedIdentityDataService.Row("id-1"));
+        Open(context, "?projection=DailySales");
+
+        IRenderedComponent<ParkedPage> page = context.Render<ParkedPage>();
+
+        page.WaitForAssertion(() => page.Find(".ms-parked-not-attributable").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesNotAttributable), TimeSpan.FromSeconds(5));
+        page.FindAll(".ms-parked-row, table, .ms-empty, .ms-error-alert").Should().BeEmpty("not a table, not \"nothing parked\", and not an error");
+    }
+
+    [Fact]
+    public async Task The_dead_letters_link_stays_for_a_store_that_lists_whatever_the_scope_can_see()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.Shape = context.EventData.Shape with { ParksFailures = true };
+        context.EventData.DeadLetters = DeadLetterPage.Empty;
+        context.ParkedData.Counts = ParkedCounts.NotAttributable;
+
+        context.Render<DeadLettersPage>().FindAll(".ms-dl-parked-link").Should().ContainSingle();
+    }
+
     // ---- A store module that parks and does not list ----
 
     [Fact]

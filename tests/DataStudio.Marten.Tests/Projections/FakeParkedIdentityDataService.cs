@@ -79,7 +79,12 @@ internal sealed class FakeParkedIdentityDataService : IParkedIdentityDataService
 
         if (Availability != ParkedAvailability.Available)
         {
-            return Task.FromResult(Availability == ParkedAvailability.Unsupported ? ParkedIdentityPage.Unsupported : ParkedIdentityPage.NotCreated);
+            return Task.FromResult(Availability switch
+            {
+                ParkedAvailability.Unsupported => ParkedIdentityPage.Unsupported,
+                ParkedAvailability.NotAttributable => ParkedIdentityPage.NotAttributable,
+                _ => ParkedIdentityPage.NotCreated,
+            });
         }
 
         int size = Math.Clamp(query.PageSize, 1, ParkedIdentityLimits.MaxPageSize);

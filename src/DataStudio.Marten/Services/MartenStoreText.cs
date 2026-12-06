@@ -338,6 +338,9 @@ internal sealed class MartenStoreText : StoreText
     public override string ParkedRowsRange(string first, string last) => "Rows " + first + " to " + last;
 
     /// <inheritdoc />
+    public override string ParkedIdentitiesNotAttributable => "Marten records this database's parked identities without their tenant, so they cannot be listed for one tenant. Select All tenants to see them.";
+
+    /// <inheritdoc />
     public override string ParkedIdentitiesUnsupported => "This store does not park identities.";
 
     /// <inheritdoc />

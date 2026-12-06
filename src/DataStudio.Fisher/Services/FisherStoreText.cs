@@ -345,6 +345,10 @@ internal sealed class FisherStoreText : StoreText
     public override string ParkedIdentitiesNotCreated => "This store's file has no fi_parked_identities table yet, so no identity is parked.";
 
     /// <inheritdoc />
+    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
+    public override string ParkedIdentitiesNotAttributable => "This store records its parked identities without their tenant, so they cannot be listed for one tenant. Select All tenants to see them.";
+
+    /// <inheritdoc />
     /// <remarks>Fisher parks a failing identity in <c>fi_parked_identities</c>; the module does not list it yet, and a store module that does not list it answers every read with this.</remarks>
     public override string ParkedIdentitiesUnsupported => "Data Studio does not list this store's parked identities yet.";
 
