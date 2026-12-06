@@ -1,6 +1,7 @@
 using Fisher;
 using Fisher.Storage;
 
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
@@ -116,6 +117,35 @@ public class FisherDocumentReadsTests
             detail.NotFound!.CollectionNotCreated.Should().BeTrue();
             detail.NotFound.Message.Should().Contain("no table in this database yet");
             FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
+        }
+    }
+
+    [Fact]
+    public async Task A_table_of_the_collections_name_without_the_columns_Fisher_writes_is_a_failure_with_its_own_sentence_and_never_not_created()
+    {
+        (FisherStoreFile file, ServiceProvider host, IServiceScope scope, IDocumentDataService service) = await OpenAsync(withGhost: true);
+        await using (file)
+        using (host)
+        using (scope)
+        {
+            // Hand-made: it exists, but it has no data column, so it is not the table Fisher writes.
+            await using (SqliteConnection connection = new(file.ConnectionString))
+            {
+                await connection.OpenAsync(TestContext.Current.CancellationToken);
+                await using SqliteCommand command = connection.CreateCommand();
+                command.CommandText = "create table fi_doc_ghost (id text primary key, body text)";
+                _ = await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            }
+
+            DocumentPage page = await service.ListAsync(Plain, "ghost", new DocumentListRequest(), TestContext.Current.CancellationToken);
+            DocumentDetailResult detail = await service.GetDocumentAsync(Plain, "ghost", Guid.NewGuid().ToString(), TestContext.Current.CancellationToken);
+            string expected = FisherWords.CollectionTableNotFishers("ghost", "fi_doc_ghost");
+
+            page.State.Should().Be(DocumentListState.Failed);
+            page.Error.Should().Be(expected).And.Contain("has no id or data column");
+            detail.Found.Should().BeFalse();
+            detail.NotFound!.CollectionNotCreated.Should().BeFalse("the table exists: it is a fault, not a table nobody created yet");
+            detail.NotFound.Message.Should().Be(expected);
         }
     }
 

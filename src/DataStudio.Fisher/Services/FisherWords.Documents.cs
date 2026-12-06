@@ -16,6 +16,12 @@ internal static partial class FisherWords
     public static string CollectionNotCreated(string alias, string table) =>
         "Collection '" + alias + "' has no table in this database yet: Fisher creates '" + table + "' the first time it stores a document of the type, and Data Studio never creates one.";
 
+    /// <summary>A table of a collection's name that exists but lacks <c>id</c> or <c>data</c>: it is not the table Fisher writes, so it is a fault and not a table nobody created yet.</summary>
+    /// <param name="alias">The alias, escaped and bounded.</param>
+    /// <param name="table">The table's name.</param>
+    public static string CollectionTableNotFishers(string alias, string table) =>
+        "The table '" + table + "' of collection '" + alias + "' has no id or data column, so it is not the table Fisher writes, and the studio does not read it.";
+
     /// <summary>A search typed in a store whose search is not offered yet.</summary>
     public static string SearchNotAvailable =>
         "Searching is not available for this store yet: the document search of Data Studio does not read a Fisher store. Clear the search to list the collection.";

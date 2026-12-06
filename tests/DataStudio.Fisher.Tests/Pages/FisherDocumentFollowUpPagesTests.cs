@@ -84,6 +84,7 @@ public sealed class FisherDocumentFollowUpPagesTests
         list.FindAll(".ms-error-alert, [role=alert]").Should().BeEmpty("it is expected, not a failure");
         list.Markup.Should().NotContain("ms-error").And.NotContain("Retry");
         list.FindAll(".ms-doc-table").Should().BeEmpty("there are no rows to draw, and no row-only actions");
+        list.FindAll(".ms-doc-toolbar #ms-doc-search-input").Should().ContainSingle("the toolbar and the search box are drawn as for a collection with no rows");
 
         IRenderedComponent<DocumentDetail> detail = Page<DocumentDetail>(
             context,
@@ -91,7 +92,14 @@ public sealed class FisherDocumentFollowUpPagesTests
             parameters => parameters.Add(x => x.Alias, "ghost"));
 
         detail.WaitForAssertion(() => detail.Find(".ms-doc-not-created").TextContent.Should().Contain("no table in this database yet"));
+        detail.Find(".ms-doc-not-created").GetAttribute("role").Should().Be("status");
         detail.FindAll(".ms-error-alert, [role=alert]").Should().BeEmpty();
-        detail.Markup.Should().NotContain("Search other collections").And.NotContain("Retry");
+        detail.Markup.Should().NotContain("Retry");
+
+        // The way back is the collection's own page, with the scope, as the breadcrumb's is.
+        string back = detail.Find(".ms-empty a.ms-btn").GetAttribute("href")!;
+
+        back.Should().Contain("documents/ghost");
+        back.Should().Be(detail.FindAll(".ms-breadcrumb a")[1].GetAttribute("href"));
     }
 }

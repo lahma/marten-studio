@@ -759,6 +759,9 @@ the 3-second budget for this page was spent before this was read
 [CollectionNotCreated("<alias>", "<table>")]
 Collection '<alias>' has no table in this database yet: Fisher creates '<table>' the first time it stores a document of the type, and Data Studio never creates one.
 
+[CollectionTableNotFishers("<alias>", "<table>")]
+The table '<table>' of collection '<alias>' has no id or data column, so it is not the table Fisher writes, and the studio does not read it.
+
 [CompactionReadBackFailed("<exceptionType>")]
 the stream could not be read back (<exceptionType>)
 

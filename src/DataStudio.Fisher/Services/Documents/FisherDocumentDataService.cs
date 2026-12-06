@@ -341,7 +341,8 @@ internal sealed partial class FisherDocumentDataService : IDocumentDataService
 
         if (statement is null)
         {
-            return shell with { State = DocumentListState.NotCreated, Error = FisherWords.CollectionNotCreated(StudioLogValue.Cap(collection.Alias) ?? string.Empty, collection.Table.Name) };
+            // The table exists (a missing one returned above), so the builder refuses it for lacking id or data: a fault, not a table nobody created yet.
+            return shell with { State = DocumentListState.Failed, Error = FisherWords.CollectionTableNotFishers(StudioLogValue.Cap(collection.Alias) ?? string.Empty, collection.Table.Name) };
         }
 
         IReadOnlyDictionary<string, long> estimates = FisherEstimateQueries.Read(connection);
