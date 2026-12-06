@@ -84,6 +84,16 @@ The sixth preview of 3.0.
 - Fisher (D54): a read never provisions. The module reads Fisher's tables with its own SQL on the SQLite module's read-only connection, and creates no file or table, runs no migration,
   opens no Fisher session and registers no tenant to show a page; a runtime tenancy's registry is read, never listed through Fisher. It starts no daemon of its own and connects
   to nothing at registration.
+- Fisher: a store's parked identities, read-only, as the Marten module shows Marten's.
+  - Each projection and shard gets a warning badge with the count (each projection at its current version only). It opens a **Parked identities** page with their exceptions,
+    and the Dead letters notice links to it.
+  - It is a read under the store policy: no capability, nothing audited. A file without `fi_parked_identities` gets one quiet sentence, and nothing is created. A count that stops
+    at its cap says so.
+  - A visitor pinned to one tenant sees only that tenant's identities where events are conjoined. Where they are not, Fisher records them under its default tenant id, so they are
+    listed to a pinned visitor only when the file is exclusively that tenant's; otherwise one sentence says they are listed only under All tenants.
+  - Fisher's own `AddFisherParkedIdentitiesHealthCheck()` reports them to a host's health checks.
+- Fisher: a file is one tenant's alone only when its whole tenant list is known. A file of a tenant registry read only in part (more than 1,000 rows), or of a tenancy the studio
+  cannot list whole, is not. A whole-file operation there asks for the whole file's grant, and the Tenants page does not call it the tenant's own database.
 - Fisher: a host runs one database module: `.AddFisher()` beside `.AddSqlite()`, `.AddPostgres()` or `.AddMarten()` is refused (and the store kit, which the Marten module also
   uses, serves one store module per process). The package depends on exactly its own `DataStudio`, `DataStudio.Database.Core`, `DataStudio.Database`, `DataStudio.Sqlite` and
   `DataStudio.JasperFx`, and on `Fisher` `[2.0.0-rc.4, 3.0.0)`: a release candidate until Fisher 2.0.0 is released, and a range that excludes Fisher 3. Fisher brings
