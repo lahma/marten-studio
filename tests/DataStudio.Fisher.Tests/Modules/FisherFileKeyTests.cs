@@ -37,7 +37,7 @@ public class FisherFileKeyTests
         Same("Data Source=" + absolute, "Data Source=" + uri).Should().BeTrue("an empty authority");
         Same("Data Source=" + absolute, "Data Source=" + uri.Replace("file://", "file://localhost", StringComparison.Ordinal)).Should().BeTrue("localhost is the same as no authority");
         Same("Data Source=" + absolute, "Data Source=" + uri.Replace(" ", "%20", StringComparison.Ordinal) + "?mode=ro#x").Should().BeTrue("percent-encoding is decoded, and the query and the fragment are not the path");
-        Same("Data Source=" + absolute, "Data Source=file:" + absolute.Replace('\\', '/')).Should().Be(!absolute.StartsWith('/'), "no authority at all: a drive letter path is its own, an absolute Unix path is the same path");
+        Same("Data Source=" + absolute, "Data Source=file:" + absolute.Replace('\\', '/')).Should().BeTrue("no authority at all: the path as written");
         Same("Data Source=a b.db", "Data Source=file:a%20b.db").Should().BeTrue();
     }
 

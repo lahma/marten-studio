@@ -137,7 +137,8 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
             int slash = rest.IndexOf('/', 2);
             string authority = slash >= 0 ? rest[2..slash] : rest[2..];
 
-            if (authority.Length > 0 && !string.Equals(authority, "localhost", StringComparison.OrdinalIgnoreCase))
+            // SQLite accepts the authority "localhost" in lowercase only (sqlite3ParseUri); anything else names no file it would open.
+            if (authority.Length > 0 && !string.Equals(authority, "localhost", StringComparison.Ordinal))
             {
                 return string.Empty;
             }

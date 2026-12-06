@@ -23,7 +23,6 @@ public class SqliteDatabaseFileTests
     [InlineData("Data Source=file:a%2", "a%2")]
     [InlineData("Data Source=file:///data/a.db", "/data/a.db")]
     [InlineData("Data Source=file://localhost/data/a.db", "/data/a.db")]
-    [InlineData("Data Source=file://LOCALHOST/data/a%20b.db?mode=ro", "/data/a b.db")]
     [InlineData("Data Source=file:/data/a.db", "/data/a.db")]
     public void A_file_URI_is_the_path_SQLite_opens_and_a_plain_path_is_as_written(string connectionString, string expected)
     {
@@ -49,6 +48,7 @@ public class SqliteDatabaseFileTests
     [Theory]
     [InlineData("Data Source=file://server/share/a.db")]
     [InlineData("Data Source=file://someone.example/a.db")]
+    [InlineData("Data Source=file://LOCALHOST/data/a.db")]
     public void An_authority_that_is_neither_empty_nor_localhost_names_no_file_as_SQLite_refuses_it(string connectionString)
     {
         Of(connectionString).FilePath.Should().BeEmpty();
