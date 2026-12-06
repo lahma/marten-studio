@@ -349,8 +349,8 @@ Too large to scan: reading the most recently changed documents ran past the stud
 [UnclaimedShardName]
 Not a shard name Marten writes, so nothing this store registers claims it.
 
-[UntenantedInSharedDatabaseNote]
-Collections that are not tenanted in a database several tenants share are counted on that database's own pages.
+[UntenantedCollectionsNote]
+A tenant's row counts the collections that are not tenanted only where its database is that tenant's alone; the others are counted on their database's own pages.
 
 [UpsertFunctionTitle]
 Marten writes this collection through this function; the studio never calls it directly

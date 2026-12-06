@@ -30,6 +30,8 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
 
     private const string Events = "app_events";
 
+    private const string PlainSchema = "app_plain";
+
     private static readonly StudioScope Scope = new("default", string.Empty, null);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -326,10 +328,10 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
 
     /// <summary>
     /// Task rcz3, on a live store of several databases: <c>acme</c> alone in one, <c>globex</c> and <c>initech</c> sharing another, each holding a conjoined collection and one that is not tenanted. Whose a collection
-    /// that is not tenanted is depends on the database: <c>acme</c>'s row counts both of its database's collections, there is no footer whichever database is selected, and the shared database's sentence is said.
+    /// that is not tenanted is depends on the database: <c>acme</c>'s row counts both of its database's collections, there is no footer whichever database is selected, and the sentence on where the others are counted is said.
     /// </summary>
     [PostgresFact]
-    public async Task A_store_of_several_databases_has_no_footer_counts_a_tenants_own_database_whole_and_says_where_a_shared_ones_are()
+    public async Task A_store_of_several_databases_has_no_footer_counts_a_tenants_own_database_whole_and_says_where_the_others_are()
     {
         await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "rcz3_a", Prefix + "rcz3_b"], Token);
         string first = owned[0];
@@ -344,7 +346,9 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
             });
 
             Documents(options);
-            options.Schema.For<TenancyPlain>();
+
+            // A schema of its own, so the exclusive row's read has to take the untenanted collections' schemas as well as the conjoined ones' to count it.
+            options.Schema.For<TenancyPlain>().DatabaseSchemaName(PlainSchema);
         }
 
         await using (DocumentStore seed = DocumentStore.For(Configure))
@@ -357,7 +361,7 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
 
         foreach (string database in new[] { first, second })
         {
-            await TenancyDatabases.ExecuteAsync(database, $"analyze {Schema}.mt_doc_tenancy_note; analyze {Schema}.mt_doc_tenancyplain; analyze {Events}.mt_events; analyze {Events}.mt_streams;", Token);
+            await TenancyDatabases.ExecuteAsync(database, $"analyze {Schema}.mt_doc_tenancy_note; analyze {PlainSchema}.mt_doc_tenancyplain; analyze {Events}.mt_events; analyze {Events}.mt_streams;", Token);
         }
 
         ServerSnapshot before = await SnapshotAsync(owned);
@@ -406,7 +410,7 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
         {
             options.Connection(database);
             Documents(options);
-            options.Schema.For<TenancyPlain>();
+            options.Schema.For<TenancyPlain>().DatabaseSchemaName(PlainSchema);
         }
 
         await using (DocumentStore seed = DocumentStore.For(Configure))
@@ -416,7 +420,7 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
             await WriteAsync(seed, Globex, 10, plain: 50);
         }
 
-        await TenancyDatabases.ExecuteAsync(database, $"analyze {Schema}.mt_doc_tenancy_note; analyze {Schema}.mt_doc_tenancyplain;", Token);
+        await TenancyDatabases.ExecuteAsync(database, $"analyze {Schema}.mt_doc_tenancy_note; analyze {PlainSchema}.mt_doc_tenancyplain;", Token);
 
         await using TenancyStudio studio = TenancyStudio.Start(Configure, studio: Activity);
         await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();

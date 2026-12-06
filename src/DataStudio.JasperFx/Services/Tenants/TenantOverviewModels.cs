@@ -153,7 +153,7 @@ internal sealed record TenantOverview
 
     /// <summary>
     /// A row of the page is in a database that is not one tenant's alone, on a store of several databases, which holds collections that are not tenanted: they are not every tenant's (no footer) and not one tenant's
-    /// (no row counts them), and the page says so in <c>StoreText.UntenantedInSharedDatabaseNote</c>. Decided from configuration alone; nothing is read for it.
+    /// (no row counts them), and the page says so in <c>StoreText.UntenantedCollectionsNote</c>. Decided from configuration alone; nothing is read for it.
     /// </summary>
     public bool UntenantedNotCounted { get; init; }
 
