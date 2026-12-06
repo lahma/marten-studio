@@ -77,7 +77,10 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
         // 3. The Tenants overview places acme as exclusive (the page's own scope is the store's, which the policy here lets through).
         policy.Allow(static _ => true);
         TenantOverview overview = await OverviewAsync(studio);
-        overview.Rows.Should().OnlyContain(static x => x.Placement == TenantPlacement.OwnDatabase && x.ReadProblem == null);
+        TenantRow acmeRow = overview.Rows.Single(static x => x.TenantId == Acme);
+        acmeRow.Placement.Should().Be(TenantPlacement.OwnDatabase);
+        acmeRow.ReadProblem.Should().BeNull();
+        overview.Rows.Single(static x => x.TenantId == Globex).Placement.Should().Be(TenantPlacement.OwnDatabase);
     }
 
     [PostgresFact]
@@ -135,7 +138,13 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
 
             IReadOnlyList<IMartenDatabase> databases = await studio.Store.Storage.AllDatabases();
             studio.Store.Options.Advanced.DefaultTenantUsageEnabled.Should().BeFalse("the premise: single-server switches it off too");
-            studio.Store.Options.Tenancy.Default!.TenantId.Should().NotBe("*DEFAULT*", "the premise: its default is a real resolved tenant, which the refusal never catches");
+
+            // The premise rests on Marten's own caching: BuildDatabases resolves a tenant named after the database, and Default is the first resolved tenant. Should a Marten
+            // stop caching it, Default is null until a tenant is used and this premise no longer holds - the test then says so, instead of throwing a NullReferenceException.
+            Tenant? tenancyDefault = studio.Store.Options.Tenancy.Default;
+            tenancyDefault.Should().NotBeNull("the premise: single-server's Default is the first tenant its enumeration resolved (a phantom one named after the database, at V10.0.0-rc.5); "
+                + "if Marten stopped caching it, this control needs a tenant opened first");
+            tenancyDefault!.TenantId.Should().NotBe("*DEFAULT*", "the premise: its default is a real resolved tenant, which the refusal never catches");
 
             foreach (IMartenDatabase database in databases)
             {
