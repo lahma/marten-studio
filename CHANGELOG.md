@@ -227,6 +227,23 @@ candidates (Marten 10.0.0-rc.3, WolverineFx.Kafka 7.0.0-rc.1); 3.0.0 follows the
   always-present metadata columns.
 - The Health page's finding prose wraps a long name instead of widening the page.
 
+# 2.0.3
+
+2.0.3 fixes three faults every 2.0 release has: the document editor's check of a save, the Documents page's recent list on a conjoined Marten
+store, and pages left on "Loading..." after a change of scope or cluster. No public type or member moves; the seven packages are at 2.0.3.
+
+- **Fix, Marten module:** on a conjoined store with no tenant selected, the Documents page's recent list no longer fails when two tenants hold a
+  document of the same id: each row carries its tenant, shows it in a tenant column (drawn when some row has one), and links to that tenant's
+  document. Before, both rows linked without the tenant, and the next redraw of the list failed on their one key (every release since 0.1).
+- **Fix, Marten module:** the document editor opens on the document as it is read with its version when Edit is pressed, and checks every save
+  against that version. Before, it opened on the text the page loaded and took the version its own preview read when Save was pressed, so a change
+  the application wrote after the page loaded was overwritten without a conflict (every release since 0.1, with `EditDocuments` on). Only Overwrite,
+  after the conflict, writes over the other change.
+- **Fix, the Postgres, Marten and Kafka modules:** a page is told of a change of scope or cluster on its circuit's dispatcher, where Blazor lets it
+  draw. Before, once a read during the change completed on another thread (a tenant looked for in a store's databases, or the reload of a page told
+  before it), the next page was told there, Blazor refused to draw it, and it stayed on "Loading..." until reloaded: for example a Marten stream
+  that Find opened from "All tenants" (every release since 0.1, and the Kafka module's since it came).
+
 # 2.0.2
 
 2.0.2 makes Data Studio run beside Npgsql 11, and says plainly that Marten 10, Wolverine 7 and Confluent.Kafka 4 are for a later

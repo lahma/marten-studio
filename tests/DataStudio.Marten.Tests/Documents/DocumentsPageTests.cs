@@ -408,8 +408,8 @@ public class DocumentsPageTests
     }
 
     /// <summary>
-    /// UI-4 D1: one id of a conjoined collection lives under two tenants, and the recent list must draw both rows (a row key of collection and id alone is a duplicate key, which throws and
-    /// ends the page), each linking to its own tenant's document.
+    /// UI-4 D1: one id of a conjoined collection lives under two tenants, and the recent list must draw both rows, each linking to its own tenant's document. The next test pins
+    /// the rows' key.
     /// </summary>
     [Fact]
     public void The_recent_pseudo_collection_draws_one_id_under_two_tenants_as_two_rows_each_linking_to_its_tenant()
@@ -434,6 +434,29 @@ public class DocumentsPageTests
         page.TextOfAll(".ms-doc-table thead th").Should().Equal("collection", "id", "tenant", "last modified");
         page.TextOfAll(".ms-doc-table tbody td.ms-recent-tenant").Should().Equal("acme", "globex", string.Empty);
         page.FindAll(".ms-doc-table tbody a.ms-doc-id").Select(static x => x.TextContent.Trim()).Should().Equal("shared", "shared", "plain");
+    }
+
+    /// <summary>
+    /// The row's key is its whole identity: a redraw while the rows are on screen compares their keys, and with a key of collection and id alone two tenants' rows of
+    /// one id threw "More than one sibling of element 'tr' has the same key value", which ended the circuit (REVIEW-203).
+    /// </summary>
+    [Fact]
+    public void The_recent_list_redrawn_with_one_id_under_two_tenants_on_screen_keeps_both_rows()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail();
+        context.Data.Recent =
+        [
+            new RecentDocument("customer", "shared", new DateTimeOffset(2026, 9, 14, 12, 0, 0, TimeSpan.Zero), 200, "acme"),
+            new RecentDocument("customer", "shared", new DateTimeOffset(2026, 9, 14, 11, 0, 0, TimeSpan.Zero), 200, "globex"),
+        ];
+
+        var page = Render(context, CollectionAliases.Recent);
+        page.TextOfAll(".ms-doc-table tbody td.ms-recent-tenant").Should().Equal("acme", "globex");
+
+        page.Render();
+
+        page.TextOfAll(".ms-doc-table tbody td.ms-recent-tenant").Should().Equal("acme", "globex");
     }
 
     /// <summary>UI-5 N1: rows with no tenant draw no tenant column at all.</summary>
