@@ -48,6 +48,12 @@ internal sealed record ParkedCount(string ProjectionName, string ShardKey, long 
 /// <param name="Error">What went wrong, when the counts could not be read; the page then says so rather than drawing no badge.</param>
 internal sealed record ParkedCounts(ParkedAvailability Availability, IReadOnlyList<ParkedCount> Rows, EventDataError? Error = null)
 {
+    /// <summary>
+    /// Whether the read stopped at its cap: more projection, shard and tenant groups hold parked identities than <see cref="Rows" /> lists, which are the first by name. Some projection then shows no
+    /// badge, or a count that is "at least", though identities are parked there, and the page says so.
+    /// </summary>
+    public bool Truncated { get; init; }
+
     /// <summary>A store that does not park.</summary>
     public static ParkedCounts Unsupported { get; } = new(ParkedAvailability.Unsupported, []);
 

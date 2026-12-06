@@ -318,6 +318,13 @@ internal abstract class StoreText
     /// </summary>
     public abstract string ParkedIdentitiesNotAttributable { get; }
 
+    /// <summary>
+    /// What the projections page says when the parked identities are too many to count by projection, shard and tenant: the badges are what the first groups hold, and a projection may show none, or
+    /// a count of at least, though identities are parked there. Said once, in the kit's words: it is true of every store module that lists them.
+    /// </summary>
+    public virtual string ParkedCountsTruncated =>
+        "So many projections, shards and tenants have identities parked that the counts stop at the first of them: a projection may show no badge, or a smaller count, though identities are parked there. Open a projection's parked identities to see its own.";
+
     /// <summary>What the parked identities page says, reached by its address, for a store that does not park an identity.</summary>
     public abstract string ParkedIdentitiesUnsupported { get; }
 

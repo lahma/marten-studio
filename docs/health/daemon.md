@@ -541,7 +541,8 @@ so D05 and D06 are quiet, while whatever the projection builds for that identity
 configured to; until it is replayed or discarded the identity is stale. The finding's link opens the parked identities page for the projection, which
 lists each identity with its exception.
 
-Counted raw from `mt_parked_identities`, grouped by projection, for every tenant of the database: the sweep is the database's, and the page the link opens
+Counted raw from `mt_parked_identities`, grouped by projection, for every tenant of the database and each projection's current version only - the version the store registers it
+at; an older version's leftover rows stay in the table until Marten ejects that version, and are not that projection's: the sweep is the database's, and the page the link opens
 shows the tenant the scope names. The table is found by the catalog read the event checks share, and a database whose event schema has none - migrated before Marten
 10, with no migration since, under an `AutoCreate` that does not migrate it - gets no finding and no log line above Debug: the studio never creates it (hard
 rule 14). A projection that writes a document type `IsDocumentTypeVisible` hides is never named. The check changes nothing: replaying or discarding a parked
