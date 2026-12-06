@@ -2,6 +2,7 @@ using DataStudio.Kafka.Services;
 using DataStudio.Kafka.Tests.Support;
 
 using DataStudio.Marten.Tests.Conventions;
+using DataStudio.Marten.Tests.Support;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -30,8 +31,8 @@ public class KafkaStateDispatcherTests
         await dispatcher.InvokeAsync(() => state.EnsureInitializedAsync(Ct));
         bool? second = null;
 
-        // The first page reloads through a read that completes on another thread, as a broker read does.
-        state.ClusterChanged += static () => Task.Run(static () => { });
+        // The first page reloads through a read that completes on another thread, as a broker read does, once the walk has reached its await.
+        state.ClusterChanged += () => OffTheDispatcher.Complete(dispatcher, static () => Task.FromResult(true));
         state.ClusterChanged += () =>
         {
             second = dispatcher.CheckAccess();
@@ -48,10 +49,13 @@ public class KafkaStateDispatcherTests
     [Fact]
     public void The_state_never_lets_go_of_its_callers_context()
     {
-        // The code alone: the class's remarks name the call they rule out.
-        string code = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Kafka", "Services", "KafkaState.cs")));
+        // The code alone, read to its end: the class's remarks name the call they rule out. Any form of the call is refused (false, ConfigureAwaitOptions,
+        // continueOnCapturedContext): the state has no await that needs one.
+        string code = SourceScanner.StripCommentsAndStrings(
+            File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Kafka", "Services", "KafkaState.cs")), out bool endedInsideQuotedOrComment);
 
+        endedInsideQuotedOrComment.Should().BeFalse("the premise: the scan read the file to its end as code");
         code.Should().Contain("await ", "the premise: the scan reads code").And
-            .NotContain("ConfigureAwait(false)", "a continuation on a thread-pool thread raises ClusterChanged off the circuit's dispatcher");
+            .NotContain("ConfigureAwait(", "a continuation on a thread-pool thread raises ClusterChanged off the circuit's dispatcher");
     }
 }

@@ -244,5 +244,5 @@ The fix keeps the context in these two states rather than wrapping each subscrip
 files instead of every subscriber, and it also keeps a state's own fields from being changed on one thread while a page reads them on
 another. A caller that is not on a dispatcher (a service, a timer) must not call them. `StudioStateDispatcherTests` and
 `KafkaStateDispatcherTests` drive each state through Blazor's own dispatcher with reads that complete on another thread, and hold the
-rule at the source too. A service whose event handlers call `InvokeAsync` before anything else (the toasts, the health mutes, the
-stores' checks) may raise them from any thread.
+rule at the source too. The other services whose events reach components (the toasts, the health mutes, the stores' checks) may raise
+them from any thread: no handler of theirs touches a component's state before it marshals through `InvokeAsync`.

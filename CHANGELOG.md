@@ -89,10 +89,10 @@ The sixth preview of 3.0.
 - **Fix, Postgres module:** Clear in the Connection page's "Compare a connection string", pressed while the pasted text is still on its way to the
   server, throws that comparison away. Before, a click the browser sent before it drew the disabled button still reached the server, the cleared text
   was compared all the same, and its answer appeared under the emptied box.
-- **Fix, every database module and the Kafka module:** a page is told of a change of scope or cluster on its circuit's own thread. Before, once a read
-  during the change completed on another thread (a tenant looked for in a store's databases, or the reload of a page told before it), the next page
-  was told there, Blazor refused to draw it, and it stayed on "Loading..." until reloaded: for example a Marten stream that Find opened from "All
-  tenants" (every release since 0.1, and the Kafka module's since it came).
+- **Fix, every database module and the Kafka module:** a page is told of a change of scope or cluster on its circuit's dispatcher, where Blazor lets it
+  draw. Before, once a read during the change completed on another thread (a tenant looked for in a store's databases, or the reload of a page told
+  before it), the next page was told there, Blazor refused to draw it, and it stayed on "Loading..." until reloaded: for example a Marten stream that
+  Find opened from "All tenants" (every release since 0.1, and the Kafka module's since it came).
 
 # 3.0.0-preview.5
 

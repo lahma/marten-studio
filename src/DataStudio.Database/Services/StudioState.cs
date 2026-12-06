@@ -25,9 +25,8 @@ namespace DataStudio.Database.Services;
 /// <para>
 /// <b>It stays on its caller's dispatcher.</b> No await here lets go of the caller's context (no <c>ConfigureAwait(false)</c>). Every caller is a
 /// component on its circuit's dispatcher, so what follows an await (a field this state changes, <see cref="LinkScopeChanged" />,
-/// <see cref="ScopeChanged" />) runs there too, and a handler may draw before it awaits. A continuation on a thread-pool thread once called every
-/// handler where Blazor refuses a render, and a page that switched tenant stayed on "Loading..." (task 85p5; docs/maintainers/ui.md, "Circuit
-/// state stays on the dispatcher").
+/// <see cref="ScopeChanged" />) runs there too, and a handler may draw before it awaits (docs/maintainers/ui.md, "Circuit state stays on the
+/// dispatcher").
 /// </para>
 /// </remarks>
 internal sealed class StudioState

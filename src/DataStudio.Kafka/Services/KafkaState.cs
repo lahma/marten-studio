@@ -26,7 +26,7 @@ namespace DataStudio.Kafka.Services;
 /// <para>
 /// <b>It stays on its caller's dispatcher.</b> No await here lets go of the caller's context (no <c>ConfigureAwait(false)</c>). Every caller is a
 /// component on its circuit's dispatcher, so <see cref="ClusterChanged" />'s handlers run there, the second as much as the first, and a handler
-/// may draw before it awaits (task 85p5; docs/maintainers/ui.md, "Circuit state stays on the dispatcher").
+/// may draw before it awaits (docs/maintainers/ui.md, "Circuit state stays on the dispatcher").
 /// </para>
 /// </remarks>
 /// <param name="source">Where the entries come from.</param>
