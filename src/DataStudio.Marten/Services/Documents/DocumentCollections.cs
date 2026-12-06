@@ -164,7 +164,8 @@ internal sealed record CollectionRail(IReadOnlyList<CollectionGroup> Groups, str
 /// <param name="Id">Its id, as text.</param>
 /// <param name="LastModified">When Marten last wrote it.</param>
 /// <param name="Hue">The collection's colour, so the mixed list stays readable.</param>
-internal sealed record RecentDocument(string Alias, string Id, DateTimeOffset LastModified, int Hue);
+/// <param name="TenantId">The tenant the row belongs to, or <see langword="null"/> where its collection is not conjoined. One id lives under many tenants of a conjoined collection, so the row is keyed and linked by it.</param>
+internal sealed record RecentDocument(string Alias, string Id, DateTimeOffset LastModified, int Hue, string? TenantId = null);
 
 /// <summary>
 /// The <c>_recent</c> region: its rows, or the reason it has none.

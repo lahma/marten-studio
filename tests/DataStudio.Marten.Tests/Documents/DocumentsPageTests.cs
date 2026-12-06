@@ -404,6 +404,36 @@ public class DocumentsPageTests
         var page = Render(context, CollectionAliases.Recent);
 
         page.TextOfAll(".ms-doc-table tbody .ms-collection-alias").Should().Equal("customer", "order");
+        page.FindAll(".ms-doc-table thead th").Select(static x => x.TextContent).Should().Equal(["collection", "id", "last modified"], "no row carries a tenant, so there is no tenant column");
+    }
+
+    /// <summary>
+    /// One id of a conjoined collection lives under two tenants, and the recent list draws both rows, each showing its tenant and linking to its own tenant's document.
+    /// Keyed by collection and id alone, the two rows threw "More than one sibling of element 'tr' has the same key value" when the server rendered the page
+    /// (an HTTP 500); a test renderer draws a first list without comparing keys, so this test holds the rows and links, and the key is the row's whole identity.
+    /// </summary>
+    [Fact]
+    public void The_recent_pseudo_collection_draws_one_id_under_two_tenants_as_two_rows_each_linking_to_its_tenant()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail();
+        context.Data.Recent =
+        [
+            new RecentDocument("customer", "shared", new DateTimeOffset(2026, 9, 14, 12, 0, 0, TimeSpan.Zero), 200, "acme"),
+            new RecentDocument("customer", "shared", new DateTimeOffset(2026, 9, 14, 11, 0, 0, TimeSpan.Zero), 200, "globex"),
+            new RecentDocument("order", "plain", new DateTimeOffset(2026, 9, 14, 10, 0, 0, TimeSpan.Zero), 100),
+        ];
+
+        var page = Render(context, CollectionAliases.Recent);
+
+        string[] links = [.. page.FindAll(".ms-doc-table tbody a.ms-doc-id").Select(static x => x.GetAttribute("href")!)];
+
+        links.Should().HaveCount(3);
+        links[0].Should().Contain("tenant=acme").And.Contain("id=shared");
+        links[1].Should().Contain("tenant=globex").And.Contain("id=shared");
+        links[2].Should().NotContain("tenant=");
+        page.FindAll(".ms-doc-table thead th").Select(static x => x.TextContent).Should().Equal("collection", "id", "tenant", "last modified");
+        page.TextOfAll(".ms-doc-table tbody .ms-recent-tenant").Should().Equal("acme", "globex", string.Empty);
     }
 
     /// <summary>
