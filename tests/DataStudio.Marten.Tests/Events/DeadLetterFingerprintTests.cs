@@ -70,7 +70,31 @@ public class DeadLetterFingerprintTests
         // Whitespace is one space, and none at either end.
         { "  Line one\n\tline   two  ", "Line one line two" },
         { string.Empty, string.Empty },
+
+        // Marten 10.0.0-rc.5 ends an exception's message with a "See <link>" line (marten#6223): the link is no part of the fingerprint,
+        // and only a link that ends the message is dropped.
+        { "Failure to apply event #42 Id(0198a6b4-7c3e-7d2a-9f1b-2c3d4e5f6a7b)\nSee https://shared-libs.jasperfx.net/errors/apply-event-exception", "Failure to apply event #{n} Id({guid})" },
+        { "Failure to apply event #42 Id(0198a6b4-7c3e-7d2a-9f1b-2c3d4e5f6a7b) See https://shared-libs.jasperfx.net/errors/apply-event-exception", "Failure to apply event #{n} Id({guid})" },
+        { "Concurrent update of Shop.OrderSummary 17.\n\nSee http://martendb.io/errors/concurrent-update-exception", "Concurrent update of Shop.OrderSummary {n}." },
+        { "See https://martendb.io/errors/x", "See https://martendb.io/errors/x" },
+        { "Moved. See https://martendb.io/errors/x for details", "Moved. See https://martendb.io/errors/x for details" },
+        { "Moved. See https://martendb.io/errors/x and https://martendb.io/errors/y", "Moved. See https://martendb.io/errors/x and https://martendb.io/errors/y" },
+        { "Seen https://martendb.io/errors/x", "Seen https://martendb.io/errors/x" },
     };
+
+    /// <summary>
+    /// Dead letters stored before Marten 10.0.0-rc.5 have no "See &lt;link&gt;" line and the ones after it have: the two are one group, and a
+    /// link of another exception type's page is no part of the text either.
+    /// </summary>
+    [Fact]
+    public void A_message_with_and_without_the_error_reference_line_has_one_fingerprint()
+    {
+        const string Without = "Failure to apply event #42 Id(0198a6b4-7c3e-7d2a-9f1b-2c3d4e5f6a7b)";
+        const string With = Without + "\nSee https://shared-libs.jasperfx.net/errors/apply-event-exception";
+
+        DeadLetterFingerprint.Of(With).Should().Be(DeadLetterFingerprint.Of(Without));
+        DeadLetterFingerprint.Of(With).Should().NotContain("http").And.NotContain("See");
+    }
 
     [Theory]
     [MemberData(nameof(Messages))]

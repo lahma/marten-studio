@@ -113,9 +113,11 @@ internal sealed record EventTagTypeModel(string Name, string Suffix, Type Simple
 /// <c>=&gt; EventGraph</c>). A store that hands back something else has no tags the studio can see.
 /// </para>
 /// <para>
-/// The list includes the tag types Marten registers on its own: since 9.x it walks every projection whose
-/// identity is a strong-typed id and registers that type (<c>autoDiscoverTagTypesFromProjections</c>), so
-/// a store that never called <c>RegisterTagType</c> may still have tag tables.
+/// The list includes the tag types Marten registers on its own: it walks every projection whose identity is a
+/// strong-typed id and registers that type, so a store that never called <c>RegisterTagType</c> may still have
+/// tag tables. Marten 9 did it in its own <c>autoDiscoverTagTypesFromProjections</c>; since 10.0.0-rc.5 (#6235)
+/// the shared <c>EventRegistry.DiscoverTagTypesFrom</c> of JasperFx.Events does, which <c>EventGraph</c> turns on
+/// (<c>AutoDiscoverTagTypes</c>) and runs when the store is initialized, as before.
 /// </para>
 /// </remarks>
 /// <param name="Storage">How tags are kept.</param>
