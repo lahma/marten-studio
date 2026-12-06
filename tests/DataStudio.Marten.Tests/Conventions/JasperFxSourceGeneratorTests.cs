@@ -45,7 +45,7 @@ public class JasperFxSourceGeneratorTests
     /// <summary>
     /// The store kit is held to the same line as the Marten module: <c>StoreKitWithoutTheJasperFxSourceGenerator</c> in
     /// <c>src/DataStudio.JasperFx/DataStudio.JasperFx.csproj</c> takes the generator out of its compilation, so the shipped kit never carries the marker.
-    /// Defensive: <c>JasperFx.Events</c> 3.20.0 ships no generator (only Marten and Fisher bundle it), so the outcome holds today whatever the target
+    /// Defensive: <c>JasperFx.Events</c> 3.21.1 ships no generator (only Marten and Fisher bundle it), so the outcome holds today whatever the target
     /// does; the target keeps it true for a <c>JasperFx.Events</c> that one day does, and the test holds the target in place.
     /// </summary>
     [Fact]

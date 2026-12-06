@@ -63,7 +63,7 @@ public class FisherFenceTests
     }
 
     /// <summary>
-    /// Fisher 2.0.0-rc.4 bundles JasperFx's source generator, which stamps a JasperFx attribute on the assembly it processes (a marker the Marten module, the store kit and the Kafka adapter keep off
+    /// Fisher 2.0.0-rc.5 bundles JasperFx's source generator, which stamps a JasperFx attribute on the assembly it processes (a marker the Marten module, the store kit and the Kafka adapter keep off
     /// theirs, and the public API baseline with it). The project takes the generator out of its own compilation, and the shipped assembly carries no marker.
     /// </summary>
     [Fact]

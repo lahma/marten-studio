@@ -76,6 +76,8 @@ public class DeadLetterFingerprintTests
         { "Failure to apply event #42 Id(0198a6b4-7c3e-7d2a-9f1b-2c3d4e5f6a7b)\nSee https://shared-libs.jasperfx.net/errors/apply-event-exception", "Failure to apply event #{n} Id({guid})" },
         { "Failure to apply event #42 Id(0198a6b4-7c3e-7d2a-9f1b-2c3d4e5f6a7b) See https://shared-libs.jasperfx.net/errors/apply-event-exception", "Failure to apply event #{n} Id({guid})" },
         { "Concurrent update of Shop.OrderSummary 17.\n\nSee http://martendb.io/errors/concurrent-update-exception", "Concurrent update of Shop.OrderSummary {n}." },
+        // Fisher 2.0.0-rc.5 (fisher#719) ends its own exceptions' messages the same way, CRLF before "See", on its own host.
+        { "This store has no database for tenant 'blue'. It knows: red.\r\nSee https://fisher.jasperfx.net/errors/unknown-tenant-exception", "This store has no database for tenant '{string}'. It knows: red." },
         { "See https://martendb.io/errors/x", "See https://martendb.io/errors/x" },
         { "Moved. See https://martendb.io/errors/x for details", "Moved. See https://martendb.io/errors/x for details" },
         { "Moved. See https://martendb.io/errors/x and https://martendb.io/errors/y", "Moved. See https://martendb.io/errors/x and https://martendb.io/errors/y" },

@@ -19,7 +19,7 @@ dotnet add package DataStudio.Fisher --prerelease
 ```
 
 The package references `DataStudio` (the shell: the mount, the layout, the front page, Activity and the static assets), `DataStudio.Sqlite`,
-`DataStudio.JasperFx`, `DataStudio.Database` and `DataStudio.Database.Core`, each at exactly its own version, and `Fisher` at `[2.0.0-rc.4, 3.0.0)`.
+`DataStudio.JasperFx`, `DataStudio.Database` and `DataStudio.Database.Core`, each at exactly its own version, and `Fisher` at `[2.0.0-rc.5, 3.0.0)`.
 The Fisher floor is a release candidate until Fisher 2.0.0 is released, and the range excludes Fisher 3 because one build of the module cannot run on
 two majors. Fisher brings `Weasel.Sqlite`, `JasperFx`, `JasperFx.Events`, `Microsoft.Data.Sqlite` and the `e_sqlite3` native bundle: that is Fisher's to
 bring, the same one your application's own Fisher reference resolves, and **the module adds no native SQLite of its own** (the SQLite module beneath
@@ -180,7 +180,7 @@ one snapshot and deletes them, behind a typed confirmation that says so; take a 
 
 ### Dead letters
 
-**Dead letters is read-only in Fisher 2.0.0-rc.4, and the module has no capability for it**: Fisher has no operation to replay, skip or delete a dead
+**Dead letters is read-only in Fisher 2.0.0-rc.5, and the module has no capability for it**: Fisher has no operation to replay, skip or delete a dead
 letter, so there is nothing for the studio to gate, and the studio writes none of Fisher's tables itself. The page lists the daemon's dead letters with their exception and groups them by cause.
 Fisher's default error policy for apply and serialization errors is Park: a failing identity is parked in `fi_parked_identities` (or the projection is paused where
 it cannot be parked) and **no dead letter is written for it**, so those failures are not listed here, and the page says so in one sentence naming the setting, with a link to
@@ -271,7 +271,7 @@ space (the shared database and store events, such as 9200-9205, 9207, 9208, 9210
 
 ## Limits
 
-- **Fisher 2.0.0-rc.4 has no dead-letter operations**, so the module has none and the Dead letters page is read-only; parked identities are Fisher's own list in
+- **Fisher 2.0.0-rc.5 has no dead-letter operations**, so the module has none and the Dead letters page is read-only; parked identities are Fisher's own list in
   `fi_parked_identities`, shown on the projections page and *Parked identities* and not as dead letters, and nothing replays or discards one.
 - **No LINQ mode and no health advisor**: the module reads Fisher's tables with SQL of its own, there is no Fisher query language to parse, and the Postgres module's
   health checks, sessions and statements pages are not drawn.

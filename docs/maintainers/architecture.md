@@ -433,7 +433,7 @@ history's per-database bound (`HealthDatabaseBound`) itself, because a host with
 *The fence.* `StoreKitFenceTests` (`DataStudio.Marten.Tests`) holds, at the project file, the restore graph and the built references, that the kit references the shell, the core, the database kit, ASP.NET Core and
 `JasperFx.Events` with what it brings, and nothing else: no Marten, Weasel, Npgsql, `Microsoft.Data.Sqlite*`, Fisher, Postgres module or engine, SQLite module or Kafka; and its source names none of them, compared
 case-insensitively, strings included. The kit has no public API (hard rule 7: `PublicApiTest` in `DataStudio.Marten.Tests` asserts the empty text) and no SQL (hard rule 4); the generator JasperFx's package may bundle is
-taken out of its compilation, as the Marten module's is. Its package takes `JasperFx.Events` at the floor of 3.20.0, the lowest Fisher 2 declares and the kit builds against (Marten 10.0.0-rc.5 declares 3.21.1, which a Marten host resolves through Marten), through a conditional row
+taken out of its compilation, as the Marten module's is. Its package takes `JasperFx.Events` at the floor of 3.21.1, the lowest both Fisher 2.0.0-rc.5 and Marten 10.0.0-rc.5 declare and the kit builds against, through a conditional row
 (`DataStudioStoreKitPinsJasperFx`) that only the kit sees, because an unconditional row would pin, through central transitive pinning, the JasperFx every Marten and Wolverine graph resolves
 (Wolverine 7 asks for 3.20.1); and it is packed with an exact pin on the shell, `DataStudio.Database.Core` and `DataStudio.Database` (D30), which `Pack` asserts. The Marten module is packed with an exact pin on
 the kit (`DataStudioMartenPinsStoreKitExactly`), and `AddMarten()`'s guard checks it (D30).

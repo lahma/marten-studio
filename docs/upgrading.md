@@ -16,7 +16,7 @@ SQLite: the library your application already runs is the one that reads, and its
 
 `DataStudio.Fisher` is a new package (`dotnet add package DataStudio.Fisher --prerelease` <!-- preview: remove at 3.0.0 -->): add `.AddFisher()` to the builder `AddDataStudio()`
 returned, beside the application's own Fisher registration, and nothing else about an existing host changes. A host adds one database module, so `.AddFisher()` beside `.AddSqlite()`, `.AddPostgres()`
-or `.AddMarten()` is refused. It takes Fisher at `[2.0.0-rc.4, 3.0.0)` and adds no native SQLite of its own (Fisher brings it); it never creates a file or a table, migrates or registers a tenant to
+or `.AddMarten()` is refused. It takes Fisher at `[2.0.0-rc.5, 3.0.0)` and adds no native SQLite of its own (Fisher brings it); it never creates a file or a table, migrates or registers a tenant to
 show a page ([fisher.md](fisher.md#a-read-never-provisions)).
 
 ## 2.x → 3.0: Marten 10 and Wolverine 7
