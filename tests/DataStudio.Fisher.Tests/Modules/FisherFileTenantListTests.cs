@@ -312,6 +312,124 @@ public class FisherFileTenantListTests
         File.Exists(files.FileNamed("registry.db")).Should().BeFalse("nothing was created to find out");
     }
 
+    // ---- one file spelled two ways, and a tenant that moved ----
+
+    /// <summary>Writes one registry row of its own, as a host's registry holds it: the connection string exactly as spelled.</summary>
+    private static async Task WriteRegistryRowAsync(TempFiles files, string sql, params (string Name, string Value)[] parameters)
+    {
+        await using SqliteConnection write = new("Data Source=" + files.FileNamed("registry.db") + ";Pooling=False");
+        await write.OpenAsync(Token);
+        await using SqliteCommand command = write.CreateCommand();
+        command.CommandText = sql;
+
+        foreach ((string name, string value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        await command.ExecuteNonQueryAsync(Token);
+    }
+
+    /// <summary>A registry with <c>acme</c> in <c>acme.db</c> and <c>globex</c> in the same file spelled another way: <c>Data Source=./acme.db</c> beside the unpooled spelling Fisher's tests use.</summary>
+    private static async Task<(DocumentStore Store, MasterTableTenantSource Registry)> TwoSpellingsRegistryAsync(TempFiles files)
+    {
+        DocumentStore seed = RegistryStore(files, out MasterTableTenantSource registry);
+        await registry.AddTenantAsync(Pinned, files.ConnectionStringFor("acme.db"), Token);
+        await WriteRegistryRowAsync(
+            files,
+            "insert into fi_tenants (tenant_id, connection_string, disabled) values ('globex', $cs, 0)",
+            ("$cs", "Data Source=" + Path.Combine(files.Path, ".", "acme.db")));
+
+        return (seed, registry);
+    }
+
+    [Fact]
+    public async Task A_registry_whose_two_tenants_name_one_file_by_two_spellings_lists_one_shared_file_that_is_not_exclusive()
+    {
+        using TempFiles files = new();
+        (DocumentStore store, _) = await TwoSpellingsRegistryAsync(files);
+
+        await using (store)
+        {
+            FisherTenancyListing listing = await Reader.ListAsync("default", store, Token);
+
+            FisherFile file = listing.Files.Should().ContainSingle(static x => x.TenantIds.Contains(Pinned)).Subject;
+            file.TenantIds.Should().Equal(Pinned, "globex");
+            file.Identity.Should().Be("acme+globex");
+            file.IsShared.Should().BeTrue("two spellings are one file");
+            FisherReach.IsExclusivelyTenants(FisherTenancyKind.Dynamic, file, Pinned).Should().BeFalse();
+            FisherReach.IsExclusivelyTenants(FisherTenancyKind.Dynamic, file, "globex").Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task A_static_tenancy_with_two_spellings_of_one_file_lists_both_and_neither_is_exclusive_and_two_files_are_both_exclusive()
+    {
+        using TempFiles files = new();
+        files.Touch("one.db");
+        files.Touch("two.db");
+        string respelled = "Data Source=" + Path.Combine(files.Path, ".", "one.db");
+
+        await using DocumentStore same = DocumentStore.For(o => o.MultiTenantedDatabases(t => t.AddTenant("acme", files.ConnectionStringFor("one.db")).AddTenant("globex", respelled)));
+        await using DocumentStore apart = DocumentStore.For(o => o.MultiTenantedDatabases(t => t.AddTenant("acme", files.ConnectionStringFor("one.db")).AddTenant("globex", files.ConnectionStringFor("two.db"))));
+
+        FisherTenancyListing twice = await Reader.ListAsync("default", same, Token);
+        FisherTenancyListing control = await Reader.ListAsync("default", apart, Token);
+
+        twice.Files.Should().HaveCount(2);
+        twice.Files.Should().OnlyContain(static x => !x.TenantListComplete && !x.IsShared);
+        twice.Files.Should().OnlyContain(x => !FisherReach.IsExclusivelyTenants(FisherTenancyKind.Separate, x, x.TenantIds[0]));
+        control.Files.Should().HaveCount(2);
+        control.Files.Should().OnlyContain(static x => x.TenantListComplete);
+        control.Files.Should().OnlyContain(x => FisherReach.IsExclusivelyTenants(FisherTenancyKind.Separate, x, x.TenantIds[0]));
+    }
+
+    /// <summary>A registry with <c>u</c> in <c>a.db</c> and <c>t</c> in <paramref name="tLivesIn" />, and a store that has resolved <c>t</c> there, as a process that has served it does.</summary>
+    private static async Task<FisherTenancyListing> ListAfterTResolvedAsync(TempFiles files, string tLivesIn, string? movedTo)
+    {
+        await using DocumentStore store = RegistryStore(files, out MasterTableTenantSource registry);
+        await registry.AddTenantAsync("u", files.ConnectionStringFor("a.db"), Token);
+        await registry.AddTenantAsync("t", files.ConnectionStringFor(tLivesIn), Token);
+
+        // Fisher caches the database it resolves for a tenant and never looks at the registry for it again.
+        _ = store.Tenancy.DatabaseFor("t");
+
+        if (movedTo is not null)
+        {
+            await WriteRegistryRowAsync(files, "update fi_tenants set connection_string = $cs where tenant_id = 't'", ("$cs", files.ConnectionStringFor(movedTo)));
+        }
+
+        return await Reader.ListAsync("default", store, Token);
+    }
+
+    [Fact]
+    public async Task A_tenant_the_registry_moved_is_still_written_to_its_old_file_so_that_file_is_not_the_one_tenant_it_still_lists()
+    {
+        using TempFiles files = new();
+
+        FisherTenancyListing listing = await ListAfterTResolvedAsync(files, tLivesIn: "a.db", movedTo: "b.db");
+
+        FisherFile a = listing.Files.Single(static x => x.TenantIds.Contains("u"));
+        a.TenantIds.Should().ContainSingle().Which.Should().Be("u", "the registry now lists u alone in a.db: the premise");
+        a.IsShared.Should().BeFalse();
+        a.TenantListComplete.Should().BeFalse("Fisher still writes t to a.db");
+        FisherReach.IsExclusivelyTenants(FisherTenancyKind.Dynamic, a, "u").Should().BeFalse();
+        listing.Files.Single(static x => x.TenantIds.Contains("t")).TenantListComplete.Should().BeTrue("the listed file of t holds nothing the registry does not say");
+    }
+
+    [Fact]
+    public async Task Without_the_move_the_file_of_one_tenant_is_that_tenants()
+    {
+        using TempFiles files = new();
+
+        FisherTenancyListing listing = await ListAfterTResolvedAsync(files, tLivesIn: "b.db", movedTo: null);
+
+        FisherFile a = listing.Files.Single(static x => x.TenantIds.Contains("u"));
+        a.TenantIds.Should().Equal("u");
+        a.TenantListComplete.Should().BeTrue();
+        FisherReach.IsExclusivelyTenants(FisherTenancyKind.Dynamic, a, "u").Should().BeTrue();
+    }
+
     // ---- support ----
 
     private static DocumentStore RegistryStore(TempFiles files, out MasterTableTenantSource registry)
