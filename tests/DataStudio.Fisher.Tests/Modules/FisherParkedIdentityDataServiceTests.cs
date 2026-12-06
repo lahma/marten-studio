@@ -232,44 +232,43 @@ public class FisherParkedIdentityDataServiceTests
     [Fact]
     public async Task A_pinned_scope_answered_not_attributable_reads_nothing_not_even_a_file_that_cannot_be_read()
     {
-        using FisherParkingFile file = await FisherParkingFile.CreateAsync(ParkingLayout.SharedFile, (FisherStoreFile.Acme, "poison-acme"), (null, "poison-default"));
+        // The file is made by the test and opened by no one before the assertions: no daemon, no session, no Fisher call. So there is no handle or memory map of SQLite's to race, and nothing to wait on.
+        using TempFiles files = new();
+        string path = files.FileNamed("shared.db");
+        await File.WriteAllBytesAsync(path, "this is not a SQLite database, and no read may touch it"u8.ToArray(), Token);
 
         // The file is there, so the scope resolves, but it is not a database: any statement run on it fails.
-        // A handle the daemon's store has not released yet refuses the write: wait on that condition, never on a delay.
-        string path = file.PathOf("shared.db");
-        SpinWait.SpinUntil(
-            () =>
+        using ServiceProvider host = FisherHost.Build(
+            static o => o.Capabilities = FisherCapabilities.All(),
+            services =>
             {
-                try
-                {
-                    using FileStream garbage = new(path, FileMode.Truncate, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-                    garbage.Write("this is not a SQLite database, and no read may touch it"u8);
-
-                    return true;
-                }
-                catch (IOException exception) when (exception.HResult == unchecked((int) 0x80070020))
-                {
-                    // ERROR_SHARING_VIOLATION: another handle on the file is still open. Anything else (a missing file, a missing directory) is a real failure and surfaces at once.
-                    return false;
-                }
-            },
-            TimeSpan.FromSeconds(20)).Should().BeTrue("the file is released once the store that made it is gone");
-
-        using ServiceProvider host = file.Host();
+                services.AddSingleton(new global::DataStudio.Database.Services.Live.StudioSnapshotCache(TimeProvider.System, TimeSpan.Zero));
+                services.AddFisher(o => FisherParkingFile.Configure(o, files.Path, ParkingLayout.SharedFile));
+            });
         using IServiceScope scope = host.CreateScope();
         IParkedIdentityDataService service = ServiceOf(scope);
         StudioScope sharedFile = new("default", "*DEFAULT*+acme", null);
         StudioScope acme = sharedFile with { TenantId = FisherStoreFile.Acme };
+
+        byte[] bytes = await File.ReadAllBytesAsync(path, Token);
+        DateTime modified = new FileInfo(path).LastWriteTimeUtc;
+        string[] entries = files.Entries();
 
         ParkedIdentityPage page = await service.ListAsync(acme, Query(), Token);
         ParkedCounts counts = await service.GetCountsAsync(acme, Token);
 
         page.Availability.Should().Be(ParkedAvailability.NotAttributable);
         page.Error.Should().BeNull("nothing was read, so nothing could fail");
+        page.Rows.Should().BeEmpty();
         counts.Availability.Should().Be(ParkedAvailability.NotAttributable);
         counts.Error.Should().BeNull();
+        counts.Rows.Should().BeEmpty();
+        (await File.ReadAllBytesAsync(path, Token)).Should().Equal(bytes, "no byte of the file may change (D54)");
+        new FileInfo(path).Length.Should().Be(bytes.Length);
+        new FileInfo(path).LastWriteTimeUtc.Should().Be(modified);
+        files.Entries().Should().Equal(entries, "the pinned calls added no file beside it");
 
-        // The control: the same file read for no tenant does fail, so the pinned answers above are not a file that happens to read.
+        // The control, last: the same file read for no tenant does fail, so the pinned answers above are not a file that happens to read.
         (await service.ListAsync(sharedFile, Query(), Token)).Error.Should().NotBeNull();
         (await service.GetCountsAsync(sharedFile, Token)).Error.Should().NotBeNull();
     }
