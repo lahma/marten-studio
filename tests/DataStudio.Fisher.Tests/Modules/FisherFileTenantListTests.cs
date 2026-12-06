@@ -1,0 +1,321 @@
+using Fisher;
+using Fisher.Storage;
+
+using JasperFx;
+
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+using DataStudio.Database.Services;
+using DataStudio.Fisher.Internal.Sql;
+using DataStudio.Fisher.Services;
+using DataStudio.Fisher.Services.Projections;
+using DataStudio.Fisher.Tests.Support;
+using DataStudio.StoreKit.Services.Projections;
+
+namespace DataStudio.Fisher.Tests.Modules;
+
+/// <summary>
+/// Task dj8d: a file is "exclusively one tenant's" only when its tenant list is known to be whole (<see cref="FisherFile.TenantListComplete" />). A registry read in part (the cut falls before the rows are
+/// grouped by file) and a listing that is not complete (a source of the application's own, a registry not created) can leave out a tenant that shares the file, and the studio cannot know. The
+/// answer decides what a pinned visitor is asked on a rebuild (<c>RequireWholeFileAsync</c>) and what the parked identities read shows them, so a wrong "exclusive" widens their reach.
+/// </summary>
+public class FisherFileTenantListTests
+{
+    private const string Pinned = "acme";
+
+    private static readonly FisherTenancyReader Reader = new(Options.Create(new FisherOptions()), NullLogger<FisherTenancyReader>.Instance);
+
+    private static CancellationToken Token => Xunit.TestContext.Current.CancellationToken;
+
+    /// <summary>A resolved scope over <paramref name="file" /> of <paramref name="store" />, which is all the exclusivity rule reads (the registration is never touched).</summary>
+    private static FisherResolvedScope ResolvedOver(IDocumentStore store, FisherFile file) =>
+        new(new StudioScope("default", file.Identity, Pinned), null!, store, file, file.Database, [file]);
+
+    private static FisherFile FileOf(bool complete, params string[] tenants) =>
+        new("one", "Data Source=one.db", tenants, isShared: tenants.Length > 1, isDisabled: false, tenantListComplete: complete);
+
+    // ---- the rule ----
+
+    [Fact]
+    public void A_file_of_one_tenant_is_exclusively_that_tenants_only_when_its_list_is_whole()
+    {
+        using TempFiles files = new();
+        using DocumentStore store = DocumentStore.For(o => o.MultiTenantedDatabasesInDirectory(files.Path));
+
+        FisherReach.IsExclusivelyTenants(ResolvedOver(store, FileOf(complete: true, Pinned)), Pinned).Should().BeTrue();
+        FisherReach.IsExclusivelyTenants(ResolvedOver(store, FileOf(complete: false, Pinned)), Pinned).Should().BeFalse("the list may be missing a tenant that shares the file");
+        FisherReach.IsExclusivelyTenants(ResolvedOver(store, FileOf(complete: true, Pinned, "other")), Pinned).Should().BeFalse("a shared file is never exclusive");
+        FisherReach.IsExclusivelyTenants(ResolvedOver(store, FileOf(complete: true, "other")), Pinned).Should().BeFalse("a file that holds another tenant");
+    }
+
+    // ---- what each listing says ----
+
+    [Fact]
+    public async Task The_static_and_the_directory_and_in_memory_listings_are_whole_and_every_other_listing_is_not()
+    {
+        using TempFiles files = new();
+        files.Touch("acme.db");
+        files.Touch("globex.db");
+
+        await using (DocumentStore named = DocumentStore.For(o => o.MultiTenantedDatabases(t => t.AddTenant("acme", files.ConnectionStringFor("acme.db")).AddTenant("globex", files.ConnectionStringFor("globex.db")))))
+        await using (DocumentStore single = DocumentStore.For(o => o.Connection(files.ConnectionStringFor("acme.db"))))
+        await using (DocumentStore directory = DocumentStore.For(o => o.MultiTenantedDatabasesInDirectory(files.Path)))
+        await using (DocumentStore memory = DocumentStore.For(o => o.MultiTenantedDatabasesFrom(new InMemoryTenantSource().Add(StorageConstants.DefaultTenantId, files.ConnectionStringFor("default.db")).Add("acme", files.ConnectionStringFor("acme.db")))))
+        {
+            foreach (DocumentStore store in new[] { named, single, directory, memory })
+            {
+                FisherTenancyListing listing = await Reader.ListAsync("default", store, Token);
+
+                listing.Files.Should().NotBeEmpty();
+                listing.Files.Should().OnlyContain(static x => x.TenantListComplete, store.Tenancy.GetType().Name);
+            }
+        }
+
+        await using DocumentStore own = DocumentStore.For(o => o.MultiTenantedDatabasesFrom(new OwnSource(files.ConnectionStringFor("default.db"))));
+        FisherTenancyListing notListed = await Reader.ListAsync("default", own, Token);
+
+        notListed.State.Should().Be(FisherTenantListing.SourceNotListed);
+        notListed.Files.Should().ContainSingle().Which.TenantListComplete.Should().BeFalse("a source of the application's own may place any tenant in the default file");
+    }
+
+    [Fact]
+    public async Task A_registry_that_is_not_created_names_only_the_default_file_and_says_its_list_is_not_whole()
+    {
+        using TempFiles files = new();
+        await using DocumentStore store = RegistryStore(files, out _);
+
+        FisherTenancyListing listing = await Reader.ListAsync("default", store, Token);
+
+        listing.State.Should().Be(FisherTenantListing.RegistryNotCreated);
+        listing.Files.Should().ContainSingle().Which.TenantListComplete.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_registry_read_in_part_says_every_file_of_the_listing_is_not_whole_and_one_under_the_cap_says_it_is()
+    {
+        using TempFiles over = new();
+        await SeedRegistryAsync(over, fillers: FisherRegistryQueries.MaxRows + 100, sharer: true);
+        using TempFiles under = new();
+        await SeedRegistryAsync(under, fillers: 20, sharer: false);
+
+        await using DocumentStore overStore = RegistryStore(over, out _);
+        await using DocumentStore underStore = RegistryStore(under, out _);
+
+        FisherTenancyListing cut = await Reader.ListAsync("default", overStore, Token);
+        FisherTenancyListing whole = await Reader.ListAsync("default", underStore, Token);
+
+        cut.State.Should().Be(FisherTenantListing.Complete, "the registry was read, only in part");
+        cut.Files.Should().NotBeEmpty().And.OnlyContain(static x => !x.TenantListComplete);
+        whole.Files.Should().NotBeEmpty().And.OnlyContain(static x => x.TenantListComplete);
+        whole.Files.Single(static x => x.TenantIds.Contains(Pinned)).TenantIds.Should().ContainSingle().Which.Should().Be(Pinned);
+    }
+
+    // ---- what it decides, on a live registry ----
+
+    /// <summary>The cut registry's host and the scope pinned to <c>acme</c>, whose file <c>zzz</c> (past the cut) shares.</summary>
+    private static async Task<(TempFiles Files, ServiceProvider Host)> CutRegistryAsync()
+    {
+        TempFiles files = new();
+        await SeedRegistryAsync(files, fillers: FisherRegistryQueries.MaxRows + 100, sharer: true);
+        files.Touch("acme.db");
+
+        return (files, RegistryHost(files));
+    }
+
+    private static readonly StudioScope Acme = new("default", Pinned, Pinned);
+
+    [Fact]
+    public async Task A_tenant_past_the_registrys_cut_that_shares_the_pinned_tenants_file_leaves_the_file_not_exclusive()
+    {
+        (TempFiles files, ServiceProvider host) = await CutRegistryAsync();
+        using (files)
+        using (host)
+        using (IServiceScope scope = host.CreateScope())
+        {
+            FisherResolvedScope resolved = await scope.ServiceProvider.GetRequiredService<FisherScope>().ResolveAsync(Acme, null, Token);
+
+            resolved.File.TenantIds.Should().ContainSingle().Which.Should().Be(Pinned, "the row past the cut shares this file and is missing from its list: the premise");
+            resolved.File.IsShared.Should().BeFalse();
+            resolved.File.TenantListComplete.Should().BeFalse();
+            FisherReach.IsExclusivelyTenants(resolved, Pinned).Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task A_tenant_past_the_registrys_cut_that_shares_the_pinned_tenants_file_makes_the_parked_read_not_attributable()
+    {
+        (TempFiles files, ServiceProvider host) = await CutRegistryAsync();
+        using (files)
+        using (host)
+        using (IServiceScope scope = host.CreateScope())
+        {
+            ParkedIdentityPage page = await scope.ServiceProvider.GetRequiredService<IParkedIdentityDataService>().ListAsync(Acme, new ParkedIdentityQuery { ProjectionName = "ParkTally" }, Token);
+            ParkedCounts counts = await scope.ServiceProvider.GetRequiredService<IParkedIdentityDataService>().GetCountsAsync(Acme, Token);
+
+            page.Availability.Should().Be(ParkedAvailability.NotAttributable, "this file may hold another tenant's *DEFAULT* rows");
+            counts.Availability.Should().Be(ParkedAvailability.NotAttributable);
+        }
+    }
+
+    [Fact]
+    public async Task A_tenant_past_the_registrys_cut_that_shares_the_pinned_tenants_file_leaves_a_rebuild_asked_the_whole_file_question()
+    {
+        (TempFiles files, ServiceProvider host) = await CutRegistryAsync();
+        using (files)
+        using (host)
+        using (IServiceScope scope = host.CreateScope())
+        {
+            Func<Task> rebuild = () => scope.ServiceProvider.GetRequiredService<IProjectionDataService>().RebuildAsync(Acme, "ParkTally", Token);
+
+            await rebuild.Should().ThrowAsync<StudioNotAuthorizedException>("the whole file is asked about with no tenant, and the policy refuses that");
+        }
+    }
+
+    [Fact]
+    public async Task The_same_registry_under_the_cap_with_the_pinned_tenant_alone_in_its_file_is_still_exclusive_and_is_not_asked_the_whole_file_question()
+    {
+        using TempFiles files = new();
+        await SeedRegistryAsync(files, fillers: 20, sharer: false);
+        files.Touch("acme.db");
+        using ServiceProvider host = RegistryHost(files);
+        using IServiceScope scope = host.CreateScope();
+
+        FisherResolvedScope resolved = await scope.ServiceProvider.GetRequiredService<FisherScope>().ResolveAsync(Acme, null, Token);
+
+        resolved.File.TenantListComplete.Should().BeTrue();
+        FisherReach.IsExclusivelyTenants(resolved, Pinned).Should().BeTrue();
+
+        ParkedIdentityPage page = await scope.ServiceProvider.GetRequiredService<IParkedIdentityDataService>().ListAsync(Acme, new ParkedIdentityQuery { ProjectionName = "ParkTally" }, Token);
+
+        page.Availability.Should().NotBe(ParkedAvailability.NotAttributable, "the file is acme's alone: its rows are read, and this file has no table yet");
+
+        Func<Task> rebuild = () => scope.ServiceProvider.GetRequiredService<IProjectionDataService>().RebuildAsync(Acme, "ParkTally", Token);
+
+        (await rebuild.Should().ThrowAsync<Exception>()).Which.Should().NotBeOfType<StudioNotAuthorizedException>("the no-tenant question was skipped for an exclusive file");
+    }
+
+    [Fact]
+    public async Task A_source_of_the_applications_own_names_only_the_default_file_and_its_tenant_is_not_exclusive_there()
+    {
+        using TempFiles files = new();
+        files.Touch("default.db");
+        using ServiceProvider host = FisherHost.Build(
+            static o => o.Capabilities = FisherCapabilities.All(),
+            services => services.AddFisher(o =>
+            {
+                o.MultiTenantedDatabasesFrom(new OwnSource(files.ConnectionStringFor("default.db")));
+                o.Schema.For<Sighting>();
+            }));
+        using IServiceScope scope = host.CreateScope();
+        StudioScope defaultTenant = new("default", StorageConstants.DefaultTenantId, StorageConstants.DefaultTenantId);
+
+        FisherResolvedScope resolved = await scope.ServiceProvider.GetRequiredService<FisherScope>().ResolveAsync(defaultTenant, null, Token);
+
+        resolved.File.TenantListComplete.Should().BeFalse();
+        FisherReach.IsExclusivelyTenants(resolved, StorageConstants.DefaultTenantId).Should().BeFalse("other tenants may share the default file, and the studio does not ask the source");
+        (await scope.ServiceProvider.GetRequiredService<IParkedIdentityDataService>().ListAsync(defaultTenant, new ParkedIdentityQuery { ProjectionName = "ParkTally" }, Token))
+            .Availability.Should().Be(ParkedAvailability.NotAttributable);
+    }
+
+    [Fact]
+    public async Task A_registry_that_is_not_created_leaves_the_default_tenant_non_exclusive_too()
+    {
+        using TempFiles files = new();
+        files.Touch("default.db");
+        using ServiceProvider host = RegistryHost(files);
+        using IServiceScope scope = host.CreateScope();
+        StudioScope defaultTenant = new("default", StorageConstants.DefaultTenantId, StorageConstants.DefaultTenantId);
+
+        FisherResolvedScope resolved = await scope.ServiceProvider.GetRequiredService<FisherScope>().ResolveAsync(defaultTenant, null, Token);
+
+        resolved.File.TenantListComplete.Should().BeFalse();
+        FisherReach.IsExclusivelyTenants(resolved, StorageConstants.DefaultTenantId).Should().BeFalse();
+        File.Exists(files.FileNamed("registry.db")).Should().BeFalse("nothing was created to find out");
+    }
+
+    // ---- support ----
+
+    private static DocumentStore RegistryStore(TempFiles files, out MasterTableTenantSource registry)
+    {
+        MasterTableTenantSource? built = null;
+        DocumentStore store = DocumentStore.For(options =>
+        {
+            built = options.MultiTenantedDatabasesInRegistry(x =>
+            {
+                x.ConnectionString = files.ConnectionStringFor("registry.db");
+                x.SeedDatabases.RegisterDefault(files.ConnectionStringFor("default.db"));
+            });
+        });
+
+        registry = built!;
+        return store;
+    }
+
+    /// <summary>
+    /// A registry file holding <c>acme</c> in <c>acme.db</c>, <paramref name="fillers" /> tenants <c>f0000...</c> in <c>filler.db</c> and, when <paramref name="sharer" />, the tenant <c>zzz</c> in <c>acme.db</c> too. The
+    /// registry reads <c>order by tenant_id</c> and keeps <see cref="FisherRegistryQueries.MaxRows" /> rows: <c>acme</c> sorts first and <c>zzz</c> last, so with more fillers than the cap <c>zzz</c> is the row past the cut.
+    /// </summary>
+    private static async Task SeedRegistryAsync(TempFiles files, int fillers, bool sharer)
+    {
+        await using (DocumentStore store = RegistryStore(files, out MasterTableTenantSource registry))
+        {
+            // Fisher makes the table and its seed; the filler rows are then written in one statement.
+            await registry.AddTenantAsync(Pinned, files.ConnectionStringFor("acme.db"), Token);
+        }
+
+        await using SqliteConnection write = new("Data Source=" + files.FileNamed("registry.db") + ";Pooling=False");
+        await write.OpenAsync(Token);
+        await using SqliteCommand command = write.CreateCommand();
+        command.CommandText =
+            "with recursive n(i) as (select 0 union all select i + 1 from n where i < $last) " +
+            "insert into fi_tenants (tenant_id, connection_string, disabled) select 'f' || printf('%05d', i), $filler, 0 from n";
+        command.Parameters.AddWithValue("$last", fillers - 1);
+        command.Parameters.AddWithValue("$filler", files.ConnectionStringFor("filler.db"));
+        await command.ExecuteNonQueryAsync(Token);
+
+        if (sharer)
+        {
+            await using SqliteCommand share = write.CreateCommand();
+            share.CommandText = "insert into fi_tenants (tenant_id, connection_string, disabled) values ('zzz', $acme, 0)";
+            share.Parameters.AddWithValue("$acme", files.ConnectionStringFor("acme.db"));
+            await share.ExecuteNonQueryAsync(Token);
+        }
+    }
+
+    /// <summary>A host over the registry, with every capability on and a store policy that admits a tenant's scope and refuses the same file with no tenant.</summary>
+    private static ServiceProvider RegistryHost(TempFiles files) =>
+        FisherHost.Build(
+            options =>
+            {
+                options.Capabilities = FisherCapabilities.All();
+                options.StoreAuthorizationPolicy = "a-tenant-only";
+            },
+            services =>
+            {
+                services.AddAuthorizationBuilder().AddPolicy("a-tenant-only", static policy => policy.RequireAssertion(static context => context.Resource is FisherStoreResource { TenantId: not null }));
+                services.AddFisher(o =>
+                {
+                    o.MultiTenantedDatabasesInRegistry(x =>
+                    {
+                        x.ConnectionString = files.ConnectionStringFor("registry.db");
+                        x.SeedDatabases.RegisterDefault(files.ConnectionStringFor("default.db"));
+                    });
+                    o.Schema.For<Sighting>();
+                });
+            });
+
+    /// <summary>A tenant source of the application's own: it answers for the default tenant and lists nothing (the studio never asks it).</summary>
+    private sealed class OwnSource(string defaultConnectionString) : ITenantSource
+    {
+        public bool TryFind(string tenantId, out TenantRegistration registration)
+        {
+            registration = new TenantRegistration(tenantId, tenantId == StorageConstants.DefaultTenantId ? defaultConnectionString : string.Empty);
+            return tenantId == StorageConstants.DefaultTenantId;
+        }
+
+        public ValueTask<IReadOnlyList<TenantRegistration>> AllAsync(CancellationToken token = default) => ValueTask.FromResult<IReadOnlyList<TenantRegistration>>([]);
+    }
+}

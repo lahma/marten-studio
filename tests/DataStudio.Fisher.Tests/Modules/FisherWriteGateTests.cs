@@ -32,7 +32,7 @@ public class FisherWriteGateTests
         [.. scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest().Where(static x => x.Action == Action)];
 
     private static FisherFile FileOf(string identity, params string[] tenants) =>
-        new(identity, "Data Source=" + identity + ".db", tenants, isShared: tenants.Length > 1, isDisabled: false);
+        new(identity, "Data Source=" + identity + ".db", tenants, isShared: tenants.Length > 1, isDisabled: false, tenantListComplete: true);
 
     [Fact]
     public async Task A_capability_that_is_off_is_refused_before_anything_is_resolved_and_audited()

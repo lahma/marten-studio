@@ -249,11 +249,24 @@ public class FisherParkedIdentityDataServiceTests
         using FisherParkingFile file = await FisherParkingFile.CreateAsync(ParkingLayout.SharedFile, (FisherStoreFile.Acme, "poison-acme"), (null, "poison-default"));
 
         // The file is there, so the scope resolves, but it is not a database: any statement run on it fails.
-        // Opened with every share a database's own connection allows, so that a handle SQLite has not closed yet does not refuse the write.
-        await using (FileStream garbage = new(file.PathOf("shared.db"), FileMode.Truncate, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
-        {
-            await garbage.WriteAsync("this is not a SQLite database, and no read may touch it"u8.ToArray(), Token);
-        }
+        // A handle the daemon's store has not released yet refuses the write: wait on that condition, never on a delay.
+        string path = file.PathOf("shared.db");
+        SpinWait.SpinUntil(
+            () =>
+            {
+                try
+                {
+                    using FileStream garbage = new(path, FileMode.Truncate, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                    garbage.Write("this is not a SQLite database, and no read may touch it"u8);
+
+                    return true;
+                }
+                catch (IOException)
+                {
+                    return false;
+                }
+            },
+            TimeSpan.FromSeconds(20)).Should().BeTrue("the file is released once the store that made it is gone");
 
         using ServiceProvider host = file.Host();
         using IServiceScope scope = host.CreateScope();

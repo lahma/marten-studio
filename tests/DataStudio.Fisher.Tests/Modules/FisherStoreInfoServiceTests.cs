@@ -120,9 +120,9 @@ public class FisherStoreInfoServiceTests
         using TempFiles files = new();
         File.WriteAllBytes(files.FileNamed("there.db"), []);
 
-        FisherStoreInfoService.RemarkOf(new FisherFile("later.db", files.ConnectionStringFor("later.db"), [], isShared: false, isDisabled: false)).Should().Be(FisherWords.NoFileYet);
-        FisherStoreInfoService.RemarkOf(new FisherFile("there.db", files.ConnectionStringFor("there.db"), [], isShared: false, isDisabled: false)).Should().BeNull();
-        FisherStoreInfoService.RemarkOf(new FisherFile("none", "Data Source=", [], isShared: false, isDisabled: false)).Should().BeNull("a store with no file name never has a file to wait for");
+        FisherStoreInfoService.RemarkOf(new FisherFile("later.db", files.ConnectionStringFor("later.db"), [], isShared: false, isDisabled: false, tenantListComplete: true)).Should().Be(FisherWords.NoFileYet);
+        FisherStoreInfoService.RemarkOf(new FisherFile("there.db", files.ConnectionStringFor("there.db"), [], isShared: false, isDisabled: false, tenantListComplete: true)).Should().BeNull();
+        FisherStoreInfoService.RemarkOf(new FisherFile("none", "Data Source=", [], isShared: false, isDisabled: false, tenantListComplete: true)).Should().BeNull("a store with no file name never has a file to wait for");
     }
 
     [Fact]
