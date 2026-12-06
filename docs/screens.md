@@ -134,8 +134,11 @@ the page says so — that is a value, not an error, and the studio never starts 
 that has identities parked (Marten 10's default for a failing apply or serialization: the failing identity is recorded in
 `mt_parked_identities` and the projection runs on) carries a warning badge with the count, which opens *Parked identities* for it: the identities with their
 exception, first failing event, when they were parked and how often they were replayed, paged and with the exception text expandable. A read, under the
-store policy and with no capability: a visitor pinned to one tenant sees only that tenant's, and a database whose event schema has no such table yet gets one
-sentence, not a badge per row. Replaying or discarding an identity is Marten's; the page says it is parked and nothing more. Health check D11 raises a warning
+store policy and with no capability, counting each projection at its current version only (an older version's leftover rows are not its own): a visitor pinned to
+one tenant sees only that tenant's identities on a store whose events are conjoined; on a store whose events are not (a database per tenant), Marten records
+the identities without their tenant, so a pinned visitor sees them only where the database is exclusively that tenant's, and otherwise gets one sentence saying they are listed under All
+tenants. A database whose event schema has no such table yet gets one sentence too, not a badge per row, and so does a count that stopped at its cap of groups, which says that a projection may show
+no badge though identities are parked there. Replaying or discarding an identity is Marten's; the page says it is parked and nothing more. Health check D11 raises a warning
 for each projection that has some. Each
 shard also shows when it last progressed and a small chart of its position against the high water, drawn from the
 screen's own samples, with a stalled colouring, a trend arrow and an estimated catch-up — and, while it is rebuilt,

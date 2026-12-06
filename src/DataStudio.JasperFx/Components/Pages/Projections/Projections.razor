@@ -267,6 +267,10 @@
             {
                 <p class="ms-muted ms-parked-not-attributable">@Settings.StoreText.ParkedIdentitiesNotAttributable</p>
             }
+            else if (parked is { Availability: ParkedAvailability.Available, Truncated: true })
+            {
+                <p class="ms-muted ms-parked-truncated">@Settings.StoreText.ParkedCountsTruncated</p>
+            }
             else if (parked?.Error is { } parkedError)
             {
                 <p class="ms-muted ms-parked-error">@Settings.StoreText.ParkedIdentitiesReadFailed(parkedError.Display)</p>

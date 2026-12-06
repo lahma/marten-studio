@@ -205,8 +205,43 @@ public class ParkedIdentitiesLiveTests(PostgresFixture postgres)
         beyond.Rows.Should().BeEmpty();
         beyond.LastPageOffset.Should().Be(0);
 
-        // A projection the store does not register has no current version, so nothing of it is listed.
+        // A projection the store does not register has no current version, so nothing of it is listed - though a row of that name is in the table (it would be listed, were the guard not there).
+        await using (NpgsqlConnection connection = await postgres.OpenAsync(Token))
+        await using (NpgsqlCommand insert = new(
+            "insert into \"" + host.EventSchema + "\".\"mt_parked_identities\" (projection_name, projection_version, shard_key, tenant_id, identity, identity_type, first_failing_seq, resume_after, failure_category, parked_at) "
+            + "values ('NotRegistered', 1, 'All', '*DEFAULT*', 'not-registered-row', 'Guid', 1, 0, 'Apply', transaction_timestamp())",
+            connection))
+        {
+            await insert.ExecuteNonQueryAsync(Token);
+        }
+
         (await ReadAsync(host, service => service.ListAsync(host.Scope, new ParkedIdentityQuery { ProjectionName = "NotRegistered" }, Token))).Rows.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// The counts stop at their cap and say so: one group more than the cap is read to know, the cap's worth is kept, and <see cref="ParkedCounts.Truncated" /> is set - never a silent cut that would leave
+    /// the projections after it with no badge.
+    /// </summary>
+    [PostgresFact]
+    public async Task Counts_beyond_the_cap_are_cut_and_say_so()
+    {
+        await using DaemonHealthHost host = await DaemonHealthHost.StartAsync(postgres, "x6sz_cap", seed: false, mode: null, store: Park);
+
+        await using (NpgsqlConnection connection = await postgres.OpenAsync(Token))
+        await using (NpgsqlCommand insert = new(
+            "insert into \"" + host.EventSchema + "\".\"mt_parked_identities\" (projection_name, projection_version, shard_key, tenant_id, identity, identity_type, first_failing_seq, resume_after, failure_category, parked_at) "
+            + "select @name, 1, 'shard-' || g, '*DEFAULT*', 'identity-' || g, 'Guid', 1, 0, 'Apply', transaction_timestamp() from generate_series(1, @groups) g",
+            connection))
+        {
+            insert.Parameters.AddWithValue("name", Projection);
+            insert.Parameters.AddWithValue("groups", DataStudio.Marten.Internal.Sql.ParkedIdentityQueries.MaxGroups + 1);
+            await insert.ExecuteNonQueryAsync(Token);
+        }
+
+        ParkedCounts counts = await ReadAsync(host, service => service.GetCountsAsync(host.Scope, Token));
+
+        counts.Truncated.Should().BeTrue();
+        counts.Rows.Should().HaveCount(DataStudio.Marten.Internal.Sql.ParkedIdentityQueries.MaxGroups);
     }
 
     /// <summary>The page size is clamped and one more row than the page answers "is there another page".</summary>

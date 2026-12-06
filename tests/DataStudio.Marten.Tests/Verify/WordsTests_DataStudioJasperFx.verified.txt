@@ -199,6 +199,9 @@
 [ParkedBackToProjections]
 <ParkedBackToProjections>
 
+[ParkedCountsTruncated]
+So many projections, shards and tenants have identities parked that the counts stop at the first of them: a projection may show no badge, or a smaller count, though identities are parked there. Open a projection's parked identities to see its own.
+
 [ParkedIdentitiesIntro]
 <ParkedIdentitiesIntro>
 

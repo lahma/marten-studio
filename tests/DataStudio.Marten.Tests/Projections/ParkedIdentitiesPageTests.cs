@@ -1,6 +1,8 @@
 using Bunit;
 
+using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
+using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -367,6 +369,49 @@ public class ParkedIdentitiesPageTests
         context.ParkedData.Counts = ParkedCounts.NotAttributable;
 
         context.Render<DeadLettersPage>().FindAll(".ms-dl-parked-link").Should().ContainSingle();
+    }
+
+    // ---- Counts that stop at their cap ----
+
+    [Fact]
+    public async Task Counts_that_stopped_at_their_cap_say_so_once_and_keep_their_badges()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.ProjectionData.WithProjection("DailySales");
+        context.ParkedData.Counts = new ParkedCounts(ParkedAvailability.Available, [new ParkedCount("DailySales", "All", 4)]) { Truncated = true };
+
+        IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-parked-truncated").Should().ContainSingle(), TimeSpan.FromSeconds(5));
+        page.Find(".ms-parked-truncated").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedCountsTruncated);
+        page.FindAll(".ms-parked-badge").Should().NotBeEmpty("what was counted is still shown");
+    }
+
+    [Fact]
+    public async Task Counts_that_did_not_stop_say_nothing_of_a_cap()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.ProjectionData.WithProjection("DailySales");
+        context.ParkedData.WithCounts(new ParkedCount("DailySales", "All", 4));
+
+        IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-parked-badge").Should().NotBeEmpty(), TimeSpan.FromSeconds(5));
+        page.FindAll(".ms-parked-truncated").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_extra_group_the_statement_asks_for_trips_the_flag_and_is_cut()
+    {
+        List<ParkedCount> atTheCap = [.. Enumerable.Range(0, ParkedIdentityQueries.MaxGroups).Select(static x => new ParkedCount("P" + x, "All", 1))];
+        List<ParkedCount> oneMore = [.. atTheCap, new ParkedCount("Z", "All", 1)];
+
+        ParkedIdentityDataService.Capped(atTheCap).Should().Match<ParkedCounts>(x => !x.Truncated && x.Rows.Count == ParkedIdentityQueries.MaxGroups, "exactly the cap is not a cut");
+
+        ParkedCounts cut = ParkedIdentityDataService.Capped(oneMore);
+        cut.Truncated.Should().BeTrue();
+        cut.Rows.Should().HaveCount(ParkedIdentityQueries.MaxGroups);
+        cut.Rows.Should().NotContain(static x => x.ProjectionName == "Z", "the extra group is read to know, and not kept");
     }
 
     // ---- A store module that parks and does not list ----
