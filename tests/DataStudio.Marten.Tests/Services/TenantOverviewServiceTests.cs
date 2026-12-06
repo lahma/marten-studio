@@ -324,9 +324,9 @@ public class TenantOverviewServiceTests
         }
     }
 
-    /// <summary>The control: one database, where every tenant does share an untenanted collection, keeps its footer and does not say the shared-database sentence.</summary>
+    /// <summary>The control: one database, where every tenant does share an untenanted collection, keeps its footer and does not say where the others are counted.</summary>
     [Fact]
-    public async Task A_store_of_one_database_keeps_its_footer_and_never_says_the_shared_database_sentence()
+    public async Task A_store_of_one_database_keeps_its_footer_and_never_says_where_untenanted_collections_are_counted()
     {
         using SilentServer server = SilentServer.Start(Token);
 
@@ -349,11 +349,11 @@ public class TenantOverviewServiceTests
     }
 
     /// <summary>
-    /// A database several tenants share holds collections that are not tenanted that no row and no footer counts: the page says so, from configuration alone, so below the activity gate nothing is attempted for
+    /// A database that is not one tenant's alone holds collections that are not tenanted that no row and no footer counts: the page says so, from configuration alone, so below the activity gate nothing is attempted for
     /// that database (a read of an unreachable host would show as the row's problem), and a page of only a database that is one tenant's alone, or a store with no such collection, says nothing.
     /// </summary>
     [Fact]
-    public async Task A_database_several_tenants_share_is_said_so_with_nothing_read_for_it()
+    public async Task A_database_that_is_not_one_tenants_alone_says_where_its_untenanted_collections_are_counted_with_nothing_read_for_it()
     {
         await using Harness harness = Harness.CreateStatic(known: null, after: static options => options.Schema.For<PlainNote>());
 
@@ -362,7 +362,7 @@ public class TenantOverviewServiceTests
         overview.UntenantedNotCounted.Should().BeTrue();
         overview.Shared.Should().BeNull();
         overview.Rows.Where(static x => x.Placement == TenantPlacement.SharedTables).Should().OnlyContain(static x => x.ReadProblem == null,
-            "below the gate no statement is attempted for the shared database, so the sentence cost no read");
+            "below the gate no statement is attempted for a database that is not one tenant's alone, so the sentence cost no read");
 
         TenantOverview onlyAcme = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest { Filter = "acme" }, Token);
         onlyAcme.Rows.Should().ContainSingle().Which.Placement.Should().Be(TenantPlacement.OwnDatabase);
@@ -370,7 +370,7 @@ public class TenantOverviewServiceTests
     }
 
     [Fact]
-    public async Task With_no_collection_that_is_not_tenanted_the_shared_database_sentence_has_nothing_to_say()
+    public async Task With_no_collection_that_is_not_tenanted_the_sentence_has_nothing_to_say()
     {
         await using Harness harness = Harness.CreateStatic(known: null);
 
@@ -378,6 +378,26 @@ public class TenantOverviewServiceTests
 
         overview.Rows.Should().Contain(static x => x.Placement == TenantPlacement.SharedTables);
         overview.UntenantedNotCounted.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// A soft-deleted collection that is not tenanted, counted whole in an exclusive row, makes the page say its estimates include soft-deleted documents; with none, or with no volumes read, it does not.
+    /// </summary>
+    [Fact]
+    public async Task An_exclusive_row_counting_a_soft_deleted_untenanted_collection_says_the_estimates_include_soft_deleted_documents()
+    {
+        await using Harness soft = Harness.CreateStatic(known: null, after: static options => options.Schema.For<PlainNote>().SoftDeleted(), activity: true);
+        await using Harness plain = Harness.CreateStatic(known: null, after: static options => options.Schema.For<PlainNote>(), activity: true);
+        await using Harness gated = Harness.CreateStatic(known: null, after: static options => options.Schema.For<PlainNote>().SoftDeleted());
+
+        TenantOverview withSoft = await soft.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+        TenantOverview withPlain = await plain.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+        TenantOverview withoutVolumes = await gated.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+
+        withSoft.Rows.Should().Contain(static x => x.Placement == TenantPlacement.OwnDatabase);
+        withSoft.Captions.Should().Contain("includes soft-deleted documents", "acme's database is acme's, so its soft-deleted untenanted collection is counted in its row");
+        withPlain.Captions.Should().NotContain("includes soft-deleted documents");
+        withoutVolumes.Captions.Should().BeEmpty("below the activity gate no estimate is shown");
     }
 
     /// <summary>A database that is one tenant's alone is the tenant's whole, so its row counts the collections that are not tenanted with the conjoined ones.</summary>

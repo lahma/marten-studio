@@ -229,7 +229,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
 
         // The footer: the collections no tenant owns, counted whole. An untenanted collection is shared by every tenant only where there is one database, so only a store with one database has a footer, and
         // only there is anything read for it (not even a gate is asked on any other store). On a store of several databases the same collections belong to the database they are in: a database that is one
-        // tenant's has them counted in that tenant's row (ReadExclusiveAsync), and a database several tenants share is not every tenant's, so the page says only that (below), from configuration alone. The figure
+        // tenant's has them counted in that tenant's row (ReadExclusiveAsync), and any other database is not one tenant's (the module's rule cannot call it so: several tenants share it, or an untenanted session reaches it, or the tenancy keeps no list of its tenants), so the page says only where they are counted (below), from configuration alone. The figure
         // therefore never changes with the database the visitor selected.
         bool singleDatabase = store.Options.Tenancy.Cardinality == DatabaseCardinality.Single;
         TenantSharedRow? shared = singleDatabase
@@ -241,6 +241,8 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             && layout.Untenanted.Count > 0
             && drafts.Exists(static x => x.Database is not null && !x.Exclusive);
 
+        // The caption is as loose as the conjoined one beside it: it follows the page's rows, not the gate of the one database a row is in, so a page that read an exclusive database's volumes below the gate of
+        // another says it too. A caption that over-says is the safer way to be wrong about estimates that include soft-deleted rows.
         List<string> captions = [];
         if (anyVolumes && (layout.Documents.Any(static x => x.SoftDeleted) || (drafts.Exists(static x => x.Exclusive) && layout.Untenanted.Any(static x => x.SoftDeleted))))
         {

@@ -112,7 +112,7 @@ public class TenantsPageTests
     }
 
     [Fact]
-    public async Task A_database_several_tenants_share_says_where_its_collections_that_are_not_tenanted_are_counted_and_only_when_the_service_says_so()
+    public async Task A_database_that_is_not_one_tenants_alone_says_where_its_collections_that_are_not_tenanted_are_counted_and_only_when_the_service_says_so()
     {
         (StudioComponentContext said, _) = await StartAsync(static (_, _) => new TenantOverview { Rows = [FakeTenantOverviewService.Row("acme")], UntenantedNotCounted = true });
         (StudioComponentContext quiet, _) = await StartAsync(static (_, _) => new TenantOverview { Rows = [FakeTenantOverviewService.Row("acme")] });
@@ -125,7 +125,7 @@ public class TenantsPageTests
         quietPage.WaitForAssertion(() => quietPage.FindAll("tr.ms-table-row").Should().ContainSingle());
 
         saidPage.Find(".ms-tenants-untenanted-uncounted").TextContent
-            .Should().Be("Collections that are not tenanted in a database several tenants share are counted on that database's own pages.");
+            .Should().Be("A tenant's row counts the collections that are not tenanted only where its database is that tenant's alone; the others are counted on their database's own pages.");
         quietPage.FindAll(".ms-tenants-untenanted-uncounted").Should().BeEmpty();
     }
 
