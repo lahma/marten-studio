@@ -3,7 +3,7 @@
 The sixth preview of 3.0.
 
 - Needs Marten 10.0.0-rc.5 (`Marten [10.0.0-rc.5, 11.0.0)`, which brings JasperFx 3.21.1 and the stable Weasel 10.0.0) and, for the Wolverine
-  adapter, WolverineFx.Kafka 7.0.0-rc.6 (`[7.0.0-rc.6, 8.0.0)`, which brings Dekaf 1.32.1). The Dekaf driver's own floor stays Dekaf 1.31.0.
+  adapter, WolverineFx.Kafka 7.0.0-rc.7 (`[7.0.0-rc.7, 8.0.0)`, which brings Dekaf 1.32.1 and JasperFx 3.21.2). The Dekaf driver's own floor stays Dekaf 1.31.0.
 - The Marten module shows parked identities, read-only. Under Marten 10's default error policy a failing identity is parked and its projection
   keeps running, so the projection looked healthy. Now:
   - the Projections page puts a warning badge with the count on each projection and shard, counting each projection at its current version only;
@@ -56,7 +56,7 @@ The sixth preview of 3.0.
   `DataStudio.Database.Services.StudioState`); a host that filters logs on a `DataStudio.Postgres.*` category of one of them filters on
   `DataStudio.Database` too, or on `DataStudio`.
 - Another package sits under the Marten module: `DataStudio.JasperFx`, the store kit (the pages and services every event-store module shares: documents,
-  events, dead letters and flow, projections, the overview, stores, tenants and configuration; it references `JasperFx.Events`, floor `3.20.0`, and no
+  events, dead letters and flow, projections, the overview, stores, tenants and configuration; it references `JasperFx.Events`, floor `3.21.1`, and no
   store library). `DataStudio.Marten` depends on exactly its own `DataStudio.JasperFx`, and `AddMarten()` refuses to start beside another build of it; a
   host never references it. Every page keeps its address, and no word, audit entry, log event id or template moves.
 - **Breaking:** events 9207 (`ProjectionRebuildStarted`) and 9208 (`ProjectionRebuildFinished`), the error log of a failed operation such as a
@@ -85,7 +85,7 @@ The sixth preview of 3.0.
 - **New package: `DataStudio.Fisher`, the Fisher module** (`.AddFisher()`, the fourteenth package, at the family's one version): Data Studio for an application that
   registers [Fisher](https://github.com/JasperFx/fisher) stores (`AddFisher(...)`, `AddFisherStore<T>(...)`), the SQLite event store. It shows the stores and their
   tenants (one file, conjoined tenants, a file per tenant, runtime tenants; a tenant whose file does not exist is listed and never opened), the documents and their JSON, the
-  event streams, the stepper, the feed, event types and event flow, dead letters (read-only: Fisher 2.0.0-rc.4 has no operation for them), projections and the async daemon the
+  event streams, the stepper, the feed, event types and event flow, dead letters (read-only: Fisher 2.0.0-rc.5 has no operation for them), projections and the async daemon the
   application's own `IProjectionCoordinator` hosts, the store's configuration, and the Schema page (check, preview, and apply per file), and brings the SQLite pages
   (`/studio/sqlite`) over the stores' files, with a store's own tables drawn as the store's and their rows refused. See `docs/fisher.md`.
 - Fisher: what an operator can do is behind a capability, all off by default, authorized in the service layer and audited: `EditDocuments` (an edit checked against the version
@@ -107,7 +107,7 @@ The sixth preview of 3.0.
   cannot list whole, is not. A whole-file operation there asks for the whole file's grant, and the Tenants page does not call it the tenant's own database.
 - Fisher: a host runs one database module: `.AddFisher()` beside `.AddSqlite()`, `.AddPostgres()` or `.AddMarten()` is refused (and the store kit, which the Marten module also
   uses, serves one store module per process). The package depends on exactly its own `DataStudio`, `DataStudio.Database.Core`, `DataStudio.Database`, `DataStudio.Sqlite` and
-  `DataStudio.JasperFx`, and on `Fisher` `[2.0.0-rc.4, 3.0.0)`: a release candidate until Fisher 2.0.0 is released, and a range that excludes Fisher 3. Fisher brings
+  `DataStudio.JasperFx`, and on `Fisher` `[2.0.0-rc.5, 3.0.0)`: a release candidate until Fisher 2.0.0 is released, and a range that excludes Fisher 3. Fisher brings
   `Microsoft.Data.Sqlite` and its native SQLite, and the module adds none of its own.
 - Public API (hard rule 7): `AddFisher`, `FisherOptions`, `FisherCapabilities` and `FisherStoreResource` are the Fisher module's, a baseline of their own that this release first
   packs.
