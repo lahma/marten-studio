@@ -309,7 +309,7 @@ public class SkippedGapsCheckTests
 
         finding.Severity.Should().Be(HealthSeverity.Warning, "the skip is old and the configuration safe, but a late event happened");
         Line(finding, "Late events").Should().StartWith("4 in all, 2 in the last day, the latest at ")
-            .And.EndWith("; 3 settled by the async single-stream projections (each rebuilt the stream, or does not handle the event)")
+            .And.EndWith("; 3 settled by at least one async single-stream projection (each rebuilt the stream, or does not handle the event)")
             .And.NotContain("Marten rebuilt the stream for", "repaired_projections also lists projections that do not handle the event");
         finding.Evidence.Should().NotContain(static x => x.Label == "Late events skipped as Proven");
         finding.WhyItMatters.Should().Contain("settled by the async single-stream projections - each rebuilds the stream, or does not handle the event")
@@ -326,7 +326,8 @@ public class SkippedGapsCheckTests
         HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromHours(5))], late: Late(total: 3, recent: 1, proven: 2))).Findings.Should().ContainSingle().Subject;
 
         Line(finding, "Late events skipped as Proven").Should().Be("2");
-        finding.WhyItMatters.Should().Contain("skipped as Proven").And.Contain("logs that as an error").And.Contain("bug in its high-water detection");
+        finding.WhyItMatters.Should().Contain("One or more of these late events were in a range skipped as Proven", "'them' must not read as the projections before it")
+            .And.NotContain("One or more of them").And.Contain("logs that as an error").And.Contain("bug in its high-water detection");
     }
 
     [Fact]
@@ -370,7 +371,7 @@ public class SkippedGapsCheckTests
 
         // The read was cut at its cap, so every count is "at least" and none is above the cap.
         Line(finding, "Late events").Should().StartWith("1,000 or more in all, 7 or more in the last day")
-            .And.Contain("; 0 or more settled by the async single-stream projections");
+            .And.Contain("; 0 or more settled by at least one async single-stream projection");
         finding.Caveat.Should().Contain("over the 1,000 late events with the highest sequence numbers (under per-tenant partitioned events, sequences of different tenants)");
     }
 

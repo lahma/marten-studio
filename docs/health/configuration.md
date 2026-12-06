@@ -87,9 +87,9 @@ is off.
 
 When the high-water mark is held up by a gap in the event sequence for long enough, the daemon decides the
 gap will never fill and moves past it. With advanced async tracking on, Marten writes every skipped range to
-`mt_high_water_skips` and every event that commits inside one to `mt_high_water_late_events` - the way to find out
+`mt_high_water_skips` and every event that commits inside one while it is still watched to `mt_high_water_late_events` - the way to find out
 later that an async projection never saw events whose transaction committed after the daemon gave up on them - and,
-on Marten 10, rebuilds the async single-stream projections that handle such a late event. With it off, Marten
+on Marten 10, rebuilds the event's stream in the async single-stream projections that handle it. With it off, Marten
 records and repairs nothing: the mark simply moves.
 
 Marten 9 turns it on by default, so a store with it off turned it off, or called
