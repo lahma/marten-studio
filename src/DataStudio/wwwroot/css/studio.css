@@ -18002,3 +18002,18 @@ dialog.ms-modal::backdrop {
     font-family: var(--ms-font-family);
     font-size: var(--ms-font-size-xs);
 }
+
+/* 3.0 (task x6sz): the parked-identities badge is a link beside a projection's or shard's name; it keeps the badge's look, and the list it opens wraps a long identity or stream. */
+.ms-parked-badge {
+    text-decoration: none;
+}
+
+.ms-parked-badge:hover,
+.ms-parked-badge:focus-visible {
+    text-decoration: underline;
+}
+
+.ms-parked-identity {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}

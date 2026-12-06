@@ -319,6 +319,9 @@ public class StudioRegistrationTests
         (typeof(DaemonAccessor), ServiceLifetime.Scoped, How.Type, typeof(DaemonAccessor)),
         (typeof(IProjectionDataService), ServiceLifetime.Scoped, How.Type, typeof(ProjectionDataService)),
 
+        // 3.0 (task x6sz): Marten 10's parked identities, read-only; the kit's default (a store that does not park) is not registered beside it.
+        (typeof(IParkedIdentityDataService), ServiceLifetime.Scoped, How.Type, typeof(ParkedIdentityDataService)),
+
         // 3.0 (P301-F1): the holes the store kit leaves for the module's own components, filled once.
         (typeof(DataStudio.StoreKit.Components.Slots.StoreSlots), ServiceLifetime.Singleton, How.Instance, typeof(DataStudio.StoreKit.Components.Slots.StoreSlots)),
 

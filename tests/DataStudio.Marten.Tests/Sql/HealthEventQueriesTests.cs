@@ -12,7 +12,7 @@ public class HealthEventQueriesTests
     private const string Schema = "studio_events";
 
     private static readonly string[] ShapeTableNames =
-        ["mt_events", "mt_streams", "mt_event_progression", "mt_high_water_skips", "mt_high_water_late_events", "mt_dcb_tag_version"];
+        ["mt_events", "mt_streams", "mt_event_progression", "mt_high_water_skips", "mt_high_water_late_events", "mt_dcb_tag_version", "mt_parked_identities"];
 
     private static readonly string[] EventColumnNames = ["type", "mt_dotnet_type", "is_archived"];
 

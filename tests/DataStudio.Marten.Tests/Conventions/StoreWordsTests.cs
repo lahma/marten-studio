@@ -45,6 +45,7 @@ public class StoreWordsTests
         ["CompactionOneTenant"] = [["<tenant>"]],
         ["CompactionSkippedStay"] = [["<version>"]],
         ["StopDrainBounded"] = [["<drain>"]],
+        ["ParkedBadgeTitle"] = [["<count>"]],
         ["CorrectionReachTenant"] = [["<tenantId>"]],
         ["CorrectionReachEveryDatabase"] = [[""], [": <a>, <b>"]],
         ["TenantPartitionedMark"] = [["<tenant>"]],

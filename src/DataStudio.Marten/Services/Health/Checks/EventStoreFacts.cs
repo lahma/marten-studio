@@ -49,6 +49,9 @@ internal sealed record EventStoreRelations(string Schema, IReadOnlyDictionary<st
     /// <summary><c>mt_dcb_tag_version</c>, or <see langword="null" />.</summary>
     public EventStoreRelation? DcbTagVersion => Relations.GetValueOrDefault(HealthEventQueries.DcbTagVersionTable);
 
+    /// <summary><c>mt_parked_identities</c>, or <see langword="null" /> where the event schema has none yet (a database migrated before Marten 10).</summary>
+    public EventStoreRelation? ParkedIdentities => Relations.GetValueOrDefault(HealthEventQueries.ParkedIdentitiesTable);
+
     /// <summary>Whether <c>mt_events_sequence</c> exists.</summary>
     public bool HasSequence { get; init; }
 

@@ -4,6 +4,7 @@
 @implements IAsyncDisposable
 @inherits DataStudio.Components.StudioDisplayComponent
 @inject IProjectionDataService ProjectionData
+@inject IParkedIdentityDataService ParkedData
 @inject StudioState State
 @inject StudioPreferences Preferences
 @inject StudioCapabilityGuard Capabilities
@@ -256,6 +257,17 @@
         }
         else
         {
+            @* Marten 10 parks a failing identity and keeps the projection running, so a projection can look healthy while some of its streams are no longer projected: the badges beside the rows are
+               the count, and what the store's list does not hold yet is said once, here, not once a row. *@
+            @if (parked is { Availability: ParkedAvailability.NotCreated })
+            {
+                <p class="ms-muted ms-parked-not-created">@Settings.StoreText.ParkedIdentitiesNotCreated</p>
+            }
+            else if (parked?.Error is { } parkedError)
+            {
+                <p class="ms-muted ms-parked-error">Could not read the parked identities: @parkedError.Display</p>
+            }
+
             <TableScroll Label="Projections and shards table">
                 <table class="ms-table ms-projections-table">
                     <thead>
@@ -282,7 +294,10 @@
                                            ShardCount="projection.ShardNames.Count"
                                            IsRebuilding="IsRebuilding(projection.Name)"
                                            RebuildingBy="@RebuildingBy(projection.Name)"
-                                           FlowHref="@FlowHref(projection.Name)">
+                                           FlowHref="@FlowHref(projection.Name)"
+                                           ParkedCount="ParkedOf(projection.Name, null)"
+                                           ParkedHref="@ParkedHref(projection.Name, null)"
+                                           ParkedTitle="@ParkedTitle(projection.Name, null)">
                                 <Actions>
                                     @* A subscription registered with Events.Subscribe(...) has no projection to rebuild: the
                                        service refuses one by name, so it is not offered. *@
@@ -401,6 +416,12 @@
                                         @if (shard.Failure is { Length: > 0 })
                                         {
                                             <span class="ms-text-danger ms-shard-failure" title="@shard.Failure">@shard.Failure</span>
+                                        }
+                                        @if (ShardKeyOf(shard) is { } shardKey)
+                                        {
+                                            <ParkedBadge Count="ParkedOf(shard.ProjectionName, shardKey)"
+                                                         Href="@ParkedHref(shard.ProjectionName, shardKey)"
+                                                         Title="@ParkedTitle(shard.ProjectionName, shardKey)" />
                                         }
                                         @if (shard.SkippedCount is > 0)
                                         {
@@ -711,6 +732,9 @@
     private StudioLiveUpdates? live;
 
     private ProjectionsView? view;
+
+    /// <summary>The identities the scope's projections parked, counted per projection and shard; a value of its own, so a failed or unsupported read never hides the projections.</summary>
+    private ParkedCounts? parked;
     private IReadOnlyList<StudioOperation> operations = [];
     private RebuildScope? rebuild;
     private PendingAction pending = PendingAction.None;
@@ -956,6 +980,7 @@
         {
             view = await ProjectionData.GetProjectionsAsync(scope, cancellationToken);
             operations = await ProjectionData.RunningOperationsAsync(scope, cancellationToken);
+            parked = await ParkedData.GetCountsAsync(scope, cancellationToken);
             await ReportFinishedOperationsAsync();
             loadError = null;
 
@@ -1695,6 +1720,24 @@
         rebuildEventTypes = null;
         rebuildDialogScope = null;
     }
+
+    /// <summary>How many identities a projection (or one of its shards) holds parked; zero where the store does not park or the list is not there.</summary>
+    private long ParkedOf(string projectionName, string? shardKey) =>
+        parked is not { Availability: ParkedAvailability.Available }
+            ? 0
+            : shardKey is null ? parked.CountOf(projectionName) : parked.CountOf(projectionName, shardKey);
+
+    private string ParkedHref(string projectionName, string? shardKey) =>
+        EventLinks.ToParkedIdentities(State.ActiveScope, projectionName, shardKey);
+
+    private string ParkedTitle(string projectionName, string? shardKey) =>
+        Settings.StoreText.ParkedBadgeTitle(ParkedOf(projectionName, shardKey).ToString("N0", CultureInfo.InvariantCulture));
+
+    /// <summary>The shard's key within its projection - <c>All</c> for a projection that runs as one shard - or <see langword="null" /> for a name that does not parse as a shard's.</summary>
+    private static string? ShardKeyOf(ShardProgress shard) =>
+        JasperFx.Events.Projections.ShardName.TryParse(shard.ShardName, out JasperFx.Events.Projections.ShardName? parsed) && parsed is not null
+            ? parsed.ShardKey
+            : null;
 
     /// <summary>The Event flow drawn for one projection (1.2).</summary>
     private string FlowHref(string projectionName) =>

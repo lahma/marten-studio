@@ -447,7 +447,7 @@ internal static class DaemonSweeps
     public static IReadOnlyList<HealthFinding> Findings(HealthSweep sweep, string code) => Result(sweep, code).Findings;
 
     /// <summary>The event store's own objects a daemon check reads: the tables, their sequence, and their indexes.</summary>
-    private static readonly string[] ReadTables = ["mt_event_progression", "mt_events", "mt_doc_deadletterevent"];
+    private static readonly string[] ReadTables = ["mt_event_progression", "mt_events", "mt_doc_deadletterevent", "mt_parked_identities"];
 
     /// <summary>
     /// The relations a daemon check may lock: the event store's own objects it reads, with the AccessShareLock a plain
