@@ -265,7 +265,7 @@
             }
             else if (parked?.Error is { } parkedError)
             {
-                <p class="ms-muted ms-parked-error">Could not read the parked identities: @parkedError.Display</p>
+                <p class="ms-muted ms-parked-error">@Settings.StoreText.ParkedIdentitiesReadFailed(parkedError.Display)</p>
             }
 
             <TableScroll Label="Projections and shards table">
@@ -296,8 +296,8 @@
                                            RebuildingBy="@RebuildingBy(projection.Name)"
                                            FlowHref="@FlowHref(projection.Name)"
                                            ParkedCount="ParkedOf(projection.Name, null)"
-                                           ParkedHref="@ParkedHref(projection.Name, null)"
-                                           ParkedTitle="@ParkedTitle(projection.Name, null)">
+                                           ParkedHref="@ParkedHref(projection.Name, null, null)"
+                                           ParkedTitle="@ParkedTitle(ParkedOf(projection.Name, null))">
                                 <Actions>
                                     @* A subscription registered with Events.Subscribe(...) has no projection to rebuild: the
                                        service refuses one by name, so it is not offered. *@
@@ -419,9 +419,9 @@
                                         }
                                         @if (ShardKeyOf(shard) is { } shardKey)
                                         {
-                                            <ParkedBadge Count="ParkedOf(shard.ProjectionName, shardKey)"
-                                                         Href="@ParkedHref(shard.ProjectionName, shardKey)"
-                                                         Title="@ParkedTitle(shard.ProjectionName, shardKey)" />
+                                            <ParkedBadge Count="ParkedOf(shard, shardKey)"
+                                                         Href="@ParkedHref(shard.ProjectionName, shardKey, shard.TenantId)"
+                                                         Title="@ParkedTitle(ParkedOf(shard, shardKey))" />
                                         }
                                         @if (shard.SkippedCount is > 0)
                                         {
@@ -1721,17 +1721,32 @@
         rebuildDialogScope = null;
     }
 
-    /// <summary>How many identities a projection (or one of its shards) holds parked; zero where the store does not park or the list is not there.</summary>
+    /// <summary>How many identities a projection holds parked, in the visitor's scope and at its current version, over every shard and tenant; zero where the store does not park or the list is not there.</summary>
     private long ParkedOf(string projectionName, string? shardKey) =>
         parked is not { Availability: ParkedAvailability.Available }
             ? 0
             : shardKey is null ? parked.CountOf(projectionName) : parked.CountOf(projectionName, shardKey);
 
-    private string ParkedHref(string projectionName, string? shardKey) =>
-        EventLinks.ToParkedIdentities(State.ActiveScope, projectionName, shardKey);
+    /// <summary>
+    /// How many identities one shard row holds parked: a per-tenant shard row (a store that numbers its events per tenant runs one shard a tenant) counts its own tenant's and no other's, and the
+    /// store-wide shard row counts the scope's.
+    /// </summary>
+    private long ParkedOf(ShardProgress shard, string shardKey) =>
+        parked is not { Availability: ParkedAvailability.Available }
+            ? 0
+            : shard.TenantId is { Length: > 0 } tenant
+                ? parked.CountOf(shard.ProjectionName, shardKey, tenant)
+                : parked.CountOf(shard.ProjectionName, shardKey);
 
-    private string ParkedTitle(string projectionName, string? shardKey) =>
-        Settings.StoreText.ParkedBadgeTitle(ParkedOf(projectionName, shardKey).ToString("N0", CultureInfo.InvariantCulture));
+    /// <summary>The list a badge opens: a per-tenant shard's carries its tenant in the scope, so the list is that tenant's.</summary>
+    private string ParkedHref(string projectionName, string? shardKey, string? tenantId) =>
+        EventLinks.ToParkedIdentities(
+            State.ActiveScope is { } scope && tenantId is { Length: > 0 } ? scope with { TenantId = tenantId } : State.ActiveScope,
+            projectionName,
+            shardKey);
+
+    private string ParkedTitle(long count) =>
+        Settings.StoreText.ParkedBadgeTitle(count.ToString("N0", CultureInfo.InvariantCulture));
 
     /// <summary>The shard's key within its projection - <c>All</c> for a projection that runs as one shard - or <see langword="null" /> for a name that does not parse as a shard's.</summary>
     private static string? ShardKeyOf(ShardProgress shard) =>

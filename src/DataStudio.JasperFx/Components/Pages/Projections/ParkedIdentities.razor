@@ -13,15 +13,24 @@
         <h1 class="ms-page-title">Parked identities</h1>
     </div>
 
-    @if (!string.IsNullOrWhiteSpace(Projection))
+    @* A store module that does not list its parked identities says that and nothing else: no projection, no intro of a list that is not there. *@
+    @if (!ParkedData.Lists)
     {
-        <p class="ms-muted ms-parked-subject">
-            <span class="ms-mono">@Projection</span>@if (!string.IsNullOrWhiteSpace(Shard)) { <span> / shard <span class="ms-mono">@Shard</span></span> }
-            &middot; <a href="@EventLinks.ToProjection(State.ActiveScope, Projection)">Back to the projections</a>
-        </p>
+        <div class="ms-empty">
+            <p class="ms-empty-title">@Settings.StoreText.ParkedIdentitiesUnsupported</p>
+        </div>
     }
+    else
+    {
+        @if (!string.IsNullOrWhiteSpace(Projection))
+        {
+            <p class="ms-muted ms-parked-subject">
+                <span class="ms-mono">@Projection</span>@if (!string.IsNullOrWhiteSpace(Shard)) { <span> / shard <span class="ms-mono">@Shard</span></span> }
+                &middot; <a href="@EventLinks.To(EventLinks.ProjectionsRoute, State.ActiveScope, [])">@Settings.StoreText.ParkedBackToProjections</a>
+            </p>
+        }
 
-    <p class="ms-muted ms-parked-intro">@Settings.StoreText.ParkedIdentitiesIntro</p>
+        <p class="ms-muted ms-parked-intro">@Settings.StoreText.ParkedIdentitiesIntro</p>
 
     @if (loading)
     {
@@ -44,17 +53,22 @@
     else if (string.IsNullOrWhiteSpace(Projection))
     {
         <div class="ms-empty">
-            <p class="ms-empty-title">Open a projection's parked identities</p>
-            <p class="ms-empty-description">
-                Name a projection in the address, or use the badge beside it on the <a href="@EventLinks.To(EventLinks.ProjectionsRoute, State.ActiveScope, [])">projections page</a>.
-            </p>
+            <p class="ms-empty-title">@Settings.StoreText.ParkedIdentitiesNoProjectionTitle</p>
+            <p class="ms-empty-description">@Settings.StoreText.ParkedIdentitiesNoProjection</p>
         </div>
     }
     else if (page is null || page.Rows.Count == 0)
     {
         <div class="ms-empty">
-            <p class="ms-empty-title">Nothing parked</p>
+            <p class="ms-empty-title">@Settings.StoreText.ParkedIdentitiesNoneTitle</p>
             <p class="ms-empty-description">@Settings.StoreText.ParkedIdentitiesNone</p>
+            @* A place at or beyond the end: the way back is the last page, not the start. *@
+            @if (page?.LastPageOffset is { } last)
+            {
+                <nav class="ms-pagination">
+                    <a class="ms-button ms-parked-last-page" href="@PageHref(last)">Previous</a>
+                </nav>
+            }
         </div>
     }
     else
@@ -138,12 +152,13 @@
             {
                 <span class="ms-button ms-btn-disabled" aria-disabled="true">Previous</span>
             }
-            <span class="ms-pagination-info">from @((OffsetValue + 1).ToString(CultureInfo.InvariantCulture))</span>
+            <span class="ms-pagination-info">@Settings.StoreText.ParkedRowsRange((OffsetValue + 1).ToString("N0", CultureInfo.InvariantCulture), (OffsetValue + page.Rows.Count).ToString("N0", CultureInfo.InvariantCulture))</span>
             @if (page.HasMore)
             {
                 <a class="ms-button" href="@PageHref(OffsetValue + PageSize)">Next</a>
             }
         </nav>
+    }
     }
 </div>
 
@@ -244,7 +259,15 @@
             return;
         }
 
-        // The store's answer first, even with no projection named: a store that does not park, or has no list yet, says so in its own words rather than "name a projection".
+        // A store module that does not list them is asked nothing.
+        if (!ParkedData.Lists)
+        {
+            page = ParkedIdentityPage.Unsupported;
+            loading = false;
+            return;
+        }
+
+        // The store's answer first, even with no projection named: a store that has no list yet says so in its own words rather than "name a projection".
         loading = true;
         StateHasChanged();
 

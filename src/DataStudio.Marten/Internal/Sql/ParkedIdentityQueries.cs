@@ -23,6 +23,10 @@ namespace DataStudio.Marten.Internal.Sql;
 /// other tenants have parked. A pinned scope adds <c>tenant_id = @tenant</c> to the counts and to the list.
 /// </para>
 /// <para>
+/// <b>Only a projection's current version is counted and listed</b> (the version the store registers for it, <c>projection_version</c>): an older version's rows stay in the table until Marten
+/// ejects that version, and they are not this projection's. The counts take the registered names and versions as two parameter arrays and join them; the list takes one name and its version.
+/// </para>
+/// <para>
 /// <b>Exception text is bounded in the statement</b> (<see cref="ParkedIdentityLimits.TextLength" /> characters), so a runaway message is never read in full.
 /// </para>
 /// </remarks>
@@ -67,19 +71,24 @@ internal static class ParkedIdentityQueries
         )
         """;
 
-    /// <summary>The parked identities of the scope, counted per projection and shard, with when the oldest was parked.</summary>
+    /// <summary>
+    /// The parked identities of the scope, counted per projection, shard and tenant, with when the oldest was parked - for each registered projection's current version only.
+    /// </summary>
     /// <param name="schema">The event store's schema.</param>
     /// <param name="tenantId">The tenant a pinned scope is narrowed to, or <see langword="null" /> for every tenant.</param>
+    /// <param name="current">Each registered projection's name and the version the store registers it at.</param>
     /// <param name="commandTimeout">A bound on the read.</param>
-    public static NpgsqlCommand BuildCounts(string schema, string? tenantId, TimeSpan? commandTimeout = null)
+    public static NpgsqlCommand BuildCounts(string schema, string? tenantId, IReadOnlyList<(string Name, int Version)> current, TimeSpan? commandTimeout = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(schema);
+        ArgumentNullException.ThrowIfNull(current);
 
-        List<NpgsqlParameter> parameters = [Integer("limit", MaxGroups)];
+        List<NpgsqlParameter> parameters = [Integer("limit", MaxGroups), .. CurrentVersions(current)];
         StringBuilder sql = new();
 
-        sql.Append("select p.projection_name, p.shard_key, pg_catalog.count(*), pg_catalog.min(p.parked_at)\n")
-            .Append("from ").Append(SqlIdentifier.Qualify(schema, Table)).Append(" p\n");
+        sql.Append("select p.projection_name, p.shard_key, p.tenant_id, pg_catalog.count(*), pg_catalog.min(p.parked_at)\n")
+            .Append("from ").Append(SqlIdentifier.Qualify(schema, Table)).Append(" p\n")
+            .Append("join rows from (pg_catalog.unnest(@names), pg_catalog.unnest(@versions)) as v(projection, vers) on v.projection = p.projection_name and v.vers = p.projection_version\n");
 
         if (tenantId is not null)
         {
@@ -87,19 +96,32 @@ internal static class ParkedIdentityQueries
             parameters.Add(Text("tenant", tenantId));
         }
 
-        sql.Append("group by p.projection_name, p.shard_key\n")
-            .Append("order by p.projection_name, p.shard_key\n")
+        sql.Append("group by p.projection_name, p.shard_key, p.tenant_id\n")
+            .Append("order by p.projection_name, p.shard_key, p.tenant_id\n")
             .Append("limit @limit");
 
         return Build(sql.ToString(), commandTimeout, [.. parameters]);
+    }
+
+    /// <summary>
+    /// The registered names and versions, as the two parameters <see cref="BuildCounts" /> and D11's statement join on. Shared so that the two read the same list the same way.
+    /// </summary>
+    /// <param name="current">Each registered projection's name and version.</param>
+    public static IEnumerable<NpgsqlParameter> CurrentVersions(IReadOnlyList<(string Name, int Version)> current)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+
+        yield return new NpgsqlParameter("names", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = current.Select(static x => x.Name).ToArray() };
+        yield return new NpgsqlParameter("versions", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = current.Select(static x => x.Version).ToArray() };
     }
 
     /// <summary>One page of the parked identities of a projection, newest first, with one row more than the page so that "is there another page" needs no count.</summary>
     /// <param name="schema">The event store's schema.</param>
     /// <param name="query">The projection, the shard and the page; the page size is clamped to 1..<see cref="ParkedIdentityLimits.MaxPageSize" />.</param>
     /// <param name="tenantId">The tenant a pinned scope is narrowed to, or <see langword="null" /> for every tenant.</param>
+    /// <param name="version">The version the store registers the projection at: only that version's rows are listed.</param>
     /// <param name="commandTimeout">A bound on the read.</param>
-    public static NpgsqlCommand BuildPage(string schema, ParkedIdentityQuery query, string? tenantId, TimeSpan? commandTimeout = null)
+    public static NpgsqlCommand BuildPage(string schema, ParkedIdentityQuery query, string? tenantId, int version, TimeSpan? commandTimeout = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(schema);
         ArgumentNullException.ThrowIfNull(query);
@@ -112,15 +134,51 @@ internal static class ParkedIdentityQueries
             Text("projection", query.ProjectionName),
             Integer("limit", pageSize + 1),
             Integer("offset", Math.Max(0, query.Offset)),
+            Integer("version", version),
         ];
 
         StringBuilder sql = new();
 
         sql.Append("select ").Append(ListColumns).Append('\n')
             .Append("from ").Append(SqlIdentifier.Qualify(schema, Table)).Append(" p\n")
-            .Append("where p.projection_name = @projection\n");
+            .Append("where p.projection_name = @projection and p.projection_version = @version\n");
 
-        if (query.ShardKey is { Length: > 0 } shard)
+        AppendFilters(sql, parameters, query.ShardKey, tenantId);
+
+        sql.Append("order by p.parked_at desc, p.identity\n")
+            .Append("limit @limit offset @offset");
+
+        return Build(sql.ToString(), commandTimeout, [.. parameters]);
+    }
+
+    /// <summary>
+    /// How many identities the list holds in all, for the one place that needs it: a page that asked for a place at or beyond the end, which links back to the last page.
+    /// </summary>
+    /// <param name="schema">The event store's schema.</param>
+    /// <param name="query">The projection and shard.</param>
+    /// <param name="tenantId">The tenant a pinned scope is narrowed to, or <see langword="null" /> for every tenant.</param>
+    /// <param name="version">The version the store registers the projection at.</param>
+    /// <param name="commandTimeout">A bound on the read.</param>
+    public static NpgsqlCommand BuildListCount(string schema, ParkedIdentityQuery query, string? tenantId, int version, TimeSpan? commandTimeout = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(schema);
+        ArgumentNullException.ThrowIfNull(query);
+
+        List<NpgsqlParameter> parameters = [Text("projection", query.ProjectionName), Integer("version", version)];
+        StringBuilder sql = new();
+
+        sql.Append("select pg_catalog.count(*)\n")
+            .Append("from ").Append(SqlIdentifier.Qualify(schema, Table)).Append(" p\n")
+            .Append("where p.projection_name = @projection and p.projection_version = @version\n");
+
+        AppendFilters(sql, parameters, query.ShardKey, tenantId);
+
+        return Build(sql.ToString().TrimEnd(), commandTimeout, [.. parameters]);
+    }
+
+    private static void AppendFilters(StringBuilder sql, List<NpgsqlParameter> parameters, string? shardKey, string? tenantId)
+    {
+        if (shardKey is { Length: > 0 } shard)
         {
             sql.Append("  and p.shard_key = @shard\n");
             parameters.Add(Text("shard", shard));
@@ -131,11 +189,6 @@ internal static class ParkedIdentityQueries
             sql.Append("  and p.tenant_id = @tenant\n");
             parameters.Add(Text("tenant", tenantId));
         }
-
-        sql.Append("order by p.parked_at desc, p.identity\n")
-            .Append("limit @limit offset @offset");
-
-        return Build(sql.ToString(), commandTimeout, [.. parameters]);
     }
 
     /// <summary>Reads one row of <see cref="BuildPage" />.</summary>
@@ -176,8 +229,9 @@ internal static class ParkedIdentityQueries
         return new ParkedCount(
             reader.GetString(0),
             reader.GetString(1),
-            reader.GetInt64(2),
-            reader.IsDBNull(3) ? null : reader.GetFieldValue<DateTimeOffset>(3));
+            reader.GetInt64(3),
+            reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
+            reader.GetString(2));
     }
 
     private static string? NullableText(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);

@@ -426,19 +426,22 @@ internal static class HealthDaemonQueries
     /// (<c>mt_parked_identities</c>, Marten 10, marten#6003). The caller reads it only when the shape says the table exists.
     /// </summary>
     /// <param name="eventSchema">The event store's schema.</param>
+    /// <param name="current">Each registered projection's name and the version the store registers it at: an older version's leftover rows are not counted.</param>
     /// <remarks>Columns: <c>projection_name</c> (text), <c>parked</c> (bigint), <c>oldest</c> (timestamptz).</remarks>
-    public static HealthQuery ParkedByProjection(string eventSchema)
+    public static HealthQuery ParkedByProjection(string eventSchema, IReadOnlyList<(string Name, int Version)> current)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(eventSchema);
+        ArgumentNullException.ThrowIfNull(current);
 
         string sql =
             "select p.projection_name, pg_catalog.count(*) as parked, pg_catalog.min(p.parked_at) as oldest\n"
             + "from " + SqlIdentifier.Qualify(eventSchema, ParkedIdentityQueries.Table) + " p\n"
+            + "join rows from (pg_catalog.unnest(@names), pg_catalog.unnest(@versions)) as v(projection, vers) on v.projection = p.projection_name and v.vers = p.projection_version\n"
             + "group by 1\n"
             + "order by 1\n"
             + "limit " + MaxShardRows.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        return new HealthQuery(sql, []);
+        return new HealthQuery(sql, [.. ParkedIdentityQueries.CurrentVersions(current)]);
     }
 
     /// <summary>

@@ -97,7 +97,12 @@ internal sealed class FixedStoreText : StoreText
     public override string DeadLetterNotInEvents => "<DeadLetterNotInEvents>";
     public override string DeadLetterParkingNotice => "<DeadLetterParkingNotice>";
     public override string DeadLetterParkedLink => "<DeadLetterParkedLink>";
-    public override string ParkedIdentitiesTable => "<ParkedIdentitiesTable>";
+    public override string ParkedIdentitiesNoProjectionTitle => "<ParkedIdentitiesNoProjectionTitle>";
+    public override string ParkedIdentitiesNoProjection => "<ParkedIdentitiesNoProjection>";
+    public override string ParkedIdentitiesNoneTitle => "<ParkedIdentitiesNoneTitle>";
+    public override string ParkedBackToProjections => "<ParkedBackToProjections>";
+    public override string ParkedIdentitiesReadFailed(string detail) => "<ParkedIdentitiesReadFailed(" + string.Join(", ", new object?[] { detail }) + ")>";
+    public override string ParkedRowsRange(string first, string last) => "<ParkedRowsRange(" + string.Join(", ", new object?[] { first, last }) + ")>";
     public override string ParkedIdentitiesIntro => "<ParkedIdentitiesIntro>";
     public override string ParkedIdentitiesNotCreated => "<ParkedIdentitiesNotCreated>";
     public override string ParkedIdentitiesUnsupported => "<ParkedIdentitiesUnsupported>";

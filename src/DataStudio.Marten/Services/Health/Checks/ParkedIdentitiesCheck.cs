@@ -1,4 +1,5 @@
 using DataStudio.Marten.Internal.Sql;
+using DataStudio.Marten.Services.Projections;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Services.Health.Checks;
@@ -28,7 +29,7 @@ internal sealed record ParkedIdentitiesFacts(IReadOnlyList<ParkedProjectionFact>
 /// shard that failed or paused and D06 a dead letter; neither sees this. A warning for each projection that has any, with the count and when the oldest was parked.
 /// </para>
 /// <para>
-/// <b>Counted in the database, as D06 is:</b> every tenant's, because the sweep is the database's and not a visitor's. The list the finding links to is the visitor's own scope. Read raw, from
+/// <b>Counted in the database, as D06 is:</b> every tenant's, for each projection's current version only (an older version's leftover rows are not that projection's), because the sweep is the database's and not a visitor's. The list the finding links to is the visitor's own scope. Read raw, from
 /// the table the shared catalog read found (<see cref="EventStoreRelations.ParkedIdentities" />); under a database that has no such table (migrated before Marten 10, with no migration since)
 /// it finds nothing and says nothing, and the studio never creates it (hard rule 14). Read only: nothing here replays or discards an identity.
 /// </para>
@@ -56,7 +57,7 @@ internal sealed class ParkedIdentitiesCheck : HealthCheck<ParkedIdentitiesFacts>
 
         IReadOnlyList<ParkedProjectionFact> rows = await context.Sql
             .QueryAsync(
-                HealthDaemonQueries.ParkedByProjection(shape.Schema),
+                HealthDaemonQueries.ParkedByProjection(shape.Schema, ParkedIdentityDataService.CurrentVersionsOf(context.Store)),
                 static reader => new ParkedProjectionFact(
                     reader.GetString(0),
                     reader.GetInt64(1),

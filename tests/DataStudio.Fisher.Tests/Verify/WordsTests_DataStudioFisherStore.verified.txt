@@ -196,17 +196,26 @@ Fisher's own events
 [OwnEventsPrefix]
 Fisher's own 
 
+[ParkedBackToProjections]
+Back to the projections
+
 [ParkedIdentitiesIntro]
 Identities an async projection parked after an event failed for them, read from fi_parked_identities.
+
+[ParkedIdentitiesNoProjection]
+Name a projection in the address, or use the badge beside it on the projections page.
+
+[ParkedIdentitiesNoProjectionTitle]
+Open a projection's parked identities
 
 [ParkedIdentitiesNone]
 No identity is parked here for this projection and shard.
 
+[ParkedIdentitiesNoneTitle]
+Nothing parked
+
 [ParkedIdentitiesNotCreated]
 This store's file has no fi_parked_identities table yet, so no identity is parked.
-
-[ParkedIdentitiesTable]
-fi_parked_identities
 
 [ParkedIdentitiesUnsupported]
 Data Studio does not list this store's parked identities yet.
@@ -426,6 +435,12 @@ await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("a\"b
 
 [ParkedBadgeTitle("<count>")]
 Parked in fi_parked_identities: <count>. Open the list.
+
+[ParkedIdentitiesReadFailed("<detail>")]
+Could not read the parked identities: <detail>
+
+[ParkedRowsRange("<first>", "<last>")]
+Rows <first> to <last>
 
 [ProjectionOwnedEditRefusal("<id>")]
 The document '<id>' is written by a projection from the events it reads: the projection rewrites it at the next event that touches it, and a revision it keeps as its stream's version would be moved off it. Change the events, or rebuild the projection.
