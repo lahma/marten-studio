@@ -222,9 +222,28 @@ internal sealed class FisherParkedIdentityDataService : IParkedIdentityDataServi
 
                 FisherStatement statement = FisherParkedIdentityQueries.BuildCounts(schema, tenantFilter, current)!;
 
-                return new ParkedCounts(ParkedAvailability.Available, FisherReads.Rows(connection, statement, FisherParkedIdentityQueries.ReadCount));
+                return Capped(FisherReads.Rows(connection, statement, FisherParkedIdentityQueries.ReadCount));
             },
             cancellationToken);
+    }
+
+    /// <summary>
+    /// The counts of the groups read: at most <see cref="FisherParkedIdentityQueries.MaxGroups" /> of them, and <see cref="ParkedCounts.Truncated" /> when the statement's one extra group came back, so a cut is
+    /// said and never mistaken for "nothing parked" on the projections it cut off.
+    /// </summary>
+    /// <param name="rows">The groups the statement returned, at most one more than the cap.</param>
+    internal static ParkedCounts Capped(List<ParkedCount> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        bool truncated = rows.Count > FisherParkedIdentityQueries.MaxGroups;
+
+        if (truncated)
+        {
+            rows.RemoveRange(FisherParkedIdentityQueries.MaxGroups, rows.Count - FisherParkedIdentityQueries.MaxGroups);
+        }
+
+        return new ParkedCounts(ParkedAvailability.Available, rows) { Truncated = truncated };
     }
 
     /// <summary>A failure as a value for the page, and as a line at Debug: a refusal says nothing of what is behind it (D5), and the rest is the failure's own words.</summary>

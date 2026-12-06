@@ -4,6 +4,8 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
+using DataStudio.Fisher.Internal.Sql;
+using DataStudio.Fisher.Services.Projections;
 using DataStudio.Fisher.Tests.Sql;
 using DataStudio.Fisher.Tests.Support;
 using DataStudio.StoreKit.Services.Projections;
@@ -90,7 +92,7 @@ public class FisherParkedIdentityDataServiceTests
             await using SqliteCommand command = write.CreateCommand();
             command.CommandText =
                 "insert into fi_parked_identities (projection_name, projection_version, shard_key, tenant_id, identity, identity_type, first_failing_seq, resume_after) " +
-                "values ('ParkTally', 2, 'All', '*DEFAULT*', 'older', 'string', 1, 1), ('Gone', 1, 'All', '*DEFAULT*', 'gone', 'string', 1, 1)";
+                "values ('ParkTally', 2, 'All', '*DEFAULT*', 'older', 'string', 1, 1), ('Gone', 1, 'All', '*DEFAULT*', 'gone', 'string', 1, 1), ('Gone', 0, 'All', '*DEFAULT*', 'gone-at-zero', 'string', 1, 1)";
             await command.ExecuteNonQueryAsync(Token);
         }
 
@@ -105,7 +107,7 @@ public class FisherParkedIdentityDataServiceTests
         counts.Rows.Should().ContainSingle().Which.Should().Match<ParkedCount>(x => x.ProjectionName == "ParkTally" && x.Count == 1);
         page.Rows.Should().ContainSingle().Which.Identity.Should().Be("poison-1");
         gone.Availability.Should().Be(ParkedAvailability.Available);
-        gone.Rows.Should().BeEmpty("a projection the store no longer registers has no current version");
+        gone.Rows.Should().BeEmpty("a projection the store no longer registers has no current version, and the read never falls back to version 0");
     }
 
     // ---- tenancy ----
@@ -185,6 +187,91 @@ public class FisherParkedIdentityDataServiceTests
         // The visitor with no tenant reads the file whole.
         (await service.ListAsync(sharedFile, Query(), Token)).Rows.Select(static x => x.Identity).Should().BeEquivalentTo(["poison-acme", "poison-default"]);
         (await service.GetCountsAsync(sharedFile, Token)).CountOf("ParkTally").Should().Be(2);
+    }
+
+    // ---- the cap on the counts ----
+
+    private static async Task InsertShardsAsync(FisherParkingFile file, int shards)
+    {
+        // One group per shard key: the cap is on (projection, shard, tenant) groups, and the projection is the registered one at its current version.
+        await using SqliteConnection write = new("Data Source=" + file.PathOf("store.db") + ";Pooling=False");
+        await write.OpenAsync(Token);
+        await using SqliteCommand command = write.CreateCommand();
+        command.CommandText =
+            "with recursive n(i) as (select 1 union all select i + 1 from n where i < $shards) " +
+            "insert into fi_parked_identities (projection_name, projection_version, shard_key, tenant_id, identity, identity_type, first_failing_seq, resume_after) " +
+            "select 'ParkTally', 1, 'S' || i, '*DEFAULT*', 'id' || i, 'string', 1, 1 from n";
+        command.Parameters.AddWithValue("$shards", shards);
+        await command.ExecuteNonQueryAsync(Token);
+    }
+
+    [Fact]
+    public async Task Counts_that_reach_the_cap_say_they_were_cut_and_counts_at_exactly_the_cap_do_not()
+    {
+        using FisherParkingFile exact = await FisherParkingFile.CreateAsync(ParkingLayout.Single);
+        await InsertShardsAsync(exact, FisherParkedIdentityQueries.MaxGroups);
+        using FisherParkingFile over = await FisherParkingFile.CreateAsync(ParkingLayout.Single);
+        await InsertShardsAsync(over, FisherParkedIdentityQueries.MaxGroups + 1);
+
+        using ServiceProvider exactHost = exact.Host();
+        using IServiceScope exactScope = exactHost.CreateScope();
+        using ServiceProvider overHost = over.Host();
+        using IServiceScope overScope = overHost.CreateScope();
+
+        ParkedCounts atTheCap = await ServiceOf(exactScope).GetCountsAsync(Store, Token);
+        ParkedCounts cut = await ServiceOf(overScope).GetCountsAsync(Store, Token);
+
+        atTheCap.Error.Should().BeNull();
+        atTheCap.Rows.Should().HaveCount(FisherParkedIdentityQueries.MaxGroups);
+        atTheCap.Truncated.Should().BeFalse("exactly the cap is not a cut");
+        cut.Error.Should().BeNull();
+        cut.Rows.Should().HaveCount(FisherParkedIdentityQueries.MaxGroups, "the extra group is never kept");
+        cut.Truncated.Should().BeTrue("a projection past the cut would otherwise look healthy");
+    }
+
+    [Fact]
+    public void The_cap_keeps_the_cap_and_says_when_the_extra_group_came_back()
+    {
+        List<ParkedCount> Groups(int count) => [.. Enumerable.Range(0, count).Select(static x => new ParkedCount("P", "S" + x, 1))];
+
+        FisherParkedIdentityDataService.Capped(Groups(FisherParkedIdentityQueries.MaxGroups)).Truncated.Should().BeFalse();
+
+        ParkedCounts cut = FisherParkedIdentityDataService.Capped(Groups(FisherParkedIdentityQueries.MaxGroups + 1));
+
+        cut.Truncated.Should().BeTrue();
+        cut.Rows.Should().HaveCount(FisherParkedIdentityQueries.MaxGroups);
+        cut.Availability.Should().Be(ParkedAvailability.Available);
+    }
+
+    [Fact]
+    public async Task A_pinned_scope_answered_not_attributable_reads_nothing_not_even_a_file_that_cannot_be_read()
+    {
+        using FisherParkingFile file = await FisherParkingFile.CreateAsync(ParkingLayout.SharedFile, (FisherStoreFile.Acme, "poison-acme"), (null, "poison-default"));
+
+        // The file is there, so the scope resolves, but it is not a database: any statement run on it fails.
+        // Opened with every share a database's own connection allows, so that a handle SQLite has not closed yet does not refuse the write.
+        await using (FileStream garbage = new(file.PathOf("shared.db"), FileMode.Truncate, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            await garbage.WriteAsync("this is not a SQLite database, and no read may touch it"u8.ToArray(), Token);
+        }
+
+        using ServiceProvider host = file.Host();
+        using IServiceScope scope = host.CreateScope();
+        IParkedIdentityDataService service = ServiceOf(scope);
+        StudioScope sharedFile = new("default", "*DEFAULT*+acme", null);
+        StudioScope acme = sharedFile with { TenantId = FisherStoreFile.Acme };
+
+        ParkedIdentityPage page = await service.ListAsync(acme, Query(), Token);
+        ParkedCounts counts = await service.GetCountsAsync(acme, Token);
+
+        page.Availability.Should().Be(ParkedAvailability.NotAttributable);
+        page.Error.Should().BeNull("nothing was read, so nothing could fail");
+        counts.Availability.Should().Be(ParkedAvailability.NotAttributable);
+        counts.Error.Should().BeNull();
+
+        // The control: the same file read for no tenant does fail, so the pinned answers above are not a file that happens to read.
+        (await service.ListAsync(sharedFile, Query(), Token)).Error.Should().NotBeNull();
+        (await service.GetCountsAsync(sharedFile, Token)).Error.Should().NotBeNull();
     }
 
     // ---- a file with no table ----
