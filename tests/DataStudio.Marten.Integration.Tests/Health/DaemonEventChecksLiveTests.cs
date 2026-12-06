@@ -169,9 +169,9 @@ public class DaemonEventChecksLiveTests(PostgresFixture postgres, GapSkipServerF
         Evidence(finding, "Skips by mark (last day)").Should().Be("the store-wide mark: 3");
         Evidence(finding, "Skips by reason (last day)").Should().Be("LiveTransaction: 1, Manual: 1, Proven: 1");
         Evidence(finding, "Skips still watched for late events").Should().Be("2", "the Manual skip's closed_at is set");
-        Evidence(finding, "Late events").Should().StartWith("2 in all, 2 in the last day, the latest at ").And.EndWith("; 1 with a projection Marten rebuilt the stream for");
+        Evidence(finding, "Late events").Should().StartWith("2 in all, 2 in the last day, the latest at ").And.EndWith("; 1 settled by the async single-stream projections (each rebuilt the stream, or does not handle the event)");
         Evidence(finding, "Late events skipped as Proven").Should().Be("1");
-        finding.Finding.WhyItMatters.Should().Contain("logs that as an error").And.Contain("multi-stream projections and subscriptions never see it");
+        finding.Finding.WhyItMatters.Should().Contain("logs that as an error").And.Contain("every subscription never sees it");
 
         (await FingerprintAsync(host, skips, lateEvents)).Should().Be(before, "a health read writes nothing to either table");
     }
@@ -203,13 +203,13 @@ public class DaemonEventChecksLiveTests(PostgresFixture postgres, GapSkipServerF
         await EventHealthData.ExecuteAsync(
             postgres,
             $"insert into {skips} (ending_sequence, tenant_id, starting_sequence, reason, timestamp) values "
-            + "(40, '', 20, 'Proven', now() - interval '3 hours'), (40, 'red', 5, 'Proven', now() - interval '2 hours'), "
-            + "(12, 'blue', 3, 'WallClock', now() - interval '5 hours')");
+            + "(40, '', 20, 'Proven', now() - interval '3 hours'), (40, 'redwood-inc', 5, 'Proven', now() - interval '2 hours'), "
+            + "(12, 'bluebird-ltd', 3, 'WallClock', now() - interval '5 hours')");
         await EventHealthData.ExecuteAsync(
             postgres,
             $"insert into {lateEvents} (seq_id, tenant_id, stream_id, event_type, skip_starting_sequence, skip_ending_sequence, skip_reason, detected_at) values "
-            + "(8, 'blue', 'stream-9', 'order_placed', 3, 12, 'WallClock', now() - interval '10 minutes'), "
-            + "(9, 'blue', 'stream-9', 'order_placed', 3, 12, 'WallClock', now() - interval '3 days')");
+            + "(8, 'bluebird-ltd', 'stream-9', 'order_placed', 3, 12, 'WallClock', now() - interval '10 minutes'), "
+            + "(9, 'bluebird-ltd', 'stream-9', 'order_placed', 3, 12, 'WallClock', now() - interval '3 days')");
 
         string before = await FingerprintAsync(host, skips, lateEvents);
 
@@ -217,13 +217,61 @@ public class DaemonEventChecksLiveTests(PostgresFixture postgres, GapSkipServerF
 
         HealthReportFinding finding = report.Findings.Should().ContainSingle(static x => x.Code == "D07").Subject;
         finding.Severity.Should().Be(HealthSeverity.Warning, "a late event in the last day");
-        Evidence(finding, "Skips by mark (last day)").Should().Be("tenant blue's mark: 1, tenant red's mark: 1, the store-wide mark: 1");
-        Evidence(finding, "Latest skip").Should().StartWith("#5 to #40 (35 sequence numbers) at ").And.EndWith(", tenant red's mark");
+        Evidence(finding, "Skips by mark (last day)").Should().Be("the store-wide mark: 1; 2 tenants' own marks: 1, 1");
+        Evidence(finding, "Latest skip").Should().StartWith("#5 to #40 (35 sequence numbers) at ").And.EndWith(", a tenant's own mark");
         Evidence(finding, "Skips by reason (last day)").Should().Be("Proven: 2, WallClock: 1");
         Evidence(finding, "Late events").Should().StartWith("2 in all, 1 in the last day");
         finding.Finding.Caveat.Should().NotContain("record no skips");
 
+        // D29: no tenant is named in a finding only the database gate guards - not in its title, evidence, why-text, caveat or remedy.
+        string everything = string.Join(
+            "\n",
+            [
+                finding.Finding.Title,
+                finding.Finding.WhyItMatters,
+                finding.Finding.Caveat ?? string.Empty,
+                finding.Finding.Remedy?.Code ?? string.Empty,
+                .. finding.Evidence.Select(static x => x.Label + ": " + x.Value),
+            ]);
+        everything.Should().NotContain("redwood").And.NotContain("bluebird");
+
         (await FingerprintAsync(host, skips, lateEvents)).Should().Be(before, "a health read writes nothing to either table");
+    }
+
+    /// <summary>
+    /// A schema from before Marten 10's migration: no <c>tenant_id</c> (and so a primary key of the sequence alone), no
+    /// <c>reason</c> or <c>closed_at</c>, and no late-events table. The probed shape reaches the statement, so D07 reads the
+    /// skips and reports them without the lines those columns feed - and without failing.
+    /// </summary>
+    [PostgresFact]
+    [HealthFires("D07")]
+    public async Task A_schema_from_before_marten_10_reads_without_the_new_columns_or_late_events()
+    {
+        await using EventHealthHost host = await EventHealthHost.CreateAsync(postgres, "health_d07_pre10");
+
+        string skips = SqlIdentifier.Qualify(host.EventSchema, HealthEventQueries.HighWaterSkipsTable);
+        string lateEvents = SqlIdentifier.Qualify(host.EventSchema, HealthEventQueries.LateEventsTable);
+
+        await EventHealthData.ExecuteAsync(postgres, $"alter table {skips} drop constraint pkey_mt_high_water_skips_ending_sequence_tenant_id");
+        await EventHealthData.ExecuteAsync(
+            postgres,
+            $"alter table {skips} drop column tenant_id, drop column reason, drop column gaps, drop column closed_at");
+        await EventHealthData.ExecuteAsync(postgres, $"alter table {skips} add primary key (ending_sequence)");
+        await EventHealthData.ExecuteAsync(postgres, $"drop table {lateEvents}");
+        await EventHealthData.ExecuteAsync(postgres, $"insert into {skips} (ending_sequence, starting_sequence) values (40, 20), (90, 60)");
+
+        HealthReport report = await host.ReportAsync();
+
+        HealthCheckStatus status = EventHealthHost.Status(report, "D07");
+        status.Outcome.Should().Be(HealthCheckOutcome.Checked, status.Problem);
+
+        HealthReportFinding finding = report.Findings.Should().ContainSingle(static x => x.Code == "D07").Subject;
+        finding.Severity.Should().Be(HealthSeverity.Info);
+        Evidence(finding, "Skips in the last day").Should().Be("2");
+        Evidence(finding, "Latest skip").Should().StartWith("#60 to #90 (30 sequence numbers) at ").And.EndWith(", the store-wide mark");
+        finding.Evidence.Select(static x => x.Label).Should().NotContain(
+            ["Skips by mark (last day)", "Skips by reason (last day)", "Skips still watched for late events", "Late events", "Late events skipped as Proven"]);
+        finding.Finding.Caveat.Should().NotContain("mt_high_water_late_events");
     }
 
     private static string Evidence(HealthReportFinding finding, string label) =>

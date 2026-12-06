@@ -87,8 +87,10 @@ is off.
 
 When the high-water mark is held up by a gap in the event sequence for long enough, the daemon decides the
 gap will never fill and moves past it. With advanced async tracking on, Marten writes every skipped range to
-`mt_high_water_skips` - the only way to find out later that an async projection never saw events whose
-transaction committed after the daemon gave up on them. With it off, the mark simply moves.
+`mt_high_water_skips` and every event that commits inside one to `mt_high_water_late_events` - the way to find out
+later that an async projection never saw events whose transaction committed after the daemon gave up on them - and,
+on Marten 10, rebuilds the async single-stream projections that handle such a late event. With it off, Marten
+records and repairs nothing: the mark simply moves.
 
 Marten 9 turns it on by default, so a store with it off turned it off, or called
 `StoreOptions.RestoreV8Defaults()`.
@@ -97,8 +99,8 @@ Marten 9 turns it on by default, so a store with it off turned it off, or called
 opts.Events.EnableAdvancedAsyncTracking = true;
 ```
 
-Turning it on adds `mt_high_water_skips` and its bookkeeping to the event schema, created by the next schema
-apply.
+Turning it on adds `mt_high_water_skips`, `mt_high_water_late_events` and their bookkeeping to the event schema,
+created by the next schema apply.
 
 ## K04 HotCold daemon behind a transaction pooler
 

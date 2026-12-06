@@ -31,8 +31,22 @@ public class SkippedGapsCheckTests
         bool exclusive = false,
         bool tenantPartitioned = false,
         bool asyncWork = true,
-        LateEventsFacts? late = null) =>
-        new(asyncWork, [.. skips ?? []], Now, evidence, cap, mode, exclusive, tenantPartitioned) { LateEvents = late };
+        LateEventsFacts? late = null,
+        bool hasTenantColumn = true) =>
+        new(asyncWork, [.. skips ?? []], Now, evidence, cap, mode, exclusive, tenantPartitioned) { LateEvents = late, HasTenantColumn = hasTenantColumn };
+
+    /// <summary>Every word the finding says: title, evidence, why-text, caveat and remedy.</summary>
+    private static string AllText(HealthFinding finding) =>
+        string.Join(
+            "\n",
+            [
+                finding.Title,
+                finding.WhyItMatters,
+                finding.Caveat ?? string.Empty,
+                finding.Remedy?.Code ?? string.Empty,
+                finding.Remedy?.Explanation ?? string.Empty,
+                .. finding.Evidence.Select(static x => x.Label + ": " + x.Value),
+            ]);
 
     private static string Line(HealthFinding finding, string label) =>
         finding.Evidence.Should().ContainSingle(x => x.Label == label, label).Subject.Value;
@@ -108,7 +122,7 @@ public class SkippedGapsCheckTests
         HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromMinutes(5))], evidence: false)).Findings.Should().ContainSingle().Subject;
 
         finding.Severity.Should().Be(HealthSeverity.Warning);
-        finding.WhyItMatters.Should().Contain("multi-stream projections and subscriptions never see it").And.Contain("on the clock alone")
+        finding.WhyItMatters.Should().Contain("every subscription never sees it").And.Contain("on the clock alone")
             .And.Contain("single-stream projections", "on Marten 10 a late event reaches the projections that can rebuild its stream")
             .And.NotContain("none of them will ever see those events");
         finding.Remedy!.Code.Should().Be("opts.Projections.UseTransactionEvidenceForGapSkipping = true;");
@@ -155,7 +169,7 @@ public class SkippedGapsCheckTests
             ],
             tenantPartitioned: true)).Findings.Should().ContainSingle().Subject;
 
-        Line(finding, "Latest skip").Should().StartWith("#1,000 to #1,010 (10 sequence numbers)").And.EndWith(", tenant blue's mark");
+        Line(finding, "Latest skip").Should().StartWith("#1,000 to #1,010 (10 sequence numbers)").And.EndWith(", a tenant's own mark");
     }
 
     [Fact]
@@ -173,10 +187,51 @@ public class SkippedGapsCheckTests
 
         HealthFinding finding = Evaluate(Facts(skips, tenantPartitioned: true)).Findings.Should().ContainSingle().Subject;
 
-        // 8 marks: the store-wide one with 3, t1 with 2, and six with 1 each; five are named, three more are not.
-        Line(finding, "Skips by mark (last day)").Should()
-            .StartWith("the store-wide mark: 3, tenant t1's mark: 2, tenant t2's mark: 1, tenant t3's mark: 1, tenant t4's mark: 1")
-            .And.EndWith(", and 3 more");
+        // 8 marks: the store-wide one with 3, t1 with 2, and six with 1 each; no tenant is named, five counts are listed.
+        Line(finding, "Skips by mark (last day)").Should().Be("the store-wide mark: 3; 7 tenants' own marks: 2, 1, 1, 1, 1 and 2 more");
+    }
+
+    [Fact]
+    public void Skips_by_mark_counts_one_tenant_in_the_singular_and_needs_no_store_wide_mark()
+    {
+        HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromMinutes(5), tenant: "t1"), Skip(TimeSpan.FromMinutes(6), 1, 2, tenant: "t1")], tenantPartitioned: true))
+            .Findings.Should().ContainSingle().Subject;
+
+        Line(finding, "Skips by mark (last day)").Should().Be("1 tenant's own mark: 2");
+    }
+
+    /// <summary>D29: evidence has no per-tenant gate, so a finding that names a tenant would show it to a visitor the store policy refuses.</summary>
+    [Fact]
+    public void No_tenant_id_appears_anywhere_in_the_finding()
+    {
+        string[] tenants = ["acme-corp", "globex", "initech-eu"];
+        List<SkippedGap> skips =
+        [
+            .. tenants.Select((x, i) => Skip(TimeSpan.FromMinutes(5 + i), 10 + i, 20 + i, tenant: x, reason: "LiveTransaction")),
+            Skip(TimeSpan.FromMinutes(1), 1, 2, tenant: "newest-tenant"),
+            Skip(TimeSpan.FromMinutes(30), 5, 6),
+        ];
+
+        HealthFinding finding = Evaluate(Facts(skips, tenantPartitioned: true, evidence: false, cap: TimeSpan.FromMinutes(2), late: Late(total: 2, recent: 1, proven: 1, repaired: 1)))
+            .Findings.Should().ContainSingle().Subject;
+
+        string text = AllText(finding);
+
+        foreach (string tenant in (string[]) [.. tenants, "newest-tenant"])
+        {
+            text.Should().NotContain(tenant);
+        }
+
+        Line(finding, "Latest skip").Should().EndWith(", a tenant's own mark");
+    }
+
+    [Fact]
+    public void A_schema_without_tenant_id_has_no_by_mark_line()
+    {
+        HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromMinutes(5))], hasTenantColumn: false)).Findings.Should().ContainSingle().Subject;
+
+        finding.Evidence.Should().NotContain(static x => x.Label == "Skips by mark (last day)");
+        Line(finding, "Latest skip").Should().EndWith(", the store-wide mark");
     }
 
     [Fact]
@@ -214,7 +269,7 @@ public class SkippedGapsCheckTests
         HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromMinutes(5), reason: reason)])).Findings.Should().ContainSingle().Subject;
 
         finding.Severity.Should().Be(HealthSeverity.Warning, "the configuration may have changed since the skip; the reason is what happened");
-        finding.WhyItMatters.Should().Contain("LiveTransaction or WallClock").And.Contain("multi-stream projections and subscriptions never see it");
+        finding.WhyItMatters.Should().Contain("LiveTransaction or WallClock").And.Contain("every subscription never sees it");
     }
 
     [Theory]
@@ -253,10 +308,16 @@ public class SkippedGapsCheckTests
         HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromHours(5))], late: Late(total: 4, recent: 2, repaired: 3))).Findings.Should().ContainSingle().Subject;
 
         finding.Severity.Should().Be(HealthSeverity.Warning, "the skip is old and the configuration safe, but a late event happened");
-        Line(finding, "Late events").Should().StartWith("4 in all, 2 in the last day, the latest at ").And.EndWith("; 3 with a projection Marten rebuilt the stream for");
+        Line(finding, "Late events").Should().StartWith("4 in all, 2 in the last day, the latest at ")
+            .And.EndWith("; 3 settled by the async single-stream projections (each rebuilt the stream, or does not handle the event)")
+            .And.NotContain("Marten rebuilt the stream for", "repaired_projections also lists projections that do not handle the event");
         finding.Evidence.Should().NotContain(static x => x.Label == "Late events skipped as Proven");
-        finding.WhyItMatters.Should().Contain("single-stream projections that handle it").And.Contain("multi-stream projections and subscriptions never see it")
+        finding.WhyItMatters.Should().Contain("settled by the async single-stream projections - each rebuilds the stream, or does not handle the event")
+            .And.Contain("only while a daemon runs the shard, in some process, and eventually")
+            .And.Contain("Every other async projection (multi-stream, event and flat-table projections) and every subscription never sees it")
             .And.NotContain("bug in its high-water detection");
+        finding.WhyItMatters.Should().NotContain("lost numbers, not lost events", "the late events here show that a skipped range was not empty")
+            .And.Contain("normally a range of numbers drawn by appends that rolled back, but the late events recorded here show that at least one range was not empty");
     }
 
     [Fact]
@@ -277,7 +338,9 @@ public class SkippedGapsCheckTests
         finding.Severity.Should().Be(HealthSeverity.Warning);
         finding.Title.Should().Be("1 event committed inside a range of the event sequence the daemon had skipped, in the last day");
         finding.Remedy.Should().BeNull("with no skip today there is no configuration line to blame");
-        finding.WhyItMatters.Should().NotContain("lost numbers");
+        finding.WhyItMatters.Should().StartWith("An event committed inside a range the daemon had already skipped (a late event): Marten recorded 1 in the last day.",
+            "the late-event paragraph has an antecedent of its own, with no skip today");
+        finding.WhyItMatters.Should().NotContain("lost numbers").And.NotContain("If such a transaction");
 
         Evaluate(Facts(late: Late(total: 2, recent: 2))).Findings.Should().ContainSingle("a late event with no skip row at all is still reported");
     }
@@ -292,18 +355,51 @@ public class SkippedGapsCheckTests
     }
 
     [Fact]
+    public void Late_events_with_no_skip_rows_do_not_say_the_daemon_never_skipped()
+    {
+        HealthVerdict verdict = Evaluate(Facts(late: Late(total: 3, recent: 0, ago: TimeSpan.FromDays(2))));
+
+        verdict.Findings.Should().BeEmpty();
+        verdict.Note.Should().StartWith("mt_high_water_skips is empty, but 3 late events are recorded").And.NotContain("never skipped");
+    }
+
+    [Fact]
     public void A_full_late_event_read_says_or_more()
     {
         HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromHours(5))], late: Late(total: 1_001, recent: 7))).Findings.Should().ContainSingle().Subject;
 
-        Line(finding, "Late events").Should().StartWith("1,000 or more in all, 7 in the last day");
+        // The read was cut at its cap, so every count is "at least" and none is above the cap.
+        Line(finding, "Late events").Should().StartWith("1,000 or more in all, 7 or more in the last day")
+            .And.Contain("; 0 or more settled by the async single-stream projections");
+        finding.Caveat.Should().Contain("over the 1,000 late events with the highest sequence numbers (under per-tenant partitioned events, sequences of different tenants)");
+    }
+
+    [Fact]
+    public void A_cut_late_event_read_never_shows_a_count_above_the_cap_and_titles_a_late_only_finding_with_or_more()
+    {
+        HealthFinding finding = Evaluate(Facts(late: new LateEventsFacts(1_001, 1_001, Now - TimeSpan.FromHours(1), 1_001, 1_001))).Findings.Should().ContainSingle().Subject;
+
+        finding.Title.Should().StartWith("1,000 or more events committed inside a range");
+        Line(finding, "Late events").Should().StartWith("1,000 or more in all, 1,000 or more in the last day").And.NotContain("1,001");
+        Line(finding, "Late events skipped as Proven").Should().Be("1,000 or more");
+        AllText(finding).Should().NotContain("1,001");
+    }
+
+    [Fact]
+    public void The_caveat_names_the_late_events_table_only_where_it_exists()
+    {
+        Evaluate(Facts([Skip(TimeSpan.FromMinutes(5))])).Findings.Should().ContainSingle()
+            .Subject.Caveat.Should().NotContain("mt_high_water_late_events");
+
+        Evaluate(Facts([Skip(TimeSpan.FromMinutes(5))], late: Late(total: 0, recent: 0))).Findings.Should().ContainSingle()
+            .Subject.Caveat.Should().Contain("mt_high_water_late_events");
     }
 
     [Fact]
     public void A_schema_without_marten_10s_columns_or_late_events_table_adds_no_lines_and_does_not_fail()
     {
         // Rows read as the 9.x table gives them: no tenant (the store-wide mark), no reason, no closed_at, and no late-events facts.
-        HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromMinutes(5))])).Findings.Should().ContainSingle().Subject;
+        HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromMinutes(5))], hasTenantColumn: false)).Findings.Should().ContainSingle().Subject;
 
         finding.Severity.Should().Be(HealthSeverity.Info);
         finding.Evidence.Select(static x => x.Label).Should().BeEquivalentTo(
@@ -311,7 +407,6 @@ public class SkippedGapsCheckTests
                 "Skips in the last hour",
                 "Skips in the last day",
                 "Latest skip",
-                "Skips by mark (last day)",
                 "Projections.UseTransactionEvidenceForGapSkipping",
                 "Projections.SkipStaleGapsDespiteLiveTransactionsAfter",
                 "Append mode",

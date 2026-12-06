@@ -301,13 +301,16 @@ When a mark has been held under a gap for `StaleSequenceThreshold` (3 s) and the
 alive that could still fill it, the detector moves the mark past it - and, under `Events.EnableAdvancedAsyncTracking`,
 records the move in `mt_high_water_skips` (`HighWaterDetector` and `EventProgressionSkippingTable`, read at
 `V10.0.0-rc.5`). One row is one move: it spans every number between the old mark and the new one, the committed ones
-included, and the detector clears a whole field of dead gaps in one move (#5108).
+included. The store-global mark clears a whole field of dead gaps in one move (#5108); a tenant's own mark skips one gap
+at a time.
 
 **Per mark.** The primary key is `(ending_sequence, tenant_id)`. The store-global mark records its skips under an empty
 `tenant_id`; under `Events.UseTenantPartitionedEvents` every tenant has a mark and a sequence of its own and records its
 skips under the tenant's id. The sequences of two marks are unrelated, so the check never compares or spans them: "Latest
-skip" is the newest by time and names its mark ("the store-wide mark" or "tenant X's mark"), and **Skips by mark (last
-day)** counts each mark's skips, naming the five with the most and then "and N more".
+skip" is the newest by time and ends with its mark ("the store-wide mark" or "a tenant's own mark"), and **Skips by mark
+(last day)** counts them without naming a tenant, as T18 does: "the store-wide mark: 3; 7 tenants' own marks: 2, 1, 1, 1, 1
+and 2 more" (the five largest counts, then "and N more"). Evidence has no per-tenant gate, so a tenant's id never appears in
+the finding. A schema from before Marten 10, which has no `tenant_id`, has only the store-wide mark and no such line.
 
 **Why it skipped.** Each row carries a `reason`, counted in **Skips by reason (last day)**:
 
@@ -318,36 +321,42 @@ day)** counts each mark's skips, naming the five with the most and then "and N m
 | `WallClock` | Skipped on the stale threshold alone, without transaction evidence (`UseTransactionEvidenceForGapSkipping = false`). |
 | `Manual` | An operator advanced the mark to the committed ceiling. |
 
-A row recorded without a reason (or in a schema before Marten 10's migration) is counted as "no reason recorded".
-`closed_at` says when the daemon stopped checking the skipped numbers for late events: **Skips still watched for late
-events** counts the rows where it is still null.
+A row recorded without a reason is counted as "no reason recorded"; where no row has one (a schema from before Marten 10),
+the line is left out. `closed_at` says when the daemon stopped checking the skipped numbers for late events: **Skips still
+watched for late events** counts the rows where it is still null.
 
 Under Marten's defaults - `Projections.UseTransactionEvidenceForGapSkipping` on and `SkipStaleGapsDespiteLiveTransactionsAfter`
-unset - a skip is a range of numbers that rolled-back appends drew: lost numbers, not lost events, so the finding is an
-Info. Many of them mean many failed appends. Under Rich appends a failed save normally leaves tombstones (E02) instead of a
-gap; under the Quick modes an append that fails inside `mt_quick_append_events` after drawing its numbers - two appends
-racing past one version check, most often - leaves a gap.
+unset - a skip is normally a range of numbers that rolled-back appends drew: lost numbers, not lost events, so the finding is
+an Info - unless late events (below) show that a skipped range was not empty. Many skips mean many failed appends. Under
+Rich appends a failed save normally leaves tombstones (E02) instead of a gap; under the Quick modes an append that fails
+inside `mt_quick_append_events` after drawing its numbers - two appends racing past one version check, most often - leaves
+a gap.
 
 A skip in the last hour is a **Warning** where the configuration lets the detector skip past a live append - the evidence
 switched off, or the cap set - **or** where its recorded reason is `LiveTransaction` or `WallClock`: the configuration may
 have changed since the skip, and the reason is what happened.
 
-**Late events.** If the append that held the gap committed afterwards, its events sit inside a range the daemon has
-already passed. Marten 10 records each such event once in `mt_high_water_late_events` and takes it in: it rebuilds the
-event's stream in every async **single-stream** projection that handles it (`repaired_projections` lists them), while
-**multi-stream projections and subscriptions never see it**. The **Late events** line gives how many were recorded (over
-the newest 1,000 rows by sequence, "or more" beyond that), how many in the last day, the latest time and how many name a
-projection Marten rebuilt. A late event detected in the last day is a Warning on its own, and D07 reports it even with no
-skip in the day. One whose range was skipped as `Proven` is **Late events skipped as Proven**: Marten logs that as an
-error, because the detector found nothing alive that could fill the range and an event committed in it anyway - a bug in
-high-water detection, worth reporting to Marten with the row. **Explain**, on the projections screen while the mark is held
-(D01), names the transactions that could be holding it.
+**Late events.** An event committed inside a range the daemon had already skipped: a late event. Marten 10 records each
+once in `mt_high_water_late_events`, and a daemon that runs the shard - in some process, and eventually - settles it for the
+async **single-stream** projections: each rebuilds the event's stream, or does not handle the event, and
+`repaired_projections` lists the ones that have. **Every other async projection (multi-stream, event and flat-table
+projections) and every subscription never sees it.** The **Late events** line gives how many were recorded, how many in the
+last day, the latest time and how many are settled by the single-stream projections (a non-empty `repaired_projections`).
+The read covers the 1,000 late events with the highest sequence numbers (under per-tenant partitioned events, sequences of
+different tenants), so once the table holds more, every count is capped at 1,000 and reads "or more". A late event detected in
+the last day is a Warning on its own, and D07 reports it even with no skip in the day. One whose range was skipped as
+`Proven` is **Late events skipped as Proven**: Marten logs that as an error, because the detector found nothing alive that
+could fill the range and an event committed in it anyway - a bug in high-water detection, worth reporting to Marten with
+the row. **Explain**, on the projections screen while the mark is held (D01), names the transactions that could be holding
+it.
 
-The check reads the newest 100 rows of `mt_high_water_skips` by time, and one bounded summary of
-`mt_high_water_late_events`, with the server's clock, so every age is server time. A column the database does not have yet
-(a schema from before Marten 10) is read as null, and `mt_high_water_late_events` is read only where it exists; neither
-fails the check, and the lines that depend on them are left out. The tables exist only under advanced async tracking:
-without it the check is not run, and K03 says how to turn it on.
+The check reads the newest 100 rows of `mt_high_water_skips` and one bounded summary of `mt_high_water_late_events`, and
+every age is server time. Without per-tenant partitioned events the skips are the last rows of the primary key (one index
+walk); under per-tenant partitioning their order is by time, which is a **full read of the table**, because a tenant's
+sequence says nothing about another's and `timestamp` has no index. A column the database does not have yet (a schema from
+before Marten 10) is read as null, and `mt_high_water_late_events` is read only where it exists; neither fails the check, and
+the lines that depend on them are left out. The tables exist only under advanced async tracking: without it the check is
+not run, and K03 says how to turn it on.
 
 What to change depends on why:
 

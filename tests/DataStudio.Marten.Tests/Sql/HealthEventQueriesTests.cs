@@ -26,7 +26,7 @@ public class HealthEventQueriesTests
     {
         TheoryData<string> data = new();
 
-        foreach (string name in (string[]) ["shape", "shape-dead-letters", "statistics", "traffic", "traffic-tenants", "skips", "late-events", "progression", "dcb"])
+        foreach (string name in (string[]) ["shape", "shape-dead-letters", "statistics", "traffic", "traffic-tenants", "skips", "skips-partitioned", "late-events", "progression", "dcb"])
         {
             data.Add(name);
         }
@@ -41,7 +41,8 @@ public class HealthEventQueriesTests
         "statistics" => HealthEventQueries.EventStatistics(Schema),
         "traffic" => HealthEventQueries.TrafficProfile(Plain),
         "traffic-tenants" => HealthEventQueries.TrafficProfile(Plain with { ByTenant = true, HasBinaryData = true }),
-        "skips" => HealthEventQueries.HighWaterSkips(Schema),
+        "skips" => HealthEventQueries.HighWaterSkips(Schema, HighWaterSkipsShape.Full, false),
+        "skips-partitioned" => HealthEventQueries.HighWaterSkips(Schema, HighWaterSkipsShape.Full, true),
         "late-events" => HealthEventQueries.LateEvents(Schema),
         "progression" => HealthEventQueries.ProgressionModes(Schema, true, ["DailySales:All"]),
         "dcb" => HealthEventQueries.DcbTagVersion(Schema),
@@ -202,12 +203,14 @@ public class HealthEventQueriesTests
     }
 
     [Fact]
-    public void The_skips_are_the_newest_by_time_per_mark_with_the_servers_clock()
+    public void Without_tenant_partitioning_the_skips_are_the_primary_keys_last_rows_with_the_servers_clock()
     {
-        HealthQuery query = HealthEventQueries.HighWaterSkips(Schema);
+        HealthQuery query = HealthEventQueries.HighWaterSkips(Schema, HighWaterSkipsShape.Full, tenantPartitioned: false);
 
         query.Sql.Should().Contain("from \"studio_events\".\"mt_high_water_skips\" s");
-        query.Sql.Should().Contain("order by s.\"timestamp\" desc nulls last, s.tenant_id, s.ending_sequence desc").And.Contain("limit @limit");
+        query.Sql.Should().Contain("order by s.ending_sequence desc\n   limit @limit", "the primary-key walk, which is time order for the one store-wide mark")
+            .And.NotContain("order by s.\"timestamp\"", "an unindexed column would make it a read of the whole table")
+            .And.EndWith("order by k.ending_sequence desc nulls last");
         query.Sql.Should().Contain("s.tenant_id::text as tenant_id").And.Contain("s.reason::text as reason").And.Contain("s.closed_at as closed_at");
         query.Sql.Should().Contain("pg_catalog.transaction_timestamp() as server_now");
         query.Sql.Should().Contain("left join lateral", "the clock comes back even when no gap was ever skipped");
@@ -215,16 +218,38 @@ public class HealthEventQueriesTests
     }
 
     [Fact]
-    public void A_skips_column_the_database_does_not_have_yet_is_read_as_null_and_never_named()
+    public void Under_tenant_partitioning_the_skips_are_ordered_by_time_then_mark_because_the_marks_sequences_are_unrelated()
     {
-        HealthQuery old = HealthEventQueries.HighWaterSkips(Schema, new HighWaterSkipsShape(false, false, false));
+        HealthQuery query = HealthEventQueries.HighWaterSkips(Schema, HighWaterSkipsShape.Full, tenantPartitioned: true);
+
+        query.Sql.Should().Contain("order by s.\"timestamp\" desc nulls last, s.tenant_id, s.ending_sequence desc\n   limit @limit")
+            .And.EndWith("order by k.skipped_at desc nulls last, k.tenant_id, k.ending_sequence desc nulls last");
+        query.Parameters.Should().ContainSingle().Which.Value.Should().Be(HealthEventQueries.MaxSkipRows);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_skips_column_the_database_does_not_have_yet_is_read_as_null_and_never_named(bool partitioned)
+    {
+        HealthQuery old = HealthEventQueries.HighWaterSkips(Schema, new HighWaterSkipsShape(false, false, false), partitioned);
 
         old.Sql.Should().Contain("null::text as tenant_id").And.Contain("null::text as reason").And.Contain("null::timestamptz as closed_at");
         old.Sql.Should().NotContain("s.tenant_id").And.NotContain("s.reason").And.NotContain("s.closed_at");
-        old.Sql.Should().Contain("order by s.\"timestamp\" desc nulls last, s.ending_sequence desc");
 
-        HealthQuery partial = HealthEventQueries.HighWaterSkips(Schema, new HighWaterSkipsShape(true, false, true));
+        HealthQuery partial = HealthEventQueries.HighWaterSkips(Schema, new HighWaterSkipsShape(true, false, true), partitioned);
         partial.Sql.Should().Contain("s.tenant_id::text").And.Contain("null::text as reason").And.Contain("s.closed_at");
+    }
+
+    [Fact]
+    public void The_late_events_table_is_read_only_with_the_columns_the_read_walks()
+    {
+        EventStoreRelation full = new("mt_high_water_late_events", "r", ["seq_id", "tenant_id", "detected_at", "skip_reason"], 0);
+        EventStoreRelation noTime = new("mt_high_water_late_events", "r", ["seq_id", "tenant_id"], 0);
+
+        LateEventsShape.CanBeRead(full).Should().BeTrue();
+        LateEventsShape.CanBeRead(noTime).Should().BeFalse();
+        LateEventsShape.Of(full).Should().Be(new LateEventsShape(true, false));
     }
 
     [Fact]
@@ -241,6 +266,7 @@ public class HealthEventQueriesTests
         HealthQuery query = HealthEventQueries.LateEvents(Schema);
 
         query.Sql.Should().Contain("from \"studio_events\".\"mt_high_water_late_events\" e");
+        query.Sql.Should().NotContain("server_now", "the clock is not read: the window is measured by the server in the statement");
         query.Sql.Should().Contain("order by e.seq_id desc, e.tenant_id desc").And.Contain("limit @limit", "the sums run over a bounded subquery");
         query.Sql.Should().Contain("filter (where l.detected_at >= pg_catalog.transaction_timestamp() - (@window_seconds * interval '1 second'))")
             .And.Contain("l.skip_reason = @proven").And.Contain("cardinality(l.repaired_projections)").And.Contain("pg_catalog.max(l.detected_at)");
@@ -291,7 +317,7 @@ public class HealthEventQueriesTests
     [InlineData("nul\0schema")]
     public void A_schema_that_cannot_be_quoted_is_refused(string schema)
     {
-        Action build = () => HealthEventQueries.HighWaterSkips(schema);
+        Action build = () => HealthEventQueries.HighWaterSkips(schema, HighWaterSkipsShape.Full, false);
 
         build.Should().Throw<ArgumentException>();
     }
