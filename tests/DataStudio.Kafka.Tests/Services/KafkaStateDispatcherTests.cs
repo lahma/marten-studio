@@ -48,8 +48,10 @@ public class KafkaStateDispatcherTests
     [Fact]
     public void The_state_never_lets_go_of_its_callers_context()
     {
-        string source = File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Kafka", "Services", "KafkaState.cs"));
+        // The code alone: the class's remarks name the call they rule out.
+        string code = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Kafka", "Services", "KafkaState.cs")));
 
-        source.Should().NotContain("ConfigureAwait(false)", "a continuation on a thread-pool thread raises ClusterChanged off the circuit's dispatcher");
+        code.Should().Contain("await ", "the premise: the scan reads code").And
+            .NotContain("ConfigureAwait(false)", "a continuation on a thread-pool thread raises ClusterChanged off the circuit's dispatcher");
     }
 }
