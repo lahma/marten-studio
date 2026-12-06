@@ -1,3 +1,6 @@
+using JasperFx.Descriptors;
+using JasperFx.MultiTenancy;
+
 using Marten;
 using Marten.Storage;
 
@@ -93,6 +96,34 @@ public class DatabaseReachExclusiveTests
         IReadOnlyList<IMartenDatabase> listed = await store.Storage.AllDatabases();
 
         await AgreesAsync(store, Holding(listed, "acme"), "acme", listed, expected: false, because: "it lists two tenants");
+    }
+
+    /// <summary>
+    /// A single database - here conjoined, as a host that turned default-tenant usage off would have it - is where every tenant's session writes, so its
+    /// default database is never one tenant's, whatever the flag says. Today nothing fills a single database's <c>TenantIds</c>, which alone keeps it not
+    /// exclusive; this pins the guard that stands beside it by listing the tenant the way a later Marten might.
+    /// </summary>
+    [Fact]
+    public async Task A_single_database_whose_host_turned_default_tenant_usage_off_is_not_lifted()
+    {
+        await using DocumentStore store = DocumentStore.For(static options =>
+        {
+            options.Connection(One);
+            options.Policies.AllDocumentsAreMultiTenanted();
+            options.Events.TenancyStyle = TenancyStyle.Conjoined;
+            options.Advanced.DefaultTenantUsageEnabled = false;
+        });
+
+        store.Options.Tenancy.Cardinality.Should().Be(DatabaseCardinality.Single, "the premise: one database for every tenant");
+        store.Options.Tenancy.Default!.TenantId.Should().Be("*DEFAULT*", "the premise: the refusal covers its default tenant, so only the cardinality keeps the condition");
+
+        IReadOnlyList<IMartenDatabase> listed = await store.Storage.AllDatabases();
+        IMartenDatabase database = listed.Single();
+
+        await AgreesAsync(store, database, "acme", listed, expected: false, because: "a single database lists no tenant");
+
+        database.TenantIds.Add("acme");
+        await AgreesAsync(store, database, "acme", listed, expected: false, because: "every tenant's session writes into a single database, even one that lists exactly this tenant");
     }
 
     [Fact]

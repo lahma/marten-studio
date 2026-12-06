@@ -185,16 +185,28 @@ internal static class DatabaseReach
     /// <item><description>
     /// It is not the tenancy's default database <em>while an untenanted session can reach it</em> (<c>AsDefault()</c> on a
     /// static multi-tenancy, which is also what the first <c>AddSingleTenantDatabase</c> does): untenanted writes land there beside
-    /// the tenant's own. The condition is lifted when both hold - <c>Advanced.DefaultTenantUsageEnabled</c> is
-    /// <see langword="false" /> (read now, so a host that turns it on after its tenancy keeps the condition), and the default tenant's
+    /// the tenant's own. The condition is lifted when all three hold: the tenancy is a static multi-tenancy
+    /// (<c>Cardinality == StaticMultiple</c>, whose other tenants have databases of their own); <c>Advanced.DefaultTenantUsageEnabled</c> is
+    /// <see langword="false" /> (read now, so a host that turns it on after its tenancy keeps the condition); and the default tenant's
     /// own id is <c>*DEFAULT*</c>, which is what Marten's refusal of an untenanted session catches (<c>SessionOptions.Initialize</c>,
-    /// <c>V10.0.0-rc.5</c>) - because then Marten refuses every untenanted session there except an explicit <c>AllowAnyTenant</c> one,
-    /// and what the database holds is its tenant's. <c>MultiTenantedDatabases</c> turns the flag off itself. This widens one thing: a visitor
-    /// allowed only <c>acme</c> can run a whole-database operation on <c>acme</c>'s database without the database-wide grant. The
-    /// one limit is rows Marten cannot tell apart from the tenant's: untenanted rows written before the flag was turned off, or by an
-    /// <c>AllowAnyTenant</c> session. Single-server tenancy keeps the condition: its <c>Default</c> is a real, resolved tenant, so the
-    /// refusal never covers it, and its databases' <c>TenantIds</c> are never filled. A tenancy with no default -
-    /// <c>MasterTableTenancy</c> and <c>ShardedTenancy</c> throw from <c>Default</c> - has none to be.
+    /// <c>V10.0.0-rc.5</c>). Then Marten refuses every untenanted session there unless it was opened with <c>AllowAnyTenant</c>, and what the
+    /// database holds is its tenant's. <c>MultiTenantedDatabases</c> turns the flag off itself.
+    /// <para>
+    /// <b>What the lift widens.</b> A visitor allowed only <c>acme</c> no longer needs the database-wide grant, on <c>acme</c>'s database, to
+    /// rebuild, correct, restart and steer projections and agents; to rewind dead letters; to archive or compact streams; or to run LINQ queries
+    /// over collections not kept per tenant. The Tenants overview places <c>acme</c> as owning that database and reads its volumes, and its parked
+    /// identities are listed to a visitor pinned to it. <b>What it does not:</b> a schema apply, the SQL console and removing an orphaned progression
+    /// row always need the database-wide grant.
+    /// </para>
+    /// <para>
+    /// <b>The limits:</b> rows Marten cannot tell apart from the tenant's. Untenanted rows written before the flag was turned off, by a session
+    /// opened with <c>AllowAnyTenant</c> (which <c>SessionOptions.ForDatabase</c> sets itself), or by a bulk insert with no tenant
+    /// (<c>BulkInsertAsync</c>, <c>BulkInsertDocumentsAsync</c>, <c>BulkInsertEnlistTransactionAsync</c>, <c>BulkInsertEventsAsync</c>), which Marten
+    /// does not guard, are not told apart. Single-server tenancy keeps the condition: its <c>Default</c> is a real, resolved tenant, so the
+    /// refusal never covers it, and its databases' <c>TenantIds</c> are never filled. So does a single database, conjoined or tenant-partitioned,
+    /// whose host turned the flag off: every tenant's session writes there. A tenancy with no default - <c>MasterTableTenancy</c> and
+    /// <c>ShardedTenancy</c> throw from <c>Default</c> - has none to be.
+    /// </para>
     /// </description></item>
     /// <item><description>
     /// Its <c>TenantIds</c> are exactly <c>[tenantId]</c>, compared after
@@ -480,7 +492,14 @@ internal static class DatabaseReach
             return false;
         }
 
-        // Marten refuses every untenanted session here: nothing untenanted lands in this database, so it is a tenant's.
+        // Lifted only on a static multi-tenancy, whose default is one tenant's database and whose other tenants have databases of their own. A single
+        // database - conjoined, tenant-partitioned - is where every tenant's session writes, whatever the flag says.
+        if (store.Options.Tenancy.Cardinality != DatabaseCardinality.StaticMultiple)
+        {
+            return true;
+        }
+
+        // Marten refuses every untenanted session here: nothing untenanted lands in this database through a session, so it is a tenant's.
         return store.Options.Advanced.DefaultTenantUsageEnabled
             || !string.Equals(defaultTenant!.TenantId, global::JasperFx.StorageConstants.DefaultTenantId, StringComparison.Ordinal);
     }
