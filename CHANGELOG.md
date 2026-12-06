@@ -15,6 +15,17 @@ The sixth preview of 3.0.
   `mt_parked_identities` yet gets one quiet sentence, and a count that stops at its cap says so.
 - New health check **D11 "Identities parked"** (Marten module, Daemon): a Warning for each projection with parked identities at its current
   version, with the count and when the oldest was parked.
+- **Reach, Marten module:** on a static multi-tenancy (`MultiTenantedDatabases`, whose default is the first `AddSingleTenantDatabase` or an
+  `AsDefault()` database), the default database is now treated as its one tenant's when Marten refuses every untenanted session. That is when
+  `Advanced.DefaultTenantUsageEnabled` is false, which `MultiTenantedDatabases` sets.
+  - **What the tenant can now do there without the database-wide grant:** a visitor allowed only that tenant can rebuild, correct, restart
+    and steer projections and agents, rewind dead letters, archive or compact streams, and run LINQ queries over collections not kept per tenant.
+  - **What changes on the pages:** the Tenants overview places it as that tenant's own database, and the tenant's parked identities are listed
+    to them instead of "cannot be attributed".
+  - **Unchanged:** schema apply and the SQL console still need the database-wide grant. Hosts that set `DefaultTenantUsageEnabled = true`,
+    single-server tenancies and single-database stores keep today's rule.
+  - **Not told apart from the tenant's:** untenanted rows written before usage was switched off, by a session opened with `AllowAnyTenant`
+    (which `SessionOptions.ForDatabase` sets), or by a bulk insert with no tenant.
 - **Fix, Marten module:** dead-letter groups ignore the "See <link>" line Marten 10.0.0-rc.5 adds to exception messages when the link is to an
   `/errors/` page, so a failure keeps one group across the upgrade and the link stays out of the group's text.
 - **Fix, Marten module:** health check D07 "Gaps were skipped" reads Marten 10's high-water records. It counts the last day's skips per mark
