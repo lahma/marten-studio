@@ -229,3 +229,20 @@ written as a literal, so that it binds as text and not as a `DateTime`.
 Its setter keeps the value to the minute (`KafkaLocalInput.Minutes`): the `change` event hands the component the value with
 seconds added, while the renderer records the box as holding the browser's own text, and a field that differed from that
 would be sent to the box again on every render.
+
+## Circuit state stays on the dispatcher
+
+`StudioState` (the database modules' scope) and `KafkaState` (the Kafka module's cluster) are a circuit's state, and their events'
+handlers are component code: a page clears what it showed, draws "Loading..." and only then reads again, and Blazor refuses a render
+from any thread but the circuit's dispatcher. So neither state lets go of its caller's context: no await in them says
+`ConfigureAwait(false)`. Every caller is a component, on its circuit's dispatcher, so the fields a state changes and every handler it
+calls, the second as much as the first, run there too. Until task 85p5 they did say it, and after a read that completed on a thread-pool
+thread (a tenant searched for in a store's databases, a page's reload) the next handler ran there: its render threw, the state logged "A
+Data Studio page failed to handle a scope change", and the page stayed on "Loading...".
+
+The fix keeps the context in these two states rather than wrapping each subscription in the component's `InvokeAsync`: it is two
+files instead of every subscriber, and it also keeps a state's own fields from being changed on one thread while a page reads them on
+another. A caller that is not on a dispatcher (a service, a timer) must not call them. `StudioStateDispatcherTests` and
+`KafkaStateDispatcherTests` drive each state through Blazor's own dispatcher with reads that complete on another thread, and hold the
+rule at the source too. A service whose event handlers call `InvokeAsync` before anything else (the toasts, the health mutes, the
+stores' checks) may raise them from any thread.

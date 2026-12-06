@@ -22,6 +22,13 @@ namespace DataStudio.Database.Services;
 /// change of scope: <see cref="ScopeChanged" /> is raised for the scope alone, so a page that reads its data when it hears it does not read
 /// again because a visitor picked a time zone. A zone change draws what is on screen again (<c>StudioDisplayComponent</c>).
 /// </para>
+/// <para>
+/// <b>It stays on its caller's dispatcher.</b> No await here lets go of the caller's context (no <c>ConfigureAwait(false)</c>). Every caller is a
+/// component on its circuit's dispatcher, so what follows an await (a field this state changes, <see cref="LinkScopeChanged" />,
+/// <see cref="ScopeChanged" />) runs there too, and a handler may draw before it awaits. A continuation on a thread-pool thread once called every
+/// handler where Blazor refuses a render, and a page that switched tenant stayed on "Loading..." (task 85p5; docs/maintainers/ui.md, "Circuit
+/// state stays on the dispatcher").
+/// </para>
 /// </remarks>
 internal sealed class StudioState
 {
@@ -150,7 +157,7 @@ internal sealed class StudioState
         }
 
         initialized = true;
-        await RefreshAsync(cancellationToken).ConfigureAwait(false);
+        await RefreshAsync(cancellationToken);
     }
 
     /// <summary>
@@ -166,7 +173,7 @@ internal sealed class StudioState
         // id in the database on screen.
         placement = placement is { Unplaced: true } kept ? kept with { Pending = true } : null;
 
-        StoreListings listings = await catalog.ListStoresAsync(cancellationToken).ConfigureAwait(false);
+        StoreListings listings = await catalog.ListStoresAsync(cancellationToken);
         AvailableStores = listings.Listed;
         UnlistableStores = listings.Unlistable;
 
@@ -175,18 +182,18 @@ internal sealed class StudioState
         {
             AvailableDatabases = [];
             ApplyFacts(StoreScopeFacts.None);
-            await SetActiveScopeAsync(null, previous).ConfigureAwait(false);
+            await SetActiveScopeAsync(null, previous);
             return;
         }
 
-        AvailableDatabases = await catalog.ListDatabasesAsync(store.Key, cancellationToken).ConfigureAwait(false);
+        AvailableDatabases = await catalog.ListDatabasesAsync(store.Key, cancellationToken);
 
         string databaseId = PickDatabase(previous?.DatabaseId);
-        ApplyFacts(await catalog.DescribeAsync(store.Key, databaseId, cancellationToken).ConfigureAwait(false));
+        ApplyFacts(await catalog.DescribeAsync(store.Key, databaseId, cancellationToken));
 
         string? tenantId = TenantList.IsAcceptable(AvailableTenants, previous?.TenantId) ? NullIfBlank(previous?.TenantId) : null;
 
-        await SetActiveScopeAsync(new StudioScope(store.Key, databaseId, tenantId), previous).ConfigureAwait(false);
+        await SetActiveScopeAsync(new StudioScope(store.Key, databaseId, tenantId), previous);
     }
 
     /// <summary>
@@ -269,7 +276,7 @@ internal sealed class StudioState
         {
             if (storeChanged)
             {
-                AvailableDatabases = await catalog.ListDatabasesAsync(store.Key, cancellationToken).ConfigureAwait(false);
+                AvailableDatabases = await catalog.ListDatabasesAsync(store.Key, cancellationToken);
             }
 
             string resolvedDatabaseId = PickDatabase(databaseId ?? (storeChanged ? null : previous?.DatabaseId));
@@ -279,7 +286,7 @@ internal sealed class StudioState
             StoreScopeFacts? facts = null;
             if (storeChanged || !string.Equals(resolvedDatabaseId, previous?.DatabaseId, StringComparison.OrdinalIgnoreCase))
             {
-                facts = await catalog.DescribeAsync(store.Key, resolvedDatabaseId, cancellationToken).ConfigureAwait(false);
+                facts = await catalog.DescribeAsync(store.Key, resolvedDatabaseId, cancellationToken);
             }
 
             // An address that names a tenant and no database. A source whose configuration says where each tenant is (a static multi-database
@@ -292,7 +299,7 @@ internal sealed class StudioState
             {
                 DeclaredTenantPlacement placed = remembered is not null
                     ? new DeclaredTenantPlacement(remembered.Declared, remembered.Hit)
-                    : await catalog.PlaceDeclaredTenantAsync(store.Key, [.. AvailableDatabases.Select(static x => x.Identity)], tenantId!, cancellationToken).ConfigureAwait(false);
+                    : await catalog.PlaceDeclaredTenantAsync(store.Key, [.. AvailableDatabases.Select(static x => x.Identity)], tenantId!, cancellationToken);
 
                 // A later scope change began (or applied) its own while this search waited: it stands, and this call applies nothing.
                 if (generation != Volatile.Read(ref applyingGeneration))
@@ -321,7 +328,7 @@ internal sealed class StudioState
                 }
                 else if (!ListsTenant(facts?.Tenants ?? AvailableTenants, tenantId))
                 {
-                    (TenantDatabaseHit? hit, int searched) = await FindTenantDatabaseAsync(store.Key, resolvedDatabaseId, tenantId!, cancellationToken).ConfigureAwait(false);
+                    (TenantDatabaseHit? hit, int searched) = await FindTenantDatabaseAsync(store.Key, resolvedDatabaseId, tenantId!, cancellationToken);
 
                     // A later scope change began (or applied) its own while this search waited: it stands, and this call applies nothing.
                     if (generation != Volatile.Read(ref applyingGeneration))
@@ -360,7 +367,7 @@ internal sealed class StudioState
                     : TenantList.IsAcceptable(AvailableTenants, previous?.TenantId) ? NullIfBlank(previous?.TenantId) : null;
 
             // Pages may have been told the address was unplaced while the answer was awaited: they are told again, even if the scope did not move.
-            await SetActiveScopeAsync(new StudioScope(store.Key, resolvedDatabaseId, resolvedTenantId), previous, generation, notifyAnyway: pending is not null).ConfigureAwait(false);
+            await SetActiveScopeAsync(new StudioScope(store.Key, resolvedDatabaseId, resolvedTenantId), previous, generation, notifyAnyway: pending is not null);
         }
         finally
         {
@@ -532,7 +539,7 @@ internal sealed class StudioState
             return (null, 0);
         }
 
-        TenantDatabaseHit? hit = await catalog.FindTenantDatabaseAsync(storeKey, others, tenantId, cancellationToken).ConfigureAwait(false);
+        TenantDatabaseHit? hit = await catalog.FindTenantDatabaseAsync(storeKey, others, tenantId, cancellationToken);
 
         if (hit is null && bounded)
         {
@@ -583,8 +590,8 @@ internal sealed class StudioState
     public async Task RefreshScopeListingsAsync(CancellationToken cancellationToken = default)
     {
         catalog.Invalidate();
-        await RefreshAsync(cancellationToken).ConfigureAwait(false);
-        await NotifyAsync().ConfigureAwait(false);
+        await RefreshAsync(cancellationToken);
+        await NotifyAsync();
     }
 
     /// <summary>
@@ -602,7 +609,7 @@ internal sealed class StudioState
         {
             try
             {
-                await ((Func<Task>) handler)().ConfigureAwait(false);
+                await ((Func<Task>) handler)();
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -667,7 +674,7 @@ internal sealed class StudioState
 
         if (scope != previous || notifyAnyway)
         {
-            await NotifyAsync().ConfigureAwait(false);
+            await NotifyAsync();
         }
     }
 

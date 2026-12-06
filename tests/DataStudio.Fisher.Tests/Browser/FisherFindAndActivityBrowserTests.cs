@@ -48,12 +48,11 @@ public sealed class FisherFindAndActivityBrowserTests(BrowserSuiteFixture fixtur
     }
 
     /// <summary>
-    /// PRODUCT DEFECT, found by this suite, not fixed here (P403 changes no product code): Find on a stream id while the scope is "All tenants" navigates to the stream and switches the scope to the
-    /// stream's tenant, and <c>StreamDetail.OnScopeChangedAsync</c> then calls <c>StateHasChanged</c> from <c>StudioState.NotifyAsync</c> off the renderer's dispatcher
-    /// (<c>StreamDetail.razor</c> line 728, in <c>LoadAsync</c>): "The current thread is not associated with the Dispatcher", logged as "A Data Studio page failed to handle a scope change", and the
-    /// page stays on "Loading..." for good. Only a store kit page that reloads on a scope change does it, so Marten's conjoined stores are as exposed. Remove the skip when it is fixed.
+    /// Find on a stream id while the scope is "All tenants" opens the stream and switches the scope to the stream's tenant, and the stream page draws its timeline. Until task 85p5 the tenant
+    /// search completed on a thread-pool thread, <c>StudioState</c> told the page from there, and the page's first render ("The current thread is not associated with the Dispatcher") left it on
+    /// "Loading..." for good; this suite found it.
     /// </summary>
-    [Fact(Skip = "Product defect: Find on a stream id from 'All tenants' leaves the Stream page on 'Loading...' (StreamDetail.OnScopeChangedAsync calls StateHasChanged off the dispatcher, StreamDetail.razor:728). See the summary on this test.")]
+    [BrowserFact]
     public async Task Find_takes_a_stream_id_to_the_stream_when_it_switches_the_tenant()
     {
         await AdminAsync("fisher-find-stream-switching-tenant", async studio =>
