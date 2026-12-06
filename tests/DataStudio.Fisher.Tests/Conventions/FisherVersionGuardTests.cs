@@ -187,7 +187,9 @@ public class FisherVersionGuardTests
     {
         var corrupt = new BadImageFormatException("not an assembly");
 
-        FluentActions.Invoking(() => FisherVersionGuard.Ensure(WithVersion("3.0.0"), () => Sqlite, () => throw corrupt, () => Core, () => Kit))
+        // The first assembly the guard compares is the one that fails to load, so no real assembly's version is read: this build's own (3.0.0 locally, the CHANGELOG's on CI) would
+        // otherwise be compared with the fake module's and refused before the corrupt load is reached.
+        FluentActions.Invoking(() => FisherVersionGuard.Ensure(WithVersion("3.0.0"), () => throw corrupt, () => Shell, () => Core, () => Kit))
             .Should().Throw<BadImageFormatException>().Which.Should().BeSameAs(corrupt);
     }
 
