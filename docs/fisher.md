@@ -74,12 +74,16 @@ Runtime tenants, the ones that come and go while the process runs, are listed fr
 the studio's own SQL on its read-only connection, never through Fisher's own listing, which would create the registry file and write its seed rows. **A tenant
 whose file does not exist is listed, marked as not created, and never opened.** At most a thousand files of one store are listed.
 
-**A file is one tenant's alone only when the studio can read its tenant list whole.** Only the first thousand rows of a registry are read, in tenant order, and the rows are grouped by file afterwards, so a
-tenant past the cut may share a listed file and be missing from it; and where the registry is not created or not readable, or the tenants come from a source of the application's own, only the default tenant's
-file is named, from memory. In those cases no file counts as exclusively one tenant's: a pinned visitor is asked the whole-file question for every operation that changes the whole file's bookkeeping (a
-rebuild, a high-water advance, a correction, an agent's controls) as for a shared file, the parked identities of a store whose events are not conjoined are answered as not attributable, and the Tenants page
-calls the file "A database whose other tenants are not all listed" and does not count the whole file against the tenant. Orphan removal is always asked of the whole file. The directory and in-memory sources,
-and the tenancies named when the store was built, list every tenant they hold.
+**A file is one tenant's alone only when the studio can read its tenant list whole.** A file is one physical file, whatever its spelling: two connection strings that name the same path (`Data Source=a.db` and
+`Data Source=./a.db;Pooling=False`, or a `file:` URI of it; compared without regard to case on Windows and macOS) are one file, which a registry lists once with both tenants, and which is shared. Fisher's own
+tenancies group files by the text of the connection string, so a tenancy named when the store was built can hold one file twice: both are listed, and neither counts as exclusively one tenant's. Only the first
+thousand rows of a registry are read, in tenant order, and the rows are grouped by file afterwards, so a tenant past the cut may share a listed file and be missing from it; where the registry is not created or not
+readable, or the tenants come from a source of the application's own, only the default tenant's file is named, from memory; and a tenant the registry has moved to another file since this process resolved it is
+still written to the file it was resolved to, which the registry no longer lists it in (the studio asks the tenancy only for the databases it has already resolved, and resolves nothing). In those cases no file
+counts as exclusively one tenant's: a pinned visitor is asked the whole-file question for every operation that changes the whole file's bookkeeping (a rebuild, a high-water advance, a correction, an agent's
+controls) as for a shared file, the parked identities of a store whose events are not conjoined are answered as not attributable, and the Tenants page calls the file "A database whose other tenants are not all
+listed" and does not count the whole file against the tenant. Orphan removal is always asked of the whole file. The directory and in-memory sources, and tenancies named once with each file spelled one way, list
+every tenant they hold.
 
 ## Authorization
 
