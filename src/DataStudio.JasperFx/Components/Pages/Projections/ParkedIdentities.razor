@@ -75,7 +75,7 @@
             @if (page is { LastPageOffset: not null, Total: { } total })
             {
                 <p class="ms-empty-title">@Settings.StoreText.ParkedIdentitiesPastEndTitle</p>
-                <p class="ms-empty-description">@Settings.StoreText.ParkedIdentitiesPastEnd((OffsetValue + 1).ToString("N0", CultureInfo.InvariantCulture), total.ToString("N0", CultureInfo.InvariantCulture))</p>
+                <p class="ms-empty-description">@Settings.StoreText.ParkedIdentitiesPastEnd((long) OffsetValue + 1, total)</p>
             }
             else
             {

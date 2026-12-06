@@ -120,6 +120,17 @@ public class SkippedGapsCheckTests
         Line(finding, "Latest skip").Should().StartWith(expected);
     }
 
+    /// <summary>One number covered is "the 1 sequence number after #71 was missing", never "1 of the 1".</summary>
+    [Theory]
+    [InlineData(new long[] { 72, 72 }, "#71 to #72 (the 1 sequence number after #71 was missing) at ")]
+    [InlineData(new long[0], "#71 to #72 (the 1 sequence number after #71 was not missing) at ")]
+    public void A_skip_that_covers_one_number_says_so_in_the_singular(long[] gaps, string expected)
+    {
+        HealthFinding finding = Evaluate(Facts([Skip(TimeSpan.FromMinutes(5), starting: 71, ending: 72, gaps: gaps)])).Findings.Should().ContainSingle().Subject;
+
+        Line(finding, "Latest skip").Should().StartWith(expected).And.NotContain("1 of the 1");
+    }
+
     [Fact]
     public void One_skip_in_the_last_day_is_said_once_and_several_are_counted()
     {

@@ -58,6 +58,9 @@
 [DatabaseIdentityFields]
 <DatabaseIdentityFields>
 
+[DeadLetterDiscardNote]
+Discarding a parked identity writes a dead letter for each of its events that still fails.
+
 [DeadLetterGroupTypeMissing]
 <DeadLetterGroupTypeMissing>
 
@@ -416,16 +419,16 @@ No such projection
 <DeadLetterParkingNotice>
 
 [DeadLetterParkingNoticeFor(Skip, Park)]
-On this store, a failing apply is skipped and recorded as a dead letter, which is listed here, and an event that cannot be deserialized parks the identity and writes no dead letter (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are <EngineName>'s own list.
+On this store, a failing apply is skipped and recorded as a dead letter, which is listed here, and an event that cannot be deserialized parks the identity (or pauses the projection where it cannot) and writes no dead letter (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Discarding a parked identity writes a dead letter for each of its events that still fails. Parked identities are <EngineName>'s own list.
 
 [DeadLetterParkingNoticeFor(Park, Skip)]
-On this store, a failing apply parks the identity and writes no dead letter, and an event that cannot be deserialized is skipped and recorded as a dead letter, which is listed here (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are <EngineName>'s own list.
+On this store, a failing apply parks the identity (or pauses the projection where it cannot) and writes no dead letter, and an event that cannot be deserialized is skipped and recorded as a dead letter, which is listed here (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Discarding a parked identity writes a dead letter for each of its events that still fails. Parked identities are <EngineName>'s own list.
 
 [DeadLetterParkingNoticeFor(Pause, Park)]
-On this store, a failing apply pauses the projection and writes no dead letter, and an event that cannot be deserialized parks the identity and writes no dead letter (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are <EngineName>'s own list.
+On this store, a failing apply pauses the projection and writes no dead letter, and an event that cannot be deserialized parks the identity (or pauses the projection where it cannot) and writes no dead letter (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Discarding a parked identity writes a dead letter for each of its events that still fails. Parked identities are <EngineName>'s own list.
 
 [DeadLetterParkingNoticeFor(Park, Pause)]
-On this store, a failing apply parks the identity and writes no dead letter, and an event that cannot be deserialized pauses the projection and writes no dead letter (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are <EngineName>'s own list.
+On this store, a failing apply parks the identity (or pauses the projection where it cannot) and writes no dead letter, and an event that cannot be deserialized pauses the projection and writes no dead letter (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Discarding a parked identity writes a dead letter for each of its events that still fails. Parked identities are <EngineName>'s own list.
 
 [DeleteEventReason("<eventTypeName>")]
 <DeleteEventReason(<eventTypeName>)>
@@ -466,8 +469,14 @@ On this store, a failing apply parks the identity and writes no dead letter, and
 [ParkedBadgeTitle("<count>")]
 <ParkedBadgeTitle(<count>)>
 
-[ParkedIdentitiesPastEnd("<first>", "<total>")]
-This page starts at row <first>, and only <total> identities are parked here for this projection and shard.
+[ParkedIdentitiesPastEnd(501, 1)]
+This page starts at row 501, and only 1 identity is parked here for this projection and shard.
+
+[ParkedIdentitiesPastEnd(501, 120)]
+This page starts at row 501, and only 120 identities are parked here for this projection and shard.
+
+[ParkedIdentitiesPastEnd(2147483648, 1234567)]
+This page starts at row 2,147,483,648, and only 1,234,567 identities are parked here for this projection and shard.
 
 [ParkedIdentitiesReadFailed("<detail>")]
 <ParkedIdentitiesReadFailed(<detail>)>

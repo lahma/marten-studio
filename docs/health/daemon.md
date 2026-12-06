@@ -300,9 +300,12 @@ committed inside a range it had already skipped.
 When a mark has been held under a gap for `StaleSequenceThreshold` (3 s) and the transaction evidence shows nothing
 alive that could still fill it, the detector moves the mark past it - and, under `Events.EnableAdvancedAsyncTracking`,
 records the move in `mt_high_water_skips` (`HighWaterDetector` and `EventProgressionSkippingTable`, read at
-`V10.0.0-rc.5`). One row is one move: it spans every number between the old mark and the new one, the committed ones
-included. The store-global mark clears a whole field of dead gaps in one move (#5108); a tenant's own mark skips one gap
-at a time.
+`V10.0.0-rc.5`). One row is one move: it covers every number after the old mark (`starting_sequence`) up to and including
+the new one (`ending_sequence`), the committed ones included, so a move from 71 to 73 covers two numbers. The numbers in
+that range with no committed event are the row's `gaps` column, as inclusive pairs (`{72,72}` is one number), and "Latest
+skip" counts them: "#71 to #73 (1 of the 2 sequence numbers after #71 was missing)". A row recorded without `gaps` (a
+schema from before Marten 10, or a move recorded without them) says only what it covers: "(covers 2 sequence numbers)".
+The store-global mark clears a whole field of dead gaps in one move (#5108); a tenant's own mark skips one gap at a time.
 
 **Per mark.** The primary key is `(ending_sequence, tenant_id)`. The store-global mark records its skips under an empty
 `tenant_id`; under `Events.UseTenantPartitionedEvents` every tenant has a mark and a sequence of its own and records its

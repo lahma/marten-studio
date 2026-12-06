@@ -300,10 +300,26 @@ public class ParkedIdentitiesPageTests
         IRenderedComponent<ParkedPage> page = context.Render<ParkedPage>();
 
         page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesPastEndTitle), TimeSpan.FromSeconds(5));
-        page.Find(".ms-empty-description").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesPastEnd("501", "120"))
+        page.Find(".ms-empty-description").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesPastEnd(501, 120))
             .And.Contain("120", "the page says how many identities are parked");
         page.Markup.Should().NotContain(MartenStoreText.Instance.ParkedIdentitiesNoneTitle, "a list that holds rows is not an empty one");
         page.Find(".ms-parked-last-page").GetAttribute("href").Should().Contain("projection=DailySales").And.Contain("offset=100", "120 rows in pages of 50: the last page starts at 100");
+    }
+
+    /// <summary>One parked identity is "1 identity is parked", and an offset at the top of an int never makes the row number negative.</summary>
+    [Fact]
+    public async Task A_place_beyond_the_end_of_one_identity_is_singular_and_the_row_number_never_wraps()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.ParkedData.Rows.Add(FakeParkedIdentityDataService.Row("only-one"));
+
+        Open(context, "?projection=DailySales&offset=2147483647");
+
+        IRenderedComponent<ParkedPage> page = context.Render<ParkedPage>();
+
+        page.WaitForAssertion(() => page.Find(".ms-empty-description").TextContent.Trim().Should().Be(
+            "This page starts at row 2,147,483,648, and only 1 identity is parked here for this projection and shard."), TimeSpan.FromSeconds(5));
+        page.Find(".ms-empty-description").TextContent.Should().NotContain("-", "the row number is computed in a long");
     }
 
     /// <summary>A name the store has no projection by is not "Nothing parked": the services know it, and the page says so in its own words.</summary>

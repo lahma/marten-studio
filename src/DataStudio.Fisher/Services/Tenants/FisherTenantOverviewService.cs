@@ -240,26 +240,30 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         }
 
         // The footer: the collections no tenant owns, counted whole, which is a scan and so under the same gate as the volumes.
+        //
+        // Only what every tenant really shares, which is a single-file store's untenanted collections. On a store of several files no one file is shared by every tenant, so there is no footer, no read and
+        // no audit entry (not even the gate's): a file a tenant has to itself holds that tenant's collections, tenanted or not, and its row already counts every one of them whole (UI-610 defect 2); a
+        // file several tenants share holds none with no tenant column, because Fisher refuses one there (fisher#257); and a file whose tenant list is not whole cannot say who else is in it, so it must not
+        // call its collections shared. The figure also never changes with the database the visitor selected.
+        //
+        // That leaves one file, the store's, and it is always the one the shown rows are in (a single-file store lists every tenant in it), so the footer's file is never one that has no tenant on the
+        // page: the footer is recorded under the file's own ledger key beside the volumes and never twice, and a footer for a file that is not on the page cannot happen.
         StudioScope own = new(storeKey, resolved.File.Identity, null);
-        VolumeGate ownGate = await GateAsync(asked, own, cancellationToken).ConfigureAwait(false);
+        VolumeGate? ownGate = kind is FisherTenancyKind.Single ? await GateAsync(asked, own, cancellationToken).ConfigureAwait(false) : null;
         TenantSharedRow? shared = null;
 
-        // Only what every tenant really shares: a file that is exclusively one tenant's holds that tenant's collections, tenanted or not, and its row already counts every one of them whole - they are
-        // not shared, and the figure must not change with the database the visitor selected. The footer is for a single-file store and for a file several tenants share.
-        if (anyVolumes && ownGate.Resolved is { } ownScope && !FisherReach.IsExclusivelyOneTenants(kind, ownScope.File))
+        if (anyVolumes && ownGate?.Resolved is { } ownScope)
         {
             SharedRead footer = await SharedRowAsync(ownScope, budget.Token, cancellationToken).ConfigureAwait(false);
             shared = footer.Row;
 
-            // The scan of the footer is a read of the file like the volumes', so it is recorded under the same ledger key whether or not the file has a tenant on the shown page: a file whose
-            // volumes were just recorded is not recorded twice, and one that was not shown is recorded now.
             if (footer.Ran)
             {
                 await RecordVolumesReadAsync(own, 0, footer.Succeeded, FisherWords.VolumesFooterRead).ConfigureAwait(false);
             }
         }
 
-        string? scopeReason = anyVolumes ? null : withheldReason ?? ownGate.Reason;
+        string? scopeReason = anyVolumes ? null : withheldReason ?? ownGate?.Reason;
 
         List<string> captions = [];
         if (anyVolumes && softDeleted)

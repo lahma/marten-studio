@@ -101,7 +101,7 @@ internal static class FisherDescriptor
             Summary = "Documents, event streams, projections and the SQLite databases under them.",
             QueryComponent = sqlite.QueryComponent,
             SourceQueryParameter = sqlite.SourceQueryParameter,
-            SourceNoun = sqlite.SourceNoun,
+            SourceNoun = FisherText.Instance.SourceNoun,
             SourceLabel = "Store",
             ExposedContent = "the structure and storage of every Fisher database this application registered, and whatever its capabilities read,",
             CreateResource = static (scope, capability) => new FisherStoreResource(scope.StoreKey, scope.DatabaseId, scope.TenantId, capability),

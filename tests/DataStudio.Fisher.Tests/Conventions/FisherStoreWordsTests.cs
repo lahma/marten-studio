@@ -67,7 +67,7 @@ public class FisherStoreWordsTests
         ["ParkedBadgeTitle"] = [["<count>"]],
         ["ParkedIdentitiesReadFailed"] = [["<detail>"]],
         ["ParkedRowsRange"] = [["<first>", "<last>"]],
-        ["ParkedIdentitiesPastEnd"] = [["<first>", "<total>"]],
+        ["ParkedIdentitiesPastEnd"] = [[501L, 1L], [501L, 120L], [2_147_483_648L, 1_234_567L]],
         ["ParkedIdentitiesUnknownProjection"] = [["<projection>"]],
         ["DeadLetterParkingNoticeFor"] =
         [
@@ -99,6 +99,21 @@ public class FisherStoreWordsTests
         Verify(WordsSnapshot.OfInstance(FisherStoreText.Instance, Samples()), extension: "txt")
             .UseDirectory("../Verify")
             .UseFileName("WordsTests_DataStudioFisherStore");
+
+    /// <summary>
+    /// Discarding a parked identity dead-letters each event that still fails: JasperFx's identity rebuild, which Fisher 2.0.0-rc.5 runs through <c>DiscardParkedIdentityAsync</c>, so Fisher's sentences say
+    /// it, in the both-Park sentence and in the mixed ones, and a Park that cannot park says it pauses.
+    /// </summary>
+    [Fact]
+    public void The_parking_notice_says_that_discarding_writes_a_dead_letter_and_that_a_park_that_cannot_pauses()
+    {
+        StoreText text = FisherStoreText.Instance;
+
+        text.DeadLetterParkingNoticeFor(FailureHandling.Park, FailureHandling.Park).Should().Contain(text.DeadLetterDiscardNote).And.Contain("fi_parked_identities");
+        text.DeadLetterParkingNoticeFor(FailureHandling.Skip, FailureHandling.Park).Should().Contain(text.DeadLetterDiscardNote)
+            .And.Contain("parks the identity (or pauses the projection where it cannot) and writes no dead letter");
+        text.DeadLetterDiscardNote.Should().Be("Discarding a parked identity writes a dead letter for each of its events that still fails.");
+    }
 
     [Fact]
     public void Every_member_is_said_and_none_is_empty()

@@ -39,11 +39,13 @@ internal sealed class SqliteText : DatabaseText
     /// <param name="optionsName">The module's options type, as a host's registration spells it.</param>
     /// <param name="scopePolicyName">The name of the module's option holding the scope policy.</param>
     /// <param name="store">What a module that brings a store library over the SQLite pages answers differently from a plain SQLite host, or <see langword="null" /> for a host that has none.</param>
-    internal static SqliteText Create(string optionsName, string scopePolicyName, SqliteStoreFacts? store = null) => new()
+    internal static SqliteText Create(string optionsName, string scopePolicyName, SqliteStoreFacts? store = null) => Create(optionsName, scopePolicyName, store, store is null ? "data source" : "store");
+
+    private static SqliteText Create(string optionsName, string scopePolicyName, SqliteStoreFacts? store, string sourceNoun) => new()
     {
         OptionsTypeName = optionsName,
         ModulePages = "the SQLite pages",
-        ScopeDeniedEntry = "Not authorized for this data source or database.",
+        ScopeDeniedEntry = "Not authorized for this " + sourceNoun + " or database.",
         // A module with a store library over these pages finds that store's ids too (its documents, streams and events: the store kit's Find contributors), so its box is "Find by id".
         FindHint = store is null ? "An exact table or view name" : "A document or stream id, a natural key, #sequence or an exact table or view name",
         FindLabel = store is null ? "Find a table or view" : "Find by id",
@@ -110,10 +112,11 @@ internal sealed class SqliteText : DatabaseText
         HostRefusedReadLead = "SQLite refused a read",
 
         // The data source and its policy, in the words every database module uses: a SQLite source is a "data source" and has no tenants.
-        SourceNoun = "data source",
-        SourcePossessive = "the data source's",
+        // A module that brings a store library over these pages (Fisher) says "store": its sources are the application's stores.
+        SourceNoun = sourceNoun,
+        SourcePossessive = "the " + sourceNoun + "'s",
         ScopePolicyName = scopePolicyName,
-        ScopePolicyNoun = "source",
+        ScopePolicyNoun = store is null ? "source" : "store",
         TenantlessScopeClause = string.Empty,
         BrowseCapabilityDenial = store is null
             ? "The rows of every object here need " + optionsName + ".Capabilities.BrowseDatabase."
@@ -162,10 +165,10 @@ internal sealed class SqliteText : DatabaseText
         UndeclaredDocumentDenial =
             "This view reads a table the studio cannot place yet, and the host hides some tables from the studio, so the studio cannot tell whether this one is hidden.",
         OtherStorePolicyDenial =
-            "It belongs to another data source, and the source policy (" + optionsName + "." + scopePolicyName + ") refused your account that data source.",
+            "It belongs to another " + sourceNoun + ", and the " + (store is null ? "source" : "store") + " policy (" + optionsName + "." + scopePolicyName + ") refused your account that " + sourceNoun + ".",
         OtherStoreWritePolicyDenial =
-            "It belongs to another data source, and the write policy (" + optionsName + ".WriteAuthorizationPolicy, or " + scopePolicyName + " when no write policy is set) "
-            + "refused BrowseDatabase for that data source.",
+            "It belongs to another " + sourceNoun + ", and the write policy (" + optionsName + ".WriteAuthorizationPolicy, or " + scopePolicyName + " when no write policy is set) "
+            + "refused BrowseDatabase for that " + sourceNoun + ".",
 
         // What the browser's rows and Relationships say. The store's words are neutral: a plain SQLite source has no store, and nothing here is shown to its visitor today.
         RelationshipUnplacedTarget = "It points at a table this studio does not draw.",
