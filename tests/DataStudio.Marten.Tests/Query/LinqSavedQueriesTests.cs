@@ -222,7 +222,7 @@ public class LinqSavedQueriesTests
 
     /// <summary>1.2-POLISH-FIX F2: the recent list records what ran, not what the boxes hold when the run comes back.</summary>
     [Fact]
-    public void A_run_is_recorded_as_it_was_asked_even_when_the_predicate_is_edited_while_it_is_in_flight()
+    public async Task A_run_is_recorded_as_it_was_asked_even_when_the_predicate_is_edited_while_it_is_in_flight()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -232,13 +232,16 @@ public class LinqSavedQueriesTests
         page.Find("#ms-query-mode-linq").Click();
         page.WaitForAssertion(() => page.FindAll("#ms-query-linq-where").Should().ContainSingle());
 
-        page.Find("#ms-query-linq-where").Change("Total > 5");
-        page.Find("#ms-query-linq-orderby").Change("Total desc");
-        page.Find(".ms-query-run").Click();
+        await Edit(page, "#ms-query-linq-where", "Total > 5");
+        await Edit(page, "#ms-query-linq-orderby", "Total desc");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => linq.Requests.Should().ContainSingle());
 
-        page.Find("#ms-query-linq-where").Change("Total > 99");
-        page.Find("#ms-query-linq-orderby").Change("Name");
+        // A run in flight renders the panel again on its own (the "Running... N ms" tick, and the render of the click itself),
+        // and each render hands the boxes new handler ids. The find and the event are one dispatcher step, so no render can come
+        // between them and take the handler the find saw.
+        await Edit(page, "#ms-query-linq-where", "Total > 99");
+        await Edit(page, "#ms-query-linq-orderby", "Name");
 
         linq.Hold.SetResult();
         page.WaitForAssertion(() => page.FindAll(".ms-query-drawer-recent .ms-query-drawer-pick").Should().ContainSingle());
@@ -247,9 +250,13 @@ public class LinqSavedQueriesTests
             .Should().Be(new SavedQuery("Total > 5", QueryMode.Linq, "order", "Total > 5", "Total desc"), "the run was asked with the first predicate");
     }
 
+    /// <summary>Finds a box and changes it in one dispatcher step, so a render of the page cannot come between the two.</summary>
+    private static Task Edit(IRenderedComponent<QueryPage> page, string selector, string value) =>
+        page.InvokeAsync(() => page.Find(selector).Change(value));
+
     /// <summary>1.2-POLISH-FIX F2: picking an entry while a run is in flight changes nothing and says why.</summary>
     [Fact]
-    public void Picking_an_entry_while_a_run_is_in_flight_is_refused_in_the_status_line()
+    public async Task Picking_an_entry_while_a_run_is_in_flight_is_refused_in_the_status_line()
     {
         var linq = new FakeLinqQueryService().WithType("order");
         linq.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -262,11 +269,12 @@ public class LinqSavedQueriesTests
         page.Find("#ms-query-mode-linq").Click();
         page.WaitForAssertion(() => page.FindAll(".ms-query-drawer-saved .ms-query-drawer-pick").Should().ContainSingle());
 
-        page.Find("#ms-query-linq-where").Change("Total > 5");
-        page.Find(".ms-query-run").Click();
+        await Edit(page, "#ms-query-linq-where", "Total > 5");
+        await page.InvokeAsync(() => page.Find(".ms-query-run").Click());
         page.WaitForAssertion(() => linq.Requests.Should().ContainSingle());
 
-        page.Find(".ms-query-drawer-saved .ms-query-drawer-pick").Click();
+        // The run in flight renders the panel on its own, so the find and the click are one dispatcher step.
+        await page.InvokeAsync(() => page.Find(".ms-query-drawer-saved .ms-query-drawer-pick").Click());
 
         page.WaitForAssertion(() => page.Markup.Should().Contain("A query is running"));
         page.Find("#ms-query-linq-where").GetAttribute("value").Should().Be("Total > 5", "the boxes are what the run was asked with");
