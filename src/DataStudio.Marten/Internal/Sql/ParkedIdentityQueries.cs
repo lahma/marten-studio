@@ -35,9 +35,6 @@ internal static class ParkedIdentityQueries
     /// <summary>The table Marten 10 keeps parked identities in, in the event store's schema.</summary>
     public const string Table = "mt_parked_identities";
 
-    /// <summary>The most projection, shard and tenant groups one count read returns; the statement asks for one more, so that hitting the cap is known and said (<see cref="ParkedCounts.Truncated" />).</summary>
-    public const int MaxGroups = 2_000;
-
     /// <summary>The columns of the list, in the order <see cref="ReadRow" /> reads them.</summary>
     private const string ListColumns =
         "p.projection_name, p.projection_version, p.shard_key, p.tenant_id, p.identity, p.identity_type, p.first_failing_seq, p.resume_after, "
@@ -83,7 +80,7 @@ internal static class ParkedIdentityQueries
         ArgumentException.ThrowIfNullOrWhiteSpace(schema);
         ArgumentNullException.ThrowIfNull(current);
 
-        List<NpgsqlParameter> parameters = [Integer("limit", MaxGroups + 1), .. CurrentVersions(current)];
+        List<NpgsqlParameter> parameters = [Integer("limit", ParkedIdentityLimits.MaxCountGroups + 1), .. CurrentVersions(current)];
         StringBuilder sql = new();
 
         sql.Append("select p.projection_name, p.shard_key, p.tenant_id, pg_catalog.count(*), pg_catalog.min(p.parked_at)\n")

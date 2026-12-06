@@ -28,9 +28,6 @@ namespace DataStudio.Fisher.Internal.Sql;
 /// </remarks>
 internal static class FisherParkedIdentityQueries
 {
-    /// <summary>The most projection, shard and tenant groups a count read keeps; the statement asks for one more, which says the read was cut.</summary>
-    public const int MaxGroups = 2_000;
-
     private const string Alias = "p";
 
     private static readonly string[] KeyColumns = ["projection_name", "projection_version", "shard_key", "tenant_id", "identity", "parked_at"];
@@ -88,7 +85,7 @@ internal static class FisherParkedIdentityQueries
         writer.Append("order by ").Column(Alias, "projection_name").Append(", ").Column(Alias, "shard_key").Append(", ").Column(Alias, "tenant_id").Line("");
 
         // One group more than the cap: the extra one is how the read tells "exactly the cap" from "cut", and is never kept.
-        writer.Append("limit ").Value(MaxGroups + 1);
+        writer.Append("limit ").Value(ParkedIdentityLimits.MaxCountGroups + 1);
 
         return writer.Build();
     }

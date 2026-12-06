@@ -67,6 +67,24 @@ internal sealed record ParkedCounts(ParkedAvailability Availability, IReadOnlyLi
     /// <param name="error">What went wrong.</param>
     public static ParkedCounts Failed(EventDataError error) => new(ParkedAvailability.Available, [], error);
 
+    /// <summary>
+    /// The counts of the groups a module's statement read: at most <see cref="ParkedIdentityLimits.MaxCountGroups" /> of them, and <see cref="Truncated" /> when the statement's one extra
+    /// group came back, so a cut is said and never mistaken for "nothing parked" on the projections it cut off.
+    /// </summary>
+    /// <param name="rows">The groups the statement returned, at most one more than the cap.</param>
+    public static ParkedCounts Capped(List<ParkedCount> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        bool truncated = rows.Count > ParkedIdentityLimits.MaxCountGroups;
+        if (truncated)
+        {
+            rows.RemoveRange(ParkedIdentityLimits.MaxCountGroups, rows.Count - ParkedIdentityLimits.MaxCountGroups);
+        }
+
+        return new ParkedCounts(ParkedAvailability.Available, rows) { Truncated = truncated };
+    }
+
     /// <summary>How many identities a projection holds parked, over every shard it runs as.</summary>
     /// <param name="projectionName">The projection's name.</param>
     public long CountOf(string projectionName) =>
@@ -145,6 +163,12 @@ internal static class ParkedIdentityLimits
 
     /// <summary>The page size when the address names none.</summary>
     public const int DefaultPageSize = 50;
+
+    /// <summary>
+    /// The most projection, shard and tenant groups one count read keeps. A module's statement asks for one more, so that hitting the cap is known and said
+    /// (<see cref="ParkedCounts.Capped" />).
+    /// </summary>
+    public const int MaxCountGroups = 2_000;
 }
 
 /// <summary>What one list of parked identities is asking for.</summary>
