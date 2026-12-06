@@ -23,6 +23,11 @@ namespace DataStudio.Kafka.Services;
 /// <para>
 /// <b>Tenants.</b> A broker-per-tenant cluster is one entry per tenant; there is no <c>tenant=</c> on a Kafka address.
 /// </para>
+/// <para>
+/// <b>It stays on its caller's dispatcher.</b> No await here lets go of the caller's context (no <c>ConfigureAwait(false)</c>). Every caller is a
+/// component on its circuit's dispatcher, so <see cref="ClusterChanged" />'s handlers run there, the second as much as the first, and a handler
+/// may draw before it awaits (task 85p5; docs/maintainers/ui.md, "Circuit state stays on the dispatcher").
+/// </para>
 /// </remarks>
 /// <param name="source">Where the entries come from.</param>
 /// <param name="authorization">The cluster policy.</param>
@@ -58,7 +63,7 @@ internal sealed class KafkaState(
 
     private async Task InitializeAsync()
     {
-        IReadOnlyList<KafkaClusterEntry> available = await authorization.FilterClustersAsync(source.Entries).ConfigureAwait(false);
+        IReadOnlyList<KafkaClusterEntry> available = await authorization.FilterClustersAsync(source.Entries);
         string? requested = ReadCluster(navigation.Uri);
 
         KafkaClusterEntry? active = available.FirstOrDefault(x => requested is not null && string.Equals(x.Key, requested, StringComparison.Ordinal))
@@ -82,7 +87,7 @@ internal sealed class KafkaState(
     /// </summary>
     public async Task ApplyAddressAsync()
     {
-        await EnsureInitializedAsync().ConfigureAwait(false);
+        await EnsureInitializedAsync();
 
         string? requested = ReadCluster(navigation.Uri);
         if (requested is null)
@@ -92,7 +97,7 @@ internal sealed class KafkaState(
 
         if (AvailableClusters.Any(x => string.Equals(x.Key, requested, StringComparison.Ordinal)))
         {
-            await SetClusterAsync(requested).ConfigureAwait(false);
+            await SetClusterAsync(requested);
         }
         else if (ActiveCluster is { } active)
         {
@@ -107,7 +112,7 @@ internal sealed class KafkaState(
     /// <param name="key">The key a picker or an address named.</param>
     public async Task SetClusterAsync(string? key)
     {
-        await EnsureInitializedAsync().ConfigureAwait(false);
+        await EnsureInitializedAsync();
 
         KafkaClusterEntry? chosen = AvailableClusters.FirstOrDefault(x => string.Equals(x.Key, key, StringComparison.Ordinal));
         if (chosen is null || ActiveCluster == chosen)
@@ -116,7 +121,7 @@ internal sealed class KafkaState(
         }
 
         ActiveCluster = chosen;
-        await NotifyAsync().ConfigureAwait(false);
+        await NotifyAsync();
     }
 
     /// <summary>The <c>cluster</c> value of <paramref name="uri" />, or <see langword="null" />.</summary>
@@ -147,7 +152,7 @@ internal sealed class KafkaState(
 
         foreach (Func<Task> handler in handlers.GetInvocationList().Cast<Func<Task>>())
         {
-            await handler().ConfigureAwait(false);
+            await handler();
         }
     }
 }
