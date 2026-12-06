@@ -462,6 +462,9 @@ A database shared with other tenants
 [PlacementSharedTables]
 Shared tables
 
+[PlacementTenantsNotAllListed]
+A database whose other tenants are not all listed
+
 [RebuildProjectionAction]
 RebuildProjection
 

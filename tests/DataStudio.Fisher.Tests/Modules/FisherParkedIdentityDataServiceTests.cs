@@ -261,8 +261,9 @@ public class FisherParkedIdentityDataServiceTests
 
                     return true;
                 }
-                catch (IOException)
+                catch (IOException exception) when (exception.HResult == unchecked((int) 0x80070020))
                 {
+                    // ERROR_SHARING_VIOLATION: another handle on the file is still open. Anything else (a missing file, a missing directory) is a real failure and surfaces at once.
                     return false;
                 }
             },
