@@ -199,6 +199,9 @@ Marten's own
 [ParkedBackToProjections]
 Back to the projections
 
+[ParkedCountsTruncated]
+So many projections, shards and tenants have identities parked that the counts stop at the first of them: a projection may show no badge, or a smaller count, though identities are parked there. Open a projection's parked identities to see its own.
+
 [ParkedIdentitiesIntro]
 Identities an async projection parked after an event failed for them: the projection keeps running without them, and Marten retries a parked identity as the store is configured to. Read from mt_parked_identities in the event store's schema; Data Studio only lists them.
 
@@ -215,7 +218,7 @@ No identity is parked here for this projection and shard.
 Nothing parked
 
 [ParkedIdentitiesNotAttributable]
-Marten records this database's parked identities without their tenant, so they cannot be listed for one tenant. Select All tenants to see them.
+Marten records this database's parked identities without their tenant, so they are listed only under All tenants.
 
 [ParkedIdentitiesNotCreated]
 This database's event schema has no mt_parked_identities table yet, so no identity is parked. Marten 10 creates it when it migrates the event store.

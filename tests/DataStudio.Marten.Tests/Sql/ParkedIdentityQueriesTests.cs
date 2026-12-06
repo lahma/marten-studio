@@ -39,7 +39,7 @@ public class ParkedIdentityQueriesTests
             .And.Contain("group by p.projection_name, p.shard_key, p.tenant_id")
             .And.Contain("pg_catalog.count(*)")
             .And.Contain("limit @limit");
-        command.Parameters["limit"].Value.Should().Be(ParkedIdentityQueries.MaxGroups);
+        command.Parameters["limit"].Value.Should().Be(ParkedIdentityQueries.MaxGroups + 1, "one group more than the cap, so that hitting it is known");
 
         // Only each registered projection's current version: the names and versions are two parameter arrays the statement joins on.
         command.CommandText.Should().Contain("join rows from (pg_catalog.unnest(@names), pg_catalog.unnest(@versions))").And.Contain("v.vers = p.projection_version");
