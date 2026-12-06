@@ -301,6 +301,29 @@ internal abstract class StoreText
     /// <summary>What the Dead letters page says when failures park.</summary>
     public abstract string DeadLetterParkingNotice { get; }
 
+    /// <summary>What the Dead letters page's link to the parked identities says, when the store parks failures.</summary>
+    public abstract string DeadLetterParkedLink { get; }
+
+    // ---- Parked identities ----
+
+    /// <summary>The table the store keeps its parked identities in.</summary>
+    public abstract string ParkedIdentitiesTable { get; }
+
+    /// <summary>What the parked identities page says about what the list is, above it.</summary>
+    public abstract string ParkedIdentitiesIntro { get; }
+
+    /// <summary>What the projections page and the parked identities page say when the store's list does not exist yet: one quiet sentence.</summary>
+    public abstract string ParkedIdentitiesNotCreated { get; }
+
+    /// <summary>What the parked identities page says, reached by its address, for a store that does not park an identity.</summary>
+    public abstract string ParkedIdentitiesUnsupported { get; }
+
+    /// <summary>What the parked identities page says when the projection and shard it was opened on hold none in this scope.</summary>
+    public abstract string ParkedIdentitiesNone { get; }
+
+    /// <summary>What the projections page's parked badge says on hover; <paramref name="count" /> is the number, already formatted.</summary>
+    public abstract string ParkedBadgeTitle(string count);
+
     /// <summary>What the Dead letters page says when the host hides the dead-letter type.</summary>
     public abstract string DeadLettersHidden { get; }
 

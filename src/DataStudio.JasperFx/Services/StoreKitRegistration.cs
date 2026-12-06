@@ -51,6 +51,9 @@ internal static class StoreKitRegistration
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, StreamFindContributor>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, EventSequenceFindContributor>());
 
+        // The parked identities' read: a module that parks registers its own before this call; the kit's default is the answer of a store that does not, which draws nothing.
+        services.TryAddScoped<IParkedIdentityDataService, UnsupportedParkedIdentityDataService>();
+
         // The sidebar's dead-letter count and projections dot, read through the same data services the pages read, so the policies apply to a badge as to its page.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<INavIndicatorContributor, StoreNavIndicatorContributor>());
     }

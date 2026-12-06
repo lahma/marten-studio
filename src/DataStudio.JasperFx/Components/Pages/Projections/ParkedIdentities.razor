@@ -1,0 +1,327 @@
+@page "/store/projections/parked"
+@using System.Globalization
+@implements IAsyncDisposable
+@inject IParkedIdentityDataService ParkedData
+@inject StudioState State
+@inject NavigationManager Navigation
+@inject IStoreSettings Settings
+
+<PageTitle>Parked identities</PageTitle>
+
+<div class="ms-page ms-parked-identities">
+    <div class="ms-page-header">
+        <h1 class="ms-page-title">Parked identities</h1>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Projection))
+    {
+        <p class="ms-muted ms-parked-subject">
+            <span class="ms-mono">@Projection</span>@if (!string.IsNullOrWhiteSpace(Shard)) { <span> / shard <span class="ms-mono">@Shard</span></span> }
+            &middot; <a href="@EventLinks.ToProjection(State.ActiveScope, Projection)">Back to the projections</a>
+        </p>
+    }
+
+    <p class="ms-muted ms-parked-intro">@Settings.StoreText.ParkedIdentitiesIntro</p>
+
+    @if (loading)
+    {
+        <LoadingSpinner />
+    }
+    else if (page?.Error is { } error)
+    {
+        <ErrorAlert Message="@error.Display" OnRetry="@(error.CanRetry ? EventCallback.Factory.Create(this, ReloadAsync) : default)" />
+    }
+    else if (page is { Availability: ParkedAvailability.Unsupported })
+    {
+        <div class="ms-empty">
+            <p class="ms-empty-title">@Settings.StoreText.ParkedIdentitiesUnsupported</p>
+        </div>
+    }
+    else if (page is { Availability: ParkedAvailability.NotCreated })
+    {
+        <p class="ms-muted ms-parked-not-created">@Settings.StoreText.ParkedIdentitiesNotCreated</p>
+    }
+    else if (string.IsNullOrWhiteSpace(Projection))
+    {
+        <div class="ms-empty">
+            <p class="ms-empty-title">Open a projection's parked identities</p>
+            <p class="ms-empty-description">
+                Name a projection in the address, or use the badge beside it on the <a href="@EventLinks.To(EventLinks.ProjectionsRoute, State.ActiveScope, [])">projections page</a>.
+            </p>
+        </div>
+    }
+    else if (page is null || page.Rows.Count == 0)
+    {
+        <div class="ms-empty">
+            <p class="ms-empty-title">Nothing parked</p>
+            <p class="ms-empty-description">@Settings.StoreText.ParkedIdentitiesNone</p>
+        </div>
+    }
+    else
+    {
+        <TableScroll Label="Parked identities table">
+            <table class="ms-table ms-parked-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Identity</th>
+                        <th scope="col">Shard</th>
+                        <th scope="col">Tenant</th>
+                        <th scope="col">First failing event</th>
+                        <th scope="col">Exception</th>
+                        <th scope="col">Parked</th>
+                        <th scope="col">Replays</th>
+                        <th scope="col"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (ParkedIdentityRow row in page.Rows)
+                    {
+                        string key = KeyOf(row);
+
+                        <tr class="ms-table-row ms-parked-row" @key="key">
+                            <td class="ms-table-cell ms-table-cell-mono ms-parked-identity" title="@row.IdentityType">@row.Identity</td>
+                            <td class="ms-table-cell ms-table-cell-mono">@row.ShardKey</td>
+                            <td class="ms-table-cell ms-table-cell-mono">@row.TenantId</td>
+                            <td class="ms-table-cell ms-table-cell-mono">#@row.FirstFailingSequence.ToString(CultureInfo.InvariantCulture)</td>
+                            <td class="ms-table-cell ms-truncate" title="@row.FailureCategory">@(row.ExceptionType ?? row.FailureCategory)</td>
+                            <td class="ms-table-cell"><TimeAgo Timestamp="row.ParkedAt" /></td>
+                            <td class="ms-table-cell ms-table-cell-mono">@row.ReplayAttempts.ToString(CultureInfo.InvariantCulture)</td>
+                            <td class="ms-table-cell ms-table-cell-actions">
+                                <button type="button" class="ms-button ms-btn-sm" aria-expanded="@(expanded == key ? "true" : "false")" @onclick="() => Toggle(key)">
+                                    @(expanded == key ? "Hide" : "Details")
+                                </button>
+                            </td>
+                        </tr>
+
+                        @if (expanded == key)
+                        {
+                            <tr class="ms-table-row ms-parked-detail" @key="@(key + "-detail")">
+                                <td class="ms-table-cell" colspan="8">
+                                    <div class="ms-dead-letter-panel">
+                                        @* Text, never markup: an exception message is whatever the failing code wrote. *@
+                                        <pre class="ms-dead-letter-exception">@ExceptionText(row)</pre>
+                                        <dl class="ms-parked-facts">
+                                            <dt>Projection</dt>
+                                            <dd class="ms-mono">@row.ProjectionName (version @row.ProjectionVersion.ToString(CultureInfo.InvariantCulture))</dd>
+                                            <dt>Failure category</dt>
+                                            <dd>@row.FailureCategory</dd>
+                                            <dt>Failing event</dt>
+                                            <dd class="ms-mono ms-parked-identity">@EventText(row)</dd>
+                                            <dt>Resumed after</dt>
+                                            <dd class="ms-mono">#@row.ResumeAfter.ToString(CultureInfo.InvariantCulture)</dd>
+                                            @if (row.LastAttemptAt is { } attempt)
+                                            {
+                                                <dt>Last replay</dt>
+                                                <dd><TimeAgo Timestamp="attempt" />@(row.LastAttemptError is { Length: > 0 } attemptError ? ": " + attemptError : string.Empty)</dd>
+                                            }
+                                            @if (row.RequestedAction is { Length: > 0 } action)
+                                            {
+                                                <dt>Requested</dt>
+                                                <dd>@action@(row.RequestedAt is { } requested ? " " : string.Empty)@if (row.RequestedAt is { } at) { <TimeAgo Timestamp="at" /> }</dd>
+                                            }
+                                        </dl>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </TableScroll>
+
+        <nav class="ms-pagination">
+            @if (OffsetValue > 0)
+            {
+                <a class="ms-button" href="@PageHref(Math.Max(0, OffsetValue - PageSize))">Previous</a>
+            }
+            else
+            {
+                <span class="ms-button ms-btn-disabled" aria-disabled="true">Previous</span>
+            }
+            <span class="ms-pagination-info">from @((OffsetValue + 1).ToString(CultureInfo.InvariantCulture))</span>
+            @if (page.HasMore)
+            {
+                <a class="ms-button" href="@PageHref(OffsetValue + PageSize)">Next</a>
+            }
+        </nav>
+    }
+</div>
+
+@code {
+    private const int PageSize = ParkedIdentityLimits.DefaultPageSize;
+
+    private readonly CancellationTokenSource pageCancellation = new();
+
+    private ParkedIdentityPage? page;
+    private bool loading = true;
+    private string? expanded;
+    private string? signature;
+
+    /// <summary>The projection whose identities are listed.</summary>
+    [SupplyParameterFromQuery(Name = "projection")]
+    public string? Projection { get; set; }
+
+    /// <summary>Only this shard's.</summary>
+    [SupplyParameterFromQuery(Name = "shard")]
+    public string? Shard { get; set; }
+
+    /// <summary>How many to skip.</summary>
+    [SupplyParameterFromQuery(Name = "offset")]
+    public int? Offset { get; set; }
+
+    /// <summary>The store this link is about.</summary>
+    [SupplyParameterFromQuery(Name = EventLinks.StoreKey)]
+    public string? Store { get; set; }
+
+    /// <summary>The database this link is about.</summary>
+    [SupplyParameterFromQuery(Name = EventLinks.DatabaseKey)]
+    public string? Database { get; set; }
+
+    /// <summary>The tenant this link is about.</summary>
+    [SupplyParameterFromQuery(Name = EventLinks.TenantKey)]
+    public string? Tenant { get; set; }
+
+    private int OffsetValue => Math.Max(0, Offset ?? 0);
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.ScopeChanged += OnScopeChangedAsync;
+        await ApplyScopeFromQueryAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        string current = Signature();
+        if (string.Equals(current, signature, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        signature = current;
+        await LoadAsync();
+    }
+
+    private async Task ApplyScopeFromQueryAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Store) && string.IsNullOrWhiteSpace(Database) && string.IsNullOrWhiteSpace(Tenant))
+        {
+            return;
+        }
+
+        StudioScope? active = State.ActiveScope;
+        if (active is not null
+            && string.Equals(active.StoreKey, Store ?? active.StoreKey, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(active.DatabaseId, Database ?? active.DatabaseId, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(active.TenantId ?? string.Empty, Tenant ?? active.TenantId ?? string.Empty, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        await State.SetScopeAsync(Store, Database, Tenant, pageCancellation.Token);
+    }
+
+    private async Task OnScopeChangedAsync()
+    {
+        signature = Signature();
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private Task ReloadAsync()
+    {
+        signature = Signature();
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        StudioScope? scope = State.ActiveScope;
+        expanded = null;
+
+        if (scope is null)
+        {
+            loading = false;
+            return;
+        }
+
+        // The store's answer first, even with no projection named: a store that does not park, or has no list yet, says so in its own words rather than "name a projection".
+        loading = true;
+        StateHasChanged();
+
+        try
+        {
+            page = await ParkedData.ListAsync(
+                scope,
+                new ParkedIdentityQuery { ProjectionName = Projection ?? string.Empty, ShardKey = Shard, Offset = OffsetValue, PageSize = PageSize },
+                pageCancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            page = ParkedIdentityPage.Failed(new EventDataError(exception.Message, null, true));
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void Toggle(string key) => expanded = expanded == key ? null : key;
+
+    /// <summary>One row's identity, as the table's primary key spells it.</summary>
+    private static string KeyOf(ParkedIdentityRow row) =>
+        string.Join(
+            '\u001f',
+            row.ProjectionName,
+            row.ProjectionVersion.ToString(CultureInfo.InvariantCulture),
+            row.ShardKey,
+            row.TenantId,
+            row.Identity);
+
+    private static string ExceptionText(ParkedIdentityRow row) =>
+        (row.ExceptionType ?? row.FailureCategory) + (row.ExceptionMessage is { Length: > 0 } message ? ": " + message : string.Empty);
+
+    private static string EventText(ParkedIdentityRow row)
+    {
+        string[] parts =
+        [
+            .. new[] { row.EventType, row.EventId?.ToString(), row.FailingStream is { Length: > 0 } stream ? "stream " + stream : null }
+                .Where(static x => !string.IsNullOrEmpty(x))
+                .Select(static x => x!),
+        ];
+
+        return parts.Length == 0 ? "(not recorded)" : string.Join("  ", parts);
+    }
+
+    private string PageHref(int offset) =>
+        EventLinks.To(
+            EventLinks.ParkedIdentitiesRoute,
+            State.ActiveScope,
+            [
+                new("projection", Projection),
+                new("shard", Shard),
+                new("offset", offset > 0 ? offset.ToString(CultureInfo.InvariantCulture) : null),
+            ]);
+
+    private string Signature() =>
+        string.Join(
+            '\u001f',
+            State.ActiveScope?.StoreKey,
+            State.ActiveScope?.DatabaseId,
+            State.ActiveScope?.TenantId,
+            Projection,
+            Shard,
+            OffsetValue.ToString(CultureInfo.InvariantCulture));
+
+    public async ValueTask DisposeAsync()
+    {
+        State.ScopeChanged -= OnScopeChangedAsync;
+
+        await pageCancellation.CancelAsync();
+        pageCancellation.Dispose();
+
+        GC.SuppressFinalize(this);
+    }
+}

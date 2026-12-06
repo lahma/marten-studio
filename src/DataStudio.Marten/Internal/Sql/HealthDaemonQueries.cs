@@ -422,6 +422,26 @@ internal static class HealthDaemonQueries
     }
 
     /// <summary>
+    /// D11: the identities each projection has parked, counted over every tenant of the database, with when the oldest was parked
+    /// (<c>mt_parked_identities</c>, Marten 10, marten#6003). The caller reads it only when the shape says the table exists.
+    /// </summary>
+    /// <param name="eventSchema">The event store's schema.</param>
+    /// <remarks>Columns: <c>projection_name</c> (text), <c>parked</c> (bigint), <c>oldest</c> (timestamptz).</remarks>
+    public static HealthQuery ParkedByProjection(string eventSchema)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(eventSchema);
+
+        string sql =
+            "select p.projection_name, pg_catalog.count(*) as parked, pg_catalog.min(p.parked_at) as oldest\n"
+            + "from " + SqlIdentifier.Qualify(eventSchema, ParkedIdentityQueries.Table) + " p\n"
+            + "group by 1\n"
+            + "order by 1\n"
+            + "limit " + MaxShardRows.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        return new HealthQuery(sql, []);
+    }
+
+    /// <summary>
     /// The Explain's first question: every client session in this database whose transaction began before the mark
     /// was pinned, with what Marten's <c>GapLivenessProbe</c> asks of each.
     /// </summary>

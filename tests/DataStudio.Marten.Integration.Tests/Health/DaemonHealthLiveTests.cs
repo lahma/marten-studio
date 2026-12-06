@@ -22,7 +22,7 @@ namespace DataStudio.Marten.Integration.Tests.Health;
 /// </remarks>
 public class DaemonHealthLiveTests(PostgresFixture postgres)
 {
-    private static readonly string[] DaemonCodes = ["D01", "D02", "D03", "D04", "D05", "D06"];
+    private static readonly string[] DaemonCodes = ["D01", "D02", "D03", "D04", "D05", "D06", "D11"];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -39,6 +39,7 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
     [HealthQuiet("D04")]
     [HealthQuiet("D05")]
     [HealthQuiet("D06")]
+    [HealthQuiet("D11")]
     public async Task The_healthy_sample_store_with_a_running_daemon_is_quiet_and_the_sweep_locks_only_what_it_reads()
     {
         const string schema = "h2_daemon_quiet";

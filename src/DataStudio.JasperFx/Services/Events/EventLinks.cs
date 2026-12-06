@@ -50,6 +50,9 @@ internal static class EventLinks
     /// <summary>The dead letters screen.</summary>
     public static string DeadLettersRoute => StoreRoutes.DeadLettersRoute;
 
+    /// <summary>The parked identities of one projection.</summary>
+    public static string ParkedIdentitiesRoute => StoreRoutes.ParkedIdentitiesRoute;
+
     /// <summary>The query-string key the store travels under.</summary>
     public const string StoreKey = "store";
 
@@ -158,6 +161,12 @@ internal static class EventLinks
             new("type", eventType),
             new("own", includeOwn ? "1" : null),
         ]);
+
+    /// <summary>
+    /// A link to the identities one projection parked, optionally one shard's: the projection and shard travel in the query string, as every name here does (D9), and a blank shard is left out.
+    /// </summary>
+    public static string ToParkedIdentities(StudioScope? scope, string projectionName, string? shardKey = null) =>
+        To(ParkedIdentitiesRoute, scope, [new("projection", projectionName), new("shard", shardKey)]);
 
     /// <summary>
     /// The anchor of a projection's row on the Projections page (1.2): <c>projection-</c> and the name, with every character an

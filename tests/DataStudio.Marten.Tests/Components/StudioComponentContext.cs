@@ -68,6 +68,7 @@ internal class StudioComponentContext : BunitContext
         StoreInfo = new FakeStoreInfoService();
         EventData = new FakeEventDataService();
         ProjectionData = new FakeProjectionDataService();
+        ParkedData = new FakeParkedIdentityDataService();
         NavBadges = new FakeNavIndicatorService();
         RelationshipData = new FakeRelationshipDataService();
         DatabaseObjects = new FakeDatabaseObjectService();
@@ -106,6 +107,7 @@ internal class StudioComponentContext : BunitContext
         // them would fail on a component it is not about.
         Services.AddSingleton<IEventDataService>(EventData);
         Services.AddSingleton<IProjectionDataService>(ProjectionData);
+        Services.AddSingleton<IParkedIdentityDataService>(ParkedData);
         Services.AddSingleton<INavIndicatorService>(NavBadges);
 
         // Document detail renders the "referenced by" panel, so every detail test needs this one too. A
@@ -216,6 +218,9 @@ internal class StudioComponentContext : BunitContext
 
     /// <summary>What the projections page - and the Overview's projection tiles - are given.</summary>
     public FakeProjectionDataService ProjectionData { get; }
+
+    /// <summary>What the projections page's parked badges and the parked identities page are given (task x6sz).</summary>
+    public FakeParkedIdentityDataService ParkedData { get; }
 
     /// <summary>What the sidebar's badges are told.</summary>
     public FakeNavIndicatorService NavBadges { get; }

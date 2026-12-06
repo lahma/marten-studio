@@ -309,6 +309,29 @@ internal sealed class MartenStoreText : StoreText
     public override string DeadLetterParkingNotice => "This store's async projections park a failing identity where Marten can park it, and pause the projection where it cannot (StoreOptions.Projections.Errors.ApplyErrors or SerializationErrors is Park, Marten 10's default). Neither case writes a dead letter, so those failures are not listed here: parked identities are Marten's own list.";
 
     /// <inheritdoc />
+    public override string DeadLetterParkedLink => "Show the parked identities";
+
+    // ---- Parked identities ----
+
+    /// <inheritdoc />
+    public override string ParkedIdentitiesTable => "mt_parked_identities";
+
+    /// <inheritdoc />
+    public override string ParkedIdentitiesIntro => "Identities an async projection parked after an event failed for them: the projection keeps running without them, and Marten retries a parked identity as the store is configured to. Read from mt_parked_identities in the event store's schema; Data Studio only lists them.";
+
+    /// <inheritdoc />
+    public override string ParkedIdentitiesNotCreated => "This database's event schema has no mt_parked_identities table yet, so no identity is parked. Marten 10 creates it when it migrates the event store.";
+
+    /// <inheritdoc />
+    public override string ParkedIdentitiesUnsupported => "This store does not park identities.";
+
+    /// <inheritdoc />
+    public override string ParkedIdentitiesNone => "No identity is parked here for this projection and shard.";
+
+    /// <inheritdoc />
+    public override string ParkedBadgeTitle(string count) => "Parked in mt_parked_identities: " + count + ". The projection runs on without them. Open the list.";
+
+    /// <inheritdoc />
     public override string DeadLettersHidden => "Dead letters are hidden by MartenOptions.IsDocumentTypeVisible.";
 
     /// <inheritdoc />

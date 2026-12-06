@@ -216,6 +216,11 @@ internal static class HealthEventQueries
     /// </summary>
     public const string DcbTagVersionTable = "mt_dcb_tag_version";
 
+    /// <summary>
+    /// Marten 10's parked identities (marten#6003, <c>ParkedIdentitiesTable</c>): created with the event store, always, so a database migrated before Marten 10 has none until Marten migrates it.
+    /// </summary>
+    public const string ParkedIdentitiesTable = ParkedIdentityQueries.Table;
+
     /// <summary>The store-global high-water mark's progression row.</summary>
     public const string HighWaterMarkRow = "HighWaterMark";
 
@@ -287,7 +292,7 @@ internal static class HealthEventQueries
 
     /// <summary>The tables <see cref="EventStoreShape" /> asks the catalog about.</summary>
     internal static readonly string[] ShapeTables =
-        [EventsTable, StreamsTable, ProgressionTable, HighWaterSkipsTable, DcbTagVersionTable];
+        [EventsTable, StreamsTable, ProgressionTable, HighWaterSkipsTable, DcbTagVersionTable, ParkedIdentitiesTable];
 
     /// <summary>The tables <see cref="EventStatistics" /> reads <c>pg_stats</c> for.</summary>
     internal static readonly string[] StatisticsTables = [EventsTable, StreamsTable];

@@ -62,6 +62,9 @@ internal static class StoreRoutes
     /// <summary>The dead letters screen.</summary>
     public static string DeadLettersRoute => Page("events/dead-letters");
 
+    /// <summary>The parked identities of one projection.</summary>
+    public static string ParkedIdentitiesRoute => Page("projections/parked");
+
     /// <summary>The Query page's address below the mount: the database kit's page, served at the module's pages segment.</summary>
     public static string QueryRoute => PagesSegment + "/query";
 

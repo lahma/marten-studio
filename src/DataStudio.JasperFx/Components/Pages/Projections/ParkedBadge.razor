@@ -1,0 +1,25 @@
+@using System.Globalization
+@* The identities one projection or shard holds parked, as a warning badge that opens the list. A zero count draws nothing: a projection with nothing parked looks as it did.
+
+   Parameters are primitives for the same reason as everywhere on this screen: a public [Parameter] cannot have an internal type, and every DTO here is internal (D12). *@
+
+@if (Count > 0)
+{
+    <a class="ms-badge ms-chip-warning ms-parked-badge" href="@Href" title="@Title" data-parked-count="@Count">
+        @Count.ToString("N0", CultureInfo.InvariantCulture) parked
+    </a>
+}
+
+@code {
+    /// <summary>How many identities are parked. Zero draws nothing.</summary>
+    [Parameter]
+    public long Count { get; set; }
+
+    /// <summary>The address of the list.</summary>
+    [Parameter]
+    public string Href { get; set; } = string.Empty;
+
+    /// <summary>The badge's hover text, in the store module's words.</summary>
+    [Parameter]
+    public string Title { get; set; } = string.Empty;
+}
