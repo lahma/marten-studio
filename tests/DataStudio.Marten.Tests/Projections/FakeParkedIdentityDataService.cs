@@ -7,6 +7,9 @@ namespace DataStudio.Marten.Tests.Projections;
 /// </summary>
 internal sealed class FakeParkedIdentityDataService : IParkedIdentityDataService
 {
+    /// <summary>Whether the store lists its parked identities at all; a store module that parks and does not list answers <see langword="false" />.</summary>
+    public bool Lists { get; set; } = true;
+
     /// <summary>What the counts read answers; a store that does not park, until a test says otherwise.</summary>
     public ParkedCounts Counts { get; set; } = ParkedCounts.Unsupported;
 
@@ -88,6 +91,9 @@ internal sealed class FakeParkedIdentityDataService : IParkedIdentityDataService
 
         List<ParkedIdentityRow> page = [.. matching.Skip(Math.Max(0, query.Offset)).Take(size)];
 
-        return Task.FromResult(new ParkedIdentityPage(ParkedAvailability.Available, page, matching.Count > Math.Max(0, query.Offset) + size));
+        // As the real service: a place at or beyond the end says where the last page starts.
+        int? lastPage = page.Count == 0 && query.Offset > 0 && matching.Count > 0 ? (matching.Count - 1) / size * size : null;
+
+        return Task.FromResult(new ParkedIdentityPage(ParkedAvailability.Available, page, matching.Count > Math.Max(0, query.Offset) + size, LastPageOffset: lastPage));
     }
 }

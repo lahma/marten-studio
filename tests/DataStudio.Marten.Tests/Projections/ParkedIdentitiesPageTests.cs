@@ -224,7 +224,7 @@ public class ParkedIdentitiesPageTests
     // ---- The Dead letters notice ----
 
     [Fact]
-    public async Task The_dead_letters_notice_links_to_the_parked_identities_when_the_store_parks()
+    public async Task The_dead_letters_notice_links_to_the_projections_page_when_the_list_is_not_filtered_to_one()
     {
         using StudioComponentContext context = await NewContextAsync();
         context.EventData.Shape = context.EventData.Shape with { ParksFailures = true };
@@ -233,7 +233,22 @@ public class ParkedIdentitiesPageTests
         IRenderedComponent<DeadLettersPage> page = context.Render<DeadLettersPage>();
 
         page.Find(".ms-dl-parked-link").TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkedLink);
-        page.Find(".ms-dl-parked-link").GetAttribute("href").Should().StartWith("marten/projections");
+        string href = page.Find(".ms-dl-parked-link").GetAttribute("href")!;
+        href.Should().StartWith("marten/projections").And.NotContain("parked", "an unfiltered list has no projection to open the parked page on");
+    }
+
+    [Fact]
+    public async Task The_dead_letters_notice_links_to_the_parked_page_of_the_projection_and_shard_the_list_is_filtered_to()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.Shape = context.EventData.Shape with { ParksFailures = true };
+        context.EventData.DeadLetters = DeadLetterPage.Empty;
+        context.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("marten/events/dead-letters?projection=Sales&shard=All");
+
+        IRenderedComponent<DeadLettersPage> page = context.Render<DeadLettersPage>();
+
+        string href = page.Find(".ms-dl-parked-link").GetAttribute("href")!;
+        href.Should().StartWith("marten/projections/parked?projection=Sales").And.Contain("shard=All");
     }
 
     [Fact]
@@ -243,6 +258,128 @@ public class ParkedIdentitiesPageTests
         context.EventData.DeadLetters = DeadLetterPage.Empty;
 
         context.Render<DeadLettersPage>().FindAll(".ms-dl-parked-link").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task The_footer_says_which_rows_are_on_screen_in_a_sentence()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        for (int i = 0; i < 51; i++)
+        {
+            context.ParkedData.Rows.Add(FakeParkedIdentityDataService.Row("id-" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        Open(context, "?projection=DailySales");
+
+        IRenderedComponent<ParkedPage> first = context.Render<ParkedPage>();
+        first.WaitForAssertion(() => first.Find(".ms-pagination-info").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedRowsRange("1", "50")), TimeSpan.FromSeconds(5));
+
+        using StudioComponentContext other = await NewContextAsync();
+        for (int i = 0; i < 51; i++)
+        {
+            other.ParkedData.Rows.Add(FakeParkedIdentityDataService.Row("id-" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        Open(other, "?projection=DailySales&offset=50");
+
+        IRenderedComponent<ParkedPage> last = other.Render<ParkedPage>();
+        last.WaitForAssertion(() => last.Find(".ms-pagination-info").TextContent.Trim().Should().Be("Rows 51 to 51"), TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task A_place_beyond_the_end_says_nothing_is_parked_and_links_back_to_the_last_page()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        for (int i = 0; i < 120; i++)
+        {
+            context.ParkedData.Rows.Add(FakeParkedIdentityDataService.Row("id-" + i.ToString("D3", System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        Open(context, "?projection=DailySales&offset=500");
+
+        IRenderedComponent<ParkedPage> page = context.Render<ParkedPage>();
+
+        page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesNoneTitle), TimeSpan.FromSeconds(5));
+        page.Find(".ms-parked-last-page").GetAttribute("href").Should().Contain("projection=DailySales").And.Contain("offset=100", "120 rows in pages of 50: the last page starts at 100");
+    }
+
+    [Fact]
+    public async Task Nothing_parked_at_the_start_has_no_way_back_because_there_is_nowhere_to_go()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        Open(context, "?projection=DailySales");
+
+        IRenderedComponent<ParkedPage> page = context.Render<ParkedPage>();
+
+        page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesNoneTitle), TimeSpan.FromSeconds(5));
+        page.FindAll(".ms-parked-last-page").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task An_address_naming_no_projection_asks_for_one_in_the_stores_words()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        Open(context, string.Empty);
+
+        IRenderedComponent<ParkedPage> page = context.Render<ParkedPage>();
+
+        page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesNoProjectionTitle), TimeSpan.FromSeconds(5));
+        page.Find(".ms-empty-description").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesNoProjection);
+    }
+
+    // ---- A store module that parks and does not list ----
+
+    [Fact]
+    public async Task A_store_that_parks_but_does_not_list_offers_no_link_on_the_dead_letters_page()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.Shape = context.EventData.Shape with { ParksFailures = true };
+        context.EventData.DeadLetters = DeadLetterPage.Empty;
+        context.ParkedData.Lists = false;
+
+        IRenderedComponent<DeadLettersPage> page = context.Render<DeadLettersPage>();
+
+        page.Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkingNotice, "the notice is still true of the store");
+        page.FindAll(".ms-dl-parked-link, .ms-dl-parked-link-line").Should().BeEmpty("there is nowhere to send the visitor");
+    }
+
+    [Fact]
+    public async Task A_store_that_does_not_list_says_only_that_on_the_parked_page_and_reads_nothing()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.ParkedData.Lists = false;
+        context.ParkedData.Rows.Add(FakeParkedIdentityDataService.Row("id-1"));
+        Open(context, "?projection=DailySales");
+
+        IRenderedComponent<ParkedPage> page = context.Render<ParkedPage>();
+
+        page.WaitForAssertion(() => page.Find(".ms-empty-title").TextContent.Trim().Should().Be(MartenStoreText.Instance.ParkedIdentitiesUnsupported), TimeSpan.FromSeconds(5));
+        page.FindAll(".ms-parked-intro, .ms-parked-row, .ms-parked-subject").Should().BeEmpty();
+        context.ParkedData.Queries.Should().BeEmpty();
+    }
+
+    // ---- What a badge counts ----
+
+    [Fact]
+    public async Task A_per_tenant_shard_row_counts_its_own_tenants_identities_and_the_projection_row_counts_the_scope()
+    {
+        using StudioComponentContext context = await NewContextAsync();
+        context.ProjectionData.WithTenantShards("Sales", "acme", "globex");
+        context.ParkedData.WithCounts(new ParkedCount("Sales", "All", 2, null, "acme"), new ParkedCount("Sales", "All", 5, null, "globex"));
+
+        IRenderedComponent<ProjectionsPage> page = context.Render<ProjectionsPage>();
+
+        page.WaitForAssertion(() => page.FindAll("[data-shard] .ms-parked-badge").Count.Should().Be(2), TimeSpan.FromSeconds(5));
+
+        page.Find("#projection-Sales .ms-parked-badge").TextContent.Trim().Should().Be("7 parked", "the projection row keeps its total within the scope");
+
+        var acme = page.Find("[data-shard='Sales:All:acme'] .ms-parked-badge");
+        acme.TextContent.Trim().Should().Be("2 parked");
+        acme.GetAttribute("href").Should().Contain("tenant=acme").And.Contain("projection=Sales");
+
+        var globex = page.Find("[data-shard='Sales:All:globex'] .ms-parked-badge");
+        globex.TextContent.Trim().Should().Be("5 parked");
+        globex.GetAttribute("href").Should().Contain("tenant=globex");
     }
 
     // ---- The model ----

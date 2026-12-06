@@ -18017,3 +18017,39 @@ dialog.ms-modal::backdrop {
     overflow-wrap: anywhere;
     word-break: break-word;
 }
+
+/* ===== 3.0 (task x6sz follow-up): the parked-identities badge and page, after the review and the browser check ===== */
+
+/* The badge sits after a name, a lifecycle badge or a status, and had no gap from it ("ASYNC3 PARKED", "Running250 parked"). */
+.ms-parked-badge {
+    margin-inline-start: var(--ms-space-sm);
+}
+
+/* An expanded exception wraps inside the table's scroll region rather than widening it (390 px): a long message and a long stack are one unbroken line otherwise. */
+.ms-parked-detail .ms-dead-letter-exception,
+.ms-parked-detail .ms-parked-facts dd {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+/* The detail row spans the whole table, which is wider than a narrow screen's scroll region: the panel is as wide as the region and stays at its left edge while the table scrolls under it. */
+.ms-table-scroll:has(.ms-parked-table) {
+    container-type: inline-size;
+}
+
+/* A table clips its own overflow (its rounded corners), and a clipped table is the scroll container a sticky panel would stick to: this one lets the region be it. */
+.ms-parked-table {
+    overflow: visible;
+}
+
+.ms-parked-detail .ms-dead-letter-panel {
+    position: sticky;
+    inset-inline-start: 0;
+    box-sizing: border-box;
+    width: calc(100cqw - 2 * var(--ms-space-md) - 4px);
+    min-width: 0;
+    max-width: 100%;
+}

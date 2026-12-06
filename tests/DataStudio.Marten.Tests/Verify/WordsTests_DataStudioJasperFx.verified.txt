@@ -196,17 +196,26 @@
 [OwnEventsPrefix]
 <OwnEventsPrefix>
 
+[ParkedBackToProjections]
+<ParkedBackToProjections>
+
 [ParkedIdentitiesIntro]
 <ParkedIdentitiesIntro>
+
+[ParkedIdentitiesNoProjection]
+<ParkedIdentitiesNoProjection>
+
+[ParkedIdentitiesNoProjectionTitle]
+<ParkedIdentitiesNoProjectionTitle>
 
 [ParkedIdentitiesNone]
 <ParkedIdentitiesNone>
 
+[ParkedIdentitiesNoneTitle]
+<ParkedIdentitiesNoneTitle>
+
 [ParkedIdentitiesNotCreated]
 <ParkedIdentitiesNotCreated>
-
-[ParkedIdentitiesTable]
-<ParkedIdentitiesTable>
 
 [ParkedIdentitiesUnsupported]
 <ParkedIdentitiesUnsupported>
@@ -426,6 +435,12 @@
 
 [ParkedBadgeTitle("<count>")]
 <ParkedBadgeTitle(<count>)>
+
+[ParkedIdentitiesReadFailed("<detail>")]
+<ParkedIdentitiesReadFailed(<detail>)>
+
+[ParkedRowsRange("<first>", "<last>")]
+<ParkedRowsRange(<first>, <last>)>
 
 [ProjectionOwnedEditRefusal("<id>")]
 <ProjectionOwnedEditRefusal(<id>)>
