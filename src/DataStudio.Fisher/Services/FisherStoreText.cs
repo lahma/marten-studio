@@ -333,6 +333,33 @@ internal sealed class FisherStoreText : StoreText
     public override string DeadLetterParkingNotice => "This store's async projections park a failing identity where Fisher can park it, and pause the projection where it cannot (StoreOptions.Projections.Errors.ApplyErrors or SerializationErrors is Park, Fisher's default). Neither case writes a dead letter, so those failures are not listed here: parked identities are Fisher's own list, in fi_parked_identities.";
 
     /// <inheritdoc />
+    /// <remarks>Not reached: Data Studio does not list a Fisher store's parked identities yet, so the Dead letters page offers no link to them.</remarks>
+    public override string DeadLetterParkedLink => "Show the parked identities";
+
+    /// <inheritdoc />
+    public override string ParkedIdentitiesTable => "fi_parked_identities";
+
+    /// <inheritdoc />
+    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
+    public override string ParkedIdentitiesIntro => "Identities an async projection parked after an event failed for them, read from fi_parked_identities.";
+
+    /// <inheritdoc />
+    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
+    public override string ParkedIdentitiesNotCreated => "This store's file has no fi_parked_identities table yet, so no identity is parked.";
+
+    /// <inheritdoc />
+    /// <remarks>Fisher parks a failing identity in <c>fi_parked_identities</c>; the module does not list it yet, and a store module that does not list it answers every read with this.</remarks>
+    public override string ParkedIdentitiesUnsupported => "Data Studio does not list this store's parked identities yet.";
+
+    /// <inheritdoc />
+    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
+    public override string ParkedIdentitiesNone => "No identity is parked here for this projection and shard.";
+
+    /// <inheritdoc />
+    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
+    public override string ParkedBadgeTitle(string count) => "Parked in fi_parked_identities: " + count + ". Open the list.";
+
+    /// <inheritdoc />
     /// <remarks>Not reached: the module has no option that hides a document type.</remarks>
     public override string DeadLettersHidden => "Dead letters are hidden by the host's configuration.";
 

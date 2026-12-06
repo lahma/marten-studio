@@ -18,6 +18,10 @@
                means for them. *@
             <span class="ms-badge ms-projection-rebuilding" title="@("Being rebuilt " + (RebuildingBy ?? string.Empty))">rebuilding</span>
         }
+        @if (ParkedCount > 0)
+        {
+            <ParkedBadge Count="ParkedCount" Href="@ParkedHref" Title="@ParkedTitle" />
+        }
         @if (FlowHref is { Length: > 0 })
         {
             <a class="ms-projection-flow-link" href="@FlowHref" aria-label="@("Show its flow: " + Name)" title="@("Draw only " + Name + " and the event types it reads and what it writes")">Show its flow</a>
@@ -79,6 +83,18 @@
     /// <summary>The link to the Event flow drawn for this projection alone (1.2), or <see langword="null" /> for none.</summary>
     [Parameter]
     public string? FlowHref { get; set; }
+
+    /// <summary>How many identities the projection holds parked, over every shard it runs as (zero draws nothing).</summary>
+    [Parameter]
+    public long ParkedCount { get; set; }
+
+    /// <summary>The address of the projection's parked identities.</summary>
+    [Parameter]
+    public string? ParkedHref { get; set; }
+
+    /// <summary>The parked badge's hover text, in the store module's words.</summary>
+    [Parameter]
+    public string? ParkedTitle { get; set; }
 
     /// <summary>Who is rebuilding it, for the badge's hover text ("by Data Studio").</summary>
     [Parameter]

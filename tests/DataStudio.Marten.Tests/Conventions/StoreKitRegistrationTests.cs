@@ -61,6 +61,7 @@ public class StoreKitRegistrationTests
             (typeof(IFindContributor), ServiceLifetime.Scoped),
             (typeof(IFindContributor), ServiceLifetime.Scoped),
             (typeof(IFindContributor), ServiceLifetime.Scoped),
+            (typeof(IParkedIdentityDataService), ServiceLifetime.Scoped),
             (typeof(INavIndicatorContributor), ServiceLifetime.Scoped),
         ];
 

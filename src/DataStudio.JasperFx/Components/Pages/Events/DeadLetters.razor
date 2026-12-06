@@ -39,6 +39,7 @@
     @if (!IsGroupedView && shape is { ParksFailures: true })
     {
         <p class="ms-muted ms-dl-parked-notice">@Settings.StoreText.DeadLetterParkingNotice</p>
+        <p class="ms-dl-parked-link-line"><a class="ms-dl-parked-link" href="@ParkedHref">@Settings.StoreText.DeadLetterParkedLink</a></p>
     }
     <DeadLetterViewBar Grouped="@IsGroupedView" Group="@Group" />
     @if (IsGroupedView)
@@ -1192,6 +1193,15 @@
     /// conjoined - so a stream id two tenants share opens that tenant's stream rather than the stream page's "choose a
     /// tenant" answer (SEC1-fix5). Elsewhere the link keeps the scope as selected.
     /// </summary>
+    /// <summary>
+    /// Where the notice's link goes: the parked identities of the projection (and shard) the list is filtered to, and the projections page, where every projection's count is a badge, when it is not
+    /// filtered to one.
+    /// </summary>
+    private string ParkedHref =>
+        string.IsNullOrWhiteSpace(Projection)
+            ? EventLinks.To(EventLinks.ProjectionsRoute, State.ActiveScope, [])
+            : EventLinks.ToParkedIdentities(State.ActiveScope, Projection, Shard);
+
     private string StreamHref(string streamId, string? eventTenantId) =>
         EventLinks.ToStream(
             State.ActiveScope is { TenantId: null } all && shape is { EventsConjoined: true } && !string.IsNullOrEmpty(eventTenantId)

@@ -2,7 +2,7 @@
 
 These checks answer the question asked most often: **why aren't my projections moving?** They read
 `mt_event_progression` (a few dozen rows), the event sequence, two primary-key probes of `mt_events`, the
-dead-letter table, and - only when there is work and no healthy daemon in this process - `pg_locks`. Every read
+dead-letter and parked-identities tables, and - only when there is work and no healthy daemon in this process - `pg_locks`. Every read
 runs in the advisor's read-only transaction at the health cadence (`HealthInterval`, 60 s by default), never on
 a page's poll, and takes only the `AccessShareLock` a plain read takes on what it reads, and none on a table
 your documents are stored in. Each finding is about the database as a whole, so it is shown to a visitor the
@@ -567,3 +567,20 @@ The read leaves out, by name, the rows that are certainly registered, so a store
 one short read; it returns at most 1,000 rows, and the finding says so when it stopped there. A finding about a projection
 this store still registers carries the document types it writes, so one that writes a type `IsDocumentTypeVisible` hides
 is never named; the name of a projection that is no longer registered is shown as the row spells it.
+
+## D11 Identities parked
+
+**Warning.** Marten module only. A projection has identities parked in `mt_parked_identities` (Marten 10, marten#6003). One finding per projection,
+with how many are parked and when the oldest was parked.
+
+With Marten 10's defaults (`Projections.Errors.ApplyErrors` and `SerializationErrors` are `Park`) an async projection that fails on an event parks the
+identity - a stream's aggregate, a slice's document - and keeps running. The projection reads as healthy, no dead letter is written and no shard is paused,
+so D05 and D06 are quiet, while whatever the projection builds for that identity stops being updated. Marten retries a parked identity as the store is
+configured to; until it is replayed or discarded the identity is stale. The finding's link opens the parked identities page for the projection, which
+lists each identity with its exception.
+
+Counted raw from `mt_parked_identities`, grouped by projection, for every tenant of the database: the sweep is the database's, and the page the link opens
+shows the tenant the scope names. The table is found by the catalog read the event checks share, and a database whose event schema has none - migrated before Marten
+10, with no migration since, under an `AutoCreate` that does not migrate it - gets no finding and no log line above Debug: the studio never creates it (hard
+rule 14). A projection that writes a document type `IsDocumentTypeVisible` hides is never named. The check changes nothing: replaying or discarding a parked
+identity is Marten's.

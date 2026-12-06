@@ -222,6 +222,9 @@ public static class MartenDataStudioBuilderExtensions
         services.TryAddScoped<DaemonAccessor>();
         services.TryAddScoped<IProjectionDataService, ProjectionDataService>();
 
+        // Marten 10's parked identities, read-only (marten#6003): the kit's default would answer "this store does not park", so this module's own is registered before the kit's registration below.
+        services.TryAddScoped<IParkedIdentityDataService, ParkedIdentityDataService>();
+
         // The store kit's holes, filled with this module's components (Postgres-module health and what-if), then the kit's own registration, after the module's seams.
         services.TryAddSingleton(MartenStoreSlots.Instance);
         StoreKitRegistration.AddStoreKit(services);

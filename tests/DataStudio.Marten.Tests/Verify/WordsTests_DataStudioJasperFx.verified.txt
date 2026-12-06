@@ -67,6 +67,9 @@
 [DeadLetterNothingLeft]
 <DeadLetterNothingLeft>
 
+[DeadLetterParkedLink]
+<DeadLetterParkedLink>
+
 [DeadLetterParkingNotice]
 <DeadLetterParkingNotice>
 
@@ -192,6 +195,21 @@
 
 [OwnEventsPrefix]
 <OwnEventsPrefix>
+
+[ParkedIdentitiesIntro]
+<ParkedIdentitiesIntro>
+
+[ParkedIdentitiesNone]
+<ParkedIdentitiesNone>
+
+[ParkedIdentitiesNotCreated]
+<ParkedIdentitiesNotCreated>
+
+[ParkedIdentitiesTable]
+<ParkedIdentitiesTable>
+
+[ParkedIdentitiesUnsupported]
+<ParkedIdentitiesUnsupported>
 
 [PickCollectionLead]
 <PickCollectionLead>
@@ -405,6 +423,9 @@
 
 [OrphanRemovalCall("a"b\c")]
 <OrphanRemovalCall(a"b\c)>
+
+[ParkedBadgeTitle("<count>")]
+<ParkedBadgeTitle(<count>)>
 
 [ProjectionOwnedEditRefusal("<id>")]
 <ProjectionOwnedEditRefusal(<id>)>

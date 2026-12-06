@@ -99,7 +99,7 @@ register are never read through Marten's reader, which would register them on yo
 stored names alone. *Dead letters* lists the daemon's failures with the exception (on Marten 10's defaults,
 `Projections.Errors.ApplyErrors` and `SerializationErrors` being `Park`, the async projections park a failing identity where Marten
 can park it and pause the projection where it cannot; neither case writes a dead letter, so those failures are not listed here, and
-the page says so in one sentence naming the setting), and with `ManageDeadLetters`
+the page says so in one sentence naming the setting, with a link to where the parked identities are listed), and with `ManageDeadLetters`
 discards a record, marks the underlying event as skipped — only on a store whose
 `StoreOptions.Events.EnableEventSkippingInProjectionsOrSubscriptions` is on, because with it off the daemon would go on applying
 a skipped event, and the page offers nothing the service would refuse —
@@ -130,7 +130,13 @@ Remove button on each row the daemon does not still read. A rebuild
 outlives the circuit that started it and is tracked by name. A composite projection's members, whose
 progression rows its own shard advances in one batch, are listed under it and offer no Start or Stop of their
 own. Where no daemon is hosted in this process,
-the page says so — that is a value, not an error, and the studio never starts a daemon of its own. Each
+the page says so — that is a value, not an error, and the studio never starts a daemon of its own. A projection or shard
+that has identities parked (Marten 10's default for a failing apply or serialization: the failing identity is recorded in
+`mt_parked_identities` and the projection runs on) carries a warning badge with the count, which opens *Parked identities* for it: the identities with their
+exception, first failing event, when they were parked and how often they were replayed, paged and with the exception text expandable. A read, under the
+store policy and with no capability: a visitor pinned to one tenant sees only that tenant's, and a database whose event schema has no such table yet gets one
+sentence, not a badge per row. Replaying or discarding an identity is Marten's; the page says it is parked and nothing more. Health check D11 raises a warning
+for each projection that has some. Each
 shard also shows when it last progressed and a small chart of its position against the high water, drawn from the
 screen's own samples, with a stalled colouring, a trend arrow and an estimated catch-up — and, while it is rebuilt,
 when the rebuild should finish, measured from the rebuild's own samples; a rebuild in progress is a state on its row,

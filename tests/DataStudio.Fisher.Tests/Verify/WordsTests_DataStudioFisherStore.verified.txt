@@ -67,6 +67,9 @@ not in fi_events
 [DeadLetterNothingLeft]
 Every event of this group that this scope can see is skipped already, or no longer in fi_events.
 
+[DeadLetterParkedLink]
+Show the parked identities
+
 [DeadLetterParkingNotice]
 This store's async projections park a failing identity where Fisher can park it, and pause the projection where it cannot (StoreOptions.Projections.Errors.ApplyErrors or SerializationErrors is Park, Fisher's default). Neither case writes a dead letter, so those failures are not listed here: parked identities are Fisher's own list, in fi_parked_identities.
 
@@ -192,6 +195,21 @@ Fisher's own events
 
 [OwnEventsPrefix]
 Fisher's own 
+
+[ParkedIdentitiesIntro]
+Identities an async projection parked after an event failed for them, read from fi_parked_identities.
+
+[ParkedIdentitiesNone]
+No identity is parked here for this projection and shard.
+
+[ParkedIdentitiesNotCreated]
+This store's file has no fi_parked_identities table yet, so no identity is parked.
+
+[ParkedIdentitiesTable]
+fi_parked_identities
+
+[ParkedIdentitiesUnsupported]
+Data Studio does not list this store's parked identities yet.
 
 [PickCollectionLead]
 Every document type this application registered with Fisher is on the left, with the tables the database has that no mapping claims underneath them. Everything the studio shows here it learned from
@@ -405,6 +423,9 @@ await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("<nam
 
 [OrphanRemovalCall("a"b\c")]
 await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("a\"b\\c");
+
+[ParkedBadgeTitle("<count>")]
+Parked in fi_parked_identities: <count>. Open the list.
 
 [ProjectionOwnedEditRefusal("<id>")]
 The document '<id>' is written by a projection from the events it reads: the projection rewrites it at the next event that touches it, and a revision it keeps as its stream's version would be moved off it. Change the events, or rebuild the projection.
