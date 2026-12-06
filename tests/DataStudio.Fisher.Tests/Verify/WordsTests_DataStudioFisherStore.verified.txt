@@ -292,6 +292,9 @@ SQLite has not analysed this table yet, so only the lowest and highest ids were 
 [ShapeTableMissing]
 Fisher has not created this table in this database yet, so there is nothing to check.
 
+[SharedDatabaseHoldsUntenantedCollections]
+false
+
 [SkippingOffMessage]
 Fisher records no skipped events, so there is nothing to skip here.
 
@@ -345,6 +348,9 @@ Too large to scan: reading the most recently changed documents ran past the stud
 
 [UnclaimedShardName]
 Not a shard name Fisher writes, so nothing this store registers claims it.
+
+[UntenantedInSharedDatabaseNote]
+Collections that are not tenanted in a database several tenants share are counted on that database's own pages.
 
 [UpsertFunctionTitle]
 SQLite has no stored functions, so Fisher writes this collection with statements of its own; the studio never calls them directly

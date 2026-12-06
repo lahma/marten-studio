@@ -92,7 +92,7 @@ internal sealed record TenantRow(
     TenantCell? Projections,
     string? ReadProblem);
 
-/// <summary>The whole-table numbers no tenant owns: the visible single-tenanted collections of the scope's database.</summary>
+/// <summary>The whole-table numbers no tenant owns: the visible collections that are not tenanted, of a store with one database, where every tenant shares them.</summary>
 /// <param name="Collections">How many collections.</param>
 /// <param name="Documents">Their estimated documents, summed, as a cell.</param>
 internal sealed record TenantSharedRow(int Collections, TenantCell Documents);
@@ -148,8 +148,14 @@ internal sealed record TenantOverview
     /// <summary>Captions under the table: "includes soft-deleted documents", "includes archived events".</summary>
     public IReadOnlyList<string> Captions { get; init; } = [];
 
-    /// <summary>The footer row, or <see langword="null" />.</summary>
+    /// <summary>The footer row, or <see langword="null" />: only a store with one database has one, because only there is a collection that is not tenanted shared by every tenant.</summary>
     public TenantSharedRow? Shared { get; init; }
+
+    /// <summary>
+    /// A row of the page is in a database that is not one tenant's alone, on a store of several databases, which holds collections that are not tenanted: they are not every tenant's (no footer) and not one tenant's
+    /// (no row counts them), and the page says so in <c>StoreText.UntenantedInSharedDatabaseNote</c>. Decided from configuration alone; nothing is read for it.
+    /// </summary>
+    public bool UntenantedNotCounted { get; init; }
 
     /// <summary>The overview of a scope that could not be given.</summary>
     public static TenantOverview Refused(TenantOverviewRefusal refusal, string reason) => new() { Refusal = refusal, Reason = reason };

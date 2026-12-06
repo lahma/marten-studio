@@ -292,6 +292,9 @@ PostgreSQL has not analysed this table yet, so only the lowest and highest ids w
 [ShapeTableMissing]
 Marten has not created this table in this database yet, so there is nothing to check.
 
+[SharedDatabaseHoldsUntenantedCollections]
+true
+
 [SkippingOffMessage]
 This store does not skip events: StoreOptions.Events.EnableEventSkippingInProjectionsOrSubscriptions is off, so the daemon would still apply an event marked as skipped. Marking it would change nothing.
 
@@ -345,6 +348,9 @@ Too large to scan: reading the most recently changed documents ran past the stud
 
 [UnclaimedShardName]
 Not a shard name Marten writes, so nothing this store registers claims it.
+
+[UntenantedInSharedDatabaseNote]
+Collections that are not tenanted in a database several tenants share are counted on that database's own pages.
 
 [UpsertFunctionTitle]
 Marten writes this collection through this function; the studio never calls it directly

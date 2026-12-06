@@ -292,6 +292,9 @@ No such projection
 [ShapeTableMissing]
 <ShapeTableMissing>
 
+[SharedDatabaseHoldsUntenantedCollections]
+true
+
 [SkippingOffMessage]
 <SkippingOffMessage>
 
@@ -345,6 +348,9 @@ No such projection
 
 [UnclaimedShardName]
 <UnclaimedShardName>
+
+[UntenantedInSharedDatabaseNote]
+Collections that are not tenanted in a database several tenants share are counted on that database's own pages.
 
 [UpsertFunctionTitle]
 <UpsertFunctionTitle>

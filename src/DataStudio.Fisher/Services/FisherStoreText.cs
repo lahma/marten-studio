@@ -140,6 +140,10 @@ internal sealed class FisherStoreText : StoreText
     public override string KnownTenantIdsName => "the store's tenancy";
 
     /// <inheritdoc />
+    /// <remarks>Fisher refuses a collection with no tenant column in a file several tenants share (fisher#257), so a shared file holds none and the Tenants page never says where they are counted.</remarks>
+    public override bool SharedDatabaseHoldsUntenantedCollections => false;
+
+    /// <inheritdoc />
     public override string ConnectionSectionTitle => "Connection";
 
     /// <inheritdoc />
