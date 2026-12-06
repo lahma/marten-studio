@@ -9,6 +9,7 @@ using Fallout.Components;
 // One Linux job. FetchDepth = 0 because the changelog-driven version and GitRepository want the full
 // history. Test pulls in Browsers (Build.Browsers.cs), which installs Chromium on CI, so the browser
 // suite really runs on every push and pull request rather than skipping itself into a green tick.
+// release/2.0 is the 2.0 maintenance line (2.0.3 on, after 3.0 work took main), and builds as main does.
 //
 // CacheIncludePatterns replaces Fallout's default of [".fallout/temp", "~/.nuget/packages"] because
 // ~/.cache/ms-playwright has to be in it: a Chromium download is ~150 MB and dwarfs everything else
@@ -18,8 +19,8 @@ using Fallout.Components;
     "build",
     GitHubActionsImage.UbuntuLatest,
     FetchDepth = 0,
-    OnPushBranches = ["main"],
-    OnPullRequestBranches = ["main"],
+    OnPushBranches = ["main", "release/2.0"],
+    OnPullRequestBranches = ["main", "release/2.0"],
     ConcurrencyGroup = "${{ github.workflow }}-${{ github.ref }}",
     ConcurrencyCancelInProgress = true,
     CacheIncludePatterns = ["~/.nuget/packages", "~/.cache/ms-playwright"],
@@ -66,8 +67,8 @@ using Fallout.Components;
     "marten-latest",
     GitHubActionsImage.UbuntuLatest,
     FetchDepth = 0,
-    OnPushBranches = ["main"],
-    OnPullRequestBranches = ["main"],
+    OnPushBranches = ["main", "release/2.0"],
+    OnPullRequestBranches = ["main", "release/2.0"],
     ConcurrencyGroup = "${{ github.workflow }}-${{ github.ref }}",
     ConcurrencyCancelInProgress = true,
     CacheIncludePatterns = ["~/.nuget/packages", "~/.cache/ms-playwright"],
