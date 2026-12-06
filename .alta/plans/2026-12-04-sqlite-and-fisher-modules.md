@@ -276,9 +276,9 @@ Phase 1 merged to main on 2026-12-04 (PR #130, `45ab97cda`).
 
 ### Phase 4: the Fisher module
 
-- [ ] 4.1 The package, and a budget entry for `Fisher` at `[2.0.0-rc.4, 3.0.0)`, raised to 2.0.0 at Fisher's GA. The
-  public surface and its baseline, the version guards, and `AddFisher()` refused beside `AddSqlite()`. (P401A/A2: all but
-  packing, which is P404's.)
+- [x] 4.1 The package, and a budget entry for `Fisher` at `[2.0.0-rc.4, 3.0.0)`, raised to 2.0.0 at Fisher's GA. The
+  public surface and its baseline, the version guards, and `AddFisher()` refused beside `AddSqlite()`. (P401A/A2; packed as
+  the fourteenth package by P404, which also makes a stable 3.0.0 wait for Fisher 2.0.0: NU5104.)
 - [x] 4.2 The store registry (the `IDocumentStore` and every `AddFisherStore<T>` store) and the source provider over
   `ITenancy`. Tenant discovery for conjoined tenancy, from `fi_streams` and the document tables. (P401B/B2.)
 - [x] 4.3 The reads, in `src/DataStudio.Fisher/Internal/Sql/`: documents, streams, events, event types, tags, natural
@@ -289,10 +289,10 @@ Phase 1 merged to main on 2026-12-04 (PR #130, `45ab97cda`).
 - [x] 4.5 Fisher's Configuration and Schema pages. (P401D/D2, P402-6, U2.)
 - [x] 4.6 The SQLite module's seams: ownership of the `fi_` tables, relationship nodes, find by document id, stream id
   and sequence, and nav indicators. (P401E/E2, P401G, P402-6, P402-7: the store kit's pages served at `fisher`.)
-- [ ] 4.7 `samples/DataStudio.Sample.Fisher`, reusing the Marten sample's events and aggregates where they name no
+- [x] 4.7 `samples/DataStudio.Sample.Fisher`, reusing the Marten sample's events and aggregates where they name no
   store. `tests/DataStudio.Fisher.Tests` on real files; the browser suite; the CHANGELOG and `docs/fisher.md`. (The sample
   and the suite: P401F/F2 and every packet since; a real-browser walk, UI-4, fixed in U1 and U2, and walked again in UI-5; the
-  browser suite: P403; the docs, the CHANGELOG and packing: P404.)
+  browser suite: P403; the docs, the CHANGELOG and packing: P404; the fixes UI-5 and P403 found: U3 and U4.)
 
 ## How it is verified
 
@@ -302,12 +302,15 @@ Phase 1 merged to main on 2026-12-04 (PR #130, `45ab97cda`).
 - [x] SQLite, a read never writes (P208A: the browser suite's walk; the only files a read adds are the `-shm` and empty `-wal` a read-only
   open of a WAL database makes): after every page has been visited, each file's bytes, its `-wal` size and
   `PRAGMA data_version` are unchanged, and a missing file has not been created.
-- [ ] The console's guard refuses `ATTACH`, `INSERT`, `PRAGMA journal_mode = DELETE` and `load_extension`, and stops a
-  runaway `WITH RECURSIVE` within its budget.
-- [ ] Fisher, a read never provisions: under `AutoCreate.None`, a document type whose table was never created is shown
-  as not created; visiting a runtime tenant's pages does not migrate its file.
-- [ ] `Pack` builds every package and asserts the exact pins, and `studio-ui-verifier` checks both samples in a real
-  browser.
+- [x] The console's guard refuses `ATTACH`, `INSERT`, `PRAGMA journal_mode = DELETE` and `load_extension`, and stops a
+  runaway `WITH RECURSIVE` within its budget. (Phase 2: `SqliteReadGuardTests`, `SqliteAuthorizerTests`,
+  `SqliteStatementRunnerTests`, `SqliteConsoleStatementTests`, `SqliteConsoleLimitsTests`; task p9dr's limits.)
+- [x] Fisher, a read never provisions: under `AutoCreate.None`, a document type whose table was never created is shown
+  as not created; visiting a runtime tenant's pages does not migrate its file. (P403's `FisherReadNeverProvisionsBrowserTests`:
+  every page over a folder built through Fisher with one table dropped leaves each file's bytes, `-wal` size and
+  `PRAGMA data_version` as they were, the table absent and the missing tenant's file uncreated; U4 draws the absent table as a state.)
+- [x] `Pack` builds every package and asserts the exact pins, and `studio-ui-verifier` checks both samples in a real
+  browser. (`Pack` makes fourteen, 2026-12-06; UI-2 walked the SQLite sample, UI-4 and UI-5 the Fisher sample.)
 
 ## Decisions
 
