@@ -88,9 +88,10 @@ internal sealed class SqliteConnectionReader : ISqliteConnectionReader
         {
             description = SqliteConnectionDescription.Describe(database.ParseSettings());
         }
-        catch (ArgumentException)
+        catch (Exception exception) when (exception is ArgumentException or FormatException)
         {
-            // The host's string is not one SQLite's provider reads; the page says so and the read below fails the same way, with its own sentence. Nothing of the string is said.
+            // The host's string is not one SQLite's provider reads (a bad key, or a value of the wrong type such as Pooling=maybe); the page says so and the read below fails the same way, with
+            // its own sentence. Nothing of the string is said.
         }
 
         try
