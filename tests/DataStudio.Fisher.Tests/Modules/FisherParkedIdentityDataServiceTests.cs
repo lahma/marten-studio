@@ -4,8 +4,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
-using DataStudio.Fisher.Internal.Sql;
-using DataStudio.Fisher.Services.Projections;
 using DataStudio.Fisher.Tests.Sql;
 using DataStudio.Fisher.Tests.Support;
 using DataStudio.StoreKit.Services.Projections;
@@ -209,9 +207,9 @@ public class FisherParkedIdentityDataServiceTests
     public async Task Counts_that_reach_the_cap_say_they_were_cut_and_counts_at_exactly_the_cap_do_not()
     {
         using FisherParkingFile exact = await FisherParkingFile.CreateAsync(ParkingLayout.Single);
-        await InsertShardsAsync(exact, FisherParkedIdentityQueries.MaxGroups);
+        await InsertShardsAsync(exact, ParkedIdentityLimits.MaxCountGroups);
         using FisherParkingFile over = await FisherParkingFile.CreateAsync(ParkingLayout.Single);
-        await InsertShardsAsync(over, FisherParkedIdentityQueries.MaxGroups + 1);
+        await InsertShardsAsync(over, ParkedIdentityLimits.MaxCountGroups + 1);
 
         using ServiceProvider exactHost = exact.Host();
         using IServiceScope exactScope = exactHost.CreateScope();
@@ -222,25 +220,11 @@ public class FisherParkedIdentityDataServiceTests
         ParkedCounts cut = await ServiceOf(overScope).GetCountsAsync(Store, Token);
 
         atTheCap.Error.Should().BeNull();
-        atTheCap.Rows.Should().HaveCount(FisherParkedIdentityQueries.MaxGroups);
+        atTheCap.Rows.Should().HaveCount(ParkedIdentityLimits.MaxCountGroups);
         atTheCap.Truncated.Should().BeFalse("exactly the cap is not a cut");
         cut.Error.Should().BeNull();
-        cut.Rows.Should().HaveCount(FisherParkedIdentityQueries.MaxGroups, "the extra group is never kept");
+        cut.Rows.Should().HaveCount(ParkedIdentityLimits.MaxCountGroups, "the extra group is never kept");
         cut.Truncated.Should().BeTrue("a projection past the cut would otherwise look healthy");
-    }
-
-    [Fact]
-    public void The_cap_keeps_the_cap_and_says_when_the_extra_group_came_back()
-    {
-        List<ParkedCount> Groups(int count) => [.. Enumerable.Range(0, count).Select(static x => new ParkedCount("P", "S" + x, 1))];
-
-        FisherParkedIdentityDataService.Capped(Groups(FisherParkedIdentityQueries.MaxGroups)).Truncated.Should().BeFalse();
-
-        ParkedCounts cut = FisherParkedIdentityDataService.Capped(Groups(FisherParkedIdentityQueries.MaxGroups + 1));
-
-        cut.Truncated.Should().BeTrue();
-        cut.Rows.Should().HaveCount(FisherParkedIdentityQueries.MaxGroups);
-        cut.Availability.Should().Be(ParkedAvailability.Available);
     }
 
     [Fact]

@@ -1,8 +1,6 @@
 using Bunit;
 
-using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -403,14 +401,14 @@ public class ParkedIdentitiesPageTests
     [Fact]
     public void The_extra_group_the_statement_asks_for_trips_the_flag_and_is_cut()
     {
-        List<ParkedCount> atTheCap = [.. Enumerable.Range(0, ParkedIdentityQueries.MaxGroups).Select(static x => new ParkedCount("P" + x, "All", 1))];
+        List<ParkedCount> atTheCap = [.. Enumerable.Range(0, ParkedIdentityLimits.MaxCountGroups).Select(static x => new ParkedCount("P" + x, "All", 1))];
         List<ParkedCount> oneMore = [.. atTheCap, new ParkedCount("Z", "All", 1)];
 
-        ParkedIdentityDataService.Capped(atTheCap).Should().Match<ParkedCounts>(x => !x.Truncated && x.Rows.Count == ParkedIdentityQueries.MaxGroups, "exactly the cap is not a cut");
+        ParkedCounts.Capped(atTheCap).Should().Match<ParkedCounts>(x => !x.Truncated && x.Rows.Count == ParkedIdentityLimits.MaxCountGroups, "exactly the cap is not a cut");
 
-        ParkedCounts cut = ParkedIdentityDataService.Capped(oneMore);
+        ParkedCounts cut = ParkedCounts.Capped(oneMore);
         cut.Truncated.Should().BeTrue();
-        cut.Rows.Should().HaveCount(ParkedIdentityQueries.MaxGroups);
+        cut.Rows.Should().HaveCount(ParkedIdentityLimits.MaxCountGroups);
         cut.Rows.Should().NotContain(static x => x.ProjectionName == "Z", "the extra group is read to know, and not kept");
     }
 

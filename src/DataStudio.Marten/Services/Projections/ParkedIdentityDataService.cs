@@ -233,25 +233,7 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
             rows.Add(ParkedIdentityQueries.ReadCount(reader));
         }
 
-        return Capped(rows);
-    }
-
-    /// <summary>
-    /// The counts of the groups read: at most <see cref="ParkedIdentityQueries.MaxGroups" /> of them, and <see cref="ParkedCounts.Truncated" /> when the statement's one extra group came back, so a cut is
-    /// said and never mistaken for "nothing parked" on the projections it cut off.
-    /// </summary>
-    /// <param name="rows">The groups the statement returned, at most one more than the cap.</param>
-    internal static ParkedCounts Capped(List<ParkedCount> rows)
-    {
-        ArgumentNullException.ThrowIfNull(rows);
-
-        bool truncated = rows.Count > ParkedIdentityQueries.MaxGroups;
-        if (truncated)
-        {
-            rows.RemoveRange(ParkedIdentityQueries.MaxGroups, rows.Count - ParkedIdentityQueries.MaxGroups);
-        }
-
-        return new ParkedCounts(ParkedAvailability.Available, rows) { Truncated = truncated };
+        return ParkedCounts.Capped(rows);
     }
 
     /// <summary>Whether the table is there: asked of the catalog on every read, because a probe cached across a migration would hide a list that now exists.</summary>

@@ -234,14 +234,14 @@ public class ParkedIdentitiesLiveTests(PostgresFixture postgres)
             connection))
         {
             insert.Parameters.AddWithValue("name", Projection);
-            insert.Parameters.AddWithValue("groups", DataStudio.Marten.Internal.Sql.ParkedIdentityQueries.MaxGroups + 1);
+            insert.Parameters.AddWithValue("groups", DataStudio.StoreKit.Services.Projections.ParkedIdentityLimits.MaxCountGroups + 1);
             await insert.ExecuteNonQueryAsync(Token);
         }
 
         ParkedCounts counts = await ReadAsync(host, service => service.GetCountsAsync(host.Scope, Token));
 
         counts.Truncated.Should().BeTrue();
-        counts.Rows.Should().HaveCount(DataStudio.Marten.Internal.Sql.ParkedIdentityQueries.MaxGroups);
+        counts.Rows.Should().HaveCount(DataStudio.StoreKit.Services.Projections.ParkedIdentityLimits.MaxCountGroups);
     }
 
     /// <summary>The page size is clamped and one more row than the page answers "is there another page".</summary>

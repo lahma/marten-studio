@@ -57,7 +57,7 @@ public class FisherParkedIdentityQueriesTests
             .And.Contain("group by \"p\".\"projection_name\", \"p\".\"shard_key\", \"p\".\"tenant_id\"")
             .And.NotContain("Sales").And.NotContain("tenant_id\" = ");
         statement.Text.Should().Contain("limit $p4", "the one extra group is how a cut is told from exactly the cap");
-        statement.Parameters.Select(static x => x.Value).Should().Equal("Sales", 1L, "Orders", 3L, (long) FisherParkedIdentityQueries.MaxGroups + 1);
+        statement.Parameters.Select(static x => x.Value).Should().Equal("Sales", 1L, "Orders", 3L, (long) ParkedIdentityLimits.MaxCountGroups + 1);
     }
 
     [Fact]
