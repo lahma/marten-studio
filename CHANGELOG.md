@@ -5,27 +5,25 @@ The sixth preview of 3.0.
 - Needs Marten 10.0.0-rc.5 (`Marten [10.0.0-rc.5, 11.0.0)`, which brings JasperFx 3.21.1 and the stable Weasel 10.0.0) and, for the Wolverine
   adapter, WolverineFx.Kafka 7.0.0-rc.7 (`[7.0.0-rc.7, 8.0.0)`, which brings Dekaf 1.32.1 and JasperFx 3.21.2). The Dekaf driver's own floor stays Dekaf 1.31.0.
 - The Marten module shows parked identities, read-only. Under Marten 10's default error policy a failing identity is parked and its projection
-  keeps running, so the projection looked healthy. Now:
-  - the Projections page puts a warning badge with the count on each projection and shard, counting each projection at its current version only;
-  - a **Parked identities** page lists them, newest first and paged, with their exceptions, and the Dead letters page links to it.
-
-  It is a read under the store policy: no capability, nothing audited, nothing written. A visitor pinned to one tenant sees only that tenant's
-  identities where events are conjoined. Where they are not, Marten records them without their tenant, so a pinned visitor sees them only when the
-  database is exclusively that tenant's; otherwise one sentence says they are listed only under All tenants. An event schema without
-  `mt_parked_identities` yet gets one quiet sentence, and a count that stops at its cap says so.
+  keeps running, so the projection looked healthy. The Projections page now puts a warning badge with the count on each projection and shard,
+  counting each projection at its current version only, and a **Parked identities** page lists them, newest first and paged, with their
+  exceptions; the Dead letters page links to it.
+- Marten parked identities are a read under the store policy: no capability, nothing audited, nothing written. A visitor pinned to one tenant
+  sees only that tenant's identities where events are conjoined. Where they are not, Marten records them without their tenant, so a pinned
+  visitor sees them only when the database is exclusively that tenant's; otherwise one sentence says they are listed only under All tenants. An
+  event schema without `mt_parked_identities` yet gets one quiet sentence, and a count that stops at its cap says so.
 - New health check **D11 "Identities parked"** (Marten module, Daemon): a Warning for each projection with parked identities at its current
   version, with the count and when the oldest was parked.
 - **Reach, Marten module:** on a static multi-tenancy (`MultiTenantedDatabases`, whose default is the first `AddSingleTenantDatabase` or an
   `AsDefault()` database), the default database is now treated as its one tenant's when Marten refuses every untenanted session. That is when
-  `Advanced.DefaultTenantUsageEnabled` is false, which `MultiTenantedDatabases` sets.
-  - **What the tenant can now do there without the database-wide grant:** a visitor allowed only that tenant can rebuild, correct, restart
-    and steer projections and agents, rewind dead letters, archive or compact streams, and run LINQ queries over collections not kept per tenant.
-  - **What changes on the pages:** the Tenants overview places it as that tenant's own database, and the tenant's parked identities are listed
-    to them instead of "cannot be attributed".
-  - **Unchanged:** schema apply and the SQL console still need the database-wide grant. Hosts that set `DefaultTenantUsageEnabled = true`,
-    single-server tenancies and single-database stores keep today's rule.
-  - **Not told apart from the tenant's:** untenanted rows written before usage was switched off, by a session opened with `AllowAnyTenant`
-    (which `SessionOptions.ForDatabase` sets), or by a bulk insert with no tenant.
+  `Advanced.DefaultTenantUsageEnabled` is false, which `MultiTenantedDatabases` sets. A visitor allowed only that tenant can then rebuild, correct,
+  restart and steer projections and agents, rewind dead letters, archive or compact streams, and run LINQ queries over collections not kept per
+  tenant there without the database-wide grant; the Tenants overview places it as that tenant's own database, and the tenant's parked identities
+  are listed to them instead of "cannot be attributed".
+- **Reach, Marten module, what stays:** schema apply and the SQL console still need the database-wide grant, and hosts that set
+  `DefaultTenantUsageEnabled = true`, single-server tenancies and single-database stores keep the earlier rule. Untenanted rows in that default
+  database are not told apart from the tenant's: rows written before usage was switched off, by a session opened with `AllowAnyTenant` (which
+  `SessionOptions.ForDatabase` sets), or by a bulk insert with no tenant.
 - **Fix, Marten module:** dead-letter groups ignore the "See <link>" line Marten 10.0.0-rc.5 adds to exception messages when the link is to an
   `/errors/` page, so a failure keeps one group across the upgrade and the link stays out of the group's text.
 - **Fix, Marten module:** health check D07 "Gaps were skipped" reads Marten 10's high-water records. It counts the last day's skips per mark
@@ -62,7 +60,7 @@ The sixth preview of 3.0.
 - **Breaking:** events 9207 (`ProjectionRebuildStarted`) and 9208 (`ProjectionRebuildFinished`), the error log of a failed operation such as a
   rebuild, and the Debug line of a record search link that failed, log under `DataStudio.StoreKit.*` (for example `DataStudio.StoreKit.Services.Projections.StudioOperationTracker`); a host that filters logs
   on their `DataStudio.Marten.*` category filters on `DataStudio.StoreKit` too, or on `DataStudio`.
-- **New package: `DataStudio.Sqlite`, the SQLite module** (`.AddSqlite()`, the twelfth package, at the family's one version): Data Studio for an application
+- **New package: `DataStudio.Sqlite`, the SQLite module** (`.AddSqlite()`, the thirteenth package, at the family's one version): Data Studio for an application
   that registers a `DbDataSource` over SQLite, or lists a set of SQLite databases itself (`AddDatabaseSource`, a file per tenant). It shows the overview, the
   tables, views, indexes and triggers and their rows, Relationships, the Connection page (the connection string's settings one by one, never the string) and the
   Storage page (the file, its pages and free space, and the tables' sizes measured on demand with `dbstat`). Every capability (`BrowseDatabase`,
@@ -95,24 +93,23 @@ The sixth preview of 3.0.
 - Fisher (D54): a read never provisions. The module reads Fisher's tables with its own SQL on the SQLite module's read-only connection, and creates no file or table, runs no migration,
   opens no Fisher session and registers no tenant to show a page; a runtime tenancy's registry is read, never listed through Fisher. It starts no daemon of its own and connects
   to nothing at registration.
-- Fisher: a store's parked identities, read-only, as the Marten module shows Marten's.
-  - Each projection and shard gets a warning badge with the count (each projection at its current version only). It opens a **Parked identities** page with their exceptions,
-    and the Dead letters notice links to it.
-  - It is a read under the store policy: no capability, nothing audited. A file without `fi_parked_identities` gets one quiet sentence, and nothing is created. A count that stops
-    at its cap says so.
-  - A visitor pinned to one tenant sees only that tenant's identities where events are conjoined. Where they are not, Fisher records them under its default tenant id, so they are
-    listed to a pinned visitor only when the file is exclusively that tenant's; otherwise one sentence says they are listed only under All tenants.
-  - Fisher's own `AddFisherParkedIdentitiesHealthCheck()` reports them to a host's health checks.
-- Fisher: a file is one tenant's alone only when its whole tenant list is known. None of these is one tenant's alone:
-  - a file of a tenant registry read only in part (more than 1,000 rows), or of a tenancy the studio cannot list whole;
-  - one file named by spellings SQLite resolves to one path (a plain path, a `file:` URI, a `DataDirectory` path);
-  - a file this process still writes a moved or dropped tenant to.
-
-  A whole-file operation there asks for the whole file's grant, and the Tenants page does not call it the tenant's own database.
+- Fisher: a store's parked identities, read-only, as the Marten module shows Marten's: each projection and shard gets a warning badge with the count (each projection at
+  its current version only), which opens a **Parked identities** page with their exceptions, and the Dead letters notice links to it. Fisher's own
+  `AddFisherParkedIdentitiesHealthCheck()` reports them to a host's health checks.
+- Fisher parked identities are a read under the store policy: no capability, nothing audited. A file without `fi_parked_identities` gets one quiet sentence, and nothing is
+  created, and a count that stops at its cap says so. A visitor pinned to one tenant sees only that tenant's identities where events are conjoined. Where they are not,
+  Fisher records them under its default tenant id, so they are listed to a pinned visitor only when the file is exclusively that tenant's; otherwise one sentence says they
+  are listed only under All tenants.
+- Fisher: a file is one tenant's alone only when its whole tenant list is known. A file of a tenant registry read only in part (more than 1,000 rows), a file of a tenancy
+  the studio cannot list whole, one file named by spellings SQLite resolves to one path (a plain path, a `file:` URI, a `DataDirectory` path), and a file this process
+  still writes a moved or dropped tenant to are not; a whole-file operation on such a file asks for the whole file's grant, and the Tenants page does not call it the
+  tenant's own database.
 - Fisher: a host runs one database module: `.AddFisher()` beside `.AddSqlite()`, `.AddPostgres()` or `.AddMarten()` is refused (and the store kit, which the Marten module also
   uses, serves one store module per process). The package depends on exactly its own `DataStudio`, `DataStudio.Database.Core`, `DataStudio.Database`, `DataStudio.Sqlite` and
   `DataStudio.JasperFx`, and on `Fisher` `[2.0.0-rc.5, 3.0.0)`: a release candidate until Fisher 2.0.0 is released, and a range that excludes Fisher 3. Fisher brings
   `Microsoft.Data.Sqlite` and its native SQLite, and the module adds none of its own.
+- Public API (hard rule 7): `AddSqlite`, `SqliteOptions`, `SqliteCapabilities`, `ISqliteDatabaseSource` and `SqliteResource` are the SQLite module's, a baseline of their own
+  that this release first packs.
 - Public API (hard rule 7): `AddFisher`, `FisherOptions`, `FisherCapabilities` and `FisherStoreResource` are the Fisher module's, a baseline of their own that this release first
   packs.
 - **Fix, every database module:** the "Show the rows" link of a foreign-key cell is no longer offered when any part of a composite key is cut on the server
