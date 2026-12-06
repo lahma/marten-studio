@@ -544,12 +544,19 @@
             }
             else
             {
+                @* The tenant column is drawn only when some row carries one. *@
+                bool anyTenant = recent.Rows.Any(static x => x.TenantId is { Length: > 0 });
+
                 <div class="ms-table-wrap" role="region" aria-label="Recent documents table" tabindex="0">
                     <table class="ms-table ms-doc-table">
                         <thead>
                             <tr>
                                 <th scope="col">collection</th>
                                 <th scope="col">id</th>
+                                @if (anyTenant)
+                                {
+                                    <th scope="col">tenant</th>
+                                }
                                 <th scope="col">last modified</th>
                             </tr>
                         </thead>
@@ -557,7 +564,7 @@
                             @if (recent.Rows.Count == 0)
                             {
                                 <tr>
-                                    <td class="ms-table-empty" colspan="3">
+                                    <td class="ms-table-empty" colspan="@(anyTenant ? 4 : 3)">
                                         @if (recent.Notice is { } notice)
                                         {
                                             @notice
@@ -572,13 +579,17 @@
                             }
                             @foreach (RecentDocument document in recent.Rows)
                             {
-                                <tr @key="document.Alias + '/' + document.Id">
+                                <tr @key="(document.Alias, document.Id, document.TenantId)">
                                     <td><CollectionChip Alias="@document.Alias" Hue="@document.Hue" Small="true" /></td>
                                     <td class="ms-id-cell">
                                         <a class="ms-doc-id ms-id-text"
-                                           href="@DocumentLinks.ToDocument(State.ActiveScope, document.Alias, document.Id)"
+                                           href="@DocumentLinks.ToDocument(RecentScope(document), document.Alias, document.Id)"
                                            title="@document.Id">@document.Id</a>
                                     </td>
+                                    @if (anyTenant)
+                                    {
+                                        <td class="ms-recent-tenant">@document.TenantId</td>
+                                    }
                                     <td title="@Preferences.FormatInSelectedTimeZone(document.LastModified)">
                                         <TimeAgo Timestamp="document.LastModified" />
                                     </td>
@@ -608,6 +619,10 @@
 
     private string DetailHref(string id) =>
         DocumentLinks.ToDocument(State.ActiveScope, Alias ?? string.Empty, id, CurrentRelativeUrl());
+
+    /// <summary>The scope a recent row's link opens: the active one, with the row's own tenant where its collection keeps one (D9: the address names the scope).</summary>
+    private StudioScope? RecentScope(RecentDocument document) =>
+        State.ActiveScope is { } active && document.TenantId is { Length: > 0 } tenant ? active with { TenantId = tenant } : State.ActiveScope;
 
     private string QueryHref() =>
         DocumentLinks.ToQuery(State.ActiveScope, Alias ?? string.Empty, Search);

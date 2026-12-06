@@ -1,3 +1,11 @@
+# 2.0.3
+
+2.0.3 fixes the Documents page's recent list on a conjoined Marten store. No public type or member moves; the seven packages are at 2.0.3.
+
+- **Fix, Marten module:** on a conjoined store with no tenant selected, the Documents page's recent list no longer fails when two tenants hold a
+  document of the same id: each row carries its tenant, shows it in a tenant column (drawn when some row has one), and links to that tenant's
+  document. Before, two rows had one key and the page answered 500 (every release since 0.1).
+
 # 2.0.2
 
 2.0.2 makes Data Studio run beside Npgsql 11, and says plainly that Marten 10, Wolverine 7 and Confluent.Kafka 4 are for a later
