@@ -2,17 +2,15 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.Options;
 
-using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
-using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
-using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
-using WriteActions = DataStudio.Marten.Components.Pages.Documents.DocumentWriteActions;
+using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
+using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
+using ListPage = DataStudio.StoreKit.Components.Pages.Documents.Documents;
+using WriteActions = DataStudio.StoreKit.Components.Pages.Documents.DocumentWriteActions;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Documents;
@@ -208,7 +206,7 @@ public class DocumentWritePolicyTests
 
         IElement edit = page.Find(".ms-doc-edit-btn");
         edit.HasAttribute("disabled").Should().BeTrue();
-        edit.GetAttribute("title").Should().Be(ProjectionOwnedDocuments.EditRefusal(Id));
+        edit.GetAttribute("title").Should().Be(ProjectionOwnedDocuments.EditRefusal(MartenStoreText.Instance, Id));
 
         page.Find(".ms-doc-projection-note").TextContent.Should().Contain("Written by its projection").And.Contain(Id);
         page.Find(".ms-doc-delete-btn").HasAttribute("disabled").Should().BeFalse();

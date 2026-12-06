@@ -51,7 +51,7 @@ internal sealed partial class EventDataService
     internal const int StepWindowSize = 20;
 
     /// <summary>How many events the search for the next change looks at, at most.</summary>
-    internal const int StepSearchLimit = 5_000;
+    internal const int StepSearchLimit = AggregateStepLimits.SearchLimit;
 
     /// <inheritdoc />
     public async Task<StreamStepWindow> StepAsync(
@@ -200,7 +200,7 @@ internal sealed partial class EventDataService
     private async Task<StepRun> RunStepsAsync(StepSource source, long target, CancellationToken cancellationToken)
     {
         long from = ((target - 1) / StepWindowSize * StepWindowSize) + 1;
-        var walk = new AggregateWalk(source.Folder, source.Session, source.Serializer, source.StreamId);
+        AggregateWalk walk = AggregateStepping.WalkOf(source.Folder, source.Session, source.Serializer, source.StreamId);
         var run = new StepRun { Mode = walk.Mode, ModeReason = walk.ModeReason };
 
         // The events before the window, streamed past the fold and never held.
@@ -278,7 +278,7 @@ internal sealed partial class EventDataService
         string display,
         CancellationToken cancellationToken)
     {
-        var walk = new AggregateWalk(source.Folder, source.Session, source.Serializer, source.StreamId);
+        AggregateWalk walk = AggregateStepping.WalkOf(source.Folder, source.Session, source.Serializer, source.StreamId);
         var found = new StepSearch { Path = display, AfterVersion = after };
 
         if (after > 0)

@@ -1,17 +1,11 @@
-using DataStudio.Services.Settings;
-using Marten;
-
+using DataStudio.Database.Services;
 using DataStudio.Marten.Integration.Tests.Database;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
-
+using DataStudio.Services.Settings;
+using Marten;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-
 using Npgsql;
-
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 

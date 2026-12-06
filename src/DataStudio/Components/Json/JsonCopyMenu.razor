@@ -83,7 +83,15 @@
     [Parameter]
     public string? PgTextPath { get; set; } = string.Empty;
 
-    /// <summary>The node's Marten LINQ path.</summary>
+    /// <summary>The node's SQLite <c>json_extract</c> expression, or <see langword="null" /> when SQLite cannot address the path as itself.</summary>
+    [Parameter]
+    public string? SqliteExtract { get; set; }
+
+    /// <summary>The node's SQLite <c>-&gt;&gt;</c> expression, or <see langword="null" /> for none, as above.</summary>
+    [Parameter]
+    public string? SqliteArrow { get; set; }
+
+    /// <summary>The node's LINQ member path.</summary>
     [Parameter]
     public string LinqPath { get; set; } = "x";
 
@@ -95,9 +103,20 @@
     [Parameter]
     public string ContainmentFilter { get; set; } = string.Empty;
 
-    /// <summary>Whether the Postgres expressions, the Marten LINQ path and the containment filter are offered.</summary>
+    /// <summary>Whether the Postgres expressions and the containment filter are offered.</summary>
     [Parameter]
-    public bool ShowPostgresItems { get; set; } = true;
+    public bool ShowPostgresItems { get; set; }
+
+    /// <summary>Whether the SQLite <c>json_extract</c> and <c>-&gt;&gt;</c> expressions are offered.</summary>
+    [Parameter]
+    public bool ShowSqliteItems { get; set; }
+
+    /// <summary>
+    /// The whole label of the LINQ item, <c>Copy Marten LINQ path</c>; <see langword="null" /> offers none. It is offered in any dialect, including none, because it
+    /// belongs to a store rather than to a database.
+    /// </summary>
+    [Parameter]
+    public string? LinqPathLabel { get; set; }
 
     /// <summary>A search predicate for the node, or <see langword="null" />; when set, the menu adds "Copy as search".</summary>
     [Parameter]
@@ -162,8 +181,29 @@
             {
                 items.Add(new MenuItem("Copy Postgres #>> path", pgPath, null, pgPath, "Postgres path expression"));
             }
+        }
 
-            items.Add(new MenuItem("Copy Marten LINQ path", LinqPath, LinqNote, LinqPath, "Marten LINQ path"));
+        if (ShowSqliteItems)
+        {
+            // As the Postgres offers: a path SQLite cannot address as itself has no expression, and none is offered (SqliteJsonPaths).
+            if (SqliteExtract is { } extract)
+            {
+                items.Add(new MenuItem("Copy SQLite json_extract", extract, null, extract, "SQLite expression"));
+            }
+
+            if (SqliteArrow is { } arrow)
+            {
+                items.Add(new MenuItem("Copy SQLite ->> path", arrow, null, arrow, "SQLite path expression"));
+            }
+        }
+
+        if (LinqPathLabel is { Length: > 0 } linqLabel)
+        {
+            items.Add(new MenuItem(linqLabel, LinqPath, LinqNote, LinqPath, WhatOf(linqLabel)));
+        }
+
+        if (ShowPostgresItems)
+        {
             items.Add(new MenuItem(
                 "Copy containment filter",
                 Preview(ContainmentFilter),
@@ -223,6 +263,10 @@
         {
         }
     }
+
+    /// <summary>What the announcement calls a copy: the item's label without its verb, "Marten LINQ path" for "Copy Marten LINQ path".</summary>
+    private static string WhatOf(string label) =>
+        label.StartsWith("Copy ", StringComparison.Ordinal) ? label["Copy ".Length..] : label;
 
     private static string Preview(string value) =>
         value.Length <= 48 ? value : JsonModelBuilder.Cut(value, 48) + "…";

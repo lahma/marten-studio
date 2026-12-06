@@ -1,0 +1,66 @@
+@using DataStudio.Marten.Services.Documents
+@using DataStudio.Postgres.Services.Query
+@using DataStudio.Postgres.Components.Pages.Query
+@using DataStudio.StoreKit.Components.Slots
+@inject IDocumentWhatIfService WhatIf
+
+@* X2: the index Marten would create for the advice's line, imagined under the list's own statement: the Postgres module's what-if panel (hypopg), over the Marten module's own seam. The kit's documents
+   page hosts this component through StoreSlots.DocumentsWhatIf, after it has asked for the capability that gates it; its parameters are the kit's contract (DocumentsWhatIfSlot). *@
+@if (source is not null)
+{
+    <WhatIfPanel Source="source" />
+}
+
+@code {
+    private WhatIfSource? source;
+    private object? sourceFor;
+
+    /// <summary>The store the list is read in.</summary>
+    [Parameter]
+    public string? StoreKey { get; set; }
+
+    /// <summary>The database id.</summary>
+    [Parameter]
+    public string DatabaseId { get; set; } = string.Empty;
+
+    /// <summary>The tenant id, or <see langword="null" />.</summary>
+    [Parameter]
+    public string? TenantId { get; set; }
+
+    /// <summary>The collection's alias.</summary>
+    [Parameter]
+    public string? Alias { get; set; }
+
+    /// <summary>The candidates the list's page read, opaque to the kit: the Marten module's own <see cref="HypotheticalIndex" />.</summary>
+    [Parameter]
+    public IReadOnlyList<object> Candidates { get; set; } = [];
+
+    /// <summary>The <see cref="DocumentListRequest" /> the list was read with, as the kit's contract passes it: an object.</summary>
+    [Parameter]
+    public object? Request { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        // A new request is a new list: what was compared before is about another statement, so the source (and with it the panel's results) is new too.
+        if (ReferenceEquals(Request, sourceFor))
+        {
+            return;
+        }
+
+        sourceFor = Request;
+        StudioScope? scope = StoreSlotScope.Read(StoreKey, DatabaseId, TenantId);
+        string? alias = Alias;
+
+        source = Request is DocumentListRequest request && alias is not null && Candidates.Count > 0
+            ? new WhatIfSource
+            {
+                Candidates = [.. Candidates.OfType<HypotheticalIndex>()],
+                Note = "Each is the index Marten would create for the advice's line, imagined under this list's own statement. A Duplicate "
+                       + "line adds a column, which hypopg cannot imagine: LINQ mode on the Query page plans Marten's own statement for that.",
+                RunAsync = async (index, token) => scope is null
+                    ? WhatIfResult.NotCompared(index, "Not compared: no database is selected.")
+                    : await WhatIf.WhatIfAsync(scope, alias, request, index, token),
+            }
+            : null;
+    }
+}

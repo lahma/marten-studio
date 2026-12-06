@@ -1,11 +1,8 @@
 using Bunit;
 
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Query;
 using DataStudio.Marten.Tests.Support;
 
-using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
+using ListPage = DataStudio.StoreKit.Components.Pages.Documents.Documents;
 using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Tests.Documents;

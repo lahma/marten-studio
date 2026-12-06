@@ -1,0 +1,20 @@
+@using DataStudio.Postgres.Components.Shared
+@using DataStudio.StoreKit.Components.Slots
+
+@* The health checks this application accepted, with the host's reasons (issue #35): the Postgres module's own list, which reads the scope the visitor has selected. Its parameters are the kit's contract
+   (ConfigurationAcceptedSlot); the Configuration page hosts this component through StoreSlots.ConfigurationAccepted. Absent when the host accepted nothing. *@
+<AcceptedChecksList />
+
+@code {
+    /// <summary>The store the page shows.</summary>
+    [Parameter]
+    public string? StoreKey { get; set; }
+
+    /// <summary>The database id.</summary>
+    [Parameter]
+    public string DatabaseId { get; set; } = string.Empty;
+
+    /// <summary>The tenant id, or <see langword="null" />.</summary>
+    [Parameter]
+    public string? TenantId { get; set; }
+}

@@ -1,22 +1,14 @@
-using JasperFx.Events.Daemon;
-
-using Marten;
-
-using DataStudio.Marten.Integration.Tests.Projections;
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
-
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-
-using Npgsql;
-
-using MartenCoordinator = Marten.Events.Daemon.Coordination.IProjectionCoordinator;
 using DataStudio.Database.Services;
+using DataStudio.Marten.Integration.Tests.Projections;
+using DataStudio.Marten.Services.Projections;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Live;
+using JasperFx.Events.Daemon;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using MartenCoordinator = Marten.Events.Daemon.Coordination.IProjectionCoordinator;
 
 namespace DataStudio.Marten.Integration.Tests.Logging;
 

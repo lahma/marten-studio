@@ -1,7 +1,7 @@
+using DataStudio.Marten.Services;
 using System.Buffers.Text;
 using System.Text;
 
-using DataStudio.Marten.Services.Events;
 
 namespace DataStudio.Marten.Tests.Events;
 
@@ -70,9 +70,9 @@ public class DeadLetterGroupKeyTests
     public void A_key_describes_itself_on_one_line()
     {
         new DeadLetterGroupKey("OrderSummary", "All", "order_placed", "InvalidOperationException", "Failure to apply event #{n} Id({guid})")
-            .Describe().Should().Be("OrderSummary:All, event order_placed, InvalidOperationException, \"Failure to apply event #{n} Id({guid})\"");
+            .Describe(MartenStoreText.Instance).Should().Be("OrderSummary:All, event order_placed, InvalidOperationException, \"Failure to apply event #{n} Id({guid})\"");
 
-        new DeadLetterGroupKey(null, null, null, null, null).Describe()
+        new DeadLetterGroupKey(null, null, null, null, null).Describe(MartenStoreText.Instance)
             .Should().Be("(no projection):(no shard), event (not in mt_events), (no exception type), (no message)");
     }
 }

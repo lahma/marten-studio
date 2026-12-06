@@ -1,8 +1,6 @@
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Query;
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
+using DataStudio.Marten.Services.Documents;
 
 namespace DataStudio.Marten.Tests.Support;
 
@@ -15,7 +13,7 @@ namespace DataStudio.Marten.Tests.Support;
 /// readable than a call-matching DSL. The recorded request is what lets a test assert that pressing "Run
 /// anyway" actually changes what is asked for, rather than only what is drawn.
 /// </remarks>
-internal sealed class FakeDocumentDataService : IDocumentDataService
+internal sealed class FakeDocumentDataService : IDocumentDataService, IDocumentWhatIfService
 {
     /// <summary>The rail the pages are given.</summary>
     public CollectionRail Rail { get; set; } = new([]);
@@ -138,12 +136,12 @@ internal sealed class FakeDocumentDataService : IDocumentDataService
     public List<(StudioScope Scope, string Value)> Finds { get; } = [];
 
     /// <summary>The tenant restriction every find was given.</summary>
-    public List<DataStudio.Marten.Services.Find.FindTenants> FindTenantsAsked { get; } = [];
+    public List<DataStudio.StoreKit.Services.Find.FindTenants> FindTenantsAsked { get; } = [];
 
     public Task<DocumentFindResult> FindByIdAsync(
         StudioScope scope,
         string value,
-        DataStudio.Marten.Services.Find.FindTenants tenants,
+        DataStudio.StoreKit.Services.Find.FindTenants tenants,
         CancellationToken cancellationToken = default)
     {
         Finds.Add((scope, value));

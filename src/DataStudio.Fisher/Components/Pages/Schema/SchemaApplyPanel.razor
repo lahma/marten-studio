@@ -1,0 +1,240 @@
+@using DataStudio.Fisher.Services
+@using DataStudio.Fisher.Services.Schema
+@implements IAsyncDisposable
+@inject IFisherSchemaService SchemaData
+@inject StudioState State
+@inject StudioCapabilityGuard Capabilities
+@inject StudioAuthorization Authorization
+@inject ToastService Toasts
+
+@*
+    Apply: the one write of this page. The capability, the store policy and the write policy for the database as a whole, the typed confirmation and the preview are all checked in
+    IFisherSchemaService, which refuses whatever this panel drew (hard rule 5); the panel only says why a control is disabled. It takes primitives and an EventCallback, because the
+    Razor compiler emits a public component class and a public parameter cannot have an internal type.
+*@
+
+<h2 class="ms-section-title ms-schema-apply-heading">Apply</h2>
+
+@if (!Capabilities.IsEnabled(StudioCapability.ApplySchemaChanges))
+{
+    <CapabilityDisabled Capability="@nameof(StudioCapability.ApplySchemaChanges)" Action="Applying schema changes" />
+}
+else
+{
+    <p class="ms-schema-note" data-note="apply">@FisherWords.SchemaApplyNote</p>
+
+    <p class="ms-schema-note ms-schema-caution" data-note="caution">@FisherWords.SchemaApplyCaution</p>
+
+    @if (RuntimeTenant is { Length: > 0 } tenant)
+    {
+        <p class="ms-schema-note" data-note="runtime-tenant">@FisherWords.SchemaDynamicTenantNote(tenant)</p>
+    }
+
+    @* Disabled and not hidden for a visitor the write policy refuses: "this studio can apply schema changes and your account may not" is a different fact from "this studio cannot apply
+       schema changes". IFisherSchemaService refuses regardless (hard rule 5). *@
+    <button type="button"
+            class="ms-button ms-button-danger ms-schema-apply"
+            data-action="apply"
+            disabled="@(busy || !HasSql || FileName.Length == 0 || ConfirmationPhrase.Length == 0 || !mayApply)"
+            title="@ApplyTitle"
+            @onclick="OpenApplyAsync">
+        Apply @(HasSql ? ObjectCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + " change(s)" : "changes")
+    </button>
+
+    <WriteRefusal Refused="!mayApply" Capability="@nameof(StudioCapability.ApplySchemaChanges)" />
+
+    @if (!HasSql)
+    {
+        <p class="ms-schema-note" data-note="preview-first">Preview the migration first; there is nothing to apply until there is.</p>
+    }
+
+    @if (result is { } outcome)
+    {
+        <div class="@("ms-alert " + (outcome.Succeeded ? "ms-alert-success" : "ms-alert-error"))" role="status" data-state="@(outcome.Succeeded ? "applied" : "apply-failed")">
+            <div class="ms-alert-content">
+                <p>@outcome.Message</p>
+            </div>
+        </div>
+    }
+
+    @if (refusal is { Length: > 0 })
+    {
+        <div class="ms-alert ms-alert-error" role="alert" data-state="apply-refused">
+            <div class="ms-alert-content">
+                <p>@refusal</p>
+            </div>
+        </div>
+    }
+}
+
+<ConfirmDialog IsOpen="@applyOpen"
+               Title="Apply schema changes"
+               Message="@ConfirmMessage"
+               ConfirmationPhrase="@ConfirmationPhrase"
+               OnConfirm="ApplyAsync"
+               OnCancel="CancelApply" />
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+
+    private FisherSchemaApplyResult? result;
+    private string? refusal;
+    private bool busy;
+    private bool applyOpen;
+    private bool mayApply = true;
+
+    /// <summary>The scope the dialog was opened under: its confirmation acts on this and on nothing else.</summary>
+    private StudioScope? applyScope;
+
+    /// <summary>The file's name, which the visitor types to confirm.</summary>
+    [Parameter]
+    public string FileName { get; set; } = string.Empty;
+
+    /// <summary>What the visitor types to confirm: the file's name and the store and database it belongs to; empty when there is no file to apply to.</summary>
+    [Parameter]
+    public string ConfirmationPhrase { get; set; } = string.Empty;
+
+    /// <summary>Whether a preview with SQL is on screen.</summary>
+    [Parameter]
+    public bool HasSql { get; set; }
+
+    /// <summary>How many objects the previewed migration touches.</summary>
+    [Parameter]
+    public int ObjectCount { get; set; }
+
+    /// <summary>The runtime tenant an apply on this file registers in the running process, or <see langword="null" />.</summary>
+    [Parameter]
+    public string? RuntimeTenant { get; set; }
+
+    /// <summary>Raised after an apply that changed the file, so the page reads it again.</summary>
+    [Parameter]
+    public EventCallback OnApplied { get; set; }
+
+    private string ApplyTitle => mayApply
+        ? "Runs the previewed migration against this file - every tenant in it included"
+        : WritePolicyRefusal.For(StudioCapability.ApplySchemaChanges);
+
+    private string ConfirmMessage
+    {
+        get
+        {
+            StudioScope? named = applyScope ?? State.ActiveScope;
+            string where = named is null ? string.Empty : $" (store {named.StoreKey}, database {named.DatabaseId})";
+            string message = $"This runs {ObjectCount} schema change(s) against {FileName}{where} - the whole file, every tenant's tables included, whichever tenant is selected. "
+                + "It rewrites the file and cannot be undone from here.";
+
+            return RuntimeTenant is { Length: > 0 } tenant ? message + " " + FisherWords.SchemaDynamicTenantNote(tenant) : message;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.ScopeChanged += OnScopeChangedAsync;
+
+        if (State.ActiveScope is not { } scope)
+        {
+            return;
+        }
+
+        try
+        {
+            // Asked as the service asks it: about the file as a whole, with no tenant - the store policy, then the write policy with the capability named.
+            StudioScope whole = scope with { TenantId = null };
+
+            mayApply = await Authorization.IsAuthorizedAsync(whole, capability: null, lifetime.Token)
+                && await Authorization.IsAuthorizedAsync(whole, StudioCapability.ApplySchemaChanges, lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private Task OnScopeChangedAsync()
+    {
+        applyOpen = false;
+        applyScope = null;
+
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private Task OpenApplyAsync()
+    {
+        applyScope = State.ActiveScope;
+        applyOpen = true;
+
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private Task CancelApply()
+    {
+        applyOpen = false;
+        applyScope = null;
+
+        return InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>Applies the migration, with <paramref name="typed" /> being what the visitor wrote in the dialog: the service checks it again.</summary>
+    private async Task ApplyAsync(string typed)
+    {
+        // The dialog is closed first: a confirm that is refused below is never dropped silently with the dialog left up.
+        applyOpen = false;
+        StudioScope? openedUnder = applyScope;
+        applyScope = null;
+
+        // One apply at a time, whatever reaches here twice, and only under the scope the dialog was opened under.
+        if (busy || openedUnder is null || openedUnder != State.ActiveScope)
+        {
+            return;
+        }
+
+        busy = true;
+        result = null;
+        refusal = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            result = await SchemaData.ApplyAsync(openedUnder, typed, lifetime.Token);
+
+            if (result.Succeeded)
+            {
+                await Toasts.Success(result.Message);
+                await OnApplied.InvokeAsync();
+            }
+            else
+            {
+                await Toasts.Error(result.Message);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The circuit is going away; there is nobody to tell.
+        }
+        catch (StudioCapabilityDeniedException denied)
+        {
+            refusal = denied.Message;
+        }
+        catch (StudioNotAuthorizedException notAuthorized)
+        {
+            refusal = notAuthorized.Message;
+        }
+        catch (Exception exception)
+        {
+            refusal = exception.Message;
+        }
+        finally
+        {
+            busy = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        State.ScopeChanged -= OnScopeChangedAsync;
+        lifetime.Cancel();
+        lifetime.Dispose();
+
+        return ValueTask.CompletedTask;
+    }
+}

@@ -1,15 +1,10 @@
 using System.Globalization;
-
-using Marten;
-
+using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Internal.Sql;
+using DataStudio.Marten.Services.Schema;
 using DataStudio.Sample.Marten.Domain.Documents;
 using DataStudio.Sample.Marten.Domain.Generation;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
-using DataStudio.Marten.Services.Schema;
-using DataStudio.Database.Services.Query;
+using Marten;
 
 namespace DataStudio.Marten.Integration.Tests.Generation;
 

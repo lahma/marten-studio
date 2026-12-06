@@ -226,7 +226,7 @@ internal sealed class DocumentShapeCheckService : IDocumentShapeCheck
 
         if (!physical.Exists)
         {
-            return ShapeCheckResult.NotChecked(subject, ShapeCheckText.TableMissing, timeProvider.GetUtcNow());
+            return ShapeCheckResult.NotChecked(subject, MartenStoreText.Instance.ShapeTableMissing, timeProvider.GetUtcNow());
         }
 
         table = table.WithPhysicalColumns(physical);
@@ -236,7 +236,7 @@ internal sealed class DocumentShapeCheckService : IDocumentShapeCheck
             state.LeftOut.Add(ShapeCheckText.SoftDeletedLeftOut);
         }
 
-        if (ProjectionOwnedDocuments.IsProjectionOwned(documentType as DocumentMapping))
+        if (MartenProjectionOwnership.IsProjectionOwned(documentType as DocumentMapping))
         {
             state.Remedy = ShapeCheckText.ProjectionOwned;
         }
@@ -348,7 +348,7 @@ internal sealed class DocumentShapeCheckService : IDocumentShapeCheck
             }
             else if (spreadAttempted && !keys.Exists(static x => x.Part == DocumentShapeQueries.PartSpread))
             {
-                state.Reason = ShapeCheckText.NotAnalysed;
+                state.Reason = MartenStoreText.Instance.ShapeNotAnalysed;
             }
         }
 

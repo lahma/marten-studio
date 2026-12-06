@@ -1,6 +1,6 @@
+using DataStudio.Marten.Services;
 using System.Text.Json;
 
-using DataStudio.Marten.Services.Shapes;
 
 namespace DataStudio.Marten.Tests.Shapes;
 
@@ -65,7 +65,7 @@ public class ShapeCheckTextTests
     {
         ShapeFailureGroup failure = new(ShapeFailureKind.Unreadable, "JsonException", "$.total", JsonValueKind.String, null, 7, Key, null);
 
-        ShapeCheckText.DocumentFailure(failure, 200, "Order").Should().Be(
+        ShapeCheckText.DocumentFailure(MartenStoreText.Instance, failure, 200, "Order").Should().Be(
             "7 of 200 sampled documents cannot be loaded as `Order`: `$.total` is stored as a string (`JsonException`). "
             + "Loading one throws, and the studio's editor refuses to save it.");
     }
@@ -75,18 +75,18 @@ public class ShapeCheckTextTests
     {
         ShapeFailureGroup failure = new(ShapeFailureKind.Unreadable, "NotSupportedException", null, null, null, 2, Key, null);
 
-        ShapeCheckText.DocumentFailure(failure, 10, "Order").Should().Be(
+        ShapeCheckText.DocumentFailure(MartenStoreText.Instance, failure, 10, "Order").Should().Be(
             "2 of 10 sampled documents cannot be loaded as `Order` (`NotSupportedException`). Loading one throws, and the studio's editor refuses to save it.");
     }
 
     [Fact]
     public void The_other_failures()
     {
-        ShapeCheckText.DocumentFailure(new ShapeFailureGroup(ShapeFailureKind.UnknownSubclass, "ArgumentOutOfRangeException", null, null, "bicycle", 1, Key, null), 5, "Vehicle")
+        ShapeCheckText.DocumentFailure(MartenStoreText.Instance, new ShapeFailureGroup(ShapeFailureKind.UnknownSubclass, "ArgumentOutOfRangeException", null, null, "bicycle", 1, Key, null), 5, "Vehicle")
             .Should().Be("1 of 5 sampled documents name the subclass `bicycle`, which `Vehicle` no longer registers: Marten cannot load them.");
-        ShapeCheckText.DocumentFailure(new ShapeFailureGroup(ShapeFailureKind.ReadAsNothing, string.Empty, null, null, null, 1, Key, null), 5, "Order")
+        ShapeCheckText.DocumentFailure(MartenStoreText.Instance, new ShapeFailureGroup(ShapeFailureKind.ReadAsNothing, string.Empty, null, null, null, 1, Key, null), 5, "Order")
             .Should().Contain("load as nothing at all as `Order`");
-        ShapeCheckText.DocumentFailure(new ShapeFailureGroup(ShapeFailureKind.NotWritable, "JsonException", null, null, null, 1, Key, null), 5, "Order")
+        ShapeCheckText.DocumentFailure(MartenStoreText.Instance, new ShapeFailureGroup(ShapeFailureKind.NotWritable, "JsonException", null, null, null, 1, Key, null), 5, "Order")
             .Should().Contain("writing them back could not be checked (`JsonException`)");
     }
 
@@ -100,11 +100,11 @@ public class ShapeCheckTextTests
     public void The_scope_and_table_sentences()
     {
         ShapeCheckText.NoSuchDocumentType("ghost").Should().Be("There is no registered document type called 'ghost' to check.");
-        ShapeCheckText.TableMissing.Should().Be("Marten has not created this table in this database yet, so there is nothing to check.");
+        MartenStoreText.Instance.ShapeTableMissing.Should().Be("Marten has not created this table in this database yet, so there is nothing to check.");
         ShapeCheckText.AllTenantsEdgesOnly.Should().Be(
             "With all tenants in scope only the lowest and highest keys were read; choose a tenant for a spread sample.");
         ShapeCheckText.SoftDeletedLeftOut.Should().Be("Soft-deleted documents are not checked.");
-        ShapeCheckText.NotAnalysed.Should().Be("PostgreSQL has not analysed this table yet, so only the lowest and highest ids were read.");
+        MartenStoreText.Instance.ShapeNotAnalysed.Should().Be("PostgreSQL has not analysed this table yet, so only the lowest and highest ids were read.");
         ShapeCheckText.TooLarge(2).Should().Be("Too large to check: 2 (over 256 KiB each, counted and not read).");
     }
 

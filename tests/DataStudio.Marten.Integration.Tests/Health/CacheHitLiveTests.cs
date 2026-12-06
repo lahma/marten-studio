@@ -1,6 +1,6 @@
-using Npgsql;
-
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Health;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

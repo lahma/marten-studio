@@ -1,14 +1,10 @@
-using JasperFx.Events.Projections;
-
+using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Integration.Tests.Health;
-using DataStudio.Marten.Services.Projections;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
-
+using DataStudio.Marten.Services;
 using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
+using JasperFx.Events.Projections;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 
@@ -269,7 +265,7 @@ public class ProjectionLagHistoryLiveTests(PostgresFixture postgres)
 
             ShardLagHistory history = polled.History!;
             history.CriticalThreshold.Should().Be(50);
-            history.ThresholdSentence().Should().Be(
+            history.ThresholdSentence(MartenStoreText.Instance).Should().Be(
                 "Thresholds: warning above 2 (its progression row's), critical above 50 (its progression row's).");
             LagChart.Draw(history).Warning.Should().NotBeEmpty("a lag of two or more is within half of the row's warning of 2");
         }

@@ -1,3 +1,5 @@
+using DataStudio.Database.Services.Health;
+
 namespace DataStudio.Postgres.Services.Health;
 
 /// <summary>The rule for the gate a finding needs, applied by every reader: the Health page's visitor gate and the host gate (D29, D31).</summary>

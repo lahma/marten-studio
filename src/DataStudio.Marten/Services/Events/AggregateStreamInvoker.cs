@@ -313,7 +313,7 @@ internal static class AggregateStreamInvoker
 
             IAggregator<T, IQuerySession> aggregator = ((IMartenSession) session).Options.Projections.AggregatorFor<T>();
 
-            return AggregateStepShapes.Of(aggregator, typeof(T));
+            return AggregateStepShapes.Of(aggregator, typeof(T), MartenStoreText.Instance);
         }
 
         /// <summary>

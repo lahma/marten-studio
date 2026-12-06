@@ -1,4 +1,4 @@
-using DataStudio.Marten.Services.Events;
+using DataStudio.Marten.Services;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Events;
@@ -55,7 +55,7 @@ internal sealed partial class FakeEventDataService
 
         return Task.FromResult(CompactionPlans.TryGetValue(stream.Id, out CompactionPlan? plan)
             ? plan
-            : CompactionPlan.NotOffered(stream.Id, CompactionUnavailableReason.Untyped));
+            : CompactionPlan.NotOffered(MartenStoreText.Instance, stream.Id, CompactionUnavailableReason.Untyped));
     }
 
     public async Task<CompactionFold> CheckCompactionFoldAsync(

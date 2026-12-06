@@ -1,6 +1,5 @@
 using System.Text;
 
-using DataStudio.Marten.Services.Query;
 
 using Npgsql;
 

@@ -1,3 +1,4 @@
+using DataStudio.Marten.Services.Configuration;
 using Marten;
 
 using DataStudio.Database.Services.Schema;
@@ -51,7 +52,7 @@ public class SchemaDeclarationKindMapTests
     {
         SchemaDeclarations declarations = SchemaDeclarationReader.Read(DefaultStore(), IsVisible);
         bool declared = DataStudio.Marten.Services.Configuration.MartenRuntime.Current
-            .VersionOf(DataStudio.Marten.Services.Configuration.RuntimePackage.Marten) >= new Version(9, 52, 0);
+            .VersionOf(DataStudio.StoreKit.Services.Configuration.RuntimePackage.Marten) >= new Version(9, 52, 0);
 
         if (!declared)
         {

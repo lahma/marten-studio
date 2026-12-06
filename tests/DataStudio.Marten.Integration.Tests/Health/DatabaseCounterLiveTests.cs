@@ -1,7 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Health;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

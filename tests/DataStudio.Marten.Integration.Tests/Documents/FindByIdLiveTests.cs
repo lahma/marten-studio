@@ -1,20 +1,14 @@
 using System.Text.Json;
-
-using DataStudio.Services;
-using JasperFx.Events;
-using JasperFx.MultiTenancy;
-
-using Marten;
-using Marten.Schema;
-
-using DataStudio.Marten.Integration.Tests.Tenancy;
-using DataStudio.Marten.Services.Find;
-using DataStudio.Marten.Services.Tenants;
-
-using Microsoft.Extensions.DependencyInjection;
-
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Find;
+using DataStudio.Marten.Integration.Tests.Tenancy;
+using DataStudio.Services;
+using DataStudio.StoreKit.Services.Find;
+using JasperFx.Events;
+using JasperFx.MultiTenancy;
+using Marten;
+using Marten.Schema;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 

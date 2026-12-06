@@ -1,7 +1,7 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Marten.Services.Health;
 using DataStudio.Marten.Services.Health.Checks;
-using DataStudio.Marten.Services.Projections;
 
 using static DataStudio.Marten.Tests.Health.HighWaterPinnedCheckTests;
 using DataStudio.Postgres.Services.Health;
@@ -343,7 +343,7 @@ public class ShardStalledCheckTests
     {
         DaemonCheckConfiguration configuration = DaemonConfiguration(shards: ["DailySales:All", "ShipmentTracker:All", "Orders:All"]) with
         {
-            ProjectionThresholds = new Dictionary<string, ProjectionLagThreshold>(StringComparer.Ordinal)
+            ProjectionThresholds = new Dictionary<string, StoreLagThreshold>(StringComparer.Ordinal)
             {
                 ["DailySales"] = new(WarningBehind: 5_000, CriticalBehind: 50_000),
             },

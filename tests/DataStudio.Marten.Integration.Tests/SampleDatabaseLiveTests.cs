@@ -1,9 +1,7 @@
-using Marten;
-
 using DataStudio.Marten.Integration.Tests.Browser;
 using DataStudio.Marten.Integration.Tests.Health;
 using DataStudio.Sample.Marten.Domain;
-
+using Marten;
 using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests;

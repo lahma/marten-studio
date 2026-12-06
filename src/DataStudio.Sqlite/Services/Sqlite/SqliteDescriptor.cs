@@ -75,6 +75,13 @@ internal static class SqliteDescriptor
         new("Data",
         [
             new("Overview", SqliteRoutes.Root, "grid") { Exact = true },
+
+            // Query is the SQL console: with RunSql off (or ReadOnly on) it opens a sentence for the developer who configures the host, so it is not drawn then
+            // (issue #37). A visitor who reaches it by address still reads the notice.
+            new("Query", SqliteRoutes.Page("query"), "query", Title: "The SQL console")
+            {
+                IsShown = _ => StudioNavConditions.RunSqlEnabled(studio),
+            },
         ]),
         new("Database",
         [

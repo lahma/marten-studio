@@ -60,11 +60,11 @@ public class EventFlowGraphTests
         orders.Lifecycle.Should().Be(ProjectionLifecycle.Inline);
         orders.Input.Should().Be(FlowInput.Declared);
 
-        FlowEventType[] user = [.. model.Reads.Where(x => x.Source == "Orders").Select(x => model.EventTypes.Single(e => e.Key == x.EventAlias)).Where(x => !x.IsMartenOwn)];
+        FlowEventType[] user = [.. model.Reads.Where(x => x.Source == "Orders").Select(x => model.EventTypes.Single(e => e.Key == x.EventAlias)).Where(x => !x.IsStoreOwn)];
         user.Select(static x => x.ClrName).Should().BeEquivalentTo(nameof(FlowPlaced), nameof(FlowItemAdded), nameof(FlowShipped), nameof(FlowCancelled), nameof(FlowVoided));
         model.Reads.Where(x => x.Source == "Orders").Should().OnlyContain(static x => x.Via == null, "each is declared by name, not through a base type");
 
-        model.EventTypes.Single(static x => x.ClrName == nameof(Archived)).IsMartenOwn.Should().BeTrue();
+        model.EventTypes.Single(static x => x.ClrName == nameof(Archived)).IsStoreOwn.Should().BeTrue();
         model.Reads.Should().Contain(x => x.Source == "Orders" && x.EventAlias == model.EventTypes.Single(e => e.ClrName == nameof(Archived)).Key,
             "a single-stream projection reads Archived");
 
@@ -141,7 +141,7 @@ public class EventFlowGraphTests
         EventFlowModel model = EventFlowGraph.Build(store, null);
 
         model.Unconsumed.Select(static x => x.ClrName).Should().BeEquivalentTo(nameof(FlowLedgerOpened), nameof(FlowLedgerCredited));
-        model.Unconsumed.Should().OnlyContain(static x => !x.IsMartenOwn);
+        model.Unconsumed.Should().OnlyContain(static x => !x.IsStoreOwn);
         model.HasEverythingSource.Should().BeFalse();
     }
 
@@ -174,7 +174,7 @@ public class EventFlowGraphTests
         orders.Input.Should().Be(FlowInput.Declared);
         orders.Aliases.Should().BeEquivalentTo(
             [AliasOf<FlowPlaced>(model), AliasOf<FlowItemAdded>(model), AliasOf<FlowShipped>(model), AliasOf<FlowCancelled>(model), AliasOf<FlowVoided>(model)]);
-        orders.MartenOwnAliases.Should().NotBeEmpty("Archived, at least");
+        orders.StoreOwnAliases.Should().NotBeEmpty("Archived, at least");
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -661,15 +661,15 @@ public class EventFlowGraphTests
         using DocumentStore store = Store(o => SampleShaped(o));
         var cache = new EventFlowCache();
 
-        EventFlowModel first = cache.Get(store, null);
-        cache.Get(store, null).Should().BeSameAs(first);
+        EventFlowModel first = Cached(cache, store, null);
+        Cached(cache, store, null).Should().BeSameAs(first);
 
         ((EventGraph) ((IDocumentStore) store).Options.Events).AddEventType<FlowCar>();
 
-        EventFlowModel second = cache.Get(store, null);
+        EventFlowModel second = Cached(cache, store, null);
         second.Should().NotBeSameAs(first);
         second.EventTypes.Should().Contain(static x => x.ClrName == nameof(FlowCar));
-        cache.Get(store, null).Should().BeSameAs(second);
+        Cached(cache, store, null).Should().BeSameAs(second);
     }
 
     [Fact]
@@ -679,10 +679,18 @@ public class EventFlowGraphTests
         var cache = new EventFlowCache();
         Func<Type, bool> hideNothing = static _ => true;
 
-        EventFlowModel first = cache.Get(store, null);
+        EventFlowModel first = Cached(cache, store, null);
 
-        cache.Get(store, hideNothing).Should().NotBeSameAs(first);
+        Cached(cache, store, hideNothing).Should().NotBeSameAs(first);
     }
+
+    /// <summary>The module's call into the kit's cache: the stamp read off the store's options, and the graph built on a miss.</summary>
+    private static EventFlowModel Cached(EventFlowCache cache, IDocumentStore store, Func<Type, bool>? isVisible) =>
+        cache.Get(
+            store,
+            EventFlowGraph.StampOf(store),
+            isVisible,
+            () => EventFlowGraph.Build(store, isVisible));
 
     // ---------------------------------------------------------------------------------------------
     // Subscriptions the tests register

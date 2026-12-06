@@ -112,7 +112,8 @@ else
                       Label="@openTitle"
                       AutoExpandDepth="1"
                       ShowSearch="false"
-                      DownloadFileName="cell.json" />
+                      DownloadFileName="cell.json"
+                      @attributes="JsonCopyOffers.Of(Settings)" />
         </div>
     }
     else if (openVector is not null)

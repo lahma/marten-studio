@@ -1,7 +1,5 @@
 using Marten;
 
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Shapes;
 
 using Npgsql;
 

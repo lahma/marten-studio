@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Postgres.Tests.Storage;

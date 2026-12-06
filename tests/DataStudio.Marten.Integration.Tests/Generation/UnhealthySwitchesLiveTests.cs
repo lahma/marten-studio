@@ -1,21 +1,16 @@
-using JasperFx.Events.Daemon;
-
-using Marten;
-
 using DataStudio.Database.Services.Schema;
 using DataStudio.Marten.Integration.Tests.Health;
-using DataStudio.Sample.Marten.Generation;
-using DataStudio.Sample.Marten.Domain;
-
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-
-using Npgsql;
-
-using static DataStudio.Marten.Integration.Tests.Health.DaemonSweeps;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
+using DataStudio.Sample.Marten.Domain;
+using DataStudio.Sample.Marten.Generation;
+using JasperFx.Events.Daemon;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+using static DataStudio.Marten.Integration.Tests.Health.DaemonSweeps;
 
 namespace DataStudio.Marten.Integration.Tests.Generation;
 

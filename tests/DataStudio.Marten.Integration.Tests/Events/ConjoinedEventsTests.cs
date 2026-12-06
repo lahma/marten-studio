@@ -1,17 +1,12 @@
+using DataStudio.Database.Services;
 using JasperFx;
 using JasperFx.Events;
 using JasperFx.Events.Daemon;
 using JasperFx.MultiTenancy;
-
 using Marten;
-
-using DataStudio.Marten.Services.Events;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-
 using Npgsql;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 
@@ -85,8 +80,8 @@ internal sealed class ConjoinedEventsFixture : IAsyncDisposable
     public IEventDataService Service => serviceScope.ServiceProvider.GetRequiredService<IEventDataService>();
 
     /// <summary>The documents service, for the detail page's "view stream" check.</summary>
-    public DataStudio.Marten.Services.Documents.IDocumentDataService Documents =>
-        serviceScope.ServiceProvider.GetRequiredService<DataStudio.Marten.Services.Documents.IDocumentDataService>();
+    public DataStudio.StoreKit.Services.Documents.IDocumentDataService Documents =>
+        serviceScope.ServiceProvider.GetRequiredService<DataStudio.StoreKit.Services.Documents.IDocumentDataService>();
 
     /// <summary>The audit ring.</summary>
     public StudioActionLog Audit => serviceScope.ServiceProvider.GetRequiredService<StudioActionLog>();

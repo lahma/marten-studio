@@ -84,7 +84,7 @@ internal sealed class StudioCapabilityDeniedException : InvalidOperationExceptio
             Require(settings).ProductName,
             settings.ReadOnlyOption(),
             settings.Text.EveryCapabilityOff(settings.ReadOnlyOption()),
-            settings.CapabilityOption(capability))
+            reason == CapabilityDenialReason.NotOffered ? string.Empty : settings.CapabilityOption(capability))
     {
     }
 
@@ -95,9 +95,12 @@ internal sealed class StudioCapabilityDeniedException : InvalidOperationExceptio
         string readOnlyOption,
         string turnedOff,
         string capabilityOption)
-        : base(reason == CapabilityDenialReason.ReadOnly
-            ? $"{productName} refused '{capability}' because {readOnlyOption} is true, which turns {turnedOff} off."
-            : $"{productName} refused '{capability}' because {capabilityOption} is false.")
+        : base(reason switch
+        {
+            CapabilityDenialReason.NotOffered => $"{productName} refused '{capability}' because this module does not offer it.",
+            CapabilityDenialReason.ReadOnly => $"{productName} refused '{capability}' because {readOnlyOption} is true, which turns {turnedOff} off.",
+            _ => $"{productName} refused '{capability}' because {capabilityOption} is false.",
+        })
     {
         Capability = capability;
         Reason = reason;
@@ -107,12 +110,16 @@ internal sealed class StudioCapabilityDeniedException : InvalidOperationExceptio
     /// <summary>The capability that was refused.</summary>
     public StudioCapability Capability { get; }
 
-    /// <summary>Whether the master switch or the individual capability refused it.</summary>
+    /// <summary>
+    /// Whether the master switch, the individual capability or the module's not offering it at all refused it. What the audit entry's message and
+    /// event 9201's <c>{Reason}</c> carry is this reason's sentence.
+    /// </summary>
     public CapabilityDenialReason Reason { get; }
 
     /// <summary>
     /// The capability's own option - <c>MartenOptions.Capabilities.EditDocuments</c> - which would have to be set
-    /// whichever switch refused it: what event 9202 names.
+    /// whichever switch refused it: what event 9202 names. Empty when <see cref="Reason" /> is
+    /// <see cref="CapabilityDenialReason.NotOffered" />: the module has no such option, and none is named.
     /// </summary>
     public string CapabilityOption { get; }
 
@@ -232,16 +239,26 @@ internal sealed class StudioCapabilityGuard
     }
 
     /// <summary>Whether <paramref name="capability" /> is enabled, master switch included.</summary>
+    /// <remarks>A capability the module does not offer (<see cref="Offered" />) is never enabled, whatever the settings answer, and <see cref="IDatabaseSettings.IsConfigured" /> is not asked about it.</remarks>
     public bool IsEnabled(StudioCapability capability) =>
-        !settings.ReadOnly && settings.IsConfigured(capability);
+        settings.Capabilities.Contains(capability) && !settings.ReadOnly && settings.IsConfigured(capability);
 
     /// <summary>
     /// Throws unless <paramref name="capability" /> is enabled. The first line of every mutating service
     /// method.
     /// </summary>
+    /// <remarks>
+    /// A capability the module does not offer is refused first, as <see cref="CapabilityDenialReason.NotOffered" />, before the master switch: turning
+    /// <c>ReadOnly</c> off would not help, and there is no property a host could set (D4).
+    /// </remarks>
     /// <exception cref="StudioCapabilityDeniedException">The capability is not enabled.</exception>
     public void Require(StudioCapability capability)
     {
+        if (!settings.Capabilities.Contains(capability))
+        {
+            throw new StudioCapabilityDeniedException(capability, CapabilityDenialReason.NotOffered, settings);
+        }
+
         if (settings.ReadOnly)
         {
             throw new StudioCapabilityDeniedException(capability, CapabilityDenialReason.ReadOnly, settings);

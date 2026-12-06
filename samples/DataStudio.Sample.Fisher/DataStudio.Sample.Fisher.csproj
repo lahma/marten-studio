@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    The Fisher sample: a web host with the Fisher module only, over two Fisher stores of its own - a primary one in a single SQLite file with conjoined event tenancy and the option variety of
+    Fisher's document and event configuration, and a secondary one with a file per tenant. With no FisherSample:Folder configured it writes its files into a throwaway folder in the
+    temporary directory (D18's spirit) and removes it when it stops; with one configured it never writes to what is there.
+
+    Deliberately NO `RequiresAspNetWebAssets`, for the reason samples/DataStudio.Sample.Marten gives: the studio's own reference to Microsoft.AspNetCore.App.Internal.Assets brings
+    blazor.web.js here, which is the shape a real host has.
+
+    It references Fisher itself, as a host that uses a store does: the application declares the documents, the events and the projections, and Fisher's source generator
+    (bundled in the Fisher package as an analyzer, which does not flow through the module's reference) emits the dispatchers of the three projections below. The native SQLite, and
+    Microsoft.Data.Sqlite, are Fisher's own (Package budget changes, 2026-12-05): this host sets neither SQLite property the SQLite sample does.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Fisher" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DataStudio.Fisher/DataStudio.Fisher.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,15 +1,13 @@
 using System.Globalization;
-
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Query;
-using DataStudio.Services;
 using DataStudio.Marten.Integration.Tests.Logging;
+using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Sample.Marten.Domain.Documents;
-using DataStudio.Database.Services;
-
+using DataStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

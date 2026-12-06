@@ -186,7 +186,7 @@ public class StatementsPageTests
         StatementFacts facts = StatementFacts.Build(
             "default", "default", Now,
             new StatementReadOutcome(StatementReadState.NotPreloaded, Pg17, null) { Platform = DataStudio.Postgres.Services.Health.PostgresPlatform.SelfHosted },
-            null, DataStudio.Postgres.Services.Health.HealthHistoryView.Empty, null, StatementsTestFacts.Tables, null);
+            null, DataStudio.Database.Services.Health.HealthHistoryView.Empty, null, StatementsTestFacts.Tables, null);
         (PostgresComponentContext context, _) = await ContextAsync(Shown(facts));
         await using PostgresComponentContext owned = context;
 
@@ -243,7 +243,7 @@ public class StatementsPageTests
         Plan = QueryPlanReader.Read(ExplainFixtures.Get("16-seqfilter-plain")).Plan,
         Caveat = "The plan is PostgreSQL's generic plan for the text as pg_stat_statements recorded it.",
         PlannedAt = Now,
-        Statements = [new DataStudio.Postgres.Services.Health.HealthStatement(StatementPlanQueries.Shown(queryId, 1), [])],
+        Statements = [new DataStudio.Database.Services.Health.HealthStatement(StatementPlanQueries.Shown(queryId, 1), [])],
     };
 
     [Fact]

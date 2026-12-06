@@ -1,0 +1,145 @@
+using DataStudio.Database.Services;
+
+namespace DataStudio.Fisher.Services.Projections;
+
+/// <summary>
+/// What a call that changes a whole file reaches, and the questions it must be allowed before it is made: the file as a whole for a call that rewrites its progression, every file of the store for a
+/// pause that stops every daemon the coordinator holds.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A rebuild, a high-water advance, a correction and the removal of an orphaned row change the file's bookkeeping for every tenant that lives in it, whichever tenant the visitor selected. The
+/// scope resolver authorized <c>(store, file, tenant)</c> and no more, so a tenant-scoped visitor is asked once more about <c>(store, file, no tenant)</c> unless the file is exclusively that
+/// tenant's (a store with a file per tenant, and this tenant the only one in the file). A policy that answers neither question (none configured) asks nothing more.
+/// </para>
+/// <para>
+/// A pause or a resume stops or starts the daemons of <em>every</em> file the coordinator holds, so every file of the store is asked about, with no tenant, and the first refusal is a scope denial.
+/// </para>
+/// </remarks>
+internal sealed class FisherReach
+{
+    private readonly StudioAuthorization authorization;
+    private readonly FisherTenancyReader reader;
+
+    /// <param name="authorization">The policies.</param>
+    /// <param name="reader">Lists a store's files without registering or migrating anything.</param>
+    public FisherReach(StudioAuthorization authorization, FisherTenancyReader reader)
+    {
+        ArgumentNullException.ThrowIfNull(authorization);
+        ArgumentNullException.ThrowIfNull(reader);
+
+        this.authorization = authorization;
+        this.reader = reader;
+    }
+
+    /// <summary>Whether any policy answers for <paramref name="capability" />: with none configured nothing is asked beyond the scope the resolver already admitted.</summary>
+    /// <param name="capability">The capability the call needs.</param>
+    public bool AnyPolicyAnswersFor(StudioCapability capability) =>
+        !string.IsNullOrWhiteSpace(authorization.PolicyFor(null)) || !string.IsNullOrWhiteSpace(authorization.PolicyFor(capability.ToString()));
+
+    /// <summary>Requires the policies' yes for one database and tenant.</summary>
+    /// <param name="resolved">The scope as it resolved.</param>
+    /// <param name="databaseId">The database the call reaches.</param>
+    /// <param name="tenantId">The tenant, or <see langword="null" /> for the file as a whole.</param>
+    /// <param name="capability">The capability the call needs.</param>
+    /// <param name="cancellationToken">Cancels the question.</param>
+    /// <exception cref="StudioNotAuthorizedException">A policy refused; it names the scope that was refused.</exception>
+    public async Task RequireDatabaseAsync(FisherResolvedScope resolved, string databaseId, string? tenantId, StudioCapability capability, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(resolved);
+
+        StudioScope reached = new(resolved.StoreKey, databaseId, tenantId);
+
+        bool allowed =
+            await authorization.IsAuthorizedAsync(reached, null, cancellationToken).ConfigureAwait(false)
+            && await authorization.IsAuthorizedAsync(reached, capability.ToString(), cancellationToken).ConfigureAwait(false);
+
+        if (!allowed)
+        {
+            throw new StudioNotAuthorizedException(reached);
+        }
+    }
+
+    /// <summary>Requires the policies' yes for the file as a whole, whatever tenant is selected, unless the file is exclusively that tenant's.</summary>
+    /// <param name="resolved">The scope as it resolved.</param>
+    /// <param name="capability">The capability the call needs.</param>
+    /// <param name="cancellationToken">Cancels the question.</param>
+    /// <exception cref="StudioNotAuthorizedException">A policy refused.</exception>
+    public async Task RequireWholeFileAsync(FisherResolvedScope resolved, StudioCapability capability, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(resolved);
+
+        if (!AnyPolicyAnswersFor(capability))
+        {
+            return;
+        }
+
+        string databaseId = resolved.File.Identity;
+
+        if (resolved.TenantId is { Length: > 0 } tenantId)
+        {
+            await RequireDatabaseAsync(resolved, databaseId, tenantId, capability, cancellationToken).ConfigureAwait(false);
+
+            if (IsExclusivelyTenants(resolved, tenantId))
+            {
+                return;
+            }
+        }
+
+        await RequireDatabaseAsync(resolved, databaseId, tenantId: null, capability, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Requires the policies' yes, with no tenant, for every file of the store: what a pause, a resume, or a correction with no tenant on a store of several files reaches.</summary>
+    /// <param name="resolved">The scope as it resolved.</param>
+    /// <param name="capability">The capability the call needs.</param>
+    /// <param name="cancellationToken">Cancels the question.</param>
+    /// <exception cref="StudioNotAuthorizedException">A policy refused; a store whose files cannot all be listed (a listing that is not complete, or is truncated) is refused as a scope the visitor may not reach.</exception>
+    public async Task RequireEveryFileOfTheStoreAsync(FisherResolvedScope resolved, StudioCapability capability, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(resolved);
+
+        if (!AnyPolicyAnswersFor(capability))
+        {
+            return;
+        }
+
+        FisherTenancyListing listing = await reader.ListAsync(resolved.StoreKey, resolved.Store, cancellationToken).ConfigureAwait(false);
+
+        // A listing that is not whole - a registry not created or not readable, a source of the application's own, more files than the studio lists - names fewer files than Fisher's pause stops, so
+        // the visitor cannot be asked about every one and is refused.
+        if (listing.State != FisherTenantListing.Complete || listing.IsTruncated)
+        {
+            throw new StudioNotAuthorizedException(resolved.Scope);
+        }
+
+        foreach (FisherFile file in listing.Files)
+        {
+            await RequireDatabaseAsync(resolved, file.Identity, tenantId: null, capability, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>The files of the store, as the tenancy lists them without registering or migrating anything.</summary>
+    /// <param name="resolved">The scope as it resolved.</param>
+    /// <param name="cancellationToken">Cancels the listing.</param>
+    public async Task<IReadOnlyList<FisherFile>> FilesOfAsync(FisherResolvedScope resolved, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(resolved);
+
+        FisherTenancyListing listing = await reader.ListAsync(resolved.StoreKey, resolved.Store, cancellationToken).ConfigureAwait(false);
+
+        return listing.Files;
+    }
+
+    /// <summary>Whether the file is exclusively <paramref name="tenantId" />'s: a file per tenant, and no one else in it.</summary>
+    /// <param name="resolved">The scope as it resolved.</param>
+    /// <param name="tenantId">The tenant.</param>
+    internal static bool IsExclusivelyTenants(FisherResolvedScope resolved, string tenantId)
+    {
+        ArgumentNullException.ThrowIfNull(resolved);
+
+        return FisherTenancyReader.KindOf(resolved.Store) is FisherTenancyKind.Separate or FisherTenancyKind.Dynamic
+            && !resolved.File.IsShared
+            && resolved.File.TenantIds.Count == 1
+            && string.Equals(resolved.File.TenantIds[0], tenantId, StringComparison.Ordinal);
+    }
+}

@@ -1,11 +1,9 @@
+using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
 using Marten;
 using Marten.Storage;
-
-using DataStudio.Marten.Services;
-
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests;
 

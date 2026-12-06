@@ -5,7 +5,7 @@
 @using System.Globalization
 @using Microsoft.Extensions.Logging
 @using Microsoft.Extensions.Options
-@using DataStudio.Marten.Components.Pages.Events
+@using DataStudio.StoreKit.Components.Pages.Events
 @using DataStudio.Marten.Services.Documents
 @using DataStudio.Marten.Services.Events
 @using DataStudio.Marten.Services.Query
@@ -362,7 +362,9 @@
                                                           AutoExpandDepth="1"
                                                           ShowSearch="false"
                                                           ShowToolbar="false"
-                                                          DownloadFileName="document.json" />
+                                                          DownloadFileName="document.json"
+                                                          ShowPostgresCopyItems="true"
+                                                          LinqPathLabel="@MartenStoreText.Instance.LinqPathLabel" />
                                             }
                                             else
                                             {

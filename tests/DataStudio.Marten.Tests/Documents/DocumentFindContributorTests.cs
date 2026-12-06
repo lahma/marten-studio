@@ -1,5 +1,3 @@
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Find;
 using DataStudio.Marten.Tests.Support;
 
 using DataStudio.Database.Services;

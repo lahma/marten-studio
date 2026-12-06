@@ -2,12 +2,12 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Components.Pages.Events;
+using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
 
-using StreamState = DataStudio.Marten.Services.Events.StreamState;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Tests.Events;
@@ -55,11 +55,11 @@ public class StreamCompactionPageTests
         var reason = Enum.Parse<CompactionUnavailableReason>(reasonName);
         using StudioComponentContext context = await ContextAsync(static _ => true);
         context.EventData.StreamStates[StreamId] = Stream();
-        context.EventData.CompactionPlans[StreamId] = CompactionPlan.NotOffered(StreamId, reason);
+        context.EventData.CompactionPlans[StreamId] = CompactionPlan.NotOffered(MartenStoreText.Instance, StreamId, reason);
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
-        page.Find(".ms-stream-compact-unavailable").TextContent.Should().Be(StreamCompactionRules.Explain(reason)).And.Contain(fragment);
+        page.Find(".ms-stream-compact-unavailable").TextContent.Should().Be(StreamCompactionRules.Explain(MartenStoreText.Instance, reason)).And.Contain(fragment);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public class StreamCompactionPageTests
         dialog.QuerySelector(".ms-confirm-dialog").Should().NotBeNull();
 
         page.FindAll(".ms-compact-fact").Select(static x => x.TextContent)
-            .Should().Equal(StreamCompactionRules.WhatHappens(plan));
+            .Should().Equal(StreamCompactionRules.WhatHappens(MartenStoreText.Instance, plan));
 
         page.Find(ConfirmButton).IsBlocked().Should().BeTrue();
 
@@ -222,7 +222,7 @@ public class StreamCompactionPageTests
         using StudioComponentContext context = await ContextAsync(static _ => true);
         context.EventData.StreamStates[StreamId] = Stream();
         context.EventData.CompactionPlans[StreamId] = FakeEventDataService.Offered(StreamId);
-        context.EventData.MutationFailure = new InvalidOperationException(StreamCompactionRules.TaggedStreamRefused("mt_event_tag_customer"));
+        context.EventData.MutationFailure = new InvalidOperationException(StreamCompactionRules.TaggedStreamRefused(MartenStoreText.Instance, "mt_event_tag_customer"));
 
         IRenderedComponent<StreamDetail> page = Render(context);
 
@@ -343,7 +343,7 @@ public class StreamCompactionPageTests
 
         IElement confirm = page.Find(ConfirmButton);
         confirm.IsBlocked().Should().BeTrue("a stream Marten would leave alone is not offered for confirmation");
-        confirm.GetAttribute("title").Should().Be(StreamCompactionRules.NothingToCompact("OrderSummary", 3));
+        confirm.GetAttribute("title").Should().Be(StreamCompactionRules.NothingToCompact(MartenStoreText.Instance, "OrderSummary", 3));
         context.EventData.Compactions.Should().BeEmpty();
     }
 
@@ -441,7 +441,7 @@ public class StreamCompactionPageTests
         using StudioComponentContext context = await ContextAsync(static _ => true);
         context.EventData.StreamStates[StreamId] = Stream();
         context.EventData.CompactionPlans[StreamId] = FakeEventDataService.Offered(StreamId, version: 3);
-        context.EventData.CompactionOutcome = StreamCompactionRules.LeftAloneOutcome("OrderSummary", 3);
+        context.EventData.CompactionOutcome = StreamCompactionRules.LeftAloneOutcome(MartenStoreText.Instance, "OrderSummary", 3);
 
         IRenderedComponent<StreamDetail> page = Render(context);
 

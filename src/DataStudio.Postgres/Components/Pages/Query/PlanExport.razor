@@ -58,7 +58,7 @@ else if (Json is { Length: > 0 } || Text is { Length: > 0 })
             @if (Json is { Length: > 0 })
             {
                 <summary>The plan as Postgres printed it (JSON)</summary>
-                <JsonView Json="@Json" Label="Query plan JSON" AutoExpandDepth="3" ShowSearch="false" DownloadFileName="@FileName" />
+                <JsonView Json="@Json" Label="Query plan JSON" AutoExpandDepth="3" ShowSearch="false" DownloadFileName="@FileName" ShowPostgresCopyItems="@(Settings.JsonCopyDialect == JsonCopyDialect.ArrowOperators)" />
             }
             else
             {

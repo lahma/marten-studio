@@ -68,7 +68,7 @@ public class StoreInfoServiceVersionTests
         StoreOverview store = overview.Stores.Should().ContainSingle().Subject;
         store.IsAvailable.Should().BeTrue();
         store.Databases.Should().ContainSingle().Which.Error.Should().BeNull("the stores region did not fail");
-        store.PostgresVersion.Should().BeNull("the read was attempted and could not reach a default");
+        store.ServerVersion.Should().BeNull("the read was attempted and could not reach a default");
 
         logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9214)
             .Which.Level.Should().Be(LogLevel.Warning, "as before CL1: the first failure in its window");

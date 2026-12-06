@@ -1,5 +1,5 @@
-using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Sql;
 

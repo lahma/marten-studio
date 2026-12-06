@@ -1,19 +1,14 @@
+using DataStudio.Marten.Integration.Tests.Tenancy;
+using DataStudio.Postgres.Internal.Sql;
 using JasperFx;
 using JasperFx.MultiTenancy;
-
 using Marten;
 using Marten.Storage;
-
-using DataStudio.Marten.Integration.Tests.Tenancy;
-
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
-
 using Npgsql;
-
 using AspNetCoreHealthReport = Microsoft.Extensions.Diagnostics.HealthChecks.HealthReport;
-using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

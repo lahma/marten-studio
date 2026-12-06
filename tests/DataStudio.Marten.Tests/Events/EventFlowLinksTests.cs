@@ -3,15 +3,14 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using DataStudio.Marten.Components.Pages.Projections;
+using DataStudio.StoreKit.Components.Pages.Projections;
 
-using EventTypesPage = DataStudio.Marten.Components.Pages.Events.EventTypes;
-using ProjectionsPage = DataStudio.Marten.Components.Pages.Projections.Projections;
+using EventTypesPage = DataStudio.StoreKit.Components.Pages.Events.EventTypes;
+using ProjectionsPage = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 
 namespace DataStudio.Marten.Tests.Events;
 
@@ -41,7 +40,7 @@ public class EventFlowLinksTests
             EventFlowFixtures.Source("Orders"),
             ("order_placed", false), ("item_added", false), ("archived", true), ("Compacted<Order>", true));
 
-        model.ReadsOf("orders").Sentence.Should().Be("order_placed, item_added (and Marten's own archived, Compacted<Order>)");
+        model.ReadsOf("orders").Describe(MartenStoreText.Instance).Should().Be("order_placed, item_added (and Marten's own archived, Compacted<Order>)");
     }
 
     [Fact]
@@ -49,14 +48,14 @@ public class EventFlowLinksTests
     {
         EventFlowModel model = ModelWith(EventFlowFixtures.Source("Bare", FlowSourceKind.Custom, input: FlowInput.Everything));
 
-        model.ReadsOf("Bare").Sentence.Should().Be("every event type (it declares none)");
+        model.ReadsOf("Bare").Describe(MartenStoreText.Instance).Should().Be("every event type (it declares none)");
     }
 
     [Fact]
     public void The_sentence_has_a_form_for_only_Martens_own_and_for_none()
     {
-        ModelWith(EventFlowFixtures.Source("Own"), ("archived", true)).ReadsOf("Own").Sentence.Should().Be("Marten's own archived");
-        ModelWith(EventFlowFixtures.Source("Nothing")).ReadsOf("Nothing").Sentence.Should().Be("none listed");
+        ModelWith(EventFlowFixtures.Source("Own"), ("archived", true)).ReadsOf("Own").Describe(MartenStoreText.Instance).Should().Be("Marten's own archived");
+        ModelWith(EventFlowFixtures.Source("Nothing")).ReadsOf("Nothing").Describe(MartenStoreText.Instance).Should().Be("none listed");
     }
 
     [Fact]
@@ -78,7 +77,7 @@ public class EventFlowLinksTests
             [],
             null);
 
-        model.ReadsOf("Outer").Sentence.Should().Be("a, b");
+        model.ReadsOf("Outer").Describe(MartenStoreText.Instance).Should().Be("a, b");
     }
 
     [Theory]
@@ -199,7 +198,7 @@ public class EventFlowLinksTests
         await context.ReadyAsync();
         context.Navigate("studio/marten/events/flow");
 
-        IRenderedComponent<DataStudio.Marten.Components.Pages.Events.EventFlow> page = context.Render<DataStudio.Marten.Components.Pages.Events.EventFlow>();
+        IRenderedComponent<DataStudio.StoreKit.Components.Pages.Events.EventFlow> page = context.Render<DataStudio.StoreKit.Components.Pages.Events.EventFlow>();
 
         page.Find("tr[data-source='Orders'] a.ms-flow-source-link").GetAttribute("href").Should().StartWith("marten/projections?").And.EndWith("#projection-Orders");
     }
@@ -318,7 +317,7 @@ public class EventFlowLinksTests
         await context.ReadyAsync();
         context.Navigate("studio/marten/events/flow");
 
-        IRenderedComponent<DataStudio.Marten.Components.Pages.Events.EventFlow> page = context.Render<DataStudio.Marten.Components.Pages.Events.EventFlow>();
+        IRenderedComponent<DataStudio.StoreKit.Components.Pages.Events.EventFlow> page = context.Render<DataStudio.StoreKit.Components.Pages.Events.EventFlow>();
 
         page.Find("tr[data-source='Member'] a.ms-flow-source-link").GetAttribute("href").Should().EndWith("#projection-Outer");
         page.Find("tr[data-source='Inner'] a.ms-flow-source-link").GetAttribute("href").Should().EndWith("#projection-Outer");
@@ -335,7 +334,7 @@ public class EventFlowLinksTests
     {
         FlowReads reads = new(FlowInput.Declared, ["a", "a", "b"], []);
 
-        reads.Sentence.Should().Be("a, b");
+        reads.Describe(MartenStoreText.Instance).Should().Be("a, b");
     }
 
     [Fact]
@@ -343,7 +342,7 @@ public class EventFlowLinksTests
     {
         string[] many = [.. Enumerable.Range(0, 25).Select(static i => "e" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture))];
 
-        string sentence = new FlowReads(FlowInput.Declared, many, ["archived"]).Sentence;
+        string sentence = new FlowReads(FlowInput.Declared, many, ["archived"]).Describe(MartenStoreText.Instance);
 
         sentence.Should().StartWith("e00, e01").And.Contain("e19").And.NotContain("e20").And.Contain("and 5 more").And.EndWith("(and Marten's own archived)");
     }
@@ -363,7 +362,7 @@ public class EventFlowLinksTests
             [],
             null);
 
-        model.ReadsOf("Bundle").Sentence.Should().Be("every event type (a member declares none)");
-        model.ReadsOf("Bare").Sentence.Should().Be("every event type (it declares none)");
+        model.ReadsOf("Bundle").Describe(MartenStoreText.Instance).Should().Be("every event type (a member declares none)");
+        model.ReadsOf("Bare").Describe(MartenStoreText.Instance).Should().Be("every event type (it declares none)");
     }
 }

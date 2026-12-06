@@ -81,6 +81,20 @@ public class SqliteRegistrationTests
             .And.Contain("One database module per application");
     }
 
+    /// <summary>A refused <c>AddSqlite</c> registers nothing: the claim on the source seam, made before the marker's, is rolled back with the refusal.</summary>
+    [Fact]
+    public void A_refused_AddSqlite_leaves_the_registrations_as_it_found_them()
+    {
+        ServiceCollection services = new();
+        DataStudioBuilder builder = services.AddDataStudio();
+        StudioRegistrationMarker.Claim(services, new StudioRegistrationMarker("postgres", "the Postgres module", "AddPostgres()"));
+        ServiceDescriptor[] before = [.. services];
+
+        FluentActions.Invoking(() => builder.AddSqlite()).Should().Throw<InvalidOperationException>();
+
+        services.Should().Equal(before);
+    }
+
     [Theory]
     [InlineData("postgres", "the Postgres module", "AddPostgres()")]
     [InlineData("marten", "the Marten module", "AddMarten()")]

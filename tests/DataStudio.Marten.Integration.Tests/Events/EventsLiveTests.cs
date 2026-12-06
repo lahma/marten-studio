@@ -1,10 +1,7 @@
-using JasperFx.Events;
-
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
-
-using StreamState = DataStudio.Marten.Services.Events.StreamState;
 using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
+using JasperFx.Events;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 

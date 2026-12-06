@@ -1,3 +1,5 @@
+using DataStudio.Marten.Services.Configuration;
+using DataStudio.Database.Services.Health;
 using JasperFx.Events.Daemon;
 
 using DataStudio.Marten.Services.Health.Checks;
@@ -143,7 +145,7 @@ public class DaemonTimeoutsCheckTests
     [Fact]
     public void This_runs_monitor_is_Weasels_own()
     {
-        Version weasel = DataStudio.Marten.Services.Configuration.MartenRuntime.Current.VersionOf(DataStudio.Marten.Services.Configuration.RuntimePackage.WeaselPostgresql)!;
+        Version weasel = DataStudio.Marten.Services.Configuration.MartenRuntime.Current.VersionOf(DataStudio.StoreKit.Services.Configuration.RuntimePackage.WeaselPostgresql)!;
 
         weasel.Should().BeGreaterThanOrEqualTo(LeaderLockMonitor.OwnLockSince);
         LeaderLockMonitor.Current.Basis.Should().StartWith("Weasel.Postgresql ").And.Contain("own AdvisoryLock");

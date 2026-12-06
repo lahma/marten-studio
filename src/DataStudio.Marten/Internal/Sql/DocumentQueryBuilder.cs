@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 
-using DataStudio.Marten.Services.Query;
 
 using Npgsql;
 
@@ -121,9 +120,9 @@ internal static class DocumentQueryBuilder
 {
     /// <summary>
     /// The largest offset the builder will emit. Beyond this Postgres is counting past ten thousand rows
-    /// to throw them away, and the page must use the keyset cursor instead.
+    /// to throw them away, and the page must use the keyset cursor instead. The kit's documents page says the same number.
     /// </summary>
-    public const int MaxOffset = 10_000;
+    public const int MaxOffset = DocumentLimits.MaxOffset;
 
     private const string Alias = DocumentTableInfo.SqlAlias;
     private const string AsAlias = " as " + Alias;

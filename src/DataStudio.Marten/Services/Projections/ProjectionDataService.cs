@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
 using JasperFx.Events.Subscriptions;
@@ -88,6 +89,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
     private readonly StudioLiveState liveState;
     private readonly StudioOperationTracker operations;
     private readonly DaemonControlState controlState;
+    private readonly HighWaterExplainCache explainCache;
     private readonly ColumnCatalog catalog;
     private readonly IOptions<MartenOptions> options;
     private readonly IStudioSettings settings;
@@ -108,6 +110,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         StudioLiveState liveState,
         StudioOperationTracker operations,
         DaemonControlState controlState,
+        HighWaterExplainCache explainCache,
         ColumnCatalog catalog,
         IOptions<MartenOptions> options,
         IStudioSettings settings,
@@ -129,6 +132,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         this.liveState = liveState;
         this.operations = operations;
         this.controlState = controlState;
+        this.explainCache = explainCache;
         this.catalog = catalog;
         this.options = options;
         this.settings = settings;
@@ -170,7 +174,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
         // The host's per-projection thresholds (MartenOptions.ProjectionThresholds) win over the row's columns, which win
         // over the studio's defaults; from here every colour, chart line and summary reads the shard's own numbers.
         List<ShardProgress> merged = LagThresholdResolver.Apply(
-            MergeProgress(resolved, stored), options.Value.ProjectionLagThresholdsByName);
+            MergeProgress(resolved, stored), options.Value.ProjectionLagThresholdsByName.AsStore());
 
         // The orphans are not shards: their lag only grows, so they are carried apart and never sort to the top (M4).
         IReadOnlyList<ShardProgress> progress = [.. merged.Where(static x => x.IsRegistered)];
@@ -255,13 +259,13 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
                             x.Sequence,
                             x.LastProgress,
                             row.Reason ?? OrphanReason.NoSuchProjection,
-                            OrphanWording.Explain(x.ShardName, row),
+                            OrphanWording.Explain(MartenStoreText.Instance, x.ShardName, row),
                             row.TenantId,
                             row.ReadByDaemon,
                             row.ReadByDaemon
                                 ? null
                                 : MigrationSqlText.DeleteRowWhereEquals(schema, ProjectionProgressQueries.ProgressionTable, "name", x.ShardName),
-                            row.ReadByDaemon ? null : OrphanWording.MartenCall(x.ShardName));
+                            row.ReadByDaemon ? null : MartenStoreText.Instance.OrphanRemovalCall(x.ShardName));
                     }),
             ]);
     }
@@ -863,7 +867,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             }
         }
 
-        projections.AddRange(ProgressionRowClassifier.SubscriptionsOf(store, listed));
+        projections.AddRange(MartenProgressionRows.SubscriptionsOf(store, listed));
         projections.Sort(static (left, right) => string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase));
 
         return projections;
@@ -1147,7 +1151,7 @@ internal sealed partial class ProjectionDataService : IProjectionDataService
             liveState.Latest(resolved.Registration.Key, resolved.Database.Id.Identity),
             stored.HighWaterMark,
             stored.Rows,
-            ProgressionRowClassifier.For(resolved.Store, stored.Projections));
+            MartenProgressionRows.For(resolved.Store, stored.Projections));
 
     /// <summary>
     /// The shard rows the page draws, from three sources - each projection's own shards, a composite's members, and the

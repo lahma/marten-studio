@@ -1,16 +1,11 @@
+using DataStudio.Database.Services;
+using DataStudio.Sample.Marten.Domain.Events;
 using DataStudio.Services;
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
-
 using Marten;
-
-using DataStudio.Sample.Marten.Domain.Events;
-using DataStudio.Marten.Services.Projections;
-
 using Microsoft.Extensions.DependencyInjection;
-
 using Npgsql;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 

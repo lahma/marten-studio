@@ -1,8 +1,7 @@
-using DataStudio.Services;
-using DataStudio.Marten.Services.Events;
-
-using Microsoft.Extensions.DependencyInjection;
 using DataStudio.Database.Services;
+using DataStudio.Marten.Services.Events;
+using DataStudio.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 

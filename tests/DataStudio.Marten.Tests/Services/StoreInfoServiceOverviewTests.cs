@@ -241,7 +241,7 @@ public class StoreInfoServiceOverviewTests
         StudioOverview overview = await harness.Overview.GetOverviewAsync(cancellationToken: Token);
 
         overview.Stores.Select(static x => x.Key).Should().BeEquivalentTo([MartenStoreRegistry.DefaultStoreKey, nameof(IVersionlessStore)]);
-        overview.Stores.Should().OnlyContain(static x => x.IsAvailable && x.PostgresVersion == null);
+        overview.Stores.Should().OnlyContain(static x => x.IsAvailable && x.ServerVersion == null);
 
         harness.Logs.Entries.Where(static x => x.EventId.Id == 9214).Should()
             .HaveCount(2, "once per store per circuit")
@@ -261,7 +261,7 @@ public class StoreInfoServiceOverviewTests
 
         StudioOverview overview = await harness.Overview.GetOverviewAsync(cancellationToken: Token);
 
-        overview.Stores.Should().ContainSingle().Which.PostgresVersion.Should().BeNull("the host does not answer");
+        overview.Stores.Should().ContainSingle().Which.ServerVersion.Should().BeNull("the host does not answer");
         harness.Logs.Entries.Should().ContainSingle(static x => x.EventId.Id == 9214)
             .Which.Level.Should().Be(LogLevel.Warning, "the first failure in its window, against a database that should have answered");
     }

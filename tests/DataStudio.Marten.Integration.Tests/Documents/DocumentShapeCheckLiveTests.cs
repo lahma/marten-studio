@@ -1,18 +1,13 @@
 using System.Text.Json;
-
-using Marten;
-using Marten.Schema;
-
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Shapes;
-
+using DataStudio.Postgres.Internal.Sql;
+using Marten;
+using Marten.Schema;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-
 using Npgsql;
-
-using DataStudio.Postgres.Internal.Sql;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 
@@ -243,7 +238,7 @@ public class DocumentShapeCheckLiveTests(DocumentShapeCheckLiveTests.Fixture fix
         result.Coverage.Should().Be(ShapeCoverage.Sampled);
         result.Examined.Should().Be(2 * ShapeCheckLimits.Edge);
         result.SpreadPart.Should().Be(0);
-        result.CoverageReason.Should().Be(ShapeCheckText.NotAnalysed);
+        result.CoverageReason.Should().Be(MartenStoreText.Instance.ShapeNotAnalysed);
     }
 
     [PostgresFact]

@@ -54,6 +54,8 @@ database cannot open read-only**, so it keeps `Mode=Memory` and its shared cache
 `query_only`, and reading it takes table locks for the call. The module references `Microsoft.Data.Sqlite.Core`, never `Microsoft.Data.Sqlite` or a native
 SQLite bundle, which would replace the host's own SQLite (`SqliteFenceTests`).
 
+**The one file a read adds.** A read-only open of a WAL-mode database that nobody holds open creates a `-shm` file and an empty `-wal` file beside it: SQLite's own behaviour, no data is written, and it is the only file a studio read ever adds (the browser suite's read-never-writes proof lists the folder before and names this exception; D54's tests keep it in mind).
+
 *Evidence (the phase 0 spike).* `VACUUM INTO '<path>'` passes `Mode=ReadOnly` and `query_only`, and writes a full copy of the database to any path the process can
 write; `PRAGMA query_only = 0` switches layer 2 off from the visitor's own statement, and `VACUUM INTO` then leaves a zero-byte file behind, so only denying `ATTACH`,
 which both `VACUUM` forms raise, stops them, and that is why the authorizer is the load-bearing layer. The authorizer is handed a pragma's argument for a read
@@ -93,6 +95,36 @@ passes those arguments on the stack), into whichever native SQLite the host load
 not called while one row is built or a statement prepared, so it stops neither. A child process cannot open the host's in-memory databases and would load the host's
 native SQLite a second time. SQLite's hard heap limit ends every shape measured in under half a second (256 MiB: `SQLITE_NOMEM`, A in 0.32 s and B in 0.44 s), but it is
 process-wide and bounds the application's own statements too, so the module never sets it and docs/sqlite.md tells a host how.
+
+## D54
+
+**D54 — In the Fisher module, a read never provisions.** Fisher (the SQLite document database and event store of the Critter Stack) makes most of what it is asked
+about: a "preview" of a high-water advance, a read of its diagnostics, a tenant looked up by name and a session each create a missing file, create or migrate a table, or
+register a tenant first (read at the 2.0.0-rc.4 source). A studio that reached one of them from a page would write because somebody opened it, which D52 and
+the SQLite module's read-only connection exist to prevent. So the module reads Fisher's tables with its own statements, in `src/DataStudio.Fisher/Internal/Sql/` (hard
+rule 4), on the SQLite module's read-only connection, and **calls no API of Fisher, JasperFx or Weasel that creates a file or a table, migrates, opens a session, or
+registers a tenant.** What the module does ask of Fisher is pure: the options a host wrote (a store's `Subject`, its tenancy's connection string and schema name, the tables its
+`BuildFeatureSchemas` declares) and the registry's own name. A tenancy is listed without registering or migrating anything: a directory or in-memory tenant source
+is read through its pure members, a registry (a master table) with the studio's own SQL and never its `AllAsync`, which creates the registry file and its table and writes its seed
+rows. A file that does not exist is never opened.
+
+`FisherStorageEnsuringCallTests` holds the line twice, over one list. The *source* layer reads `src/DataStudio.Fisher` after comments and strings are blanked and matches a member
+access to a banned name; the *compiled* layer reads the IL of `DataStudio.Fisher.dll` and matches every call, virtual call and method group whose target is declared in Fisher,
+JasperFx or Weasel, so it sees a lambda's body and never a studio method of the same name (a method token it cannot resolve is a failure, not a skip). The banned list names the members
+that provision, register or migrate, every member of the diagnostics, event-store, cleaner and session interfaces, the registry's reads (they create their table first) and
+**`FisherDatabase`, `AdvancedOperations` and JasperFx's `IEventDatabase` whole**, because a read through any of them opens Fisher's own connection, which creates a missing file and
+migrates a tenant's file that "migrates on first use"; only the members of a short pure list are exempt, each read at the floor, and a name on it that no longer exists fails the
+test. The **allow-list** is what a gated write extends: each entry names the type that makes the call, the member, the type that declares it and what gates it. It is checked both
+ways, so a call that is not on it fails and an entry no call uses fails too, because a stale entry would let the next call through unseen. Today it holds the pure reads and the Schema
+page's apply (`ITenancy.ExistingDatabaseFor` and `FisherDatabase.ApplyAllConfiguredChangesToDatabaseAsync`, both in `FisherSchemaApplier`, both gated by `ApplySchemaChanges`).
+The list is not proven complete; `FisherReadsLeaveTheFileAloneTests`, on real files, is what sees a read that provisions anything else: every builder's read leaves the file's bytes, its
+`-wal` size and `PRAGMA data_version` as they were (a read-only open of a WAL database nobody holds open adds a `-shm` and an empty `-wal`: D52's accepted price, the only file a read
+adds).
+
+*What else a reader needs.* `AddFisher` brings the SQLite module's pages over the stores' files only, and is refused beside `AddSqlite()` and the other database modules (D51). The Schema
+page checks and previews read-only (Weasel's `SchemaMigration`, determined on the guarded connection, whose reads the authorizer passes) and applies per file under
+`ApplySchemaChanges`, never `All`, and never describes an apply as additive: it applies what Fisher's options declare to that file, as Weasel's migration does, and the confirmation says which file. **Dead letters are read-only in Fisher 2.0.0-rc.4**: it has no API to resolve or replay one, so the module has no `ManageDeadLetters` capability and its dead-letter pages
+read the table. A write that Fisher offers later adds its own allow-list entry, its own capability and its own audit entry, in the pull request that adds it.
 
 ## D27
 

@@ -17995,3 +17995,10 @@ dialog.ms-modal::backdrop {
     outline: 2px solid var(--ms-color-primary);
     outline-offset: 2px;
 }
+
+/* 3.0 UI-5: what a module says about one database beside its name (a Fisher tenant whose file does not exist yet), muted and set off from the name. */
+.ms-database-remark {
+    margin-inline-start: var(--ms-space-sm);
+    font-family: var(--ms-font-family);
+    font-size: var(--ms-font-size-xs);
+}

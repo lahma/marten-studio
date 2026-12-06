@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 namespace DataStudio.Marten.Internal;
 
 /// <summary>
-/// Refuses to start the Marten module beside any DataStudio.Postgres, DataStudio.Postgres.Diagnostics, DataStudio (the shell), DataStudio.Database.Core or DataStudio.Database (the kit) but its own build - including none at all.
+/// Refuses to start the Marten module beside any DataStudio.Postgres, DataStudio.Postgres.Diagnostics, DataStudio (the shell), DataStudio.Database.Core, DataStudio.Database (the database kit) or DataStudio.JasperFx (the store kit) but its own build - including none at all.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -51,14 +51,17 @@ internal static class PostgresVersionGuard
     /// <summary>The database kit's assembly name, checked the same way: a string, never a type.</summary>
     internal const string DatabaseKitAssemblyName = "DataStudio.Database";
 
+    /// <summary>The store kit's assembly name, checked the same way: a string, never a type.</summary>
+    internal const string StoreKitAssemblyName = "DataStudio.JasperFx";
+
     /// <summary>
-    /// Throws unless the DataStudio.Postgres, DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Database.Core and DataStudio.Database this process loads are the builds this
+    /// Throws unless the DataStudio.Postgres, DataStudio.Postgres.Diagnostics, DataStudio, DataStudio.Database.Core, DataStudio.Database and DataStudio.JasperFx this process loads are the builds this
     /// DataStudio.Marten was packed with.
     /// </summary>
     /// <exception cref="InvalidOperationException">Either is missing, or is another version.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void Ensure() =>
-        Ensure(typeof(PostgresVersionGuard).Assembly, LoadPostgres, LoadDiagnostics, LoadShell, LoadDatabaseCore, LoadDatabaseKit);
+        Ensure(typeof(PostgresVersionGuard).Assembly, LoadPostgres, LoadDiagnostics, LoadShell, LoadDatabaseCore, LoadDatabaseKit, LoadStoreKit);
 
     /// <summary>The check for DataStudio.Postgres alone, with the two assemblies supplied - a seam the tests use.</summary>
     /// <param name="martenAssembly">DataStudio.Marten's own assembly, whose version is the one required.</param>
@@ -145,8 +148,33 @@ internal static class PostgresVersionGuard
         EnsureAssembly(DatabaseKitAssemblyName, "DataStudio.Postgres", martenAssembly, loadDatabaseKit);
     }
 
+    /// <summary>
+    /// The whole check, with the seven assemblies supplied - the seam the tests use: DataStudio.Postgres, the engine, the shell, the database core, the database kit, then the store kit
+    /// (<c>DataStudio.JasperFx</c>), which DataStudio.Marten names directly (the documents, streams, projections and tenants it shows are its) and a deployment can lack or skew in the same way.
+    /// </summary>
+    /// <param name="martenAssembly">DataStudio.Marten's own assembly, whose version is the one required.</param>
+    /// <param name="loadPostgres">Loads the Postgres module's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <param name="loadDiagnostics">Loads the engine's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <param name="loadShell">Loads the shell's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <param name="loadDatabaseCore">Loads the database core's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <param name="loadDatabaseKit">Loads the database kit's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <param name="loadStoreKit">Loads the store kit's assembly; may throw <see cref="FileNotFoundException" />.</param>
+    /// <exception cref="InvalidOperationException">Any is missing, or is another version.</exception>
+    internal static void Ensure(
+        Assembly martenAssembly,
+        Func<Assembly> loadPostgres,
+        Func<Assembly> loadDiagnostics,
+        Func<Assembly> loadShell,
+        Func<Assembly> loadDatabaseCore,
+        Func<Assembly> loadDatabaseKit,
+        Func<Assembly> loadStoreKit)
+    {
+        Ensure(martenAssembly, loadPostgres, loadDiagnostics, loadShell, loadDatabaseCore, loadDatabaseKit);
+        EnsureAssembly(StoreKitAssemblyName, "DataStudio.Marten", martenAssembly, loadStoreKit);
+    }
+
     /// <summary>One required assembly: loaded, and the same build as DataStudio.Marten's own.</summary>
-    /// <param name="name">The required package, <c>DataStudio.Postgres</c>, <c>DataStudio.Postgres.Diagnostics</c>, <c>DataStudio</c> or <c>DataStudio.Database.Core</c>.</param>
+    /// <param name="name">The required package, <c>DataStudio.Postgres</c>, <c>DataStudio.Postgres.Diagnostics</c>, <c>DataStudio</c>, <c>DataStudio.Database.Core</c>, <c>DataStudio.Database</c> or <c>DataStudio.JasperFx</c>.</param>
     /// <param name="bringer">The package whose reference brings it, which a host that removes its pin lets do so.</param>
     /// <param name="martenAssembly">DataStudio.Marten's own assembly, whose version is the one required.</param>
     /// <param name="load">Loads the required assembly; may throw <see cref="FileNotFoundException" />.</param>
@@ -260,4 +288,8 @@ internal static class PostgresVersionGuard
     /// <summary>Loads the database kit by name, for the same reason and from a method of its own.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Assembly LoadDatabaseKit() => Assembly.Load(new AssemblyName(DatabaseKitAssemblyName));
+
+    /// <summary>Loads the store kit by name, for the same reason and from a method of its own.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static Assembly LoadStoreKit() => Assembly.Load(new AssemblyName(StoreKitAssemblyName));
 }

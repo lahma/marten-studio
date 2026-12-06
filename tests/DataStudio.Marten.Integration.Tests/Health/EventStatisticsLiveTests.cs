@@ -1,10 +1,8 @@
+using DataStudio.Postgres.Services.Health;
 using JasperFx.Events;
 using JasperFx.Events.Projections;
-
 using Marten;
 using Marten.Events.Projections;
-
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

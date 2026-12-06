@@ -22,18 +22,31 @@ internal sealed class SqliteText : DatabaseText
     /// <summary>The options type's name, as a host's registration spells it.</summary>
     public const string OptionsName = "SqliteOptions";
 
+    /// <summary>The name of the policy that decides which source a visitor may reach, as the SQLite module's options spell it.</summary>
+    public const string ScopePolicyOptionName = "SourceAuthorizationPolicy";
+
     private SqliteText()
     {
     }
 
     /// <summary>The SQLite module's words: the one instance.</summary>
-    public static SqliteText Instance { get; } = new()
+    public static SqliteText Instance { get; } = Create(OptionsName, ScopePolicyOptionName);
+
+    /// <summary>
+    /// The words of a module that serves the SQLite pages over options of its own: what differs from <see cref="Instance" /> is the options type's name and the name of the policy that
+    /// decides which source a visitor may reach, which every sentence naming either of them spells as the host's own registration does. The rest is SQLite's, whoever brings the pages.
+    /// </summary>
+    /// <param name="optionsName">The module's options type, as a host's registration spells it.</param>
+    /// <param name="scopePolicyName">The name of the module's option holding the scope policy.</param>
+    /// <param name="store">What a module that brings a store library over the SQLite pages answers differently from a plain SQLite host, or <see langword="null" /> for a host that has none.</param>
+    internal static SqliteText Create(string optionsName, string scopePolicyName, SqliteStoreFacts? store = null) => new()
     {
-        OptionsTypeName = OptionsName,
+        OptionsTypeName = optionsName,
         ModulePages = "the SQLite pages",
         ScopeDeniedEntry = "Not authorized for this data source or database.",
-        FindHint = "An exact table or view name",
-        FindLabel = "Find a table or view",
+        // A module with a store library over these pages finds that store's ids too (its documents, streams and events: the store kit's Find contributors), so its box is "Find by id".
+        FindHint = store is null ? "An exact table or view name" : "A document or stream id, a natural key, #sequence or an exact table or view name",
+        FindLabel = store is null ? "Find a table or view" : "Find by id",
         OnlySchemaName = "main",
         FilterComparisonLead = "a comparison by the kind of the value you write: a bare number is a number, a quoted value is a text, and",
         FilterComparisonCode = "\"007\"",
@@ -41,19 +54,28 @@ internal sealed class SqliteText : DatabaseText
         FilterExample = "country = \"FI\" id > 100",
         FindNamesScopeLikeThePickers = true,
         NamedSchemasAreOwn = true,
-        ConfigurationDeclaresTables = false,
+        ConfigurationDeclaresTables = store?.ConfigurationDeclaresTables ?? false,
         OwnSchemaFlag = null,
         OwnSchemaFlagTitle = null,
-        StoreInternalTitle = "A store library's own object. Its rows are never read here.",
+        StoreInternalTitle = Say(store, "A store library's own object. Its rows are never read here.", static name => name + "'s own bookkeeping. Its rows are never read here."),
         StoreNotice = null,
-        OwnerFilterStoreTitle = "Only the objects a store library keeps in this database, whose rows are never read here",
-        OwnerFilterOtherTitle = "Everything else: this application's objects",
-        StoreDependencyDenial = "This view reads a table a store library keeps for itself, whose rows are never read here.",
+        OwnerFilterStoreTitle = Say(
+            store,
+            "Only the objects a store library keeps in this database, whose rows are never read here",
+            static name => "Only what " + name + " owns: its document tables, its event store, its projections' tables and its own bookkeeping"),
+        OwnerFilterOtherTitle = Say(
+            store,
+            "Everything else: this application's objects",
+            static name => "Only what " + name + " does not own: this application's own objects, and other libraries'"),
+        StoreDependencyDenial = Say(
+            store,
+            "This view reads a table a store library keeps for itself, whose rows are never read here.",
+            static name => "This view reads a table " + name + " keeps for itself, whose rows are never read here."),
         BrowseEmptyListDenial = "No schema is browsable here: a SQLite database has one, main, and it is not listed.",
-        StoreName = "the store library",
+        StoreName = store?.Name ?? "the store library",
         EngineName = "SQLite",
         AggregateHasNoBody = "SQLite keeps no body for an aggregate or any other function: a function is code in the application.",
-        StoreOwnObjects = "a store library's own objects",
+        StoreOwnObjects = Say(store, "a store library's own objects", static name => name + "'s own objects"),
         ExamplesIntro = "Catalog reads that run against any SQLite database. Click one to load it.",
         ExamplesEmpty = "There is no example to offer.",
         RunSqlUnavailable = "Running SQL is not available here.",
@@ -90,12 +112,15 @@ internal sealed class SqliteText : DatabaseText
         // The data source and its policy, in the words every database module uses: a SQLite source is a "data source" and has no tenants.
         SourceNoun = "data source",
         SourcePossessive = "the data source's",
-        ScopePolicyName = "SourceAuthorizationPolicy",
+        ScopePolicyName = scopePolicyName,
         ScopePolicyNoun = "source",
         TenantlessScopeClause = string.Empty,
-        BrowseCapabilityDenial = "The rows of every object here need SqliteOptions.Capabilities.BrowseDatabase.",
-        DefinitionCapabilityDenial =
-            "The definitions of the objects here need SqliteOptions.Capabilities.ViewDefinitions or SqliteOptions.Capabilities.BrowseDatabase.",
+        BrowseCapabilityDenial = store is null
+            ? "The rows of every object here need " + optionsName + ".Capabilities.BrowseDatabase."
+            : "The rows of objects " + store.Name + " does not own need " + optionsName + ".Capabilities.BrowseDatabase.",
+        DefinitionCapabilityDenial = store is null
+            ? "The definitions of the objects here need " + optionsName + ".Capabilities.ViewDefinitions or " + optionsName + ".Capabilities.BrowseDatabase."
+            : "The definitions of objects " + store.Name + " does not own need " + optionsName + ".Capabilities.ViewDefinitions or " + optionsName + ".Capabilities.BrowseDatabase.",
 
         // Where the numbers come from: an estimate is sqlite_stat1, which only ANALYZE writes, and a table's size is known only where the dbstat table is compiled in.
         EstimatedRowsTitle = "Estimated from sqlite_stat1 (written by ANALYZE), not counted (D8)",
@@ -112,7 +137,7 @@ internal sealed class SqliteText : DatabaseText
         HasTriggerFunctions = false,
         KnowsRelationSizes = false,
         HasObjectComments = false,
-        HasObjectOwners = false,
+        HasObjectOwners = store?.HasObjectOwners ?? false,
         HasIndexStatistics = false,
         TablesHaveDefinitions = true,
         StrictTableTitle = "A STRICT table: SQLite enforces each column's declared type, and refuses a value of another type instead of converting it",
@@ -137,28 +162,46 @@ internal sealed class SqliteText : DatabaseText
         UndeclaredDocumentDenial =
             "This view reads a table the studio cannot place yet, and the host hides some tables from the studio, so the studio cannot tell whether this one is hidden.",
         OtherStorePolicyDenial =
-            "It belongs to another data source, and the source policy (SqliteOptions.SourceAuthorizationPolicy) refused your account that data source.",
+            "It belongs to another data source, and the source policy (" + optionsName + "." + scopePolicyName + ") refused your account that data source.",
         OtherStoreWritePolicyDenial =
-            "It belongs to another data source, and the write policy (SqliteOptions.WriteAuthorizationPolicy, or SourceAuthorizationPolicy when no write policy is set) "
+            "It belongs to another data source, and the write policy (" + optionsName + ".WriteAuthorizationPolicy, or " + scopePolicyName + " when no write policy is set) "
             + "refused BrowseDatabase for that data source.",
 
         // What the browser's rows and Relationships say. The store's words are neutral: a plain SQLite source has no store, and nothing here is shown to its visitor today.
         RelationshipUnplacedTarget = "It points at a table this studio does not draw.",
         RelationshipUnplacedSource = "It is on a table this studio does not draw.",
-        StoreDocumentRowsDenial = "A store's document table is read through the store's own screens, never raw.",
-        StoreEventStoreRowsDenial = "A store's event tables are read through the store's own screens, never raw.",
-        StoreInfrastructureRowsDenial = "A store's own bookkeeping tables are never browsed raw.",
+        StoreDocumentRowsDenial = Say(
+            store,
+            "A store's document table is read through the store's own screens, never raw.",
+            static name => "A " + name + " document table's rows are never read raw."),
+        StoreEventStoreRowsDenial = Say(
+            store,
+            "A store's event tables are read through the store's own screens, never raw.",
+            static name => name + "'s event store tables are never read raw."),
+        StoreInfrastructureRowsDenial = Say(
+            store,
+            "A store's own bookkeeping tables are never browsed raw.",
+            static name => name + "'s own bookkeeping tables are never browsed raw."),
         HiddenTableNamedDenial = "Its definition names a table the host hides from the studio, so it is not shown.",
         ForeignKeyUncoveredTitle =
             "No index on the pointing table leads with the key's columns, so every delete from the table it references - and every update of that table's key - "
             + "reads the whole pointing table to find the rows that point at it. SQLite indexes a primary key and a unique constraint by itself, never a foreign key.",
-        OutboundStoreDocumentReason = "A store's document: open it in the store's own screens.",
-        InboundStoreDocumentReason = "A store's document table: its rows are read through the store's own screens.",
+        OutboundStoreDocumentReason = Say(
+            store,
+            "A store's document: open it in the store's own screens.",
+            static name => "A " + name + " document: its table's rows are never read raw."),
+        InboundStoreDocumentReason = Say(
+            store,
+            "A store's document table: its rows are read through the store's own screens.",
+            static name => "A " + name + " document table: its rows are never read raw."),
         RowNamedByUnvalidatedKeyMissing =
             "The row it names does not exist: SQLite checks a foreign key only while foreign keys are enforced, so rows written without them were never checked.",
         UnsortableColumnClause = "which cannot be ordered",
         UncomparableColumnClause = "which cannot be compared",
     };
+
+    /// <summary>A sentence about the store: the neutral one of a host with none, or the one that names the store of a module that has one.</summary>
+    private static string Say(SqliteStoreFacts? store, string neutral, Func<string, string> named) => store is null ? neutral : named(store.Name);
 
     /// <summary>
     /// What a relation the browser cannot read says. In this module that is one thing only: a virtual table whose module this SQLite library does not have, which no
@@ -177,6 +220,16 @@ internal sealed class SqliteText : DatabaseText
     public string HostRefusedReadCode(string resultCode) =>
         HostRefusedReadLead + " (" + resultCode + "); its own words are withheld: the paths and names they may carry could not be checked for you";
 }
+
+/// <summary>
+/// What a module that brings a store library over the SQLite pages (the Fisher module) answers differently from a plain SQLite host: the store's name as a sentence names it, whether its
+/// objects have owners (so that the pages draw the owner badges) and whether its configuration declares tables of its own (so that the owner filter always has two sides and Relationships
+/// speaks of declared keys).
+/// </summary>
+/// <param name="Name">The store's product name, as a sentence names it.</param>
+/// <param name="HasObjectOwners">Whether the browser draws whose each object is.</param>
+/// <param name="ConfigurationDeclaresTables">Whether the module's configuration declares the tables, keys and indexes of its store.</param>
+internal sealed record SqliteStoreFacts(string Name, bool HasObjectOwners, bool ConfigurationDeclaresTables);
 
 /// <summary>
 /// The sentences the SQLite module itself says to a host or a visitor - the refusal of a private memory database, a source that is not there, a factory that answered nothing - as one
@@ -380,7 +433,7 @@ internal static class SqliteWords
 
     /// <summary>What the Connection page says to a visitor the scope policy refused.</summary>
     public static string ConnectionNotAuthorized =>
-        "Your account may not see how this database is connected to. The source policy (" + SqliteText.OptionsName + ".SourceAuthorizationPolicy) refused it, and the connection of a database belongs to no tenant.";
+        SqliteOptionWords.ConnectionNotAuthorized(SqliteText.OptionsName, SqliteText.ScopePolicyOptionName);
 
     /// <summary>The lead of the Connection page.</summary>
     public static string ConnectionLead =>
@@ -455,7 +508,7 @@ internal static class SqliteWords
 
     /// <summary>What the Storage page says to a visitor the scope policy refused.</summary>
     public static string StorageNotAuthorized =>
-        "Your account may not see this database's storage. The source policy (" + SqliteText.OptionsName + ".SourceAuthorizationPolicy) refused it, and the size of a database belongs to no tenant.";
+        SqliteOptionWords.StorageNotAuthorized(SqliteText.OptionsName, SqliteText.ScopePolicyOptionName);
 
     /// <summary>The lead of the Storage page.</summary>
     public static string StorageLead =>
@@ -473,9 +526,7 @@ internal static class SqliteWords
         "Per-table sizes need a SQLite built with the dbstat table (SQLITE_ENABLE_DBSTAT_VTAB), and this application's SQLite was built without it.";
 
     /// <summary>What the page says about measuring tables.</summary>
-    public static string MeasureNote =>
-        "Measuring reads every page of the file, for up to QueryTimeout: on a rollback-journal database the application's writes wait meanwhile, and in WAL the -wal file grows. "
-        + "It needs " + SqliteText.OptionsName + ".Capabilities.BrowseDatabase, is recorded in the Activity log, runs only when you ask, one run at a time, and is not repeated by Refresh.";
+    public static string MeasureNote => SqliteOptionWords.MeasureNote(SqliteText.OptionsName);
 
     /// <summary>What the audit ring calls measuring the tables.</summary>
     public const string MeasureAction = "Measure table sizes";
@@ -492,8 +543,7 @@ internal static class SqliteWords
         "Measuring the tables is off because " + readOnlyOption + " is true, which turns " + turnedOff + " off.";
 
     /// <summary>What the page says to a visitor the write policy refused.</summary>
-    public static string MeasureNotAuthorized =>
-        "Your account may not measure the tables here. The write policy (" + SqliteText.OptionsName + ".WriteAuthorizationPolicy) refused it: measuring reads every page of the file.";
+    public static string MeasureNotAuthorized => SqliteOptionWords.MeasureNotAuthorized(SqliteText.OptionsName);
 
     /// <summary>The audit entry's outcome of a measurement that completed.</summary>
     /// <param name="tables">How many tables it measured.</param>

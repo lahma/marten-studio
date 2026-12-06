@@ -291,6 +291,9 @@ public class SqliteReadGuardTests
         TestDatabase.Scalar(again, "PRAGMA query_only").Should().Be(0);
         TestDatabase.Execute(again, "INSERT INTO t (x) VALUES ('host writes')");
         TestDatabase.Execute(again, "ATTACH ':memory:' AS scratch");
+
+        // This test's own pool, and only it: the connection that closes next is then disposed and not pooled.
+        SqliteConnection.ClearPool(again);
     }
 
     /// <summary>
@@ -334,6 +337,9 @@ public class SqliteReadGuardTests
         TestDatabase.Scalar(again, "PRAGMA query_only").Should().Be(0, "the host's connection has no query_only");
         TestDatabase.Execute(again, "ATTACH ':memory:' AS scratch");
         TestDatabase.Execute(again, "CREATE TEMP TABLE scratch_t (a)");
+
+        // This test's own pool, and only it: the connection that closes next is then disposed and not pooled.
+        SqliteConnection.ClearPool(again);
     }
 
     [Fact]

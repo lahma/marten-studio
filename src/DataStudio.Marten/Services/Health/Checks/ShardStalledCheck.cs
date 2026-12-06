@@ -1,6 +1,6 @@
 using System.Globalization;
+using DataStudio.Database.Services.Health;
 
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Services.Health.Checks;
@@ -95,7 +95,7 @@ internal sealed class ShardStalledCheck : HealthCheck<ShardStalledFacts>
 
             // The host's thresholds for the projection (MartenOptions.ProjectionThresholds) win over the row's columns, so the
             // series every trend and D04 read are the thresholds that apply.
-            ProjectionLagThreshold? option = facts.Configuration.ThresholdOptionFor(shard);
+            StoreLagThreshold? option = facts.Configuration.ThresholdOptionFor(shard);
 
             (long? warningBehind, long? criticalBehind) = LagThresholdResolver.Applying(option, row?.WarningThreshold, row?.CriticalThreshold);
 

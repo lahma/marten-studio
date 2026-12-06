@@ -1,14 +1,11 @@
 using System.Diagnostics;
 using System.Text;
-
 using DataStudio.Database.Services.Database;
-using DataStudio.Services;
-using DataStudio.Marten.Integration.Tests.Logging;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
 using DataStudio.Database.Services.Query;
+using DataStudio.Marten.Integration.Tests.Logging;
+using DataStudio.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

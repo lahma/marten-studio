@@ -1,4 +1,5 @@
 using System.Globalization;
+using DataStudio.Database.Services.Health;
 
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Settings;

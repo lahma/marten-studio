@@ -1,11 +1,7 @@
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
-using DataStudio.Marten.Services.Query;
-using DataStudio.Marten.Services.Schema;
 using DataStudio.Database.Services;
-using DataStudio.Database.Services.Query;
 using DataStudio.Database.Services.Database;
+using DataStudio.Database.Services.Query;
+using DataStudio.Marten.Services.Schema;
 
 namespace DataStudio.Marten.Integration.Tests.Generation;
 

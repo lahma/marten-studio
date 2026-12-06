@@ -1,9 +1,7 @@
 using System.Text.Json;
-
 using DataStudio.Marten.Internal.Sql;
-
-using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

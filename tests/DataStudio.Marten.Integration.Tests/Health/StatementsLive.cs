@@ -1,12 +1,10 @@
 using System.Diagnostics;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
-
-using Testcontainers.PostgreSql;
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Testcontainers.PostgreSql;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

@@ -1,5 +1,5 @@
-using DataStudio.Sample.Marten.Domain;
 using DataStudio.Postgres.Services.Health;
+using DataStudio.Sample.Marten.Domain;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

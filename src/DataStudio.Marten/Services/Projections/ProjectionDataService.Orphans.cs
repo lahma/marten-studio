@@ -91,7 +91,7 @@ internal sealed partial class ProjectionDataService
 
             string? refusal =
                 orphan is null ? OrphanWording.RemovalNoLongerOrphan
-                : orphan.Classification is { ReadByDaemon: true } || OrphanWording.MartenCall(orphan.ShardName) is null
+                : orphan.Classification is { ReadByDaemon: true } || MartenStoreText.Instance.OrphanRemovalCall(orphan.ShardName) is null
                     ? OrphanWording.RemovalNotOffered
                 : null;
 
@@ -116,7 +116,7 @@ internal sealed partial class ProjectionDataService
             // a second read away, and a row that has gone since is said to have been gone rather than removed.
             if (!await RowExistsAsync(resolved, name, cancellationToken).ConfigureAwait(false))
             {
-                string gone = OrphanWording.RemovalAlreadyGone(name);
+                string gone = OrphanWording.RemovalAlreadyGone(MartenStoreText.Instance, name);
                 audit.Record(RemoveOrphanAction, name, false, gone, capability, auditScope);
                 cache.InvalidatePrefix(CachePrefix(resolved));
 
@@ -183,7 +183,7 @@ internal sealed partial class ProjectionDataService
         }
 
         List<ShardProgress> merged = MergeProgress(
-            projections, states, NoLiveState, 0, byName, ProgressionRowClassifier.For(resolved.Store, projections));
+            projections, states, NoLiveState, 0, byName, MartenProgressionRows.For(resolved.Store, projections));
 
         return OrphanRowsOf(merged).FirstOrDefault(x => string.Equals(x.ShardName, rowName, StringComparison.Ordinal));
     }

@@ -1,5 +1,4 @@
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Events;
 
 using Npgsql;
 
@@ -157,7 +156,7 @@ public class DeadLetterGroupQueriesTests
 
             command.Parameters["fp_pattern_" + index].Value.Should().Be(rule.Pattern);
             command.Parameters["fp_pattern_" + index].NpgsqlDbType.Should().Be(NpgsqlDbType.Text);
-            command.Parameters["fp_replacement_" + index].Value.Should().Be(rule.PostgresReplacement);
+            command.Parameters["fp_replacement_" + index].Value.Should().Be(rule.SqlReplacement);
             if (rule.Placeholder.Trim().Length > 0)
             {
                 expression.Should().NotContain(rule.Placeholder, "a placeholder is a parameter's value, not text");

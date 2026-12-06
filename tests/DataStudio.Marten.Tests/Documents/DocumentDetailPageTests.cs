@@ -2,14 +2,12 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Tests.Components;
 
 using Microsoft.AspNetCore.Components.Web;
 
-using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
-using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
+using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
+using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
 
 namespace DataStudio.Marten.Tests.Documents;
 
@@ -74,6 +72,21 @@ public class DocumentDetailPageTests
 
         page.Find(".ms-doc-detail-json").TextContent.Should().Contain("Customer 01");
         page.Find(".ms-doc-meta").TextContent.Should().Contain("mt_last_modified");
+    }
+
+    /// <summary>P402-J: a Marten page speaks Postgres and Marten's LINQ, which is every offer the viewer made before a page had to say which it spoke.</summary>
+    [Fact]
+    public void A_Marten_documents_page_still_offers_the_Postgres_expressions_the_Marten_LINQ_path_and_the_containment_filter()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Detail = DocumentDetailResult.Ok(Detail());
+
+        var page = Render(context);
+
+        page.FindAll(".ms-json-key")[1].Click();
+
+        page.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent).Should().Equal(
+            "Copy value", "Copy JSONPath", "Copy Postgres expression", "Copy Postgres #>> path", "Copy Marten LINQ path", "Copy containment filter");
     }
 
     [Fact]

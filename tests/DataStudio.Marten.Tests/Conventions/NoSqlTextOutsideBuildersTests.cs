@@ -28,6 +28,7 @@ public partial class NoSqlTextOutsideBuildersTests
         "src/DataStudio.Postgres/Internal/Sql/",
         "src/DataStudio.Marten/Internal/Sql/",
         "src/DataStudio.Sqlite/Internal/Sql/",
+        "src/DataStudio.Fisher/Internal/Sql/",
     ];
 
     /// <summary>A string literal's opening: plain, interpolated, verbatim, or the first quotes of a raw one.</summary>

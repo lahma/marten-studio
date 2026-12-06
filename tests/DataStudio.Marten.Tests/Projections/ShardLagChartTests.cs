@@ -1,17 +1,17 @@
+using DataStudio.Marten.Services;
 using System.Text.RegularExpressions;
+using DataStudio.Database.Services.Health;
 
 using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Components.Pages.Projections;
+using DataStudio.StoreKit.Components.Pages.Projections;
 using DataStudio.Marten.Services.Health.Checks;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 
-using DataStudio.Postgres.Services.Health;
 
-using Page = DataStudio.Marten.Components.Pages.Projections.Projections;
+using Page = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 
 namespace DataStudio.Marten.Tests.Projections;
 
@@ -36,7 +36,7 @@ public class ShardLagChartTests
         return context.Render<ShardLagChart>(parameters => parameters
             .Add(x => x.ShardName, history.ShardName)
             .Add(x => x.Title, history.Title())
-            .Add(x => x.Description, history.Description())
+            .Add(x => x.Description, history.Description(MartenStoreText.Instance))
             .Add(x => x.HighWater, figure.HighWater)
             .Add(x => x.Position, figure.Position)
             .Add(x => x.Stalled, figure.Stalled)
@@ -49,7 +49,7 @@ public class ShardLagChartTests
             .Add(x => x.Summary, history.Summary())
             .Add(x => x.Stall, history.StallSentence())
             .Add(x => x.Rebuild, history.RebuildSentence())
-            .Add(x => x.Thresholds, history.ThresholdSentence()));
+            .Add(x => x.Thresholds, history.ThresholdSentence(MartenStoreText.Instance)));
     }
 
     // ---- The chart on its own ---------------------------------------------------------------------------------------

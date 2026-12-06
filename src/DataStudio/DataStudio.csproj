@@ -42,9 +42,12 @@
        each module is packed with an exact dependency on its own build of this one. -->
   <ItemGroup>
     <InternalsVisibleTo Include="DataStudio.Database" />
+    <InternalsVisibleTo Include="DataStudio.JasperFx" />
     <InternalsVisibleTo Include="DataStudio.Postgres" />
     <InternalsVisibleTo Include="DataStudio.Marten" />
     <InternalsVisibleTo Include="DataStudio.Sqlite" />
+    <InternalsVisibleTo Include="DataStudio.Fisher" />
+    <InternalsVisibleTo Include="DataStudio.Fisher.Tests" />
     <InternalsVisibleTo Include="DataStudio.Kafka" />
     <InternalsVisibleTo Include="DataStudio.Tests" />
     <InternalsVisibleTo Include="DataStudio.Postgres.Tests" />

@@ -1,14 +1,10 @@
-using DataStudio.Services;
-using Marten;
-
+using DataStudio.Database.Services;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Schema;
-
+using DataStudio.Services;
+using Marten;
 using Microsoft.Extensions.DependencyInjection;
-
 using Npgsql;
-
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Schema;
 

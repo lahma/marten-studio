@@ -311,7 +311,7 @@ public class JsonViewTests
     {
         using var context = new JsonTestContext();
 
-        var view = context.Render<JsonView>(p => p
+        var view = context.Render<JsonView>(p => MartenPage(p)
             .Add(c => c.Json, Sample)
             .Add(c => c.DocumentType, typeof(Person))
             .Add(c => c.NamingPolicy, JsonNamingPolicy.CamelCase));
@@ -343,7 +343,7 @@ public class JsonViewTests
         using var context = new JsonTestContext();
 
         // A right-to-left override inside the member name, written as a JSON escape so this file holds none.
-        var view = context.Render<JsonView>(p => p.Add(c => c.Json, """{"rlo‮txt":1}"""));
+        var view = context.Render<JsonView>(p => MartenPage(p).Add(c => c.Json, """{"rlo‮txt":1}"""));
 
         view.FindAll(".ms-json-key")[1].Click();
 
@@ -357,7 +357,7 @@ public class JsonViewTests
     {
         using var context = new JsonTestContext();
 
-        var view = context.Render<JsonView>(p => p.Add(c => c.Json, """{"a\\b":1}"""));
+        var view = context.Render<JsonView>(p => MartenPage(p).Add(c => c.Json, """{"a\\b":1}"""));
 
         view.FindAll(".ms-json-key")[1].Click();
 
@@ -372,7 +372,7 @@ public class JsonViewTests
     {
         using var context = new JsonTestContext();
 
-        var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
+        var view = context.Render<JsonView>(p => MartenPage(p).Add(c => c.Json, Sample));
 
         view.FindAll(".ms-json-key")[1].Click();
 
@@ -419,7 +419,7 @@ public class JsonViewTests
     {
         using var context = new JsonTestContext();
 
-        var view = context.Render<JsonView>(p => p
+        var view = context.Render<JsonView>(p => MartenPage(p)
             .Add(c => c.Json, """{"unknown":1}""")
             .Add(c => c.DocumentType, typeof(Person))
             .Add(c => c.NamingPolicy, JsonNamingPolicy.CamelCase));
@@ -562,14 +562,14 @@ public class JsonViewTests
             var json = "{\"items\":[" +
                 string.Join(",", Enumerable.Range(0, 340).Select(i => i.ToString(CultureInfo.InvariantCulture))) + "]}";
 
-            var windowed = context.Render<JsonView>(p => p
+            var windowed = context.Render<JsonView>(p => MartenPage(p)
                 .Add(c => c.Json, json)
                 .Add(c => c.AutoExpandNodeBudget, 10_000));
 
             windowed.FindAll(".ms-json-row-more button").Select(x => x.GetAttribute("tabindex")).Should().Equal("-1", "-1");
             windowed.FindAll("[role=treeitem]").Skip(1).Should().NotBeEmpty().And.OnlyContain(x => x.GetAttribute("tabindex") == "-1");
 
-            var view = context.Render<JsonView>(p => p.Add(c => c.Json, Sample));
+            var view = context.Render<JsonView>(p => MartenPage(p).Add(c => c.Json, Sample));
             view.FindAll(".ms-json-key")[1].Click();
 
             view.FindAll(".ms-copy-menu .ms-menu-item").Select(x => x.GetAttribute("tabindex")).Should().Equal("0", "-1", "-1", "-1", "-1", "-1");
@@ -672,7 +672,7 @@ public class JsonViewTests
     {
         using var context = new JsonTestContext();
 
-        var view = context.Render<JsonView>(p => p
+        var view = context.Render<JsonView>(p => MartenPage(p)
             .Add(c => c.Json, """{"city":"Helsinki"}""")
             .Add(c => c.Column, "data"));
 
@@ -681,7 +681,7 @@ public class JsonViewTests
 
         // Same document, different column. Keying the model on the document alone left the viewer
         // offering expressions against a column the page had already stopped using.
-        view.Render(p => p
+        view.Render(p => MartenPage(p)
             .Add(c => c.Json, """{"city":"Helsinki"}""")
             .Add(c => c.Column, "body"));
 
@@ -787,6 +787,11 @@ public class JsonViewTests
     /// percent-encoded copy of the document in its href, so asserting over the markup would find every
     /// value whether or not a row is showing it.
     /// </summary>
+    /// <summary>A page of the Marten module: Postgres, and Marten's own LINQ label, which is what the viewer offered before a page had to say.</summary>
+    private static ComponentParameterCollectionBuilder<JsonView> MartenPage(ComponentParameterCollectionBuilder<JsonView> p) => p
+        .Add(c => c.ShowPostgresCopyItems, true)
+        .Add(c => c.LinqPathLabel, "Copy Marten LINQ path");
+
     private static string TreeText(IRenderedComponent<JsonView> view) =>
         view.FindAll("[role=tree]").Count == 0 ? string.Empty : view.Find("[role=tree]").TextContent;
 

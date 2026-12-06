@@ -2,10 +2,6 @@ using Bunit;
 
 using JasperFx.Descriptors;
 
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Documents;
 using DataStudio.Marten.Tests.Events;
@@ -16,10 +12,10 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
-using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
-using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
-using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
-using ProjectionsPage = DataStudio.Marten.Components.Pages.Projections.Projections;
+using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
+using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
+using ListPage = DataStudio.StoreKit.Components.Pages.Documents.Documents;
+using ProjectionsPage = DataStudio.StoreKit.Components.Pages.Projections.Projections;
 
 namespace DataStudio.Marten.Tests.Components;
 
@@ -56,7 +52,7 @@ public class ConfirmsHoldToTheirScopeTests
         context.EventData.Shape = context.EventData.Shape with { HasIsSkipped = true };
         context.EventData.DeadLetters = new DeadLetterPage([FakeEventDataService.DeadLetter(new Guid("22222222-2222-2222-2222-222222222222"), sequence: 77)], false);
 
-        IRenderedComponent<DataStudio.Marten.Components.Pages.Events.DeadLetters> page = context.Render<DataStudio.Marten.Components.Pages.Events.DeadLetters>();
+        IRenderedComponent<DataStudio.StoreKit.Components.Pages.Events.DeadLetters> page = context.Render<DataStudio.StoreKit.Components.Pages.Events.DeadLetters>();
         await page.Find("tbody tr td.ms-table-cell-actions button").ClickAsync(new());
         await page.FindAll(".ms-dead-letter-actions button").Single(static x => x.TextContent.Contains("Skip event", StringComparison.Ordinal)).ClickAsync(new());
         page.FindAll(".ms-confirm-dialog").Should().ContainSingle("the premise: the dialog is open");

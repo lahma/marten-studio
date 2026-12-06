@@ -1,24 +1,19 @@
 using System.Collections.Concurrent;
-
+using DataStudio.Database.Services.Health;
+using DataStudio.Marten.Integration.Tests.Projections;
+using DataStudio.Marten.Services;
+using DataStudio.Marten.Services.Health.Checks;
+using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Postgres.Services.Health;
 using JasperFx;
 using JasperFx.Events;
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
-
 using Marten;
 using Marten.Events.Projections;
-
-using DataStudio.Marten.Integration.Tests.Projections;
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Health.Checks;
-
 using Microsoft.Extensions.DependencyInjection;
-
 using Npgsql;
-
 using static DataStudio.Marten.Integration.Tests.Health.DaemonSweeps;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

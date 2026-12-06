@@ -1,7 +1,6 @@
 using DataStudio.Database.Services.Database;
-
-using Microsoft.Extensions.DependencyInjection;
 using DataStudio.Postgres.Internal.Sql;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 

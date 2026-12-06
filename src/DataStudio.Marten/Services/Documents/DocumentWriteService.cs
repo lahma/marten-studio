@@ -103,7 +103,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
     /// silently truncated, because a bulk delete that quietly did nine tenths of the job is worse than
     /// one that did none.
     /// </remarks>
-    public const int MaxBulkDeleteIds = 500;
+    public const int MaxBulkDeleteIds = DocumentLimits.MaxBulkDeleteIds;
 
     /// <summary>
     /// How long a save waits for the row it is about to overwrite before it gives up.
@@ -193,13 +193,13 @@ internal sealed class DocumentWriteService : IDocumentWriteService
             {
                 preview = WritePreview.Refused(alias, id, described.Refusal!, editedJson: editedJson);
             }
-            else if (ProjectionOwnedDocuments.IsProjectionOwned(described.Target.Mapping))
+            else if (MartenProjectionOwnership.IsProjectionOwned(described.Target.Mapping))
             {
                 // Before a connection: the mapping alone says an edit would move the revision past the stream.
                 preview = WritePreview.Refused(
                     alias,
                     id,
-                    ProjectionOwnedDocuments.EditRefusal(id),
+                    ProjectionOwnedDocuments.EditRefusal(MartenStoreText.Instance, id),
                     editedJson: editedJson,
                     documentTypeName: described.Target.TypeName,
                     auditReason: ProjectionOwnedDocuments.AuditReason);
@@ -688,7 +688,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
 
     /// <summary>
     /// Builds the preview for a row that is there, once its concrete type is settled, and lays Marten's own preview of
-    /// the same save beside a ready one (<see cref="MartenEditPreview" />: no connection, nothing written).
+    /// the same save beside a ready one (<see cref="StoreEditPreview" />: no connection, nothing written).
     /// </summary>
     private static async Task<WritePreview> PreviewRowAsync(
         WriteTarget writeTarget,
@@ -706,11 +706,11 @@ internal sealed class DocumentWriteService : IDocumentWriteService
             return preview;
         }
 
-        MartenPreviewCheck check = await MartenEditPreview
-            .CheckAsync(resolved.Store, documentType, id, editedJson, roundTrip, cancellationToken)
+        StorePreviewCheck check = await StoreEditPreview
+            .CheckAsync(resolved.Store, MartenStoreText.Instance, documentType.FullName ?? documentType.Name, id, editedJson, roundTrip, cancellationToken)
             .ConfigureAwait(false);
 
-        return preview with { MartenCheck = check };
+        return preview with { StoreCheck = check };
     }
 
     /// <summary>Builds the preview for a row that is there, once its concrete type is settled.</summary>
@@ -771,10 +771,10 @@ internal sealed class DocumentWriteService : IDocumentWriteService
 
         // Before any connection or session: an edit of a projection's document moves its revision past the stream and
         // the daemon then skips the next event (ProjectionOwnedDocuments). A delete and an undelete do not.
-        if (ProjectionOwnedDocuments.IsProjectionOwned(described.Target.Mapping))
+        if (MartenProjectionOwnership.IsProjectionOwned(described.Target.Mapping))
         {
             return WriteResult.Refused(
-                ProjectionOwnedDocuments.EditRefusal(id),
+                ProjectionOwnedDocuments.EditRefusal(MartenStoreText.Instance, id),
                 preview: null,
                 auditReason: ProjectionOwnedDocuments.AuditReason);
         }
@@ -1491,7 +1491,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
     /// gate does not tell a visitor which types exist and are merely hidden.
     /// </para>
     /// <para>
-    /// So is <see cref="CollectionAliases.IsMartenInfrastructure" />, and for a reason that is not
+    /// So is <see cref="CollectionAliases.IsStoreInfrastructure" />, and for a reason that is not
     /// cosmetic. A store with an async projection gets the <c>DeadLetterEvent</c> mapping for free, so
     /// the type arrives in <c>AllKnownDocumentTypes()</c> looking exactly like one of the host's own
     /// collections. Dead letters have a screen of their own whose actions are gated on
@@ -1512,7 +1512,7 @@ internal sealed class DocumentWriteService : IDocumentWriteService
                 continue;
             }
 
-            if (CollectionAliases.IsMartenInfrastructure(documentType.DocumentType))
+            if (CollectionAliases.IsStoreInfrastructure(documentType.DocumentType))
             {
                 return null;
             }

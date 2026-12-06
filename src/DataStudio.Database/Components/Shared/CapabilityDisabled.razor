@@ -5,25 +5,34 @@
 
 @* What a page renders where a mutating control would be when the capability behind it is off. It names
    the exact property a host would set, because "not permitted" with nothing to act on is the failure
-   mode of every feature-flagged admin UI (D4). The service refuses regardless of what is rendered. *@
+   mode of every feature-flagged admin UI (D4); a capability the module does not offer has no property, and
+   says only that it is not available here. The service refuses regardless of what is rendered. *@
 
 <div class="ms-alert ms-alert-info ms-capability-disabled" role="note">
     <div class="ms-alert-content">
-        <p>@(string.IsNullOrWhiteSpace(Action) ? Capability : Action) is not enabled.</p>
-        @if (Capabilities.ReadOnly)
+        @if (!Offered)
         {
-            <p class="ms-muted">
-                <code>@Settings.ReadOnlyOption()</code> is <code>true</code>, which turns @Settings.Text.EveryCapabilityOff(Settings.ReadOnlyOption())
-                off: the mutating operations, and the reads authorized like writes (@ReadsAuthorizedLikeWrites()).
-            </p>
+            @* A capability this module does not have: no property to set and no All() to advise, only the neutral sentence (D4). *@
+            <p>@(string.IsNullOrWhiteSpace(Action) ? Capability : Action) is not available here.</p>
         }
         else
         {
-            <p class="ms-muted">
-                Set <code>@Settings.OptionName("Capabilities." + Capability)</code> to <code>true</code>, or
-                <code>@Settings.OptionName("Capabilities") = @Settings.AllCapabilities()</code> to enable
-                all of them.
-            </p>
+            <p>@(string.IsNullOrWhiteSpace(Action) ? Capability : Action) is not enabled.</p>
+            @if (Capabilities.ReadOnly)
+            {
+                <p class="ms-muted">
+                    <code>@Settings.ReadOnlyOption()</code> is <code>true</code>, which turns @Settings.Text.EveryCapabilityOff(Settings.ReadOnlyOption())
+                    off: the mutating operations, and the reads authorized like writes (@ReadsAuthorizedLikeWrites()).
+                </p>
+            }
+            else
+            {
+                <p class="ms-muted">
+                    Set <code>@Settings.OptionName("Capabilities." + Capability)</code> to <code>true</code>, or
+                    <code>@Settings.OptionName("Capabilities") = @Settings.AllCapabilities()</code> to enable
+                    all of them.
+                </p>
+            }
         }
     </div>
 </div>
@@ -47,6 +56,9 @@
     /// </summary>
     [Parameter]
     public string? Action { get; set; }
+
+    /// <summary>Whether this module offers the capability at all (<see cref="StudioCapabilityGuard.Offered" />): one it does not offer has no property to name.</summary>
+    private bool Offered => Capabilities.Offered.Any(x => string.Equals(x.ToString(), Capability, StringComparison.Ordinal));
 
     /// <summary>
     /// The offered reads authorized like writes, each as code, listed the way a sentence lists them:

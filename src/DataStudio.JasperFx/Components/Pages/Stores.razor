@@ -1,0 +1,551 @@
+@page "/store/stores"
+@using System.Globalization
+@using DataStudio.Database.Services
+@using DataStudio.Database.Services.Live
+@implements IAsyncDisposable
+@inherits DataStudio.Components.StudioDisplayComponent
+@inject IStoreInfoService StoreInfo
+@inject StudioState State
+@inject StudioLiveUpdatesFactory LiveFactory
+@inject IStoreSettings Settings
+@inject StoreSlots Slots
+
+@*
+    1.2 SCOPE-1: every store the visitor may see, what each says about itself, and each of its databases with a health
+    chip from the last sweep. It is never a redirect target (D-SCOPE S2), reads nothing while it is prerendered, and starts no
+    sweep by being opened: the chips are the shared sweep's last result, and "Check" runs the regular sweep a database's
+    Overview would. The chips, the Check buttons and the sweeps behind them are the module's own component (StoreSlots.StoresHealthCell);
+    the page keeps the state they share (StoresHealthChecks) and "Check all", and draws neither where the module has none.
+*@
+
+<PageTitle>Stores</PageTitle>
+
+<div class="ms-page ms-stores">
+    <div class="ms-page-header">
+        <h1 class="ms-page-title">Stores</h1>
+        <div class="ms-stores-actions">
+            @if (Slots.StoresHealthCell is not null && overview is { Stores.Count: > 0 })
+            {
+                <button type="button" class="ms-button ms-stores-check-all" disabled="@checks.CheckingAll" @onclick="CheckAllAsync">Check all</button>
+            }
+            <button type="button" class="ms-button ms-stores-refresh" disabled="@(loading)" @onclick="RefreshAsync">Refresh</button>
+        </div>
+    </div>
+
+    @if (checks.ActionError is { Length: > 0 } problem)
+    {
+        <ErrorAlert Message="@problem" />
+    }
+
+    @if (checkAllMessage is { Length: > 0 } progress)
+    {
+        <p class="ms-muted ms-stores-check-message" role="status">@progress</p>
+    }
+
+    @if (loading)
+    {
+        @* Also the whole of a prerender: nothing is read until the circuit renders the page (D-SCOPE S3). *@
+        <p class="ms-muted ms-stores-loading" role="status">Loading stores…</p>
+    }
+    else if (loadError is { Length: > 0 })
+    {
+        <ErrorAlert Message="@loadError" OnRetry="RefreshAsync" />
+    }
+    else if (overview is null || overview.Stores.Count == 0)
+    {
+        <div class="ms-empty">
+            <p class="ms-empty-title">@Settings.StoreText.NoStoreTitle</p>
+            <p class="ms-empty-description">
+                @Settings.StoreText.NoStoreAuthorized Data Studio
+                renders the stores the host configured - add <code>@Settings.StoreText.RegistrationCall</code> to the container,
+                or check the policy named by <code>@Settings.StoreText.ScopePolicyOption</code>.
+            </p>
+        </div>
+    }
+    else
+    {
+        @foreach (StoreOverview store in overview.Stores)
+        {
+            <section class="ms-section ms-stores-store" @key="store.Key">
+                <h2 class="ms-section-title">
+                    @store.DisplayName
+                    @* The key is drawn beside the name only when it reads differently (the Overview's rule, written once in StoreNaming). *@
+                    @if (StoreNaming.ShowsKeyBesideName(store.DisplayName, store.Key))
+                    {
+                        <code class="ms-section-key">@store.Key</code>
+                    }
+                    @if (IsCurrent(store))
+                    {
+                        <span class="ms-chip ms-stores-current">Current</span>
+                    }
+                </h2>
+
+                @if (!store.IsAvailable)
+                {
+                    @* Its own region: a store that will not build must not blank the page for the ones that do (plan section 4.8). *@
+                    <ErrorAlert Message="@("This store could not be built: " + StudioLogValue.CapText(store.UnavailableMessage))" OnRetry="RefreshAsync" />
+                }
+                else
+                {
+                    <p class="ms-stores-open">
+                        <a class="ms-stores-open-overview" href="@OverviewHref(store.Key, string.Empty)">Open overview</a>
+                    </p>
+
+                    <div class="ms-kv">
+                        <div class="ms-kv-row ms-stores-tenancy">
+                            <span class="ms-kv-key">Tenancy</span>
+                            <span class="ms-kv-value">
+                                @store.Tenancy.Words
+                                @if (store.Tenancy.Kind != StoreTenancyKind.Single && !HasPerTenantData(store))
+                                {
+                                    @* The words are a phrase without a full stop, and Blazor trims the whitespace between a text and an element: the separator is written out, as an expression, so it is kept. *@
+                                    @(StoreNaming.SentenceEnd(store.Tenancy.Words))
+                                    <span class="ms-muted ms-stores-tenant-is-database">Each tenant is a database here; choose one in the header.</span>
+                                }
+                            </span>
+                        </div>
+                        <div class="ms-kv-row ms-stores-documents">
+                            <span class="ms-kv-key">Document types</span>
+                            <span class="ms-kv-value">@DocumentTypesText(store)</span>
+                        </div>
+                        @if (store.Events is { } events)
+                        {
+                            <div class="ms-kv-row ms-stores-events">
+                                <span class="ms-kv-key">Event store</span>
+                                <span class="ms-kv-value">
+                                    @events.StreamIdentity stream ids, @events.AppendMode append, @events.TenancyStyle tenancy@(store.TenantPartitionedEvents ? ", partitioned by tenant" : string.Empty)
+                                </span>
+                            </div>
+                        }
+                        <div class="ms-kv-row ms-stores-daemon">
+                            <span class="ms-kv-key">Daemon</span>
+                            <span class="ms-kv-value">@store.Daemon.Words</span>
+                        </div>
+                        <div class="ms-kv-row ms-stores-server">
+                            <span class="ms-kv-key">@Settings.StoreText.ServerLabel</span>
+                            <span class="ms-kv-value">
+                                @(store.ServerVersion ?? "unknown")
+                                @if (store.ServerNote is { Length: > 0 } serverNote)
+                                {
+                                    <span class="ms-muted ms-stores-floor">, @serverNote</span>
+                                }
+                            </span>
+                        </div>
+                    </div>
+
+                    @foreach (DatabaseOverview failed in store.Databases.Where(static x => x.Error is { Length: > 0 }))
+                    {
+                        @* The store's database list failed: one card carrying the failure, with Retry (S7). *@
+                        <ErrorAlert Message="@failed.Error" OnRetry="RefreshAsync" />
+                    }
+
+                    List<DatabaseOverview> shown = ShownOf(store);
+                    int more = ReadableDatabases(store).Count - shown.Count;
+
+                    @* A database that is a file has no server: its column is left out when none of the rows has one. *@
+                    bool anyServer = shown.Any(static x => x.Server is not null);
+
+                    @if (shown.Count > 0)
+                    {
+                        <TableScroll Label="@("Databases of " + store.DisplayName)">
+                            <table class="ms-table ms-stores-databases">
+                                <thead>
+                                    <tr>
+                                        <th>Database</th>
+                                        @if (anyServer)
+                                        {
+                                            <th>Server</th>
+                                        }
+                                        <th>Name</th>
+                                        @if (Slots.StoresHealthCell is not null)
+                                        {
+                                            <th>Health</th>
+                                        }
+                                        <th>Links</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (DatabaseOverview database in shown)
+                                    {
+                                        <tr class="ms-table-row" @key="database.Identity">
+                                            <td class="ms-table-cell ms-table-cell-mono">@database.Identity</td>
+                                            @if (anyServer)
+                                            {
+                                                <td class="ms-table-cell ms-table-cell-mono">@database.Server</td>
+                                            }
+                                            <td class="ms-table-cell ms-table-cell-mono">
+                                                @database.Name
+                                                @if (database.Remark is { Length: > 0 } remark)
+                                                {
+                                                    <span class="ms-muted ms-database-remark">@remark</span>
+                                                }
+                                            </td>
+                                            @if (Slots.StoresHealthCell is { } healthCell)
+                                            {
+                                                <DynamicComponent Type="healthCell" Parameters="@StoresHealthCellSlot.Parameters(new StudioScope(store.Key, database.Identity, null), database.Identity, glanceRefresh, checks)" />
+                                            }
+                                            <td class="ms-table-cell">
+                                                <a href="@OverviewHref(store.Key, database.Identity)">Overview</a>
+                                                @if (Slots.StoresHealthCell is not null)
+                                                {
+                                                    <a href="@HealthHref(store.Key, database.Identity)">Health</a>
+                                                }
+                                                @if (HasPerTenantData(store))
+                                                {
+                                                    <a class="ms-stores-tenants-link" href="@TenantsHref(store.Key, database.Identity)">Tenants</a>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </TableScroll>
+
+                        @if (more > 0)
+                        {
+                            <p class="ms-muted ms-stores-more">
+                                @more.ToString(CultureInfo.InvariantCulture) more @(more == 1 ? "database" : "databases"). The header's database picker lists every one.
+                            </p>
+                        }
+                    }
+                }
+            </section>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>How many databases a store's table lists before it points at the header's picker.</summary>
+    internal const int MaxDatabaseRows = 20;
+
+    /// <summary>How many databases one "Check all" sweeps.</summary>
+    internal const int CheckAllBatch = 8;
+
+    private readonly CancellationTokenSource pageCancellation = new();
+
+    /// <summary>What every database row's Health cell shares with this page: the rows' state, the last failure and whether "Check all" is running.</summary>
+    private readonly StoresHealthChecks checks = new();
+
+    /// <summary>The number the Health cells read their glance again on: raised after every load and on every poll tick.</summary>
+    private long glanceRefresh;
+
+    /// <summary>
+    /// This page's polling loop, built rather than injected: <c>StudioLiveUpdates</c> is <c>IAsyncDisposable</c>, and a transient
+    /// registration would leave the circuit's container holding one per page visit.
+    /// </summary>
+    private StudioLiveUpdates? live;
+
+    private StudioOverview? overview;
+    private bool loading = true;
+    private bool started;
+    private bool disposed;
+    private string? loadError;
+    private string? checkAllMessage;
+
+    protected override Task OnInitializedAsync()
+    {
+        State.ScopeChanged += OnScopeChangedAsync;
+        checks.Changed += OnChecksChangedAsync;
+
+        // Nothing is read here: this runs in the prerender and again in the circuit (D-SCOPE S3).
+        return Task.CompletedTask;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || started || disposed)
+        {
+            return;
+        }
+
+        started = true;
+
+        try
+        {
+            // The Health cells read their own glance when they are drawn, which this load does: nothing more to ask of them until a poll or a Refresh.
+            await LoadAsync();
+
+            live = LiveFactory.Create();
+
+            // No Failed handler: a chip that could not be read is "not checked recently", and the cell catches its own failures.
+            await live.StartAsync(Settings.RefreshInterval, TickAsync, pageCancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            loadError = StudioHostFailure.Words(exception, Settings.Text);
+            loading = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    /// <summary>One poll: only the chips, which are in-process reads of the shared sweep. Never the stores themselves.</summary>
+    private async Task TickAsync(CancellationToken _)
+    {
+        await ApplyGlancesAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            await LoadAsync();
+            await ApplyGlancesAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            checks.ActionError = StudioHostFailure.Words(exception, Settings.Text);
+        }
+    }
+
+    private async Task OnScopeChangedAsync() => await InvokeAsync(StateHasChanged);
+
+    /// <summary>A cell changed what the page shows (a failure, a running Check): draw again.</summary>
+    private async Task OnChecksChangedAsync() => await InvokeAsync(StateHasChanged);
+
+    /// <summary>The one enumeration this page makes, per load (<c>GetOverviewAsync()</c>, with no key).</summary>
+    private async Task LoadAsync()
+    {
+        loadError = null;
+
+        try
+        {
+            overview = await StoreInfo.GetOverviewAsync(null, pageCancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            // On the page rather than in the log only: a failure the visitor cannot see is a page that silently shows nothing.
+            loadError = StudioHostFailure.Words(exception, Settings.Text);
+        }
+        finally
+        {
+            loading = false;
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>
+    /// Asks every Health cell to read its database's glance - cache-only, no sweep, no connection - by raising the number they read on.
+    /// </summary>
+    private async Task ApplyGlancesAsync()
+    {
+        pageCancellation.Token.ThrowIfCancellationRequested();
+
+        if (disposed)
+        {
+            return;
+        }
+
+        await InvokeAsync(() =>
+        {
+            glanceRefresh++;
+            StateHasChanged();
+        });
+    }
+
+    /// <summary>
+    /// "Check all": sequential, and at most <see cref="CheckAllBatch" /> databases per click - only those with no recent sweep.
+    /// </summary>
+    private async Task CheckAllAsync()
+    {
+        if (checks.CheckingAll)
+        {
+            return;
+        }
+
+        checks.CheckingAll = true;
+        checks.ActionError = null;
+        checkAllMessage = null;
+        await checks.ChangedAsync();
+
+        try
+        {
+            List<(StoreOverview Store, DatabaseOverview Database)> stale =
+            [
+                .. ShownDatabases().Where(x => NeedsCheck(checks.Row(x.Store.Key, x.Database.Identity))),
+            ];
+
+            List<(StoreOverview Store, DatabaseOverview Database)> batch = [.. stale.Take(CheckAllBatch)];
+            int couldNot = 0;
+
+            foreach ((StoreOverview store, DatabaseOverview database) in batch)
+            {
+                StoresHealthRow row = checks.Row(store.Key, database.Identity);
+                row.Checking = true;
+                await checks.ChangedAsync();
+
+                try
+                {
+                    if (row.Check is { } check)
+                    {
+                        await check(pageCancellation.Token);
+                    }
+                }
+                finally
+                {
+                    row.Checking = false;
+                }
+
+                if (row.Glance is null)
+                {
+                    couldNot++;
+                }
+            }
+
+            checkAllMessage = CheckAllMessage(stale.Count, batch.Count, couldNot);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            checks.ActionError = StudioHostFailure.Words(exception, Settings.Text);
+        }
+        finally
+        {
+            checks.CheckingAll = false;
+            await checks.ChangedAsync();
+        }
+    }
+
+    /// <summary>
+    /// What "Check all" says it did. "Every database listed has a recent sweep" is said only when it is true: a row a Check left
+    /// without a sweep is counted, not hidden.
+    /// </summary>
+    /// <param name="stale">How many rows were waiting for a sweep.</param>
+    /// <param name="attempted">How many of them this press tried.</param>
+    /// <param name="couldNot">How many of those still have no sweep.</param>
+    private string CheckAllMessage(int stale, int attempted, int couldNot)
+    {
+        if (stale == 0)
+        {
+            List<(StoreOverview Store, DatabaseOverview Database)> shown = ShownDatabases();
+            int without = shown.Count(x => checks.Row(x.Store.Key, x.Database.Identity).Glance is null);
+            string noun = without == 1 ? "database" : "databases";
+
+            return without == 0
+                ? "Every database listed has a recent sweep."
+                : without == shown.Count
+                    ? $"{without} {noun} could not be checked (refused or failed)."
+                    : $"{without} {noun} could not be checked (refused or failed); the others have a recent sweep.";
+        }
+
+        string message = $"Checked {attempted - couldNot} of {stale}";
+
+        if (couldNot > 0)
+        {
+            message += $", {couldNot} could not be checked";
+        }
+
+        if (stale > attempted)
+        {
+            message += $"; press again for the next {Math.Min(CheckAllBatch, stale - attempted)}";
+        }
+
+        return message + ".";
+    }
+
+    /// <summary>Whether "Check all" should sweep this row: it has no recent sweep and was not already tried and refused.</summary>
+    private static bool NeedsCheck(StoresHealthRow row) => row.Glance is null && !row.Attempted;
+
+    /// <summary>The databases of a store a person can read a row for: the failed listing's card has no identity.</summary>
+    private static List<DatabaseOverview> ReadableDatabases(StoreOverview store) =>
+        [.. store.Databases.Where(static x => x.Error is not { Length: > 0 } && x.Identity.Length > 0)];
+
+    /// <summary>The rows drawn for a store: at most <see cref="MaxDatabaseRows" />, in the header picker's order.</summary>
+    private static List<DatabaseOverview> ShownOf(StoreOverview store) => [.. ReadableDatabases(store).Take(MaxDatabaseRows)];
+
+    /// <summary>Every database the page draws a row for, in page order.</summary>
+    private List<(StoreOverview Store, DatabaseOverview Database)> ShownDatabases()
+    {
+        StudioOverview? current = overview;
+        List<(StoreOverview, DatabaseOverview)> shown = [];
+
+        if (current is null)
+        {
+            return shown;
+        }
+
+        foreach (StoreOverview store in current.Stores.Where(static x => x.IsAvailable))
+        {
+            foreach (DatabaseOverview database in ShownOf(store))
+            {
+                shown.Add((store, database));
+            }
+        }
+
+        return shown;
+    }
+
+    /// <summary>The visible document types, and how many of them keep a row per tenant.</summary>
+    private static string DocumentTypesText(StoreOverview store) =>
+        store.DocumentTypeCount.ToString(CultureInfo.InvariantCulture)
+        + (store.ConjoinedDocumentTypes > 0 ? " (" + store.ConjoinedDocumentTypes.ToString(CultureInfo.InvariantCulture) + " conjoined)" : string.Empty);
+
+    /// <summary>
+    /// Whether the Tenants page has per-tenant data to show for the store - a visible conjoined document type or a conjoined event
+    /// store, as <c>TenantDiscovery.IsTenantScopeRelevant</c> asks - and so whether Stores links to it. On a database-per-tenant store
+    /// with neither, each tenant is a database, chosen in the header.
+    /// </summary>
+    private static bool HasPerTenantData(StoreOverview store) =>
+        store.Tenancy.Kind != StoreTenancyKind.Single
+        && (store.ConjoinedDocumentTypes > 0 || string.Equals(store.Events?.TenancyStyle, "Conjoined", StringComparison.Ordinal));
+
+    private bool IsCurrent(StoreOverview store) =>
+        string.Equals(State.ActiveScope?.StoreKey, store.Key, StringComparison.OrdinalIgnoreCase);
+
+    private string OverviewHref(string storeKey, string identity) =>
+        EventLinks.To(StoreRoutes.Root, new StudioScope(storeKey, identity, null));
+
+    private string TenantsHref(string storeKey, string identity) =>
+        EventLinks.To(StoreRoutes.TenantsRoute, new StudioScope(storeKey, identity, null));
+
+    /// <summary>The database kit's Health page for the database, which is where the module's health slot sends the visitor too.</summary>
+    private string HealthHref(string storeKey, string identity) =>
+        EventLinks.To(StoreRoutes.PagesSegment + "/health", new StudioScope(storeKey, identity, null));
+
+    public async ValueTask DisposeAsync()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        disposed = true;
+
+        State.ScopeChanged -= OnScopeChangedAsync;
+        checks.Changed -= OnChecksChangedAsync;
+
+        try
+        {
+            if (live is not null)
+            {
+                await live.DisposeAsync();
+                live = null;
+            }
+        }
+        finally
+        {
+            try
+            {
+                await pageCancellation.CancelAsync();
+            }
+            finally
+            {
+                pageCancellation.Dispose();
+            }
+        }
+
+        GC.SuppressFinalize(this);
+    }
+}

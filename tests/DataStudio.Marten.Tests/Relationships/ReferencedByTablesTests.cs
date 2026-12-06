@@ -1,14 +1,12 @@
 using Bunit;
 
-using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Documents;
 
-using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
-using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
-using ReferencedByPanel = DataStudio.Marten.Components.Pages.Documents.ReferencedBy;
+using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
+using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
+using ReferencedByPanel = DataStudio.StoreKit.Components.Pages.Documents.ReferencedBy;
 using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;

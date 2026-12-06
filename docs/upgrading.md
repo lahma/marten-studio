@@ -12,6 +12,13 @@ returned, and nothing else about an existing host changes. A host adds one datab
 SQLite: the library your application already runs is the one that reads, and its SQL console is refused on a SQLite older than 3.50.2 (CVE-2025-6965), with no override
 ([sqlite.md](sqlite.md#the-version-refusal)). In every database module, a foreign-key cell whose composite key has a part the server cut no longer links to "Show the rows".
 
+## New in `3.0.0-preview.6`: the Fisher module
+
+`DataStudio.Fisher` is a new package (`dotnet add package DataStudio.Fisher --prerelease` <!-- preview: remove at 3.0.0 -->): add `.AddFisher()` to the builder `AddDataStudio()`
+returned, beside the application's own Fisher registration, and nothing else about an existing host changes. A host adds one database module, so `.AddFisher()` beside `.AddSqlite()`, `.AddPostgres()`
+or `.AddMarten()` is refused. It takes Fisher at `[2.0.0-rc.4, 3.0.0)` and adds no native SQLite of its own (Fisher brings it); it never creates a file or a table, migrates or registers a tenant to
+show a page ([fisher.md](fisher.md#a-read-never-provisions)).
+
 ## 2.x → 3.0: Marten 10 and Wolverine 7
 
 Data Studio 3 needs Marten 10 (10.0.0-rc.4 or later, below 11), which brings Npgsql 11, and, for the Wolverine adapter,
@@ -60,6 +67,14 @@ category of one of them needs one for `DataStudio.Database` beside it, or one fo
 log: 9204 (a statement ran) and 9205 (a statement was refused) now log under `DataStudio.Database.Services.Query.DatabaseConsoleService`, while the
 Plan page's and the what-if index's own outcomes stay under `DataStudio.Postgres`. Match on the event id where you can: no id,
 level or template moved.
+
+**One more package under the Marten module** (from `3.0.0-preview.6`). `DataStudio.Marten` brings `DataStudio.JasperFx`, the store kit that holds the pages and services
+an event-store module shares (documents, events, projections, tenants and stores), at exactly its own version; reference it yourself nowhere, and pin it
+nowhere else in a central `PackageVersion` (`AddMarten()` refuses to start beside another build, and says so). It has no public API, and no address, word or audit entry moved. What did move is
+a log category: events 9207 (`ProjectionRebuildStarted`) and 9208 (`ProjectionRebuildFinished`), the error log of a failed operation such as a rebuild, and the Debug
+line of a record search link that failed, now log under
+`DataStudio.StoreKit.*` (for example `DataStudio.StoreKit.Services.Projections.StudioOperationTracker`), where they logged under `DataStudio.Marten.*`: a `Logging:LogLevel` entry for one of those categories needs
+one for `DataStudio.StoreKit` beside it, or one for `DataStudio`. Their ids, levels and templates are unchanged, so match on the event id where you can.
 
 # Upgrading to 2.0.2
 

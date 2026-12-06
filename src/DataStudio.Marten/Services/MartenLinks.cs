@@ -1,6 +1,4 @@
 using DataStudio.Database.Services;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Settings;
 

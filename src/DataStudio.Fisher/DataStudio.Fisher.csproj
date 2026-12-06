@@ -1,0 +1,132 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <AssemblyName>DataStudio.Fisher</AssemblyName>
+    <RootNamespace>DataStudio.Fisher</RootNamespace>
+    <PackageId>DataStudio.Fisher</PackageId>
+    <Title>Data Studio for Fisher</Title>
+    <IsPackable>true</IsPackable>
+    <Product>Data Studio</Product>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>fisher;sqlite;event-sourcing;document-database;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
+    <Description>The Fisher pages of Data Studio: an embeddable Blazor Server admin UI for the Fisher stores an ASP.NET Core application already registers.</Description>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <!-- A new id has no release to compare with (3.0.0-preview.6 is its first): no baseline until the release that follows, as DataStudio.Sqlite and DataStudio.JasperFx have. -->
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <IsTrimmable>false</IsTrimmable>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../icon.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- Fisher, the store this module reads (JasperFx/fisher), and what it brings: Weasel.Sqlite, Weasel.Storage, JasperFx, JasperFx.Events, Microsoft.Data.Sqlite and a native SQLite
+       (the e_sqlite3 bundle). They are allowed here through Fisher only (FisherFenceTests): the SQLite module beneath this one references no bundle. A range that excludes Fisher 3
+       (Package budget changes, 2026-12-05). -->
+  <ItemGroup>
+    <PackageReference Include="Fisher" />
+  </ItemGroup>
+
+  <!-- The SQLite module this one brings the pages of, and the shell, the database core and the kit it is built on (D51); the SQLite module reaches the three through its own references. -->
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio/DataStudio.csproj" />
+    <ProjectReference Include="../DataStudio.Database.Core/DataStudio.Database.Core.csproj" />
+    <ProjectReference Include="../DataStudio.Database/DataStudio.Database.csproj" />
+    <ProjectReference Include="../DataStudio.Sqlite/DataStudio.Sqlite.csproj" />
+  </ItemGroup>
+
+  <!-- The store kit (D53) whose pages and service interfaces this module answers for a Fisher store (D54); it takes JasperFx.Events, which Fisher brings too. -->
+  <ItemGroup>
+    <ProjectReference Include="../DataStudio.JasperFx/DataStudio.JasperFx.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DataStudio.Fisher.Tests" />
+  </ItemGroup>
+
+  <!--
+    Fisher 2.0.0-rc.4 bundles analyzers/dotnet/cs/JasperFx.Events.SourceGenerator.dll, which stamps [assembly: JasperFx.Events.Aggregation.JasperFxSourceGeneratorApplied] on every assembly it
+    processes: a JasperFx attribute on the shipped DataStudio.Fisher.dll and, with it, in the public API baseline. This module declares no aggregate or projection, so nothing here relies on generated
+    code; the generator is taken out of this compilation only, as the Marten module's and the Kafka adapter's are (and the store kit's). A host's own Fisher reference brings it to the host's own projects
+    as before. BeforeTargets="CoreCompile", like JasperFx.Events' own dedupe target, so design-time builds see the same analyzer list as a real one. FisherFenceTests pins the target and the absence of the marker.
+  -->
+  <Target Name="FisherWithoutTheJasperFxSourceGenerator" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_FisherJasperFxGenerator Include="@(Analyzer)"
+                                Condition="'%(Filename)%(Extension)' == 'JasperFx.Events.SourceGenerator.dll'" />
+      <Analyzer Remove="@(_FisherJasperFxGenerator)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    The Fisher module depends on exactly its own DataStudio, DataStudio.Database.Core, DataStudio.Database, DataStudio.Sqlite and DataStudio.JasperFx: `[x.y.z]` for each in the nuspec, not
+    NuGet's default `>= x.y.z`. The assemblies are one program split in files - each of the five grants this assembly its internals - so a module beside another build of any of them is a
+    MissingMethodException on the first internal signature that moved. The same mechanism, for the same reason, as DataStudioSqlitePinsShellExactly in src/DataStudio.Sqlite/DataStudio.Sqlite.csproj
+    (GenerateNuspec hands PackTask @(_ProjectReferencesWithVersions); bracketing each version after _GetProjectReferenceVersions is the whole change; both names are NuGet-private, so the build's
+    Pack target also asserts the nuspec text). A host that ends up with another build anyway is stopped at startup by Internal/FisherVersionGuard.cs. Fisher itself is the central range
+    [DataStudioFisherFloor, 3.0.0) and is written as that range; no Microsoft.Data.Sqlite and no native bundle is this module's to add: Fisher brings them (FisherFenceTests).
+  -->
+  <Target Name="DataStudioFisherPinsShellExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio'))' == ''"
+           Text="DataStudio.Fisher must depend on exactly its own DataStudio build, and pack found no DataStudio project reference to pin." />
+  </Target>
+
+  <Target Name="DataStudioFisherPinsCoreExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Database.Core'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Database.Core'))' == ''"
+           Text="DataStudio.Fisher must depend on exactly its own DataStudio.Database.Core build, and pack found no DataStudio.Database.Core project reference to pin." />
+  </Target>
+
+  <Target Name="DataStudioFisherPinsDatabaseKitExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Database'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Database'))' == ''"
+           Text="DataStudio.Fisher must depend on exactly its own DataStudio.Database build, and pack found no DataStudio.Database project reference to pin." />
+  </Target>
+
+  <Target Name="DataStudioFisherPinsSqliteModuleExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.Sqlite'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.Sqlite'))' == ''"
+           Text="DataStudio.Fisher must depend on exactly its own DataStudio.Sqlite build, and pack found no DataStudio.Sqlite project reference to pin." />
+  </Target>
+
+  <Target Name="DataStudioFisherPinsStoreKitExactly" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Condition="'%(Filename)' == 'DataStudio.JasperFx'">
+        <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+    <Error Condition="'@(_ProjectReferencesWithVersions->WithMetadataValue('Filename', 'DataStudio.JasperFx'))' == ''"
+           Text="DataStudio.Fisher must depend on exactly its own DataStudio.JasperFx build, and pack found no DataStudio.JasperFx project reference to pin." />
+  </Target>
+
+</Project>

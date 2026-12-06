@@ -62,4 +62,39 @@ public class PublicApiTest
             .UseDirectory("Verify")
             .UseFileName("PublicApiTest_DataStudioMarten");
     }
+
+    /// <summary>
+    /// The store kit's baseline (3.0): <c>DataStudio.JasperFx</c> has no public type - everything in it is internal, shared with the store modules built on it, and its Razor components are
+    /// the studio's UI, which the baseline leaves out (D20) - so the generator writes nothing at all. That is asserted as text rather than snapshotted: Verify reads an empty
+    /// <c>.verified.txt</c> as no baseline, as the database kit's is in the Postgres module's suite. A public type appearing here is a mistake, not a feature.
+    /// </summary>
+    [Fact]
+    public void The_store_kit_public_api_is_empty()
+    {
+        var assembly = typeof(DataStudio.StoreKit.StoreKitAssembly).Assembly;
+
+        var options = new ApiGeneratorOptions
+        {
+            ExcludeAttributes =
+            [
+                "System.Diagnostics.DebuggerDisplayAttribute",
+                "System.Reflection.AssemblyMetadataAttribute",
+                "System.Runtime.CompilerServices.CompilerGeneratedAttribute",
+                "System.Runtime.CompilerServices.InternalsVisibleToAttribute",
+                "System.Runtime.CompilerServices.IsReadOnlyAttribute",
+                "System.Runtime.CompilerServices.NullableAttribute",
+                "System.Runtime.CompilerServices.NullableContextAttribute",
+                "System.Runtime.CompilerServices.RefSafetyRulesAttribute",
+                "System.Runtime.Versioning.TargetFrameworkAttribute",
+            ],
+            TreatRecordsAsClasses = false,
+            ExcludeTypes = assembly.GetExportedTypes()
+                .Where(static type => typeof(IComponent).IsAssignableFrom(type) || type.Name == "_Imports")
+                .ToArray(),
+        };
+
+        assembly.GeneratePublicApi(options).Should().BeNullOrWhiteSpace(
+            "the kit's surface is the empty one: a public type here would be an API nobody designed");
+        assembly.GetExportedTypes().Where(static type => !typeof(IComponent).IsAssignableFrom(type) && type.Name != "_Imports").Should().BeEmpty("the kit is internal to the packages built on it");
+    }
 }

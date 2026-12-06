@@ -1,25 +1,19 @@
 using System.Globalization;
 using System.Security.Claims;
-
+using DataStudio.Database.Services;
+using DataStudio.Marten.Internal.Sql;
+using DataStudio.Marten.Services;
+using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Sample.Marten.Domain.Events;
 using JasperFx;
 using JasperFx.Events;
 using JasperFx.Events.Projections;
 using JasperFx.MultiTenancy;
-
 using Marten;
-
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Sample.Marten.Domain.Events;
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Projections;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-
 using Npgsql;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 
@@ -170,7 +164,7 @@ public class TenantPartitionedEventsLiveTests(PostgresFixture postgres) : IAsync
         await using AsyncServiceScope scope = Provider.CreateAsyncScope();
 
         var projections = scope.ServiceProvider.GetRequiredService<IProjectionDataService>();
-        var events = scope.ServiceProvider.GetRequiredService<DataStudio.Marten.Services.Events.IEventDataService>();
+        var events = scope.ServiceProvider.GetRequiredService<DataStudio.StoreKit.Services.Events.IEventDataService>();
 
         ProjectionsView view = await projections.GetProjectionsAsync(ScopeFor(null), Token);
         long? highest = await events.GetHighestSequenceAsync(ScopeFor(null), Token);

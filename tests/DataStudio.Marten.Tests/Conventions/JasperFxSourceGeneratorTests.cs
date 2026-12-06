@@ -42,6 +42,27 @@ public class JasperFxSourceGeneratorTests
             "in src/DataStudio.Marten/DataStudio.Marten.csproj");
     }
 
+    /// <summary>
+    /// The store kit is held to the same line as the Marten module: <c>StoreKitWithoutTheJasperFxSourceGenerator</c> in
+    /// <c>src/DataStudio.JasperFx/DataStudio.JasperFx.csproj</c> takes the generator out of its compilation, so the shipped kit never carries the marker.
+    /// Defensive: <c>JasperFx.Events</c> 3.20.0 ships no generator (only Marten and Fisher bundle it), so the outcome holds today whatever the target
+    /// does; the target keeps it true for a <c>JasperFx.Events</c> that one day does, and the test holds the target in place.
+    /// </summary>
+    [Fact]
+    public void The_store_kit_is_compiled_without_the_JasperFx_source_generator()
+    {
+        var kit = typeof(DataStudio.StoreKit.StoreKitAssembly).Assembly;
+
+        CarriesMarker(kit).Should().BeFalse(
+            "DataStudio.JasperFx.dll declares no aggregate and no projection; the only thing the generator would put " +
+            "in it is a JasperFx attribute on the shipped assembly. See StoreKitWithoutTheJasperFxSourceGenerator " +
+            "in src/DataStudio.JasperFx/DataStudio.JasperFx.csproj");
+
+        File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.JasperFx", "DataStudio.JasperFx.csproj")).Should()
+            .Contain("StoreKitWithoutTheJasperFxSourceGenerator")
+            .And.Contain("JasperFx.Events.SourceGenerator.dll", "the target removes the generator by its file name, as the Marten module's does");
+    }
+
     [Fact]
     public void The_test_assembly_keeps_the_generator()
     {

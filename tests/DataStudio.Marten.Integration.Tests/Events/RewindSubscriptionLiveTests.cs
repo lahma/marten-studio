@@ -1,20 +1,17 @@
+using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
+using DataStudio.Marten.Services.Events;
+using DataStudio.Marten.Services.Projections;
 using DataStudio.Services;
 using JasperFx;
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
-
 using Marten;
 using Marten.Storage;
-
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 

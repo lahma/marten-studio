@@ -1,4 +1,5 @@
 using System.Globalization;
+using DataStudio.Database.Services.Health;
 
 using JasperFx.Core.Reflection;
 using JasperFx.MultiTenancy;
@@ -7,7 +8,6 @@ using Marten;
 using Marten.Events;
 
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Health.Checks;
 
 using Microsoft.Extensions.Options;

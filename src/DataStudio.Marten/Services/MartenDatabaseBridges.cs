@@ -3,7 +3,6 @@ using Marten.Storage;
 using DataStudio.Marten.Services;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Database;
-using DataStudio.Marten.Services.Documents;
 using DataStudio.Database.Components.Shared;
 using DataStudio.Database.Services.Database;
 
@@ -71,7 +70,7 @@ internal static class MartenDatabaseBridges
     extension(SafeReturnLink)
     {
         /// <summary>
-        /// A document page's return link, into the documents area. Caller: <c>DocumentDetail.razor</c>.
+        /// A document page's return link, into the documents area (the kit's <c>DocumentDetail</c> page calls the three-argument overload itself).
         /// </summary>
         /// <param name="from">The <c>?from=</c> value.</param>
         /// <param name="settings">The module's settings, whose shell's mount path a return link may carry.</param>

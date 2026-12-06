@@ -305,7 +305,7 @@ internal static partial class MartenPlanInsights
     {
         List<Unserved> unserved = [];
         HashSet<string> seen = new(StringComparer.Ordinal);
-        IReadOnlyList<PostgresIndex> indexes = table.AdvisorIndexes;
+        IReadOnlyList<StoreIndex> indexes = table.AdvisorIndexes;
 
         foreach (JsonUse use in uses)
         {

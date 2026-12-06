@@ -3,7 +3,6 @@ using System.Globalization;
 using JasperFx.Events.Projections;
 
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Projections;
 
 using DataStudio.Postgres.Services.Health;
@@ -57,7 +56,7 @@ internal sealed record OrphanedProgressionFacts(
 internal sealed class OrphanedProgressionCheck : HealthCheck<OrphanedProgressionFacts>
 {
     /// <summary>The projections screen, where the rows are listed with the statements that remove them.</summary>
-    internal const string ProjectionsRoute = EventLinks.ProjectionsRoute;
+    internal static string ProjectionsRoute => EventLinks.ProjectionsRoute;
 
     /// <summary>How many rows a finding names in its evidence; the rest are counted.</summary>
     internal const int NamedRows = 10;
@@ -75,7 +74,7 @@ internal sealed class OrphanedProgressionCheck : HealthCheck<OrphanedProgression
             throw new HealthCheckUnavailableException(EventStoreRelations.NoEventStoreReason);
         }
 
-        ProgressionRowClassifier classifier = ProgressionRowClassifier.For(
+        ProgressionRowClassifier classifier = MartenProgressionRows.For(
             context.Store, ProjectionDataService.RegisteredProjectionsOf(context.Store));
 
         IReadOnlyList<(string Name, long Sequence, DateTimeOffset? LastUpdated)> rows = await context.Sql
@@ -185,7 +184,7 @@ internal sealed class OrphanedProgressionCheck : HealthCheck<OrphanedProgression
                 ? "A progression row of " + subject + " that nothing in this store advances"
                 : DaemonCheckConfiguration.Number(rows.Count) + " progression rows of " + subject + " that nothing in this store advances",
             WhyItMatters =
-                OrphanWording.Explain(first.Class.TenantId is null ? first.Name : Neutral(first.Name), first.Class)
+                OrphanWording.Explain(MartenStoreText.Instance, first.Class.TenantId is null ? first.Name : Neutral(first.Name), first.Class)
                 + " A row like this is bookkeeping nothing advances any more: it shows as a shard that never moves in any tool "
                 + "that lists every row, and a projection registered again under the same name and version resumes from it "
                 + "rather than replaying from the first event."
@@ -223,7 +222,7 @@ internal sealed class OrphanedProgressionCheck : HealthCheck<OrphanedProgression
         lines.AddRange(removable
             .Where(static x => x.Class.TenantId is null)
             .Take(NamedRows)
-            .Select(static x => OrphanWording.MartenCall(x.Name))
+            .Select(static x => MartenStoreText.Instance.OrphanRemovalCall(x.Name))
             .OfType<string>());
 
         int tenantRows = removable.Count(static x => x.Class.TenantId is not null);

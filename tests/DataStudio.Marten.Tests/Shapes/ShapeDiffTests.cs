@@ -1,6 +1,5 @@
 using System.Text.Json;
 
-using DataStudio.Marten.Services.Shapes;
 
 namespace DataStudio.Marten.Tests.Shapes;
 

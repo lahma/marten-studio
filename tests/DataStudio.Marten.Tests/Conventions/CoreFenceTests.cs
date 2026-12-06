@@ -422,11 +422,11 @@ public class CoreFenceTests
         stayBehind.Types.Should().Contain(
             ["MartenOptions", "MartenStoreResource", "MartenStoreRegistry", "MartenStoreRegistration", "ResolvedScope",
              "StudioScopeResolver", "TenantDiscovery", "MartenSettings", "MartenDescriptor", "MartenLog",
-             "MartenServiceBridges", "DocumentComponentModel", "MartenTable"],
+             "MartenServiceBridges", "MartenTable"],
             "each is declared in a .cs file under src/DataStudio.Marten/ - MartenTable as a global alias");
 
         stayBehind.Components.Should().Contain(
-            ["Projections", "Overview", "Schema"],
+            ["OverviewHealth", "Schema"],
             "each is a component under src/DataStudio.Marten/");
 
         stayBehind.All.Should().NotContain(

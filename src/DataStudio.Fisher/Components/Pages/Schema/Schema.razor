@@ -1,0 +1,65 @@
+@page "/fisher/schema"
+@using DataStudio.Fisher.Services
+@implements IAsyncDisposable
+@inject StudioState State
+
+@*
+    Fisher › Schema: this file against this host's Fisher options - what the options declare for the store (its event store, its document types, its projections' tables) and what the
+    file holds. Per database file, never per store.
+
+    Nothing runs on navigation. Check schema reads the file's catalog and Preview migration renders the SQL Fisher's migration would run, both on Data Studio's own read-only connection
+    (D52): neither changes the file, and a file that does not exist is shown as not created and never opened or created. Apply is the one write, in SchemaApplyPanel, gated in the service.
+
+    What the page shows of one scope is SchemaBody, keyed on the scope.
+*@
+
+<PageTitle>Schema</PageTitle>
+
+<div class="ms-page ms-fisher-schema">
+    <div class="ms-page-header">
+        <h1 class="ms-page-title">Schema</h1>
+    </div>
+
+    <p class="ms-schema-note" data-note="lead">@FisherWords.SchemaLead</p>
+
+    @if (State.ActiveScope is null)
+    {
+        <div class="ms-empty">
+            <p class="ms-empty-title">No database selected</p>
+            <p class="ms-empty-description">Pick a database in the header to compare its file with this application's Fisher options.</p>
+        </div>
+    }
+    else
+    {
+        @* Keyed on the scope: switching store, database or tenant throws the body away and builds it again, because everything on it was read for the old file. *@
+        <SchemaBody @key="ScopeKey" />
+    }
+</div>
+
+@code {
+    private string ScopeKey
+    {
+        get
+        {
+            StudioScope? scope = State.ActiveScope;
+            return scope is null ? "none" : scope.StoreKey + "|" + scope.DatabaseId + "|" + scope.TenantId;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.ScopeChanged += OnScopeChangedAsync;
+
+        // Idempotent, and normally already done by the layout. Called here so the page also works when it is the only thing rendered, which is what a component test does.
+        await State.EnsureInitializedAsync();
+    }
+
+    private Task OnScopeChangedAsync() => InvokeAsync(StateHasChanged);
+
+    public ValueTask DisposeAsync()
+    {
+        State.ScopeChanged -= OnScopeChangedAsync;
+
+        return ValueTask.CompletedTask;
+    }
+}

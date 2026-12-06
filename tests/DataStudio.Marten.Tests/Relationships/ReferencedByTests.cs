@@ -4,7 +4,7 @@ using Bunit;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
 
-using ReferencedByPanel = DataStudio.Marten.Components.Pages.Documents.ReferencedBy;
+using ReferencedByPanel = DataStudio.StoreKit.Components.Pages.Documents.ReferencedBy;
 using DataStudio.Database.Services.Relationships;
 
 namespace DataStudio.Marten.Tests.Relationships;
@@ -179,8 +179,8 @@ public class ReferencedByTests
     /// </summary>
     private static string Href(string alias, string? filter) =>
         filter is null
-            ? DataStudio.Marten.Services.Documents.DocumentLinks.ToCollection(null, alias)
-            : DataStudio.Marten.Services.Documents.DocumentLinks.ToCollection(
+            ? DataStudio.StoreKit.Services.Documents.DocumentLinks.ToCollection(null, alias)
+            : DataStudio.StoreKit.Services.Documents.DocumentLinks.ToCollection(
                 null,
                 alias,
                 new Dictionary<string, string?>(StringComparer.Ordinal) { ["q"] = filter });

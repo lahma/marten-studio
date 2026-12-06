@@ -1,0 +1,1141 @@
+[AggregateHasNoBody]
+SQLite keeps no body for an aggregate or any other function: a function is code in the application.
+
+[BrowseCapabilityDenial]
+The rows of objects Fisher does not own need FisherOptions.Capabilities.BrowseDatabase.
+
+[BrowseEmptyListDenial]
+No schema is browsable here: a SQLite database has one, main, and it is not listed.
+
+[BrowseStorePolicyDenial]
+Your account may not browse the database here. The source policy (FisherOptions.StoreAuthorizationPolicy) refused this data source and database.
+
+[BrowseWritePolicyDenial]
+Your account may not browse the database here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this data source and database.
+
+[ConfigurationDeclaresTables]
+true
+
+[ConsoleAlreadyExplain]
+This statement is an EXPLAIN already. Run sends it as it is, and the Explain button explains a statement that is not one.
+
+[ConsoleAnalyzedStatus]
+SQLite has no EXPLAIN ANALYZE, so no statement is run under one.
+
+[ConsoleNoNotices]
+SQLite has no notices to raise.
+
+[ConsoleNoPlan]
+Explain draws this statement's query plan here - as does an EXPLAIN QUERY PLAN you type.
+
+[ConsoleNote]
+One statement at a time, on a connection that only reads: the file is opened read-only (a shared-memory database cannot be), `PRAGMA query_only` is on, and an authorizer refuses anything that writes, attaches a database or loads code. It runs in the application's own process. Its limits (no value over 64 KiB, no statement over 8 KiB, no result, subquery or view of over 100 columns) bound ordinary statements, not one that refers to a WITH table or a subquery many times: SQLite copies the referred expression into each reference, so such a statement, a few hundred bytes long, can make the application allocate gigabytes and hold a processor for seconds. The query timeout interrupts a running statement, a long scan, sort or count included; it cannot interrupt the building of one row's values, nor SQLite's preparing of a statement. The row cap stops the reader; no `limit` is ever appended to what you typed. Explain draws the statement's query plan as SQLite plans it, and nothing runs.
+
+[ConsolePlanNotATree]
+This plan's lines do not form a tree, so it cannot be drawn.
+
+[ConsolePlanTooLarge]
+This plan is larger than the studio draws.
+
+[ConsolePlannedStatus]
+Planned in {0}; nothing ran.
+
+[DefinitionCapabilityDenial]
+The definitions of objects Fisher does not own need FisherOptions.Capabilities.ViewDefinitions or FisherOptions.Capabilities.BrowseDatabase.
+
+[EngineName]
+SQLite
+
+[EstimatedRowsBadgeTitle]
+Estimated from sqlite_stat1 (written by ANALYZE)
+
+[EstimatedRowsTitle]
+Estimated from sqlite_stat1 (written by ANALYZE), not counted (D8)
+
+[EstimatedSizeTitle]
+Measured with the dbstat table, where this SQLite has it
+
+[ExamplesEmpty]
+There is no example to offer.
+
+[ExamplesIntro]
+Catalog reads that run against any SQLite database. Click one to load it.
+
+[ExplainTitle]
+Plans the statement with EXPLAIN QUERY PLAN and draws the plan. Nothing runs.
+
+[FailureCodeTitle]
+SQLite result code
+
+[FilterComparisonCode]
+"007"
+
+[FilterComparisonLead]
+a comparison by the kind of the value you write: a bare number is a number, a quoted value is a text, and
+
+[FilterComparisonTail]
+is compared by the column's type, as SQLite does: it matches 7 in an INTEGER column, and only 007 in a TEXT one
+
+[FilterExample]
+country = "FI" id > 100
+
+[FilterValuesHaveKinds]
+true
+
+[FindHint]
+A document or stream id, a natural key, #sequence or an exact table or view name
+
+[FindLabel]
+Find by id
+
+[FindNamesScopeLikeThePickers]
+true
+
+[ForeignDescendantDenial]
+One of its parts is a foreign table: reading its rows would reach another server, so they are never read.
+
+[ForeignKeyUncoveredTitle]
+No index on the pointing table leads with the key's columns, so every delete from the table it references - and every update of that table's key - reads the whole pointing table to find the rows that point at it. SQLite indexes a primary key and a unique constraint by itself, never a foreign key.
+
+[ForeignViewDenial]
+This view reads a foreign table, so reading its rows would reach another server, and they are never read.
+
+[HasIndexStatistics]
+false
+
+[HasObjectComments]
+false
+
+[HasObjectOwners]
+true
+
+[HasTenants]
+false
+
+[HasTriggerFunctions]
+false
+
+[HiddenDependencyDenial]
+This view reads a table the host hides from the studio, so its rows and its query are not shown.
+
+[HiddenTableNamedDenial]
+Its definition names a table the host hides from the studio, so it is not shown.
+
+[HostRefusedReadLead]
+SQLite refused a read
+
+[InboundStoreDocumentReason]
+A Fisher document table: its rows are never read raw.
+
+[IndexStatisticsNote]
+Sizes are known only where this SQLite has the dbstat table, and they are as of the last time the file was written. A SQLite index keeps no scan counters; ANALYZE refreshes the row estimates.
+
+[InternalTableTitle]
+A table SQLite keeps for itself (its name starts with sqlite_): bookkeeping such as the statistics ANALYZE writes
+
+[KnowsRelationSizes]
+false
+
+[ModulePages]
+the SQLite pages
+
+[NamedSchemasAreOwn]
+true
+
+[NoLocatorPagingNote]
+A table with no key pages by offset.
+
+[NoSelectPrivilege]
+It is a virtual table whose module this SQLite library does not have, so it cannot be opened here.
+
+[OnlySchemaName]
+main
+
+[OpaqueDependencyDenial]
+It calls a function; the studio cannot tell what that function reads.
+
+[OpaqueWithheldDenial]
+This view calls a function whose body the studio cannot follow, and there are objects the studio can read that you cannot see here: the function could read them, so its rows are not shown.
+
+[OptionsTypeName]
+FisherOptions
+
+[OtherStorePolicyDenial]
+It belongs to another data source, and the source policy (FisherOptions.StoreAuthorizationPolicy) refused your account that data source.
+
+[OtherStoreWritePolicyDenial]
+It belongs to another data source, and the write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for that data source.
+
+[OutboundStoreDocumentReason]
+A Fisher document: its table's rows are never read raw.
+
+[OwnSchemaFlag]
+(null)
+
+[OwnSchemaFlagTitle]
+(null)
+
+[OwnerFilterOtherTitle]
+Only what Fisher does not own: this application's own objects, and other libraries'
+
+[OwnerFilterStoreTitle]
+Only what Fisher owns: its document tables, its event store, its projections' tables and its own bookkeeping
+
+[RelationshipCountSource]
+sqlite_stat1
+
+[RelationshipIsolatedLabel]
+Tables with no foreign key
+
+[RelationshipNeighbourhoodUnmatched]
+an end in a table this studio does not draw, so there is nothing to draw them between.
+
+[RelationshipTableCaption]
+Every foreign key between the tables on the diagram, with the end that points, the end pointed at, the columns, and what a delete does.
+
+[RelationshipTableKey]
+A foreign key - declared in the table's definition.
+
+[RelationshipTablesUnavailable]
+No table is drawn:
+
+[RelationshipUnmatchedNote]
+These foreign keys have an end in a table this studio does not draw, so there is nothing to draw them between.
+
+[RelationshipUnplacedSource]
+It is on a table this studio does not draw.
+
+[RelationshipUnplacedTarget]
+It points at a table this studio does not draw.
+
+[RowNamedByUnvalidatedKeyMissing]
+The row it names does not exist: SQLite checks a foreign key only while foreign keys are enforced, so rows written without them were never checked.
+
+[RunSqlUnavailable]
+Running SQL is not available here.
+
+[ScopeDeniedEntry]
+Not authorized for this data source or database.
+
+[ScopePolicyName]
+StoreAuthorizationPolicy
+
+[ScopePolicyNoun]
+source
+
+[ScopePolicyOption]
+FisherOptions.StoreAuthorizationPolicy
+
+[ScopeReadUnreachable]
+The scope could not be resolved: the database could not be reached.
+
+[SequenceNoPrivilege]
+SQLite has no sequences to read.
+
+[SequenceNoPrivilegeUnnamed]
+The role the studio reads as has neither SELECT nor USAGE on it.
+
+[ShadowTableTitle]
+A shadow table: storage a virtual table keeps for itself. Its rows are the module's, shown here as they are stored
+
+[SourceNoun]
+data source
+
+[SourcePossessive]
+the data source's
+
+[StoreDefinitionDenial]
+The definitions of Fisher's own objects here need FisherOptions.Capabilities.BrowseDatabase: FisherOptions.Capabilities.ViewDefinitions covers the host's own objects only.
+
+[StoreDependencyDenial]
+This view reads a table Fisher keeps for itself, whose rows are never read here.
+
+[StoreDocumentRowsDenial]
+A Fisher document table's rows are never read raw.
+
+[StoreEventStoreRowsDenial]
+Fisher's event store tables are never read raw.
+
+[StoreInfrastructureRowsDenial]
+Fisher's own bookkeeping tables are never browsed raw.
+
+[StoreInternalTitle]
+Fisher's own bookkeeping. Its rows are never read here.
+
+[StoreName]
+Fisher
+
+[StoreNotice]
+(null)
+
+[StoreOwnObjects]
+Fisher's own objects
+
+[StrictTableTitle]
+A STRICT table: SQLite enforces each column's declared type, and refuses a value of another type instead of converting it
+
+[TablesHaveDefinitions]
+true
+
+[TemporalForeignKeyTitle]
+A temporal foreign key: its last column is a range, and the referenced table must cover that whole range, by one row or several, for the same other columns.
+
+[TemporalKeyTitle]
+A temporal key: its last column is a range, and two rows with the same other columns may not have overlapping ranges.
+
+[TenantlessScopeClause]
+
+
+[UncomparableColumnClause]
+which cannot be compared
+
+[UndeclaredDocumentDenial]
+This view reads a table the studio cannot place yet, and the host hides some tables from the studio, so the studio cannot tell whether this one is hidden.
+
+[UnquotableRowsDenial]
+Its name cannot be put into SQL safely (it contains a double quote), so the studio lists it and never reads it.
+
+[UnsortableColumnClause]
+which cannot be ordered
+
+[VirtualGeneratedColumnTitle]
+A virtual generated column: computed from the others when it is read, and not stored
+
+[VirtualTableTitle]
+A virtual table: its rows come from a module of SQLite, not from a b-tree of its own. Reading it asks the module, which may be slow or may not be built into this library
+
+[WithheldDependencyDenial]
+It reads from a schema you cannot see.
+
+[WithheldDescendantDenial]
+Some of its rows are stored in a partition or child table in a schema you cannot see, so they are not shown.
+
+[WithheldDescendantViewDenial]
+This view reads a table some of whose rows are stored in a partition or child table in a schema you cannot see, so its rows are not shown.
+
+[WithoutRowIdTitle]
+A WITHOUT ROWID table: it has no rowid and is stored by its primary key, so its rows are walked and opened by that key
+
+[BrowseReadOnlyDenial("FisherOptions.ReadOnly")]
+FisherOptions.ReadOnly is true, which turns FisherOptions.Capabilities.BrowseDatabase off with every other capability of the SQLite pages.
+
+[BrowseReadOnlyDenial("DataStudioOptions.ReadOnly")]
+DataStudioOptions.ReadOnly is true, which turns FisherOptions.Capabilities.BrowseDatabase off with every other capability.
+
+[CapabilityOption("Example")]
+FisherOptions.Capabilities.Example
+
+[DefinitionReadOnlyDenial("FisherOptions.ReadOnly")]
+FisherOptions.ReadOnly is true, which turns FisherOptions.Capabilities.ViewDefinitions and FisherOptions.Capabilities.BrowseDatabase off with every other capability of the SQLite pages.
+
+[DefinitionReadOnlyDenial("DataStudioOptions.ReadOnly")]
+DataStudioOptions.ReadOnly is true, which turns FisherOptions.Capabilities.ViewDefinitions and FisherOptions.Capabilities.BrowseDatabase off with every other capability.
+
+[DefinitionWritePolicyDenialFor("ViewDefinitions")]
+Your account may not read definitions here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused ViewDefinitions for this data source and database.
+
+[DefinitionWritePolicyDenialFor("BrowseDatabase")]
+Your account may not read definitions here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused BrowseDatabase for this data source and database.
+
+[DefinitionWritePolicyDenialFor("ViewDefinitions and BrowseDatabase")]
+Your account may not read definitions here. The write policy (FisherOptions.WriteAuthorizationPolicy, or StoreAuthorizationPolicy when no write policy is set) refused ViewDefinitions and BrowseDatabase for this data source and database.
+
+[EveryCapabilityOff("FisherOptions.ReadOnly")]
+every capability of the SQLite pages
+
+[EveryCapabilityOff("DataStudioOptions.ReadOnly")]
+every capability
+
+[ForeignTableRowsDenial("fdw_server")]
+A foreign table is listed, never read: reading it would reach the remote server 'fdw_server'.
+
+[ForeignTableRowsDenial(null)]
+A foreign table is listed, never read: reading it would reach the remote server.
+
+[HostRefusedRead("14")]
+SQLite refused a read (14); its own words are withheld: the schemas they may name could not be checked for you
+
+[HostRefusedReadCode("14")]
+SQLite refused a read (14); its own words are withheld: the paths and names they may carry could not be checked for you
+
+[NoSelectPrivilegeForRole("example_role")]
+The role 'example_role' (FisherOptions.SqlConsoleRole) has no SELECT privilege on it.
+
+[OptionName("Example")]
+FisherOptions.Example
+
+[PartitionedPagingNote("rowid")]
+A partitioned table with no key pages by offset: a rowid repeats from one partition to the next.
+
+[RelationshipsReadRefusedWithheld("14")]
+14: SQLite refused a read. Its own words are withheld: the schemas they may name could not be checked for you.
+
+[ScopePolicyRefused(null)]
+The source policy (FisherOptions.StoreAuthorizationPolicy) refused this data source and database.
+
+[ScopeReadRefused("14")]
+The scope could not be resolved: SQLite refused a read (14). Its own words are withheld: the schemas they may name could not be checked for you.
+
+[SequenceNoPrivilegeForRole("example_role")]
+The role 'example_role' (FisherOptions.SqlConsoleRole) has neither SELECT nor USAGE on it.
+
+# FisherWords (what the module says itself)
+
+[AdvanceHighWaterMarkAction]
+AdvanceHighWaterMark
+
+[AppendModeValue]
+Fisher's
+
+[CancelOperationAction]
+CancelOperation
+
+[CaptionArchived]
+includes archived events
+
+[CaptionSoftDeleted]
+includes soft-deleted documents
+
+[CommandTimeoutNote]
+How long Fisher lets one command run, in seconds. Data Studio's own reads run under FisherOptions.QueryTimeout instead.
+
+[CorrectProgressionAction]
+CorrectProgression
+
+[EventsNotPerTenant]
+The event store is not kept per tenant.
+
+[ExactCountOption]
+FisherOptions.ExactCountThreshold
+
+[IdIsGuid]
+a Guid
+
+[IdIsNumber]
+a whole number
+
+[LeftOverByRemovedType]
+left over by a removed Fisher type
+
+[LogSqlParametersNote]
+When on, Fisher writes the values of a statement's parameters to its log.
+
+[MaxPoolSizeNote]
+The connection ceiling Fisher assumes when it works out how many rebuilds may run at once. It is a store option, not a connection-string setting.
+
+[NoClassificationConsequence]
+The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
+
+[NoCollectionOfTenant]
+no collection holds this tenant's rows
+
+[NoEventStorageYet]
+no event storage yet
+
+[NoEventYet]
+no event yet
+
+[NoFileYet]
+No file yet: the application creates it the first time it opens it, to read or to write. The studio never does.
+
+[NotAFisherSource]
+Data Studio's Fisher module declares the objects of a Fisher store only.
+
+[NotReadInTime]
+not read in time
+
+[NotReported]
+not reported
+
+[OtherStoreTable]
+It is another Fisher store's table in this file: Data Studio shows its rows when you browse that store, never from here.
+
+[PauseDaemonAction]
+PauseDaemon
+
+[PlacementOwnDatabase]
+Own database
+
+[PlacementSharedDatabase]
+A database shared with other tenants
+
+[PlacementSharedTables]
+Shared tables
+
+[RebuildProjectionAction]
+RebuildProjection
+
+[RemoveOrphanAction]
+RemoveOrphanedProgression
+
+[RestartHighWaterAgentAction]
+RestartHighWaterAgent
+
+[ResumeDaemonAction]
+ResumeDaemon
+
+[ShapeSampleIsTheFirst]
+Only the first documents by id were read: a collection larger than the sample is not checked in its middle or at its end.
+
+[SharedRowTitle]
+whole-table counts of the collections no tenant owns
+
+[StartAgentAction]
+StartAgent
+
+[StopAgentAction]
+StopAgent
+
+[TenancyConjoined]
+Tenants in one database, in shared tables
+
+[TenancyCustom]
+A tenancy of the application's own
+
+[TenancyDirectory]
+A database per tenant, one file each in a folder
+
+[TenancyRegistry]
+A database per tenant, from a registry table
+
+[TenancySeparate]
+A database per tenant, configured
+
+[TenancySingle]
+One database, no tenants
+
+[TenancySource]
+A database per tenant, from a tenant source of the application's own
+
+[UnknownReason]
+unknown reason
+
+[VolumeDatabaseTitle]
+every row of this database, counted
+
+[VolumeNotRead]
+not read
+
+[VolumeNotSingledOut]
+not singled out: this database is shared with other tenants
+
+[VolumeTenantTitle]
+rows of this tenant, counted
+
+[VolumesAuditAction]
+Read tenant volumes
+
+[VolumesAuditTarget]
+per-tenant row counts and last events
+
+[VolumesFooterRead]
+Whole-table counts of the collections no tenant owns read.
+
+[VolumesReadFailed]
+Tenant volumes could not be read.
+
+[VolumesWithheldCell]
+Shown with BrowseDatabase: see the note above the table.
+
+[VolumesWritePolicyRefused]
+your account's write policy does not allow it for this database
+
+[WriteBulkCancelledStem]
+Cancelled after 
+
+[WriteEditNotJsonAudit]
+The edit is not valid JSON.
+
+[WriteIdChangedAudit]
+The edit changes the document's id, so it was refused.
+
+[ApplySchemaAction]
+Apply schema changes
+
+[ArchiveOutcome]
+archived
+
+[ControlDone]
+Done.
+
+[CursorInvalid]
+The page the address names is not one this list issued: open the collection again.
+
+[DocumentNeedsOneTenant]
+A document of a conjoined store is read for one tenant: two tenants may use one document id.
+
+[EventShapeNotChecked]
+Checking how the stored events read back into their types is not available for this store yet: the studio can build an event from a stored row without opening a Fisher session, which time travel and the stepper use, but this check is not built on it.
+
+[EventsNotAuthorized]
+Not authorized for this store, database or tenant.
+
+[FlowDocumentTypesUnavailable]
+This store's document types could not be read, so what each projection writes is not listed.
+
+[FlowSubscriptionsUnavailable]
+Subscriptions could not be read from this store's options.
+
+[FlowUnreadableInput]
+The studio cannot read which event types this declares, so it is shown as fed every event.
+
+[FoldCheckNoEvents]
+the studio's read found no events to fold
+
+[FoldCheckNotAddressable]
+the stream's id cannot be addressed
+
+[FoldCheckNotInScope]
+the stream is not in this scope
+
+[FoldCheckNotOffered]
+the stream is not offered for compaction
+
+[FoldCheckNotRead]
+the studio cannot read this stream's events the way Fisher does
+
+[HighWaterNotExplained]
+Fisher numbers its events from the events table's own key, so no open transaction can hold a gap, and a SQLite file has no sessions or locks to ask: there is nothing to explain here.
+
+[NoSuchOperation]
+No such operation in this scope.
+
+[NoTagTableToFilterOn]
+There is no tag table to filter on.
+
+[NoTagTypes]
+This store registers no DCB tag types, so there are no tags to filter on.
+
+[NotAStreamId]
+That is not a usable stream id: this store identifies its streams by GUID.
+
+[OrphanRemoved]
+Removed one row of fi_event_progression, and with it the parked identities and slice-index rows of the projection version its name belongs to, which nothing registered here uses.
+
+[OrphanStillThere]
+Fisher's removal returned, and the progression row is still in fi_event_progression.
+
+[OtherDeclarationsUnreadable]
+The configuration of a registered Fisher store could not be read. The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
+
+[OtherStoreNotBuilt]
+A registered Fisher store could not be built. The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
+
+[RecentNeedsLastModified]
+No collection of this store keeps the moment a document was last written, so there is nothing to order the recent documents by.
+
+[RegistryNotReadable]
+The tenant registry is not readable by Data Studio: the application gave it to Fisher as a data source and not as a connection string, so its tenants are not listed.
+
+[ReplayEmptyStreamId]
+This stream's id is the empty GUID (or an empty key), which names no stream a fold can be limited to. The studio does not replay it.
+
+[ReplayNotAuthorized]
+Not authorized for this store, database or tenant.
+
+[SchemaApplyCancelledAudit]
+Cancelled while applying; the migration runs as separate statements, so part of it may have been applied.
+
+[SchemaApplyCaution]
+The migration rewrites the file. Fisher's migration for SQLite can rebuild a table - create it again, copy its rows across and replace the old one, with foreign keys switched off meanwhile - and it can drop a column or an index the options do not declare. Read the SQL above: a rebuild is wrapped in a transaction with a foreign-key check that the preview does not list statement by statement. Take a copy of the file first if you cannot afford to lose it.
+
+[SchemaApplyNote]
+Applying runs Fisher's own migration for this one file, with AutoCreate.CreateOrUpdate, the mode the preview was rendered in. It never uses AutoCreate.All. The SQL above is what the migration plans for the file as it is now: Fisher works the migration out again on its own connection when you apply, and that connection also sets the file's own settings, so a journal mode of WAL may be written to a file that was not using it.
+
+[SchemaCheckNote]
+Nothing on this page runs until you press a button. Check schema compares the file with the options; Preview migration renders the SQL Fisher's own migration would run, without running it.
+
+[SchemaConfirmationMismatch]
+The typed confirmation did not match the file, the store and the database it was asked for.
+
+[SchemaLead]
+This file against this application's Fisher options: what the options declare for the store (its event store, its document types and its projections' tables) and what the file holds. Checking reads the file's catalog on Data Studio's own read-only connection and changes nothing; a file that does not exist is not created.
+
+[SchemaMatches]
+Every object the options declare is in the file as declared.
+
+[SchemaNoFileToApply]
+This database has no file on disk (it is a memory database), so there is no file for Fisher's migration to change here.
+
+[SchemaNotAuthorized]
+Your account may not see this database's schema. The source policy (FisherOptions.StoreAuthorizationPolicy) refused it, and the schema of a database belongs to no tenant.
+
+[SchemaObjectDiffers]
+differs from the file
+
+[SchemaObjectInvalid]
+differs, and Fisher's migration will refuse to change it
+
+[SchemaObjectMissing]
+missing from the file
+
+[SchemaObjectRebuilt]
+differs, and Fisher's migration will rebuild it in place (create it again and copy its rows across)
+
+[SchemaPreviewNotCreated]
+There is no file to compare, so there is nothing to preview: Data Studio never creates one.
+
+[SchemaPreviewNote]
+None of it has been run: producing this reads the file's catalog and writes to a string.
+
+[SearchNotAvailable]
+Searching is not available for this store yet: the document search of Data Studio does not read a Fisher store. Clear the search to list the collection.
+
+[SourceNotListed]
+The store's tenants come from a source of the application's own, which Data Studio does not ask to list: only the default tenant is shown.
+
+[StepCompactedFromTheStart]
+This stream is compacted, and folding it from its first event more than once would start each fold from the snapshot the fold before it changed - so the studio does not step it this way.
+
+[StepSearchNeedsAPath]
+Name a value of the aggregate to watch - a path such as total, items[0].sku or $.status.
+
+[StepSearchNoSuchStream]
+There is no such stream in this scope to search.
+
+[StreamNeedsATenant]
+More than one tenant has a stream with this id: choose a tenant to read it.
+
+[StreamNeedsOneTenant]
+A stream of a conjoined store is read for one tenant: two tenants may use one stream id.
+
+[TagRowsCounted]
+Counted exactly: SQLite has not analysed this table, and it is small.
+
+[TagRowsEstimated]
+Estimated from sqlite_stat1.
+
+[TagRowsNotCounted]
+SQLite has not analysed this table and it is too large to count here, so there is no number.
+
+[TagTableNotCreatedNote]
+The table is not in this file yet: Fisher creates it with the event store's schema.
+
+[WriteAlreadyDeleted]
+The document is already soft-deleted; nothing was changed.
+
+[WriteBulkCancelledInFlight]
+The delete was cancelled while this document was being deleted, so it is not known whether it went: look at the document.
+
+[WriteBulkNotAtomic]
+Fisher deletes one document at a time, so each id has its own outcome.
+
+[WriteBulkNotAttempted]
+Not attempted: an earlier document of this selection could not be deleted. Fisher deletes one document at a time, so the ones before it are deleted.
+
+[WriteBulkNotAttemptedCancelled]
+Not attempted: the delete was cancelled before it reached this document.
+
+[WriteDeletedWhileOpen]
+The document was deleted while it was open, so there was nothing to save over.
+
+[WriteDocumentIsDeleted]
+The document is soft-deleted, and saving over it would bring it back with the edit. Undelete it first, or leave it.
+
+[WriteMovedUnderTheWrite]
+The document changed while the write was being made, so Fisher refused it. Nothing was changed; reload the document.
+
+[WriteNoVersionColumn]
+This collection keeps no version column, so Fisher checks the save against a hash of the stored row instead: a change to the row since it was opened is still refused.
+
+[WriteNoVersionOnTheEdit]
+This edit did not carry the document's version, so it could not be checked against a concurrent change. Reopen the document and apply the edit again.
+
+[WriteNotDeleted]
+The document was not deleted; nothing was changed.
+
+[WriteVersionUnreadable]
+This row's version cannot be read, so the save cannot be checked against a concurrent change and will be refused.
+
+[ArchiveAlreadyArchived("<id>")]
+Stream '<id>' is archived already. Nothing was written.
+
+[ArchiveNotConfirmed("<id>")]
+Archiving stream '<id>' was saved, but the stream does not read back as archived. Reload the page to see what the stream holds now.
+
+[BudgetSpentTitle(3)]
+the 3-second budget for this page was spent before this was read
+
+[CollectionNotCreated("<alias>", "<table>")]
+Collection '<alias>' has no table in this database yet: Fisher creates '<table>' the first time it stores a document of the type, and Data Studio never creates one.
+
+[CollectionTableNotFishers("<alias>", "<table>")]
+The table '<table>' of collection '<alias>' has no id or data column, so it is not the table Fisher writes, and the studio does not read it.
+
+[CompactionReadBackFailed("<exceptionType>")]
+the stream could not be read back (<exceptionType>)
+
+[CompactionRefusedByFisher("<detail>")]
+Fisher refused the compaction and nothing was compacted: <detail>
+
+[CompactionRefusedByFisherAudit("<exceptionType>")]
+Fisher refused the compaction (<exceptionType>); nothing was compacted.
+
+[ControlFailed("<exceptionType>")]
+Failed (<exceptionType>).
+
+[CorrectionEveryFile("<storeKey>")]
+every database of Fisher store '<storeKey>'
+
+[CorrectionNeedsAHeldFile("<database>", "<storeKey>")]
+Nothing was changed: database '<database>' of Fisher store '<storeKey>' is a file whose tenant is registered while the process runs, and resolving its database for a write would register that tenant. Correct progression from the application's own code.
+
+[CorrectionNeedsAKnownTenancy("<storeKey>")]
+Nothing was changed: Fisher store '<storeKey>' places its tenants while the process runs or with a tenancy of the application's own, and correcting progression would reach files the studio cannot name first.
+
+[CorrectionNoEventStore("<storeKey>")]
+Nothing was changed: Fisher registered no event store for Fisher store '<storeKey>' in this container.
+
+[CorrectionOneFile("<database>")]
+database '<database>'
+
+[CorrectionOutcome("<reach>")]
+Progression was pulled back to the highest real sequence in <reach>.
+
+[DaemonExternallyManaged("<storeKey>")]
+The async projections of Fisher store '<storeKey>' are run by an external system (its daemon mode is ExternallyManaged), so starting, stopping and rebuilding them belong to that system and are not offered here.
+
+[DaemonHosted("<storeKey>")]
+The application's projection coordinator runs the async daemon of Fisher store '<storeKey>' in this process.
+
+[DaemonNoCoordinator("<storeKey>")]
+No projection coordinator is registered in this process for Fisher store '<storeKey>': its async daemon, if there is one, runs in another process, or the application did not call AddAsyncDaemon(). The progress below is read from the file either way.
+
+[DaemonNoneForFile("<database>", "<storeKey>")]
+The application's projection coordinator has no daemon for database '<database>' of Fisher store '<storeKey>': its daemons exist only once the host has started, and only for the files the store runs.
+
+[DaemonNotLookedFor("<database>", "<storeKey>")]
+Data Studio does not look for the daemon of database '<database>' of Fisher store '<storeKey>': its tenancy builds the file's database when it is asked, and asking the coordinator for the daemon of a database it has none for makes it look for new tenants and start their projections. The progress below is read from the file.
+
+[DatabaseNotCreated("<database>", "<file>", "<storeKey>")]
+The database '<database>' of store '<storeKey>' has not been created: its file '<file>' does not exist yet, and Data Studio never creates one.
+
+[DatabasesCouldNotBeListed("<exceptionType>")]
+The databases of this store could not be listed (<exceptionType>): the server log says why (event 9213).
+
+[DatabasesListingCapped(3)]
+Only the first 3 databases of the store are listed.
+
+[DatabasesNotDescribed("<exceptionType>")]
+The files of this store could not be listed (<exceptionType>): Data Studio's Debug log says why.
+
+[DeclarationsUnreadable("<storeKey>", "<exceptionType>")]
+The configuration of Fisher store '<storeKey>' could not be read (<exceptionType>). The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
+
+[DocumentInSeveralTenants("<alias>", "<id>")]
+More than one tenant holds a document with id '<id>' in '<alias>': select the tenant to read.
+
+[DocumentNotFound("<alias>", "<id>", "<tenant>")]
+No document with id '<id>' is in '<alias>' for tenant '<tenant>'.
+
+[EventBinaryNotReadable(1234, "<eventType>")]
+Event 1234 (<eventType>) has a binary body, and no binary serializer is registered for its type in this process, so it cannot be read back. It is not folded.
+
+[EventBodyNotReadable(1234, "<eventType>", "<exceptionType>")]
+Event 1234 (<eventType>) could not be read back as its .NET type (<exceptionType>). It is not folded.
+
+[EventNeedsUpcasting(1234, "<eventType>")]
+Event 1234 (<eventType>) is an event type the store upcasts before a projection sees it, and Data Studio does not run an application's upcasts, so it is not folded: the aggregate it would produce is not the one Fisher's own fold would.
+
+[EventNotMapped(1234, "<eventType>")]
+Event 1234 (<eventType>) is not mapped in this process: its stored .NET type is not one of the store's event types here. It is not folded, and the studio does not register it on the application's store to find out.
+
+[EventWriteNoSessionFactory("<storeKey>")]
+Fisher store '<storeKey>' offers the studio no way to open a session pinned to one of its files, so nothing was written.
+
+[FlowCouldNotDescribe("<exceptionType>")]
+could not describe its event types: <exceptionType>
+
+[FlowCouldNotDescribeWrites("<exceptionType>")]
+could not describe what it writes: <exceptionType>
+
+[FlowCouldNotListMembers("<exceptionType>")]
+could not list its members: <exceptionType>
+
+[FoldCheckOverBudget("<seconds>")]
+it took longer than the studio's query timeout of <seconds> s
+
+[FoldCheckThrew("<exceptionType>")]
+the fold threw <exceptionType>
+
+[FoldOverBudget("<what>", "<seconds>")]
+<what> took longer than the studio's query timeout (<seconds> s), so it was stopped. Each window folds every event before it; a stream this long, or a projection this slow, needs a longer FisherOptions.QueryTimeout.
+
+[HighWaterAdvanceOutcome("<outcome>", 1234, 5678, 9012)]
+<outcome>: the mark was 1234 and is 5678, 9012 sequences skipped.
+
+[IdMalformed("<alias>", "<idType>")]
+The id is not <idType>, which is what the ids of '<alias>' are.
+
+[NoCollection("<alias>")]
+This store has no collection called '<alias>'.
+
+[NoDatabase("<database>", "<storeKey>")]
+Fisher store '<storeKey>' has no database with the identity '<database>'.
+
+[NoStoreRegistered("<key>")]
+No Fisher store is registered under '<key>'.
+
+[NotATenant("<tenant>", "<database>", "<storeKey>")]
+'<tenant>' is not a tenant of database '<database>' in Fisher store '<storeKey>'.
+
+[OffsetTooLarge(3)]
+The list will not skip more than 3 rows: page by the keyset instead.
+
+[OperationAsked("<operationId>")]
+Asked operation <operationId> to stop.
+
+[OperationNoLongerRunning("<operationId>")]
+Operation <operationId> was no longer running.
+
+[OrphanNotOfferedLiveProjection("<projection>")]
+Not offered for removal: Fisher's removal also deletes the parked identities and slice-index rows of the version this name belongs to, and <projection> is registered at that version.
+
+[OrphanRemovalNeedsAHeldFile("<database>", "<row>")]
+The row <row> was not removed: database '<database>' is a file whose tenant is registered while the process runs, and resolving its database for a write would register that tenant.
+
+[OrphanRemovalReachesAProjection("<row>", "<projection>")]
+The row <row> was not removed: Fisher's removal also deletes the parked identities and the slice-index rows of the projection version a row's name belongs to, for every tenant, and <projection> is registered at that version, so its running shards would lose what they read. Nothing was removed.
+
+[OrphanRemovedMessage("<row>")]
+Removed the progression row <row>.
+
+[OtherStoreNotBuiltNamed("<storeKey>", "<reason>")]
+Fisher store '<storeKey>': <reason> The studio cannot tell its tables from anybody else's, so it shows no classification until it can.
+
+[ProjectionOwnedNote("<id>")]
+The document '<id>' is written by a projection from the events it reads: the studio does not edit it.
+
+[ReadFailed("<exceptionType>")]
+The read failed (<exceptionType>): the application's own log has the detail at Debug level.
+
+[RebuildAlreadyRunning("<operationId>")]
+Already running as operation <operationId>; nothing was started.
+
+[RebuildAlreadyRunningElsewhere("<projection>")]
+<projection> is already being rebuilt on this daemon, by something other than Data Studio. Nothing was started; the projections screen shows it as rebuilding until the daemon says it has finished.
+
+[RebuildCompletedNoLoop("<projection>")]
+Completed. Fisher's coordinator has no loop to start <projection>'s shards again; start them from the Start buttons.
+
+[RebuildNotHandedBack("<projection>")]
+ Nothing was started again: the shards of <projection> are as the rebuild left them.
+
+[RebuildStarted("<operationId>", "<timeout>")]
+Started as operation <operationId>; per-shard timeout <timeout>.
+
+[RegistryNotCreated("<file>")]
+The tenant registry has not been created: its file '<file>' or its tenants table does not exist yet, and Data Studio never creates one.
+
+[RegistryReadFailed("<exceptionType>")]
+The tenant registry could not be read (<exceptionType>), so its tenants are not listed.
+
+[ReplayNotAnAggregateType("<typeName>")]
+'<typeName>' is not one of this store's aggregate types.
+
+[ReplayReadFailed("<what>", "<exceptionType>")]
+Data Studio could not <what> (<exceptionType>).
+
+[ReplayStreamIdNotUsable(false)]
+This store keys its streams by string, and that stream id is empty.
+
+[ReplayStreamIdNotUsable(true)]
+This store keys its streams by GUID, and that stream id is not one.
+
+[ReplayTooLong("<limit>")]
+This stream holds more than <limit> events up to that version, which is more than a replay reads at once. Step it instead: the stepper reads a window of the stream at a time.
+
+[SchemaApplied("<file>", "<difference>")]
+Applied to '<file>'. Fisher reported <difference>.
+
+[SchemaApplyFailed("<reason>")]
+The migration failed: <reason> Part of it may have been applied; check the schema again.
+
+[SchemaApplyFailedAudit("<exceptionType>")]
+Failed (<exceptionType>).
+
+[SchemaCheckFailed("<reason>")]
+The schema could not be checked: <reason>
+
+[SchemaCheckStopped("<seconds>")]
+The check was stopped after <seconds> seconds (FisherOptions.QueryTimeout); the file was not changed.
+
+[SchemaConfirmationPhrase("<storeKey>", "<database>", "<file>")]
+<file> in <storeKey>/<database>
+
+[SchemaDiffers(3)]
+3 of the objects the options declare are missing from the file or differ from it.
+
+[SchemaDynamicTenantNote("<tenant>")]
+This file belongs to the runtime tenant '<tenant>'. Applying asks Fisher for that tenant's database, and Fisher keeps the tenant registered in the running process afterwards.
+
+[SchemaFisherOtherFile("<file>")]
+Fisher's tenancy names another file for this tenant than '<file>' (it keeps the databases it has already resolved), so nothing was changed. Restart the application or refresh its tenants, then check again.
+
+[SchemaLookupFailed("<exceptionType>")]
+Fisher could not give out the database for this file (<exceptionType>), so nothing was changed.
+
+[SchemaNoFisherDatabase("<file>")]
+The store has no database for the file '<file>' that Data Studio can ask Fisher to change.
+
+[SchemaNotCreated("<file>")]
+The file '<file>' does not exist yet: nothing was opened, and Data Studio never creates one. Fisher creates it when the application first writes to it or applies its schema.
+
+[SchemaNothingToApply("<file>")]
+'<file>' already matches the options: there was nothing to apply, and Fisher was not asked to change it.
+
+[SchemaTenantNotExisting("<tenant>")]
+The tenant source does not report a file for the tenant '<tenant>', so Data Studio will not ask Fisher for its database: that would register it.
+
+[SchemaTenantSuspended("<tenant>")]
+The tenant '<tenant>' of this file is suspended, so Fisher will not give out its database and nothing was changed. Resume the tenant in the application first.
+
+[ShapeCheckRefused("<exceptionType>")]
+Fisher or the reader refused a step (<exceptionType>).
+
+[StartAgentNotRunning("<shard>", "<status>", "<failure>")]
+<shard> was not started: the daemon has an agent for it, and it is <status> after <failure>.
+
+[StartDaemonRefused("<shard>", "<explanation>")]
+<shard>: <explanation>
+
+[StartNotRegistered("<shard>")]
+<shard> was not started: it is not an async projection, subscription or shard this store registers.
+
+[StartRefusedRebuildingByDaemon("<shard>")]
+<shard> was not started: its projection is being rebuilt on this daemon right now, and the daemon refuses a continuous start until the rebuild finishes.
+
+[StartRefusedRebuildingByStudio("<shard>", "<projection>", "<operationId>")]
+<shard> was not started: Data Studio is rebuilding <projection> (operation <operationId>), and a continuous agent started now would run beside the replay. Start it once the rebuild has finished.
+
+[StepDeadLettersNotRead("<why>")]
+The dead letters that name these events could not be read: <why>
+
+[StepFromTheStartPastLimit("<limit>")]
+Folding from the stream's first event for every step is something the studio does for the first <limit> events of a stream, and this step is past them.
+
+[StoreCouldNotBeBuilt("<exceptionType>")]
+the store could not be built (<exceptionType>): the application's own log and its Fisher configuration say why.
+
+[StoreNotReached("<key>")]
+Fisher store '<key>' could not be built, or its databases listed; the server log says why (event 9210 or 9213).
+
+[SubclassOf("<alias>")]
+A subclass of '<alias>', stored in its table.
+
+[SummaryUnreadable("<exceptionType>")]
+The projections could not be read (<exceptionType>).
+
+[TablesLeftOut(3)]
+counted over the first 16 document tables; 3 more were not counted
+
+[TagTableIndexBacked("<table>")]
+Index-backed: the primary key of <table> leads with value, so the filter reads only that value's rows.
+
+[TagTableNotInFile("<type>", "<table>")]
+<table> is not in this file yet, so no event carries a <type> tag.
+
+[TenantListIncomplete(3)]
+Only the tenants in the first 3 tables that carry a tenant are listed, so the list may be incomplete: type the tenant to use one that is not in it.
+
+[UnknownProjection("<projectionName>")]
+This store has no projection named '<projectionName>'.
+
+[UnknownTagType("<name>", "<registered>")]
+This store registers no tag type called '<name>'. Registered: <registered>.
+
+[VolumesCapabilityOff(false)]
+the capability is off
+
+[VolumesCapabilityOff(true)]
+the capability is off while ReadOnly is on
+
+[VolumesCouldNotBeRead("<reason>")]
+could not be read: <reason>
+
+[VolumesRead(3)]
+Tenant volumes read: 3 tenants.
+
+[VolumesWithheld("<option>", "<why>")]
+Counts and last events compare tenants with one another, and each is a count over the whole table, so they are shown with <option> on, and your account's write policy allowing it for this database (<why>).
+
+[WriteBulkCancelled(3)]
+Cancelled after 3 deleted; Fisher commits each document on its own, so those stay deleted.
+
+[WriteBulkFailed("<exceptionType>")]
+The delete failed (<exceptionType>); this document was not deleted.
+
+[WriteBulkTooMany(3, 5)]
+3 documents is more than the 5 this screen will delete at once. Narrow the selection, or use a migration.
+
+[WriteEditBuiltNothing("<typeName>")]
+The edit deserialized to nothing at all as '<typeName>'.
+
+[WriteEditNotJson("<where>", "<message>")]
+That is not valid JSON<where>: <message>
+
+[WriteIdChanged("<from>", "<to>")]
+The edit changes the document's id from '<from>' to '<to>'. Saving it would write the document under '<to>' - overwriting the document with that id, or creating one - and leave '<from>' as it is. Change the id back: Data Studio does not move a document to another id.
+
+[WriteIdNotValid("<alias>", "<id>")]
+'<id>' is not an id that '<alias>' can have, so there is no such document.
+
+[WriteNeedsATenant("<alias>")]
+'<alias>' keeps one document of each id for every tenant, and Data Studio changes one tenant's at a time: select a tenant first. Nothing was written.
+
+[WriteNeedsTheTenantOfThisFile("<database>", "<file>", "<storeKey>")]
+Nothing was written: database '<database>' of Fisher store '<storeKey>' (file '<file>') is not the default tenant's file, and Fisher writes the file of the tenant it is given - the default tenant's when none is selected. Select the tenant whose file this is.
+
+[WriteNoSuchCollection("<alias>", "<storeKey>")]
+'<alias>' is not a document collection of Fisher store '<storeKey>'. Nothing was written.
+
+[WriteNotSoftDeleted("<alias>")]
+'<alias>' is not soft-deleted, so a deleted document of this type is gone and there is nothing to bring back.
+
+[WriteProjectionOwned("<id>")]
+The document '<id>' is written by a projection from the events it reads: the projection rewrites it at the next event that touches it, and a revision it keeps as its stream's version would be moved off it. Change the events, or rebuild the projection.
+
+[WriteRefusedByTheStore("<exceptionType>", "<message>")]
+Fisher refused the write (<exceptionType>): <message> Nothing was written.
+
+[WriteRefusedByTheStoreAudit("<exceptionType>")]
+Fisher refused the write (<exceptionType>).
+
+[WriteRowTypeUnknown("<typeName>", "<discriminator>")]
+The document's own type ('<discriminator>', of '<typeName>') is not one this application has loaded, so the edit cannot be worked out. Nothing was written.
+
+[WriteStoreHasNoWriter("<storeKey>")]
+Fisher store '<storeKey>' does not offer the writes Data Studio makes through it. Nothing was written.
+
+[WriteTableNotCreated("<alias>", "<file>")]
+The table of '<alias>' has not been created in file '<file>', and Fisher would create it to write (or refuse, where the store's AutoCreate is None): Data Studio never creates one. Apply the schema first (the Schema page). Nothing was written.
+
+[WriteTenancyIsNotKnown("<storeKey>")]
+Nothing was written: Fisher store '<storeKey>' places its tenants with a tenancy of the application's own, and Data Studio cannot tell which file a write would reach.
+
+[WriteTenantIsAmbiguous("<tenant>", "<storeKey>")]
+Nothing was written: tenant '<tenant>' of Fisher store '<storeKey>' is held by more than one file under ids that differ only in case, Fisher resolves tenants without regard to case, and Data Studio cannot tell which file a write would reach.
+
+[WriteTenantIsNotInThisFile("<tenant>", "<file>", "<storeKey>")]
+Nothing was written: tenant '<tenant>' is not a tenant of file '<file>' in Fisher store '<storeKey>', and Fisher writes the file of the tenant it is given.
+
+[WriteTypeCouldNotBeBuilt("<typeName>", "<where>", "<message>")]
+'<typeName>' could not be built from this JSON<where>: <message>
+
+[WriteTypeCouldNotBeBuiltAudit("<typeName>", "<where>", "<exceptionType>")]
+'<typeName>' could not be built from this JSON<where> (<exceptionType>).
+
+[WriteTypeCouldNotBeSerialized("<typeName>", "<message>")]
+'<typeName>' could not be serialized back: <message>
+
+[WriteTypeCouldNotBeSerializedAudit("<typeName>", "<exceptionType>")]
+'<typeName>' could not be serialized back (<exceptionType>).
+
+[WriteUndeleteNotSupported("<alias>")]
+Fisher cannot undelete a document of '<alias>'. Nothing was changed.
+
+[WriteVersionColumnMissing("<alias>", "<file>", "<column>")]
+The table of '<alias>' in file '<file>' has no '<column>' column that the store's configuration declares, so a write could not be checked against a concurrent change. Apply the schema first (the Schema page). Nothing was written.
+
+[WriteWouldDrop("<typeName>", 3, "<paths>")]
+Saving would drop 3 properties that '<typeName>' has no member for: <paths>. Nothing was saved.

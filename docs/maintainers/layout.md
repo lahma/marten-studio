@@ -18,7 +18,7 @@ build/                                   The Fallout orchestrator. `build/` is a
   Build.cs                               CHANGELOG-driven version, Clean, test projects, release notes
   Build.CI.GitHubActions.cs              The four [GitHubActions] attributes every workflow comes from
   Build.Browsers.cs                      The Playwright install target, and Test's dependency on it (D19)
-  Build.Publish.cs                       Pack (the twelve packages, one version) + the in-build nuget.org OIDC token exchange (D15)
+  Build.Publish.cs                       Pack (the fourteen packages, one version) + the in-build nuget.org OIDC token exchange (D15)
   Build.Marten.cs                        --marten-version: the floor, the latest-tested Marten or an exact one (D3)
   Build.Npgsql.cs                        --npgsql-version and NpgsqlPass, the Postgres module's latest-Npgsql pass (D30)
   Build.Dekaf.cs                         --dekaf-version: the Dekaf driver's floor, latest-tested Dekaf or an exact one (D36)
@@ -51,6 +51,28 @@ src/DataStudio.Database/Services/Query/      The console's gate, audit and log (
 src/DataStudio.Database/Services/Relationships/  The relationship graph's model, layout and diagram
 src/DataStudio.Database/Services/Settings/  The module as a module of the shell, its descriptor, the kit's settings seam, the bounds every module's options share and its one registration
 src/DataStudio.Database/Services/Sources/   The source resolver and the seams a module fills (nav indicators, relationship nodes)
+src/DataStudio.JasperFx/                 The store kit, a Razor Class Library under every event-store module: the pages and services they share (documents, streams and events,
+                                         projections and the async daemon, tenants and stores), with no store library, no Weasel and no database driver. Built on the shell, DataStudio.Database.Core,
+                                         DataStudio.Database and JasperFx.Events alone (StoreKitFenceTests); its namespace is DataStudio.StoreKit (a DataStudio.JasperFx would shadow JasperFx.*). It holds its package, its seams, the services, models, shapes and shared components the pages read (the pages themselves move in with the page packets); every type is internal
+src/DataStudio.JasperFx/Components/       The kit's components
+src/DataStudio.JasperFx/Components/Pages/  The kit's pages, by area (the page packets move them in)
+src/DataStudio.JasperFx/Components/Pages/Configuration/  The configuration screen's value row
+src/DataStudio.JasperFx/Components/Pages/Documents/  The documents browser's parts
+src/DataStudio.JasperFx/Components/Pages/Events/  The event screens: streams, stream detail and its stepper, feed, event types, dead letters and their groups by cause, the event flow and its parts
+src/DataStudio.JasperFx/Components/Pages/Projections/  The projections screen and its parts: the daemon card, the projection row, the shard progress bar and lag chart, the operation status and the rebuild dialog
+src/DataStudio.JasperFx/Components/Shapes/  The shape check's panels and the findings table (documents and events share them)
+src/DataStudio.JasperFx/Components/Shared/  The kit's building blocks: RecordSearchLinkButton, the module's search from a record screen
+src/DataStudio.JasperFx/Components/Slots/  The slots: the holes the kit's pages leave for a module's own components (StoreSlots) and each slot's contract: the parameters a module's component declares
+src/DataStudio.JasperFx/Services/         The kit's services: its routes (StoreRoutes), its log events, its sidebar entries and its one registration
+src/DataStudio.JasperFx/Services/Settings/  The kit's settings seam (IStoreSettings) and the words a store module says in its own voice (StoreText)
+src/DataStudio.JasperFx/Services/Configuration/  The configuration dump's models and the open list of the packages a host runs (RuntimePackage)
+src/DataStudio.JasperFx/Services/Documents/  The document services' seams (IDocumentDataService, IDocumentWriteService), their models, links, column keys, the write preview and its results, and the store's own preview verdict
+src/DataStudio.JasperFx/Services/Events/  The event services' seam (IEventDataService) and its DTOs, links, tags, natural keys, the stepper's modes, dead-letter grouping and fingerprint, the event flow, the stream compaction rules, and the caches that share a read
+src/DataStudio.JasperFx/Services/Find/  Find by id: the scopes and the document, stream and event-sequence contributors, each asking the data service of the page its hit opens
+src/DataStudio.JasperFx/Services/Projections/  The projection services' seam (IProjectionDataService) and models, the daemon control state, topology wording and light-up, the lag history, trend and chart, the operation tracker
+src/DataStudio.JasperFx/Services/Query/  The document list's grammar and column model, the archived filter and the LINQ mode's caps
+src/DataStudio.JasperFx/Services/Shapes/  The shape check's seams, sampler limits, cache, sentences, round-trip classifier and failure describer
+src/DataStudio.JasperFx/Services/Tenants/  The Tenants overview's seam (ITenantOverviewService) and models
 src/DataStudio.Postgres.Diagnostics/          The diagnostics engine, with no ASP.NET Core: the health sweep and its
                                          checks, the facts readers, the sources, the settings seam and IPostgresDiagnostics.
                                          References no Marten, no Marten module and no web stack (PostgresFenceTests,
@@ -103,10 +125,27 @@ src/DataStudio.Sqlite/Services/Database/      The database browser's three seams
 src/DataStudio.Sqlite/Services/Sources/       The sources: the application's SQLite data sources and host-listed databases, the registry and the provider
 src/DataStudio.Sqlite/Services/Sqlite/        What makes the module itself: its descriptor, settings, words, links, routes, shortcuts, options validation, the overview's reader and the Connection and Storage pages'
                                          readers (the connection string described keyword by keyword, the library, the table sizes' fold)
+src/DataStudio.Fisher/                        The Fisher module's Razor Class Library and its package README: the public registration (AddFisher), its options, capabilities and resource, which bring the SQLite module's
+                                         pages over a Fisher store's files, on the SQLite module, the store kit, the shell, DataStudio.Database.Core, the database kit and Fisher alone (FisherFenceTests)
+src/DataStudio.Fisher/Components/             The module's own Razor imports
+src/DataStudio.Fisher/Components/Pages/       Holds only Schema/ below: the module's home is the store kit's overview, served at fisher
+src/DataStudio.Fisher/Components/Pages/Schema/  The Schema page (fisher/schema): this file against this host's Fisher options, checked and previewed read-only, and its apply panel
+src/DataStudio.Fisher/Internal/               The version guard; Sql/ below
+src/DataStudio.Fisher/Internal/Sql/           The Fisher module's SQL (hard rule 4), on the SQLite module's read-only connection, never Fisher's own: the reads of documents, streams, events, tags, natural keys, dead letters and progression, tenant discovery and the read of a tenant registry (D54)
+src/DataStudio.Fisher/Services/               What makes the module itself: its descriptor, settings, words and routes; the store registry, the sources over each store's files and tenancy
+src/DataStudio.Fisher/Services/Configuration/ The Configuration page's service, its describer and the runtime packages: no connection string, no path
+src/DataStudio.Fisher/Services/Database/      Which tables of a file are the store's (D27): what each store's options declare (BuildFeatureSchemas), the classifier, the declarations source, the Relationships nodes and rules
+src/DataStudio.Fisher/Services/Documents/     The documents on the store kit (IDocumentDataService and its writes): the collections as a file has them, the foreign keys, the rail, counts, list, document, probes and Find; the writes through Fisher's own diagnostics writer, gated and audited (D54)
+src/DataStudio.Fisher/Services/Events/        The Events area on the store kit: the shape, streams, feed, types, tags, natural keys, dead letters (read-only) and the event flow; time travel, the stepper and the compaction reads, with no session; on the guarded read connection (D54)
+src/DataStudio.Fisher/Services/Projections/   The projections' service on a Fisher store: the static model and the progression reads, the application's coordinator and daemon (found, never built), the controls and corrections each named in D54's allow-list, the whole-file reach and the live tracker lease
+src/DataStudio.Fisher/Services/Schema/        The Schema page's service and models: the check and the preview on the SQLite module's guarded connection, and the one gated apply per database file (D54)
+src/DataStudio.Fisher/Services/Shapes/        The shape checks on the store kit: the documents' (a bounded sample through the store's serializer and back) and the events' (a first cut)
+src/DataStudio.Fisher/Services/Tenants/       The Tenants overview service: tenants placed in their files, volumes gated on BrowseDatabase and audited once (D54)
 
 src/DataStudio.Marten/                        The Marten Razor Class Library: public API, the store-facing services,
                                          pages and checks, and Internal/; references the Postgres module
 src/DataStudio.Marten/Components/             The component bridges
+src/DataStudio.Marten/Components/Slots/       The components the Marten module fills the store kit's slots with (the health banner and what only the Postgres module can say), and the slots it registers
 src/DataStudio.Marten/Internal/               the duplicated-field enumeration, and the Marten SQL builders below
 src/DataStudio.Marten/Services/               store registry, scope resolver, tenant discovery, the source provider,
                                          descriptor, settings and links, and the bridges onto the shared seams
@@ -132,6 +171,14 @@ samples/DataStudio.Sample.Sqlite/             The SQLite sample host (D18's spir
                                          and with a configured connection string it never writes. Brings its own native SQLite (the test bundle's row)
 samples/DataStudio.Sample.Sqlite/Auth/        Cookie auth, the three demo users, the studio policy and the per-capability one
 samples/DataStudio.Sample.Sqlite/Properties/  launchSettings.json, fixed at http://localhost:5213
+samples/DataStudio.Sample.Fisher/             The Fisher sample host (D18's spirit): two Fisher stores - a primary one in one file with conjoined tenants and the option variety of Fisher's
+                                         documents, events and projections, and a secondary one with a file per tenant - seeded through Fisher into a throwaway folder it removes;
+                                         with FisherSample:Folder configured it writes nothing and runs no daemon. Its domain is a copy of the Marten sample's store-neutral parts
+samples/DataStudio.Sample.Fisher/Auth/        Cookie auth, the three demo users, the studio policy and the per-capability one
+samples/DataStudio.Sample.Fisher/Domain/      The demo domain and its two stores' configuration (SampleStore); references no studio (D17)
+samples/DataStudio.Sample.Fisher/Domain/Documents/  The demo document types
+samples/DataStudio.Sample.Fisher/Domain/Events/     The demo events, the three projections ported to Fisher, a natural-key aggregate and a flat table
+samples/DataStudio.Sample.Fisher/Properties/  launchSettings.json, fixed at http://localhost:5214
 samples/DataStudio.Sample.Postgres.Worker/           The diagnostics worker: a generic host that references
                                          src/DataStudio.Postgres.Diagnostics alone - no ASP.NET Core, no studio - and logs a
                                          summary of every database's findings at start and every Summary:Interval (D18)
@@ -149,6 +196,8 @@ src/DataStudio.Postgres/Services/Postgres/    The Postgres module's own: its set
                                          and the Overview's server read
 tests/DataStudio.Postgres.Tests/              The Postgres module's fast suite: no Docker, and no Marten anywhere in its graph
 tests/DataStudio.Sqlite.Tests/                The SQLite module's fast suite: no Docker; a SQLite file per test in a temporary folder
+tests/DataStudio.Fisher.Tests/Browser/        The Fisher sample walked in Chromium (no Docker; skipped with a reason where Chromium is missing, D19): the front page and the rail, the store kit's pages over Fisher's tables (Overview, Stores, Tenants, Configuration, Documents with the recent list, the detail, the copy menu and the editor, Events with the stepper and the dead letters, Projections, Schema's check and preview), the SQLite pages the module brings (Storage, the browser, Relationships, the console), Find, Query, Activity, the one save, a viewer, each with no console error or failed request and no word of Postgres or Marten, and the proof that a read never provisions (a folder built through Fisher with one table and one tenant file missing, walked as admin over `FisherSample:Folder`, whose files keep their bytes, `-wal` sizes and `data_version`, and gain only the `-shm` and empty `-wal` of a read-only open, D54)
+tests/DataStudio.Sqlite.Tests/Browser/        The SQLite sample walked in Chromium (no Docker, no database server; skipped with a reason where Chromium is missing, D19): the module's pages, the kit's browser, the console, the Activity page and a viewer, each with no console error or failed request, and the proof that a read never writes (the folder listed before the suite's own connections, the studio's read-only open allowed exactly its `-shm` and an empty `-wal` beside a WAL database, D52; the memory database outside it, covered by a console scenario)
 tests/DataStudio.Sqlite.Tests/Conventions/    SqliteFenceTests: the module's project file, restore graph and built references hold no bundle, driver, store or other module; its version guard and its words
 tests/DataStudio.Sqlite.Tests/Database/       The browser's catalog source, engine and row source on real files: every catalog fact, a page by key, by rowid and by offset, each value type, the probe, a row's references, the failure words, and the library floor
 tests/DataStudio.Sqlite.Tests/Guard/          D52's four layers on real files: the authorizer's allowlist, the read connection and the statement runner; the SQL text for display
@@ -159,6 +208,17 @@ tests/DataStudio.Sqlite.Tests/SqlConsole/     The SQL console on real files, thr
 tests/DataStudio.Sqlite.Tests/Sources/        The source provider over DI descriptors and a host's own database sources
 tests/DataStudio.Sqlite.Tests/Support/        The SQLite provider's initialization, the temporary folder, the host's test data sources and a host with the module
 tests/DataStudio.Sqlite.Tests/Verify/         The module's reviewed baselines: its public API and its words
+tests/DataStudio.Fisher.Tests/                The Fisher module's fast suite: no Docker; AddFisher in a host with the shell
+tests/DataStudio.Fisher.Tests/Conventions/    FisherFenceTests: the module's project file, restore graph and built references hold no store, driver or other module; its version guard, its words and its async-void scan
+tests/DataStudio.Fisher.Tests/Sample/        The Fisher sample host started as a child process (no Docker): zero-config and configured, the pages for a signed-in admin, its throwaway folder gone once it stops
+tests/DataStudio.Fisher.Tests/Services/       The module's services in a host, on real Fisher-made files
+tests/DataStudio.Fisher.Tests/Services/Documents/  The documents' reads: the rail, counts, list paging, one document, related, probes, Find and N6
+tests/DataStudio.Fisher.Tests/Services/Events/  The event services on real Fisher-made files: the reads (N6, N8, the feed, tags, natural keys, dead letters, the flow), time travel and the stepper, every tenancy and every refusal
+tests/DataStudio.Fisher.Tests/Modules/        AddFisher: its registration, one database module per host, settings, options and descriptor, in a host with the shell; the Schema service's check, preview and gated apply
+tests/DataStudio.Fisher.Tests/Pages/          The module's pages in bUnit, over real Fisher-made files: the Schema page's states and words
+tests/DataStudio.Fisher.Tests/Sql/            The module's reads on real Fisher-made files, and the rule that a read leaves the file alone (D54)
+tests/DataStudio.Fisher.Tests/Support/        The host the module is registered in, as a web host builds it, with every service validated
+tests/DataStudio.Fisher.Tests/Verify/         The module's reviewed baselines: its public API and its words
 tests/DataStudio.Tests/                       The shell's fast suite: no Docker, no database. It references the DataStudio project and the one module that needs none, DataStudio.Kafka
 tests/DataStudio.Tests/Conventions/           ShellFenceTests: the shell's project file, restore graph and built references hold no driver, Marten or Kafka; this output folder holds none of those but the Kafka module
 tests/DataStudio.Tests/Endpoints/             MapDataStudio and the startup guard, and a host with only the Kafka module (its output folder holds no Npgsql and no DataStudio.Postgres*)
@@ -215,7 +275,7 @@ tests/DataStudio.Marten.Tests/Components/     bUnit: StudioComponentContext, Stu
 tests/DataStudio.Marten.Tests/Support/        Test doubles shared by the tiers - never a mocking library
 tests/DataStudio.Marten.Tests/Verify/         The approved API baseline; never hand-edited (hard rule 7)
 
-src/DataStudio.Marten/Services/Query/         Search grammar, index advisor, the document list request, LINQ mode
+src/DataStudio.Marten/Services/Query/         The index advisor, LINQ mode and the query service
 src/DataStudio.Postgres.Diagnostics/Services/Query/  The scan of an EXPLAIN plan for the relations it reads, which the statement checks take
 src/DataStudio.Postgres/Services/Query/       The Postgres console engine (the guard and the read-only session behind the kit's console), its SQLSTATE sentences, the plan and what-if service, export, saved queries, index
                                          verdicts and search chips; the plan reader and the plan insights (X1); the
@@ -223,28 +283,24 @@ src/DataStudio.Postgres/Services/Query/       The Postgres console engine (the g
 tests/DataStudio.Marten.Tests/Json/           Unit and bUnit tests for the JSON toolkit
 tests/DataStudio.Marten.Tests/Sql/            SQL builders, guard theory, grammar, advisor - no database
 tests/DataStudio.Marten.Integration.Tests/Sql/ Live Postgres: read-only session, builders, catalog, estimator
-src/DataStudio.Marten/Services/Documents/      Document read and write services and their DTOs; the newest-first orders and
-                                         Marten's edit preview (M5)
+src/DataStudio.Marten/Services/Documents/      The Marten half of the document services (the kit holds their seams and models): DocumentDataService and DocumentWriteService, the edit preview over Marten's diagnostics writer, the projection-ownership test and the what-if seam
 tests/DataStudio.Marten.Tests/Documents/       Document service unit tests - no database
 tests/DataStudio.Marten.Integration.Tests/Documents/ Live Postgres: the document write path end to end
-src/DataStudio.Marten/Services/Tenants/        The Tenants overview's service (TenantOverviewService), its models and TenantBoundText:
+src/DataStudio.Marten/Services/Tenants/        The Tenants overview's Marten service (TenantOverviewService) and TenantBoundText:
                                          read-only, statistics only, activity-gated
 src/DataStudio.Marten/Services/Links/          The links a module's page makes into Documents and Streams (D-CORR 7): MartenRouteLinks, by type
                                          name and id, with a store and a tenant and never a database; pure, reads StoreOptions only
-src/DataStudio.Marten/Services/Find/           Find by id's Marten kinds: the document, stream and natural-key, and event-sequence
-                                         contributors, each asking the data service of the page its hit opens, and the helper (FindScopes)
-                                         that reads the event store's shape once per Find and decides the tenant restriction (FindTenants:
-                                         under a store policy, the tenants the header lists, whatever discovery found)
 src/DataStudio.Marten/Services/Shapes/         The shape check's core, `EventShapeCheckService` among it: sampler limits and cache, the round-trip classifier, the
                                          failure describer, the aggregator and the sentences; the documents' check service
-src/DataStudio.Marten/Components/Shapes/       The shape check's panels and the findings table
 tests/DataStudio.Marten.Tests/Shapes/          The shape check's classifier, sentences, queries, cache and panels - no database
-src/DataStudio.Marten/Services/Projections/    Projection data service, daemon accessor, operation tracker; the lag history
-                                         (M2); the progression-row classifier and the daemon topology (M47)
+src/DataStudio.Marten/Services/Projections/    The Marten half of the projection services: the data service, the daemon accessor, the high-water explain cache, the
+                                         progression-row classifier, the daemon leadership and the orphan wording of Marten's own removal call
 src/DataStudio.Database.Core/Services/         The store, database and tenant scope and its models, the log throttle and the capping of a visitor's value in a log line,
                                          the events the database kit raises (DatabaseLog) and the failure of a host's source in words (StudioHostFailure)
 src/DataStudio.Database.Core/Services/Database/ The database browser's model (objects, owners, refusals, columns, keys, indexes), the pgvector shapes and parser, the withheld-names
                                          masker, the catalog facts (the neutral records every catalog source returns, and their cache), the classifier seam and the declarations a browser reads
+src/DataStudio.Database.Core/Services/Health/  The health history's pure types: a sample, its parts, a trend, the view a check or the lag screens read, the gate a series is written at, a statement shown
+                                         as "Show SQL", and the bound on how many databases keep state (the history's store, the sweep and the checks are the engine's)
 src/DataStudio.Database.Core/Services/Schema/  What a store's configuration declares, as the browser reads it, and the number formatting and SQL tokenizer the screens and the engine's checks share
 src/DataStudio.Database.Core/Services/Settings/ What the kit and the engines read of a module's options: the core settings seam, the module's words (DatabaseText) and the descriptor
 src/DataStudio.Database.Core/Services/Query/   The shapes of a console result: cells, columns and errors, how a statement is explained, and the caps on one cell
@@ -260,15 +316,12 @@ src/DataStudio.Postgres/Services/Settings/     The studio's settings seam (it ex
 src/DataStudio.Postgres.Diagnostics/Services/Sources/  The table and lock seams and the statement classifier, and the one way from the neutral
                                          source seam to Npgsql (the seam itself is in src/DataStudio.Database.Core/Services/Sources/)
 src/DataStudio.Postgres/Services/Sources/      The SQL console's seam and the Postgres module's own source seams (the resolver is the kit's)
-src/DataStudio.Marten/Components/Pages/Projections/  The projections screen and its parts
 samples/DataStudio.Sample.Marten.Domain/Events/ The demo events and the three projections
 tests/DataStudio.Marten.Tests/Projections/     Daemon accessor, snapshot cache, live updates, operation tracker, page
 tests/DataStudio.Marten.Integration.Tests/Projections/  Live Postgres + a real Solo daemon
 tests/DataStudio.Marten.Integration.Tests/Logging/  Live hosts with no daemon and an externally managed one: no Warning from polling
-src/DataStudio.Marten/Services/Events/         Event data service, aggregate invoker, event DTOs and links; the stepper's
-                                         fold (M1); the dead-letter grouping and fingerprint (M3)
-src/DataStudio.Marten/Components/Pages/Events/ Streams, stream detail and its stepper, feed, event types, dead letters and
-                                         their groups by cause
+src/DataStudio.Marten/Services/Events/         The Marten half of the event services (the kit holds their seam and models): the event data service, the aggregate invoker, the event flow's graph and cache,
+                                         the stream compaction and skipping invokers, the tag and natural-key readers
 tests/DataStudio.Marten.Tests/Events/          Event builder cases, links, the page tests, the stepper's fold and the
                                          dead-letter groups - no database
 tests/DataStudio.Marten.Integration.Tests/Events/  Live Postgres: the event reads and the dead-letter writes, the stepper
@@ -276,9 +329,8 @@ tests/DataStudio.Marten.Integration.Tests/Events/  Live Postgres: the event read
 src/DataStudio.Marten/Services/Schema/         Schema data service, index advice, migration risk and their DTOs
 src/DataStudio.Postgres.Diagnostics/Services/Schema/  The DDL tokenizer, storage parameters, index redundancy
                                          and foreign-key coverage the table checks judge by
-src/DataStudio.Marten/Services/Configuration/  The read-only StoreOptions describer and its DTOs
+src/DataStudio.Marten/Services/Configuration/  The read-only StoreOptions describer and its service, the runtime probe table (RuntimeFeature) and the packages of a Marten host
 src/DataStudio.Marten/Components/Pages/Schema/ The schema screen's five tabs and their parts
-src/DataStudio.Marten/Components/Pages/Configuration/  The configuration dump screen
 tests/DataStudio.Marten.Tests/Schema/          Index advice, the tokenizer, the schema page - no database
 tests/DataStudio.Marten.Tests/Configuration/   The describer and the configuration page - no database
 tests/DataStudio.Marten.Integration.Tests/Schema/  Live Postgres: drift, migration preview, catalog reads
@@ -287,8 +339,6 @@ src/DataStudio.Marten/Services/Connection/     Database > Connection's Marten ha
 tests/DataStudio.Marten.Tests/Connection/      The Marten connection section, its hint notes, the redaction sentinel and the page - no database
 tests/DataStudio.Marten.Integration.Tests/Connection/  Live Postgres: UseNpgsqlDataSource() versus Connection(string), and the hosted
                                          daemon's connections
-src/DataStudio.Marten/Components/Shared/       The Marten module's building blocks: RecordSearchLinkButton (D-CORR 8), the module's search from a record screen
-src/DataStudio.Marten/Components/Pages/Documents/  The documents browser: collections rail, list, detail
 src/DataStudio.Marten/Components/Pages/Query/  The Marten query body: the mode switch and LINQ mode
 src/DataStudio.Postgres/Components/Pages/Query/  The query parts that read plans: the plan view, the plan tab the kit's console draws it with, and the What if? panel
                                          (the SQL console panel, stats strip, editor, result grid, saved queries and examples are the kit's)

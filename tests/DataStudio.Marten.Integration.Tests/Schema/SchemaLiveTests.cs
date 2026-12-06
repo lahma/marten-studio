@@ -1,10 +1,9 @@
-using DataStudio.Database.Services.Database;
-using DataStudio.Services;
 using DataStudio.Database.Services;
-using DataStudio.Marten.Services.Schema;
-
-using Microsoft.Extensions.DependencyInjection;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Schema;
+using DataStudio.Marten.Services.Schema;
+using DataStudio.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Integration.Tests.Schema;
 

@@ -2,7 +2,6 @@ using System.Globalization;
 
 using DataStudio.Services.Settings;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Events;
 using DataStudio.Marten.Tests.Support;
 
@@ -22,7 +21,7 @@ namespace DataStudio.Marten.Tests.Projections;
 /// more than its answer: a badge that could throw would be a decoration taking navigation down with it.
 /// Everything here answers <see cref="NavIndicators.None" /> rather than raising, and the whole answer
 /// goes through the snapshot cache so that N circuits are one pair of reads per interval (plan D10). The badges are
-/// The Marten module's contributor's (<see cref="MartenNavIndicatorContributor" />), read through the shared service, so
+/// The Marten module's contributor's (<see cref="StoreNavIndicatorContributor" />), read through the shared service, so
 /// these are the contributor's numbers and the service's caching and authorization at once; where "zero" and "could
 /// not tell" have to be told apart, which no badge does, the contributor's own reading is asked.
 /// </remarks>
@@ -217,7 +216,7 @@ public class NavIndicatorServiceTests
 
         // The dead-letter half still answers: its own read is an information_schema question and a
         // database with no dead-letter table is a real zero.
-        MartenNavReading reading = await harness.ReadingAsync();
+        StoreNavReading reading = await harness.ReadingAsync();
         reading.DeadLetters.Should().Be(0);
         reading.ProjectionsNeedAttention.Should().BeFalse();
         reading.ProjectionsExplanation.Should().BeNull();
@@ -441,7 +440,7 @@ public class NavIndicatorServiceTests
                 authorization,
                 sources.Resolver(authorization),
                 sources,
-                [new MartenNavIndicatorContributor(Events, Projections)],
+                [new StoreNavIndicatorContributor(Events, Projections)],
                 Cache,
                 NullLogger<NavIndicatorService>.Instance);
 
@@ -549,7 +548,7 @@ public class NavIndicatorServiceTests
 
             State = new StudioState(Catalog, NullLogger<StudioState>.Instance);
 
-            Contributor = new MartenNavIndicatorContributor(Events, Projections);
+            Contributor = new StoreNavIndicatorContributor(Events, Projections);
 
             Service = With(Contributor);
         }
@@ -596,10 +595,10 @@ public class NavIndicatorServiceTests
         public NavIndicatorService Service { get; }
 
         /// <summary>The Marten module's contributor, which the service asks for the two badges.</summary>
-        public MartenNavIndicatorContributor Contributor { get; }
+        public StoreNavIndicatorContributor Contributor { get; }
 
         /// <summary>The contributor's own numbers for the active scope, straight from the fakes - no cache, no policy.</summary>
-        public Task<MartenNavReading> ReadingAsync() =>
+        public Task<StoreNavReading> ReadingAsync() =>
             Contributor.ReadNumbersAsync(State.ActiveScope!, TestContext.Current.CancellationToken);
 
         /// <summary>Turns the per-store policy on, the way a host configures one.</summary>

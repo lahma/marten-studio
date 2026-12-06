@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 
 using Marten;
 
-using DataStudio.Marten.Services.Documents;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 

@@ -122,6 +122,23 @@ public class StudioActionLogTest
     }
 
     /// <summary>
+    /// A capability the module does not offer has no option a host could set, so it is recorded in the ring and not as 9202, which
+    /// would name an empty option (P402-K).
+    /// </summary>
+    [Fact]
+    public void A_capability_the_module_does_not_offer_is_recorded_without_9202()
+    {
+        using var harness = CreateHarness();
+        harness.Users.SignIn("viewer");
+
+        var denial = MartenSpine.Denied(StudioCapability.EditDocuments, CapabilityDenialReason.NotOffered);
+        harness.Log.RecordCapabilityDenied(denial, "EditDocument", "customer/42");
+
+        harness.Ring.GetLatest().Should().ContainSingle().Which.Message.Should().Contain("does not offer it");
+        harness.Captured.Entries.Should().NotContain(static x => x.EventId.Id == 9202);
+    }
+
+    /// <summary>
     /// The refused scope is named in the log and never to the visitor: whoever administers the process
     /// has to be able to reconstruct the refusal, and the person refused must not learn which stores,
     /// databases and tenants exist.
@@ -216,7 +233,7 @@ public class StudioActionLogTest
     [Fact]
     public void Every_reserved_event_id_exists_exactly_once()
     {
-        var declared = new[] { typeof(StudioLog), typeof(DatabaseLog), typeof(MartenLog), typeof(DataStudio.Services.ShellLiveLog) }
+        var declared = new[] { typeof(StudioLog), typeof(DatabaseLog), typeof(MartenLog), typeof(DataStudio.StoreKit.Services.StoreLog), typeof(DataStudio.Services.ShellLiveLog) }
             .SelectMany(static type => type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static))
             .Select(x => x.GetCustomAttributes(typeof(LoggerMessageAttribute), inherit: false).FirstOrDefault())
             .OfType<LoggerMessageAttribute>()
@@ -284,7 +301,9 @@ public class StudioActionLogTest
 
         Ids(typeof(DatabaseLog)).Should().Equal(9200, 9201, 9202, 9203, 9204, 9205, 9210, 9213, 9219, 9221, 9229, 9235, 9236, 9237);
 
+        Ids(typeof(DataStudio.StoreKit.Services.StoreLog)).Should().Equal(9207, 9208);
+
         Ids(typeof(MartenLog)).Should().Equal(
-            9206, 9207, 9208, 9209, 9211, 9212, 9215, 9216, 9217, 9218, 9225, 9226, 9227, 9228, 9260, 9261, 9262, 9263, 9264, 9265, 9320);
+            9206, 9209, 9211, 9212, 9215, 9216, 9217, 9218, 9225, 9226, 9227, 9228, 9260, 9261, 9262, 9263, 9264, 9265, 9320);
     }
 }

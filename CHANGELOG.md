@@ -22,6 +22,13 @@ The sixth preview of 3.0.
 - **Breaking:** the log categories of the services that moved are `DataStudio.Database.*` (for example
   `DataStudio.Database.Services.StudioState`); a host that filters logs on a `DataStudio.Postgres.*` category of one of them filters on
   `DataStudio.Database` too, or on `DataStudio`.
+- Another package sits under the Marten module: `DataStudio.JasperFx`, the store kit (the pages and services every event-store module shares: documents,
+  events, dead letters and flow, projections, the overview, stores, tenants and configuration; it references `JasperFx.Events`, floor `3.20.0`, and no
+  store library). `DataStudio.Marten` depends on exactly its own `DataStudio.JasperFx`, and `AddMarten()` refuses to start beside another build of it; a
+  host never references it. Every page keeps its address, and no word, audit entry, log event id or template moves.
+- **Breaking:** events 9207 (`ProjectionRebuildStarted`) and 9208 (`ProjectionRebuildFinished`), the error log of a failed operation such as a
+  rebuild, and the Debug line of a record search link that failed, log under `DataStudio.StoreKit.*` (for example `DataStudio.StoreKit.Services.Projections.StudioOperationTracker`); a host that filters logs
+  on their `DataStudio.Marten.*` category filters on `DataStudio.StoreKit` too, or on `DataStudio`.
 - **New package: `DataStudio.Sqlite`, the SQLite module** (`.AddSqlite()`, the twelfth package, at the family's one version): Data Studio for an application
   that registers a `DbDataSource` over SQLite, or lists a set of SQLite databases itself (`AddDatabaseSource`, a file per tenant). It shows the overview, the
   tables, views, indexes and triggers and their rows, Relationships, the Connection page (the connection string's settings one by one, never the string) and the
@@ -42,6 +49,25 @@ The sixth preview of 3.0.
   where it cannot be NULL, and any other rowid table is read by `rowid`, with a note that `VACUUM` may renumber the rowids of a table with no
   `INTEGER PRIMARY KEY`. A trigger has no function and no state, so its grid has neither column. A failed read is titled in SQLite's own words, and its code chip
   says "SQLite result code" where Postgres says "SQLSTATE".
+- **New package: `DataStudio.Fisher`, the Fisher module** (`.AddFisher()`, the fourteenth package, at the family's one version): Data Studio for an application that
+  registers [Fisher](https://github.com/JasperFx/fisher) stores (`AddFisher(...)`, `AddFisherStore<T>(...)`), the SQLite event store. It shows the stores and their
+  tenants (one file, conjoined tenants, a file per tenant, runtime tenants; a tenant whose file does not exist is listed and never opened), the documents and their JSON, the
+  event streams, the stepper, the feed, event types and event flow, dead letters (read-only: Fisher 2.0.0-rc.4 has no operation for them), projections and the async daemon the
+  application's own `IProjectionCoordinator` hosts, the store's configuration, and the Schema page (check, preview, and apply per file), and brings the SQLite pages
+  (`/studio/sqlite`) over the stores' files, with a store's own tables drawn as the store's and their rows refused. See `docs/fisher.md`.
+- Fisher: what an operator can do is behind a capability, all off by default, authorized in the service layer and audited: `EditDocuments` (an edit checked against the version
+  read when Edit was pressed, behind a round-trip diff; a projection-owned document is refused), `DeleteDocuments`, `ArchiveStreams`, `CompactStreams`, `ControlDaemon`,
+  `RebuildProjections`, `CorrectProgression` and `ApplySchemaChanges` (one file at a time, never all, and never additive: Fisher's migration can rebuild a table), and the three
+  reads authorized like writes, `BrowseDatabase`, `ViewDefinitions` and `RunSql`. Its log events are 9800 to 9807.
+- Fisher (D54): a read never provisions. The module reads Fisher's tables with its own SQL on the SQLite module's read-only connection, and creates no file or table, runs no migration,
+  opens no Fisher session and registers no tenant to show a page; a runtime tenancy's registry is read, never listed through Fisher. It starts no daemon of its own and connects
+  to nothing at registration.
+- Fisher: a host runs one database module: `.AddFisher()` beside `.AddSqlite()`, `.AddPostgres()` or `.AddMarten()` is refused (and the store kit, which the Marten module also
+  uses, serves one store module per process). The package depends on exactly its own `DataStudio`, `DataStudio.Database.Core`, `DataStudio.Database`, `DataStudio.Sqlite` and
+  `DataStudio.JasperFx`, and on `Fisher` `[2.0.0-rc.4, 3.0.0)`: a release candidate until Fisher 2.0.0 is released, and a range that excludes Fisher 3. Fisher brings
+  `Microsoft.Data.Sqlite` and its native SQLite, and the module adds none of its own.
+- Public API (hard rule 7): `AddFisher`, `FisherOptions`, `FisherCapabilities` and `FisherStoreResource` are the Fisher module's, a baseline of their own that this release first
+  packs.
 - **Fix, every database module:** the "Show the rows" link of a foreign-key cell is no longer offered when any part of a composite key is cut on the server
   (as it is not for a blob part): the link would have filtered on the other parts alone and shown more rows than the key names. A composite key with a NULL part references nothing (MATCH SIMPLE), so it gets no
   link either.
@@ -52,6 +78,14 @@ The sixth preview of 3.0.
   against that version. Before, it opened on the text the page loaded and took the version its own preview read when Save was pressed, so a change
   the application wrote after the page loaded was overwritten without a conflict (every release since 0.1, with `EditDocuments` on). Only Overwrite,
   after the conflict, writes over the other change.
+- The JSON viewer's copy menu offers the expressions of the page's own database: the SQLite module's pages offer `json_extract` and `->>` paths, and
+  no Postgres expression, containment filter or Marten LINQ path; the Postgres module's plan and snapshot views no longer offer a Marten LINQ path.
+- **Fix, Marten module:** on a conjoined store with no tenant selected, the Documents page's recent list no longer fails when two tenants hold a
+  document of the same id: each row carries its tenant, shows it in a tenant column (drawn when some row has one), and links to that tenant's document
+  (every release since 0.1).
+- The Marten module's Overview and Stores pages name a store once: its key is drawn beside the display name only when the two read differently, so
+  the default store's heading reads "Default" rather than "Default default". On the Stores page, a store's tenancy and the note after it read as two
+  sentences.
 - **Fix, Postgres module:** Clear in the Connection page's "Compare a connection string", pressed while the pasted text is still on its way to the
   server, throws that comparison away. Before, a click the browser sent before it drew the disabled button still reached the server, the cleared text
   was compared all the same, and its answer appeared under the emptied box.

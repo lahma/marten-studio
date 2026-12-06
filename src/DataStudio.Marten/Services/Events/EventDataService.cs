@@ -22,6 +22,9 @@ using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services;
 using DataStudio.Database.Services.Database;
+using EventPage = DataStudio.StoreKit.Services.Events.EventPage;
+using EventTag = DataStudio.StoreKit.Services.Events.EventTag;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 
 namespace DataStudio.Marten.Services.Events;
 
@@ -67,7 +70,7 @@ internal sealed partial class EventDataService : IEventDataService
     /// What a write by stream id is told when the stream is not this scope's: the same sentence for a stream that
     /// does not exist and for one that belongs to a tenant the scope does not name, so the refusal reveals neither.
     /// </summary>
-    internal const string StreamNotInScopeMessage = "There is no such stream in this scope.";
+    internal const string StreamNotInScopeMessage = StreamCompactionRules.StreamNotInScopeMessage;
 
     /// <summary>What an archive on a conjoined event store is told when no tenant is selected.</summary>
     internal const string ArchiveTenantRequiredMessage =
@@ -715,7 +718,10 @@ internal sealed partial class EventDataService : IEventDataService
             ResolvedScope resolved = await resolver.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
 
             return withCounts
-                ? await listings.GetAsync(resolved, cancellationToken).ConfigureAwait(false)
+                ? await listings.GetAsync(
+                    resolved,
+                    token => ReadCountedAsync(resolved, catalog, (int) Math.Ceiling(options.Value.QueryTimeout.TotalSeconds), token),
+                    cancellationToken).ConfigureAwait(false)
                 : new EventTypeList(Order(RegisteredTypes(resolved).Values), CountsLoaded: false);
         }
         catch (Exception exception) when (IsReadFailure(exception))
@@ -1276,7 +1282,7 @@ internal sealed partial class EventDataService : IEventDataService
             ResolvedScope resolved = await resolver.ResolveAsync(scope, null, cancellationToken).ConfigureAwait(false);
 
             // A host that hides DeadLetterEvent hides this list, before anything is read (D27: a hidden document type is
-            // absent). The page says DeadLetterVisibility.HiddenMessage, which names no alias and no table.
+            // absent). The page says MartenStoreText.Instance.DeadLettersHidden, which names no alias and no table.
             if (!DeadLettersVisible(scope))
             {
                 return DeadLetterPage.Hidden;
@@ -1418,7 +1424,7 @@ internal sealed partial class EventDataService : IEventDataService
     /// <b>One gate for the dead-letter screen's four paths</b> - the list, the badge's count, Discard and Rewind - so a host
     /// that hides the type, as D27 says a hidden type is hidden, hides it here as well: the list is
     /// <see cref="DeadLetterPage.Hidden" />, the count is no number, and the two writes are refused with
-    /// <see cref="DeadLetterVisibility.HiddenMessage" />. The navigation entry, the Overview tile and the advisor's D06 ask
+    /// <c>StoreText.DeadLettersHidden</c>. The navigation entry, the Overview tile and the advisor's D06 ask
     /// the same question (<see cref="DeadLetterVisibility" />).
     /// </para>
     /// <para>
@@ -1447,7 +1453,7 @@ internal sealed partial class EventDataService : IEventDataService
 
     /// <summary>
     /// Refuses a dead-letter write when the host hides <c>DeadLetterEvent</c>, with the page's own sentence
-    /// (<see cref="DeadLetterVisibility.HiddenMessage" />) - never the type's alias, which a host that re-aliased the type
+    /// (<c>StoreText.DeadLettersHidden</c>) - never the type's alias, which a host that re-aliased the type
     /// it hides would not want printed.
     /// </summary>
     /// <exception cref="InvalidOperationException">The type is hidden; <c>MutateAsync</c> audits it as a refused action.</exception>
@@ -1455,7 +1461,7 @@ internal sealed partial class EventDataService : IEventDataService
     {
         if (!DeadLettersVisible(resolved.Scope))
         {
-            throw new InvalidOperationException(DeadLetterVisibility.HiddenMessage);
+            throw new InvalidOperationException(MartenStoreText.Instance.DeadLettersHidden);
         }
     }
 
@@ -2069,7 +2075,7 @@ internal sealed partial class EventDataService : IEventDataService
         // handed ("Unknown subscription name"), leaving them stopped. Refused before anything is asked of the daemon.
         if (!TenantRewind.IsAddressable(tenantId))
         {
-            throw new InvalidOperationException(StreamCompactionRules.RewindTenantNotAddressable(tenantId));
+            throw new InvalidOperationException(StreamCompactionRules.RewindTenantNotAddressable(MartenStoreText.Instance, tenantId));
         }
 
         if (!HasAsyncProjection(resolved.Store.Options.Events.Projections(), projectionName))
@@ -2241,7 +2247,7 @@ internal sealed partial class EventDataService : IEventDataService
         catch (Exception exception) when (ListsSubscriptions(exception))
         {
             logger.SubscriptionRewindRefused(exception, projectionName, tenantId, storeKey, databaseId);
-            throw new InvalidOperationException(StreamCompactionRules.SubscriptionNotRecognised(projectionName, tenantId));
+            throw new InvalidOperationException(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId));
         }
     }
 
@@ -2388,7 +2394,7 @@ internal sealed partial class EventDataService : IEventDataService
         catch (Exception exception) when (ListsSubscriptions(exception))
         {
             logger.SubscriptionRewindRefused(exception, projectionName, AllTenants, storeKey, databaseId);
-            throw new InvalidOperationException(StreamCompactionRules.SubscriptionNotRecognised(projectionName, tenantId: null));
+            throw new InvalidOperationException(StreamCompactionRules.SubscriptionNotRecognised(MartenStoreText.Instance, projectionName, tenantId: null));
         }
     }
 

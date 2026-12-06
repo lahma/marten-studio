@@ -136,6 +136,8 @@ public class LogLevelsTests
             "A policy refusal on a write, a query run or a database-browser read (by name, of a store the store policy refuses), including an offered pause or correction that reaches a database the visitor may not; listings are filtered (FilterAsync logs nothing)."),
         ["src/DataStudio.Marten/Services/MartenLog.cs : 9211 DocumentWriteRoundTripDropped"] = (Verdict.DataLoss,
             "A save the visitor confirmed dropped properties the CLR type does not have; the only durable record of the loss."),
+        ["src/DataStudio.Fisher/Services/FisherLog.DocumentWrites.cs : 9803 DocumentWriteRoundTripDroppedRaw"] = (Verdict.DataLoss,
+            "Fisher's 9211: a save the visitor confirmed dropped properties the CLR type does not have; the only durable record of the loss."),
         ["src/DataStudio.Postgres.Diagnostics/Services/StudioLog.cs : 9230 DatabaseBrowserOpenToEverySchemaWithoutRole"] = (Verdict.Configuration,
             "BrowsableSchemas contains \"*\" and SqlConsoleRole is unset: every table the store's role can read is browsable. Once per host start."),
 
@@ -345,7 +347,7 @@ public class LogLevelsTests
             "1.2-HEADER-FU: a page's synchronous link-scope handler threw: a studio bug, and the rail's links can carry the wrong scope until the next render."),
         ["src/DataStudio.Postgres/Services/Query/HypotheticalIndexReader.cs : A what-if on database {Database} could neither reset hypopg nor end its own session; backend {ProcessId} may still hold a hypothetical index, which every later user of that pooled connection's planner sees until it is reset or the backend ends"] = (Verdict.Fault,
             "X2: a what-if ended half-done - neither the reset nor ending its own session worked - so a pooled backend may plan with an index that does not exist."),
-        ["src/DataStudio.Marten/Services/Projections/StudioOperationTracker.cs : Data Studio operation {Kind} on {Target} failed"] = (Verdict.Fault,
+        ["src/DataStudio.JasperFx/Services/Projections/StudioOperationTracker.cs : Data Studio operation {Kind} on {Target} failed"] = (Verdict.Fault,
             "A rebuild the visitor started failed after tearing the projection's tables down; they stay empty until rebuilt."),
 
         // ---- W5-CAP ---------------------------------------------------------------------------------
@@ -542,7 +544,7 @@ public class LogLevelsTests
     }
 
     /// <summary>
-    /// <see cref="EventFiles" /> is every file that declares a part of <c>StudioLog</c>, <c>DatabaseLog</c>, <c>MartenLog</c>, <c>ShellLiveLog</c> or
+    /// <see cref="EventFiles" /> is every file that declares a part of <c>StudioLog</c>, <c>DatabaseLog</c>, <c>MartenLog</c>, <c>StoreLog</c>, <c>ShellLiveLog</c> or
     /// <c>SqliteLog</c> - so a partial named otherwise, or put in another folder, fails here rather than going unscanned.
     /// </summary>
     [Fact]
@@ -675,6 +677,7 @@ public class LogLevelsTests
         ("src/DataStudio.Postgres.Diagnostics/Services", "StudioLog"),
         ("src/DataStudio.Database.Core/Services", "DatabaseLog"),
         ("src/DataStudio.Marten/Services", "MartenLog"),
+        ("src/DataStudio.JasperFx/Services", "StoreLog"),
         ("src/DataStudio/Services", "ShellLiveLog"),
         ("src/DataStudio.Sqlite/Services/Sources", "SqliteLog"),
     ];

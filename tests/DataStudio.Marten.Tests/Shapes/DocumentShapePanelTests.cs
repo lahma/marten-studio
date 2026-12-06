@@ -1,8 +1,8 @@
+using DataStudio.Marten.Services;
 using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Services.Shapes;
 using DataStudio.Marten.Tests.Documents;
 using DataStudio.Marten.Tests.Support;
 
@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
 
-using ListPage = DataStudio.Marten.Components.Pages.Documents.Documents;
+using ListPage = DataStudio.StoreKit.Components.Pages.Documents.Documents;
 
 namespace DataStudio.Marten.Tests.Shapes;
 
@@ -195,12 +195,12 @@ public class DocumentShapePanelTests
         (DocumentsComponentContext context, FakeShapeCheck check) = Rig();
         using (context)
         {
-            check.Result = Result(ShapeCoverage.NotChecked, 0, reason: ShapeCheckText.TableMissing);
+            check.Result = Result(ShapeCoverage.NotChecked, 0, reason: MartenStoreText.Instance.ShapeTableMissing);
             IRenderedComponent<ListPage> page = Render(context);
 
             await ClickAsync(page, "Check shapes");
 
-            page.WaitForAssertion(() => page.Find(".ms-shape-summary").TextContent.Should().Be(ShapeCheckText.TableMissing));
+            page.WaitForAssertion(() => page.Find(".ms-shape-summary").TextContent.Should().Be(MartenStoreText.Instance.ShapeTableMissing));
         }
     }
 
@@ -407,7 +407,7 @@ public class DocumentShapePanelTests
             check.Result = Result(types: [Customer(Dropped("$.a"))]);
             await context.State.EnsureInitializedAsync(Xunit.TestContext.Current.CancellationToken);
 
-            IRenderedComponent<DataStudio.Marten.Components.Shapes.DocumentShapePanel> panel = context.Render<DataStudio.Marten.Components.Shapes.DocumentShapePanel>(
+            IRenderedComponent<DataStudio.StoreKit.Components.Shapes.DocumentShapePanel> panel = context.Render<DataStudio.StoreKit.Components.Shapes.DocumentShapePanel>(
                 parameters => parameters.Add(x => x.Alias, "customer"));
 
             panel.WaitForAssertion(() => panel.Find("a.ms-id-text").GetAttribute("href").Should().Contain("store=default"));

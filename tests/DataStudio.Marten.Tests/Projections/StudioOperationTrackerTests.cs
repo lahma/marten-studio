@@ -1,5 +1,4 @@
 using DataStudio.Services;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Support;
 
 using Microsoft.Extensions.Hosting;

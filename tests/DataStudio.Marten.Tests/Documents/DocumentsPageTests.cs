@@ -1,3 +1,4 @@
+using DataStudio.Marten.Services;
 using Bunit;
 
 using DataStudio.Marten.Services.Documents;
@@ -23,7 +24,7 @@ public class DocumentsPageTests
             documents: [FakeDocuments.Collection("customer"), FakeDocuments.Collection("order")],
             discovered: [FakeDocuments.Collection("orphan", registered: false)]);
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.TextOfAll(".ms-rail-name").Should().Equal(
         [
@@ -47,7 +48,7 @@ public class DocumentsPageTests
                 subclasses: [FakeDocuments.Collection("car"), FakeDocuments.Collection("truck")]),
         ]);
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.FindAll(".ms-rail-sublist .ms-collection-alias").Select(x => x.TextContent.Trim())
             .Should().Equal("car", "truck");
@@ -65,7 +66,7 @@ public class DocumentsPageTests
             FakeDocuments.Collection("order", count: 5, estimate: false),
         ]);
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.TextOfAll(".ms-rail-badge-count").Should().Equal("~1,234", "5");
     }
@@ -77,7 +78,7 @@ public class DocumentsPageTests
         context.Data.Rail = FakeDocuments.Rail(documents: [FakeDocuments.Collection("customer", count: 1234)]);
         context.Data.ExactCount = DocumentCount.Exact(1200);
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         await page.Find(".ms-rail-action").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
@@ -93,7 +94,7 @@ public class DocumentsPageTests
             FakeDocuments.Collection("order", softDeleted: true, conjoined: true, hierarchy: true),
         ]);
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.FindAll(".ms-rail-flag").Select(x => x.TextContent.Trim())
             .Should().Contain(["D", "T", "H"]);
@@ -105,7 +106,7 @@ public class DocumentsPageTests
         using var context = new DocumentsComponentContext();
         context.Data.Rail = FakeDocuments.Rail(discovered: [FakeDocuments.Collection("orphan", registered: false)]);
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.FindAll(".ms-rail-flag-discovered").Should().NotBeEmpty();
     }
@@ -116,7 +117,7 @@ public class DocumentsPageTests
         using var context = new DocumentsComponentContext();
         context.Data.Rail = CollectionRail.Failed("the database refused the read");
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.Find(".ms-error-alert").TextContent.Should().Contain("the database refused the read");
     }
@@ -127,7 +128,7 @@ public class DocumentsPageTests
         using var context = new DocumentsComponentContext();
         context.Data.Rail = FakeDocuments.Rail();
 
-        var page = context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        var page = context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
 
         page.Find(".ms-empty-title").TextContent.Should().Be("Pick a collection");
         page.FindAll(".ms-rail-group").Should().NotBeEmpty();
@@ -407,6 +408,49 @@ public class DocumentsPageTests
     }
 
     /// <summary>
+    /// UI-4 D1: one id of a conjoined collection lives under two tenants, and the recent list must draw both rows (a row key of collection and id alone is a duplicate key, which throws and
+    /// ends the page), each linking to its own tenant's document.
+    /// </summary>
+    [Fact]
+    public void The_recent_pseudo_collection_draws_one_id_under_two_tenants_as_two_rows_each_linking_to_its_tenant()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail();
+        context.Data.Recent =
+        [
+            new RecentDocument("customer", "shared", new DateTimeOffset(2026, 9, 14, 12, 0, 0, TimeSpan.Zero), 200, "acme"),
+            new RecentDocument("customer", "shared", new DateTimeOffset(2026, 9, 14, 11, 0, 0, TimeSpan.Zero), 200, "globex"),
+            new RecentDocument("order", "plain", new DateTimeOffset(2026, 9, 14, 10, 0, 0, TimeSpan.Zero), 100),
+        ];
+
+        var page = Render(context, CollectionAliases.Recent);
+
+        string[] links = [.. page.FindAll(".ms-doc-table tbody a.ms-doc-id").Select(static x => x.GetAttribute("href")!)];
+
+        links.Should().HaveCount(3);
+        links[0].Should().Contain("tenant=acme").And.Contain("id=shared");
+        links[1].Should().Contain("tenant=globex").And.Contain("id=shared");
+        links[2].Should().NotContain("tenant=");
+        page.TextOfAll(".ms-doc-table thead th").Should().Equal("collection", "id", "tenant", "last modified");
+        page.TextOfAll(".ms-doc-table tbody td.ms-recent-tenant").Should().Equal("acme", "globex", string.Empty);
+        page.FindAll(".ms-doc-table tbody a.ms-doc-id").Select(static x => x.TextContent.Trim()).Should().Equal("shared", "shared", "plain");
+    }
+
+    /// <summary>UI-5 N1: rows with no tenant draw no tenant column at all.</summary>
+    [Fact]
+    public void The_recent_pseudo_collection_draws_no_tenant_column_when_no_row_has_a_tenant()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail();
+        context.Data.Recent = [new RecentDocument("customer", "1", new DateTimeOffset(2026, 9, 14, 12, 0, 0, TimeSpan.Zero), 200)];
+
+        var page = Render(context, CollectionAliases.Recent);
+
+        page.TextOfAll(".ms-doc-table thead th").Should().Equal("collection", "id", "last modified");
+        page.FindAll(".ms-recent-tenant").Should().BeEmpty();
+    }
+
+    /// <summary>
     /// The <c>_recent</c> region draws the reason it has no rows, rather than an empty table.
     /// </summary>
     /// <remarks>
@@ -432,7 +476,7 @@ public class DocumentsPageTests
     /// A <c>_recent</c> read abandoned by <c>statement_timeout</c> says so, and names what would fix it.
     /// </summary>
     /// <remarks>
-    /// <c>RecentDocuments.TooLarge()</c> is the <c>57014</c> answer: <c>TooLargeToScan</c> and the notice
+    /// <c>RecentDocuments.TooLarge(MartenStoreText.Instance)</c> is the <c>57014</c> answer: <c>TooLargeToScan</c> and the notice
     /// travel together, so the region reads as a bounded read that stopped rather than as an empty store.
     /// </remarks>
     [Fact]
@@ -440,7 +484,7 @@ public class DocumentsPageTests
     {
         using var context = new DocumentsComponentContext();
         context.Data.Rail = FakeDocuments.Rail();
-        context.Data.RecentResult = RecentDocuments.TooLarge();
+        context.Data.RecentResult = RecentDocuments.TooLarge(MartenStoreText.Instance);
 
         context.Data.RecentResult.TooLargeToScan.Should()
             .BeTrue("this test is about the timeout branch and not about any other empty one");
@@ -509,9 +553,9 @@ public class DocumentsPageTests
         page.Find(".ms-page-header .ms-badge-warning").TextContent.Trim().Should().Be("read-only");
     }
 
-    private static IRenderedComponent<DataStudio.Marten.Components.Pages.Documents.Documents> Render(
+    private static IRenderedComponent<DataStudio.StoreKit.Components.Pages.Documents.Documents> Render(
         DocumentsComponentContext context,
         string alias) =>
-        context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>(
+        context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>(
             parameters => parameters.Add(x => x.Alias, alias));
 }

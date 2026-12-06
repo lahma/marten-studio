@@ -1,7 +1,7 @@
 using DataStudio.Components.Pages;
 using DataStudio.Components;
 using DataStudio.Services.Settings;
-using DataStudio.Marten.Components.Pages;
+using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Marten.Tests.Support;
 
@@ -50,11 +50,12 @@ public class StudioRouteTableTests
     public void The_descriptor_names_both_studio_assemblies_and_the_shells_each_at_its_own_root()
     {
         MartenSpine.Descriptor.PageAssemblies.Should().Equal(
-            new StudioPageAssembly(typeof(DataStudio.Marten.Components.Pages.Overview).Assembly, "/marten"),
+            new StudioPageAssembly(typeof(DataStudio.Marten.Components.Pages.Query.Query).Assembly, "/marten"),
+            new StudioPageAssembly(typeof(DataStudio.StoreKit.StoreKitAssembly).Assembly, "/store", ServedAt: "marten"),
             new StudioPageAssembly(typeof(StudioHome).Assembly, "/database", ServedAt: "postgres"),
             new StudioPageAssembly(typeof(DataStudio.Postgres.Components.Pages.PostgresOverview).Assembly, "/postgres"));
 
-        typeof(StudioHome).Assembly.Should().NotBeSameAs(typeof(DataStudio.Marten.Components.Pages.Overview).Assembly, "the shared pages are an assembly of their own");
+        typeof(StudioHome).Assembly.Should().NotBeSameAs(typeof(DataStudio.Marten.Components.Pages.Query.Query).Assembly, "the shared pages are an assembly of their own");
         StudioShellDescriptor.ShellPages.Should().Be(new StudioPageAssembly(typeof(Activity).Assembly, "/"), "the shell's pages are the shell's");
     }
 
@@ -64,12 +65,12 @@ public class StudioRouteTableTests
         StudioRouteTable table = new(
         [
             (typeof(Activity), "/"),
-            (typeof(DataStudio.Marten.Components.Pages.Projections.Projections), "/marten"),
+            (typeof(DataStudio.StoreKit.Components.Pages.Projections.Projections), "/store"),
             (typeof(ElsewherePage), "/elsewhere"),
         ]);
 
         table.Match("activity")!.PageType.Should().Be<Activity>();
-        table.Match("marten/projections")!.PageType.Should().Be<DataStudio.Marten.Components.Pages.Projections.Projections>();
+        table.Match("store/projections")!.PageType.Should().Be<DataStudio.StoreKit.Components.Pages.Projections.Projections>();
         table.Match("elsewhere/other")!.PageType.Should().Be<ElsewherePage>();
         table.Match("projections").Should().BeNull("a template is stored with its root, never relative to it");
         table.Match("other").Should().BeNull();

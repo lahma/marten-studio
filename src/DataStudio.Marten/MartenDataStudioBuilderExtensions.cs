@@ -6,10 +6,10 @@ using DataStudio.Marten.Internal;
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
+using DataStudio.Marten.Components.Slots;
 using DataStudio.Marten.Services.Connection;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Find;
 using DataStudio.Marten.Services.Health;
 using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Marten.Services.Links;
@@ -29,8 +29,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
-using DataStudio.Database.Services.Find;
 using DataStudio.Database.Services.Settings;
+using DataStudio.Postgres.Services;
 
 namespace DataStudio;
 
@@ -110,6 +110,13 @@ public static class MartenDataStudioBuilderExtensions
                 provider.GetRequiredService<IOptions<MartenOptions>>(),
                 provider.GetRequiredService<IShellSettings>()));
 
+        // The store kit builds its addresses from the module's segment and the one the database kit's pages are served at; assigned once per process (D51), and only after the refusal above, so a
+        // refused AddMarten() leaves no process-wide state behind. Nothing registered above reads a route until a page asks.
+        StoreRoutes.Configure(MartenRoutes.Root, PostgresRoutes.Root);
+
+        // The store kit reads the same settings object through its own seam (rebuild timeout, lag thresholds, the module's words).
+        services.TryAddSingleton<IStoreSettings>(static provider => (IStoreSettings) provider.GetRequiredService<IStudioSettings>());
+
         // The options both studios share are validated by one chain (StudioOptionsValidation), in the Marten module's names and
         // with its sentences unchanged; the Marten module's own validations sit between its parts, where they always were, so the
         // failures an OptionsValidationException lists keep their order (pinned by MartenOptionsTest).
@@ -161,7 +168,6 @@ public static class MartenDataStudioBuilderExtensions
         services.TryAddSingleton<IStudioRuntime>(static provider =>
             new MartenHealthRuntime(provider.GetService<MartenRuntime>() ?? MartenRuntime.Current));
         services.TryAddScoped<IRelationshipNodeSource, MartenRelationshipNodeSource>();
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<INavIndicatorContributor, MartenNavIndicatorContributor>());
 
         // 1.0-P3C: Data Studio's plan insights (P26 to P28), judged against the document tables the store in scope declares.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IPlanInsightContributor, MartenPlanInsightContributor>());
@@ -173,14 +179,6 @@ public static class MartenDataStudioBuilderExtensions
         // 1.2-H-C: E06's on-demand action, "Find the 20 longest streams". The runner and its flights are the Postgres module's
         // (StudioCoreRegistration); a finding offers an action only if one is registered here.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHealthFindingAction, LongestStreamsAction>());
-
-        // 1.2-SCOPE-3: Find by id, in Marten's terms. Each kind asks the data service of the page its hit opens (documents, streams and
-        // natural keys, event sequences), so every probe runs under that page's gates; the scoped helper reads the event store's shape
-        // once per Find and asks the store policy about the tenants a hit names.
-        services.TryAddScoped<IFindScopes, FindScopes>();
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, DocumentFindContributor>());
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, StreamFindContributor>());
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFindContributor, EventSequenceFindContributor>());
 
         // 1.1-NP4: "How Marten uses this connection" on Database > Connection. The data-source registry captures this collection and
         // scans it lazily, like the store registry: AddMarten() is routinely called before AddNpgsqlDataSource().
@@ -196,22 +194,14 @@ public static class MartenDataStudioBuilderExtensions
         services.TryAddScoped<StudioScopeResolver>();
         services.TryAddScoped<TenantDiscovery>();
         services.TryAddScoped<IStoreInfoService, StoreInfoService>();
-        services.TryAddScoped<DataStudio.Marten.Services.Tenants.ITenantOverviewService, DataStudio.Marten.Services.Tenants.TenantOverviewService>();
+        services.TryAddScoped<DataStudio.StoreKit.Services.Tenants.ITenantOverviewService, DataStudio.Marten.Services.Tenants.TenantOverviewService>();
         services.TryAddScoped<IDocumentDataService, DocumentDataService>();
-        services.TryAddScoped<DocumentBrowserState>();
+        // The Marten module's own what-if seam, which the kit's documents page reaches through the slot. The service holds only what it is given, so it is built by type, never read back from the data seam.
+        services.TryAddScoped<IDocumentWhatIfService, DocumentDataService>();
         services.TryAddScoped<IDocumentWriteService, DocumentWriteService>();
         services.TryAddScoped<IEventDataService, EventDataService>();
 
-        // M3: the grouped dead-letter view's read, one per database and tenant per refresh interval across circuits.
-        services.TryAddSingleton<DeadLetterGroupCache>();
-
-        // 1.2: the event flow's model, one per store, rebuilt only when the configuration moved.
-        services.TryAddSingleton<EventFlowCache>();
-
-        // 1.2-SHAPE: the shape check - a plain read under the store policy, one check per resolved scope and subject per five
-        // minutes across circuits.
-        services.TryAddSingleton<ShapeCheckCache>();
-        services.TryAddSingleton<EventTypeListingCache>();
+        // 1.2-SHAPE: the shape check - a plain read under the store policy; the kit's cache keeps one check per resolved scope and subject per five minutes across circuits.
         services.TryAddScoped<IDocumentShapeCheck, DocumentShapeCheckService>();
         services.TryAddScoped<IEventShapeCheck, EventShapeCheckService>();
         services.TryAddScoped<ISchemaDataService, SchemaDataService>();
@@ -222,19 +212,19 @@ public static class MartenDataStudioBuilderExtensions
         // is not a second opening.
         services.TryAddScoped<ILinqQueryService, LinqQueryService>();
 
-        // Projections and the async daemon. The three singletons are process-wide on purpose: one tracker
-        // subscription per database however many pages are open, a rebuild that outlives the circuit that
-        // started it, and one record of which coordinators this process has paused - a pause is a fact about
-        // the process, and the circuit that reads it back is rarely the one that issued it.
+        // Projections and the async daemon: the live state is process-wide on purpose, one subscription per database however many pages are open (the kit registers the tracker and the daemon's control state).
         services.TryAddSingleton<StudioLiveState>();
-        services.TryAddSingleton<StudioOperationTracker>();
-        services.TryAddSingleton<DaemonControlState>();
 
-        // M2: the projections screen's own samples, fed by its single-flight snapshot read and shared by every circuit -
-        // bounded per shard, per database and, through HealthDatabaseBound, per process.
-        services.TryAddSingleton<ProjectionLagHistory>();
+        // The D01 Explain's shared read, per store and database, for a minute: a read every circuit shares is one, so it is a singleton like the daemon facts beside it (it screens statements with the
+        // Postgres engine, which is why it is the module's and not the kit's DaemonControlState's).
+        services.TryAddSingleton<HighWaterExplainCache>();
+
         services.TryAddScoped<DaemonAccessor>();
         services.TryAddScoped<IProjectionDataService, ProjectionDataService>();
+
+        // The store kit's holes, filled with this module's components (Postgres-module health and what-if), then the kit's own registration, after the module's seams.
+        services.TryAddSingleton(MartenStoreSlots.Instance);
+        StoreKitRegistration.AddStoreKit(services);
 
         // W5-API: the diagnostics API for the host's own code (D31) is the engine's, registered by StudioCoreRegistration above,
         // over this module's stores, checks and descriptor.

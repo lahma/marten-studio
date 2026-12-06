@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 using DataStudio.Database.Services;
+using DataStudio.Database.Services.Settings;
 using DataStudio.Database.Services.Sources;
 using DataStudio.Sqlite.Internal.Sql;
 using DataStudio.Sqlite.Services.Sources;
@@ -50,22 +50,22 @@ internal interface ISqliteConnectionReader
 internal sealed class SqliteConnectionReader : ISqliteConnectionReader
 {
     private readonly StudioSourceResolver resolver;
-    private readonly IOptions<SqliteOptions> options;
+    private readonly IDatabaseSettings settings;
     private readonly ILogger<SqliteConnectionReader> logger;
     private readonly TimeProvider timeProvider;
 
     public SqliteConnectionReader(
         StudioSourceResolver resolver,
-        IOptions<SqliteOptions> options,
+        IDatabaseSettings settings,
         ILogger<SqliteConnectionReader> logger,
         TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(resolver);
-        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(logger);
 
         this.resolver = resolver;
-        this.options = options;
+        this.settings = settings;
         this.logger = logger;
         this.timeProvider = timeProvider ?? TimeProvider.System;
     }
@@ -75,7 +75,7 @@ internal sealed class SqliteConnectionReader : ISqliteConnectionReader
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        (SqliteDatabase? database, string? refusal) = await SqlitePageSource.ResolveAsync(resolver, scope, SqliteWords.ConnectionNotAuthorized, cancellationToken).ConfigureAwait(false);
+        (SqliteDatabase? database, string? refusal) = await SqlitePageSource.ResolveAsync(resolver, scope, SqliteOptionWords.ConnectionNotAuthorized(settings.OptionsTypeName, settings.Text.ScopePolicyName), cancellationToken).ConfigureAwait(false);
 
         if (database is null)
         {
@@ -95,7 +95,7 @@ internal sealed class SqliteConnectionReader : ISqliteConnectionReader
 
         try
         {
-            SqliteStatementRunner runner = new(options.Value.QueryTimeout, timeProvider);
+            SqliteStatementRunner runner = new(settings.QueryTimeout, timeProvider);
             SqliteConnectionFacts facts = await runner.RunAsync(database, SqlitePageQueries.ReadConnectionFacts, cancellationToken).ConfigureAwait(false);
 
             return new SqliteConnectionRead(
@@ -128,5 +128,5 @@ internal sealed class SqliteConnectionReader : ISqliteConnectionReader
     }
 
     private IReadOnlyList<SqliteNotice> Notices(string? version, SqliteConnectionDescription? description) =>
-        SqliteConnectionNotices.For(version, description?.SharedMemory ?? false, SqliteReadConnection.Seconds(options.Value.QueryTimeout));
+        SqliteConnectionNotices.For(version, description?.SharedMemory ?? false, SqliteReadConnection.Seconds(settings.QueryTimeout));
 }

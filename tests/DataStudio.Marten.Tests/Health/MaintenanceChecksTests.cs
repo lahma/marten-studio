@@ -1,4 +1,5 @@
 
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
 
 using static DataStudio.Marten.Tests.Health.TableCheckBuilders;

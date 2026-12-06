@@ -68,6 +68,16 @@ public class JsonRawViewTests
     }
 
     [Fact]
+    public void A_store_that_is_not_Postgres_replaces_the_footnote_with_its_own()
+    {
+        using var context = new JsonTestContext();
+
+        var view = context.Render<JsonRawView>(p => p.Add(c => c.Json, """{"a":1}""").Add(c => c.StorageNote, "Kept as JSON text."));
+
+        view.Find(".ms-json-footnote").TextContent.Trim().Should().Be("Kept as JSON text.");
+    }
+
+    [Fact]
     public void A_clamped_document_says_how_much_of_it_is_showing()
     {
         using var context = new JsonTestContext();

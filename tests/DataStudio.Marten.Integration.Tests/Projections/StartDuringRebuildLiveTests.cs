@@ -1,7 +1,5 @@
-using DataStudio.Services;
 using DataStudio.Marten.Integration.Tests.Health;
-using DataStudio.Marten.Services.Projections;
-
+using DataStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;

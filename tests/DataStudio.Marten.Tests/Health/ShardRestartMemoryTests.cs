@@ -1,9 +1,9 @@
 using System.Reflection;
+using DataStudio.Database.Services.Health;
 
 using JasperFx.Events.Daemon;
 
 using DataStudio.Marten.Services.Health.Checks;
-using DataStudio.Marten.Services.Projections;
 
 using static DataStudio.Marten.Tests.Health.HighWaterPinnedCheckTests;
 using DataStudio.Postgres.Services.Health;

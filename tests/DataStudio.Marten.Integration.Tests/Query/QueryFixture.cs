@@ -1,16 +1,12 @@
 using System.Security.Claims;
-
-using JasperFx;
-
-using Marten;
-
+using DataStudio.Database.Services;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Query;
-
+using JasperFx;
+using Marten;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Query;
 

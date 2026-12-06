@@ -1,8 +1,6 @@
 using System.Text.RegularExpressions;
 
 using DataStudio.Components;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Health;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;

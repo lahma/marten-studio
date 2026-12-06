@@ -1,7 +1,6 @@
 using System.Data;
 
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Query;
 
 using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
@@ -41,11 +40,11 @@ internal sealed partial class EventDataService
 
             if (model.Storage == EventTagStorage.HStore)
             {
-                IReadOnlyList<PostgresIndex> eventIndexes = table.EventColumns.Count == 0
+                IReadOnlyList<StoreIndex> eventIndexes = table.EventColumns.Count == 0
                     ? []
                     : await indexes.GetAsync(connection, table.Schema, EventTableInfo.EventsTable, cancellationToken).ConfigureAwait(false);
 
-                (IndexVerdictLevel level, string reason) = EventTagIndexes.HStore(eventIndexes);
+                (IndexVerdictLevel level, string reason) = EventTagIndexes.HStore(eventIndexes, MartenStoreText.Instance);
 
                 foreach (EventTagTypeModel type in model.Types)
                 {
@@ -93,10 +92,10 @@ internal sealed partial class EventDataService
                         note = counted.Reason;
                     }
 
-                    IReadOnlyList<PostgresIndex> tagIndexes = await indexes
+                    IReadOnlyList<StoreIndex> tagIndexes = await indexes
                         .GetAsync(connection, table.Schema, type.Table, cancellationToken).ConfigureAwait(false);
 
-                    (IndexVerdictLevel level, string reason) = EventTagIndexes.TagTable(tagIndexes, type.Table);
+                    (IndexVerdictLevel level, string reason) = EventTagIndexes.TagTable(tagIndexes, type.Table, MartenStoreText.Instance);
 
                     types.Add(new EventTagTypeInfo(
                         type.Name, type.Suffix, type.ValueTypeName, type.AggregateName, type.Table,
@@ -105,11 +104,11 @@ internal sealed partial class EventDataService
             }
 
             TableColumns version = await catalog
-                .GetAsync(connection, table.Schema, EventTagModel.VersionTable, cancellationToken).ConfigureAwait(false);
+                .GetAsync(connection, table.Schema, MartenEventTagNames.VersionTable, cancellationToken).ConfigureAwait(false);
 
             EventStoreCount versionRows = version.Exists && !crossTenant
                 ? ToEventStoreCount(await estimator
-                    .EstimateOrCountAsync(connection, table.Schema, EventTagModel.VersionTable, DocumentCountEstimator.ExactCountOption, cancellationToken)
+                    .EstimateOrCountAsync(connection, table.Schema, MartenEventTagNames.VersionTable, DocumentCountEstimator.ExactCountOption, cancellationToken)
                     .ConfigureAwait(false))
                 : EventStoreCount.Unknown;
 

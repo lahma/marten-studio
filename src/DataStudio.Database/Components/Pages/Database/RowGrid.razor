@@ -263,6 +263,7 @@
                       Label="@shownPanel.Title"
                       AutoExpandDepth="1"
                       ShowSearch="false"
+                      @attributes="JsonCopyOffers.Of(Settings)"
                       DownloadFileName="@(shownPanel.Column + ".json")" />
         }
         else if (shownPanel.Text is { } text)

@@ -1,13 +1,8 @@
-using Marten;
-using Marten.Storage;
-
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
-
-using Microsoft.Extensions.DependencyInjection;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Live;
+using Marten;
+using Marten.Storage;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 
@@ -73,7 +68,7 @@ public class NavIndicatorNoDdlLiveTests(PostgresFixture fixture)
 
         // Answered, rather than failing in a way that would make the counts trivially unchanged: the contributor's own
         // numbers, which tell a real zero from "could not tell". Read on the same path, so it is under the same check.
-        MartenNavReading numbers = await host.NavNumbersAsync();
+        StoreNavReading numbers = await host.NavNumbersAsync();
         numbers.DeadLetters.Should().Be(0, "no dead-letter table is a real zero, not a failure");
         numbers.ProjectionsNeedAttention.Should().BeFalse();
         numbers.ProjectionsExplanation.Should().BeNull();

@@ -1,0 +1,246 @@
+@using System.Globalization
+@using DataStudio.Postgres.Services.Health
+@using DataStudio.StoreKit.Components.Slots
+@inherits DataStudio.Components.StudioDisplayComponent
+@implements IAsyncDisposable
+@inject IHealthService Health
+@inject StudioPreferences Preferences
+@inject IStoreSettings Settings
+
+@* The Health column of one database row of the Stores page: a chip for the database's last sweep - the worst finding the visitor may see, and never green while any is withheld (the Overview tile's rule,
+   D-SCOPE S6) - and, for a database with no recent sweep, a Check that runs the one regular sweep its Overview would. The glance is the health advisor's cache read: no sweep, no connection. The state a row keeps
+   is the page's (StoresHealthChecks), which is also how its "Check all" reaches this cell; the page's Links column carries the Health link. *@
+@if (row is not null && checks is not null)
+{
+    (string text, string css) = Chip(Glance);
+
+    <td class="ms-table-cell ms-stores-health">
+        <span class="@css" title="@ChipTitle">@text</span>
+        @if (Glance is null)
+        {
+            <button type="button" class="ms-button ms-stores-check" disabled="@(row.Checking || checks.CheckingAll)"
+                    @onclick="CheckAsync">@(row.Checking ? "Checking…" : "Check")</button>
+        }
+    </td>
+}
+
+@code {
+    private readonly CancellationTokenSource disposal = new();
+    private StoresHealthChecks? checks;
+    private StoresHealthRow? row;
+    private long? seenRefresh;
+    private Func<CancellationToken, Task>? check;
+    private bool disposed;
+
+    /// <summary>The store of the database row.</summary>
+    [Parameter]
+    public string? StoreKey { get; set; }
+
+    /// <summary>The database id.</summary>
+    [Parameter]
+    public string DatabaseId { get; set; } = string.Empty;
+
+    /// <summary>The tenant id, or <see langword="null" />.</summary>
+    [Parameter]
+    public string? TenantId { get; set; }
+
+    /// <summary>The database's identity as the table shows it.</summary>
+    [Parameter]
+    public string Identity { get; set; } = string.Empty;
+
+    /// <summary>A number the page raises whenever it wants the glance read again (its poll tick).</summary>
+    [Parameter]
+    public long Refresh { get; set; }
+
+    /// <summary>The page's <see cref="StoresHealthChecks" />: the row's state, shared with the page's "Check all".</summary>
+    [Parameter]
+    public object? Checks { get; set; }
+
+    private StudioScope? Scope => StoreSlotScope.Read(StoreKey, DatabaseId, TenantId);
+
+    private HealthGlance? Glance => row?.Glance as HealthGlance;
+
+    private string? ChipTitle => Glance is null
+        ? "No sweep within the last few intervals. Check runs one."
+        : "As of " + Preferences.FormatInSelectedTimeZone(Glance.MeasuredAt, "HH:mm") + (Glance.Withheld > 0 ? "; some findings are not shown to you" : string.Empty);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Checks is not StoresHealthChecks shared || StoreKey is null)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(checks, shared))
+        {
+            if (checks is not null)
+            {
+                checks.Changed -= OnChangedAsync;
+            }
+
+            checks = shared;
+            checks.Changed += OnChangedAsync;
+        }
+
+        row = shared.Row(StoreKey, Identity);
+        check ??= CheckRowAsync;
+        row.Check = check;
+
+        // Read when the cell is first drawn (its page loaded the rows) and whenever the page raises the number after that - never twice for one number.
+        bool first = seenRefresh is null;
+        bool raised = seenRefresh is { } seen && seen != Refresh;
+        seenRefresh = Refresh;
+
+        if (first || raised)
+        {
+            await ReadGlanceAsync();
+        }
+    }
+
+    /// <summary>The page's glance read, cache-only: a glance that cannot be read is "not checked recently" - it decorates, it never fails the page.</summary>
+    private async Task ReadGlanceAsync()
+    {
+        if (Scope is not { } scope || row is null)
+        {
+            return;
+        }
+
+        HealthGlance? glance = null;
+
+        try
+        {
+            glance = await Health.GlanceAsync(scope, disposal.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            // A chip that cannot be read says "not checked recently".
+        }
+
+        if (!disposed)
+        {
+            row.Glance = glance;
+        }
+    }
+
+    /// <summary>"Check" on a stale row: the one regular sweep a database's Overview would start, then its glance.</summary>
+    private async Task CheckAsync()
+    {
+        if (row is not { } current || checks is not { } shared || current.Checking)
+        {
+            return;
+        }
+
+        current.Checking = true;
+        shared.ActionError = null;
+        await shared.ChangedAsync();
+
+        try
+        {
+            await CheckRowAsync(disposal.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            shared.ActionError = StudioHostFailure.Words(exception, Settings.Text);
+        }
+        finally
+        {
+            current.Checking = false;
+        }
+
+        await shared.ChangedAsync();
+    }
+
+    private async Task CheckRowAsync(CancellationToken cancellationToken)
+    {
+        if (Scope is not { } scope || row is null)
+        {
+            return;
+        }
+
+        HealthGlance? glance = await Health.CheckAsync(scope, cancellationToken);
+
+        row.Glance = glance;
+
+        // Tried and left without a sweep (refused, or the sweep failed): Check all does not pick it again and again. A row that has a
+        // sweep is not "attempted" - it is checked.
+        row.Attempted = glance is null;
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnChangedAsync() => await InvokeAsync(StateHasChanged);
+
+    /// <summary>
+    /// The chip for a database's last sweep: the worst finding the visitor may see, and never green while any is withheld
+    /// (the Overview tile's rule, D-SCOPE S6).
+    /// </summary>
+    internal static (string Text, string Css) Chip(HealthGlance? glance)
+    {
+        if (glance is null)
+        {
+            return ("not checked recently", "ms-stores-chip ms-stores-chip-muted");
+        }
+
+        if (glance.Critical > 0)
+        {
+            return (glance.Critical.ToString(CultureInfo.InvariantCulture) + " critical", "ms-stores-chip ms-health-severity ms-health-severity-critical");
+        }
+
+        if (glance.Warning > 0)
+        {
+            return (
+                glance.Warning.ToString(CultureInfo.InvariantCulture) + (glance.Warning == 1 ? " warning" : " warnings"),
+                "ms-stores-chip ms-health-severity ms-health-severity-warning");
+        }
+
+        if (glance.FailedChecks > 0)
+        {
+            // Never an all-clear while a check could not run: the sweep is incomplete, and green would say it is not.
+            return (
+                glance.FailedChecks.ToString(CultureInfo.InvariantCulture) + (glance.FailedChecks == 1 ? " check could not run" : " checks could not run"),
+                "ms-stores-chip ms-health-severity ms-health-severity-warning");
+        }
+
+        if (glance.Withheld > 0)
+        {
+            return (glance.Withheld.ToString(CultureInfo.InvariantCulture) + " not shown", "ms-stores-chip ms-health-severity ms-health-severity-info");
+        }
+
+        return glance.Suggestions > 0
+            ? (glance.Suggestions.ToString(CultureInfo.InvariantCulture) + (glance.Suggestions == 1 ? " suggestion" : " suggestions"), "ms-stores-chip ms-stores-chip-ok")
+            : ("nothing to report", "ms-stores-chip ms-stores-chip-ok");
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        if (disposed)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        disposed = true;
+
+        if (checks is not null)
+        {
+            checks.Changed -= OnChangedAsync;
+        }
+
+        // Only this cell's own: a cell that replaced it for the same row has registered its own by now.
+        if (row is not null && ReferenceEquals(row.Check, check))
+        {
+            row.Check = null;
+        }
+
+        disposal.Cancel();
+        disposal.Dispose();
+
+        return ValueTask.CompletedTask;
+    }
+}

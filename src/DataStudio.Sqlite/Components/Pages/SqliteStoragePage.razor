@@ -136,7 +136,7 @@
                 }
                 else
                 {
-                    <p class="ms-muted">@SqliteWords.MeasureNote</p>
+                    <p class="ms-muted">@SqliteOptionWords.MeasureNote(Settings.OptionsTypeName)</p>
                     <div class="ms-storage-actions">
                         <button type="button" class="ms-button" @onclick="MeasureAsync" disabled="@(measuring || !MeasureAllowed)" data-action="measure">@(measuring ? "Measuring..." : "Measure tables")</button>
                     </div>

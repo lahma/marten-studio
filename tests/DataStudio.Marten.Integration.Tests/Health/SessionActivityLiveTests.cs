@@ -1,17 +1,15 @@
 using DataStudio.Database.Services.Database;
-using DataStudio.Services;
-using Marten;
-
-using DataStudio.Sample.Marten.Domain;
-using DataStudio.Sample.Marten.Domain.Events;
-using DataStudio.Postgres.Services.Database;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
+using DataStudio.Database.Services.Health;
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
+using DataStudio.Sample.Marten.Domain;
+using DataStudio.Sample.Marten.Domain.Events;
+using DataStudio.Services;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

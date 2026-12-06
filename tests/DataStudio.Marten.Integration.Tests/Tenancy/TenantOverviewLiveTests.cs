@@ -1,17 +1,12 @@
 using System.Globalization;
-
+using DataStudio.Database.Services;
+using DataStudio.Marten.Services.Tenants;
 using DataStudio.Services;
 using JasperFx.Events;
 using JasperFx.MultiTenancy;
-
 using Marten;
 using Marten.Storage;
-
-using DataStudio.Marten.Services.Tenants;
-
 using Microsoft.Extensions.DependencyInjection;
-
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 

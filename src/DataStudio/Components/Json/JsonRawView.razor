@@ -27,8 +27,7 @@
     @if (ShowJsonbNote)
     {
         <p class="ms-json-footnote">
-            jsonb does not preserve member order or whitespace. This is Postgres's copy, re-indented -
-            not the bytes the application wrote.
+            @(StorageNote ?? "jsonb does not preserve member order or whitespace. This is Postgres's copy, re-indented - not the bytes the application wrote.")
         </p>
     }
 </div>
@@ -63,6 +62,10 @@
     /// <summary>Whether to print the note about jsonb not preserving order or whitespace.</summary>
     [Parameter]
     public bool ShowJsonbNote { get; set; } = true;
+
+    /// <summary>The footnote, when the store the text came from is not the one the default describes (Postgres's jsonb); <see langword="null" /> keeps the default.</summary>
+    [Parameter]
+    public string? StorageNote { get; set; }
 
     /// <summary>The accessible name of the code block.</summary>
     [Parameter]

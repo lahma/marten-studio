@@ -1,25 +1,19 @@
 using System.Globalization;
-
-using JasperFx.Events.Daemon;
-
-using Marten;
-
-using DataStudio.Sample.Marten.Domain;
-using DataStudio.Sample.Marten.Domain.Events;
+using DataStudio.Database.Services.Health;
 using DataStudio.Marten.Services.Configuration;
-
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-
-using Npgsql;
-
-using Testcontainers.PostgreSql;
-
-using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
+using DataStudio.Sample.Marten.Domain;
+using DataStudio.Sample.Marten.Domain.Events;
+using JasperFx.Events.Daemon;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using Testcontainers.PostgreSql;
+using static DataStudio.Marten.Integration.Tests.Health.TableHealthLive;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

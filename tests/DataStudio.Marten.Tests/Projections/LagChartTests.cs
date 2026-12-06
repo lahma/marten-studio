@@ -1,6 +1,5 @@
 using System.Globalization;
 
-using DataStudio.Marten.Services.Projections;
 
 namespace DataStudio.Marten.Tests.Projections;
 

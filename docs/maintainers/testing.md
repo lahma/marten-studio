@@ -4,14 +4,15 @@ This is the full text of D16, D19, the description of the seven kinds of test an
 
 ## D16
 
-**D16 — xunit.v3 3.2.2 and Verify.XunitV3 32.0.0, nine test projects all matching `*.Tests`.** Six are fast and need no Docker:
+**D16 — xunit.v3 3.2.2 and Verify.XunitV3 32.0.0, ten test projects all matching `*.Tests`.** Seven are fast and need no Docker:
 `tests/DataStudio.Tests` (the shell, over fake modules and with no database), `tests/DataStudio.Postgres.Tests` and
 `tests/DataStudio.Marten.Tests` (the two database modules; the Postgres suite has no Marten anywhere in its graph, and holds the database core's and kit's tests: their fences, version guards and empty public API),
-`tests/DataStudio.Sqlite.Tests` (the SQLite module: its read guard on real SQLite files in a temporary folder per test, its sources and its fence; no Docker, in `fi-FI` like the others),
+`tests/DataStudio.Sqlite.Tests` (the SQLite module: its read guard on real SQLite files in a temporary folder per test, its sources and its fence; no Docker, in `fi-FI` like the others; its `Browser/` folder drives the SQLite sample in Chromium, which needs no Docker and, as every browser suite, skips locally with a reason when Chromium is missing and throws on CI, D19),
+`tests/DataStudio.Fisher.Tests` (the Fisher module: its registry, tenancy, reads, Schema page and sample on real Fisher-made files in a temporary folder per test, the rule that a read leaves the file alone (D54) and its fence; no Docker, in `fi-FI` like the others; its `Browser/` folder drives the Fisher sample in Chromium, which needs no Docker and, as every browser suite, skips locally with a reason when Chromium is missing and throws on CI, D19),
 `tests/DataStudio.Kafka.Tests` (the Kafka module and engine: a Kafka-only host, with no Npgsql and no `DataStudio.Postgres*` in its
 output folder) and `tests/DataStudio.Kafka.Wolverine.Tests` (the Wolverine adapter, no Docker). Three need Testcontainers:
 `tests/DataStudio.Marten.Integration.Tests` and `tests/DataStudio.Postgres.Integration.Tests` also need Playwright (the Postgres one with no Marten
-in its graph), and `tests/DataStudio.Kafka.Integration.Tests` starts Kafka brokers. All nine match the glob in `ITest.TestProjects`, so one
+in its graph), and `tests/DataStudio.Kafka.Integration.Tests` starts Kafka brokers. All ten match the glob in `ITest.TestProjects`, so one
 `dotnet fallout Test` runs everything. The pins are load-bearing — see *Package budget changes*.
 
 ## D19
@@ -23,10 +24,10 @@ skip message names the exact command that would install them.
 
 ## The seven kinds of test
 
-There are seven kinds of test, in nine projects. Each kind below names the Marten module's projects; the Postgres module's two
+There are seven kinds of test, in ten projects. Each kind below names the Marten module's projects; the Postgres module's two
 mirror them for the Postgres pages - its fast suite (public API baseline, the assembly fence, the pages, the services and evaluators, the
-diagnostics API) and its live suite - with no Marten anywhere in their graph; the shell's fast suite, the SQLite module's and the Kafka module's hold
-the shell's, the SQLite module's and the Kafka module's own:
+diagnostics API) and its live suite - with no Marten anywhere in their graph; the shell's fast suite, the SQLite module's, the Fisher module's and the Kafka module's hold
+the shell's, the SQLite module's, the Fisher module's and the Kafka module's own:
 
 1. **Unit** (the folder of the area, `tests/DataStudio.Marten.Tests/Sql/`, `Documents/`, `Services/`, …) — SQL builder quoting and parameters, the read-only SQL
    guard theory, id parsing per column type, JSON path and Postgres-expression generation, the search
@@ -47,7 +48,7 @@ the shell's, the SQLite module's and the Kafka module's own:
    (`docs/maintainers/layout.md`) matches disk; no `async void` in `src/`; README snippets equal the `#region`
    bodies in the sample's `Program.cs`; every `.ms-table` in `src/` is inside a scroll region (D25); the stylesheet
    still carries the shell rules the 0.2.0 UX pass measured (`StylesheetTests` and its `.Shell` part);
-   `DataStudio.Marten.dll` carries no `JasperFxSourceGeneratorApplied` marker while the test assembly does
+   `DataStudio.Marten.dll`, `DataStudio.JasperFx.dll` and `DataStudio.Fisher.dll` carry no `JasperFxSourceGeneratorApplied` marker while the Marten test assembly does
    wherever JasperFx stamps one (`JasperFxSourceGeneratorTests`, D3).
    `NoAsyncVoidTests` and `TablesAreScrollableTests` both strip comments before scanning, which is
    exactly what makes them capable of being silently vacuous, so each carries an anti-vacuity theory that
@@ -58,7 +59,8 @@ the shell's, the SQLite module's and the Kafka module's own:
      `PostgresKafkaFenceTests` (`DataStudio.Postgres.Tests`) and `KafkaFenceTests` (`DataStudio.Marten.Tests`) with `ModuleNeutralityTests` (no Kafka in the shell, the Postgres module,
      the engine or the Marten module, in project files or text); `KafkaFenceTests`, `KafkaCoreFenceTests` (`DataStudio.Kafka.Tests`) and
      `KafkaWolverineFenceTests` (`DataStudio.Kafka.Wolverine.Tests`) for the Kafka three; `DatabaseCoreFenceTests` and `DatabaseFenceTests` (`DataStudio.Postgres.Tests`: the core and the kit, D51) and
-     `SqliteFenceTests` (`DataStudio.Sqlite.Tests`: the SQLite module, no bundle, driver, store or other module). Each fence test carries a theory that proves its
+     `SqliteFenceTests` (`DataStudio.Sqlite.Tests`: the SQLite module, no bundle, driver, store or other module), `StoreKitFenceTests` (`DataStudio.Marten.Tests`: the store kit, D53) and
+     `FisherFenceTests` (`DataStudio.Fisher.Tests`: the Fisher module, which may reference Fisher and what it brings and nothing else). Each fence test carries a theory that proves its
      name list catches what it forbids and lets through what it must (the shell, a module and its own engine are all named `DataStudio…`).
    - **Words and names** (D49): `WordsTests` in each module's suite, one Verify baseline of every sentence a module's words hold
      (`WordsTests_DataStudioMarten`, `…Postgres`, `…PostgresDiagnostics` for the engine alone, `…Kafka`), and one of each Kafka package that has no module's words
@@ -87,7 +89,7 @@ the shell's, the SQLite module's and the Kafka module's own:
      free of engine types so that a newer engine whose members moved still reaches the guard, as `DataStudio.Marten.Tests`' `PostgresVersionGuardTests` does for
      the Postgres module, the engine and the shell one package up; `KafkaCoreVersionGuardTests` and `KafkaWolverineVersionGuardTests` for the Kafka three);
      `HealthCodesTests` (hard rule 7's codes table); `PublicApiShapeTests` and `DiagnosticsApiIsNotServedTests` (D31); `NpgsqlVersionTests`,
-     `MartenVersionTests` and `PostgresSolutionFilterTests` (*Build*); `PackReadinessTests` (one version for all nine, no label); `VersionFallbackTests`;
+     `MartenVersionTests` and `PostgresSolutionFilterTests` (*Build*); `PackReadinessTests` (one version for every package, no label); `VersionFallbackTests`;
      `WorkflowGenerationTests`; and `ReleasePushOrderTests` (*Release engineering*).
    - **Others**: `ReadmeSnippetTests` holds both READMEs to their samples: `README.md` to `samples/DataStudio.Sample.Marten/Program.cs` and
      `src/DataStudio.Postgres/README.md` to `samples/DataStudio.Sample.Postgres/Program.cs`. `NoUnboundedGateAwaitTests` holds every awaited gate to a bound. A
@@ -155,7 +157,7 @@ the shell's, the SQLite module's and the Kafka module's own:
 
 ## The fast suites run in fi-FI
 
-The six fast suites run in `fi-FI`, wherever they run: `SuiteCultureTests`, linked into all six, makes it the process's default
+The seven fast suites run in `fi-FI`, wherever they run: `SuiteCultureTests`, linked into all seven, makes it the process's default
 culture from a module initializer before the first test, under `dotnet test`, the Fallout `Test` target and an IDE alike. A process default
 and not xunit's `culture` setting, because that reaches only the test's own flow, and a `TestServer` request runs on a thread that does
 not carry it, so a page's prerendered markup and the shell's golden files would still render in the machine's culture. The culture is

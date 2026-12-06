@@ -4,7 +4,8 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Components.Pages;
+using DataStudio.Marten.Components.Slots;
+using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Tests.Database;
 using DataStudio.Database.Services;
 using DataStudio.Postgres.Services.Health;
@@ -119,7 +120,7 @@ public class StoresPageTests
         await using StudioComponentContext context = new();
         context.StoreInfo
             .WithDatabases("default", "Default", "db-a")
-            .WithUnavailableStore("broken", "Broken", "no connection string was configured " + new string('x', 5_000));
+            .WithUnavailableStore("broken", "Broken store", "no connection string was configured " + new string('x', 5_000));
 
         IRenderedComponent<Stores> page = context.Render<Stores>();
 
@@ -164,7 +165,7 @@ public class StoresPageTests
         events.Should().Be("Guid stream ids, Quick append, Single tenancy, partitioned by tenant");
         page.Find(".ms-stores-daemon .ms-kv-value").TextContent.Trim()
             .Should().Be("A projection coordinator is registered in this process (Solo); Projections says whether it runs");
-        page.Find(".ms-stores-postgres .ms-kv-value").TextContent.Trim().Should().Be("17.2");
+        page.Find(".ms-stores-server .ms-kv-value").TextContent.Trim().Should().Be("17.2");
     }
 
     [Fact]
@@ -209,6 +210,59 @@ public class StoresPageTests
 
         sections[1].QuerySelectorAll(".ms-stores-tenants-link").Should().BeEmpty("no conjoined type and no conjoined events: nothing per tenant to show");
         sections[1].QuerySelector(".ms-stores-tenant-is-database")!.TextContent.Trim().Should().Be("Each tenant is a database here; choose one in the header.");
+    }
+
+    /// <summary>UI-5 N3: the card's heading names a store once ("Default" under the key "default"), and draws the key when it reads differently; the Overview applies the same rule.</summary>
+    [Fact]
+    public async Task A_key_that_reads_as_the_display_name_is_not_drawn_beside_it_and_a_different_one_is()
+    {
+        await using StudioComponentContext context = new();
+        context.StoreInfo.WithDatabases("default", "Default", "db-a").WithDatabases("master", "Main store", "db-b");
+
+        IRenderedComponent<Stores> page = context.Render<Stores>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-stores-store").Should().HaveCount(2));
+
+        IElement[] sections = [.. page.FindAll(".ms-stores-store")];
+        sections[0].QuerySelector(".ms-section-title")!.TextContent.Replace("Current", string.Empty, StringComparison.Ordinal).Trim().Should().Be("Default");
+        sections[0].QuerySelectorAll(".ms-section-key").Should().BeEmpty();
+        sections[1].QuerySelector(".ms-section-key")!.TextContent.Trim().Should().Be("master");
+    }
+
+    /// <summary>UI-5 N3: the tenancy's words and the note after them are two sentences, not "configuredEach tenant ...".</summary>
+    [Fact]
+    public async Task The_tenancy_cell_of_a_database_per_tenant_store_reads_as_two_sentences()
+    {
+        await using StudioComponentContext context = new();
+        context.StoreInfo.WithDatabases("without", "Without", "db-b");
+        context.StoreInfo.Stores[0] = context.StoreInfo.Stores[0] with { ConjoinedDocumentTypes = 0 };
+
+        IRenderedComponent<Stores> page = context.Render<Stores>();
+
+        page.WaitForAssertion(() => page.FindAll(".ms-stores-store").Should().ContainSingle());
+        string cell = string.Join(' ', page.Find(".ms-stores-tenancy .ms-kv-value").TextContent.Split((char[]?) null, StringSplitOptions.RemoveEmptyEntries));
+
+        cell.Should().Be("A database per tenant, configured. Each tenant is a database here; choose one in the header.");
+    }
+
+    /// <summary>UI-5 N3: a remark the module computed for a database is drawn after its name, in the Name cell; a database with none draws no remark.</summary>
+    [Fact]
+    public async Task A_remark_of_a_database_is_drawn_after_its_name()
+    {
+        await using StudioComponentContext context = new();
+        context.StoreInfo.WithDatabases("default", "Default", "with-remark", "plain");
+        context.StoreInfo.Stores[0] = context.StoreInfo.Stores[0] with
+        {
+            Databases = [.. context.StoreInfo.Stores[0].Databases.Select(static x => x.Identity == "with-remark" ? x with { Remark = "No file yet." } : x)],
+        };
+
+        IRenderedComponent<Stores> page = context.Render<Stores>();
+
+        page.WaitForAssertion(() => page.FindAll("tr.ms-table-row").Should().HaveCount(2));
+
+        IElement[] rows = [.. page.FindAll("tr.ms-table-row")];
+        rows[0].QuerySelector("td:nth-child(3) .ms-database-remark")!.TextContent.Trim().Should().Be("No file yet.");
+        rows[1].QuerySelectorAll(".ms-database-remark").Should().BeEmpty();
     }
 
     [Fact]
@@ -406,7 +460,7 @@ public class StoresPageTests
     [InlineData(0, 0, 0, 2, "2 suggestions")]
     [InlineData(0, 0, 0, 0, "nothing to report")]
     public void The_chip_text(int critical, int warning, int withheld, int suggestions, string text) =>
-        Stores.Chip(Glance(critical, warning, withheld, suggestions)).Text.Should().Be(text);
+        StoresHealthCell.Chip(Glance(critical, warning, withheld, suggestions)).Text.Should().Be(text);
 
     /// <summary>A chip is never green when a check could not run: the sweep is incomplete, and "nothing to report" would say it is not.</summary>
     [Theory]
@@ -416,7 +470,7 @@ public class StoresPageTests
     [InlineData(1, 0, 4, "1 check could not run")]
     public void A_failed_check_is_never_nothing_to_report_nor_green(int failedChecks, int suggestions, int withheld, string text)
     {
-        (string chipText, string css) = Stores.Chip(Glance(suggestions: suggestions, withheld: withheld, failedChecks: failedChecks));
+        (string chipText, string css) = StoresHealthCell.Chip(Glance(suggestions: suggestions, withheld: withheld, failedChecks: failedChecks));
 
         chipText.Should().Be(text);
         css.Should().Contain("ms-health-severity-warning").And.NotContain("ms-stores-chip-ok");
@@ -424,8 +478,8 @@ public class StoresPageTests
 
     [Fact]
     public void A_critical_finding_still_outranks_a_failed_check() =>
-        Stores.Chip(Glance(critical: 1, failedChecks: 2)).Text.Should().Be("1 critical");
+        StoresHealthCell.Chip(Glance(critical: 1, failedChecks: 2)).Text.Should().Be("1 critical");
 
     [Fact]
-    public void No_glance_is_not_checked_recently() => Stores.Chip(null).Text.Should().Be("not checked recently");
+    public void No_glance_is_not_checked_recently() => StoresHealthCell.Chip(null).Text.Should().Be("not checked recently");
 }

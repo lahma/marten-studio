@@ -221,7 +221,7 @@ public class HealthQueryConventionTests
     [Fact]
     public void A_query_cannot_be_rewritten_by_a_with_expression()
     {
-        typeof(DataStudio.Postgres.Services.Health.HealthStatement).GetProperty("Sql")!.SetMethod.Should().NotBeNull(
+        typeof(DataStudio.Database.Services.Health.HealthStatement).GetProperty("Sql")!.SetMethod.Should().NotBeNull(
             "a positional record property is init-only, which reflection reports as a setter - the shape HealthQuery must not have");
 
         foreach (string name in new[] { nameof(HealthQuery.Sql), nameof(HealthQuery.Parameters) })

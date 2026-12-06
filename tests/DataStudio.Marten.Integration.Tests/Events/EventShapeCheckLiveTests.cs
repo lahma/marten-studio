@@ -1,22 +1,15 @@
 using System.Globalization;
 using System.Text.Json;
-
-using Marten;
-
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Marten.Services.Shapes;
-
+using DataStudio.Postgres.Internal.Sql;
+using Marten;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-
 using Npgsql;
-
-using DataStudio.Postgres.Internal.Sql;
-
 using static DataStudio.Marten.Integration.Tests.Events.EventShapeLiveSupport;
 
 namespace DataStudio.Marten.Integration.Tests.Events;

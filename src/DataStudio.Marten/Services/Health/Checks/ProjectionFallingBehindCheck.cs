@@ -1,4 +1,3 @@
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Services.Health.Checks;
@@ -79,7 +78,7 @@ internal sealed class ProjectionFallingBehindCheck : HealthCheck<ProjectionFalli
 
         foreach (string shard in facts.AsyncShards)
         {
-            ShardTrend trend = ProjectionTrend.Judged(
+            ShardTrend trend = ProjectionTrend.Judged(MartenStoreText.Instance,
                 LagThresholdResolver.Apply(ProjectionTrend.For(evaluation.History, shard), facts.Configuration.ThresholdOptionFor(shard)),
                 pausedByStudio: inProcess.PausedByStudio is not null,
                 rebuilding: inProcess.IsKnownRebuilding(shard),

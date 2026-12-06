@@ -1,14 +1,12 @@
 using System.Globalization;
-
+using DataStudio.Database.Services.Health;
+using DataStudio.Postgres.Services.Health;
+using DataStudio.Postgres.Services.Health.Checks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
-
 using Npgsql;
-
 using Testcontainers.PostgreSql;
-using DataStudio.Postgres.Services.Health;
-using DataStudio.Postgres.Services.Health.Checks;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

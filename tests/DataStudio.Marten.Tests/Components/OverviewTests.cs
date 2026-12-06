@@ -4,9 +4,8 @@ using Bunit;
 
 using JasperFx.Events;
 
-using DataStudio.Marten.Components.Pages;
+using DataStudio.StoreKit.Components.Pages;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Events;
 using DataStudio.Marten.Tests.Support;
 using DataStudio.Database.Services;
@@ -237,6 +236,40 @@ public class OverviewTests
         page.Find(".ms-section-key").TextContent.Trim().Should().Be("IInvoicingStore");
     }
 
+    /// <summary>UI-5 N3: a remark of a database is drawn after its name on its card, and a database with none draws none.</summary>
+    [Fact]
+    public void A_remark_of_a_database_is_drawn_after_its_name_on_its_card()
+    {
+        using var context = new StudioComponentContext();
+        context.StoreInfo.WithStore(key: "default", displayName: "Default", databaseIdentity: "later");
+        context.StoreInfo.Stores[0] = context.StoreInfo.Stores[0] with
+        {
+            Databases = [.. context.StoreInfo.Stores[0].Databases.Select(static x => x with { Remark = "No file yet." })],
+        };
+
+        var page = context.Render<Overview>();
+
+        page.Find(".ms-database-card .ms-database-remark").TextContent.Trim().Should().Be("No file yet.");
+
+        context.StoreInfo.Stores[0] = context.StoreInfo.Stores[0] with { Databases = [.. context.StoreInfo.Stores[0].Databases.Select(static x => x with { Remark = null })] };
+        context.Render<Overview>().FindAll(".ms-database-remark").Should().BeEmpty();
+    }
+
+    /// <summary>UI-4 D5: a store called "Default" under the key "default" is named once, and a database on a server still shows the server.</summary>
+    [Fact]
+    public void A_key_that_reads_as_the_display_name_is_not_drawn_twice_and_a_server_still_is()
+    {
+        using var context = new StudioComponentContext();
+        context.StoreInfo.WithStore(key: "default", displayName: "Default");
+
+        var page = context.Render<Overview>();
+
+        page.Find(".ms-overview-store .ms-section-title").TextContent.Trim().Should().Be("Default");
+        page.FindAll(".ms-overview-store .ms-section-key").Should().BeEmpty();
+        page.Find(".ms-overview-store").GetAttribute("data-store").Should().Be("default");
+        page.Find(".ms-database-card").TextContent.Should().Contain("Server");
+    }
+
     // -----------------------------------------------------------------------------------------------
     // The scope's own tiles: the six numbers about the database the selector is pointed at.
     // -----------------------------------------------------------------------------------------------
@@ -258,6 +291,38 @@ public class OverviewTests
         page.StatCardValue("Max projection lag").Should().Be("600");
         page.StatCardValue("Dead letters").Should().Be("3");
         page.StatCardClasses("Dead letters").Should().Contain("ms-stat-card-danger");
+    }
+
+    /// <summary>REVIEW-3E finding 5: the tile and the region are two instances of the health slot, and between them they read the report once.</summary>
+    [Fact]
+    public async Task The_health_tile_and_the_health_region_share_one_read()
+    {
+        using StudioComponentContext context = await ScopedAsync();
+
+        var page = context.Render<Overview>();
+
+        page.WaitForAssertion(() => page.FindAll("section.ms-overview-health").Should().ContainSingle());
+        page.WaitForAssertion(() => context.Health.Requests.Should().NotBeEmpty());
+        page.FindAll(".ms-overview-health-tile").Should().ContainSingle();
+        context.Health.Requests.Should().ContainSingle("the tile and the region ask once between them");
+    }
+
+    /// <summary>REVIEW-3E finding 3: the visitor's Refresh reads the health report again at once, as before the slot - not only once the health interval has passed.</summary>
+    [Fact]
+    public async Task Refresh_reads_the_health_report_again_at_once_for_the_tile_and_the_region_together()
+    {
+        using StudioComponentContext context = await ScopedAsync();
+
+        var page = context.Render<Overview>();
+        page.WaitForAssertion(() => context.Health.Requests.Should().ContainSingle());
+
+        page.Find(".ms-overview-refresh").Click();
+
+        page.WaitForAssertion(() => context.Health.Requests.Should().HaveCount(2, "Refresh asks the advisor again however recently it was read"));
+
+        page.Find(".ms-overview-refresh").Click();
+
+        page.WaitForAssertion(() => context.Health.Requests.Should().HaveCount(3));
     }
 
     [Fact]

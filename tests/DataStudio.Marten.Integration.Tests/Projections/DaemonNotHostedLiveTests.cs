@@ -1,4 +1,3 @@
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;

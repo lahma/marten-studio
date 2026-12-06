@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using Microsoft.Extensions.Logging;
 
 using Npgsql;

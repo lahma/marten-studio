@@ -244,60 +244,73 @@ Phase 1 merged to main on 2026-12-04 (PR #130, `45ab97cda`).
 
 ### Phase 2: the SQLite module
 
-- [ ] 2.1 The package, and a budget entry for `Microsoft.Data.Sqlite.Core` at the lowest version that works, measured.
-  The public surface and its baseline, and the version guard. (Done but packing: `AddSqlite()`, the surface, its baseline
-  and the guard came with P202/P202b; packing waits for the browser.)
+- [x] 2.1 The package, and a budget entry for `Microsoft.Data.Sqlite.Core` at the lowest version that works, measured.
+  The public surface and its baseline, and the version guard (P202/P202b; packed since P206, twelve packages).
 - [x] 2.2 The sources: DI `DbDataSource` registrations that make `SqliteConnection`s, `AddDataSource` and
   `AddDatabaseSource`. The read guard from 0.2, written down as D52.
-- [ ] 2.3 The dialect: the catalog, estimates from `sqlite_stat1`, rows keyed on rowid or the primary key, and foreign
+- [x] 2.3 The dialect: the catalog, estimates from `sqlite_stat1`, rows keyed on rowid or the primary key, and foreign
   keys, in `src/DataStudio.Sqlite/Internal/Sql/`. Hard rule 4 gains the folder.
-- [ ] 2.4 The console, and `EXPLAIN QUERY PLAN` drawn as a tree.
+- [x] 2.4 The console, and `EXPLAIN QUERY PLAN` drawn as a tree (P205A-F; its containment decided in task p9dr: none in the
+  module, SQLite's hard heap limit is the host's lever, D52).
 - [x] 2.5 The SQLite pages: Overview, Connection and Storage (P202, P203, P203b; measuring table sizes is a gated,
   audited read, REVIEW-2B).
-- [ ] 2.6 `samples/DataStudio.Sample.Sqlite`: a schema with foreign keys, a view, a trigger and an FTS5 table. (The sample
-  and its smoke test are done, P203/P203b; the browser suite's pages, the CHANGELOG and `docs/sqlite.md` remain.)
+- [x] 2.6 `samples/DataStudio.Sample.Sqlite`: a schema with foreign keys, a view, a trigger and an FTS5 table (P203/P203b); the CHANGELOG
+  and `docs/sqlite.md` (P206); a real-browser walk of every page (UI-2, fixed in P207); the browser suite (P208, P208A).
   `tests/DataStudio.Sqlite.Tests` on real files, with no Docker; the browser suite's pages; the CHANGELOG and
   `docs/sqlite.md`.
 
 ### Phase 3: the store kit (no behaviour change)
 
-- [ ] 3.1 `DataStudio.JasperFx`: move the service interfaces and models of documents, events, projections, tenants,
+- [x] 3.1 `DataStudio.JasperFx`: move the service interfaces and models of documents, events, projections, tenants,
   stores, shapes and configuration. The pages read the store module's settings through a kit seam instead of
-  `IOptions<MartenOptions>` (21 pages inject it today).
-- [ ] 3.2 Move the pages and components, compiled at `/store` and served at `/marten`. Marten's Query body and Schema
-  page stay in the Marten module.
-- [ ] 3.3 Move the logic that depends on no store: the daemon accessor over `IProjectionCoordinator`, lag history,
-  dead-letter grouping, the operation tracker, the shape-check core and the route links.
-- [ ] 3.4 Write decision D53 and the kit's `AGENTS.md`.
+  `IOptions<MartenOptions>` (21 pages inject it today). (P300, P300b, F1, F2: `IStoreSettings`, `StoreText`, `StoreRoutes`,
+  `StoreSlots`; the health history's pure types went to the core.)
+- [x] 3.2 Move the pages and components, compiled at `/store` and served at `/marten`. Marten's Query body and Schema
+  page stay in the Marten module. (G-A to G-D; the Marten health tile, Health column, what-if, accepted checks and
+  connection link are slots the module fills.)
+- [x] 3.3 Move the logic that depends on no store: the daemon accessor over `IProjectionCoordinator`, lag history,
+  dead-letter grouping, the operation tracker, the shape-check core and the route links. (F2, H: `AddStoreKit` registers
+  them. The daemon accessor stays in the Marten module, because it reads Marten's own `IProjectionCoordinator` and
+  `IDocumentStore`; the kit holds the daemon's topology, thresholds and control state.)
+- [x] 3.4 Write decision D53 and the kit's `AGENTS.md`. (TEXT-3)
 
 ### Phase 4: the Fisher module
 
-- [ ] 4.1 The package, and a budget entry for `Fisher` at `[2.0.0-rc.4, 3.0.0)`, raised to 2.0.0 at Fisher's GA. The
-  public surface and its baseline, the version guards, and `AddFisher()` refused beside `AddSqlite()`.
-- [ ] 4.2 The store registry (the `IDocumentStore` and every `AddFisherStore<T>` store) and the source provider over
-  `ITenancy`. Tenant discovery for conjoined tenancy, from `fi_streams` and the document tables.
-- [ ] 4.3 The reads, in `src/DataStudio.Fisher/Internal/Sql/`: documents, streams, events, event types, tags, natural
-  keys, dead letters and progression. D54 records 0.1's rule, and `FisherStorageEnsuringCallTests` holds it.
-- [ ] 4.4 The writes and operations, through Fisher and JasperFx, each one gated and audited.
-- [ ] 4.5 Fisher's Configuration and Schema pages.
-- [ ] 4.6 The SQLite module's seams: ownership of the `fi_` tables, relationship nodes, find by document id, stream id
-  and sequence, and nav indicators.
-- [ ] 4.7 `samples/DataStudio.Sample.Fisher`, reusing the Marten sample's events and aggregates where they name no
-  store. `tests/DataStudio.Fisher.Tests` on real files; the browser suite; the CHANGELOG and `docs/fisher.md`.
+- [x] 4.1 The package, and a budget entry for `Fisher` at `[2.0.0-rc.4, 3.0.0)`, raised to 2.0.0 at Fisher's GA. The
+  public surface and its baseline, the version guards, and `AddFisher()` refused beside `AddSqlite()`. (P401A/A2; packed as
+  the fourteenth package by P404, which also makes a stable 3.0.0 wait for Fisher 2.0.0: NU5104.)
+- [x] 4.2 The store registry (the `IDocumentStore` and every `AddFisherStore<T>` store) and the source provider over
+  `ITenancy`. Tenant discovery for conjoined tenancy, from `fi_streams` and the document tables. (P401B/B2.)
+- [x] 4.3 The reads, in `src/DataStudio.Fisher/Internal/Sql/`: documents, streams, events, event types, tags, natural
+  keys, dead letters and progression. D54 records 0.1's rule, and `FisherStorageEnsuringCallTests` holds it. (P401C/C2/C3;
+  the services behind the store kit's pages, P402-0 to P402-6.)
+- [x] 4.4 The writes and operations, through Fisher and JasperFx, each one gated and audited. (P402-2, P402-5, P402-8; every
+  write passes `FisherWriteGate`, which proves the file from the tenant.)
+- [x] 4.5 Fisher's Configuration and Schema pages. (P401D/D2, P402-6, U2.)
+- [x] 4.6 The SQLite module's seams: ownership of the `fi_` tables, relationship nodes, find by document id, stream id
+  and sequence, and nav indicators. (P401E/E2, P401G, P402-6, P402-7: the store kit's pages served at `fisher`.)
+- [x] 4.7 `samples/DataStudio.Sample.Fisher`, reusing the Marten sample's events and aggregates where they name no
+  store. `tests/DataStudio.Fisher.Tests` on real files; the browser suite; the CHANGELOG and `docs/fisher.md`. (The sample
+  and the suite: P401F/F2 and every packet since; a real-browser walk, UI-4, fixed in U1 and U2, and walked again in UI-5; the
+  browser suite: P403; the docs, the CHANGELOG and packing: P404; the fixes UI-5 and P403 found: U3 and U4.)
 
 ## How it is verified
 
-- [ ] After phases 1 and 3: every suite (fast, live, browser) is green, no `.verified.txt` of an existing package
+- [x] After phases 1 and 3: every suite (fast, live, browser) is green, no `.verified.txt` of an existing package
   changes, and every Postgres and Marten address answers as before (`FirstNavigationLiveTests`).
-- [ ] Each new package has a fence test, and the existing fences pass unchanged.
-- [ ] SQLite, a read never writes: after every page has been visited, each file's bytes, its `-wal` size and
+- [x] Each new package has a fence test, and the existing fences pass unchanged.
+- [x] SQLite, a read never writes (P208A: the browser suite's walk; the only files a read adds are the `-shm` and empty `-wal` a read-only
+  open of a WAL database makes): after every page has been visited, each file's bytes, its `-wal` size and
   `PRAGMA data_version` are unchanged, and a missing file has not been created.
-- [ ] The console's guard refuses `ATTACH`, `INSERT`, `PRAGMA journal_mode = DELETE` and `load_extension`, and stops a
-  runaway `WITH RECURSIVE` within its budget.
-- [ ] Fisher, a read never provisions: under `AutoCreate.None`, a document type whose table was never created is shown
-  as not created; visiting a runtime tenant's pages does not migrate its file.
-- [ ] `Pack` builds every package and asserts the exact pins, and `studio-ui-verifier` checks both samples in a real
-  browser.
+- [x] The console's guard refuses `ATTACH`, `INSERT`, `PRAGMA journal_mode = DELETE` and `load_extension`, and stops a
+  runaway `WITH RECURSIVE` within its budget. (Phase 2: `SqliteReadGuardTests`, `SqliteAuthorizerTests`,
+  `SqliteStatementRunnerTests`, `SqliteConsoleStatementTests`, `SqliteConsoleLimitsTests`; task p9dr's limits.)
+- [x] Fisher, a read never provisions: under `AutoCreate.None`, a document type whose table was never created is shown
+  as not created; visiting a runtime tenant's pages does not migrate its file. (P403's `FisherReadNeverProvisionsBrowserTests`:
+  every page over a folder built through Fisher with one table dropped leaves each file's bytes, `-wal` size and
+  `PRAGMA data_version` as they were, the table absent and the missing tenant's file uncreated; U4 draws the absent table as a state.)
+- [x] `Pack` builds every package and asserts the exact pins, and `studio-ui-verifier` checks both samples in a real
+  browser. (`Pack` makes fourteen, 2026-12-06; UI-2 walked the SQLite sample, UI-4 and UI-5 the Fisher sample.)
 
 ## Decisions
 

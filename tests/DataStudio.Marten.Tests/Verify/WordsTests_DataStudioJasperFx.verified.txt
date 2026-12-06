@@ -1,0 +1,482 @@
+[AddProjectionExample]
+<AddProjectionExample>
+
+[AddSnapshotExample]
+<AddSnapshotExample>
+
+[AggregateDeletedHere]
+<AggregateDeletedHere>
+
+[AggregateStreamArchived]
+<AggregateStreamArchived>
+
+[ArchiveNote]
+<ArchiveNote>
+
+[ArchivedStreamNote]
+<ArchivedStreamNote>
+
+[ColumnJsonDisagree]
+<ColumnJsonDisagree>
+
+[ColumnTypeHeader]
+<ColumnTypeHeader>
+
+[CompactionArchivedBeforeRead]
+<CompactionArchivedBeforeRead>
+
+[CompactionArchivedReason]
+<CompactionArchivedReason>
+
+[CompactionEmptyStreamIdReason]
+<CompactionEmptyStreamIdReason>
+
+[CompactionNoArchiver]
+<CompactionNoArchiver>
+
+[CompactionNotRegisteredReason]
+<CompactionNotRegisteredReason>
+
+[CompactionTagTablesRefuse]
+<CompactionTagTablesRefuse>
+
+[ConjoinedCall]
+<ConjoinedCall>
+
+[ConnectionSectionTitle]
+<ConnectionSectionTitle>
+
+[ContainmentFilterNote]
+<ContainmentFilterNote>
+
+[CrossTenantEstimateNote]
+<CrossTenantEstimateNote>
+
+[DaemonModeTitle]
+<DaemonModeTitle>
+
+[DatabaseIdentityFields]
+<DatabaseIdentityFields>
+
+[DeadLetterGroupTypeMissing]
+<DeadLetterGroupTypeMissing>
+
+[DeadLetterNotInEvents]
+<DeadLetterNotInEvents>
+
+[DeadLetterNothingLeft]
+<DeadLetterNothingLeft>
+
+[DeadLetterParkingNotice]
+<DeadLetterParkingNotice>
+
+[DeadLettersHidden]
+<DeadLettersHidden>
+
+[DeletedColumn]
+<DeletedColumn>
+
+[DeserializesIntoMappedType]
+<DeserializesIntoMappedType>
+
+[DocTypeColumn]
+<DocTypeColumn>
+
+[DotNetTypeColumn]
+<DotNetTypeColumn>
+
+[DuplicatedFieldCall]
+<DuplicatedFieldCall>
+
+[EditorStorageNote]
+<EditorStorageNote>
+
+[EngineName]
+<EngineName>
+
+[EstimatedCountLabel]
+<EstimatedCountLabel>
+
+[EstimatedCountTitle]
+<EstimatedCountTitle>
+
+[EventDeletedAggregate]
+<EventDeletedAggregate>
+
+[EventsSequence]
+<EventsSequence>
+
+[EventsTable]
+<EventsTable>
+
+[ExplainHighWaterTitle]
+<ExplainHighWaterTitle>
+
+[FloorNoneNote]
+<FloorNoneNote>
+
+[FloorsTable]
+<FloorsTable>
+
+[FloorsTableMissing]
+<FloorsTableMissing>
+
+[HStoreNoIndex]
+<HStoreNoIndex>
+
+[HStoreTagIndexName]
+<HStoreTagIndexName>
+
+[HighWaterNoReserver]
+<HighWaterNoReserver>
+
+[HighWaterTitle]
+<HighWaterTitle>
+
+[KnownTenantIdsName]
+<KnownTenantIdsName>
+
+[LastModifiedColumn]
+<LastModifiedColumn>
+
+[LinqPathLabel]
+<LinqPathLabel>
+
+[LiveDocumentsTitle]
+<LiveDocumentsTitle>
+
+[NaturalKeyTablePrefix]
+<NaturalKeyTablePrefix>
+
+[NeverAnalysedEstimateTitle]
+<NeverAnalysedEstimateTitle>
+
+[NeverAnalysedLabel]
+<NeverAnalysedLabel>
+
+[NoAggregateYet]
+<NoAggregateYet>
+
+[NoSkipColumnMessage]
+<NoSkipColumnMessage>
+
+[NoStoreAuthorized]
+<NoStoreAuthorized>
+
+[NoStoreSelected]
+<NoStoreSelected>
+
+[NoStoreTitle]
+<NoStoreTitle>
+
+[NoUpsertFunctionTitle]
+<NoUpsertFunctionTitle>
+
+[OptimisticConcurrencyFlagTitle]
+<OptimisticConcurrencyFlagTitle>
+
+[OrphanCallLead]
+<OrphanCallLead>
+
+[OrphanHandOver]
+<OrphanHandOver>
+
+[OrphanSqlNote]
+<OrphanSqlNote>
+
+[OwnAggregator]
+<OwnAggregator>
+
+[OwnEventsLabel]
+<OwnEventsLabel>
+
+[OwnEventsPrefix]
+<OwnEventsPrefix>
+
+[PickCollectionLead]
+<PickCollectionLead>
+
+[PreviewAgrees]
+<PreviewAgrees>
+
+[PreviewDisagrees]
+<PreviewDisagrees>
+
+[PreviewHeading]
+<PreviewHeading>
+
+[PreviewOnlyStoreKeeps]
+<PreviewOnlyStoreKeeps>
+
+[PreviewRefusedLead]
+<PreviewRefusedLead>
+
+[PreviewUnavailable]
+<PreviewUnavailable>
+
+[ProgressionTable]
+<ProgressionTable>
+
+[ProjectionThresholdsOption]
+<ProjectionThresholdsOption>
+
+[RawJsonNote]
+<RawJsonNote>
+
+[RebuildShardTimeoutOption]
+<RebuildShardTimeoutOption>
+
+[RebuildingNotJudged]
+<RebuildingNotJudged>
+
+[RegistrationCall]
+<RegistrationCall>
+
+[RuledOutLabel]
+<RuledOutLabel>
+
+[ScopePolicyOption]
+<ScopePolicyOption>
+
+[ServerLabel]
+<ServerLabel>
+
+[ShapeNotAnalysed]
+<ShapeNotAnalysed>
+
+[ShapeTableMissing]
+<ShapeTableMissing>
+
+[SkippingOffMessage]
+<SkippingOffMessage>
+
+[SoftDeletedBadgeTitle]
+<SoftDeletedBadgeTitle>
+
+[SoftDeletedBanner]
+<SoftDeletedBanner>
+
+[StepperArchived]
+<StepperArchived>
+
+[StepperStopsHere]
+<StepperStopsHere>
+
+[StepperTenantNote]
+<StepperTenantNote>
+
+[StopDrainUnbounded]
+<StopDrainUnbounded>
+
+[StorageEnsureNone]
+<StorageEnsureNone>
+
+[StoreOptionsName]
+<StoreOptionsName>
+
+[StoredSizeTitle]
+<StoredSizeTitle>
+
+[StreamsTable]
+<StreamsTable>
+
+[TagStorageHStore]
+<TagStorageHStore>
+
+[TagTablePrefix]
+<TagTablePrefix>
+
+[TagVersionTable]
+<TagVersionTable>
+
+[TenantPartitionedMarkAll]
+<TenantPartitionedMarkAll>
+
+[TimeTravelTenantNote]
+<TimeTravelTenantNote>
+
+[TooLargeNotice]
+<TooLargeNotice>
+
+[UnclaimedShardName]
+<UnclaimedShardName>
+
+[UpsertFunctionTitle]
+<UpsertFunctionTitle>
+
+[VersionColumn]
+<VersionColumn>
+
+[AggregateVersionPastEnd("<streamVersion>", "<version>")]
+<AggregateVersionPastEnd(<streamVersion>, <version>)>
+
+[ArchiveMessage("<id>")]
+<ArchiveMessage(<id>)>
+
+[BatchOverrideReason("<runtimeName>", "<overridden>")]
+<BatchOverrideReason(<runtimeName>, <overridden>)>
+
+[BulkSoftDeleteMessage("<alias>")]
+<BulkSoftDeleteMessage(<alias>)>
+
+[CompactionBoundedAt("<version>")]
+<CompactionBoundedAt(<version>)>
+
+[CompactionDeletesEarlier("<earlier>", "<compacted>", false, "<compactedVersion>")]
+<CompactionDeletesEarlier(<earlier>, <compacted>, False, <compactedVersion>)>
+
+[CompactionDeletesEarlier("<earlier>", "<compacted>", true, "<compactedVersion>")]
+<CompactionDeletesEarlier(<earlier>, <compacted>, True, <compactedVersion>)>
+
+[CompactionLeftOut(false, "<left>", false)]
+<CompactionLeftOut(False, <left>, False)>
+
+[CompactionLeftOut(false, "<left>", true)]
+<CompactionLeftOut(False, <left>, True)>
+
+[CompactionLeftOut(true, "<left>", false)]
+<CompactionLeftOut(True, <left>, False)>
+
+[CompactionLeftOut(true, "<left>", true)]
+<CompactionLeftOut(True, <left>, True)>
+
+[CompactionOneTenant("<tenant>")]
+<CompactionOneTenant(<tenant>)>
+
+[CompactionReads("<version>", "<name>", "<compacted>")]
+<CompactionReads(<version>, <name>, <compacted>)>
+
+[CompactionSkippedStay("<version>")]
+<CompactionSkippedStay(<version>)>
+
+[CompactionStillAt("<through>", false, "<planned>")]
+<CompactionStillAt(<through>, False, <planned>)>
+
+[CompactionStillAt("<through>", true, "<planned>")]
+<CompactionStillAt(<through>, True, <planned>)>
+
+[CompactionVersionStays("<version>", "<name>")]
+<CompactionVersionStays(<version>, <name>)>
+
+[CompactionWatermarkPast("<through>", "<planned>")]
+<CompactionWatermarkPast(<through>, <planned>)>
+
+[CorrectionReachEveryDatabase("")]
+<CorrectionReachEveryDatabase()>
+
+[CorrectionReachEveryDatabase(": <a>, <b>")]
+<CorrectionReachEveryDatabase(: <a>, <b>)>
+
+[CorrectionReachTenant("<tenantId>")]
+<CorrectionReachTenant(<tenantId>)>
+
+[DeleteEventReason("<eventTypeName>")]
+<DeleteEventReason(<eventTypeName>)>
+
+[ExplicitCoordination("<running>")]
+<ExplicitCoordination(<running>)>
+
+[FoldNotChecked("<aggregateName>", "<version>", "")]
+<FoldNotChecked(<aggregateName>, <version>, )>
+
+[FoldNotChecked("<aggregateName>", "<version>", "<reason>.")]
+<FoldNotChecked(<aggregateName>, <version>, <reason>.)>
+
+[FoldedFromTheStartReason("<aggregateName>", "<runtimeName>")]
+<FoldedFromTheStartReason(<aggregateName>, <runtimeName>)>
+
+[FoldsToNothing("<aggregateName>", "<version>")]
+<FoldsToNothing(<aggregateName>, <version>)>
+
+[ForeignCoordination("<running>")]
+<ForeignCoordination(<running>)>
+
+[HStoreIndexBacked("<indexName>")]
+<HStoreIndexBacked(<indexName>)>
+
+[LeftAloneOutcome("<aggregateName>", "<version>")]
+<LeftAloneOutcome(<aggregateName>, <version>)>
+
+[NothingToCompact("<aggregateName>", "<version>")]
+<NothingToCompact(<aggregateName>, <version>)>
+
+[OrphanRemovalCall("<name>")]
+<OrphanRemovalCall(<name>)>
+
+[OrphanRemovalCall("a"b\c")]
+<OrphanRemovalCall(a"b\c)>
+
+[ProjectionOwnedEditRefusal("<id>")]
+<ProjectionOwnedEditRefusal(<id>)>
+
+[ProjectionOwnedNote("<id>")]
+<ProjectionOwnedNote(<id>)>
+
+[RemovalAlreadyGone("<name>")]
+<RemovalAlreadyGone(<name>)>
+
+[RemoveOrphanMessage("<name>", null, null)]
+<RemoveOrphanMessage(<name>, , )>
+
+[RemoveOrphanMessage("<name>", "<databaseAutoCreate>", "<lastWritten>")]
+<RemoveOrphanMessage(<name>, <databaseAutoCreate>, <lastWritten>)>
+
+[RewindTenantNotAddressable("<tenant>")]
+<RewindTenantNotAddressable(<tenant>)>
+
+[ShapeEventColumnsMissing("<schema>", ["<column>"])]
+<ShapeEventColumnsMissing(<schema>, System.String[])>
+
+[ShapeEventColumnsMissing("<schema>", ["<column 1>", "<column 2>"])]
+<ShapeEventColumnsMissing(<schema>, System.String[])>
+
+[ShapeUnknownSubclass("<head>", "<detail>", "<typeName>")]
+<ShapeUnknownSubclass(<head>, <detail>, <typeName>)>
+
+[ShapeUnregisteredEventLoaded("<count>", "<typeName>", "<loaded>", "<clr>")]
+<ShapeUnregisteredEventLoaded(<count>, <typeName>, <loaded>, <clr>)>
+
+[SoftDeleteDocumentTail("<table>")]
+<SoftDeleteDocumentTail(<table>)>
+
+[StopDrainBounded("<drain>")]
+<StopDrainBounded(<drain>)>
+
+[StorageEnsureEveryDatabase("<mode>")]
+<StorageEnsureEveryDatabase(<mode>)>
+
+[StorageEnsureTenant("<mode>")]
+<StorageEnsureTenant(<mode>)>
+
+[StreamOrderExplanation(true, "<appendMode>")]
+<StreamOrderExplanation(True, <appendMode>)>
+
+[StreamOrderExplanation(false, "<appendMode>")]
+<StreamOrderExplanation(False, <appendMode>)>
+
+[SubscriptionNotRecognised("<projection>", null)]
+<SubscriptionNotRecognised(<projection>, )>
+
+[SubscriptionNotRecognised("<projection>", "<tenantId>")]
+<SubscriptionNotRecognised(<projection>, <tenantId>)>
+
+[TagTableNoIndex("<table>")]
+<TagTableNoIndex(<table>)>
+
+[TaggedStreamRefused(null)]
+<TaggedStreamRefused()>
+
+[TaggedStreamRefused("<table>")]
+<TaggedStreamRefused(<table>)>
+
+[TagsDeferred("<table>", 1234567)]
+<TagsDeferred(<table>, 1234567)>
+
+[TenantPartitionedMark("<tenant>")]
+<TenantPartitionedMark(<tenant>)>
+
+[TenantReachMark("<tenant>")]
+<TenantReachMark(<tenant>)>
+
+[TenantRowWithoutPartitioning("<projection>")]
+<TenantRowWithoutPartitioning(<projection>)>

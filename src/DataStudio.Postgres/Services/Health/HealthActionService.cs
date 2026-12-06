@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using DataStudio.Database.Services.Health;
 
 using Microsoft.Extensions.Logging;
 

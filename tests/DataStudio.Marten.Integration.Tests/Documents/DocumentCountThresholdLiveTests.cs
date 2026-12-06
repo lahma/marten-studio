@@ -1,10 +1,7 @@
-using Marten;
-
-using DataStudio.Marten.Services.Documents;
-
-using Npgsql;
-using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services.Database;
+using DataStudio.Postgres.Internal.Sql;
+using Marten;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 

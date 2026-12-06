@@ -1,9 +1,9 @@
 using System.Globalization;
+using DataStudio.Database.Services.Health;
 
 using JasperFx.Events.Daemon;
 
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Services.Health.Checks;

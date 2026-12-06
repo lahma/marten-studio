@@ -1,7 +1,5 @@
-using JasperFx;
-
 using DataStudio.Marten.Integration.Tests.Health;
-using DataStudio.Marten.Services.Projections;
+using JasperFx;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 

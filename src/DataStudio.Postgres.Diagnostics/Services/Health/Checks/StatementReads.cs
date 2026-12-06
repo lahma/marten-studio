@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using DataStudio.Database.Services.Health;
 
 using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;

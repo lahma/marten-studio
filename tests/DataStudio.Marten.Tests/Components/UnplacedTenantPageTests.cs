@@ -3,8 +3,6 @@ using Bunit;
 using DataStudio.Components;
 using JasperFx.Descriptors;
 
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Tests.Documents;
 using DataStudio.Marten.Tests.Support;
 
@@ -14,10 +12,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 using DataStudio.Database.Services;
 
-using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
-using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
-using StreamDetail = DataStudio.Marten.Components.Pages.Events.StreamDetail;
-using StreamState = DataStudio.Marten.Services.Events.StreamState;
+using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
+using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
+using StreamDetail = DataStudio.StoreKit.Components.Pages.Events.StreamDetail;
+using StreamState = DataStudio.StoreKit.Services.Events.StreamState;
 using DataStudio.Database.Components;
 
 namespace DataStudio.Marten.Tests.Components;
@@ -98,8 +96,8 @@ public class UnplacedTenantPageTests
         await context.State.EnsureInitializedAsync(Token);
         context.Navigate("studio/marten/documents?tenant=initech");
 
-        IRenderedComponent<DataStudio.Marten.Components.Pages.Documents.Documents> page =
-            context.Render<DataStudio.Marten.Components.Pages.Documents.Documents>();
+        IRenderedComponent<DataStudio.StoreKit.Components.Pages.Documents.Documents> page =
+            context.Render<DataStudio.StoreKit.Components.Pages.Documents.Documents>();
         page.WaitForAssertion(() => context.Catalog.DescribeCalls.Should().NotBeEmpty("the tenant is looked for in the store's databases"));
         page.WaitForAssertion(() => page.FindAll(".ms-rail-name").Should().NotBeEmpty());
         int searched = context.Catalog.DescribeCalls.Count;

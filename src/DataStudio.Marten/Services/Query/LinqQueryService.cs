@@ -1263,7 +1263,7 @@ internal sealed class LinqQueryService : ILinqQueryService
 
         try
         {
-            IReadOnlyList<PostgresIndex> indexes = await indexCatalog.GetAsync(connection, table.Schema, table.Table, cancellationToken)
+            IReadOnlyList<StoreIndex> indexes = await indexCatalog.GetAsync(connection, table.Schema, table.Table, cancellationToken)
                 .ConfigureAwait(false);
             DocumentTableInfo physical = table.WithPhysicalColumns(
                 await columnCatalog.GetAsync(connection, table.Schema, table.Table, cancellationToken).ConfigureAwait(false));

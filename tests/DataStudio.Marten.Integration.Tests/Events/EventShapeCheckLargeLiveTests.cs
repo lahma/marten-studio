@@ -1,16 +1,9 @@
-using JasperFx.Events;
-
-using Marten;
-
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Shapes;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
-
 using DataStudio.Postgres.Internal.Sql;
-
+using JasperFx.Events;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using static DataStudio.Marten.Integration.Tests.Events.EventShapeLiveSupport;
 
 namespace DataStudio.Marten.Integration.Tests.Events;

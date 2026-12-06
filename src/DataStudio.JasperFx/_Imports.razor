@@ -1,0 +1,33 @@
+@* Blazor's event handlers and two-way binding are directive attributes contributed by tag helpers in
+   Microsoft.AspNetCore.Components.Web, and a tag helper only applies where its namespace is in scope.
+   Without this file the Razor compiler does not recognize @onclick, @bind, @oninput, @onchange or
+   @onkeydown and emits each one as a literal HTML attribute, silently -- nothing in the build says so.
+   Keep these usings; a component that compiles with a dead click handler is worse than one that fails. *@
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@using DataStudio.Components
+@using DataStudio.Components.Json
+@using DataStudio.Components.Layout
+@using DataStudio.Components.Shared
+@using DataStudio.Services
+@using DataStudio.Services.Settings
+@using DataStudio.Database.Components
+@using DataStudio.Database.Components.Shared
+@using DataStudio.Database.Services
+@using DataStudio.Database.Services.Settings
+@using DataStudio.Database.Services.Query
+@using DataStudio.Database.Services.Sources
+@using DataStudio.Database.Services.Database
+@using DataStudio.StoreKit.Services
+@using DataStudio.StoreKit.Services.Configuration
+@using DataStudio.StoreKit.Services.Documents
+@using DataStudio.StoreKit.Services.Events
+@using DataStudio.StoreKit.Services.Find
+@using DataStudio.StoreKit.Services.Projections
+@using DataStudio.StoreKit.Services.Query
+@using DataStudio.StoreKit.Services.Settings
+@using DataStudio.StoreKit.Services.Shapes
+@using DataStudio.StoreKit.Services.Tenants
+@using DataStudio.StoreKit.Components.Slots

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
@@ -70,7 +69,6 @@ internal interface ISqliteStorageReader
 internal sealed class SqliteStorageReader : ISqliteStorageReader
 {
     private readonly StudioSourceResolver resolver;
-    private readonly IOptions<SqliteOptions> options;
     private readonly ILogger<SqliteStorageReader> logger;
     private readonly StudioCapabilityGuard capabilities;
     private readonly DatabaseAccess access;
@@ -80,7 +78,6 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
 
     public SqliteStorageReader(
         StudioSourceResolver resolver,
-        IOptions<SqliteOptions> options,
         ILogger<SqliteStorageReader> logger,
         StudioCapabilityGuard capabilities,
         DatabaseAccess access,
@@ -89,7 +86,6 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
         TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(resolver);
-        ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(capabilities);
         ArgumentNullException.ThrowIfNull(access);
@@ -97,7 +93,6 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
         ArgumentNullException.ThrowIfNull(settings);
 
         this.resolver = resolver;
-        this.options = options;
         this.logger = logger;
         this.capabilities = capabilities;
         this.access = access;
@@ -111,7 +106,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        (SqliteDatabase? database, string? refusal) = await SqlitePageSource.ResolveAsync(resolver, scope, SqliteWords.StorageNotAuthorized, cancellationToken).ConfigureAwait(false);
+        (SqliteDatabase? database, string? refusal) = await SqlitePageSource.ResolveAsync(resolver, scope, SqliteOptionWords.StorageNotAuthorized(settings.OptionsTypeName, settings.Text.ScopePolicyName), cancellationToken).ConfigureAwait(false);
 
         if (database is null)
         {
@@ -120,7 +115,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
 
         try
         {
-            SqliteStatementRunner runner = new(options.Value.QueryTimeout, timeProvider);
+            SqliteStatementRunner runner = new(settings.QueryTimeout, timeProvider);
             SqliteStorageFacts facts = await runner.RunAsync(database, SqlitePageQueries.ReadStorageFacts, cancellationToken).ConfigureAwait(false);
 
             // The files are measured at the path SQLite itself reports for main (an absolute one, with a URI's escapes decoded), never at the host's Data Source resolved against this
@@ -173,7 +168,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
 
         try
         {
-            SqliteStatementRunner runner = new(options.Value.QueryTimeout, timeProvider);
+            SqliteStatementRunner runner = new(settings.QueryTimeout, timeProvider);
 
             // One call, one connection: the probe and the measurement are the same read, so a library without dbstat is told before any page is read.
             IReadOnlyList<SqliteTableSize>? tables = await runner.RunAsync<IReadOnlyList<SqliteTableSize>?>(
@@ -208,7 +203,7 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
         {
             Debug(exception, "table sizes", database);
 
-            string sentence = SqliteWords.MeasurementStopped(SqliteReadConnection.Seconds(options.Value.QueryTimeout), SqliteText.OptionsName);
+            string sentence = SqliteWords.MeasurementStopped(SqliteReadConnection.Seconds(settings.QueryTimeout), settings.OptionsTypeName);
             audit.Record(SqliteWords.MeasureAction, target, succeeded: false, sentence, StudioCapability.BrowseDatabase, tenantless);
 
             return new SqliteTableSizesRead(null, null, sentence, timeProvider.GetUtcNow());
@@ -231,8 +226,8 @@ internal sealed class SqliteStorageReader : ISqliteStorageReader
     {
         DatabaseRefusal.ReadOnly => SqliteWords.MeasureReadOnly(settings.ReadOnlyOption(), capabilities.EveryCapabilityOff),
         DatabaseRefusal.CapabilityOff => SqliteWords.MeasureCapabilityOff(settings.CapabilityOption(StudioCapability.BrowseDatabase)),
-        DatabaseRefusal.StorePolicy => SqliteWords.StorageNotAuthorized,
-        DatabaseRefusal.WritePolicy => SqliteWords.MeasureNotAuthorized,
+        DatabaseRefusal.StorePolicy => SqliteOptionWords.StorageNotAuthorized(settings.OptionsTypeName, settings.Text.ScopePolicyName),
+        DatabaseRefusal.WritePolicy => SqliteOptionWords.MeasureNotAuthorized(settings.OptionsTypeName),
         _ => grant.Reason ?? SqliteWords.ReadsOnlyItsOwnDatabases,
     };
 

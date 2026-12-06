@@ -1,16 +1,12 @@
 using System.Diagnostics;
 using System.Text.Json;
-
-using Marten;
-
 using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Integration.Tests.Database;
 using DataStudio.Marten.Services.Schema;
-
-using Microsoft.Extensions.DependencyInjection;
-
-using Npgsql;
 using DataStudio.Postgres.Internal.Sql;
+using Marten;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Schema;
 

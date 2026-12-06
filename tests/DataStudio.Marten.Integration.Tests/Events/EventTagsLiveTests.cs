@@ -1,27 +1,20 @@
 using System.Text.Json;
-
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Query;
+using DataStudio.Marten.Internal.Sql;
+using DataStudio.Marten.Services.Events;
+using DataStudio.Postgres.Internal.Sql;
 using JasperFx;
 using JasperFx.Events;
 using JasperFx.MultiTenancy;
-
 using Marten;
 using Marten.Events;
-
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Events;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-
 using Npgsql;
-
 using NpgsqlTypes;
-
 // JasperFx.Events has an EventTag of its own (what Marten appends); the studio's is what a read returns.
-using EventTag = DataStudio.Marten.Services.Events.EventTag;
-using DataStudio.Postgres.Internal.Sql;
-using DataStudio.Database.Services;
-using DataStudio.Database.Services.Query;
+using EventTag = DataStudio.StoreKit.Services.Events.EventTag;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
 

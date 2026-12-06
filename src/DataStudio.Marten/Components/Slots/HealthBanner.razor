@@ -1,0 +1,212 @@
+@using DataStudio.Marten.Services.Health
+@using DataStudio.Postgres.Components.Pages.Health
+@using DataStudio.Postgres.Services.Health
+@using DataStudio.StoreKit.Components.Slots
+@using Microsoft.Extensions.Logging
+@inherits DataStudio.Components.StudioDisplayComponent
+@implements IDisposable
+@inject IHealthService Health
+@inject StudioPreferences Preferences
+@inject ILogger<HealthBanner> Logger
+
+@* The health advisor's banners for one page, from its last regular sweep - read from its cache, never by starting one. With no recent sweep there is nothing here, and nothing here claims
+   the store is healthy either: absence is "not checked", not "fine". The kit's pages host this component through StoreSlots.HealthBanner; each page's markup is its own, byte for byte
+   (the Layout parameter), and the Silent layout draws nothing and only reports what it read. *@
+@if (!string.Equals(Layout, StoreHealthBannerSlot.Silent, StringComparison.Ordinal))
+{
+    @foreach (HealthReportFinding finding in findings)
+    {
+        bool critical = finding.Severity == HealthSeverity.Critical;
+
+        @if (string.Equals(Layout, StoreHealthBannerSlot.EventTypes, StringComparison.Ordinal))
+        {
+            <section class="@("ms-alert ms-health-banner ms-event-types-health ms-health-banner-" + finding.Code.ToLowerInvariant() + (critical ? " ms-alert-error" : " ms-alert-warning"))"
+                     role="@(critical ? "alert" : "status")"
+                     aria-label="@("Health finding " + finding.Code)"
+                     @key="finding.MuteKey">
+                <div class="ms-alert-content">
+                    <p class="ms-health-banner-title">
+                        <span class="@HealthPresentation.ChipClass(finding.Severity)">@HealthPresentation.Label(finding.Severity)</span>
+                        <code class="ms-health-banner-code">@finding.Code</code>
+                        @finding.Finding.Title
+                    </p>
+                    <p class="ms-event-types-health-why">@finding.Finding.WhyItMatters</p>
+                    <p class="ms-muted ms-health-banner-meta">
+                        From the health advisor's check at @Preferences.FormatInSelectedTimeZone(finding.Finding.MeasuredAt).
+                        <a class="ms-health-banner-link" href="@HealthLinks.ToFinding(scope, finding)">Why, and what to change</a>
+                    </p>
+                </div>
+            </section>
+        }
+        else
+        {
+            <section class="@("ms-alert ms-health-banner ms-health-banner-" + finding.Code.ToLowerInvariant() + (critical ? " ms-alert-error" : " ms-alert-warning"))"
+                     role="@(critical ? "alert" : "status")"
+                     aria-label="@("Health finding " + finding.Code)"
+                     @key="finding.MuteKey">
+                <div class="ms-alert-content">
+                    <p class="ms-health-banner-title">
+                        <span class="@HealthPresentation.ChipClass(finding.Severity)">@finding.Severity</span>
+                        <code class="ms-health-banner-code">@finding.Code</code>
+                        @finding.Finding.Title
+                    </p>
+                    <p class="ms-muted ms-health-banner-meta">
+                        From the health advisor's check at @Preferences.FormatInSelectedTimeZone(finding.Finding.MeasuredAt).
+                        <a class="ms-health-banner-link" href="@HealthLinks.ToFinding(scope, finding)">Why, and what to change</a>
+                    </p>
+
+                    @if (FindingActions is { } actions)
+                    {
+                        @actions(finding.Code)
+                    }
+                </div>
+            </section>
+        }
+    }
+}
+
+@code {
+    /// <summary>The store the findings are read for; <see langword="null" /> draws nothing.</summary>
+    [Parameter]
+    public string? StoreKey { get; set; }
+
+    /// <summary>The database id.</summary>
+    [Parameter]
+    public string DatabaseId { get; set; } = string.Empty;
+
+    /// <summary>The tenant id, or <see langword="null" />.</summary>
+    [Parameter]
+    public string? TenantId { get; set; }
+
+    /// <summary>The check codes to read and draw.</summary>
+    [Parameter]
+    public IReadOnlyCollection<string> Codes { get; set; } = [];
+
+    /// <summary>Which page's markup to draw (<see cref="StoreHealthBannerSlot.EventTypes" />, <see cref="StoreHealthBannerSlot.Projections" /> or <see cref="StoreHealthBannerSlot.Silent" />).</summary>
+    [Parameter]
+    public string Layout { get; set; } = StoreHealthBannerSlot.EventTypes;
+
+    /// <summary>What the page draws under a finding's banner; its argument is the finding's code.</summary>
+    [Parameter]
+    public RenderFragment<string>? FindingActions { get; set; }
+
+    /// <summary>A number the page raises whenever it wants the cache read again; a change re-reads, the same value does not.</summary>
+    [Parameter]
+    public long Refresh { get; set; }
+
+    /// <summary>
+    /// Raised with each finding's code, title and subject when what was read for the scope the slot is given first arrives, and whenever what it read changes (the code, subject and title of each finding) - never for a re-read that found the same,
+    /// so a poll that changes nothing re-renders the slot alone and not the page that hosts it.
+    /// </summary>
+    [Parameter]
+    public EventCallback<IReadOnlyList<(string Code, string Title, string? Subject)>> OnFindings { get; set; }
+
+    private StudioScope? scope => StoreSlotScope.Read(StoreKey, DatabaseId, TenantId);
+
+    private readonly CancellationTokenSource disposal = new();
+    private IReadOnlyList<HealthReportFinding> findings = [];
+    private (StudioScope? Scope, string Codes, long Refresh)? loadedFor;
+
+    // What OnFindings last carried for the current scope (each finding's code, subject and title); null until the first report for it. The subjects and titles are in it because the rebuild dialog words its D08
+    // warnings by them: a later sweep that finds the same code about another projection, or says another thing about it, must reach the page.
+    private string? reportedFindings;
+
+    // The read in flight: a newer one cancels it, and a result that is no longer the current read's is dropped.
+    private CancellationTokenSource? current;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (StudioScope? Scope, string Codes, long Refresh) wanted = (scope, string.Join('|', Codes), Refresh);
+
+        if (loadedFor == wanted)
+        {
+            return;
+        }
+
+        bool scopeChanged = loadedFor is not { } before || before.Scope != wanted.Scope;
+
+        loadedFor = wanted;
+        current?.Cancel();
+
+        if (scopeChanged)
+        {
+            // Another scope's findings are never drawn under this one's: they go before the read starts, and the page is told of it when the new read arrives.
+            findings = [];
+            reportedFindings = null;
+        }
+
+        if (scope is not { } read)
+        {
+            current = null;
+            findings = [];
+
+            if (reportedFindings is { Length: > 0 })
+            {
+                await ReportAsync();
+            }
+
+            return;
+        }
+
+        CancellationTokenSource reading = CancellationTokenSource.CreateLinkedTokenSource(disposal.Token);
+        current = reading;
+        IReadOnlyList<HealthReportFinding> found;
+
+        try
+        {
+            found = await Health.CachedFindingsAsync(read, Codes, reading.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            // A banner is a decoration: one that could not be read is no banner, never a broken page - and no banner is never a claim that the store is healthy.
+            // Debug: the page loses only a decoration, and the advisor logs its own failures where they happen.
+            Logger.LogDebug(exception, "Data Studio could not read the health advisor's cached findings for a banner");
+            found = [];
+        }
+        finally
+        {
+            if (ReferenceEquals(current, reading))
+            {
+                current = null;
+            }
+
+            reading.Dispose();
+        }
+
+        if (reading.IsCancellationRequested)
+        {
+            // A newer read - another scope, other codes, a new Refresh - cancelled this one and owns the slot now, whether or not the service honoured the token.
+            return;
+        }
+
+        findings = found;
+        await ReportAsync();
+    }
+
+    private async Task ReportAsync()
+    {
+        string pairs = string.Join('\n', findings.Select(static x => x.Code + '\u001f' + x.Finding.Subject + '\u001f' + x.Finding.Title));
+
+        if (string.Equals(reportedFindings, pairs, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        reportedFindings = pairs;
+
+        IReadOnlyList<(string Code, string Title, string? Subject)> reported =
+            [.. findings.Select(static x => (x.Code, x.Finding.Title, x.Finding.Subject))];
+
+        await OnFindings.InvokeAsync(reported);
+    }
+
+    public void Dispose()
+    {
+        disposal.Cancel();
+        disposal.Dispose();
+    }
+}

@@ -225,12 +225,13 @@ public class StorageEnsuringCallTests
     /// <c>FetchStreamAsync</c> (<c>DocumentStore.DocumentDiagnostics*.cs</c> at <c>V9.54.1</c>), each of which ensures
     /// storage, where the studio has its own reads of the same things. The one exception is the write preview,
     /// <c>PreviewDocumentJsonAsync</c>: read at <c>V9.57.0</c> it deserializes the edit and serializes it back, opens no
-    /// session and no connection (<c>DocumentStore.DocumentDiagnosticsWriter.cs</c>), which <c>MartenEditPreviewTests</c>
-    /// holds against a store whose host does not resolve.
+    /// session and no connection (<c>DocumentStore.DocumentDiagnosticsWriter.cs</c>), which <c>StoreEditPreviewTests</c>
+    /// holds against a store whose host does not resolve. The call is the store kit's (<c>StoreEditPreview</c>, which any store module's preview goes through), so this fence reads the kit's
+    /// assembly as well as the module's.
     /// </summary>
     private static readonly (string Call, string Needs)[] AllowedDocumentDiagnosticsCalls =
     [
-        ("DataStudio.Marten.Services.Documents.MartenEditPreview: PreviewDocumentJsonAsync",
+        ("DataStudio.StoreKit.Services.Documents.StoreEditPreview: PreviewDocumentJsonAsync",
             "nothing: it opens no session and no connection, so it ensures no storage and needs no capability of its own "
             + "(the edit preview is behind EditDocuments, and is advisory)"),
     ];
@@ -388,10 +389,12 @@ public class StorageEnsuringCallTests
             "IDocumentStoreDiagnostics is in JasperFx from 2.74.0, the floor's, so the fence has something to fence");
 
         IlScan.Result scan = IlScan.Scan(typeof(MartenOptions).Assembly, IlScan.IsOnTheDocumentDiagnostics);
+        IlScan.Result kit = IlScan.Scan(typeof(DataStudio.StoreKit.StoreKitAssembly).Assembly, IlScan.IsOnTheDocumentDiagnostics);
 
         scan.Unresolved.Should().BeEmpty();
+        kit.Unresolved.Should().BeEmpty();
 
-        string[] calls = [.. scan.Calls.Keys.Select(static x => x.Type + ": " + x.Member).Distinct().Order(StringComparer.Ordinal)];
+        string[] calls = [.. scan.Calls.Keys.Concat(kit.Calls.Keys).Select(static x => x.Type + ": " + x.Member).Distinct().Order(StringComparer.Ordinal)];
         string[] allowed = [.. AllowedDocumentDiagnosticsCalls.Select(static x => x.Call)];
 
         calls.Except(allowed, StringComparer.Ordinal).Should().BeEmpty(
@@ -629,7 +632,9 @@ public class StorageEnsuringCallTests
     /// <summary>Every source call the shipped tree makes, counted by file and member.</summary>
     private static Dictionary<(string File, string Member), int> SourceCalls()
     {
-        string[] files = SourceScanner.ShippedSourceFiles();
+        // Not the Fisher module's, which has a scan of its own over its own banned list (FisherStorageEnsuringCallTests, D54): it calls Fisher's and JasperFx's members of these names only where it
+        // names each call and what gates it.
+        string[] files = [.. SourceScanner.ShippedSourceFiles().Where(static x => !SourceScanner.Relative(x).StartsWith("src/DataStudio.Fisher/", StringComparison.Ordinal))];
         files.Should().NotBeEmpty("scanning nothing would pass for the wrong reason");
 
         Dictionary<(string File, string Member), int> found = new();

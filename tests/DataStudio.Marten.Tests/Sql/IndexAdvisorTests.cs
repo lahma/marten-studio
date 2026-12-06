@@ -1,4 +1,3 @@
-using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Database.Services.Query;
 
@@ -215,7 +214,7 @@ public class IndexAdvisorTests
     {
         var verdict = IndexAdvisor.EvaluateSort(
             SqlTestTables.FullyFeatured(),
-            [new PostgresIndex("pk", PrimaryKey)],
+            [new StoreIndex("pk", PrimaryKey)],
             new DocumentColumn.Metadata(DocumentMetadataColumn.LastModified));
 
         verdict.Level.ToString().Should().Be("Red");
@@ -234,7 +233,7 @@ public class IndexAdvisorTests
 
         var verdict = IndexAdvisor.EvaluateSort(
             SqlTestTables.FullyFeatured(),
-            [new PostgresIndex("lm", LastModifiedIndex)],
+            [new StoreIndex("lm", LastModifiedIndex)],
             new DocumentColumn.Metadata(DocumentMetadataColumn.LastModified));
 
         verdict.Level.ToString().Should().Be("Green");
@@ -264,7 +263,7 @@ public class IndexAdvisorTests
 
         var verdict = IndexAdvisor.Evaluate(
             SqlTestTables.Hierarchy(),
-            [new PostgresIndex("pk", PrimaryKey), new PostgresIndex("doctype", DocTypeIndex)],
+            [new StoreIndex("pk", PrimaryKey), new StoreIndex("doctype", DocTypeIndex)],
             new DocumentPredicate.SubclassIs("sqltestvipcustomer"));
 
         verdict.Level.ToString().Should().Be("Green");
@@ -285,7 +284,7 @@ public class IndexAdvisorTests
     {
         var verdict = IndexAdvisor.Evaluate(
             SqlTestTables.Hierarchy(),
-            [new PostgresIndex("pk", PrimaryKey)],
+            [new StoreIndex("pk", PrimaryKey)],
             new DocumentPredicate.SubclassIs("sqltestvipcustomer"));
 
         verdict.Level.ToString().Should().Be("Amber");
@@ -306,7 +305,7 @@ public class IndexAdvisorTests
     {
         var advice = IndexAdvisor.Evaluate(
             SqlTestTables.FullyFeatured(),
-            [new PostgresIndex("pk", PrimaryKey), new PostgresIndex("email", EmailIndex)],
+            [new StoreIndex("pk", PrimaryKey), new StoreIndex("email", EmailIndex)],
             SearchGrammar.Parse("id:7 email = bob urgent").Predicates);
 
         advice.Predicates.Select(x => x.Verdict.Level.ToString()).Should().Equal("Green", "Green", "Red");
@@ -318,7 +317,7 @@ public class IndexAdvisorTests
     {
         var advice = IndexAdvisor.Evaluate(
             SqlTestTables.FullyFeatured(),
-            [new PostgresIndex("pk", PrimaryKey)],
+            [new StoreIndex("pk", PrimaryKey)],
             SearchGrammar.Parse("id:7").Predicates,
             new DocumentColumn.Metadata(DocumentMetadataColumn.LastModified));
 
@@ -343,7 +342,7 @@ public class IndexAdvisorTests
 
     private static IndexVerdict Evaluate(string search, string[] definitions)
     {
-        var indexes = definitions.Select((x, i) => new PostgresIndex("index_" + i, x)).ToArray();
+        var indexes = definitions.Select((x, i) => new StoreIndex("index_" + i, x)).ToArray();
 
         return IndexAdvisor.Evaluate(
             SqlTestTables.FullyFeatured(), indexes, SearchGrammar.Parse(search).Predicates).Predicates.Single().Verdict;

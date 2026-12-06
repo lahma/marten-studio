@@ -37,6 +37,8 @@ public class PostgresVersionGuardTests
 
     private static readonly Assembly Kit = typeof(DataStudio.Database.Services.Settings.DatabaseKitRegistration).Assembly;
 
+    private static readonly Assembly StoreKit = typeof(DataStudio.StoreKit.StoreKitAssembly).Assembly;
+
     private static readonly Dictionary<short, OpCode> ByValue = typeof(OpCodes)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .Select(static field => (OpCode) field.GetValue(null)!)
@@ -63,6 +65,9 @@ public class PostgresVersionGuardTests
 
         PostgresVersionGuard.InformationalVersion(Kit).Should().Be(PostgresVersionGuard.InformationalVersion(Marten),
             "and the database kit: one build stamps all six");
+
+        PostgresVersionGuard.InformationalVersion(StoreKit).Should().Be(PostgresVersionGuard.InformationalVersion(Marten),
+            "and the store kit: one build stamps all seven");
 
         FluentActions.Invoking(() => PostgresVersionGuard.Ensure()).Should().NotThrow();
         FluentActions.Invoking(() => new ServiceCollection().AddDataStudio().AddMarten()).Should().NotThrow();
@@ -163,6 +168,46 @@ public class PostgresVersionGuardTests
             .And.Contain("CentralPackageTransitivePinningEnabled")
             .And.Contain($"pin DataStudio.Database to {required}")
             .And.Contain("let DataStudio.Postgres bring it");
+    }
+
+    [Fact]
+    public void A_missing_store_kit_is_refused_and_the_central_pin_is_named()
+    {
+        var missing = new FileNotFoundException("Could not load file or assembly 'DataStudio.JasperFx'.", "DataStudio.JasperFx");
+        string required = PostgresVersionGuard.ReleaseVersion(Marten);
+
+        InvalidOperationException refusal = FluentActions
+            .Invoking(() => PostgresVersionGuard.Ensure(
+                Marten, () => Shared, () => Engine, () => typeof(DataStudio.Components.StudioRoutes).Assembly, () => Core, () => Kit, () => throw missing))
+            .Should().Throw<InvalidOperationException>().Which;
+
+        refusal.InnerException.Should().BeSameAs(missing);
+        refusal.Message.Should()
+            .Contain($"DataStudio.Marten {required} needs DataStudio.JasperFx {required} exactly")
+            .And.Contain("central PackageVersion for DataStudio.JasperFx at another version")
+            .And.Contain("CentralPackageTransitivePinningEnabled")
+            .And.Contain($"pin DataStudio.JasperFx to {required}")
+            .And.Contain("let DataStudio.Marten bring it");
+    }
+
+    [Fact]
+    public void Another_store_kit_version_is_refused_and_named()
+    {
+        FluentActions.Invoking(() => PostgresVersionGuard.Ensure(
+                WithVersion("0.5.0"), () => WithVersion("0.5.0"), () => WithVersion("0.5.0"), () => WithVersion("0.5.0"), () => WithVersion("0.5.0"), () => WithVersion("0.5.0"), () => WithVersion("0.5.1")))
+            .Should().Throw<InvalidOperationException>()
+            .Which.Message.Should()
+            .Contain("DataStudio.Marten 0.5.0 needs DataStudio.JasperFx 0.5.0 exactly, and found DataStudio.JasperFx 0.5.1.")
+            .And.Contain("central PackageVersion or a PackageReference for DataStudio.JasperFx must say 0.5.0");
+    }
+
+    [Fact]
+    public void The_store_kit_is_checked_after_the_database_kit()
+    {
+        FluentActions.Invoking(() => PostgresVersionGuard.Ensure(
+                WithVersion("0.5.0"), () => WithVersion("0.5.0"), () => WithVersion("0.5.0"), () => WithVersion("0.5.0"), () => WithVersion("0.5.0"), () => WithVersion("0.5.1"), () => WithVersion("0.5.2")))
+            .Should().Throw<InvalidOperationException>()
+            .Which.Message.Should().Contain("needs DataStudio.Database 0.5.0 exactly");
     }
 
     [Fact]
@@ -379,6 +424,10 @@ public class PostgresVersionGuardTests
         healthCheck.Should().NotBeNull();
         PostgresMembersIn(services).Should().Contain(static x => x.Contains(nameof(StudioCoreRegistration), StringComparison.Ordinal));
         PostgresMembersIn(healthCheck).Should().Contain(static x => x.Contains("HealthExportRunner", StringComparison.Ordinal));
+
+        // The store kit is inside the scan too (P301-F1): AddMartenServices calls its registration, which only a scan that counts the kit's assembly can see.
+        PostgresMembersIn(services).Should().Contain(static x => x.Contains(nameof(DataStudio.StoreKit.Services.StoreKitRegistration), StringComparison.Ordinal));
+        PostgresMembersIn(AddMarten).Should().NotContain(static x => x.Contains("StoreKit", StringComparison.Ordinal), "AddMarten's own body names no store-kit type");
     }
 
     [Fact]
@@ -392,8 +441,9 @@ public class PostgresVersionGuardTests
         MethodInfo loadShell = typeof(PostgresVersionGuard).GetMethod("LoadShell", Declared)!;
         MethodInfo loadCore = typeof(PostgresVersionGuard).GetMethod("LoadDatabaseCore", Declared)!;
         MethodInfo loadKit = typeof(PostgresVersionGuard).GetMethod("LoadDatabaseKit", Declared)!;
+        MethodInfo loadStoreKit = typeof(PostgresVersionGuard).GetMethod("LoadStoreKit", Declared)!;
 
-        foreach (MethodInfo method in new[] { services, healthCheck, ensure, load, loadEngine, loadShell, loadCore, loadKit })
+        foreach (MethodInfo method in new[] { services, healthCheck, ensure, load, loadEngine, loadShell, loadCore, loadKit, loadStoreKit })
         {
             method.Should().NotBeNull();
             method.MethodImplementationFlags.HasFlag(MethodImplAttributes.NoInlining).Should().BeTrue(
@@ -533,5 +583,6 @@ public class PostgresVersionGuardTests
             || string.Equals(type.Assembly.GetName().Name, "DataStudio.Postgres.Diagnostics", StringComparison.Ordinal)
             || string.Equals(type.Assembly.GetName().Name, PostgresVersionGuard.ShellAssemblyName, StringComparison.Ordinal)
             || string.Equals(type.Assembly.GetName().Name, PostgresVersionGuard.DatabaseCoreAssemblyName, StringComparison.Ordinal)
-            || string.Equals(type.Assembly.GetName().Name, PostgresVersionGuard.DatabaseKitAssemblyName, StringComparison.Ordinal));
+            || string.Equals(type.Assembly.GetName().Name, PostgresVersionGuard.DatabaseKitAssemblyName, StringComparison.Ordinal)
+            || string.Equals(type.Assembly.GetName().Name, PostgresVersionGuard.StoreKitAssemblyName, StringComparison.Ordinal));
 }

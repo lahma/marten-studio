@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Fisher module's own fast suite: no Docker. It builds real SQLite files with Fisher inside the tests (temporary folders, removed after) and reads them as the module does. The module
+       brings the SQLite pages over a Fisher store, so the fence, the guard, the words, the surface and the one-database-module rule are what it holds, with the store registry and sources, the
+       reads of Fisher's tables, and the seams that say which tables of a file are the store's. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!-- Global usings, as in DataStudio.Sqlite.Tests: `Xunit` comes from Verify.XunitV3's build props. -->
+  <ItemGroup>
+    <Using Include="AwesomeAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="GitHubActionsTestLogger" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="bunit" />
+    <PackageReference Include="Verify.XunitV3" />
+    <PackageReference Include="PublicApiGenerator" />
+    <!-- Only for Browser/: the browser suite walks the Fisher sample in Chromium (D19), with no Docker. -->
+    <PackageReference Include="Microsoft.Playwright" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DataStudio.Fisher/DataStudio.Fisher.csproj" />
+    <!-- Only for FisherSampleHostTests: the sample is built, and started from its own build output as a child process (it needs no Docker), as the SQLite tests do for theirs. -->
+    <ProjectReference Include="../../samples/DataStudio.Sample.Fisher/DataStudio.Sample.Fisher.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/RepositoryRoot.cs" Link="Support/Linked/RepositoryRoot.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Support/TestAuthenticationStateProvider.cs" Link="Support/Linked/TestAuthenticationStateProvider.cs" />
+    <!-- The fast suites run in fi-FI (testing.md): its module initializer makes that culture the process's default. -->
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/SuiteCultureTests.cs" Link="Support/Linked/SuiteCultureTests.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Conventions/BunitWaitTimeoutTests.cs" Link="Support/Linked/BunitWaitTimeoutTests.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1055,3 +1055,49 @@ reads a bare version) and, as CPM's transitive pinning, the assets pack that car
 Test, and `Pack` refuses any but the floor (`AssertPackingAtTheSqliteFloor`), with `SqlitePackOnlyAtTheSqliteFloor` in the project as the second guard for a bare `dotnet pack`. No workflow asks for the latest yet: the latest-tested
 version is run by hand. The id is new, so package validation has no release to compare with and its baseline is emptied in the project until the release after the first. The sample host and the test bundle rows are unchanged
 and are still not packed.
+
+**2026-12-05 — `JasperFx.Events` 3.20.0 added to the new `DataStudio.JasperFx` (the store kit, the thirteenth package); floor 3.20.0, no upper bound.** The store kit is the home of the pages and services every event-store module
+shares (documents, streams and events, projections and the async daemon, tenants and stores), lifted out of the Marten module in the packets that follow; this change creates the package, empty and wired, and moves no code.
+The models the kit will take are written in `JasperFx.Events`'s types (the event, stream and projection vocabulary), so the kit takes it as a package reference of its own, and nothing else in the budget can do the job: the
+Marten module gets it through `Marten`, but the kit must not reference `Marten` (hard rule 16, `StoreKitFenceTests`), so that a second event-store module builds on the kit without Marten. It replaces nothing. `JasperFx.Events` brings
+`JasperFx` at the same version (`3.20.0`) and what that brings (`FastExpressionCompiler`, `ImTools`, `Polly.Core`, `Spectre.Console`, `System.Linq.Dynamic.Core`, `Microsoft.Extensions.*` abstractions at 10.0.0); no new row
+for any of them.
+
+*Floor, by the rule for floors (D3).* `3.20.0` is the minimum that both `Marten` 10.0.0-rc.4 and Fisher 2.0.0-rc.4 declare for `JasperFx.Events` (read in their nuspecs), so a host that adds either store module resolves it from them
+and the kit raises nothing; it is also the lowest version the kit builds against (restored and built at exactly `3.20.0`, `DataStudioJasperFxFloor`). The GitHub advisory database has no advisory for `JasperFx.Events` or
+for `JasperFx` (queried 2026-12-05, `securityVulnerabilities(ecosystem: NUGET)`: no nodes for either), and NuGet audit raises none at this floor. No upper bound: JasperFx 4 is not known to break the build, and a bound would only
+add a restore failure for a host that moves ahead (D3).
+
+*The row.* `Directory.Packages.props` gains `DataStudioJasperFxFloor` and one conditional `PackageVersion` row for `JasperFx.Events`, selected by `DataStudioStoreKitPinsJasperFx`, which only `DataStudio.JasperFx.csproj` sets, as
+the SQLite module selects its row with `DataStudioSqlitePinsSqlite`. No existing row served `JasperFx.Events`, and an unconditional row would pin it, through `CentralPackageTransitivePinningEnabled`, in every graph that holds it
+(Marten's, and Wolverine 7.0.0-rc.5's, which asks for `JasperFx` 3.20.1) and fail those with `NU1109`. Packed, the kit's nuspec carries `DataStudio`, `DataStudio.Database.Core` and `DataStudio.Database` at exactly their own
+version (`DataStudioStoreKitPinsShellExactly`, `DataStudioStoreKitPinsCoreExactly`, `DataStudioStoreKitPinsDatabaseKitExactly`), `JasperFx.Events` at the floor (a minimum, as NuGet reads a bare version) and, as CPM's transitive
+pinning, the assets pack that carries `blazor.web.js`; `Pack` asserts that exact set. `DataStudio.Marten` is packed with an exact dependency on the kit (`DataStudioMartenPinsStoreKitExactly`), and `AddMarten()`'s startup version guard
+checks it beside the shell, the core, the database kit and the Postgres module. The id is new, so package validation has no release to compare with and its baseline is empty until the release after the first.
+Exit: the floor rises for a bug, a missing member or an advisory below it, or when a store module the kit serves asks for more (*The rule for floors*).
+
+**2026-12-05 — `Microsoft.Playwright` is also referenced by `tests/DataStudio.Sqlite.Tests`; no new package, no version moved (P208).** The SQLite module's browser suite (`tests/DataStudio.Sqlite.Tests/Browser/`)
+walks `samples/DataStudio.Sample.Sqlite` in Chromium, as the Marten and Postgres integration suites walk theirs, and it needs no Docker (the sample runs on SQLite files in a throwaway folder), so it lives beside the module's fast
+tests and D16's nine projects stay nine. The row `1.62.0` is the one already in the budget; only its "used by" column grows by that project. The browser install target keeps taking `playwright.ps1` from the Marten integration
+project (one Chromium for every suite), and the suite skips with the install command where Chromium is missing and fails on CI (D19).
+**2026-12-05 — `Fisher` `[2.0.0-rc.4, 3.0.0)` added to `src/DataStudio.Fisher`, a new project the module's first packet (3.0 plan, step 4.1) creates; the floor is 2.0.0-rc.4.** What it is: Fisher (JasperFx/fisher), the SQLite document database and event store of the Critter Stack, the
+store the Fisher module reads, as Marten is the store the Marten module reads. What it replaces: nothing; the module has no other way to name a Fisher store, its options or its tables. Why nothing already present can do the job: the
+SQLite module reads a SQLite file and knows no store's tables, and no package of the budget describes a Fisher store's tenancy, mappings or schema. The floor is the lowest version that works correctly and has no known security issue (D3):
+2.0.0-rc.4 is the newest Fisher release (the repository's `v2.0.0-rc.4`; `main` is three merged pull requests past it, none of which touches storage, tenancy or diagnostics) and the one the module was built and measured against; Fisher 2 has no
+stable release yet, so the floor is a release candidate, and it moves to 2.0.0 once that is stable, as every release candidate floor does. The row is a range that excludes Fisher 3, because one build of the module cannot run on two majors, and
+it is read only by the module and its tests (`DataStudioFisherVersion`, the floor unless set). What Fisher brings is allowed through Fisher only (`FisherFenceTests`): Weasel.Sqlite 10.0.0, Weasel.Storage 10.0.0 and Weasel.Core, JasperFx and
+JasperFx.Events 3.20.0, Microsoft.Data.Sqlite 10.0.15 (which raises `Microsoft.Data.Sqlite.Core` to 10.0.15 for this module's graph, as a dependency raises a floor), the e_sqlite3 bundle of SQLitePCLRaw 3.0.5, Polly.Core 8.6.5 and the
+Microsoft.Extensions abstractions; the SQLite module beneath it still references no bundle (`SqliteFenceTests`), and none of the other packages reaches Fisher. Advisory check: restore of the module, with NuGet audit on and warnings as errors,
+raises no NU1901 to NU1904. Not packable yet (`IsPackable` is false): `Pack`, `Publish` and `build/` do not know the project, so no package budget table row and no nuspec exists until it is.
+
+**2026-12-06 — `DataStudio.Fisher` is packed (the fourteenth package, 3.0.0-preview.6); no new package, no floor moved.** The Fisher row (`[2.0.0-rc.4, 3.0.0)`, the 2026-12-05 entry above) is unchanged, and the "not packable yet" of that entry is no longer true: this change turns `IsPackable` on and
+nothing else about the budget moves. The nuspec carries `DataStudio`, `DataStudio.Database.Core`, `DataStudio.Database`, `DataStudio.Sqlite` and `DataStudio.JasperFx` at exactly their own version
+(`DataStudioFisherPinsShellExactly`, `DataStudioFisherPinsCoreExactly`, `DataStudioFisherPinsDatabaseKitExactly`, `DataStudioFisherPinsSqliteModuleExactly`, `DataStudioFisherPinsStoreKitExactly`), `Fisher` at its central
+range, and the assets pack that carries `blazor.web.js` as CPM's transitive pinning; what Fisher brings (Weasel.Sqlite, Microsoft.Data.Sqlite, the e_sqlite3 bundle) arrives through Fisher and is not a line of the module's nuspec, and the
+module adds no bundle, which `Pack` asserts by an exact set. It needs no floor guard of its own: there is no `--fisher-version` switch, `Pack` sets `DataStudioFisherVersion` to the floor explicitly, as it does every other floor, and a pack with
+that property set to anything but the floor writes that version into the range, which `Pack` refuses, because it asserts `Fisher [DataStudioFisherFloor, 3.0.0)` as part of the exact set. The id is new, so package validation has no release to compare with and its baseline is emptied in the project until the release after the first, as the SQLite module's and the store kit's are.
+
+**2026-12-06 — `Microsoft.Playwright` is also referenced by `tests/DataStudio.Fisher.Tests`; no new package, no version moved (P403).** The Fisher module's browser suite (`tests/DataStudio.Fisher.Tests/Browser/`)
+walks `samples/DataStudio.Sample.Fisher` in Chromium, as the SQLite, Marten and Postgres suites walk theirs, and it needs no Docker (the sample runs on Fisher files in a throwaway folder, and the read-never-provisions walk
+builds its own folder through Fisher), so it lives beside the module's fast tests and D16's ten projects stay ten. The row `1.62.0` is the one already in the budget; only its "used by" column grows by that project. The browser
+install target keeps taking `playwright.ps1` from the Marten integration project (one Chromium for every suite), and the suite skips with the install command where Chromium is missing and fails on CI (D19).

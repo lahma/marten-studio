@@ -1,13 +1,11 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-
 using DataStudio.Marten.Integration.Tests.Browser;
 using DataStudio.Marten.Integration.Tests.Health;
 using DataStudio.Sample.Marten.Auth;
-using DataStudio.Sample.Marten.Generation;
 using DataStudio.Sample.Marten.Domain;
-
+using DataStudio.Sample.Marten.Generation;
 using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Generation;

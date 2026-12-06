@@ -26,9 +26,11 @@
     <Project Path="src/DataStudio.Marten/DataStudio.Marten.csproj" />
     <Project Path="src/DataStudio.Database.Core/DataStudio.Database.Core.csproj" />
     <Project Path="src/DataStudio.Database/DataStudio.Database.csproj" />
+    <Project Path="src/DataStudio.JasperFx/DataStudio.JasperFx.csproj" />
     <Project Path="src/DataStudio.Postgres.Diagnostics/DataStudio.Postgres.Diagnostics.csproj" />
     <Project Path="src/DataStudio.Postgres/DataStudio.Postgres.csproj" />
     <Project Path="src/DataStudio.Sqlite/DataStudio.Sqlite.csproj" />
+    <Project Path="src/DataStudio.Fisher/DataStudio.Fisher.csproj" />
     <Project Path="src/DataStudio.Kafka.Core/DataStudio.Kafka.Core.csproj" />
     <Project Path="src/DataStudio.Kafka.Confluent/DataStudio.Kafka.Confluent.csproj" />
     <Project Path="src/DataStudio.Kafka.Dekaf/DataStudio.Kafka.Dekaf.csproj" />
@@ -43,6 +45,7 @@
     <Project Path="samples/DataStudio.Sample.Postgres/DataStudio.Sample.Postgres.csproj" />
     <Project Path="samples/DataStudio.Sample.Postgres.Worker/DataStudio.Sample.Postgres.Worker.csproj" />
     <Project Path="samples/DataStudio.Sample.Sqlite/DataStudio.Sample.Sqlite.csproj" />
+    <Project Path="samples/DataStudio.Sample.Fisher/DataStudio.Sample.Fisher.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DataStudio.Tests/DataStudio.Tests.csproj" />
@@ -51,6 +54,7 @@
     <Project Path="tests/DataStudio.Postgres.Tests/DataStudio.Postgres.Tests.csproj" />
     <Project Path="tests/DataStudio.Postgres.Integration.Tests/DataStudio.Postgres.Integration.Tests.csproj" />
     <Project Path="tests/DataStudio.Sqlite.Tests/DataStudio.Sqlite.Tests.csproj" />
+    <Project Path="tests/DataStudio.Fisher.Tests/DataStudio.Fisher.Tests.csproj" />
     <Project Path="tests/DataStudio.Kafka.Tests/DataStudio.Kafka.Tests.csproj" />
     <Project Path="tests/DataStudio.Kafka.Integration.Tests/DataStudio.Kafka.Integration.Tests.csproj" />
     <Project Path="tests/DataStudio.Kafka.Wolverine.Tests/DataStudio.Kafka.Wolverine.Tests.csproj" />

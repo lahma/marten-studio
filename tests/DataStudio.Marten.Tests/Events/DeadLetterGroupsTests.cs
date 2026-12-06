@@ -1,8 +1,9 @@
+using DataStudio.Marten.Services;
 using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Components.Pages.Events;
+using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Conventions;
@@ -135,7 +136,7 @@ public class DeadLetterGroupsTests
         query.Group.Should().Be(key);
         query.ProjectionName.Should().Be("OrderSummary", "the list's own filters still apply on top");
 
-        page.Find(".ms-dl-group-filter-key").TextContent.Should().Be(key.Describe());
+        page.Find(".ms-dl-group-filter-key").TextContent.Should().Be(key.Describe(MartenStoreText.Instance));
         page.FindAll("#ms-dl-projection").Should().ContainSingle("the list's own filters are there");
         page.FindAll(".ms-dead-letter-actions").Should().BeEmpty("until a letter is opened, as ever");
         page.Find(".ms-dl-group-filter").TextContent.Should().Contain("Back to the groups").And.Contain("Every dead letter");
@@ -335,7 +336,7 @@ public class DeadLetterGroupsTests
         context.EventData.Shape = context.EventData.Shape with { ParksFailures = true };
         context.EventData.Groups = FakeEventDataService.GroupList();
 
-        Render(context, GroupedUri).Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(DeadLetterParking.Notice);
+        Render(context, GroupedUri).Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkingNotice);
     }
 
     [Fact]
@@ -347,7 +348,7 @@ public class DeadLetterGroupsTests
         IElement skip = Render(context, GroupedUri).Find(".ms-dl-group-skip");
 
         skip.HasAttribute("disabled").Should().BeTrue();
-        skip.GetAttribute("title").Should().Be(DeadLetterGroupText.NothingLeft);
+        skip.GetAttribute("title").Should().Be(MartenStoreText.Instance.DeadLetterNothingLeft);
     }
 
     /// <summary>
@@ -402,7 +403,7 @@ public class DeadLetterGroupsTests
         IElement dialog = page.Find(".ms-confirm-dialog");
         dialog.QuerySelector(".ms-dl-group-plan-count")!.TextContent.Should().Be("37");
         dialog.QuerySelector(".ms-confirm-label code")!.TextContent.Should().Be("37", "the count is the phrase");
-        dialog.TextContent.Should().Contain(group.Key.Describe()).And.Contain("Already skipped");
+        dialog.TextContent.Should().Contain(group.Key.Describe(MartenStoreText.Instance)).And.Contain("Already skipped");
 
         IElement confirm = page.Find(".ms-confirm-actions button.ms-button-danger");
         confirm.IsBlocked().Should().BeTrue("nothing is typed yet");

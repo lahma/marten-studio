@@ -28,6 +28,8 @@
     <PackageReference Include="Verify.XunitV3" />
     <PackageReference Include="PublicApiGenerator" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
+    <!-- Only for Browser/: the browser suite walks the SQLite sample in Chromium (D19), with no Docker. -->
+    <PackageReference Include="Microsoft.Playwright" />
   </ItemGroup>
 
   <ItemGroup>

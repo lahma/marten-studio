@@ -1,4 +1,5 @@
 using System.Reflection;
+using DataStudio.Database.Services.Health;
 
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
@@ -113,11 +114,7 @@ internal sealed class ShardFailedOrPausedCheck : HealthCheck<ShardFailedOrPaused
     /// still standing exactly where it failed - which is what a restarted agent short of its failure does - starts it again;
     /// progress past the failure ends it.
     /// </summary>
-    internal static TimeSpan RestartMemoryFor(TimeSpan healthInterval)
-    {
-        TimeSpan threeIntervals = healthInterval * 3;
-        return threeIntervals > DaemonThresholds.TrendWindow ? threeIntervals : DaemonThresholds.TrendWindow;
-    }
+    internal static TimeSpan RestartMemoryFor(TimeSpan healthInterval) => DaemonThresholds.RestartMemoryFor(healthInterval);
 
     /// <inheritdoc />
     public override async Task<ShardFailedOrPausedFacts> GatherAsync(HealthCheckContext context, CancellationToken cancellationToken)

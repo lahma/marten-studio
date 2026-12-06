@@ -7,7 +7,6 @@ using Marten.Schema;
 using Marten.Storage;
 
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Find;
 
 using Microsoft.Extensions.Logging;
 
@@ -619,7 +618,7 @@ internal sealed partial class DocumentDataService
             ClrType = context.ClrType,
             NamingPolicy = context.NamingPolicy,
             IsRegistered = context.IsRegistered,
-            WrittenByProjection = ProjectionOwnedDocuments.IsProjectionOwned(context.DocumentType as DocumentMapping),
+            WrittenByProjection = MartenProjectionOwnership.IsProjectionOwned(context.DocumentType as DocumentMapping),
             IsDeleted = string.Equals(metadata.GetValueOrDefault(DocumentMetadataColumn.IsSoftDeleted), "true", StringComparison.Ordinal),
             TenantId = metadata.GetValueOrDefault(DocumentMetadataColumn.TenantId),
             DocumentTypeAlias = metadata.GetValueOrDefault(DocumentMetadataColumn.DocumentType),

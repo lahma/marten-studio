@@ -1,10 +1,7 @@
+using DataStudio.Marten.Services.Events;
 using JasperFx.Events;
 using JasperFx.Events.Projections;
-
 using Marten;
-
-using DataStudio.Marten.Services.Events;
-
 using SampleEvents = DataStudio.Sample.Marten.Domain.Events;
 
 namespace DataStudio.Marten.Integration.Tests.Events;
@@ -46,7 +43,7 @@ public class SampleDomainSteppingTests
         ];
 
         IAggregateFolder folder = AggregateStreamInvoker.FolderFor(typeof(SampleEvents.OrderSummary));
-        var walk = new AggregateWalk(folder, session, store.Options.Serializer(), stream);
+        var walk = AggregateStepping.WalkOf(folder, session, store.Options.Serializer(), stream);
 
         walk.Mode.Should().Be(AggregateStepMode.EventByEvent);
 

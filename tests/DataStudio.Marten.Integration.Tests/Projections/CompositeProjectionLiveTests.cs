@@ -1,7 +1,5 @@
-using Marten.Events.Aggregation;
-
 using DataStudio.Sample.Marten.Domain.Events;
-using DataStudio.Marten.Services.Projections;
+using Marten.Events.Aggregation;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 

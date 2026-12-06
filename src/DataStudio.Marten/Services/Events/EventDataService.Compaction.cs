@@ -212,7 +212,7 @@ internal sealed partial class EventDataService
                 //    plan refuses it too, but this is the service and the page's plan is not evidence.
                 if (StreamCompactionRules.IsWholeLogId(parsed.Value))
                 {
-                    throw new InvalidOperationException(StreamCompactionRules.Explain(CompactionUnavailableReason.EmptyStreamId));
+                    throw new InvalidOperationException(StreamCompactionRules.Explain(MartenStoreText.Instance, CompactionUnavailableReason.EmptyStreamId));
                 }
 
                 // 1. The stream, read again here rather than trusted from the page: what is refused is decided
@@ -287,7 +287,7 @@ internal sealed partial class EventDataService
                     catch (Exception exception) when (TagTableRefusal(exception) is { } refusal)
                     {
                         throw new InvalidOperationException(
-                            StreamCompactionRules.TaggedStreamRefused(refusal.TableName), refusal);
+                            StreamCompactionRules.TaggedStreamRefused(MartenStoreText.Instance, refusal.TableName), refusal);
                     }
                 }
 
@@ -311,7 +311,7 @@ internal sealed partial class EventDataService
                         StreamCompactionRules.Unconfirmed("the stream could not be read back - " + exception.Message), exception);
                 }
 
-                (CompactionVerdict verdict, string outcome) = StreamCompactionRules.Verify(
+                (CompactionVerdict verdict, string outcome) = StreamCompactionRules.Verify(MartenStoreText.Instance,
                     expectedVersion, stream.CompactedVersion, after, aggregate.Name, plan.StreamTenantId, plan.SkippedEventsStay);
 
                 // 6. Why nothing moved. From Marten 9.57 (#5797) a stream whose events fold to no aggregate - deleted by its
@@ -328,7 +328,7 @@ internal sealed partial class EventDataService
                         .ConfigureAwait(false);
                 }
 
-                (verdict, outcome) = StreamCompactionRules.Reconcile(verdict, outcome, fold, aggregate.Name, expectedVersion);
+                (verdict, outcome) = StreamCompactionRules.Reconcile(MartenStoreText.Instance, verdict, outcome, fold, aggregate.Name, expectedVersion);
 
                 return verdict switch
                 {
@@ -349,7 +349,7 @@ internal sealed partial class EventDataService
         (CompactionAggregate? aggregate, CompactionUnavailableReason reason) = CompactionAggregates.Resolve(
             CompactionAggregates.Registered(storeOptions), stream.AggregateType, options.Value.IsDocumentTypeVisible);
 
-        CompactionPlan plan = StreamCompactionRules.Plan(
+        CompactionPlan plan = StreamCompactionRules.Plan(MartenStoreText.Instance,
             stream,
             storeOptions.Events.StreamIdentity,
             aggregate,
@@ -358,7 +358,7 @@ internal sealed partial class EventDataService
             resolved.TenantId,
             EventTagModel.From(storeOptions).Storage,
             EventSkipping.Enabled(storeOptions),
-            martenDeletesTagRows: true);
+            storeDeletesTagRows: true);
 
         return (plan, plan.IsOffered ? aggregate : null);
     }
@@ -376,8 +376,8 @@ internal sealed partial class EventDataService
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
             if (current is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } postgres
-                && (postgres.TableName?.StartsWith(EventTagModel.TablePrefix, StringComparison.Ordinal) == true
-                    || postgres.ConstraintName?.Contains(EventTagModel.TablePrefix, StringComparison.Ordinal) == true))
+                && (postgres.TableName?.StartsWith(MartenEventTagNames.TablePrefix, StringComparison.Ordinal) == true
+                    || postgres.ConstraintName?.Contains(MartenEventTagNames.TablePrefix, StringComparison.Ordinal) == true))
             {
                 return postgres;
             }

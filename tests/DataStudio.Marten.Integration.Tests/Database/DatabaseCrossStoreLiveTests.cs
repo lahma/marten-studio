@@ -1,11 +1,7 @@
-using JasperFx;
-
-using Marten;
-
 using DataStudio.Database.Services.Database;
-
+using JasperFx;
+using Marten;
 using Microsoft.Extensions.DependencyInjection;
-
 using Weasel.Postgresql;
 using Weasel.Postgresql.Tables;
 

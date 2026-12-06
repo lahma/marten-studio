@@ -1,21 +1,13 @@
 using System.Security.Claims;
-
+using DataStudio.Database.Services;
+using DataStudio.Postgres.Services.Live;
 using JasperFx;
-
 using Marten;
 using Marten.Schema;
-
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-
 using Npgsql;
-using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Live;
 
 namespace DataStudio.Marten.Integration.Tests;
 
@@ -145,16 +137,16 @@ internal sealed class EmptySchemaStudio : IAsyncDisposable
     /// The numbers the Marten module's sidebar contributor draws its badges from, for the scope the layout settles - where
     /// "zero" and "could not tell" are still different answers, which no badge is.
     /// </summary>
-    public async Task<MartenNavReading> NavNumbersAsync()
+    public async Task<StoreNavReading> NavNumbersAsync()
     {
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
 
         StudioState state = scope.ServiceProvider.GetRequiredService<StudioState>();
         await state.EnsureInitializedAsync(TestContext.Current.CancellationToken);
 
-        MartenNavIndicatorContributor contributor = scope.ServiceProvider
+        StoreNavIndicatorContributor contributor = scope.ServiceProvider
             .GetServices<DataStudio.Database.Services.Sources.INavIndicatorContributor>()
-            .OfType<MartenNavIndicatorContributor>()
+            .OfType<StoreNavIndicatorContributor>()
             .Single();
 
         return await contributor.ReadNumbersAsync(state.ActiveScope!, TestContext.Current.CancellationToken);

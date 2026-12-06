@@ -1,12 +1,10 @@
-using Marten;
-using Marten.Storage;
-
+using DataStudio.Database.Services;
 using DataStudio.Marten.Integration.Tests.Events;
 using DataStudio.Marten.Services;
-
+using Marten;
+using Marten.Storage;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 

@@ -1,0 +1,266 @@
+using Fisher;
+
+using Microsoft.Extensions.DependencyInjection;
+
+using DataStudio.Database.Services;
+using DataStudio.Fisher.Services;
+using DataStudio.Fisher.Tests.Sql;
+using DataStudio.Fisher.Tests.Support;
+using DataStudio.Services;
+using DataStudio.StoreKit.Services.Tenants;
+
+namespace DataStudio.Fisher.Tests.Modules;
+
+/// <summary>
+/// The Tenants overview over real Fisher files: the tenants the visitor may address, placed in their files; the volumes, which are counts and so a read authorized like a write under
+/// <c>BrowseDatabase</c>, audited once; and a file left exactly as it was found (D54).
+/// </summary>
+public class FisherTenantOverviewServiceTests
+{
+    private const string Action = "Read tenant volumes";
+
+    private static readonly StudioScope Scope = new("default", "store.db", null);
+
+    private static ServiceProvider Host(string file, Action<FisherOptions>? options = null, Action<IServiceCollection>? register = null) =>
+        FisherHost.Build(options, services =>
+        {
+            register?.Invoke(services);
+            services.AddFisher(o => FisherStoreFile.Configure(o, file, tenanted: true));
+        });
+
+    private static Task<TenantOverview> GetAsync(IServiceScope scope, TenantOverviewRequest? request = null, StudioScope? requested = null) =>
+        scope.ServiceProvider.GetRequiredService<ITenantOverviewService>().GetAsync(requested ?? Scope, request ?? new TenantOverviewRequest(), TestContext.Current.CancellationToken);
+
+    private static StudioActionLogEntry[] Entries(IServiceScope scope) =>
+        [.. scope.ServiceProvider.GetRequiredService<StudioActionLog>().GetLatest().Where(static x => x.Action == Action)];
+
+    private static void DenyEverything(IServiceCollection services) =>
+        services.AddAuthorizationBuilder().AddPolicy("no", static policy => policy.RequireAssertion(static _ => false));
+
+    [Fact]
+    public async Task With_the_capability_off_the_tenants_are_listed_and_no_volume_is_read_or_audited()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = Host(file.FilePath);
+        using IServiceScope scope = host.CreateScope();
+        FisherFileProof before = FisherFileProof.Of(file.Folder);
+
+        TenantOverview overview = await GetAsync(scope);
+
+        overview.Refusal.Should().Be(TenantOverviewRefusal.None);
+        overview.Rows.Select(static x => x.TenantId).Should().Equal(FisherStoreFile.Acme, FisherStoreFile.Globex);
+        overview.Rows.Should().OnlyContain(static x => x.Placement == TenantPlacement.SharedTables && x.PlacementText == FisherWords.PlacementSharedTables);
+        overview.VolumesShown.Should().BeFalse();
+        overview.VolumesWithheldReason.Should().Contain("FisherOptions.Capabilities.BrowseDatabase").And.Contain("the capability is off");
+        overview.Rows.Should().OnlyContain(static x => x.Documents.Text == "—" && x.Documents.Title == FisherWords.VolumesWithheldCell && x.LastEvent.Text == "—");
+        overview.Shared.Should().BeNull("the footer is a scan, and under the same gate");
+        Entries(scope).Should().BeEmpty("nothing was read, so nothing is recorded");
+        FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
+    }
+
+    [Fact]
+    public async Task With_the_capability_on_each_tenants_volumes_are_counted_and_the_first_read_is_audited_once()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = Host(file.FilePath, options => options.Capabilities = new FisherCapabilities { BrowseDatabase = true });
+        using IServiceScope scope = host.CreateScope();
+        FisherFileProof before = FisherFileProof.Of(file.Folder);
+
+        TenantOverview overview = await GetAsync(scope);
+        _ = await GetAsync(scope);
+
+        overview.VolumesShown.Should().BeTrue();
+        overview.VolumesWithheldReason.Should().BeNull();
+        TenantRow acme = overview.Rows.Single(static x => x.TenantId == FisherStoreFile.Acme);
+        acme.Documents.Text.Should().Be("3", "two invoices and the booking snapshot");
+        acme.Events.Text.Should().Be("2");
+        acme.Streams.Text.Should().Be("2");
+        acme.LastEvent.Text.Should().StartWith("#");
+        acme.LastEvent.At.Should().NotBeNull();
+        acme.ReadProblem.Should().BeNull();
+        overview.Captions.Should().Contain(FisherWords.CaptionArchived);
+        overview.Shared.Should().NotBeNull();
+        overview.Shared!.Collections.Should().Be(1, "the part collection is not conjoined");
+        overview.Shared.Documents.Text.Should().Be("2");
+
+        StudioActionLogEntry entry = Entries(scope).Should().ContainSingle("the same circuit reading twice records once").Subject;
+        entry.Succeeded.Should().BeTrue();
+        entry.Capability.Should().Be("BrowseDatabase");
+        entry.Message.Should().Contain("2 tenants").And.NotContain(FisherStoreFile.Acme, "a tenant's id is never in the ring entry");
+
+        FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
+    }
+
+    [Fact]
+    public async Task ReadOnly_turns_the_volumes_off_and_says_so()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = Host(file.FilePath, options =>
+        {
+            options.Capabilities = new FisherCapabilities { BrowseDatabase = true };
+            options.ReadOnly = true;
+        });
+        using IServiceScope scope = host.CreateScope();
+
+        TenantOverview overview = await GetAsync(scope);
+
+        overview.VolumesShown.Should().BeFalse();
+        overview.VolumesWithheldReason.Should().Contain("while ReadOnly is on");
+        Entries(scope).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_write_policy_that_refuses_withholds_the_volumes_and_reads_nothing()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = Host(
+            file.FilePath,
+            options =>
+            {
+                options.Capabilities = new FisherCapabilities { BrowseDatabase = true };
+                options.WriteAuthorizationPolicy = "no";
+            },
+            DenyEverything);
+        using IServiceScope scope = host.CreateScope();
+
+        TenantOverview overview = await GetAsync(scope);
+
+        overview.Rows.Should().HaveCount(2, "the store policy still lets the visitor see the tenants");
+        overview.VolumesShown.Should().BeFalse();
+        overview.VolumesWithheldReason.Should().Contain("write policy");
+        overview.Rows.Should().OnlyContain(static x => x.Documents.Title == FisherWords.VolumesWithheldCell);
+
+        // The write gate audited the refusal itself, once for the database, and the service did not audit it again.
+        StudioActionLogEntry refusal = Entries(scope).Should().ContainSingle().Subject;
+        refusal.Succeeded.Should().BeFalse();
+        refusal.Capability.Should().Be("BrowseDatabase");
+    }
+
+    [Fact]
+    public async Task A_store_policy_that_refuses_a_tenant_leaves_it_out_and_the_listing_is_never_claimed_complete()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = Host(
+            file.FilePath,
+            options => options.StoreAuthorizationPolicy = "no-globex",
+            static services => services.AddAuthorizationBuilder().AddPolicy("no-globex", static policy => policy.RequireAssertion(static context => context.Resource is not FisherStoreResource { TenantId: FisherStoreFile.Globex })));
+        using IServiceScope scope = host.CreateScope();
+
+        TenantOverview overview = await GetAsync(scope);
+
+        overview.Rows.Select(static x => x.TenantId).Should().Equal(FisherStoreFile.Acme);
+        overview.UnderPolicy.Should().BeTrue();
+        overview.ListTruncated.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_scope_the_store_policy_refuses_is_a_value_not_a_throw()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = Host(file.FilePath, options => options.StoreAuthorizationPolicy = "no", DenyEverything);
+        using IServiceScope scope = host.CreateScope();
+
+        TenantOverview overview = await GetAsync(scope);
+
+        overview.Refusal.Should().Be(TenantOverviewRefusal.StorePolicy);
+        overview.Rows.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_database_the_store_does_not_have_is_unavailable_and_the_prefix_and_the_page_select_the_rows()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.TenantedAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = Host(file.FilePath);
+        using IServiceScope scope = host.CreateScope();
+
+        (await GetAsync(scope, requested: new StudioScope("default", "nowhere.db", null))).Refusal.Should().Be(TenantOverviewRefusal.Unavailable);
+
+        TenantOverview filtered = await GetAsync(scope, new TenantOverviewRequest { Filter = "GLO" });
+        filtered.Rows.Select(static x => x.TenantId).Should().Equal(FisherStoreFile.Globex);
+
+        TenantOverview opened = await GetAsync(scope, requested: Scope with { TenantId = FisherStoreFile.Globex });
+        opened.Page.Should().Be(0);
+        opened.HasNext.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_store_that_keeps_no_tenants_says_so_and_reads_nothing()
+    {
+        await using FisherStoreFile file = await FisherStoreFile.PlainAsync();
+        await file.StopStoreAsync();
+        using ServiceProvider host = FisherHost.Build(
+            options => options.Capabilities = new FisherCapabilities { BrowseDatabase = true },
+            services => services.AddFisher(o => FisherStoreFile.Configure(o, file.FilePath, tenanted: false)));
+        using IServiceScope scope = host.CreateScope();
+
+        TenantOverview overview = await GetAsync(scope);
+
+        overview.KeepsNoTenants.Should().BeTrue();
+        overview.Rows.Should().BeEmpty();
+        Entries(scope).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_file_per_tenant_places_each_tenant_in_its_own_database_and_counts_the_whole_file()
+    {
+        using TempFiles files = new();
+        await using (DocumentStore seeding = DocumentStore.For(ConfigureTenantFiles(files, withLater: false)))
+        {
+            await seeding.ApplyAllConfiguredChangesToDatabaseAsync(TestContext.Current.CancellationToken);
+
+            await using IDocumentSession session = seeding.LightweightSession("acme");
+            session.Store(new Customer { Id = Guid.NewGuid(), Name = "Ada" }, new Customer { Id = Guid.NewGuid(), Name = "Bo" });
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        using ServiceProvider host = FisherHost.Build(
+            options => options.Capabilities = new FisherCapabilities { BrowseDatabase = true },
+            services => services.AddFisher(ConfigureTenantFiles(files)));
+        using IServiceScope scope = host.CreateScope();
+
+        TenantOverview overview = await GetAsync(scope, requested: new StudioScope("default", "acme", null));
+
+        TenantRow acme = overview.Rows.Single(static x => x.TenantId == "acme");
+        acme.Placement.Should().Be(TenantPlacement.OwnDatabase);
+        acme.PlacementText.Should().Be(FisherWords.PlacementOwnDatabase);
+        acme.DatabaseId.Should().Be("acme");
+        acme.Documents.Text.Should().Be("2");
+        acme.Documents.Title.Should().Be(FisherWords.VolumeDatabaseTitle);
+
+        // A tenant whose file nothing has made yet is shown and never opened.
+        TenantRow later = overview.Rows.Single(static x => x.TenantId == "later");
+        later.Documents.Title.Should().Contain("has not been created");
+        File.Exists(files.FileNamed("later.db")).Should().BeFalse();
+
+        // The audit: exactly one failed entry, for the tenant whose file is missing (the gate audits that refusal), and one success for each file that exists.
+        StudioActionLogEntry[] entries = Entries(scope);
+        StudioActionLogEntry missing = entries.Where(static x => !x.Succeeded).Should().ContainSingle().Subject;
+        string.Join(" / ", missing.Scope.Label).Should().Contain("later");
+        missing.Capability.Should().Be("BrowseDatabase");
+        entries.Where(static x => x.Succeeded).Select(static x => string.Join(" / ", x.Scope.Label)).Should().HaveCount(2)
+            .And.Contain(static x => x.Contains("acme", StringComparison.Ordinal)).And.Contain(static x => x.Contains("globex", StringComparison.Ordinal));
+    }
+
+    private static Action<StoreOptions> ConfigureTenantFiles(TempFiles files, bool withLater = true) =>
+        options =>
+        {
+            options.Schema.For<Customer>();
+            options.MultiTenantedDatabases(tenants =>
+            {
+                tenants.AddTenant("acme", files.ConnectionStringFor("acme.db"));
+                tenants.AddTenant("globex", files.ConnectionStringFor("globex-empty.db"));
+
+                if (withLater)
+                {
+                    tenants.AddTenant("later", files.ConnectionStringFor("later.db"));
+                }
+            });
+        };
+}

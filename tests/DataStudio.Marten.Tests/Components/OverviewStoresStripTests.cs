@@ -1,6 +1,6 @@
 using Bunit;
 
-using DataStudio.Marten.Components.Pages;
+using DataStudio.StoreKit.Components.Pages;
 
 namespace DataStudio.Marten.Tests.Components;
 
@@ -78,7 +78,7 @@ public class OverviewStoresStripTests
         await context.State.EnsureInitializedAsync(Token);
 
         IRenderedComponent<Overview> page = context.Render<Overview>();
-        page.WaitForAssertion(() => page.Find(".ms-overview-store .ms-section-key").TextContent.Trim().Should().Be("a"));
+        page.WaitForAssertion(() => page.Find(".ms-overview-store").GetAttribute("data-store")!.Should().Be("a"));
 
         // The read for B is held; the visitor moves to B (whose notification waits for the read) and on to C before it answers.
         TaskCompletionSource holdB = new();
@@ -88,12 +88,12 @@ public class OverviewStoresStripTests
         page.WaitForAssertion(() => context.StoreInfo.Keys.Should().Contain("b"));
 
         await page.InvokeAsync(() => context.State.SetScopeAsync("c", string.Empty, tenantId: null, Token));
-        page.WaitForAssertion(() => page.Find(".ms-overview-store .ms-section-key").TextContent.Trim().Should().Be("c"));
+        page.WaitForAssertion(() => page.Find(".ms-overview-store").GetAttribute("data-store")!.Should().Be("c"));
 
         holdB.SetResult();
         await toB;
 
-        page.Find(".ms-overview-store .ms-section-key").TextContent.Trim().Should().Be("c", "B's late answer is not drawn over C's card");
+        page.Find(".ms-overview-store").GetAttribute("data-store")!.Should().Be("c", "B's late answer is not drawn over C's card");
         context.State.ActiveScope!.StoreKey.Should().Be("c");
     }
 
@@ -130,7 +130,7 @@ public class OverviewStoresStripTests
         IRenderedComponent<Overview> page = context.Render<Overview>();
 
         page.WaitForAssertion(() => page.FindAll(".ms-overview-store").Should().ContainSingle());
-        page.Find(".ms-overview-store .ms-section-key").TextContent.Trim().Should().Be("default");
+        page.Find(".ms-overview-store").GetAttribute("data-store")!.Should().Be("default");
         context.StoreInfo.Keys.Should().Equal("default");
     }
 
@@ -147,7 +147,7 @@ public class OverviewStoresStripTests
         page.WaitForAssertion(() =>
         {
             context.StoreInfo.Keys.Should().Equal("default", "other");
-            page.Find(".ms-overview-store .ms-section-key").TextContent.Trim().Should().Be("other");
+            page.Find(".ms-overview-store").GetAttribute("data-store")!.Should().Be("other");
         });
     }
 

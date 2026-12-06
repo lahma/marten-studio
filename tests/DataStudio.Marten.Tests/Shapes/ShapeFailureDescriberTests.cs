@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-using DataStudio.Marten.Services.Shapes;
 
 namespace DataStudio.Marten.Tests.Shapes;
 

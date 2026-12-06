@@ -2,10 +2,9 @@ using Bunit;
 
 using JasperFx.Events.Projections;
 
-using DataStudio.Marten.Components.Pages.Events;
+using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Database.Services;
 
@@ -56,7 +55,7 @@ public class DeadLettersTests
         IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
 
         page.WaitForAssertion(() => page.Find(".ms-dead-letters-hidden").TextContent.Trim()
-            .Should().Be(DeadLetterVisibility.HiddenMessage), TimeSpan.FromSeconds(5));
+            .Should().Be(MartenStoreText.Instance.DeadLettersHidden), TimeSpan.FromSeconds(5));
         page.FindAll(".ms-error-alert").Should().BeEmpty("the host's configuration is not a failure");
     }
 
@@ -281,7 +280,7 @@ public class DeadLettersTests
 
         IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
 
-        page.Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(DeadLetterParking.Notice)
+        page.Find(".ms-dl-parked-notice").TextContent.Trim().Should().Be(MartenStoreText.Instance.DeadLetterParkingNotice)
             .And.Contain("Projections.Errors.ApplyErrors").And.Contain("parked identities");
     }
 
@@ -832,7 +831,7 @@ public class DeadLettersTests
 
         AngleSharp.Dom.IElement rewind = RewindButton(page);
         rewind.HasAttribute("disabled").Should().BeTrue();
-        rewind.GetAttribute("title").Should().Be(StreamCompactionRules.RewindTenantNotAddressable("a:b"));
+        rewind.GetAttribute("title").Should().Be(StreamCompactionRules.RewindTenantNotAddressable(MartenStoreText.Instance, "a:b"));
     }
 
     [Theory]
@@ -859,7 +858,7 @@ public class DeadLettersTests
         context.EventData.DeadLetters = new DeadLetterPage([FakeEventDataService.DeadLetter(LetterId) with { TenantId = "acme" }], false);
         context.ProjectionData.Daemon = context.ProjectionData.Daemon with
         {
-            Agents = [.. agents.Select(static x => new DataStudio.Marten.Services.Projections.DaemonAgentInfo(x, "Running", 10, 10))],
+            Agents = [.. agents.Select(static x => new DataStudio.StoreKit.Services.Projections.DaemonAgentInfo(x, "Running", 10, 10))],
         };
 
         return context;

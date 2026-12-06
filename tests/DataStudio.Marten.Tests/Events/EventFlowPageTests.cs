@@ -2,7 +2,6 @@ using AngleSharp.Dom;
 
 using Bunit;
 
-using DataStudio.Marten.Components.Pages.Events;
 using DataStudio.Marten.Services.Events;
 using DataStudio.Marten.Tests.Components;
 using DataStudio.Marten.Tests.Support;
@@ -10,7 +9,8 @@ using DataStudio.Marten.Tests.Support;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
-using FlowPage = DataStudio.Marten.Components.Pages.Events.EventFlow;
+using DataStudio.StoreKit.Components.Pages.Events;
+using FlowPage = DataStudio.StoreKit.Components.Pages.Events.EventFlow;
 
 namespace DataStudio.Marten.Tests.Events;
 
@@ -47,7 +47,7 @@ public class EventFlowPageTests
     {
         using StudioComponentContext context = NewContext(EventFlowFixtures.Sample() with
         {
-            TagTypes = [new EventTagTypeModel("StudentId", "student", typeof(Guid), "Student")],
+            TagTypes = [new EventTagTypeModel("StudentId", "student", typeof(Guid), "Student", "mt_event_tag_student")],
         });
 
         IRenderedComponent<FlowPage> page = Render(context);
@@ -61,6 +61,9 @@ public class EventFlowPageTests
         page.FindAll("table.ms-table").Should().HaveCount(3);
         page.FindAll(".ms-table-scroll").Select(static x => x.GetAttribute("aria-label")).Should().Contain(
             ["Projections and subscriptions table", "Event types table", "Tag types table"]);
+
+        // The tag table is named as the store names it (the module says it), never guessed from the suffix.
+        page.Find("[aria-label='Tag types table'] td.ms-table-cell-mono").TextContent.Should().Be("mt_event_tag_student");
     }
 
     [Fact]

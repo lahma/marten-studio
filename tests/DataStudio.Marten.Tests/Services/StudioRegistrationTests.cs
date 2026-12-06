@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Health;
 using DataStudio.Database.Services.Query;
 using System.Reflection;
 using System.Text;
@@ -88,6 +89,7 @@ public class StudioRegistrationTests
 
         // P104: the database kit reads the same settings object through its own interface.
         (typeof(IDatabaseSettings), ServiceLifetime.Singleton, How.Factory, typeof(IDatabaseSettings)),
+        (typeof(IStoreSettings), ServiceLifetime.Singleton, How.Factory, typeof(IStoreSettings)),
         (typeof(IStudioModule), ServiceLifetime.Singleton, How.Type, typeof(DatabaseStudioModule)),
 
         // v2 step 4: the shell's own settings, over the shell's options, registered by AddDataStudio() - never a module's object - with its validator
@@ -212,7 +214,7 @@ public class StudioRegistrationTests
         // 0.10-A: the facts beside a plan the Plan page ran, a new shared service and the only registration 0.10-A adds.
         (typeof(IPlanFactsService), ServiceLifetime.Scoped, How.Type, typeof(PlanFactsService)),
         (typeof(IRelationshipNodeSource), ServiceLifetime.Scoped, How.Type, typeof(MartenRelationshipNodeSource)),
-        (typeof(INavIndicatorContributor), ServiceLifetime.Scoped, How.Type, typeof(MartenNavIndicatorContributor)),
+        (typeof(INavIndicatorContributor), ServiceLifetime.Scoped, How.Type, typeof(StoreNavIndicatorContributor)),
 
         // 1.0-P3C: Data Studio's plan insights P26 to P28, the one registration the packet adds.
         (typeof(IPlanInsightContributor), ServiceLifetime.Scoped, How.Type, typeof(MartenPlanInsightContributor)),
@@ -224,10 +226,10 @@ public class StudioRegistrationTests
         (typeof(IHealthFindingAction), ServiceLifetime.Singleton, How.Type, typeof(DataStudio.Marten.Services.Health.LongestStreamsAction)),
 
         // 1.2-SCOPE-3: Find by id, in Marten's terms - three kinds and the helper they share.
-        (typeof(DataStudio.Marten.Services.Find.IFindScopes), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Find.FindScopes)),
-        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Find.DocumentFindContributor)),
-        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Find.StreamFindContributor)),
-        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Find.EventSequenceFindContributor)),
+        (typeof(DataStudio.StoreKit.Services.Find.IFindScopes), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.StoreKit.Services.Find.FindScopes)),
+        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.StoreKit.Services.Find.DocumentFindContributor)),
+        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.StoreKit.Services.Find.StreamFindContributor)),
+        (typeof(DataStudio.Database.Services.Find.IFindContributor), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.StoreKit.Services.Find.EventSequenceFindContributor)),
 
         // 1.1-NP4: "How Marten uses this connection" - the data-source registry, the deeper checks' average sizes and the contributor.
         (typeof(MartenDataSourceRegistry), ServiceLifetime.Singleton, How.Instance, typeof(MartenDataSourceRegistry)),
@@ -237,8 +239,9 @@ public class StudioRegistrationTests
         (typeof(StudioScopeResolver), ServiceLifetime.Scoped, How.Type, typeof(StudioScopeResolver)),
         (typeof(TenantDiscovery), ServiceLifetime.Scoped, How.Type, typeof(TenantDiscovery)),
         (typeof(IStoreInfoService), ServiceLifetime.Scoped, How.Type, typeof(StoreInfoService)),
-        (typeof(DataStudio.Marten.Services.Tenants.ITenantOverviewService), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Tenants.TenantOverviewService)),
+        (typeof(DataStudio.StoreKit.Services.Tenants.ITenantOverviewService), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Tenants.TenantOverviewService)),
         (typeof(IDocumentDataService), ServiceLifetime.Scoped, How.Type, typeof(DocumentDataService)),
+        (typeof(IDocumentWhatIfService), ServiceLifetime.Scoped, How.Type, typeof(DocumentDataService)),
         (typeof(DocumentBrowserState), ServiceLifetime.Scoped, How.Type, typeof(DocumentBrowserState)),
         (typeof(IDocumentWriteService), ServiceLifetime.Scoped, How.Type, typeof(DocumentWriteService)),
         (typeof(IEventDataService), ServiceLifetime.Scoped, How.Type, typeof(EventDataService)),
@@ -246,14 +249,14 @@ public class StudioRegistrationTests
         // M3: the grouped dead-letter view's read, shared across circuits for one refresh interval - added in 0.6.
         (typeof(DeadLetterGroupCache), ServiceLifetime.Singleton, How.Type, typeof(DeadLetterGroupCache)),
 
-        // 1.2 (M6): the event flow's model, one per store, rebuilt only when the configuration moved.
+        // 1.2 (M6): the event flow's model, one per store, rebuilt only when the configuration moved; the kit registers it.
         (typeof(EventFlowCache), ServiceLifetime.Singleton, How.Type, typeof(EventFlowCache)),
 
         // 1.2-SHAPE: the shape check - the documents' check service, and the cache that makes it one read per scope and subject.
-        (typeof(DataStudio.Marten.Services.Shapes.ShapeCheckCache), ServiceLifetime.Singleton, How.Type, typeof(DataStudio.Marten.Services.Shapes.ShapeCheckCache)),
+        (typeof(DataStudio.StoreKit.Services.Shapes.ShapeCheckCache), ServiceLifetime.Singleton, How.Type, typeof(DataStudio.StoreKit.Services.Shapes.ShapeCheckCache)),
         (typeof(EventTypeListingCache), ServiceLifetime.Singleton, How.Type, typeof(EventTypeListingCache)),
-        (typeof(DataStudio.Marten.Services.Shapes.IDocumentShapeCheck), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Shapes.DocumentShapeCheckService)),
-        (typeof(DataStudio.Marten.Services.Shapes.IEventShapeCheck), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Shapes.EventShapeCheckService)),
+        (typeof(DataStudio.StoreKit.Services.Shapes.IDocumentShapeCheck), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Shapes.DocumentShapeCheckService)),
+        (typeof(DataStudio.StoreKit.Services.Shapes.IEventShapeCheck), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Marten.Services.Shapes.EventShapeCheckService)),
         (typeof(ISchemaDataService), ServiceLifetime.Scoped, How.Type, typeof(SchemaDataService)),
         (typeof(IConfigurationService), ServiceLifetime.Scoped, How.Type, typeof(ConfigurationService)),
         (typeof(IQueryService), ServiceLifetime.Scoped, How.Type, typeof(QueryService)),
@@ -309,11 +312,15 @@ public class StudioRegistrationTests
         (typeof(StudioLiveState), ServiceLifetime.Singleton, How.Type, typeof(StudioLiveState)),
         (typeof(StudioOperationTracker), ServiceLifetime.Singleton, How.Type, typeof(StudioOperationTracker)),
         (typeof(DaemonControlState), ServiceLifetime.Singleton, How.Type, typeof(DaemonControlState)),
+        (typeof(HighWaterExplainCache), ServiceLifetime.Singleton, How.Type, typeof(HighWaterExplainCache)),
 
         // 0.6, M2: the projections screen's own samples - a singleton fed by the snapshot read, bounded per database.
         (typeof(ProjectionLagHistory), ServiceLifetime.Singleton, How.Type, typeof(ProjectionLagHistory)),
         (typeof(DaemonAccessor), ServiceLifetime.Scoped, How.Type, typeof(DaemonAccessor)),
         (typeof(IProjectionDataService), ServiceLifetime.Scoped, How.Type, typeof(ProjectionDataService)),
+
+        // 3.0 (P301-F1): the holes the store kit leaves for the module's own components, filled once.
+        (typeof(DataStudio.StoreKit.Components.Slots.StoreSlots), ServiceLifetime.Singleton, How.Instance, typeof(DataStudio.StoreKit.Components.Slots.StoreSlots)),
 
         // W5-API: the diagnostics API for the host's own code (D31) - added in 0.5, inert until host code calls it.
         (typeof(DataStudio.Postgres.Services.Diagnostics.FreshReadLimiter), ServiceLifetime.Singleton, How.Type, typeof(DataStudio.Postgres.Services.Diagnostics.FreshReadLimiter)),
@@ -339,6 +346,7 @@ public class StudioRegistrationTests
         [typeof(IDiagnosticsSettings)] = typeof(MartenSettings),
         [typeof(IStudioSettings)] = typeof(MartenSettings),
         [typeof(IDatabaseSettings)] = typeof(MartenSettings),
+        [typeof(IStoreSettings)] = typeof(MartenSettings),
         [typeof(StudioLogThrottle)] = typeof(StudioLogThrottle),
         [typeof(IStudioRuntime)] = typeof(MartenHealthRuntime),
 
@@ -417,7 +425,7 @@ public class StudioRegistrationTests
     }
 
     private static readonly Assembly[] StudioAssemblies =
-        [.. new[] { typeof(MartenOptions).Assembly, typeof(StudioCoreRegistration).Assembly, typeof(DatabaseKitRegistration).Assembly, typeof(DiagnosticsCoreRegistration).Assembly, typeof(StudioShellDescriptor).Assembly, typeof(StudioLogThrottle).Assembly }.Distinct()];
+        [.. new[] { typeof(MartenOptions).Assembly, typeof(StudioCoreRegistration).Assembly, typeof(DatabaseKitRegistration).Assembly, typeof(DiagnosticsCoreRegistration).Assembly, typeof(StudioShellDescriptor).Assembly, typeof(StudioLogThrottle).Assembly, typeof(DataStudio.StoreKit.StoreKitAssembly).Assembly }.Distinct()];
 
     private static (Type Service, ServiceLifetime Lifetime, How How, Type Implementation) Read(ServiceDescriptor descriptor) =>
         descriptor switch

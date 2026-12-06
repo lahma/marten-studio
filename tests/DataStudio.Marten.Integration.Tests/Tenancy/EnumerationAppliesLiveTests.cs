@@ -1,13 +1,9 @@
 using System.Reflection;
-
-using JasperFx;
-
-using Marten;
-
 using DataStudio.Marten.Services.Configuration;
-
-using IJasperFxEventStore = JasperFx.Events.IEventStore;
 using DataStudio.Postgres.Internal.Sql;
+using JasperFx;
+using Marten;
+using IJasperFxEventStore = JasperFx.Events.IEventStore;
 
 namespace DataStudio.Marten.Integration.Tests.Tenancy;
 

@@ -1,11 +1,10 @@
 using System.Text.Json.Nodes;
 
+using DataStudio.Marten.Integration.Tests.Projections;
 using JasperFx.Events.Projections;
 
 using Marten;
 
-using DataStudio.Marten.Integration.Tests.Projections;
-using DataStudio.Marten.Services.Documents;
 
 namespace DataStudio.Marten.Integration.Tests.Documents;
 

@@ -30,14 +30,32 @@ internal static class StudioProjects
     /// <summary>The database kit's project folder name under <c>src/</c>, and its assembly name (3.0): the pages and services every database module shares.</summary>
     public const string Kit = "DataStudio.Database";
 
+    /// <summary>The database core's project folder name under <c>src/</c>, and its assembly name (3.0): the scope, the source seam and the log values under the engine and the kit.</summary>
+    public const string Core = "DataStudio.Database.Core";
+
+    /// <summary>The store kit's project folder name under <c>src/</c>, and its assembly name (3.0): the pages and services every event-store module shares.</summary>
+    public const string StoreKit = "DataStudio.JasperFx";
+
     /// <summary>The diagnostics engine's project folder name under <c>src/</c>, and its assembly name.</summary>
     public const string Diagnostics = "DataStudio.Postgres.Diagnostics";
 
     /// <summary>The Marten module's project folder name under <c>src/</c>, and its assembly name.</summary>
     public const string Marten = "DataStudio.Marten";
 
-    /// <summary>All five: the shared studio first, the database kit second, the engine it is built on third, the Marten module fourth and the shell, which all sit on, last.</summary>
-    public static IReadOnlyList<string> Names { get; } = [Shared, Kit, Diagnostics, Marten, Shell];
+    /// <summary>
+    /// All seven: the shared studio first, the database kit second, the engine it is built on third, the Marten module fourth, the store kit fifth, the database core sixth and the shell, which
+    /// all sit on, last. The Kafka family, the SQLite and Fisher modules and their tests are read by suites of their own (<see cref="ReadBySuitesOfTheirOwn" />).
+    /// </summary>
+    public static IReadOnlyList<string> Names { get; } = [Shared, Kit, Diagnostics, Marten, StoreKit, Core, Shell];
+
+    /// <summary>
+    /// The projects under <c>src/</c> that this suite does not scan, each read by the suite of its own: the Kafka module, its engine and its drivers by <c>DataStudio.Kafka.Tests</c> and
+    /// <c>DataStudio.Kafka.Wolverine.Tests</c>, the SQLite module by <c>DataStudio.Sqlite.Tests</c> and the Fisher module by <c>DataStudio.Fisher.Tests</c>. <c>CoversEveryProjectTests</c> holds every other project of <c>src/</c> to <see cref="Names" />.
+    /// </summary>
+    public static IReadOnlyList<string> ReadBySuitesOfTheirOwn { get; } =
+    [
+        "DataStudio.Kafka", "DataStudio.Kafka.Core", "DataStudio.Kafka.Confluent", "DataStudio.Kafka.Dekaf", "DataStudio.Kafka.Wolverine", "DataStudio.Sqlite", "DataStudio.Fisher",
+    ];
 
     /// <summary>The shell's assembly.</summary>
     public static Assembly ShellAssembly => typeof(DataStudio.Components.StudioRoutes).Assembly;
@@ -60,8 +78,14 @@ internal static class StudioProjects
     /// <summary>The Marten module's assembly.</summary>
     public static Assembly MartenAssembly => typeof(MartenOptions).Assembly;
 
-    /// <summary>All five assemblies, the shared studio's first; five distinct ones, or the split did not happen.</summary>
-    public static IReadOnlyList<Assembly> Assemblies => [SharedAssembly, KitAssembly, DiagnosticsAssembly, MartenAssembly, ShellAssembly];
+    /// <summary>The store kit's assembly.</summary>
+    public static Assembly StoreKitAssembly => typeof(DataStudio.StoreKit.StoreKitAssembly).Assembly;
+
+    /// <summary>The database core's assembly.</summary>
+    public static Assembly CoreAssembly => typeof(DataStudio.Database.Services.StudioScope).Assembly;
+
+    /// <summary>All seven assemblies, the shared studio's first; seven distinct ones, or the split did not happen.</summary>
+    public static IReadOnlyList<Assembly> Assemblies => [SharedAssembly, KitAssembly, DiagnosticsAssembly, MartenAssembly, StoreKitAssembly, CoreAssembly, ShellAssembly];
 
     /// <summary>
     /// <c>src/&lt;project&gt;/&lt;segments&gt;</c> for each database project (<see cref="Databases" />), as a repository-relative path with forward

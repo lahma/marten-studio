@@ -209,6 +209,27 @@ public sealed class BrowserPagesTests : IDisposable
             .Contain(static x => x.Contains("r = 0.30000000000000004", StringComparison.Ordinal), "the link carries the real at full precision");
     }
 
+    /// <summary>P402-J: a JSON value on a SQLite row page is copied as SQLite reads it, and the menu offers no Postgres expression, no containment filter and no LINQ path of a store.</summary>
+    [Fact]
+    public async Task A_json_value_of_a_row_offers_SQLite_expressions_and_nothing_of_Postgres()
+    {
+        await using SqliteComponentContext context = await ContextAsync();
+
+        IRenderedComponent<RowValue> value = context.Render<RowValue>(parameters => parameters
+            .Add(x => x.Column, "payload")
+            .Add(x => x.Kind, "json")
+            .Add(x => x.Text, """{"customer":{"first name":"Ada"}}"""));
+
+        value.WaitForAssertion(() => value.FindAll(".ms-json-key").Should().HaveCountGreaterThan(1));
+        value.FindAll(".ms-json-key")[1].Click();
+        value.WaitForAssertion(() => value.Find(".ms-copy-menu-path").TextContent.Should().Be("customer"));
+
+        string[] labels = [.. value.FindAll(".ms-copy-menu .ms-menu-item-label").Select(static x => x.TextContent)];
+
+        labels.Should().Equal("Copy value", "Copy JSONPath", "Copy SQLite json_extract", "Copy SQLite ->> path");
+        labels.Should().NotContain(static x => x.Contains("Postgres", StringComparison.Ordinal) || x.Contains("Marten", StringComparison.Ordinal) || x.Contains("LINQ", StringComparison.Ordinal) || x.Contains("containment", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task The_rows_grid_of_a_table_with_no_key_links_each_row_by_its_rowid()
     {

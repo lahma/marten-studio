@@ -22,7 +22,7 @@ namespace DataStudio.Marten.Tests.Events;
 /// <remarks>
 /// <para>
 /// Hidden, the list is <see cref="DeadLetterPage.Hidden" /> and reads nothing, the badge's count is no number, and Discard
-/// and Rewind are refused - with <see cref="DeadLetterVisibility.HiddenMessage" />, which never names the type's alias -
+/// and Rewind are refused - with <c>StoreText.DeadLettersHidden</c>, which never names the type's alias -
 /// and audited as refused. A delegate that throws is read as hiding the type (fail closed), and the failure is logged.
 /// </para>
 /// <para>
@@ -57,7 +57,7 @@ public class DeadLetterVisibilityTests
         page.IsHidden.Should().BeTrue();
         page.Rows.Should().BeEmpty();
         page.Error.Should().BeNull("the host's configuration is not a failure");
-        DeadLetterVisibility.HiddenMessage.Should().Be(Hidden);
+        MartenStoreText.Instance.DeadLettersHidden.Should().Be(Hidden);
     }
 
     [Theory]

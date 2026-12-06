@@ -1,0 +1,49 @@
+namespace DataStudio.Fisher
+{
+    public sealed class FisherCapabilities
+    {
+        public FisherCapabilities() { }
+        public bool ApplySchemaChanges { get; set; }
+        public bool ArchiveStreams { get; set; }
+        public bool BrowseDatabase { get; set; }
+        public bool CompactStreams { get; set; }
+        public bool ControlDaemon { get; set; }
+        public bool CorrectProgression { get; set; }
+        public bool DeleteDocuments { get; set; }
+        public bool EditDocuments { get; set; }
+        public bool RebuildProjections { get; set; }
+        public bool RunSql { get; set; }
+        public bool ViewDefinitions { get; set; }
+        public static DataStudio.Fisher.FisherCapabilities All() { }
+    }
+    public sealed class FisherOptions
+    {
+        public FisherOptions() { }
+        public DataStudio.Fisher.FisherCapabilities Capabilities { get; set; }
+        public int DefaultPageSize { get; set; }
+        public long ExactCountThreshold { get; set; }
+        public int MaxInlineValueBytes { get; set; }
+        public int MaxPageSize { get; set; }
+        public int MaxSqlConsoleRows { get; set; }
+        public System.TimeSpan QueryTimeout { get; set; }
+        public bool ReadOnly { get; set; }
+        public System.TimeSpan RebuildShardTimeout { get; set; }
+        public string? StoreAuthorizationPolicy { get; set; }
+        public string? WriteAuthorizationPolicy { get; set; }
+    }
+    public sealed record FisherStoreResource : System.IEquatable<DataStudio.Fisher.FisherStoreResource>
+    {
+        public FisherStoreResource(string Store, string Database, string? TenantId, string? Capability) { }
+        public string? Capability { get; init; }
+        public string Database { get; init; }
+        public string Store { get; init; }
+        public string? TenantId { get; init; }
+    }
+}
+namespace DataStudio
+{
+    public static class FisherDataStudioBuilderExtensions
+    {
+        public static DataStudio.DataStudioBuilder AddFisher(this DataStudio.DataStudioBuilder builder, System.Action<DataStudio.Fisher.FisherOptions>? configure = null) { }
+    }
+}

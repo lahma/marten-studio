@@ -63,7 +63,7 @@ public class ScopeFollowsClickedLinkTests
         Rig rig = await StartAsync();
         await using StudioComponentContext context = rig.Context;
 
-        rig.Routes.WaitForAssertion(() => rig.Routes.Find(".ms-overview-store .ms-section-key").TextContent.Trim().Should().Be("default"));
+        rig.Routes.WaitForAssertion(() => rig.Routes.Find(".ms-overview-store").GetAttribute("data-store")!.Should().Be("default"));
 
         string href = rig.Routes.FindAll(".ms-stores-strip-link").Single(static x => x.TextContent.Trim() == "Other").GetAttribute("href")!;
         rig.Navigation.Click(href);
@@ -71,7 +71,7 @@ public class ScopeFollowsClickedLinkTests
         rig.Routes.WaitForAssertion(() =>
         {
             context.State.ActiveScope!.StoreKey.Should().Be("other");
-            rig.Routes.Find(".ms-overview-store .ms-section-key").TextContent.Trim().Should().Be("other", "the card is the new store's");
+            rig.Routes.Find(".ms-overview-store").GetAttribute("data-store")!.Should().Be("other", "the card is the new store's");
         });
     }
 
@@ -89,7 +89,7 @@ public class ScopeFollowsClickedLinkTests
         rig.Routes.WaitForAssertion(() =>
         {
             context.State.ActiveScope!.StoreKey.Should().Be("other");
-            rig.Routes.Find(".ms-overview-store .ms-section-key").TextContent.Trim().Should().Be("other");
+            rig.Routes.Find(".ms-overview-store").GetAttribute("data-store")!.Should().Be("other");
         });
     }
 

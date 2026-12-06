@@ -1,15 +1,11 @@
 using System.Text;
-
+using DataStudio.Postgres.Services.Health;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using DotNet.Testcontainers.Networks;
-
 using JasperFx.Events.Daemon;
-
 using Npgsql;
-
 using Testcontainers.PostgreSql;
-using DataStudio.Postgres.Services.Health;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 

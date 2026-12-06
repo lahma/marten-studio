@@ -26,39 +26,14 @@ using DataStudio.Database.Services.Database;
 
 namespace DataStudio.Marten.Services.Documents;
 
-/// <summary>The aliases the documents browser reserves for itself.</summary>
-internal static class CollectionAliases
+/// <summary>The one table name the documents browser leaves out of the discovered group for Marten's own bookkeeping.</summary>
+internal static class MartenCollectionAliases
 {
-    /// <summary>The pseudo-collection of the most recently modified documents, whatever their type.</summary>
-    public const string Recent = "_recent";
-
     /// <summary>
     /// Marten's own dead-letter table, which the events area owns and the documents browser therefore
     /// leaves out of the discovered group.
     /// </summary>
     public const string DeadLetterTable = "mt_doc_deadletterevent";
-
-    /// <summary>
-    /// Whether a document type is Marten's own bookkeeping rather than one of the host's collections.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Only <c>DeadLetterEvent</c> so far, and only once the store has an event store: a store with an
-    /// async projection gets the mapping for free, so the type arrives in
-    /// <c>AllKnownDocumentTypes()</c> in the registered band rather than as a discovered orphan table -
-    /// which is why excluding the table name from discovery is not enough on its own.
-    /// </para>
-    /// <para>
-    /// <b>The documents browser leaves it out entirely, and this is not cosmetic.</b> Dead letters have
-    /// a screen of their own whose actions are gated on <c>ManageDeadLetters</c>; the same rows reached
-    /// as an ordinary collection would be editable and deletable under <c>EditDocuments</c> and
-    /// <c>DeleteDocuments</c> instead, which is a different capability answering for the same data. The
-    /// Query page takes the opposite line on purpose and keeps it in the picker - it is queryable there,
-    /// read-only, and sorted last (<c>QueryService.CompareAliases</c>).
-    /// </para>
-    /// </remarks>
-    public static bool IsMartenInfrastructure(Type documentType) =>
-        documentType == typeof(JasperFx.Events.Daemon.DeadLetterEvent);
 }
 
 /// <summary>
@@ -79,7 +54,7 @@ internal static class CollectionAliases
 /// not be read blanks the list region rather than the page (plan §4.8).
 /// </para>
 /// </remarks>
-internal sealed partial class DocumentDataService : IDocumentDataService
+internal sealed partial class DocumentDataService : IDocumentDataService, IDocumentWhatIfService
 {
     /// <summary>How many never-analysed tables the rail will pay an exact <c>count(*)</c> for.</summary>
     private const int MaxExactCountsPerRail = 25;
@@ -438,7 +413,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService
                 logger.LogDebug(exception, "Data Studio's recent-documents read of {StoreKey} timed out", StudioLogValue.Cap(scope.StoreKey));
             }
 
-            return RecentDocuments.TooLarge();
+            return RecentDocuments.TooLarge(MartenStoreText.Instance);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -500,7 +475,8 @@ internal sealed partial class DocumentDataService : IDocumentDataService
                         alias,
                         reader.GetString(1),
                         reader.GetFieldValue<DateTimeOffset>(2),
-                        CollectionColorizer.HueFor(alias)));
+                        CollectionColorizer.HueFor(alias),
+                        reader.IsDBNull(3) ? null : reader.GetString(3)));
                 }
             }
 
@@ -575,7 +551,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService
     {
         DocumentTableInfo table = context.Table;
 
-        IReadOnlyList<PostgresIndex> indexes = await indexCatalog
+        IReadOnlyList<StoreIndex> indexes = await indexCatalog
             .GetAsync(connection, table.Schema, table.Table, cancellationToken)
             .ConfigureAwait(false);
 
@@ -1659,7 +1635,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService
         foreach (DocumentBrowseQueries.DocumentTableName name in tables)
         {
             if (knownTables.Contains(DocumentBrowseQueries.Key(name.Schema, name.Name)) ||
-                string.Equals(name.Name, CollectionAliases.DeadLetterTable, StringComparison.OrdinalIgnoreCase))
+                string.Equals(name.Name, MartenCollectionAliases.DeadLetterTable, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -1830,7 +1806,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService
         {
             // Marten's own bookkeeping is not one of this application's collections, and the browser's
             // capabilities are not the ones that answer for it - see CollectionAliases.
-            if (CollectionAliases.IsMartenInfrastructure(documentType.DocumentType))
+            if (CollectionAliases.IsStoreInfrastructure(documentType.DocumentType))
             {
                 continue;
             }
@@ -1876,7 +1852,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService
     /// </remarks>
     private bool IsHiddenOrInfrastructure(IDocumentStore store, string schema, string table)
     {
-        if (string.Equals(table, CollectionAliases.DeadLetterTable, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(table, MartenCollectionAliases.DeadLetterTable, StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
@@ -1891,7 +1867,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService
                 continue;
             }
 
-            return CollectionAliases.IsMartenInfrastructure(documentType.DocumentType) ||
+            return CollectionAliases.IsStoreInfrastructure(documentType.DocumentType) ||
                    (visible is not null && !visible(documentType.DocumentType));
         }
 

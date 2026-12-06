@@ -52,7 +52,7 @@ public class EventFlowPurityTests
 
         string[] expected =
         [
-            "EventFlow.cs", "EventFlow.razor", "EventFlowCache.cs", "EventFlowDiagram.cs", "EventFlowGraph.cs", "EventFlowLegend.razor", "EventDataService.EventFlow.cs",
+            "EventFlow.cs", "EventFlow.razor", "EventFlowBuilder.cs", "EventFlowCache.cs", "EventFlowDiagram.cs", "EventFlowGraph.cs", "EventFlowStore.cs", "EventFlowLegend.razor", "EventDataService.EventFlow.cs",
         ];
 
         names.Should().Contain(expected);

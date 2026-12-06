@@ -1,17 +1,14 @@
-using JasperFx.Events.Daemon;
-
-using Marten;
-
 using DataStudio.Marten.Internal.Sql;
-using DataStudio.Sample.Marten.Domain.Events;
+using DataStudio.Marten.Services;
+using DataStudio.Marten.Services.Configuration;
 using DataStudio.Marten.Services.Health.Checks;
-using DataStudio.Marten.Services.Projections;
-
-using Npgsql;
-
-using static DataStudio.Marten.Integration.Tests.Health.DaemonSweeps;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
+using DataStudio.Sample.Marten.Domain.Events;
+using JasperFx.Events.Daemon;
+using Marten;
+using Npgsql;
+using static DataStudio.Marten.Integration.Tests.Health.DaemonSweeps;
 
 namespace DataStudio.Marten.Integration.Tests.Health;
 
@@ -321,8 +318,8 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
 
         HighWaterExplanation explained = await host.ProjectionsAsync(x => x.ExplainHighWaterAsync(host.Scope, Token));
 
-        explained.IsPinned.Should().BeTrue(explained.Summary);
-        explained.OpenTransactions.Should().BePositive("counts are for anybody the store policy allows: {0}", explained.Summary);
+        explained.IsPinned.Should().BeTrue(explained.Summary(MartenStoreText.Instance));
+        explained.OpenTransactions.Should().BePositive("counts are for anybody the store policy allows: {0}", explained.Summary(MartenStoreText.Instance));
 
         switch (gate)
         {
@@ -524,7 +521,7 @@ public class DaemonHealthLiveTests(PostgresFixture postgres)
         if (mode == DaemonMode.HotCold)
         {
             bool sessionScoped = DataStudio.Marten.Services.Configuration.MartenRuntime.Current
-                .VersionOf(DataStudio.Marten.Services.Configuration.RuntimePackage.Marten) >= new Version(9, 41, 0);
+                .VersionOf(DataStudio.StoreKit.Services.Configuration.RuntimePackage.Marten) >= new Version(9, 41, 0);
 
             held.Should().OnlyContain(x => sessionScoped ? x.State != "idle in transaction" : x.State == "idle in transaction",
                 "UseAdvisoryLockTransaction defaults to true at 9.39 and to false from 9.41 (#5526)");

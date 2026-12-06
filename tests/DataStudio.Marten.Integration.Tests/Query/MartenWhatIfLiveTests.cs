@@ -1,25 +1,18 @@
 using System.Globalization;
 using System.Security.Claims;
-
-using DataStudio.Services;
-using JasperFx;
-
-using Marten;
-
+using DataStudio.Database.Services;
+using DataStudio.Database.Services.Query;
 using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Query;
-
+using DataStudio.Postgres.Services.Query;
+using DataStudio.Services;
+using JasperFx;
+using Marten;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-
 using Npgsql;
-
-using DataStudio.Database.Services;
-using DataStudio.Postgres.Services.Query;
-
 using Testcontainers.PostgreSql;
-using DataStudio.Database.Services.Query;
 
 namespace DataStudio.Marten.Integration.Tests.Query;
 
@@ -251,20 +244,21 @@ public class MartenWhatIfLiveTests(MartenHypopgServer server) : IClassFixture<Ma
         await using ServiceProvider provider = owned;
         await using AsyncServiceScope circuit = provider.CreateAsyncScope();
         IDocumentDataService documents = circuit.ServiceProvider.GetRequiredService<IDocumentDataService>();
+        IDocumentWhatIfService whatIf = circuit.ServiceProvider.GetRequiredService<IDocumentWhatIfService>();
 
         IDocumentStore store = provider.GetRequiredService<IDocumentStore>();
         string alias = store.Options.FindOrResolveDocumentType(typeof(WhatIfPaint)).Alias;
-        string sortKey = DocumentColumnKeys.KeyFor(new DocumentColumn.Metadata(DataStudio.Marten.Internal.Sql.DocumentMetadataColumn.LastModified));
+        string sortKey = DocumentColumnKeys.KeyFor(new DocumentColumn.Metadata(DocumentMetadataColumn.LastModified));
         DocumentListRequest oldestFirst = new() { SortKey = sortKey, Direction = SortDirection.Ascending };
 
         DocumentPage page = await documents.ListAsync(Scope, alias, oldestFirst, Token);
-        HypotheticalIndex index = page.WhatIf.Should().ContainSingle().Subject;
+        HypotheticalIndex index = DocumentWhatIfExtensions.WhatIfIndexesOf(page).Should().ContainSingle().Subject;
         index.Definition.Should().Be("CREATE INDEX mt_doc_whatifpaint_idx_mt_last_modified ON " + Schema + ".mt_doc_whatifpaint USING btree (mt_last_modified);",
             "the index Marten's IndexLastModified() creates, as Marten writes it");
 
         IReadOnlySet<string> before = await RelationsAsync(connectionString);
 
-        WhatIfResult ascending = await documents.WhatIfAsync(Scope, alias, oldestFirst, index, Token);
+        WhatIfResult ascending = await whatIf.WhatIfAsync(Scope, alias, oldestFirst, index, Token);
 
         ascending.Reason.Should().BeNull();
         ascending.Used.Should().BeTrue("oldest first is mt_last_modified asc nulls last: the index's own order, so the page is read alone");
@@ -272,7 +266,7 @@ public class MartenWhatIfLiveTests(MartenHypopgServer server) : IClassFixture<Ma
 
         // Newest first - the list's default - is desc NULLS LAST, which an ascending btree scanned backwards (desc nulls first)
         // cannot give: the what-if says so, which is the point of asking rather than assuming.
-        WhatIfResult descending = await documents.WhatIfAsync(Scope, alias, oldestFirst with { Direction = SortDirection.Descending }, index, Token);
+        WhatIfResult descending = await whatIf.WhatIfAsync(Scope, alias, oldestFirst with { Direction = SortDirection.Descending }, index, Token);
 
         descending.Reason.Should().BeNull();
         descending.Used.Should().BeFalse("the page's own order is desc nulls last, which the index does not hold");

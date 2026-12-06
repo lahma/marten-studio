@@ -1,24 +1,19 @@
 using System.Security.Claims;
-
+using DataStudio.Database.Services;
+using DataStudio.Marten.Services;
+using DataStudio.Marten.Services.Projections;
+using DataStudio.Sample.Marten.Domain.Events;
 using JasperFx;
 using JasperFx.Descriptors;
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
-
 using Marten;
 using Marten.Storage;
-
-using DataStudio.Sample.Marten.Domain.Events;
-using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Projections;
-
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-
 using MartenCoordinator = Marten.Events.Daemon.Coordination.IProjectionCoordinator;
-using DataStudio.Database.Services;
 
 namespace DataStudio.Marten.Integration.Tests.Projections;
 

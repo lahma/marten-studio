@@ -2,10 +2,7 @@ using Bunit;
 
 using JasperFx.Descriptors;
 
-using DataStudio.Marten.Components.Pages.Events;
-using DataStudio.Marten.Internal.Sql;
-using DataStudio.Marten.Services.Documents;
-using DataStudio.Marten.Services.Events;
+using DataStudio.StoreKit.Components.Pages.Events;
 using DataStudio.Marten.Services.Schema;
 using DataStudio.Marten.Tests.Documents;
 using DataStudio.Marten.Tests.Events;
@@ -14,8 +11,8 @@ using DataStudio.Marten.Tests.Schema;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
-using DetailModel = DataStudio.Marten.Services.Documents.DocumentDetail;
-using DetailPage = DataStudio.Marten.Components.Pages.Documents.DocumentDetail;
+using DetailModel = DataStudio.StoreKit.Services.Documents.DocumentDetail;
+using DetailPage = DataStudio.StoreKit.Components.Pages.Documents.DocumentDetail;
 
 namespace DataStudio.Marten.Tests.Components;
 

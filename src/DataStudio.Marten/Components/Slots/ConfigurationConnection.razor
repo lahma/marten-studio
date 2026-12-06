@@ -1,0 +1,28 @@
+@using DataStudio.Marten.Services.Connection
+@using DataStudio.Postgres.Services.Connection
+@using DataStudio.StoreKit.Components.Slots
+@inject StudioDescriptor Descriptor
+
+@* The link from the Configuration page to Database › Connection's section on how Marten uses the connection, with the scope carried: an anchor around what the page gives it. Its parameters are the kit's contract
+   (ConfigurationConnectionSlot); the page hosts this component through StoreSlots.ConfigurationConnection. *@
+<a href="@Href">@ChildContent</a>
+
+@code {
+    /// <summary>The store the page shows.</summary>
+    [Parameter]
+    public string? StoreKey { get; set; }
+
+    /// <summary>The database id.</summary>
+    [Parameter]
+    public string DatabaseId { get; set; } = string.Empty;
+
+    /// <summary>The tenant id, or <see langword="null" />.</summary>
+    [Parameter]
+    public string? TenantId { get; set; }
+
+    /// <summary>What the link says.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string Href => ConnectionLinks.To(Descriptor, StoreSlotScope.Read(StoreKey, DatabaseId, TenantId), MartenConnectionSection.SectionId);
+}

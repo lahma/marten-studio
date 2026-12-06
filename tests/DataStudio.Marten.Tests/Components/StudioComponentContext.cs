@@ -4,8 +4,6 @@ using DataStudio.Internal;
 using DataStudio.Services.Settings;
 using DataStudio.Services;
 using DataStudio.Marten.Services;
-using DataStudio.Marten.Services.Events;
-using DataStudio.Marten.Services.Projections;
 using DataStudio.Postgres.Services.Settings;
 using DataStudio.Marten.Tests.Events;
 using DataStudio.Marten.Tests.Projections;
@@ -93,6 +91,7 @@ internal class StudioComponentContext : BunitContext
         Services.AddSingleton<IStudioSettings>(static provider =>
             new MartenSettings(provider.GetRequiredService<IOptions<MartenOptions>>(), provider.GetRequiredService<IShellSettings>()));
         Services.AddSingleton<IDatabaseSettings>(static provider => provider.GetRequiredService<IStudioSettings>());
+        Services.AddSingleton<IStoreSettings>(static provider => (IStoreSettings) provider.GetRequiredService<IStudioSettings>());
         Services.AddSingleton<DataStudio.Database.Services.Database.IDatabaseEngine>(DataStudio.Postgres.Services.Database.PostgresEngine.ForRole());
         Services.AddSingleton<DataStudio.Database.Services.Query.IDatabaseConsoleEngine, DataStudio.Postgres.Services.Query.PostgresConsoleEngine>();
         Services.AddSingleton(MartenDescriptor.Instance);
@@ -134,6 +133,9 @@ internal class StudioComponentContext : BunitContext
         Services.AddSingleton<DataStudio.Postgres.Services.Health.IHealthActionService>(HealthActions);
         Services.AddSingleton<DataStudio.Postgres.Services.Health.HealthMutes>();
         Services.AddSingleton<DataStudio.Postgres.Services.Health.HealthAlerts>();
+
+        // P301-F1: the store kit's holes, filled as AddMarten() fills them, so the pages that host a slot (the health banners) draw what they drew before.
+        Services.AddSingleton(DataStudio.Marten.Components.Slots.MartenStoreSlots.Instance);
 
         // 1.1-NP3: the Overview's one line about the connection, and Database > Connection itself.
         Connection = new FakeConnectionInsightService();

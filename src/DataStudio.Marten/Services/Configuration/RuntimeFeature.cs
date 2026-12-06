@@ -142,13 +142,35 @@ internal sealed partial class RuntimeFeature
     }
 
     private static IReadOnlyList<RuntimeFeature> Discover() =>
+        InTableOrder(
+            typeof(RuntimeFeature)
+                .GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Where(static x => x.IsInitOnly && x.FieldType == typeof(RuntimeFeature))
+                .Select(static x => (RuntimeFeature) x.GetValue(null)!));
+
+    /// <summary>
+    /// The table's order: by the package's position in <see cref="MartenPackages.All" /> (the order the closed list of packages had), then the version the member appeared in, then the name. A
+    /// <see cref="RuntimePackage" /> is an open record struct and has no order of its own - sorting by it throws on the second feature - and a package this module does not list sorts last.
+    /// </summary>
+    /// <param name="features">The features, in any order.</param>
+    internal static IReadOnlyList<RuntimeFeature> InTableOrder(IEnumerable<RuntimeFeature> features) =>
     [
-        .. typeof(RuntimeFeature)
-            .GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Where(static x => x.IsInitOnly && x.FieldType == typeof(RuntimeFeature))
-            .Select(static x => (RuntimeFeature) x.GetValue(null)!)
-            .OrderBy(static x => x.Package)
+        .. features
+            .OrderBy(static x => PositionOf(x.Package))
             .ThenBy(static x => x.IntroducedIn)
             .ThenBy(static x => x.Name, StringComparer.Ordinal),
     ];
+
+    private static int PositionOf(RuntimePackage package)
+    {
+        for (int index = 0; index < MartenPackages.All.Count; index++)
+        {
+            if (MartenPackages.All[index] == package)
+            {
+                return index;
+            }
+        }
+
+        return MartenPackages.All.Count;
+    }
 }

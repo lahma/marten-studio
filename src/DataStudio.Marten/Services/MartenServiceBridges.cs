@@ -23,7 +23,7 @@ internal static class MartenServiceBridges
         /// <summary>
         /// <c>MartenOptions.Capabilities.X</c>. Shared code asks <see cref="StudioCapabilityGuard.OptionFor" />,
         /// which reads the studio's settings. Callers, all the Marten module's own: <c>DocumentWriteActions.razor</c>,
-        /// <c>Projections.razor</c>, <c>ProjectionDataService.Health</c> and <c>LinqQueryService</c>.
+        /// <c>ProjectionDataService.Health</c> and <c>LinqQueryService</c>.
         /// </summary>
         /// <param name="capability">The capability.</param>
         public static string OptionName(StudioCapability capability) => MartenSettings.CapabilityOption(capability);
