@@ -6,6 +6,13 @@ The sixth preview of 3.0.
   adapter, WolverineFx.Kafka 7.0.0-rc.6 (`[7.0.0-rc.6, 8.0.0)`, which brings Dekaf 1.32.1). The Dekaf driver's own floor stays Dekaf 1.31.0.
 - **Fix, Marten module:** dead-letter groups ignore the "See <link>" line Marten 10.0.0-rc.5 adds to exception messages when the link is to an
   `/errors/` page, so a failure keeps one group across the upgrade and the link stays out of the group's text.
+- **Fix, Marten module:** health check D07 "Gaps were skipped" reads Marten 10's high-water records. It counts the last day's skips per mark
+  (the store-wide mark, or a tenant's own mark, which it never names) and per recorded reason, how many skips are still watched for late events,
+  and the late events in `mt_high_water_late_events`. A late event detected in the last day is a Warning, and one in a range skipped as `Proven`
+  says that Marten logs it as a bug in its high-water detection. A skip in the last hour recorded as `LiveTransaction` or `WallClock` is a
+  Warning whatever the configuration says now. It no longer says that per-tenant marks record no skips, nor that every async projection misses a
+  late event: Marten 10 rebuilds the event's stream in the async single-stream projections that handle it, and only the other async projections
+  and the subscriptions never see it. K03 "Advanced async tracking" says the same.
 - The Wolverine adapter lists a broker-per-tenant tenant's own consumer group (`ConfigureConsumers(c => c.GroupId = …)`) for its topics whose group
   is the application's, as Wolverine 7.0.0-rc.5 runs the tenant's listeners in it; before, those topics showed the application's group, which does
   not exist on the tenant's cluster. Retry-tier groups and a topic's own group are unchanged.
