@@ -19,5 +19,6 @@ internal static partial class FisherKitServices
         services.TryAddScoped<Projections.FisherReach>();
         services.TryAddScoped<Projections.FisherDaemonAccessor>();
         services.TryAddScoped<IProjectionDataService, Projections.FisherProjectionDataService>();
+        services.TryAddScoped<IParkedIdentityDataService, Projections.FisherParkedIdentityDataService>();
     }
 }

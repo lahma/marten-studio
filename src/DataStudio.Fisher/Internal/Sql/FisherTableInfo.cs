@@ -127,6 +127,9 @@ internal sealed class FisherSchema
     /// <summary>The dead-letter table.</summary>
     public FisherTableInfo DeadLetters => Table(prefix + "dead_letters");
 
+    /// <summary>The list of identities an async projection parked (<c>fi_parked_identities</c>), which Fisher always declares.</summary>
+    public FisherTableInfo ParkedIdentities => Table(prefix + "parked_identities");
+
     /// <summary>Every document table the options declare, created or not.</summary>
     public IReadOnlyList<FisherTableInfo> Documents => Family("doc_");
 

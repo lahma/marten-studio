@@ -176,7 +176,8 @@ one snapshot and deletes them, behind a typed confirmation that says so; take a 
 **Dead letters is read-only in Fisher 2.0.0-rc.4, and the module has no capability for it**: Fisher has no operation to replay, skip or delete a dead
 letter, so there is nothing for the studio to gate, and the studio writes none of Fisher's tables itself. The page lists the daemon's dead letters with their exception and groups them by cause.
 Fisher's default error policy for apply and serialization errors is Park: a failing identity is parked in `fi_parked_identities` (or the projection is paused where
-it cannot be parked) and **no dead letter is written for it**, so those failures are not listed here, and the page says so in one sentence naming the setting.
+it cannot be parked) and **no dead letter is written for it**, so those failures are not listed here, and the page says so in one sentence naming the setting, with a link to
+where the parked identities are listed (see [Projections](#projections)).
 
 ### Projections
 
@@ -187,6 +188,15 @@ progression or remove an orphaned progression row (`CorrectProgression`; the rem
 your application's own **`IProjectionCoordinator`** hosts, found in the container and never started by the studio; where there is none (no `AddAsyncDaemon()`, an
 externally managed daemon, or a runtime tenant's file the studio does not look for a daemon of), the page says so, as a value and not an error, and reads the progress
 from the file either way. A rebuild outlives the circuit that started it and is tracked by name.
+
+**Parked identities.** A projection or shard that has identities parked in `fi_parked_identities` (Fisher's default for a failing apply or serialization: the failing identity is
+recorded and the projection runs on without it) carries a warning badge with the count, which opens *Parked identities* for it: the identities with their exception, first failing
+event, when they were parked and how often they were replayed, paged and with the exception text expandable. It is a read on the SQLite module's read-only connection, under the
+store policy, with no capability and nothing audited, and it counts only a projection's current version. A file with no `fi_parked_identities` table gets one sentence, not a badge per row, and
+nothing is created. Where the events are conjoined, a visitor pinned to a tenant sees only that tenant's identities; where they are not (a file per tenant), Fisher records the default
+tenant id in the row whichever tenant the event was for, so the rows are listed to a pinned visitor only when the file is exclusively that tenant's, and otherwise the page says they
+are recorded under the default tenant id and are listed only under *All tenants*. Replaying or discarding an identity is Fisher's; the page says it is parked and nothing more. The module has no health
+advisor, so there is no health finding for them: Fisher ships its own check for a host's ASP.NET Core health checks (`AddFisherParkedIdentitiesHealthCheck()`).
 
 ### Configuration
 
@@ -255,7 +265,7 @@ space (the shared database and store events, such as 9200-9205, 9207, 9208, 9210
 ## Limits
 
 - **Fisher 2.0.0-rc.4 has no dead-letter operations**, so the module has none and the Dead letters page is read-only; parked identities are Fisher's own list in
-  `fi_parked_identities` and are not shown as dead letters.
+  `fi_parked_identities`, shown on the projections page and *Parked identities* and not as dead letters, and nothing replays or discards one.
 - **No LINQ mode and no health advisor**: the module reads Fisher's tables with SQL of its own, there is no Fisher query language to parse, and the Postgres module's
   health checks, sessions and statements pages are not drawn.
 - **A runtime tenant's file is read and never registered**: the studio does not ask Fisher for a database of a tenant it has not already got, so a daemon, a progression
