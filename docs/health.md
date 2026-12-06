@@ -143,7 +143,7 @@ studio nobody has open checks nothing. The navigation badge reads the last sweep
 
 Every statement runs in the studio's read-only transaction under `statement_timeout` and `lock_timeout`, and
 never runs DDL. A regular sweep takes only the `AccessShareLock` a plain read takes, and only on the catalog,
-the statistics views and Marten's own bookkeeping: `mt_event_progression`, `mt_high_water_skips`, the
+the statistics views and Marten's own bookkeeping: `mt_event_progression`, `mt_high_water_skips`, `mt_high_water_late_events`, the
 dead-letter table, the newest rows of `mt_events` read through its primary key, and `mt_hilo`. It never reads
 a table your documents are stored in. **Run deeper checks** does, under the same lock: a `TABLESAMPLE` of up
 to 20 document tables ([T09](health/tables.md#t09-large-documents)) and the newest 100,000 events. **Run

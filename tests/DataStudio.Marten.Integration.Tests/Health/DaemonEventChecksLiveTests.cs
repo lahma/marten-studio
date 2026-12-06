@@ -1,7 +1,9 @@
 using DataStudio.Marten.Internal.Sql;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
+using JasperFx.Events;
 using JasperFx.Events.Daemon;
+using JasperFx.MultiTenancy;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 
@@ -123,6 +125,116 @@ public class DaemonEventChecksLiveTests(PostgresFixture postgres, GapSkipServerF
         finding.Severity.Should().Be(HealthSeverity.Warning);
         finding.Finding.Remedy!.Code.Should().Be("opts.Projections.UseTransactionEvidenceForGapSkipping = true;");
     }
+
+    /// <summary>
+    /// A conjoined store whose store-wide mark skipped past a live transaction: Marten 10's rows, written as Marten writes
+    /// them (a real late event needs a race), are read per mark, with their reasons and the late events - and the check
+    /// writes nothing.
+    /// </summary>
+    [PostgresFact]
+    [HealthFires("D07")]
+    public async Task A_conjoined_store_reads_its_skips_reasons_and_late_events()
+    {
+        await using EventHealthHost host = await EventHealthHost.CreateAsync(
+            postgres,
+            "health_d07_conjoined",
+            store: static options =>
+            {
+                options.Events.TenancyStyle = TenancyStyle.Conjoined;
+
+                // Marten refuses conjoined events over a single-tenanted aggregate document.
+                options.Policies.AllDocumentsAreMultiTenanted();
+            });
+
+        string skips = SqlIdentifier.Qualify(host.EventSchema, HealthEventQueries.HighWaterSkipsTable);
+        string lateEvents = SqlIdentifier.Qualify(host.EventSchema, HealthEventQueries.LateEventsTable);
+
+        await EventHealthData.ExecuteAsync(
+            postgres,
+            $"insert into {skips} (ending_sequence, tenant_id, starting_sequence, reason, closed_at) values "
+            + "(40, '', 20, 'Proven', null), (90, '', 60, 'LiveTransaction', null), (130, '', 100, 'Manual', now())");
+        await EventHealthData.ExecuteAsync(
+            postgres,
+            $"insert into {lateEvents} (seq_id, tenant_id, stream_id, event_type, skip_starting_sequence, skip_ending_sequence, skip_reason, repaired_projections) values "
+            + "(35, 'a', 'stream-1', 'order_placed', 20, 40, 'Proven', array['Orders:All']), "
+            + "(85, 'a', 'stream-2', 'order_placed', 60, 90, 'LiveTransaction', null)");
+
+        string before = await FingerprintAsync(host, skips, lateEvents);
+
+        HealthReport report = await host.ReportAsync();
+
+        HealthReportFinding finding = report.Findings.Should().ContainSingle(static x => x.Code == "D07").Subject;
+        finding.Severity.Should().Be(HealthSeverity.Warning, "a LiveTransaction skip in the last hour, and late events in the last day, under a safe configuration");
+        Evidence(finding, "Skips in the last day").Should().Be("3");
+        Evidence(finding, "Skips by mark (last day)").Should().Be("the store-wide mark: 3");
+        Evidence(finding, "Skips by reason (last day)").Should().Be("LiveTransaction: 1, Manual: 1, Proven: 1");
+        Evidence(finding, "Skips still watched for late events").Should().Be("2", "the Manual skip's closed_at is set");
+        Evidence(finding, "Late events").Should().StartWith("2 in all, 2 in the last day, the latest at ").And.EndWith("; 1 with a projection Marten rebuilt the stream for");
+        Evidence(finding, "Late events skipped as Proven").Should().Be("1");
+        finding.Finding.WhyItMatters.Should().Contain("logs that as an error").And.Contain("multi-stream projections and subscriptions never see it");
+
+        (await FingerprintAsync(host, skips, lateEvents)).Should().Be(before, "a health read writes nothing to either table");
+    }
+
+    /// <summary>
+    /// A per-tenant-partitioned store: each tenant's mark has a sequence of its own, so two marks can skip to the same number and
+    /// are counted apart, never spanned together; a late event with no skip in the day still makes D07 report.
+    /// </summary>
+    [PostgresFact]
+    [HealthFires("D07")]
+    public async Task A_tenant_partitioned_store_reads_each_marks_skips_apart()
+    {
+        await using EventHealthHost host = await EventHealthHost.CreateAsync(
+            postgres,
+            "health_d07_partitioned",
+            store: static options =>
+            {
+                options.Events.TenancyStyle = TenancyStyle.Conjoined;
+                options.Events.UseTenantPartitionedEvents = true;
+                options.Events.AppendMode = EventAppendMode.QuickWithServerTimestamps;
+                options.Policies.AllDocumentsAreMultiTenanted();
+            });
+
+        string skips = SqlIdentifier.Qualify(host.EventSchema, HealthEventQueries.HighWaterSkipsTable);
+        string lateEvents = SqlIdentifier.Qualify(host.EventSchema, HealthEventQueries.LateEventsTable);
+
+        // The store-wide mark and two tenants' own: red and the store-wide mark both skipped to 40 (a primary key of
+        // (ending_sequence, tenant_id) allows it); blue's is the newest, and the sequence of each is its own.
+        await EventHealthData.ExecuteAsync(
+            postgres,
+            $"insert into {skips} (ending_sequence, tenant_id, starting_sequence, reason, timestamp) values "
+            + "(40, '', 20, 'Proven', now() - interval '3 hours'), (40, 'red', 5, 'Proven', now() - interval '2 hours'), "
+            + "(12, 'blue', 3, 'WallClock', now() - interval '5 hours')");
+        await EventHealthData.ExecuteAsync(
+            postgres,
+            $"insert into {lateEvents} (seq_id, tenant_id, stream_id, event_type, skip_starting_sequence, skip_ending_sequence, skip_reason, detected_at) values "
+            + "(8, 'blue', 'stream-9', 'order_placed', 3, 12, 'WallClock', now() - interval '10 minutes'), "
+            + "(9, 'blue', 'stream-9', 'order_placed', 3, 12, 'WallClock', now() - interval '3 days')");
+
+        string before = await FingerprintAsync(host, skips, lateEvents);
+
+        HealthReport report = await host.ReportAsync();
+
+        HealthReportFinding finding = report.Findings.Should().ContainSingle(static x => x.Code == "D07").Subject;
+        finding.Severity.Should().Be(HealthSeverity.Warning, "a late event in the last day");
+        Evidence(finding, "Skips by mark (last day)").Should().Be("tenant blue's mark: 1, tenant red's mark: 1, the store-wide mark: 1");
+        Evidence(finding, "Latest skip").Should().StartWith("#5 to #40 (35 sequence numbers) at ").And.EndWith(", tenant red's mark");
+        Evidence(finding, "Skips by reason (last day)").Should().Be("Proven: 2, WallClock: 1");
+        Evidence(finding, "Late events").Should().StartWith("2 in all, 1 in the last day");
+        finding.Finding.Caveat.Should().NotContain("record no skips");
+
+        (await FingerprintAsync(host, skips, lateEvents)).Should().Be(before, "a health read writes nothing to either table");
+    }
+
+    private static string Evidence(HealthReportFinding finding, string label) =>
+        finding.Evidence.Should().ContainSingle(x => x.Label == label, label).Subject.Value;
+
+    /// <summary>Every row of both tables, as text - what must be the same after a health read as before it.</summary>
+    private async Task<string> FingerprintAsync(EventHealthHost host, string skips, string lateEvents) =>
+        (await LiveWait.ScalarAsync<string>(
+            postgres.ConnectionString,
+            $"select coalesce((select md5(string_agg(t::text, '|' order by t::text)) from {skips} t), '') || '/' || "
+            + $"coalesce((select md5(string_agg(t::text, '|' order by t::text)) from {lateEvents} t), '')"))!;
 
     /// <summary>
     /// The sample's data run through by a real daemon to its end: the detector moved the mark over every event and

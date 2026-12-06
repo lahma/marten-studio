@@ -12,7 +12,7 @@ public class HealthEventQueriesTests
     private const string Schema = "studio_events";
 
     private static readonly string[] ShapeTableNames =
-        ["mt_events", "mt_streams", "mt_event_progression", "mt_high_water_skips", "mt_dcb_tag_version"];
+        ["mt_events", "mt_streams", "mt_event_progression", "mt_high_water_skips", "mt_high_water_late_events", "mt_dcb_tag_version"];
 
     private static readonly string[] EventColumnNames = ["type", "mt_dotnet_type", "is_archived"];
 
@@ -26,7 +26,7 @@ public class HealthEventQueriesTests
     {
         TheoryData<string> data = new();
 
-        foreach (string name in (string[]) ["shape", "shape-dead-letters", "statistics", "traffic", "traffic-tenants", "skips", "progression", "dcb"])
+        foreach (string name in (string[]) ["shape", "shape-dead-letters", "statistics", "traffic", "traffic-tenants", "skips", "late-events", "progression", "dcb"])
         {
             data.Add(name);
         }
@@ -42,6 +42,7 @@ public class HealthEventQueriesTests
         "traffic" => HealthEventQueries.TrafficProfile(Plain),
         "traffic-tenants" => HealthEventQueries.TrafficProfile(Plain with { ByTenant = true, HasBinaryData = true }),
         "skips" => HealthEventQueries.HighWaterSkips(Schema),
+        "late-events" => HealthEventQueries.LateEvents(Schema),
         "progression" => HealthEventQueries.ProgressionModes(Schema, true, ["DailySales:All"]),
         "dcb" => HealthEventQueries.DcbTagVersion(Schema),
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
@@ -201,15 +202,66 @@ public class HealthEventQueriesTests
     }
 
     [Fact]
-    public void The_skips_are_the_newest_by_primary_key_with_the_servers_clock()
+    public void The_skips_are_the_newest_by_time_per_mark_with_the_servers_clock()
     {
         HealthQuery query = HealthEventQueries.HighWaterSkips(Schema);
 
         query.Sql.Should().Contain("from \"studio_events\".\"mt_high_water_skips\" s");
-        query.Sql.Should().Contain("order by s.ending_sequence desc").And.Contain("limit @limit");
+        query.Sql.Should().Contain("order by s.\"timestamp\" desc nulls last, s.tenant_id, s.ending_sequence desc").And.Contain("limit @limit");
+        query.Sql.Should().Contain("s.tenant_id::text as tenant_id").And.Contain("s.reason::text as reason").And.Contain("s.closed_at as closed_at");
         query.Sql.Should().Contain("pg_catalog.transaction_timestamp() as server_now");
         query.Sql.Should().Contain("left join lateral", "the clock comes back even when no gap was ever skipped");
-        query.Parameters.Single().Value.Should().Be(HealthEventQueries.MaxSkipRows);
+        query.Parameters.Should().ContainSingle().Which.Value.Should().Be(HealthEventQueries.MaxSkipRows);
+    }
+
+    [Fact]
+    public void A_skips_column_the_database_does_not_have_yet_is_read_as_null_and_never_named()
+    {
+        HealthQuery old = HealthEventQueries.HighWaterSkips(Schema, new HighWaterSkipsShape(false, false, false));
+
+        old.Sql.Should().Contain("null::text as tenant_id").And.Contain("null::text as reason").And.Contain("null::timestamptz as closed_at");
+        old.Sql.Should().NotContain("s.tenant_id").And.NotContain("s.reason").And.NotContain("s.closed_at");
+        old.Sql.Should().Contain("order by s.\"timestamp\" desc nulls last, s.ending_sequence desc");
+
+        HealthQuery partial = HealthEventQueries.HighWaterSkips(Schema, new HighWaterSkipsShape(true, false, true));
+        partial.Sql.Should().Contain("s.tenant_id::text").And.Contain("null::text as reason").And.Contain("s.closed_at");
+    }
+
+    [Fact]
+    public void The_skips_shape_is_read_off_the_catalogs_columns()
+    {
+        EventStoreRelation table = new("mt_high_water_skips", "r", ["ending_sequence", "starting_sequence", "timestamp", "tenant_id", "reason"], 0);
+
+        HighWaterSkipsShape.Of(table).Should().Be(new HighWaterSkipsShape(true, true, false));
+    }
+
+    [Fact]
+    public void The_late_events_read_is_one_bounded_statement_with_every_value_a_parameter()
+    {
+        HealthQuery query = HealthEventQueries.LateEvents(Schema);
+
+        query.Sql.Should().Contain("from \"studio_events\".\"mt_high_water_late_events\" e");
+        query.Sql.Should().Contain("order by e.seq_id desc, e.tenant_id desc").And.Contain("limit @limit", "the sums run over a bounded subquery");
+        query.Sql.Should().Contain("filter (where l.detected_at >= pg_catalog.transaction_timestamp() - (@window_seconds * interval '1 second'))")
+            .And.Contain("l.skip_reason = @proven").And.Contain("cardinality(l.repaired_projections)").And.Contain("pg_catalog.max(l.detected_at)");
+        query.Sql.Should().NotContain("Proven").And.NotContain("86400", "no value is spelled into the statement");
+        query.Parameters.Select(static x => x.ParameterName).Should().BeEquivalentTo(["window_seconds", "proven", "limit"]);
+        query.Parameters.Single(static x => x.ParameterName == "window_seconds").Value.Should().Be(86_400);
+        query.Parameters.Single(static x => x.ParameterName == "proven").Value.Should().Be("Proven");
+        query.Parameters.Single(static x => x.ParameterName == "limit").Value.Should().Be(1_001, "one more than the cap, so 1,001 reads 1,000 or more");
+    }
+
+    [Fact]
+    public void A_late_events_column_the_database_does_not_have_is_read_as_null_and_a_window_is_a_value()
+    {
+        HealthQuery query = HealthEventQueries.LateEvents(Schema, new LateEventsShape(false, false), 3_600);
+
+        query.Sql.Should().Contain("null::text as skip_reason").And.Contain("null::text[] as repaired_projections");
+        query.Sql.Should().NotContain("e.skip_reason").And.NotContain("e.repaired_projections");
+        query.Parameters.Single(static x => x.ParameterName == "window_seconds").Value.Should().Be(3_600);
+
+        Action refused = () => HealthEventQueries.LateEvents(Schema, null, 0);
+        refused.Should().Throw<ArgumentOutOfRangeException>();
     }
 
     [Fact]

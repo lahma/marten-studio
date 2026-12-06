@@ -43,6 +43,9 @@ internal sealed record EventStoreRelations(string Schema, IReadOnlyDictionary<st
     /// <summary><c>mt_high_water_skips</c>, or <see langword="null" />.</summary>
     public EventStoreRelation? Skips => Relations.GetValueOrDefault(HealthEventQueries.HighWaterSkipsTable);
 
+    /// <summary><c>mt_high_water_late_events</c> (Marten 10), or <see langword="null" />.</summary>
+    public EventStoreRelation? LateEvents => Relations.GetValueOrDefault(HealthEventQueries.LateEventsTable);
+
     /// <summary><c>mt_dcb_tag_version</c>, or <see langword="null" />.</summary>
     public EventStoreRelation? DcbTagVersion => Relations.GetValueOrDefault(HealthEventQueries.DcbTagVersionTable);
 
