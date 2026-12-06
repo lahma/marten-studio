@@ -306,9 +306,6 @@ internal abstract class StoreText
 
     // ---- Parked identities ----
 
-    /// <summary>The table the store keeps its parked identities in.</summary>
-    public abstract string ParkedIdentitiesTable { get; }
-
     /// <summary>What the parked identities page says about what the list is, above it.</summary>
     public abstract string ParkedIdentitiesIntro { get; }
 
@@ -320,6 +317,24 @@ internal abstract class StoreText
 
     /// <summary>What the parked identities page says when the projection and shard it was opened on hold none in this scope.</summary>
     public abstract string ParkedIdentitiesNone { get; }
+
+    /// <summary>What the parked identities page's heading for an address that names no projection says.</summary>
+    public abstract string ParkedIdentitiesNoProjectionTitle { get; }
+
+    /// <summary>What the parked identities page says, under that heading, about naming a projection.</summary>
+    public abstract string ParkedIdentitiesNoProjection { get; }
+
+    /// <summary>What the parked identities page's heading says when the projection and shard it was opened on hold none in this scope.</summary>
+    public abstract string ParkedIdentitiesNoneTitle { get; }
+
+    /// <summary>The link on the parked identities page that goes back to the projections page.</summary>
+    public abstract string ParkedBackToProjections { get; }
+
+    /// <summary>What the projections page says when the parked identities could not be counted; <paramref name="detail" /> is what went wrong.</summary>
+    public abstract string ParkedIdentitiesReadFailed(string detail);
+
+    /// <summary>What the parked identities page's footer says of the rows on screen; both numbers are already formatted.</summary>
+    public abstract string ParkedRowsRange(string first, string last);
 
     /// <summary>What the projections page's parked badge says on hover; <paramref name="count" /> is the number, already formatted.</summary>
     public abstract string ParkedBadgeTitle(string count);

@@ -162,6 +162,53 @@ public class ParkedIdentitiesLiveTests(PostgresFixture postgres)
         host.Logs.WarningsOrWorse.Should().BeEmpty();
     }
 
+    /// <summary>
+    /// An older version's leftover rows stay in <c>mt_parked_identities</c> until Marten ejects the version: they are not the projection's, so neither the counts, the list nor D11 hold them. And a place
+    /// beyond the end says where the last page starts.
+    /// </summary>
+    [PostgresFact]
+    public async Task An_older_versions_leftover_rows_are_not_counted_and_a_place_beyond_the_end_knows_the_last_page()
+    {
+        await using DaemonHealthHost host = await DaemonHealthHost.StartAsync(postgres, "x6sz_versions", seed: false, store: Park);
+        await host.WaitForDaemonAsync();
+
+        // The leftover first, and the wait on the list (which holds the current version only), so that the counts are read once, fresh, with both rows in the table: the counts are cached for a second.
+        await using (NpgsqlConnection connection = await postgres.OpenAsync(Token))
+        await using (NpgsqlCommand insert = new(
+            "insert into \"" + host.EventSchema + "\".\"mt_parked_identities\" (projection_name, projection_version, shard_key, tenant_id, identity, identity_type, first_failing_seq, resume_after, failure_category, parked_at) "
+            + "values (@name, 7, 'All', '*DEFAULT*', 'a-leftover', 'Guid', 1, 0, 'Apply', transaction_timestamp())",
+            connection))
+        {
+            insert.Parameters.AddWithValue("name", Projection);
+            await insert.ExecuteNonQueryAsync(Token);
+        }
+
+        await AppendAsync(host.Store, null, poisoned: 1);
+
+        await ProjectionsFixture.WaitForAsync(
+            async () => (await ReadAsync(host, service => service.ListAsync(host.Scope, new ParkedIdentityQuery { ProjectionName = Projection }, Token))).Rows.Count >= 1,
+            "the poisoned stream's identity to be parked",
+            TimeSpan.FromSeconds(90),
+            Token);
+
+        ParkedCounts counts = await ReadAsync(host, service => service.GetCountsAsync(host.Scope, Token));
+        counts.CountOf(Projection).Should().Be(1, "version 7 is not the version the store registers");
+
+        ParkedIdentityPage page = await ReadAsync(host, service => service.ListAsync(host.Scope, new ParkedIdentityQuery { ProjectionName = Projection }, Token));
+        page.Rows.Should().ContainSingle().Which.Identity.Should().NotBe("a-leftover");
+
+        Findings(await host.SweepAsync(), "D11").Should().ContainSingle(x => x.Subject == Projection)
+            .Which.Evidence.Should().Contain(x => x.Label == "Parked now" && x.Value == "1");
+
+        // A place at or beyond the end finds nothing, and knows where the last page starts.
+        ParkedIdentityPage beyond = await ReadAsync(host, service => service.ListAsync(host.Scope, new ParkedIdentityQuery { ProjectionName = Projection, Offset = 100 }, Token));
+        beyond.Rows.Should().BeEmpty();
+        beyond.LastPageOffset.Should().Be(0);
+
+        // A projection the store does not register has no current version, so nothing of it is listed.
+        (await ReadAsync(host, service => service.ListAsync(host.Scope, new ParkedIdentityQuery { ProjectionName = "NotRegistered" }, Token))).Rows.Should().BeEmpty();
+    }
+
     /// <summary>The page size is clamped and one more row than the page answers "is there another page".</summary>
     [PostgresFact]
     public async Task The_list_pages_with_one_row_more_than_the_page()

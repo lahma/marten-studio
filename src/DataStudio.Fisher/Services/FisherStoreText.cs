@@ -337,9 +337,6 @@ internal sealed class FisherStoreText : StoreText
     public override string DeadLetterParkedLink => "Show the parked identities";
 
     /// <inheritdoc />
-    public override string ParkedIdentitiesTable => "fi_parked_identities";
-
-    /// <inheritdoc />
     /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
     public override string ParkedIdentitiesIntro => "Identities an async projection parked after an event failed for them, read from fi_parked_identities.";
 
@@ -358,6 +355,30 @@ internal sealed class FisherStoreText : StoreText
     /// <inheritdoc />
     /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
     public override string ParkedBadgeTitle(string count) => "Parked in fi_parked_identities: " + count + ". Open the list.";
+
+    /// <inheritdoc />
+    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
+    public override string ParkedIdentitiesNoProjectionTitle => "Open a projection's parked identities";
+
+    /// <inheritdoc />
+    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
+    public override string ParkedIdentitiesNoProjection => "Name a projection in the address, or use the badge beside it on the projections page.";
+
+    /// <inheritdoc />
+    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
+    public override string ParkedIdentitiesNoneTitle => "Nothing parked";
+
+    /// <inheritdoc />
+    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
+    public override string ParkedBackToProjections => "Back to the projections";
+
+    /// <inheritdoc />
+    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
+    public override string ParkedIdentitiesReadFailed(string detail) => "Could not read the parked identities: " + detail;
+
+    /// <inheritdoc />
+    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
+    public override string ParkedRowsRange(string first, string last) => "Rows " + first + " to " + last;
 
     /// <inheritdoc />
     /// <remarks>Not reached: the module has no option that hides a document type.</remarks>

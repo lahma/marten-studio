@@ -201,6 +201,10 @@ public class CapabilityGatingMatrixTests
     private static readonly Dictionary<Type, string[]> Reads = new()
     {
         [typeof(IStoreInfoService)] = ["GetOverviewAsync"],
+
+        // 3.0 (task x6sz): Marten 10's parked identities - plain reads under the store policy, no capability, audited by nothing. Replaying or discarding one is a write and a decision of its own: it joins Mutating, gated and
+        // audited, when it is made. "get_Lists" is the property that says whether the store module lists them.
+        [typeof(IParkedIdentityDataService)] = ["get_Lists", "GetCountsAsync", "ListAsync"],
         [typeof(IConfigurationService)] = ["DescribeAsync"],
         [typeof(IRelationshipDataService)] = ["GetGraphAsync", "GetReferencedByAsync"],
         [typeof(IDocumentWriteService)] = [],

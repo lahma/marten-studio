@@ -314,13 +314,28 @@ internal sealed class MartenStoreText : StoreText
     // ---- Parked identities ----
 
     /// <inheritdoc />
-    public override string ParkedIdentitiesTable => "mt_parked_identities";
-
-    /// <inheritdoc />
     public override string ParkedIdentitiesIntro => "Identities an async projection parked after an event failed for them: the projection keeps running without them, and Marten retries a parked identity as the store is configured to. Read from mt_parked_identities in the event store's schema; Data Studio only lists them.";
 
     /// <inheritdoc />
     public override string ParkedIdentitiesNotCreated => "This database's event schema has no mt_parked_identities table yet, so no identity is parked. Marten 10 creates it when it migrates the event store.";
+
+    /// <inheritdoc />
+    public override string ParkedIdentitiesNoProjectionTitle => "Open a projection's parked identities";
+
+    /// <inheritdoc />
+    public override string ParkedIdentitiesNoProjection => "Name a projection in the address, or use the badge beside it on the projections page.";
+
+    /// <inheritdoc />
+    public override string ParkedIdentitiesNoneTitle => "Nothing parked";
+
+    /// <inheritdoc />
+    public override string ParkedBackToProjections => "Back to the projections";
+
+    /// <inheritdoc />
+    public override string ParkedIdentitiesReadFailed(string detail) => "Could not read the parked identities: " + detail;
+
+    /// <inheritdoc />
+    public override string ParkedRowsRange(string first, string last) => "Rows " + first + " to " + last;
 
     /// <inheritdoc />
     public override string ParkedIdentitiesUnsupported => "This store does not park identities.";

@@ -28,6 +28,8 @@ public class FisherStoreWordsTests
         nameof(StoreText.TenantRowWithoutPartitioning), nameof(StoreText.ExplainHighWaterTitle), nameof(StoreText.RuledOutLabel), nameof(StoreText.HighWaterNoReserver),
         nameof(StoreText.CompactionEmptyStreamIdReason),
         nameof(StoreText.DeadLetterParkedLink), nameof(StoreText.ParkedIdentitiesIntro), nameof(StoreText.ParkedIdentitiesNotCreated), nameof(StoreText.ParkedIdentitiesNone), nameof(StoreText.ParkedBadgeTitle),
+        nameof(StoreText.ParkedIdentitiesNoProjectionTitle), nameof(StoreText.ParkedIdentitiesNoProjection), nameof(StoreText.ParkedIdentitiesNoneTitle), nameof(StoreText.ParkedBackToProjections),
+        nameof(StoreText.ParkedIdentitiesReadFailed), nameof(StoreText.ParkedRowsRange),
     ];
 
     /// <summary>One call of every method of <see cref="StoreText" />, and every arm of each one's branches, so that every sentence is a line of the baseline.</summary>
@@ -64,6 +66,8 @@ public class FisherStoreWordsTests
         ["CompactionSkippedStay"] = [["<version>"]],
         ["StopDrainBounded"] = [["<drain>"]],
         ["ParkedBadgeTitle"] = [["<count>"]],
+        ["ParkedIdentitiesReadFailed"] = [["<detail>"]],
+        ["ParkedRowsRange"] = [["<first>", "<last>"]],
         ["CorrectionReachTenant"] = [["<tenantId>"]],
         ["CorrectionReachEveryDatabase"] = [[""], [": <a>, <b>"]],
         ["TenantPartitionedMark"] = [["<tenant>"]],

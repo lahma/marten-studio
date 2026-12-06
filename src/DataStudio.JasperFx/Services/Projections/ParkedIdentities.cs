@@ -23,7 +23,12 @@ internal enum ParkedAvailability
 /// <param name="ShardKey">The shard's key within the projection (<c>All</c> for a projection that runs as one shard).</param>
 /// <param name="Count">How many identities are parked, in the scope the read was made for.</param>
 /// <param name="OldestParkedAt">When the oldest of them was parked, in the database server's time.</param>
-internal sealed record ParkedCount(string ProjectionName, string ShardKey, long Count, DateTimeOffset? OldestParkedAt = null);
+/// <param name="TenantId">
+/// The tenant these identities belong to, so that a per-tenant shard row of a store that numbers its events per tenant counts its own tenant's and no other's;
+/// <see langword="null" /> where the read did not split by tenant.
+/// </param>
+/// <remarks>Only the projection's current version is counted: an older version's leftover rows are not this projection's.</remarks>
+internal sealed record ParkedCount(string ProjectionName, string ShardKey, long Count, DateTimeOffset? OldestParkedAt = null, string? TenantId = null);
 
 /// <summary>
 /// The parked identities of a scope, counted per projection and shard: what the projections page draws a badge from.
@@ -52,12 +57,22 @@ internal sealed record ParkedCounts(ParkedAvailability Availability, IReadOnlyLi
     public long CountOf(string projectionName) =>
         Rows.Where(x => string.Equals(x.ProjectionName, projectionName, StringComparison.OrdinalIgnoreCase)).Sum(static x => x.Count);
 
-    /// <summary>How many identities one shard holds parked.</summary>
+    /// <summary>How many identities one shard holds parked, over every tenant in the scope.</summary>
     /// <param name="projectionName">The projection's name.</param>
     /// <param name="shardKey">The shard's key.</param>
     public long CountOf(string projectionName, string shardKey) =>
         Rows.Where(x => string.Equals(x.ProjectionName, projectionName, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(x.ShardKey, shardKey, StringComparison.Ordinal))
+            .Sum(static x => x.Count);
+
+    /// <summary>How many identities one tenant's shard holds parked: the row of a store that runs a shard per tenant counts its own tenant's only.</summary>
+    /// <param name="projectionName">The projection's name.</param>
+    /// <param name="shardKey">The shard's key.</param>
+    /// <param name="tenantId">The tenant the shard runs for.</param>
+    public long CountOf(string projectionName, string shardKey, string tenantId) =>
+        Rows.Where(x => string.Equals(x.ProjectionName, projectionName, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(x.ShardKey, shardKey, StringComparison.Ordinal)
+                && string.Equals(x.TenantId, tenantId, StringComparison.Ordinal))
             .Sum(static x => x.Count);
 }
 
@@ -138,7 +153,11 @@ internal sealed record ParkedIdentityQuery
 /// <param name="Rows">The identities, newest parked first.</param>
 /// <param name="HasMore">Whether there is another page.</param>
 /// <param name="Error">What went wrong, when the page could not be read.</param>
-internal sealed record ParkedIdentityPage(ParkedAvailability Availability, IReadOnlyList<ParkedIdentityRow> Rows, bool HasMore, EventDataError? Error = null)
+/// <param name="LastPageOffset">
+/// For a page that asked for a place at or beyond the end and found nothing: the offset the last page starts at, so the page can link back to it; <see langword="null" /> otherwise (and
+/// when nothing is parked at all).
+/// </param>
+internal sealed record ParkedIdentityPage(ParkedAvailability Availability, IReadOnlyList<ParkedIdentityRow> Rows, bool HasMore, EventDataError? Error = null, int? LastPageOffset = null)
 {
     /// <summary>A store that does not park.</summary>
     public static ParkedIdentityPage Unsupported { get; } = new(ParkedAvailability.Unsupported, [], false);
@@ -160,6 +179,12 @@ internal sealed record ParkedIdentityPage(ParkedAvailability Availability, IRead
 /// </remarks>
 internal interface IParkedIdentityDataService
 {
+    /// <summary>
+    /// Whether this store lists its parked identities at all. <see langword="false" /> for a store module that does not (the kit's default): the Dead letters page offers no link, and the parked
+    /// identities page says only that this store does not list them.
+    /// </summary>
+    bool Lists { get; }
+
     /// <summary>The parked identities of the scope, counted per projection and shard.</summary>
     /// <param name="scope">The store, database and tenant the visitor addressed.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -175,6 +200,9 @@ internal interface IParkedIdentityDataService
 /// <summary>The answer of a store that does not park an identity: every read says so, and reads nothing.</summary>
 internal sealed class UnsupportedParkedIdentityDataService : IParkedIdentityDataService
 {
+    /// <inheritdoc />
+    public bool Lists => false;
+
     /// <inheritdoc />
     public Task<ParkedCounts> GetCountsAsync(StudioScope scope, CancellationToken cancellationToken = default) =>
         Task.FromResult(ParkedCounts.Unsupported);

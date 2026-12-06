@@ -146,6 +146,22 @@ internal sealed class FakeProjectionDataService : IProjectionDataService
     }
 
     /// <summary>
+    /// Adds a projection that runs a shard for each tenant (a store that numbers its events per tenant): the progression rows are <c>Name:All:tenant</c>.
+    /// </summary>
+    public FakeProjectionDataService WithTenantShards(string name, params string[] tenants)
+    {
+        projections.Add(new ProjectionInfo(name, ProjectionLifecycle.Async, "Projection", 1, name + "Projection", [.. tenants.Select(x => name + ":All:" + x)]));
+
+        foreach (string tenant in tenants)
+        {
+            progress.Add(new ShardProgress(
+                name + ":All:" + tenant, name, 1_000, HighWaterMark, "Running", null, null, DateTimeOffset.UnixEpoch, null, tenant, true, false));
+        }
+
+        return this;
+    }
+
+    /// <summary>
     /// Adds a member row of the composite <paramref name="composite" /> (already added with <see cref="WithProjection" />):
     /// a progression row its own agent advances, drawn under it, with no agent of its own.
     /// </summary>

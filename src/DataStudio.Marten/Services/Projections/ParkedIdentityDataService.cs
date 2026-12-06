@@ -51,6 +51,52 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
     private TimeSpan CommandTimeout => options.Value.QueryTimeout;
 
     /// <inheritdoc />
+    public bool Lists => true;
+
+    /// <summary>
+    /// The tenant a read is narrowed to, or <see langword="null" /> for none.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A scope pinned to a tenant is narrowed to <c>tenant_id = @tenant</c> - on a store whose events are conjoined, where Marten writes each identity's own tenant. On a store whose events are not
+    /// (a database per tenant, or one database for a few), Marten writes its default tenant id, <c>*DEFAULT*</c>, whichever tenant the failing event was appended in (read live,
+    /// <c>ParkedIdentitiesPerDatabaseLiveTests</c>), so the column says nothing about the tenant there. A database that holds exactly one tenant needs no filter: the resolved database is the scope.
+    /// A database that holds more than one keeps it, and a pinned visitor then sees none of its rows - they carry no tenant to be told apart by - rather than the others' (the safe direction).
+    /// </para>
+    /// </remarks>
+    /// <param name="resolved">The scope as it resolved.</param>
+    internal static string? TenantFilterFor(ResolvedScope resolved)
+    {
+        ArgumentNullException.ThrowIfNull(resolved);
+
+        if (resolved.TenantId is not { Length: > 0 } tenant)
+        {
+            return null;
+        }
+
+        return resolved.Store.Options.Events.TenancyStyle != JasperFx.MultiTenancy.TenancyStyle.Conjoined && resolved.Database.TenantIds.Count == 1
+            ? null
+            : tenant;
+    }
+
+    /// <summary>
+    /// Each projection the store registers, with the version it registers it at: the only versions whose parked identities are counted and listed. An older version's leftover rows stay in the
+    /// table until Marten ejects that version, and a projection no longer registered has none that is current.
+    /// </summary>
+    /// <param name="store">The store.</param>
+    internal static IReadOnlyList<(string Name, int Version)> CurrentVersionsOf(global::Marten.IDocumentStore store)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+
+        return
+        [
+            .. ProjectionDataService.RegisteredProjectionsOf(store)
+                .Select(static x => (x.Name, Version: (int) x.Version))
+                .Distinct(),
+        ];
+    }
+
+    /// <inheritdoc />
     public async Task<ParkedCounts> GetCountsAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
@@ -93,7 +139,14 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
 
             int pageSize = Math.Clamp(query.PageSize, 1, ParkedIdentityLimits.MaxPageSize);
 
-            await using NpgsqlCommand command = ParkedIdentityQueries.BuildPage(schema, query, resolved.TenantId, CommandTimeout);
+            // Only the current version of a projection the store registers: anything else is an older version's leftover, or a projection that is gone.
+            (string Name, int Version) registered = CurrentVersionsOf(resolved.Store).FirstOrDefault(x => string.Equals(x.Name, query.ProjectionName, StringComparison.Ordinal));
+            if (registered.Name is null)
+            {
+                return new ParkedIdentityPage(ParkedAvailability.Available, [], false);
+            }
+
+            await using NpgsqlCommand command = ParkedIdentityQueries.BuildPage(schema, query, TenantFilterFor(resolved), registered.Version, CommandTimeout);
             command.Connection = connection;
 
             List<ParkedIdentityRow> rows = [];
@@ -113,7 +166,21 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
                 rows.RemoveRange(pageSize, rows.Count - pageSize);
             }
 
-            return new ParkedIdentityPage(ParkedAvailability.Available, rows, hasMore);
+            // A place at or beyond the end finds nothing, and the page then needs to know where the last page starts to link back to it: asked only then.
+            int? lastPage = null;
+            if (rows.Count == 0 && query.Offset > 0)
+            {
+                await using NpgsqlCommand count = ParkedIdentityQueries.BuildListCount(schema, query, TenantFilterFor(resolved), registered.Version, CommandTimeout);
+                count.Connection = connection;
+
+                long total = Convert.ToInt64(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+                if (total > 0)
+                {
+                    lastPage = (int) ((total - 1) / pageSize * pageSize);
+                }
+            }
+
+            return new ParkedIdentityPage(ParkedAvailability.Available, rows, hasMore, LastPageOffset: lastPage);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -132,7 +199,7 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
             return ParkedCounts.NotCreated;
         }
 
-        await using NpgsqlCommand command = ParkedIdentityQueries.BuildCounts(schema, resolved.TenantId, CommandTimeout);
+        await using NpgsqlCommand command = ParkedIdentityQueries.BuildCounts(schema, TenantFilterFor(resolved), CurrentVersionsOf(resolved.Store), CommandTimeout);
         command.Connection = connection;
 
         List<ParkedCount> rows = [];
