@@ -62,11 +62,12 @@ internal sealed class FisherFile
     /// <param name="tenantListComplete">
     /// Whether <paramref name="tenantIds" /> is every tenant that shares the file. <see langword="false" /> for a file of a dynamic listing that is not <see cref="FisherTenantListing.Complete" /> (a source or registry the
     /// studio could not list whole: only the default tenant's file is named, from memory) and for one whose registry was read in part (the cut falls before the rows are grouped by file, so a tenant past it may share
-    /// this file and be missing from it), for a file another listed file is a second spelling of (<see cref="FisherFileKey" />), and for one a tenant that moved in the registry is still written to. A file that
+    /// this file and be missing from it), for a file another listed file may be a second spelling of (they share a <see cref="FisherFileKey" />), and for one a tenant that moved is still written to. A file that
     /// says <see langword="false" /> is never "exclusively one tenant's".
     /// </param>
     /// <param name="fixedDatabase">The Fisher database of the file, for a store whose tenancy holds its databases from construction; <see langword="null" /> for a runtime tenant's file.</param>
-    public FisherFile(string identity, string connectionString, IReadOnlyList<string> tenantIds, bool isShared, bool isDisabled, bool tenantListComplete, FisherDatabase? fixedDatabase = null)
+    /// <param name="fileKey">The file's <see cref="FisherFileKey" />, when the caller has computed it already (a listing computes each once); worked out from the connection string when <see langword="null" />.</param>
+    public FisherFile(string identity, string connectionString, IReadOnlyList<string> tenantIds, bool isShared, bool isDisabled, bool tenantListComplete, FisherDatabase? fixedDatabase = null, string? fileKey = null)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(connectionString);
@@ -78,8 +79,12 @@ internal sealed class FisherFile
         IsShared = isShared;
         IsDisabled = isDisabled;
         TenantListComplete = tenantListComplete;
+        Key = fileKey ?? FisherFileKey.Of(connectionString);
         Database = new SqliteDatabase(identity, connectionString, null);
     }
+
+    /// <summary>The file's <see cref="FisherFileKey" />: equal (by <see cref="FisherFileKey.Comparer" />) for two spellings of one path.</summary>
+    public string Key { get; }
 
     /// <summary>The identity the studio scopes by.</summary>
     public string Identity { get; }
@@ -215,17 +220,13 @@ internal sealed class FisherTenancyReader
                 IReadOnlyList<FisherDatabase> databases = fixedTenancy.AllDatabases();
 
                 // Fisher groups its files by the connection string's text, so one file spelled two ways is two databases of its own, each listing only its own tenants: neither list is the file's. Two listed
-                // files with one key are both "not whole" (they cannot be merged: each holds the Fisher database it was built from).
-                Dictionary<string, int> perKey = new(FisherFileKey.Comparer);
-                foreach (FisherDatabase database in databases)
-                {
-                    string key = FisherFileKey.Of(database.ConnectionString);
-                    perKey[key] = perKey.GetValueOrDefault(key) + 1;
-                }
+                // files with one key are both "not whole", and both stay listed (each holds the Fisher database it was built from).
+                string[] keys = [.. databases.Select(static x => FisherFileKey.Of(x.ConnectionString))];
+                HashSet<string> sharedKeys = KeysOfSeveralFiles(keys);
 
                 return new FisherTenancyListing(
                     single ? FisherTenancyKind.Single : FisherTenancyKind.Separate,
-                    [.. databases.Select(x => FileOf(x, single ? SingleIdentity(x) : x.Identifier, shared.Contains(x.ConnectionString), perKey[FisherFileKey.Of(x.ConnectionString)] == 1))],
+                    [.. databases.Select((x, i) => FileOf(x, single ? SingleIdentity(x) : x.Identifier, shared.Contains(x.ConnectionString), keys[i], !sharedKeys.Contains(keys[i])))],
                     FisherTenantListing.Complete,
                     IsTruncated: false);
 
@@ -306,22 +307,40 @@ internal sealed class FisherTenancyReader
             registrations.Add(found);
         }
 
-        // Where Fisher is already writing a tenant that the listing places elsewhere (or no longer lists): the databases this process has resolved, which the tenancy answers from memory, with no I/O and
-        // nothing registered. A tenant that moved in the registry is still written to the file it was resolved to, whatever the registry says now, so that file's list is not the file's.
-        HashSet<string> writtenToElsewhere = MovedFrom(tenancy, registrations);
-
-        // One file per physical file (FisherFileKey), as Fisher builds a database per file in a pool of shared ones: two spellings of one file are one file with both tenants.
-        List<FisherFile> files = [];
-        foreach (IGrouping<string, TenantRegistration> group in registrations.Where(static x => !string.IsNullOrEmpty(x.ConnectionString)).GroupBy(static x => FisherFileKey.Of(x.ConnectionString), FisherFileKey.Comparer))
+        // Each connection string's key, worked out once for the whole listing.
+        Dictionary<string, string> keys = new(StringComparer.Ordinal);
+        string KeyOf(string connectionString)
         {
+            if (!keys.TryGetValue(connectionString, out string? key))
+            {
+                keys[connectionString] = key = FisherFileKey.Of(connectionString);
+            }
+
+            return key;
+        }
+
+        // Where Fisher is already writing a tenant that the listing places elsewhere (or no longer lists): the databases this process has resolved, which the tenancy answers from memory, with no I/O and
+        // nothing registered. A tenant that moved (or was dropped) is still written to the file it was resolved to, whatever the source says now, so that file's list is not the file's.
+        HashSet<string> writtenToElsewhere = MovedFrom(tenancy, registrations, KeyOf);
+
+        // One file per connection string, as Fisher builds a database per file in a pool of shared ones, and each read through its own string: two spellings of one path are two listed files, never merged (a
+        // wrong key must never send a read to another file). Files that share a key are both "not whole", as in the static listing.
+        List<IGrouping<string, TenantRegistration>> groups = [.. registrations.Where(static x => !string.IsNullOrEmpty(x.ConnectionString)).GroupBy(static x => x.ConnectionString, StringComparer.Ordinal)];
+        HashSet<string> sharedKeys = KeysOfSeveralFiles(groups.Select(x => KeyOf(x.Key)));
+        List<FisherFile> files = [];
+
+        foreach (IGrouping<string, TenantRegistration> group in groups)
+        {
+            string key = KeyOf(group.Key);
             string[] tenants = [.. group.Select(static x => x.TenantId).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
             files.Add(new FisherFile(
                 string.Join('+', tenants),
-                group.Select(static x => x.ConnectionString).Order(StringComparer.Ordinal).First(),
+                group.Key,
                 tenants,
                 isShared: tenants.Length > 1,
                 isDisabled: group.All(static x => !x.IsActive),
-                tenantListComplete && !writtenToElsewhere.Contains(group.Key)));
+                tenantListComplete && !writtenToElsewhere.Contains(key) && !sharedKeys.Contains(key),
+                fileKey: key));
         }
 
         // The default tenant's file first - it is the one a scope with no database resolves to - then by identity.
@@ -350,20 +369,21 @@ internal sealed class FisherTenancyReader
     /// </summary>
     /// <param name="tenancy">The store's dynamic tenancy.</param>
     /// <param name="registrations">What the listing placed.</param>
-    private static HashSet<string> MovedFrom(DynamicTenancy tenancy, List<TenantRegistration> registrations)
+    /// <param name="keyOf">The listing's memoized <see cref="FisherFileKey.Of" />.</param>
+    private static HashSet<string> MovedFrom(DynamicTenancy tenancy, List<TenantRegistration> registrations, Func<string, string> keyOf)
     {
         Dictionary<string, string> listedAt = new(StringComparer.OrdinalIgnoreCase);
 
         foreach (TenantRegistration registration in registrations.Where(static x => !string.IsNullOrEmpty(x.ConnectionString)))
         {
-            listedAt.TryAdd(registration.TenantId, FisherFileKey.Of(registration.ConnectionString));
+            listedAt.TryAdd(registration.TenantId, keyOf(registration.ConnectionString));
         }
 
         HashSet<string> keys = new(FisherFileKey.Comparer);
 
         foreach (FisherDatabase cached in tenancy.AllDatabases())
         {
-            string cachedKey = FisherFileKey.Of(cached.ConnectionString);
+            string cachedKey = keyOf(cached.ConnectionString);
 
             foreach (string tenantId in cached.TenantIds)
             {
@@ -433,8 +453,26 @@ internal sealed class FisherTenancyReader
         }
     }
 
-    private static FisherFile FileOf(FisherDatabase database, string identity, bool shared, bool oneOfItsKey) =>
-        new(identity, database.ConnectionString, [.. database.TenantIds.Order(StringComparer.Ordinal)], shared, isDisabled: false, tenantListComplete: oneOfItsKey, fixedDatabase: database);
+    private static FisherFile FileOf(FisherDatabase database, string identity, bool shared, string key, bool oneOfItsKey) =>
+        new(identity, database.ConnectionString, [.. database.TenantIds.Order(StringComparer.Ordinal)], shared, isDisabled: false, tenantListComplete: oneOfItsKey, fixedDatabase: database, fileKey: key);
+
+    /// <summary>The keys that more than one listed file has: the one rule, for both listings, by which files that may be spellings of one path are not "whole".</summary>
+    /// <param name="keys">The key of each listed file.</param>
+    private static HashSet<string> KeysOfSeveralFiles(IEnumerable<string> keys)
+    {
+        HashSet<string> seen = new(FisherFileKey.Comparer);
+        HashSet<string> several = new(FisherFileKey.Comparer);
+
+        foreach (string key in keys)
+        {
+            if (!seen.Add(key))
+            {
+                several.Add(key);
+            }
+        }
+
+        return several;
+    }
 
     /// <summary>A store's only file is named by its file name, which is stable and what a person recognizes; a store with no file name at all is <c>Fisher</c>, as Fisher calls it.</summary>
     private static string SingleIdentity(FisherDatabase database)

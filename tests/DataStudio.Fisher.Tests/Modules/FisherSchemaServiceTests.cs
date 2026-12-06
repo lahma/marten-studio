@@ -621,6 +621,11 @@ public class FisherSchemaServiceTests
 
         FisherSchemaApplier.Find(store, read).Should().Be(((FisherDatabase?) null, (string?) FisherWords.SchemaFisherOtherFile("new.db")));
         FisherSchemaApplier.Find(store, same).Database.Should().NotBeNull("the control: the file Fisher holds is the one that was read");
+
+        // The file's key is the one rule: the same file spelled another way (a relative segment, a URI, a respelled case where the system ignores it) is the file Fisher holds.
+        FisherFile respelled = new("acme", "Data Source=" + System.IO.Path.Combine(files.Path, ".", "old.db"), ["acme"], isShared: false, isDisabled: false, tenantListComplete: true);
+
+        FisherSchemaApplier.Find(store, respelled).Database.Should().NotBeNull("two spellings of one path are one file");
     }
 
     [Fact]

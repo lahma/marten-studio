@@ -116,7 +116,7 @@ internal sealed class FisherParkedIdentityDataService : IParkedIdentityDataServi
             // The read is shared between circuits for the cache's time to live, keyed by the file and the tenant it is narrowed to (a pinned visitor must never be handed the whole file's).
             return await cache
                 .GetAsync(
-                    resolved.StoreKey + "|" + resolved.File.Identity + "|" + (resolved.TenantId ?? string.Empty) + "|parked-counts",
+                    resolved.StoreKey + "|" + resolved.File.Identity + "|" + (resolved.TenantId ?? string.Empty) + "|" + (resolved.File.TenantListComplete ? "whole" : "not-whole") + "|parked-counts",
                     token => ReadCountsAsync(resolved, token),
                     cancellationToken)
                 .ConfigureAwait(false);
