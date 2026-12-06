@@ -333,55 +333,44 @@ internal sealed class FisherStoreText : StoreText
     public override string DeadLetterParkingNotice => "This store's async projections park a failing identity where Fisher can park it, and pause the projection where it cannot (StoreOptions.Projections.Errors.ApplyErrors or SerializationErrors is Park, Fisher's default). Neither case writes a dead letter, so those failures are not listed here: parked identities are Fisher's own list, in fi_parked_identities.";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: Data Studio does not list a Fisher store's parked identities yet, so the Dead letters page offers no link to them.</remarks>
     public override string DeadLetterParkedLink => "Show the parked identities";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
-    public override string ParkedIdentitiesIntro => "Identities an async projection parked after an event failed for them, read from fi_parked_identities.";
+    public override string ParkedIdentitiesIntro => "Identities an async projection parked after an event failed for them: Fisher's default error policy parks an identity instead of stopping the projection, which keeps running without it. Read from fi_parked_identities; Data Studio only lists them.";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
-    public override string ParkedIdentitiesNotCreated => "This store's file has no fi_parked_identities table yet, so no identity is parked.";
+    public override string ParkedIdentitiesNotCreated => "This store's file has no fi_parked_identities table yet, so no identity is parked. Fisher creates it with the rest of the event store's tables.";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
-    public override string ParkedIdentitiesNotAttributable => "This store records its parked identities without their tenant, so they cannot be listed for one tenant. Select All tenants to see them.";
+    /// <remarks>Reached for a tenant on a store whose events are not conjoined, in a file that is not exclusively that tenant's: Fisher writes its default tenant id in the row, whichever tenant the failing event was for.</remarks>
+    public override string ParkedIdentitiesNotAttributable => "Fisher records this file's parked identities under its default tenant id, whichever tenant the failing event was for, so they are listed only under All tenants.";
 
     /// <inheritdoc />
-    /// <remarks>Fisher parks a failing identity in <c>fi_parked_identities</c>; the module does not list it yet, and a store module that does not list it answers every read with this.</remarks>
-    public override string ParkedIdentitiesUnsupported => "Data Studio does not list this store's parked identities yet.";
+    /// <remarks>Not reached: the module lists a Fisher store's parked identities, so no read answers <c>Unsupported</c>; the member is abstract, and the sentence is true.</remarks>
+    public override string ParkedIdentitiesUnsupported => "This store does not park identities.";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
     public override string ParkedIdentitiesNone => "No identity is parked here for this projection and shard.";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
-    public override string ParkedBadgeTitle(string count) => "Parked in fi_parked_identities: " + count + ". Open the list.";
+    public override string ParkedBadgeTitle(string count) => "Parked in fi_parked_identities: " + count + ". The projection runs on without them. Open the list.";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
     public override string ParkedIdentitiesNoProjectionTitle => "Open a projection's parked identities";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
     public override string ParkedIdentitiesNoProjection => "Name a projection in the address, or use the badge beside it on the projections page.";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
     public override string ParkedIdentitiesNoneTitle => "Nothing parked";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
     public override string ParkedBackToProjections => "Back to the projections";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
     public override string ParkedIdentitiesReadFailed(string detail) => "Could not read the parked identities: " + detail;
 
     /// <inheritdoc />
-    /// <remarks>Not reached: see <see cref="ParkedIdentitiesUnsupported" />.</remarks>
     public override string ParkedRowsRange(string first, string last) => "Rows " + first + " to " + last;
 
     /// <inheritdoc />

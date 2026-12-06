@@ -203,7 +203,7 @@ Back to the projections
 So many projections, shards and tenants have identities parked that the counts stop at the first of them: a projection may show no badge, or a smaller count, though identities are parked there. Open a projection's parked identities to see its own.
 
 [ParkedIdentitiesIntro]
-Identities an async projection parked after an event failed for them, read from fi_parked_identities.
+Identities an async projection parked after an event failed for them: Fisher's default error policy parks an identity instead of stopping the projection, which keeps running without it. Read from fi_parked_identities; Data Studio only lists them.
 
 [ParkedIdentitiesNoProjection]
 Name a projection in the address, or use the badge beside it on the projections page.
@@ -218,13 +218,13 @@ No identity is parked here for this projection and shard.
 Nothing parked
 
 [ParkedIdentitiesNotAttributable]
-This store records its parked identities without their tenant, so they cannot be listed for one tenant. Select All tenants to see them.
+Fisher records this file's parked identities under its default tenant id, whichever tenant the failing event was for, so they are listed only under All tenants.
 
 [ParkedIdentitiesNotCreated]
-This store's file has no fi_parked_identities table yet, so no identity is parked.
+This store's file has no fi_parked_identities table yet, so no identity is parked. Fisher creates it with the rest of the event store's tables.
 
 [ParkedIdentitiesUnsupported]
-Data Studio does not list this store's parked identities yet.
+This store does not park identities.
 
 [PickCollectionLead]
 Every document type this application registered with Fisher is on the left, with the tables the database has that no mapping claims underneath them. Everything the studio shows here it learned from
@@ -440,7 +440,7 @@ await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("<nam
 await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("a\"b\\c");
 
 [ParkedBadgeTitle("<count>")]
-Parked in fi_parked_identities: <count>. Open the list.
+Parked in fi_parked_identities: <count>. The projection runs on without them. Open the list.
 
 [ParkedIdentitiesReadFailed("<detail>")]
 Could not read the parked identities: <detail>

@@ -18,7 +18,7 @@ public class FisherStoreWordsTests
 
     /// <summary>
     /// The members no Fisher page reaches (Fisher keeps tags in tables only, numbers its events store-wide, skips no event and has no stored functions, and the module offers no rewind, hides no
-    /// document type and sets no lag thresholds): each is still said, with a neutral and true sentence, because the member is abstract.
+    /// document type and sets no lag thresholds, and every store it serves parks, so none answers that it does not): each is still said, with a neutral and true sentence, because the member is abstract.
     /// </summary>
     private static readonly string[] NotReached =
     [
@@ -27,9 +27,7 @@ public class FisherStoreWordsTests
         nameof(StoreText.SkippingOffMessage), nameof(StoreText.CompactionSkippedStay), nameof(StoreText.TenantPartitionedMarkAll), nameof(StoreText.TenantPartitionedMark),
         nameof(StoreText.TenantRowWithoutPartitioning), nameof(StoreText.ExplainHighWaterTitle), nameof(StoreText.RuledOutLabel), nameof(StoreText.HighWaterNoReserver),
         nameof(StoreText.CompactionEmptyStreamIdReason),
-        nameof(StoreText.DeadLetterParkedLink), nameof(StoreText.ParkedIdentitiesIntro), nameof(StoreText.ParkedIdentitiesNotCreated), nameof(StoreText.ParkedIdentitiesNone), nameof(StoreText.ParkedBadgeTitle),
-        nameof(StoreText.ParkedIdentitiesNoProjectionTitle), nameof(StoreText.ParkedIdentitiesNoProjection), nameof(StoreText.ParkedIdentitiesNoneTitle), nameof(StoreText.ParkedBackToProjections),
-        nameof(StoreText.ParkedIdentitiesReadFailed), nameof(StoreText.ParkedRowsRange), nameof(StoreText.ParkedIdentitiesNotAttributable),
+        nameof(StoreText.ParkedIdentitiesUnsupported),
     ];
 
     /// <summary>One call of every method of <see cref="StoreText" />, and every arm of each one's branches, so that every sentence is a line of the baseline.</summary>
