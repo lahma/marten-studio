@@ -37,8 +37,36 @@ public class DatabaseReachExclusiveTests
         await AgreesAsync(store, shared, "globex", listed, expected: false, because: "it lists several tenants");
     }
 
+    /// <summary>
+    /// Untenanted writes land in the default database when the store allows them: <c>MultiTenantedDatabases</c> turns that off, and a host
+    /// that turns it back on (after the tenancy) gets the condition back.
+    /// </summary>
     [Fact]
-    public async Task The_default_database_is_never_exclusive()
+    public async Task The_default_database_where_untenanted_sessions_are_allowed_is_never_exclusive()
+    {
+        await using DocumentStore store = DocumentStore.For(static options =>
+        {
+            options.MultiTenantedDatabases(static tenancy =>
+            {
+                tenancy.AddMultipleTenantDatabase(One, "one").ForTenants("acme").AsDefault();
+                tenancy.AddMultipleTenantDatabase(Two, "two").ForTenants("globex");
+            });
+
+            options.Advanced.DefaultTenantUsageEnabled = true;
+        });
+
+        IReadOnlyList<IMartenDatabase> listed = await store.Storage.AllDatabases();
+
+        await AgreesAsync(store, Holding(listed, "acme"), "acme", listed, expected: false, because: "untenanted writes land in the default database");
+        await AgreesAsync(store, Holding(listed, "globex"), "globex", listed, expected: true);
+    }
+
+    /// <summary>
+    /// Task 5b4v: with default-tenant usage off - what <c>MultiTenantedDatabases</c> configures - Marten refuses every untenanted
+    /// session, so nothing untenanted lands in the default database and it is its one tenant's.
+    /// </summary>
+    [Fact]
+    public async Task The_default_database_is_exclusive_when_marten_refuses_every_untenanted_session()
     {
         await using DocumentStore store = DocumentStore.For(static options => options.MultiTenantedDatabases(static tenancy =>
         {
@@ -46,10 +74,25 @@ public class DatabaseReachExclusiveTests
             tenancy.AddMultipleTenantDatabase(Two, "two").ForTenants("globex");
         }));
 
+        store.Options.Advanced.DefaultTenantUsageEnabled.Should().BeFalse("the premise: the tenancy switched it off");
+        store.Options.Tenancy.Default!.TenantId.Should().Be("*DEFAULT*", "the premise: the refusal covers this tenant");
+
         IReadOnlyList<IMartenDatabase> listed = await store.Storage.AllDatabases();
 
-        await AgreesAsync(store, Holding(listed, "acme"), "acme", listed, expected: false, because: "untenanted writes land in the default database");
+        await AgreesAsync(store, Holding(listed, "acme"), "acme", listed, expected: true, because: "untenanted sessions are refused there");
         await AgreesAsync(store, Holding(listed, "globex"), "globex", listed, expected: true);
+    }
+
+    /// <summary>The lift keeps the other conditions: a default database listing two tenants is not either one's.</summary>
+    [Fact]
+    public async Task A_default_database_listing_two_tenants_is_not_exclusive_even_when_untenanted_sessions_are_refused()
+    {
+        await using DocumentStore store = DocumentStore.For(static options => options.MultiTenantedDatabases(static tenancy =>
+            tenancy.AddMultipleTenantDatabase(One, "one").ForTenants("acme", "initech").AsDefault()));
+
+        IReadOnlyList<IMartenDatabase> listed = await store.Storage.AllDatabases();
+
+        await AgreesAsync(store, Holding(listed, "acme"), "acme", listed, expected: false, because: "it lists two tenants");
     }
 
     [Fact]

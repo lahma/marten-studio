@@ -63,7 +63,7 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
     /// <para>
     /// On a store whose events are not conjoined (a database per tenant, or one database for a few), Marten writes its default tenant id, <c>*DEFAULT*</c>, whichever tenant the failing event was
     /// appended in (read live, <c>ParkedIdentitiesPerDatabaseLiveTests</c>), so the column says nothing about the tenant. The resolved database is then the only thing that can stand for the tenant, and
-    /// only when it is <em>exclusively</em> that tenant's - the module's one rule for that (<see cref="DatabaseReach.IsExclusivelyTenantsAsync" />): not a pooled shard, not the default database, not one of
+    /// only when it is <em>exclusively</em> that tenant's - the module's one rule for that (<see cref="DatabaseReach.IsExclusivelyTenantsAsync" />): not a pooled shard, not a default database an untenanted session can reach (Marten refuses every one under <c>DefaultTenantUsageEnabled = false</c>, which <c>MultiTenantedDatabases</c> sets, so a static tenancy's first database qualifies), not one of
     /// two rows over one physical database, and listing exactly the pinned tenant after the tenancy is reconciled. Then no filter is needed and the scope is the database's. Anywhere else the rows cannot
     /// be told apart for one tenant, nothing is read, and the answer is <see cref="ParkedAvailability.NotAttributable" />: a pinned visitor is told so, and learns nothing of anyone else's failures.
     /// </para>

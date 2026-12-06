@@ -203,7 +203,8 @@ words staying in event 9206. Row reads do not pin `search_path`: a bare `=` must
 unqualified name names no schema.
 **Reach, not scope.** An operation Marten runs over a whole database (a progression correction, a rebuild, a high-water
 restart, a store-global agent, cancelling a rebuild, the dead-letter "Rewind subscription", a schema apply) is
-authorized as `(store, database, null)` unless the database is exclusively the selected tenant's, never on a sharded
+authorized as `(store, database, null)` unless the database is exclusively the selected tenant's (`DatabaseReach`: not pooled, no twin,
+`TenantIds` exactly the tenant, and not the tenancy's default database *while an untenanted session can reach it*; see [authorization.md](authorization.md#the-marten-modules-reach-rule)), never on a sharded
 tenancy (removing an orphaned progression row never takes that exception: it is always `(store, database, null)`), which pools tenants; the SQL console, the Mode A subquery lift and `EXPLAIN` are always asked with
 `TenantId = null`, as nothing narrows a typed statement to a tenant. The one exception is the dead-letter rewind under
 `UseTenantPartitionedEvents` since Marten 9.51 with JasperFx 2.91, whose
