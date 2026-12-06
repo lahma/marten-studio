@@ -11,8 +11,8 @@ namespace DataStudio.Marten.Tests.Marten;
 /// <remarks>
 /// <para>
 /// <b>Why the table is empty.</b> The floors moved to the newest releases on 2026-11-03 (Marten 9.57.0), so every
-/// feature the table held, from Marten 9.31 to 9.53, became unconditional, and on 2026-11-28 to Marten 10.0.0-rc.3 and on 2026-12-01 to 10.0.0-rc.4, which bring
-/// JasperFx and JasperFx.Events (3.16.0 at rc.3, 3.20.0 at rc.4) and Weasel 10.0.0 (<c>docs/maintainers/package-budget-changes.md</c>). <see cref="The_table_is_empty_because_the_floor_has_every_feature" />
+/// feature the table held, from Marten 9.31 to 9.53, became unconditional, and on 2026-11-28 to Marten 10.0.0-rc.3 and on 2026-12-01 to 10.0.0-rc.4 and on 2026-12-06 to 10.0.0-rc.5, which bring
+/// JasperFx and JasperFx.Events (3.16.0 at rc.3, 3.20.0 at rc.4, 3.21.1 at rc.5) and Weasel 10.0.0 (<c>docs/maintainers/package-budget-changes.md</c>). <see cref="The_table_is_empty_because_the_floor_has_every_feature" />
 /// fails the day a feature is added, so that its author pins it here at the floor and at the latest, as the old
 /// <c>At_the_floor_and_the_latest_the_available_features_are_exactly_the_pinned_ones</c> did: a probe that silently
 /// finds nothing at the latest - a renamed member, a type that moved assembly - is precisely the failure light-up would
@@ -29,7 +29,7 @@ public class MartenRuntimeProbeTests
     [Fact]
     public void The_table_is_empty_because_the_floor_has_every_feature()
     {
-        // The floor is a prerelease (10.0.0-rc.4): the runtime's own parser drops the label, as it does for the assembly's informational version.
+        // The floor is a prerelease (10.0.0-rc.5): the runtime's own parser drops the label, as it does for the assembly's informational version.
         Version floor = MartenRuntime.ParseVersion(PackagesProperty("DataStudioMartenFloor"))!;
         Version latest = MartenRuntime.ParseVersion(PackagesProperty("DataStudioMartenLatest"))!;
 
@@ -78,7 +78,7 @@ public class MartenRuntimeProbeTests
         }
     }
 
-    /// <summary>The floor's packages, as Marten 10.0.0-rc.4's own nuspec brings them.</summary>
+    /// <summary>The floor's packages, as Marten 10.0.0-rc.5's own nuspec brings them.</summary>
     [Fact]
     public void The_floor_brings_the_packages_the_budget_says()
     {
@@ -86,11 +86,11 @@ public class MartenRuntimeProbeTests
 
         if (running != new Version(10, 0, 0))
         {
-            Assert.Skip($"Pinned at Marten 10.0.0-rc.4, the floor and the latest tested; this run resolved Marten {running}.");
+            Assert.Skip($"Pinned at Marten 10.0.0-rc.5, the floor and the latest tested; this run resolved Marten {running}.");
         }
 
-        MartenRuntime.Current.VersionOf(RuntimePackage.JasperFx).Should().Be(new Version(3, 20, 0));
-        MartenRuntime.Current.VersionOf(RuntimePackage.JasperFxEvents).Should().Be(new Version(3, 20, 0));
+        MartenRuntime.Current.VersionOf(RuntimePackage.JasperFx).Should().Be(new Version(3, 21, 1));
+        MartenRuntime.Current.VersionOf(RuntimePackage.JasperFxEvents).Should().Be(new Version(3, 21, 1));
         MartenRuntime.Current.VersionOf(RuntimePackage.WeaselCore).Should().Be(new Version(10, 0, 0));
         MartenRuntime.Current.VersionOf(RuntimePackage.WeaselPostgresql).Should().Be(new Version(10, 0, 0));
     }

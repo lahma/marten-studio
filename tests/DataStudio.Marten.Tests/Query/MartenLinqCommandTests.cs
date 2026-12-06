@@ -26,7 +26,7 @@ public class MartenLinqCommandTests
     public void The_internal_builder_resolves_at_this_Marten()
     {
         MartenLinqCommand.IsAvailable.Should().BeTrue(
-            "IMartenLinqQueryable.BuildLinqParser and LinqQueryParser.BuildDiagnosticCommand exist at every Marten the module supports (10.0.0-rc.4 on); "
+            "IMartenLinqQueryable.BuildLinqParser and LinqQueryParser.BuildDiagnosticCommand exist at every Marten the module supports (10.0.0-rc.5 on); "
             + "LINQ mode is unconditional (D28), so this fails, and no live LINQ test skips, when they do not");
         DynamicLinqAdapter.Current.Should().NotBeNull("JasperFx's DynamicQuery resolves at every supported Marten (D28)");
     }
