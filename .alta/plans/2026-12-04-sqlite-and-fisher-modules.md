@@ -1,6 +1,6 @@
 ---
 title: A SQLite module and a Fisher module, on two kits lifted out of the Postgres and Marten modules
-status: in-progress
+status: done
 created: 2026-12-04
 summary: Add a SQLite module (database browsing, like the Postgres module) and a Fisher module (a document and event store built on it, like the Marten module). First lift the code that depends on no driver out of the Postgres and Marten modules into two shared kits, with no change in behaviour, so that each new module writes only what SQLite or Fisher does differently.
 ---
