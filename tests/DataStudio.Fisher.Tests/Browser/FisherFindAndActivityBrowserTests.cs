@@ -63,6 +63,9 @@ public sealed class FisherFindAndActivityBrowserTests(BrowserSuiteFixture fixtur
             ILocator stream = studio.Page.Locator(".ms-find-panel a.ms-find-hit").Filter(new LocatorFilterOptions { HasText = "Stream" });
             await VisibleAsync(stream);
             await stream.First.ClickAsync();
+
+            // The premise: the scope moved to the stream's own tenant, which is the path that left the page on "Loading...".
+            await studio.Page.WaitForURLAsync(x => x.Contains("events/streams/s", StringComparison.Ordinal) && x.Contains("tenant=", StringComparison.Ordinal), new PageWaitForURLOptions { Timeout = Timeout });
             await ShowsAsync(Content(studio), "Timeline");
         });
     }

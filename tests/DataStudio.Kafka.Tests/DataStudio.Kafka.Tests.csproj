@@ -50,6 +50,7 @@
     <Compile Include="../DataStudio.Marten.Tests/Conventions/WordsSnapshot.cs" Link="Support/Linked/WordsSnapshot.cs" />
     <Compile Include="../DataStudio.Postgres.Tests/Support/ManualTimeProvider.cs" Link="Support/Linked/ManualTimeProvider.cs" />
     <Compile Include="../DataStudio.Marten.Tests/Support/CapturingLoggerProvider.cs" Link="Support/Linked/CapturingLoggerProvider.cs" />
+    <Compile Include="../DataStudio.Marten.Tests/Support/OffTheDispatcher.cs" Link="Support/Linked/OffTheDispatcher.cs" />
   </ItemGroup>
 
   <!-- The shell's bUnit doubles, compiled in from the other suites rather than copied: the visitor, the browser's navigation services, the router's file

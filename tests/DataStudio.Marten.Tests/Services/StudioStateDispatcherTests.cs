@@ -15,9 +15,9 @@ namespace DataStudio.Marten.Tests.Services;
 /// logged "A Data Studio page failed to handle a scope change", and the page stayed on "Loading..." for good.
 /// </summary>
 /// <remarks>
-/// The catalog here answers on a thread-pool thread, as a real store read does; the circuit is Blazor's own dispatcher
-/// (<see cref="Dispatcher.CreateDefault" />), which every component of a circuit runs on. <see cref="FakeStudioScopeCatalog" /> alone completes on
-/// the caller's thread, which is why no page test saw it.
+/// The catalog here answers on a thread-pool thread, as a real store read does, and only once the caller has reached its await
+/// (<see cref="OffTheDispatcher" />); the circuit is Blazor's own dispatcher (<see cref="Dispatcher.CreateDefault" />), which every component of a
+/// circuit runs on. <see cref="FakeStudioScopeCatalog" /> alone completes on the caller's thread, which is why no page test saw it.
 /// </remarks>
 public class StudioStateDispatcherTests
 {
@@ -55,7 +55,7 @@ public class StudioStateDispatcherTests
         bool? second = null;
 
         // The first page reloads through a read that completes on another thread, as every page's reload does.
-        state.ScopeChanged += static () => Task.Run(static () => { });
+        state.ScopeChanged += () => OffTheDispatcher.Complete(dispatcher, static () => Task.FromResult(true));
         state.ScopeChanged += () =>
         {
             second = dispatcher.CheckAccess();
@@ -93,11 +93,14 @@ public class StudioStateDispatcherTests
     [Fact]
     public void The_state_never_lets_go_of_its_callers_context()
     {
-        // The code alone: the class's remarks name the call they rule out.
-        string code = SourceScanner.StripCommentsAndStrings(File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Database", "Services", "StudioState.cs")));
+        // The code alone, read to its end: the class's remarks name the call they rule out. Any form of the call is refused (false, ConfigureAwaitOptions,
+        // continueOnCapturedContext): the state has no await that needs one.
+        string code = SourceScanner.StripCommentsAndStrings(
+            File.ReadAllText(RepositoryRoot.Combine("src", "DataStudio.Database", "Services", "StudioState.cs")), out bool endedInsideQuotedOrComment);
 
+        endedInsideQuotedOrComment.Should().BeFalse("the premise: the scan read the file to its end as code");
         code.Should().Contain("await ", "the premise: the scan reads code").And
-            .NotContain("ConfigureAwait(false)", "a continuation on a thread-pool thread raises the scope's events off the circuit's dispatcher");
+            .NotContain("ConfigureAwait(", "a continuation on a thread-pool thread raises the scope's events off the circuit's dispatcher");
     }
 
     /// <summary>Store "s" of three databases, each with a tenant of its own, and store "t" of two; the circuit on the first of "s", all tenants.</summary>
@@ -112,34 +115,34 @@ public class StudioStateDispatcherTests
             .WithDatabaseTenants("t", "db_t1", Lists("initech"))
             .WithDatabaseTenants("t", "db_t2", Lists("umbrella"));
 
-        StudioState state = new(new OffTheDispatcherCatalog(catalog), NullLogger<StudioState>.Instance);
+        StudioState state = new(new OffTheDispatcherCatalog(catalog, dispatcher), NullLogger<StudioState>.Instance);
         await dispatcher.InvokeAsync(() => state.EnsureInitializedAsync(Token));
         state.ActiveScope.Should().Be(new StudioScope("s", "db_a", null), "the premise: the circuit is on the first database, all tenants");
 
         return state;
     }
 
-    /// <summary>The fake catalog's answers, each completed on a thread-pool thread, as a read of a real store completes.</summary>
-    private sealed class OffTheDispatcherCatalog(FakeStudioScopeCatalog inner) : IStudioScopeCatalog
+    /// <summary>The fake catalog's answers, each completed on a thread-pool thread once the caller has reached its await, as a read of a real store completes.</summary>
+    private sealed class OffTheDispatcherCatalog(FakeStudioScopeCatalog inner, Dispatcher dispatcher) : IStudioScopeCatalog
     {
         public Task<StoreListings> ListStoresAsync(CancellationToken cancellationToken = default) =>
-            Task.Run(() => inner.ListStoresAsync(cancellationToken), cancellationToken);
+            OffTheDispatcher.Complete(dispatcher, () => inner.ListStoresAsync(cancellationToken));
 
         public Task<IReadOnlyList<DatabaseListing>> ListDatabasesAsync(string storeKey, CancellationToken cancellationToken = default) =>
-            Task.Run(() => inner.ListDatabasesAsync(storeKey, cancellationToken), cancellationToken);
+            OffTheDispatcher.Complete(dispatcher, () => inner.ListDatabasesAsync(storeKey, cancellationToken));
 
         public Task<StoreDatabaseListing> TryListDatabasesAsync(string storeKey, CancellationToken cancellationToken = default) =>
-            Task.Run(() => inner.TryListDatabasesAsync(storeKey, cancellationToken), cancellationToken);
+            OffTheDispatcher.Complete(dispatcher, () => inner.TryListDatabasesAsync(storeKey, cancellationToken));
 
         public Task<StoreScopeFacts> DescribeAsync(string storeKey, string databaseId, CancellationToken cancellationToken = default) =>
-            Task.Run(() => inner.DescribeAsync(storeKey, databaseId, cancellationToken), cancellationToken);
+            OffTheDispatcher.Complete(dispatcher, () => inner.DescribeAsync(storeKey, databaseId, cancellationToken));
 
         public Task<DeclaredTenantPlacement> PlaceDeclaredTenantAsync(
             string storeKey,
             IReadOnlyList<string> databaseIds,
             string tenantId,
             CancellationToken cancellationToken = default) =>
-            Task.Run(() => inner.PlaceDeclaredTenantAsync(storeKey, databaseIds, tenantId, cancellationToken), cancellationToken);
+            OffTheDispatcher.Complete(dispatcher, () => inner.PlaceDeclaredTenantAsync(storeKey, databaseIds, tenantId, cancellationToken));
 
         public void Invalidate() => inner.Invalidate();
     }
