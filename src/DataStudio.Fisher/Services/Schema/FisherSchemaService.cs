@@ -105,7 +105,7 @@ internal sealed class FisherSchemaService : IFisherSchemaService
             return new FisherSchemaCheck(null, FisherSchemaStatus.NotCreated, new FisherSchemaFileFacts(file.FileName, null, null, RuntimeTenantOf(found), PhraseOf(found)), found.Host, 0, [], FisherWords.SchemaNotCreated(file.FileName));
         }
 
-        FisherSchemaFileFacts facts = new(file.FileName, SqlitePageSource.FileSize(found.Database!.FilePath, found.Database.IsInMemory, string.Empty), found.Read?.Facts, RuntimeTenantOf(found), PhraseOf(found));
+        FisherSchemaFileFacts facts = new(file.FileName, SqlitePageSource.FileSize(found.Database!.ResolvedFilePath, found.Database.IsInMemory, string.Empty), found.Read?.Facts, RuntimeTenantOf(found), PhraseOf(found));
 
         if (found.Read is null)
         {

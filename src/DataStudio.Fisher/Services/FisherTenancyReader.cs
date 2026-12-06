@@ -108,12 +108,12 @@ internal sealed class FisherFile
     public SqliteDatabase Database { get; }
 
     /// <summary>The file's name without its directory: how the studio names a file in a sentence or a log line, never its path.</summary>
-    public string FileName => Database.FilePath.Length == 0 ? string.Empty : Path.GetFileName(Database.FilePath);
+    public string FileName => Database.FileName;
 
     /// <summary>
     /// Whether the file exists now. A memory database has no file to be missing and counts as existing; a store with no file name at all does not.
     /// </summary>
-    public bool Exists => Database.IsInMemory || (Database.FilePath.Length > 0 && File.Exists(Database.FilePath));
+    public bool Exists => Database.IsInMemory || Database.FileExists;
 
     /// <summary>
     /// The Fisher database of this file when the store's tenancy holds its databases from the day it was built (one file, or the files named at configuration): the list the tenancy already
@@ -419,7 +419,7 @@ internal sealed class FisherTenancyReader
         }
 
         // Missing: say so, and make nothing - not the file, not its directory.
-        if (file.FilePath.Length == 0 || !File.Exists(file.FilePath))
+        if (!file.FileExists)
         {
             return (FisherTenantListing.RegistryNotCreated, [], false);
         }
@@ -478,7 +478,7 @@ internal sealed class FisherTenancyReader
     private static string SingleIdentity(FisherDatabase database)
     {
         SqliteDatabase probe = new(database.Identifier, database.ConnectionString, null);
-        string name = probe.FilePath.Length == 0 ? string.Empty : Path.GetFileName(probe.FilePath);
+        string name = probe.FileName;
 
         return name.Length == 0 ? database.Identifier : name;
     }

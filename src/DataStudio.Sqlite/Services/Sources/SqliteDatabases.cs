@@ -21,6 +21,8 @@ namespace DataStudio.Sqlite.Services.Sources;
 /// </remarks>
 internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabase>
 {
+    private const string DataDirectoryMacro = "|DataDirectory|";
+
     private readonly string connectionString;
     private readonly string directory;
     private readonly string file;
@@ -47,6 +49,55 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
     /// asks the file system for its size and nothing else (D33's rule for a path).
     /// </summary>
     public string FilePath => file;
+
+    /// <summary>
+    /// The full path of the file Microsoft.Data.Sqlite opens for this database, and so the path every check of the file on disk reads (does it exist, how large is it): <see cref="FilePath" /> with Microsoft.Data.Sqlite's
+    /// <c>DataDirectory</c> rule applied (10.0.15, <c>SqliteConnectionInternal</c>: when the host has set <c>AppDomain</c> data <c>DataDirectory</c>, a plain path - never a <c>file:</c> URI, never <c>:memory:</c> - that starts with
+    /// <c>|DataDirectory|</c> (any case) is the rest under that directory, and one that is not rooted is resolved under it), then <see cref="Path.GetFullPath(string)" />, which resolves a relative path against the process's
+    /// current directory. Empty for a memory database, a connection string that does not parse and a path that cannot be resolved. The <c>AppDomain</c> data is read at each call, as Microsoft.Data.Sqlite reads it at each open.
+    /// Nothing here opens a file or looks for one; <see cref="FilePath" /> stays the host's configuration as written, for what shows it (D33).
+    /// </summary>
+    public string ResolvedFilePath
+    {
+        get
+        {
+            if (inMemory || file.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            try
+            {
+                return Path.GetFullPath(WithDataDirectory(file, uri));
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return string.Empty;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The file's name without its directory, from <see cref="ResolvedFilePath" />: how a sentence or a log line names the file, never its path. Empty where there is no file path.
+    /// </summary>
+    public string FileName
+    {
+        get
+        {
+            string resolved = ResolvedFilePath;
+            return resolved.Length == 0 ? string.Empty : Path.GetFileName(resolved);
+        }
+    }
+
+    /// <summary>Whether the file Microsoft.Data.Sqlite opens exists now (<c>File.Exists</c> on <see cref="ResolvedFilePath" />): false for a memory database, which has none.</summary>
+    public bool FileExists
+    {
+        get
+        {
+            string resolved = ResolvedFilePath;
+            return resolved.Length > 0 && File.Exists(resolved);
+        }
+    }
 
     /// <summary>Whether the host named a memory database, which has no file.</summary>
     public bool IsInMemory => inMemory;
@@ -122,6 +173,25 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
         {
             return (string.Empty, false, false);
         }
+    }
+
+    /// <summary>
+    /// Microsoft.Data.Sqlite's rule (10.0.15, <c>SqliteConnectionInternal</c>), applied when the host has set <c>AppDomain</c> data <c>DataDirectory</c>: for a plain path - never a URI, never <c>:memory:</c> -
+    /// <c>|DataDirectory|x</c> (any case) is <c>x</c> under that directory and a path that is not rooted is resolved under it.
+    /// </summary>
+    private static string WithDataDirectory(string path, bool isUri)
+    {
+        if (isUri || AppDomain.CurrentDomain.GetData("DataDirectory") is not string directory || directory.Length == 0 || string.Equals(path, ":memory:", StringComparison.OrdinalIgnoreCase))
+        {
+            return path;
+        }
+
+        if (path.StartsWith(DataDirectoryMacro, StringComparison.InvariantCultureIgnoreCase))
+        {
+            return Path.Combine(directory, path[DataDirectoryMacro.Length..]);
+        }
+
+        return Path.IsPathRooted(path) ? path : Path.Combine(directory, path);
     }
 
     /// <summary>The path of a <c>file:</c> URI as SQLite resolves it; empty for an authority that is neither empty nor <c>localhost</c>.</summary>

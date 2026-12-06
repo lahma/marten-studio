@@ -9,8 +9,7 @@ namespace DataStudio.Fisher.Services;
 /// <remarks>
 /// <para>
 /// <b>A file</b> is keyed by its full path, resolved as SQLite opens it: the <c>Data Source</c> of a <c>file:</c> URI parsed by SQLite's own rules (<see cref="SqliteDatabase.FilePath" />), a plain path through
-/// Microsoft.Data.Sqlite's <c>DataDirectory</c> rule (the host's <c>AppDomain</c> data, <c>|DataDirectory|</c> and a path that is not rooted resolve against it, a URI and <c>:memory:</c> never do), then
-/// <c>Path.GetFullPath</c>, which resolves a relative path against the process's current directory. <b>A memory database, a string that does not parse and a path that cannot be resolved</b> are keyed by the
+/// Microsoft.Data.Sqlite's <c>DataDirectory</c> rule and <c>Path.GetFullPath</c>: <see cref="SqliteDatabase.ResolvedFilePath" />, the SQLite module's one home of the rule. <b>A memory database, a string that does not parse and a path that cannot be resolved</b> are keyed by the
 /// connection string itself.
 /// </para>
 /// <para>
@@ -21,8 +20,6 @@ namespace DataStudio.Fisher.Services;
 /// </remarks>
 internal static class FisherFileKey
 {
-    private const string DataDirectoryMacro = "|DataDirectory|";
-
     /// <summary>How keys are compared: without regard to case where the file system is not case-sensitive (Windows and macOS), ordinally elsewhere.</summary>
     public static StringComparer Comparer { get; } = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
@@ -38,40 +35,9 @@ internal static class FisherFileKey
     {
         ArgumentNullException.ThrowIfNull(connectionString);
 
-        SqliteDatabase probe = new("key", connectionString, null);
+        // A memory database, a string that does not parse and a path that cannot be resolved have no resolved path, and are their connection string, which is never merged with another's.
+        string resolved = new SqliteDatabase("key", connectionString, null).ResolvedFilePath;
 
-        if (probe.IsInMemory || probe.FilePath.Length == 0)
-        {
-            return (connectionString, false);
-        }
-
-        try
-        {
-            return (Path.GetFullPath(WithDataDirectory(probe.FilePath, probe.IsUri)), true);
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            // A path that cannot be resolved is its connection string, which is never merged with another's.
-            return (connectionString, false);
-        }
-    }
-
-    /// <summary>
-    /// Microsoft.Data.Sqlite's rule (10.0.15, <c>SqliteConnectionInternal</c>), applied when the host has set <c>AppDomain</c> data <c>DataDirectory</c>: for a plain path - never a URI, never <c>:memory:</c> -
-    /// <c>|DataDirectory|x</c> (any case) is <c>x</c> under that directory and a path that is not rooted is resolved under it.
-    /// </summary>
-    private static string WithDataDirectory(string path, bool isUri)
-    {
-        if (isUri || AppDomain.CurrentDomain.GetData("DataDirectory") is not string directory || directory.Length == 0 || string.Equals(path, ":memory:", StringComparison.OrdinalIgnoreCase))
-        {
-            return path;
-        }
-
-        if (path.StartsWith(DataDirectoryMacro, StringComparison.InvariantCultureIgnoreCase))
-        {
-            return Path.Combine(directory, path[DataDirectoryMacro.Length..]);
-        }
-
-        return Path.IsPathRooted(path) ? path : Path.Combine(directory, path);
+        return resolved.Length == 0 ? (connectionString, false) : (resolved, true);
     }
 }
