@@ -408,9 +408,8 @@ public class DocumentsPageTests
     }
 
     /// <summary>
-    /// One id of a conjoined collection lives under two tenants, and the recent list draws both rows, each showing its tenant and linking to its own tenant's document.
-    /// Keyed by collection and id alone, the two rows threw "More than one sibling of element 'tr' has the same key value" when the server rendered the page
-    /// (an HTTP 500); a test renderer draws a first list without comparing keys, so this test holds the rows and links, and the key is the row's whole identity.
+    /// One id of a conjoined collection lives under two tenants, and the recent list draws both rows, each showing its tenant and linking to its own tenant's document
+    /// (before, both linked without a tenant). The next test pins the rows' key.
     /// </summary>
     [Fact]
     public void The_recent_pseudo_collection_draws_one_id_under_two_tenants_as_two_rows_each_linking_to_its_tenant()
@@ -434,6 +433,29 @@ public class DocumentsPageTests
         links[2].Should().NotContain("tenant=");
         page.FindAll(".ms-doc-table thead th").Select(static x => x.TextContent).Should().Equal("collection", "id", "tenant", "last modified");
         page.TextOfAll(".ms-doc-table tbody .ms-recent-tenant").Should().Equal("acme", "globex", string.Empty);
+    }
+
+    /// <summary>
+    /// The row's key is its whole identity: a redraw while the rows are on screen compares their keys, and with a key of collection and id alone two
+    /// tenants' rows of one id threw "More than one sibling of element 'tr' has the same key value", which ended the circuit.
+    /// </summary>
+    [Fact]
+    public void The_recent_list_redrawn_with_one_id_under_two_tenants_on_screen_keeps_both_rows()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Rail = FakeDocuments.Rail();
+        context.Data.Recent =
+        [
+            new RecentDocument("customer", "shared", new DateTimeOffset(2026, 9, 14, 12, 0, 0, TimeSpan.Zero), 200, "acme"),
+            new RecentDocument("customer", "shared", new DateTimeOffset(2026, 9, 14, 11, 0, 0, TimeSpan.Zero), 200, "globex"),
+        ];
+
+        var page = Render(context, CollectionAliases.Recent);
+        page.TextOfAll(".ms-doc-table tbody .ms-recent-tenant").Should().Equal("acme", "globex");
+
+        page.Render();
+
+        page.TextOfAll(".ms-doc-table tbody .ms-recent-tenant").Should().Equal("acme", "globex");
     }
 
     /// <summary>
