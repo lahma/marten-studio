@@ -47,6 +47,21 @@ internal static class DeadLetterFingerprintCorpus
         "  Line one\n\tline   two  ",
         string.Empty,
 
+        // Marten 10.0.0-rc.5's "See <link>" line (marten#6223), at the end, and the shapes that must not match.
+        "Failure to apply event #42 Id(0198a6b4-7c3e-7d2a-9f1b-2c3d4e5f6a7b)\nSee https://shared-libs.jasperfx.net/errors/apply-event-exception",
+        "Failure to apply event #42 Id(0198a6b4-7c3e-7d2a-9f1b-2c3d4e5f6a7b) See https://shared-libs.jasperfx.net/errors/apply-event-exception",
+        "Concurrent update of Shop.OrderSummary 17.\n\nSee http://martendb.io/errors/concurrent-update-exception",
+        "See https://martendb.io/errors/x",
+        "Moved. See https://martendb.io/errors/x for details",
+        "Moved. See https://martendb.io/errors/x and https://martendb.io/errors/y",
+        "Seen https://martendb.io/errors/x",
+        "a See https://martendb.io/errors/1 See https://martendb.io/errors/2",
+        "text See https://x.io/a b",
+        "text See https://x.io/a ",
+        "text See ftp://x.io/a",
+        "text  See  https://x.io/a",
+        "text See https://",
+
         // Where two engines could part.
         "1 2 3,4 5.6.7 8-9 10:11 1.5x x1 1x 1_2",
         "12345678 1234567a 123456ab abcdef12 abcdefgh12 0x 0xZ 00x1 a0x1 0X1f",

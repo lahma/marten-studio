@@ -11,7 +11,7 @@ namespace DataStudio.StoreKit.Services.Events;
 /// <b>One rule, two engines.</b> The grouped view groups in PostgreSQL (<c>DeadLetterGroupQueries</c>), so that the
 /// counts are exact and only groups cross the wire, and the same groups have to be found again when a group is opened in
 /// the list or skipped - which is SQL too. The rule is therefore written once, as <see cref="Rules" />: each pattern is a
-/// string both .NET's regex engine and PostgreSQL's ARE read the same way, and the SQL builder binds it as a parameter
+/// string both .NET's regex engine and PostgreSQL's ARE read the same way (the first two steps collapse whitespace and drop a trailing "See &lt;link&gt;" line), and the SQL builder binds it as a parameter
 /// to nested <c>regexp_replace</c> calls. <see cref="Of" /> applies the same table in C#, which is what the unit tests
 /// read; <c>DeadLetterGroupsLiveTests</c> holds the two equal over the same corpus, as <c>TriggerParityLiveTests</c>
 /// holds <c>Autovacuum.Triggers</c> to its SQL.
@@ -69,6 +69,12 @@ internal static class DeadLetterFingerprint
     [
         // Literal control characters, not escapes: ARE and .NET read a bracket's escapes differently.
         new("whitespace", "[ \t\n\r\f\v]+", " ", keepsLeadingCharacter: false),
+
+        // Marten 10.0.0-rc.5 (marten#6223) and JasperFx end an exception's message with "See <link>" to its page of the error reference,
+        // so that the link survives into a dead letter. The link is the same for every letter of one exception type and names nothing
+        // of the cause: it is dropped, so that letters stored before and after the upgrade fall into one group and no URL is a group's
+        // text. After the whitespace collapse, where the line break before "See" is one space and the message ends at the link.
+        new("error reference", " See https?://[^ ]*$", string.Empty, keepsLeadingCharacter: false),
         new("double-quoted string", "\"[^\"]*\"", "\"" + StringPlaceholder + "\"", keepsLeadingCharacter: false),
 
         // Only after a non-word character, so the apostrophes of "can't" and "doesn't" never open a string - and never after
