@@ -348,7 +348,7 @@ public partial class MediumDataSetLiveTests
 /// and D08, and from 0.6 D10, whose subject it is (M4's orphaned rows, <c>HealthDaemonQueries.OrphanCandidates</c>, with the
 /// table's primary key); the boundary of <c>mt_events</c> above the mark and its sequence the high-water read D01, D02, D03 and D09 share
 /// (with D09's <c>max(seq_id)</c>, W5-G1M);
-/// the high-water skips and, from 3.0, the late events D07; the dead letters D06 - each with the table's indexes, which the planner opens with it - and
+/// the high-water skips and, from 3.0, the late events D07; from 3.0, the parked identities D11; the dead letters D06 - each with the table's indexes, which the planner opens with it - and
 /// <c>mt_hilo</c> T11. The event checks of a regular sweep (E05, E07) read only the catalog and the statistics views, so a
 /// lock of theirs on <c>mt_events</c> fails this.
 /// </para>
@@ -356,10 +356,10 @@ public partial class MediumDataSetLiveTests
 internal sealed class SweepLockAllowList
 {
     /// <summary>The event store's bookkeeping tables a regular sweep reads, matched as their indexes and sequence are named.</summary>
-    public static readonly string[] EventBookkeeping = ["mt_event_progression", "mt_events", "mt_high_water_skips", "mt_high_water_late_events", "mt_doc_deadletterevent"];
+    public static readonly string[] EventBookkeeping = ["mt_event_progression", "mt_events", "mt_high_water_skips", "mt_high_water_late_events", "mt_parked_identities", "mt_doc_deadletterevent"];
 
     /// <summary>The checks whose statements may read <see cref="EventBookkeeping" />: the daemon checks, and no other.</summary>
-    public static readonly string[] EventBookkeepingReaders = ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10"];
+    public static readonly string[] EventBookkeepingReaders = ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11"];
 
     /// <summary>The checks whose statements may read <c>mt_hilo</c>.</summary>
     public static readonly string[] HiloReaders = ["T11"];
