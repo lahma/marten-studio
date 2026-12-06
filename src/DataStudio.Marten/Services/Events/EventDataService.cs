@@ -168,6 +168,8 @@ internal sealed partial class EventDataService : IEventDataService
                 HasIsSkipped = table.HasIsSkipped,
                 SkippingEnabled = EventSkipping.Enabled(resolved.Store.Options),
                 ParksFailures = DeadLetterParking.Parks(resolved.Store.Options),
+                ApplyFailures = DeadLetterParking.ApplyHandling(resolved.Store.Options),
+                SerializationFailures = DeadLetterParking.SerializationHandling(resolved.Store.Options),
                 HasBinaryData = table.HasBinaryData,
                 OptionalColumns = MetadataColumns(table),
                 TenantId = scope.TenantId,

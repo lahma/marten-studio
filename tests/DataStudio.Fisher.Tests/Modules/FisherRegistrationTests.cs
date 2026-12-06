@@ -17,6 +17,20 @@ namespace DataStudio.Fisher.Tests.Modules;
 /// </summary>
 public class FisherRegistrationTests
 {
+    /// <summary>
+    /// UI-610 defect 7: the first picker of the header is the store, and both were labelled "Database". The module says "Store" for its store picker, as the Marten module does; the SQLite pages beside
+    /// it keep "Database" for a file.
+    /// </summary>
+    [Fact]
+    public void The_store_picker_is_labelled_for_a_store_and_not_a_database()
+    {
+        using ServiceProvider host = FisherHost.Build();
+        using IServiceScope scope = host.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<IDatabaseSettings>().SourceLabelOf(FisherDescriptor.Instance).Should().Be("Store");
+        SqliteDescriptor.Instance.SourceLabel.Should().Be("Database");
+    }
+
     [Fact]
     public void The_module_registers_its_descriptor_its_settings_the_kit_and_the_options()
     {

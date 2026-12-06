@@ -306,7 +306,7 @@ internal sealed class MartenStoreText : StoreText
     public override string DeadLetterNotInEvents => "(not in mt_events)";
 
     /// <inheritdoc />
-    public override string DeadLetterParkingNotice => "This store's async projections park a failing identity where Marten can park it, and pause the projection where it cannot (StoreOptions.Projections.Errors.ApplyErrors or SerializationErrors is Park, Marten 10's default). Neither case writes a dead letter, so those failures are not listed here: parked identities are Marten's own list.";
+    public override string DeadLetterParkingNotice => "This store's async projections park a failing identity where Marten can park it, and pause the projection where it cannot (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors are both Park, Marten 10's default). Neither parking nor pausing writes a dead letter, so those failures are not listed here (only an event that still fails after a parked identity is discarded is): parked identities are Marten's own list.";
 
     /// <inheritdoc />
     public override string DeadLetterParkedLink => "Show the parked identities";

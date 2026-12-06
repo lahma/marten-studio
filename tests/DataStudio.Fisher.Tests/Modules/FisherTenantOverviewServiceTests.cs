@@ -234,6 +234,10 @@ public class FisherTenantOverviewServiceTests
         acme.Documents.Text.Should().Be("2");
         acme.Documents.Title.Should().Be(FisherWords.VolumeDatabaseTitle);
 
+        // UI-610 defect 2: every collection of a file that is exclusively one tenant's is that tenant's, and its row counts them whole - so none is "shared by every tenant", whichever database is selected.
+        // The footer had shown the selected file's own two customers again (10 for one tenant and 18 for another on the walk's Audit store).
+        overview.Shared.Should().BeNull("the 2 customers are acme's own and its row already counts them");
+
         // A tenant whose file nothing has made yet is shown and never opened.
         TenantRow later = overview.Rows.Single(static x => x.TenantId == "later");
         later.Documents.Title.Should().Contain("has not been created");
@@ -246,6 +250,11 @@ public class FisherTenantOverviewServiceTests
         missing.Capability.Should().Be("BrowseDatabase");
         entries.Where(static x => x.Succeeded).Select(static x => string.Join(" / ", x.Scope.Label)).Should().HaveCount(2)
             .And.Contain(static x => x.Contains("acme", StringComparison.Ordinal)).And.Contain(static x => x.Contains("globex", StringComparison.Ordinal));
+
+        // Whichever database is selected, the footer says nothing: the figure of a file per tenant never changes with the selection (the walk's 10 for one tenant and 18 for another).
+        TenantOverview other = await GetAsync(scope, requested: new StudioScope("default", "globex", null));
+        other.Shared.Should().BeNull("the figure never changes with the selected database: a file per tenant shares nothing");
+        other.Rows.Single(static x => x.TenantId == "acme").Documents.Text.Should().Be("2", "the rows are the same on every database's page");
     }
 
     private static Action<StoreOptions> ConfigureTenantFiles(TempFiles files, bool withLater = true) =>

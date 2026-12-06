@@ -71,7 +71,7 @@ Every event of this group that this scope can see is skipped already, or no long
 Show the parked identities
 
 [DeadLetterParkingNotice]
-This store's async projections park a failing identity where Marten can park it, and pause the projection where it cannot (StoreOptions.Projections.Errors.ApplyErrors or SerializationErrors is Park, Marten 10's default). Neither case writes a dead letter, so those failures are not listed here: parked identities are Marten's own list.
+This store's async projections park a failing identity where Marten can park it, and pause the projection where it cannot (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors are both Park, Marten 10's default). Neither parking nor pausing writes a dead letter, so those failures are not listed here (only an event that still fails after a parked identity is discarded is): parked identities are Marten's own list.
 
 [DeadLettersHidden]
 Dead letters are hidden by MartenOptions.IsDocumentTypeVisible.
@@ -129,6 +129,9 @@ No GIN index on mt_events.tags: Marten declares idx_mt_events_tags, but this dat
 
 [HStoreTagIndexName]
 idx_mt_events_tags
+
+[HasProjectionThresholdsOption]
+true
 
 [HighWaterNoReserver]
 No transaction that Marten would count as a reserver is open: the daemon should skip this gap at its next poll. If it does not, nothing is running it (D02).
@@ -222,6 +225,12 @@ Marten records this database's parked identities without their tenant, so they a
 
 [ParkedIdentitiesNotCreated]
 This database's event schema has no mt_parked_identities table yet, so no identity is parked. Marten 10 creates it when it migrates the event store.
+
+[ParkedIdentitiesPastEndTitle]
+Past the end of the list
+
+[ParkedIdentitiesUnknownProjectionTitle]
+No such projection
 
 [ParkedIdentitiesUnsupported]
 This store does not park identities.
@@ -403,6 +412,21 @@ mt_streams.compacted_version is now <through>, past version <planned> that this 
 [CorrectionReachTenant("<tenantId>")]
  With tenant <tenantId> selected, Marten does this in that tenant's database, and it is not limited to that tenant: the high water mark and the progression rows belong to the database, so every tenant stored in it is affected. It is refused unless you may change that database as a whole, or it holds this tenant and no other.
 
+[DeadLetterParkingNoticeFor(Park, Park)]
+This store's async projections park a failing identity where Marten can park it, and pause the projection where it cannot (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors are both Park, Marten 10's default). Neither parking nor pausing writes a dead letter, so those failures are not listed here (only an event that still fails after a parked identity is discarded is): parked identities are Marten's own list.
+
+[DeadLetterParkingNoticeFor(Skip, Park)]
+On this store, a failing apply is skipped and recorded as a dead letter, which is listed here, and an event that cannot be deserialized parks the identity and writes no dead letter (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are Marten's own list.
+
+[DeadLetterParkingNoticeFor(Park, Skip)]
+On this store, a failing apply parks the identity and writes no dead letter, and an event that cannot be deserialized is skipped and recorded as a dead letter, which is listed here (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are Marten's own list.
+
+[DeadLetterParkingNoticeFor(Pause, Park)]
+On this store, a failing apply pauses the projection and writes no dead letter, and an event that cannot be deserialized parks the identity and writes no dead letter (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are Marten's own list.
+
+[DeadLetterParkingNoticeFor(Park, Pause)]
+On this store, a failing apply parks the identity and writes no dead letter, and an event that cannot be deserialized pauses the projection and writes no dead letter (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are Marten's own list.
+
 [DeleteEventReason("<eventTypeName>")]
 The projection registers <eventTypeName> with DeleteEvent<T>(), which Marten's aggregator can apply to the whole batch of events it folds rather than to that event alone - so from that event on, each step is folded from the stream's first event, as Marten's own aggregate of the stream up to it would be.
 
@@ -442,8 +466,14 @@ await ((IEventDatabase) database).DeleteProjectionProgressByShardNameAsync("a\"b
 [ParkedBadgeTitle("<count>")]
 Parked in mt_parked_identities: <count>. The projection runs on without them. Open the list.
 
+[ParkedIdentitiesPastEnd("<first>", "<total>")]
+This page starts at row <first>, and only <total> identities are parked here for this projection and shard.
+
 [ParkedIdentitiesReadFailed("<detail>")]
 Could not read the parked identities: <detail>
+
+[ParkedIdentitiesUnknownProjection("<projection>")]
+This store has no projection named <projection>, so there is no list of parked identities to show for it. Use the badge beside a projection on the projections page.
 
 [ParkedRowsRange("<first>", "<last>")]
 Rows <first> to <last>

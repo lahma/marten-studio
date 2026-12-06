@@ -110,8 +110,11 @@ internal sealed class FisherStoreText : StoreText
     public override string ScopePolicyOption => "FisherOptions.StoreAuthorizationPolicy";
 
     /// <inheritdoc />
-    /// <remarks>Not reached: the module has no lag-threshold option, because each shard's own thresholds are stored in <c>fi_event_progression</c>.</remarks>
+    /// <remarks>Not reached: the module has no lag-threshold option, because each shard's own thresholds are stored in <c>fi_event_progression</c> (<see cref="HasProjectionThresholdsOption" />).</remarks>
     public override string ProjectionThresholdsOption => "the warning and critical thresholds a projection declares";
+
+    /// <inheritdoc />
+    public override bool HasProjectionThresholdsOption => false;
 
     /// <inheritdoc />
     public override string RebuildShardTimeoutOption => "FisherOptions.RebuildShardTimeout";
@@ -330,7 +333,7 @@ internal sealed class FisherStoreText : StoreText
 
     /// <inheritdoc />
     /// <remarks>Fisher parks a failing identity in <c>fi_parked_identities</c> (its default error policy for apply and serialization errors is Park) and writes no dead letter for it.</remarks>
-    public override string DeadLetterParkingNotice => "This store's async projections park a failing identity where Fisher can park it, and pause the projection where it cannot (StoreOptions.Projections.Errors.ApplyErrors or SerializationErrors is Park, Fisher's default). Neither case writes a dead letter, so those failures are not listed here: parked identities are Fisher's own list, in fi_parked_identities.";
+    public override string DeadLetterParkingNotice => "This store's async projections park a failing identity where Fisher can park it, and pause the projection where it cannot (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors are both Park, Fisher's default). Neither parking nor pausing writes a dead letter, so those failures are not listed here: parked identities are Fisher's own list, in fi_parked_identities.";
 
     /// <inheritdoc />
     public override string DeadLetterParkedLink => "Show the parked identities";

@@ -101,6 +101,12 @@ internal abstract class StoreText
     /// <summary>The option that sets a projection's lag thresholds.</summary>
     public abstract string ProjectionThresholdsOption { get; }
 
+    /// <summary>
+    /// Whether the store module has an option that sets a projection's lag thresholds at all (<see cref="ProjectionThresholdsOption" /> then names it). <see langword="false" /> for a module that has none:
+    /// the projections page then does not say that an option may name the shard's projection, only that the shard's own progression row may carry thresholds.
+    /// </summary>
+    public virtual bool HasProjectionThresholdsOption => true;
+
     /// <summary>The option that sets how long a rebuild gives each shard.</summary>
     public abstract string RebuildShardTimeoutOption { get; }
 
@@ -301,6 +307,30 @@ internal abstract class StoreText
     /// <summary>What the Dead letters page says when failures park.</summary>
     public abstract string DeadLetterParkingNotice { get; }
 
+    /// <summary>
+    /// What the Dead letters page says when failures park, written from what this store does with each kind: when both are parked it is <see cref="DeadLetterParkingNotice" />, and otherwise it
+    /// says, for each kind, whether the failure parks the identity, pauses the projection or is skipped into a dead letter that is listed here.
+    /// </summary>
+    /// <param name="apply">What the store does with an event whose apply throws.</param>
+    /// <param name="serialization">What the store does with an event that cannot be deserialized.</param>
+    public virtual string DeadLetterParkingNoticeFor(FailureHandling apply, FailureHandling serialization)
+    {
+        if (apply == FailureHandling.Park && serialization == FailureHandling.Park)
+        {
+            return DeadLetterParkingNotice;
+        }
+
+        return "On this store, " + FailureClause("a failing apply", apply) + ", and " + FailureClause("an event that cannot be deserialized", serialization)
+            + " (StoreOptions.Projections.Errors.ApplyErrors and SerializationErrors). Parked identities are " + EngineName + "'s own list.";
+
+        static string FailureClause(string failure, FailureHandling handling) => handling switch
+        {
+            FailureHandling.Park => failure + " parks the identity and writes no dead letter",
+            FailureHandling.Pause => failure + " pauses the projection and writes no dead letter",
+            _ => failure + " is skipped and recorded as a dead letter, which is listed here",
+        };
+    }
+
     /// <summary>What the Dead letters page's link to the parked identities says, when the store parks failures.</summary>
     public abstract string DeadLetterParkedLink { get; }
 
@@ -330,6 +360,25 @@ internal abstract class StoreText
 
     /// <summary>What the parked identities page says when the projection and shard it was opened on hold none in this scope.</summary>
     public abstract string ParkedIdentitiesNone { get; }
+
+    /// <summary>What the parked identities page's heading says when it was opened at a place beyond the last row of a list that holds rows.</summary>
+    public virtual string ParkedIdentitiesPastEndTitle => "Past the end of the list";
+
+    /// <summary>
+    /// What the parked identities page says, under that heading: where the page starts and how many identities the list holds. Both numbers are already formatted.
+    /// </summary>
+    /// <param name="first">The row the page would start at.</param>
+    /// <param name="total">How many identities are parked in this scope for the projection and shard.</param>
+    public virtual string ParkedIdentitiesPastEnd(string first, string total) =>
+        "This page starts at row " + first + ", and only " + total + " identities are parked here for this projection and shard.";
+
+    /// <summary>What the parked identities page's heading says for a projection name the store does not register.</summary>
+    public virtual string ParkedIdentitiesUnknownProjectionTitle => "No such projection";
+
+    /// <summary>What the parked identities page says under that heading; <paramref name="projection" /> is the name the address carried.</summary>
+    /// <param name="projection">The name the address carried.</param>
+    public virtual string ParkedIdentitiesUnknownProjection(string projection) =>
+        "This store has no projection named " + projection + ", so there is no list of parked identities to show for it. Use the badge beside a projection on the projections page.";
 
     /// <summary>What the parked identities page's heading for an address that names no projection says.</summary>
     public abstract string ParkedIdentitiesNoProjectionTitle { get; }

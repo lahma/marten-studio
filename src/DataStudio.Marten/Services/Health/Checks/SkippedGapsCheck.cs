@@ -23,16 +23,61 @@ namespace DataStudio.Marten.Services.Health.Checks;
 /// Whether the daemon still checks the skipped numbers for late events (<c>closed_at is null</c>), or <see langword="null" />
 /// when the table has no <c>closed_at</c>.
 /// </param>
+/// <param name="Gaps">
+/// <c>gaps</c>: the numbers in the skipped range with no committed event, as inclusive bounds in pairs, or <see langword="null" /> when the skip carries none.
+/// </param>
 internal sealed record SkippedGap(
     long Starting,
     long Ending,
     DateTimeOffset At,
     string TenantId = "",
     string? Reason = null,
-    bool? Watched = null)
+    bool? Watched = null,
+    IReadOnlyList<long>? Gaps = null)
 {
-    /// <summary>How many sequence numbers the move spans - the skipped ones and the committed ones between them.</summary>
+    /// <summary>
+    /// How many sequence numbers the move covers: the range <c>(Starting, Ending]</c> - the numbers after the old mark up to and including the new one (<c>HighWaterDetector.GapsSql</c>,
+    /// <c>V10.0.0-rc.5</c>) - the missing ones and the committed ones between them.
+    /// </summary>
     public long Spans => Math.Max(0, Ending - Starting);
+
+    /// <summary>
+    /// How many of those numbers were missing, summed from the recorded <see cref="Gaps" /> (inclusive pairs: 72 to 72 is one number), or <see langword="null" /> for a skip that recorded none.
+    /// </summary>
+    public long? Missing
+    {
+        get
+        {
+            if (Gaps is null)
+            {
+                return null;
+            }
+
+            long missing = 0;
+            for (int i = 0; i + 1 < Gaps.Count; i += 2)
+            {
+                missing += Math.Max(0, Gaps[i + 1] - Gaps[i] + 1);
+            }
+
+            return missing;
+        }
+    }
+
+    /// <summary>
+    /// The skip as the evidence says it: <c>#71 to #73 (1 of the 2 sequence numbers after #71 was missing)</c> where the gaps are known, and what the move covers where they are not.
+    /// </summary>
+    public string Describe()
+    {
+        string range = "#" + EventHealth.Count(Starting) + " to #" + EventHealth.Count(Ending);
+
+        if (Missing is not { } missing)
+        {
+            return range + " (covers " + EventHealth.Count(Spans) + (Spans == 1 ? " sequence number" : " sequence numbers") + ")";
+        }
+
+        return range + " (" + EventHealth.Count(missing) + " of the " + EventHealth.Count(Spans) + " sequence numbers after #" + EventHealth.Count(Starting)
+            + (missing == 1 ? " was missing)" : " were missing)");
+    }
 
     /// <summary>Whether this is a skip of the store-global mark.</summary>
     public bool IsStoreWide => TenantId.Length == 0;
@@ -219,7 +264,8 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
                     at,
                     row.TenantId ?? string.Empty,
                     row.Reason,
-                    skipsShape.HasClosedAt ? row.ClosedAt is null : null));
+                    skipsShape.HasClosedAt ? row.ClosedAt is null : null,
+                    row.Gaps));
             }
         }
 
@@ -301,8 +347,7 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
 
         if (latest is not null)
         {
-            evidence.Add(new("Latest skip", "#" + EventHealth.Count(latest.Starting) + " to #" + EventHealth.Count(latest.Ending)
-                + " (" + EventHealth.Count(latest.Spans) + " sequence numbers) at " + EventHealth.Time(latest.At) + ", " + Mark(latest.TenantId)));
+            evidence.Add(new("Latest skip", latest.Describe() + " at " + EventHealth.Time(latest.At) + ", " + Mark(latest.TenantId)));
         }
 
         if (day.Count > 0)
@@ -348,7 +393,7 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
         {
             string count = EventHealth.Count(recent ? hour.Count : day.Count) + (recent ? (hour.Count == facts.Skips.Count ? more : string.Empty) : more);
             string span = recent ? "hour" : "day";
-            title = "The daemon skipped past gaps in the event sequence " + count + (count == "1" ? " time" : " times") + " in the last " + span;
+            title = "The daemon skipped past gaps in the event sequence " + (count == "1" ? "once" : count + " times") + " in the last " + span;
         }
         else
         {
@@ -366,8 +411,9 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
             Caveat =
                 "Read from mt_high_water_skips (the newest " + EventHealth.Count(HealthEventQueries.MaxSkipRows) + " rows), which records each move of a "
                 + "high-water mark past a gap, in server time: the store-wide mark's, and under per-tenant partitioned events each "
-                + "tenant's own, whose sequence is its own and never compared with another's; no tenant is named here. A skip spans "
-                + "the committed numbers between the old mark and the new one as well as the missing ones."
+                + "tenant's own, whose sequence is its own and never compared with another's; no tenant is named here. A skip covers "
+                + "the numbers after the old mark up to and including the new one, the committed ones between them as well as the missing ones; "
+                + "the gaps column says which were missing, and a skip recorded without it says only what it covers."
                 + (late is null
                     ? string.Empty
                     : " Late events are read from mt_high_water_late_events, over the " + EventHealth.Count(HealthEventQueries.MaxLateEventRows)
@@ -415,7 +461,7 @@ internal sealed class SkippedGapsCheck : HealthCheck<SkippedGapsFacts>
                     + (facts.AppendMode == EventAppendMode.Rich
                         ? "under Rich appends a failed save normally leaves tombstones (E02) rather than a gap, so these are failures "
                             + "the tombstones did not cover."
-                        : "under " + facts.AppendMode + " appends an append that fails inside mt_quick_append_events after drawing "
+                        : "under " + facts.AppendMode + " appends, an append that fails inside mt_quick_append_events after drawing "
                             + "its numbers - two appends racing past one version check, most often - leaves a gap rather than a "
                             + "tombstone."));
             }

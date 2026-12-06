@@ -284,6 +284,28 @@ public class DeadLettersTests
             .And.Contain("Projections.Errors.ApplyErrors").And.Contain("parked identities");
     }
 
+    /// <summary>
+    /// UI-610 defect 4: a store that skips apply errors (and so writes a dead letter for one) and parks serialization errors shows a notice written from each kind's setting, never "neither case
+    /// writes a dead letter".
+    /// </summary>
+    [Theory]
+    [InlineData("Skip", "Park", "a failing apply is skipped and recorded as a dead letter")]
+    [InlineData("Park", "Skip", "an event that cannot be deserialized is skipped and recorded as a dead letter")]
+    public async Task A_store_that_parks_one_kind_and_skips_the_other_says_which_writes_a_dead_letter(string applyName, string serializationName, string expected)
+    {
+        FailureHandling apply = Enum.Parse<FailureHandling>(applyName);
+        FailureHandling serialization = Enum.Parse<FailureHandling>(serializationName);
+        using StudioComponentContext context = await NewContextAsync();
+        context.EventData.Shape = context.EventData.Shape with { ParksFailures = true, ApplyFailures = apply, SerializationFailures = serialization };
+        context.EventData.DeadLetters = DeadLetterPage.Empty;
+
+        IRenderedComponent<DeadLetters> page = context.Render<DeadLetters>();
+
+        string notice = page.Find(".ms-dl-parked-notice").TextContent.Trim();
+        notice.Should().Be(MartenStoreText.Instance.DeadLetterParkingNoticeFor(apply, serialization)).And.Contain(expected);
+        notice.Should().NotContain("Neither");
+    }
+
     [Fact]
     public async Task A_store_whose_projections_skip_failures_has_no_parked_sentence()
     {

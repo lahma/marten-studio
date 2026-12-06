@@ -160,7 +160,7 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
             (string Name, int Version) registered = CurrentVersionsOf(resolved.Store).FirstOrDefault(x => string.Equals(x.Name, query.ProjectionName, StringComparison.Ordinal));
             if (registered.Name is null)
             {
-                return new ParkedIdentityPage(ParkedAvailability.Available, [], false);
+                return ParkedIdentityPage.UnknownProjection;
             }
 
             await using NpgsqlCommand command = ParkedIdentityQueries.BuildPage(schema, query, tenantFilter, registered.Version, CommandTimeout);
@@ -185,6 +185,7 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
 
             // A place at or beyond the end finds nothing, and the page then needs to know where the last page starts to link back to it: asked only then.
             int? lastPage = null;
+            long? listTotal = null;
             if (rows.Count == 0 && query.Offset > 0)
             {
                 await using NpgsqlCommand count = ParkedIdentityQueries.BuildListCount(schema, query, tenantFilter, registered.Version, CommandTimeout);
@@ -194,10 +195,11 @@ internal sealed class ParkedIdentityDataService : IParkedIdentityDataService
                 if (total > 0)
                 {
                     lastPage = (int) ((total - 1) / pageSize * pageSize);
+                    listTotal = total;
                 }
             }
 
-            return new ParkedIdentityPage(ParkedAvailability.Available, rows, hasMore, LastPageOffset: lastPage);
+            return new ParkedIdentityPage(ParkedAvailability.Available, rows, hasMore, LastPageOffset: lastPage, Total: listTotal);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

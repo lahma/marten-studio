@@ -168,7 +168,7 @@ internal sealed class FisherParkedIdentityDataService : IParkedIdentityDataServi
 
         if (registered.Name is null)
         {
-            return new ParkedIdentityPage(ParkedAvailability.Available, [], false);
+            return ParkedIdentityPage.UnknownProjection;
         }
 
         int pageSize = Math.Clamp(query.PageSize, 1, ParkedIdentityLimits.MaxPageSize);
@@ -186,6 +186,7 @@ internal sealed class FisherParkedIdentityDataService : IParkedIdentityDataServi
 
         // A place at or beyond the end finds nothing, and the page then needs to know where the last page starts to link back to it: asked only then.
         int? lastPage = null;
+        long? listTotal = null;
 
         if (rows.Count == 0 && query.Offset > 0)
         {
@@ -194,10 +195,11 @@ internal sealed class FisherParkedIdentityDataService : IParkedIdentityDataServi
             if (FisherReads.Scalar(connection, count) is long total && total > 0)
             {
                 lastPage = (int) ((total - 1) / pageSize * pageSize);
+                listTotal = total;
             }
         }
 
-        return new ParkedIdentityPage(ParkedAvailability.Available, rows, hasMore, LastPageOffset: lastPage);
+        return new ParkedIdentityPage(ParkedAvailability.Available, rows, hasMore, LastPageOffset: lastPage, Total: listTotal);
     }
 
     private Task<ParkedCounts> ReadCountsAsync(FisherResolvedScope resolved, CancellationToken cancellationToken)

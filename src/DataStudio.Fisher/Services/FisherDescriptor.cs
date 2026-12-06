@@ -102,7 +102,7 @@ internal static class FisherDescriptor
             QueryComponent = sqlite.QueryComponent,
             SourceQueryParameter = sqlite.SourceQueryParameter,
             SourceNoun = sqlite.SourceNoun,
-            SourceLabel = sqlite.SourceLabel,
+            SourceLabel = "Store",
             ExposedContent = "the structure and storage of every Fisher database this application registered, and whatever its capabilities read,",
             CreateResource = static (scope, capability) => new FisherStoreResource(scope.StoreKey, scope.DatabaseId, scope.TenantId, capability),
         };

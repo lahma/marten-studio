@@ -244,7 +244,9 @@ internal sealed class FisherTenantOverviewService : ITenantOverviewService
         VolumeGate ownGate = await GateAsync(asked, own, cancellationToken).ConfigureAwait(false);
         TenantSharedRow? shared = null;
 
-        if (anyVolumes && ownGate.Resolved is { } ownScope)
+        // Only what every tenant really shares: a file that is exclusively one tenant's holds that tenant's collections, tenanted or not, and its row already counts every one of them whole - they are
+        // not shared, and the figure must not change with the database the visitor selected. The footer is for a single-file store and for a file several tenants share.
+        if (anyVolumes && ownGate.Resolved is { } ownScope && !FisherReach.IsExclusivelyOneTenants(kind, ownScope.File))
         {
             SharedRead footer = await SharedRowAsync(ownScope, budget.Token, cancellationToken).ConfigureAwait(false);
             shared = footer.Row;
