@@ -45,8 +45,8 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
     }
 
     /// <summary>
-    /// The database's file as the host named it (<c>Data Source</c>, without a <c>file:</c> URI's scheme and query), or empty. Shown, never read: the overview
-    /// asks the file system for its size and nothing else (D33's rule for a path).
+    /// The database's file as the host named it (<c>Data Source</c>, without a <c>file:</c> URI's scheme and query), or empty. Shown only (D33's rule for a path):
+    /// every check of the file on disk - does it exist, how large is it - reads <see cref="ResolvedFilePath" />, the path Microsoft.Data.Sqlite opens.
     /// </summary>
     public string FilePath => file;
 
