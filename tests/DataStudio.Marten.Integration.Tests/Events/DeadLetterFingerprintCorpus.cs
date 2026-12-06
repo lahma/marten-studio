@@ -62,6 +62,18 @@ internal static class DeadLetterFingerprintCorpus
         "text  See  https://x.io/a",
         "text See https://",
 
+        // The error reference alone goes: a host's own trailing link keeps its place, and the path's edges are exact.
+        "Card declined. See https://pay.example/help/card_declined",
+        "Card declined. See https://pay.example/help/insufficient_funds",
+        "Card declined. See https://martendb.io/errors/marten-command-exception",
+        "Card declined. See https://pay.example/errors",
+        "Card declined. See https://pay.example/errors/",
+        "Card declined. See https://pay.example/error/x",
+        "Card declined. See https://pay.example/a/errors/x",
+        "Card declined. See https:///errors/x",
+        "Card declined. See https://a:8080/errors/x?y=1#z",
+        "Failure to apply event #42 Id(0198a6b4-7c3e-7d2a-9f1b-2c3d4e5f6a7b)\nSee https://shared-libs.jasperfx.net/other/apply-event-exception",
+
         // Where two engines could part.
         "1 2 3,4 5.6.7 8-9 10:11 1.5x x1 1x 1_2",
         "12345678 1234567a 123456ab abcdef12 abcdefgh12 0x 0xZ 00x1 a0x1 0X1f",

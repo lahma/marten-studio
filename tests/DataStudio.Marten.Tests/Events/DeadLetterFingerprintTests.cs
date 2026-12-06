@@ -80,7 +80,25 @@ public class DeadLetterFingerprintTests
         { "Moved. See https://martendb.io/errors/x for details", "Moved. See https://martendb.io/errors/x for details" },
         { "Moved. See https://martendb.io/errors/x and https://martendb.io/errors/y", "Moved. See https://martendb.io/errors/x and https://martendb.io/errors/y" },
         { "Seen https://martendb.io/errors/x", "Seen https://martendb.io/errors/x" },
+
+        // Only the error reference goes: a host's own trailing link, to any other path or host, is part of its message.
+        { "Card declined. See https://pay.example/help/card_declined", "Card declined. See https://pay.example/help/card_declined" },
+        { "Card declined. See https://pay.example/help/insufficient_funds", "Card declined. See https://pay.example/help/insufficient_funds" },
+        { "Card declined. See https://pay.example/errors", "Card declined. See https://pay.example/errors" },
+        { "Card declined. See https://pay.example/error/x", "Card declined. See https://pay.example/error/x" },
+        { "Failure to apply event #42 Id(0198a6b4-7c3e-7d2a-9f1b-2c3d4e5f6a7b)\nSee https://shared-libs.jasperfx.net/other/apply-event-exception", "Failure to apply event #{n} Id({guid}) See https://shared-libs.jasperfx.net/other/apply-event-exception" },
     };
+
+    /// <summary>A host's message that ends in a link of its own keeps it, so two causes with two links are two groups, and Marten's reference is still dropped.</summary>
+    [Fact]
+    public void A_hosts_own_trailing_link_is_kept_and_the_error_reference_is_not()
+    {
+        DeadLetterFingerprint.Of("Card declined. See https://pay.example/help/card_declined")
+            .Should().NotBe(DeadLetterFingerprint.Of("Card declined. See https://pay.example/help/insufficient_funds"));
+
+        DeadLetterFingerprint.Of("Card declined. See https://martendb.io/errors/marten-command-exception")
+            .Should().Be(DeadLetterFingerprint.Of("Card declined."));
+    }
 
     /// <summary>
     /// Dead letters stored before Marten 10.0.0-rc.5 have no "See &lt;link&gt;" line and the ones after it have: the two are one group, and a
@@ -162,7 +180,11 @@ public class DeadLetterFingerprintTests
         }
     }
 
-    /// <summary>No placeholder is a match for a later rule, so a message fingerprints the same however often it is fingerprinted.</summary>
+    /// <summary>
+    /// No placeholder is a match for a later rule, so the fingerprint of each message above is a fixed point. That is a property of these messages and
+    /// not a law: a message that ends in two error-reference links loses the second in the first pass and the first in a second one. Nothing
+    /// fingerprints a fingerprint (a group's text is <c>Of</c> of the raw message, in C# and in SQL), so nothing depends on it.
+    /// </summary>
     [Theory]
     [MemberData(nameof(Messages))]
     public void A_fingerprint_is_its_own_fingerprint(string message, string fingerprint)
