@@ -5,7 +5,7 @@ store, and pages left on "Loading..." after a change of scope or cluster. No pub
 
 - **Fix, Marten module:** on a conjoined store with no tenant selected, the Documents page's recent list no longer fails when two tenants hold a
   document of the same id: each row carries its tenant, shows it in a tenant column (drawn when some row has one), and links to that tenant's
-  document. Before, two rows had one key and the page answered 500 (every release since 0.1).
+  document. Before, both rows linked without the tenant, and the next redraw of the list failed on their one key (every release since 0.1).
 - **Fix, Marten module:** the document editor opens on the document as it is read with its version when Edit is pressed, and checks every save
   against that version. Before, it opened on the text the page loaded and took the version its own preview read when Save was pressed, so a change
   the application wrote after the page loaded was overwritten without a conflict (every release since 0.1, with `EditDocuments` on). Only Overwrite,
