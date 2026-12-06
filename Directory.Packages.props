@@ -215,14 +215,14 @@
   </ItemGroup>
 
   <!--
-    The JasperFx.Events version of the store kit (src/DataStudio.JasperFx; AGENTS.md D3; Package budget changes, 2026-12-05). DataStudioJasperFxFloor is 3.20.0, the minimum Fisher 2.0.0-rc.4
-    declares (JasperFx.Events 3.20.0 brings JasperFx 3.20.0; Marten 10.0.0-rc.5 declares 3.21.1 and raises nothing here, since the Marten module resolves it through Marten, measured on restore 2026-12-06): the lowest version the kit's models, which are written in its types, build against, with no known security advisory. A floor, no upper bound:
+    The JasperFx.Events version of the store kit (src/DataStudio.JasperFx; AGENTS.md D3; Package budget changes, 2026-12-05). DataStudioJasperFxFloor is 3.21.1, the minimum Fisher 2.0.0-rc.5
+    and Marten 10.0.0-rc.5 both declare (JasperFx.Events 3.21.1 brings JasperFx 3.21.1; a natural raise from 3.20.0, Package budget changes, 2026-12-06): the lowest version the kit's models, which are written in its types, build against, with no known security advisory. A floor, no upper bound:
     JasperFx 4 is not known to break the build. The row is for the kit alone: only a project that sets DataStudioStoreKitPinsJasperFx sees it, because an unconditional row would pin, through
     CentralPackageTransitivePinningEnabled, the JasperFx.Events every Marten and Wolverine graph resolves (Wolverine 7.0.0-rc.7 asks for JasperFx 3.21.2) and fail them with NU1109. A graph that holds the
     kit and a store library resolves the higher of the two minimums, as before.
   -->
   <PropertyGroup Label="Store kit JasperFx.Events version">
-    <DataStudioJasperFxFloor>3.20.0</DataStudioJasperFxFloor>
+    <DataStudioJasperFxFloor>3.21.1</DataStudioJasperFxFloor>
   </PropertyGroup>
 
   <ItemGroup Label="Store kit (src/DataStudio.JasperFx; it sets DataStudioStoreKitPinsJasperFx)" Condition="'$(DataStudioStoreKitPinsJasperFx)' == 'true'">
@@ -230,14 +230,14 @@
   </ItemGroup>
 
   <!--
-    The Fisher version of the Fisher module (src/DataStudio.Fisher; AGENTS.md D3; Package budget changes, 2026-12-05), defined once like Marten's above. DataStudioFisherFloor is 2.0.0-rc.4, the
-    newest Fisher release (2026-12-05) and the one the module was built and tested against: Fisher 2 is in release candidates, a prerelease may depend on a prerelease, and the floor moves
+    The Fisher version of the Fisher module (src/DataStudio.Fisher; AGENTS.md D3; Package budget changes, 2026-12-05), defined once like Marten's above. DataStudioFisherFloor is 2.0.0-rc.5, the
+    newest Fisher release (2026-12-06; the module was added on 2.0.0-rc.4, 2026-12-05) and the one the module is built and tested against: Fisher 2 is in release candidates, a prerelease may depend on a prerelease, and the floor moves
     to 2.0.0 once it is stable (the rule for release candidates, D3). DataStudioFisherVersion is what is restored; empty means the floor. The row is a range that excludes Fisher 3: one
     build of the module cannot run on two majors. Fisher brings Weasel.Sqlite, Weasel.Storage, JasperFx, JasperFx.Events, Microsoft.Data.Sqlite 10.0.15 and the e_sqlite3 bundle of SQLitePCLRaw
     3.0.5 (Weasel.Sqlite asks for the same): they are allowed through Fisher only, and nothing else in this repository references them. Only the module, its tests and the Fisher sample restore the row.
   -->
   <PropertyGroup Label="Fisher version">
-    <DataStudioFisherFloor>2.0.0-rc.4</DataStudioFisherFloor>
+    <DataStudioFisherFloor>2.0.0-rc.5</DataStudioFisherFloor>
     <DataStudioFisherVersion Condition="'$(DataStudioFisherVersion)' == ''">$(DataStudioFisherFloor)</DataStudioFisherVersion>
   </PropertyGroup>
 

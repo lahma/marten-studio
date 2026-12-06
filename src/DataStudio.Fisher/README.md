@@ -31,7 +31,7 @@ One package reference. It brings the shell, [`DataStudio`](https://www.nuget.org
 page, Activity and `Microsoft.AspNetCore.App.Internal.Assets` - floor `10.0.12`, three `.js` files and an MSBuild target, no runtime
 assembly), the SQLite module [`DataStudio.Sqlite`](https://www.nuget.org/packages/DataStudio.Sqlite) (the SQLite pages it draws), the store kit
 `DataStudio.JasperFx` (the pages every event-store module shares) and the database kit `DataStudio.Database` with its core
-`DataStudio.Database.Core`, each at exactly its own version, and [`Fisher`](https://www.nuget.org/packages/Fisher) itself, `[2.0.0-rc.4, 3.0.0)`:
+`DataStudio.Database.Core`, each at exactly its own version, and [`Fisher`](https://www.nuget.org/packages/Fisher) itself, `[2.0.0-rc.5, 3.0.0)`:
 the floor is a release candidate until Fisher 2.0.0 is released, and a range that excludes Fisher 3 because one build of the module cannot run
 on two majors. Fisher brings `Microsoft.Data.Sqlite` and its native SQLite (the `e_sqlite3` bundle); that is Fisher's to bring, the one your own
 Fisher reference already resolves, and **the module adds no bundle of its own**. It references no Npgsql, Marten, Weasel.Postgresql or Kafka
@@ -92,7 +92,7 @@ All off by default (D4): a freshly mapped studio shows the shape of the stores a
 | `BrowseDatabase`, `ViewDefinitions`, `RunSql` | Reads authorized like writes: the rows and definitions of the file's tables, the definitions alone, and the SQL console. |
 
 `FisherOptions.ReadOnly` turns every capability of this module off, and so does the shell's `ReadOnly`, whatever `Capabilities` says. Dead
-letters have no capability: Fisher 2.0.0-rc.4 offers no operation for them, so the page is read-only.
+letters have no capability: Fisher 2.0.0-rc.5 offers no operation for them, so the page is read-only.
 
 ## A read never provisions (D54)
 

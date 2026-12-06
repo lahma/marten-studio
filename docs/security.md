@@ -647,7 +647,7 @@ What differs from the Marten module is the engine under it:
 - **A change is a capability's and Fisher's.** An edit, a delete, an archive, a compaction, a daemon control, a rebuild, a progression correction and a schema change each pass the capability, the scope
   and the write policy in the service layer, and each is audited whether it succeeds, fails or is refused. The Schema page applies one file at a time, behind a typed confirmation, and Fisher's migration
   can rebuild a table or drop a column: it is not additive. The SQL console reads everything the file holds: grant `RunSql` as the SQLite module says.
-- **Dead letters are read-only**, because Fisher 2.0.0-rc.4 has no operation for them.
+- **Dead letters are read-only**, because Fisher 2.0.0-rc.5 has no operation for them.
 
 [fisher.md](fisher.md) is the long form.
 
