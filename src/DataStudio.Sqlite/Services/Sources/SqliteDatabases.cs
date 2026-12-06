@@ -25,6 +25,7 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
     private readonly string directory;
     private readonly string file;
     private readonly bool inMemory;
+    private readonly bool uri;
 
     /// <param name="identity">The source-defined identity.</param>
     /// <param name="connectionString">The host's connection string.</param>
@@ -37,7 +38,7 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
         Identity = identity;
         DataSource = dataSource;
         this.connectionString = connectionString;
-        (file, inMemory) = FileOf(connectionString);
+        (file, inMemory, uri) = FileOf(connectionString);
         directory = file.Length == 0 ? string.Empty : Path.GetDirectoryName(file) ?? string.Empty;
     }
 
@@ -49,6 +50,9 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
 
     /// <summary>Whether the host named a memory database, which has no file.</summary>
     public bool IsInMemory => inMemory;
+
+    /// <summary>Whether the <c>Data Source</c> is a <c>file:</c> URI: Microsoft.Data.Sqlite applies its <c>DataDirectory</c> rule to a plain path only.</summary>
+    internal bool IsUri => uri;
 
     /// <summary>
     /// The host's connection string, parsed, for the Connection page to describe keyword by keyword (D33's rule: the page shows the settings, never the string, and a password only as set).
@@ -95,30 +99,93 @@ internal sealed class SqliteDatabase : IStudioDatabase, IEquatable<SqliteDatabas
     /// <summary>Never the connection string.</summary>
     public override string ToString() => "SqliteDatabase " + Identity;
 
-    private static (string File, bool InMemory) FileOf(string connectionString)
+    /// <summary>
+    /// The file a connection string names, as SQLite opens it, and whether it is a memory database or a <c>file:</c> URI. A plain <c>Data Source</c> is the path as the host wrote it. A URI is parsed by
+    /// SQLite's own rules (https://www.sqlite.org/uri.html): an authority that is empty or <c>localhost</c> (any other is no file at all), the path ending at the first <c>?</c> or <c>#</c>, <c>%HH</c> decoded as
+    /// bytes of UTF-8, and, on Windows, the <c>/</c> before a drive letter (<c>file:///C:/x</c>) dropped. A string that is not a connection string, or has a value that is not of its keyword's type
+    /// (<c>Pooling=maybe</c>), names no file: it is never an exception here.
+    /// </summary>
+    private static (string File, bool InMemory, bool IsUri) FileOf(string connectionString)
     {
         try
         {
             Microsoft.Data.Sqlite.SqliteConnectionStringBuilder builder = new(connectionString);
             string source = builder.DataSource ?? string.Empty;
-            bool uri = source.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
+            bool isUri = source.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
             bool memory = builder.Mode == Microsoft.Data.Sqlite.SqliteOpenMode.Memory
                 || string.Equals(source, ":memory:", StringComparison.OrdinalIgnoreCase)
-                || (uri && (source.Contains("mode=memory", StringComparison.OrdinalIgnoreCase) || source.StartsWith("file::memory:", StringComparison.OrdinalIgnoreCase)));
+                || (isUri && (source.Contains("mode=memory", StringComparison.OrdinalIgnoreCase) || source.StartsWith("file::memory:", StringComparison.OrdinalIgnoreCase)));
 
-            if (uri)
+            return isUri ? (PathOfUri(source), memory, true) : (source, memory, false);
+        }
+        catch (Exception exception) when (exception is ArgumentException or FormatException)
+        {
+            return (string.Empty, false, false);
+        }
+    }
+
+    /// <summary>The path of a <c>file:</c> URI as SQLite resolves it; empty for an authority that is neither empty nor <c>localhost</c>.</summary>
+    private static string PathOfUri(string source)
+    {
+        string rest = source["file:".Length..];
+
+        int end = rest.IndexOfAny(['?', '#']);
+        rest = end >= 0 ? rest[..end] : rest;
+
+        if (rest.StartsWith("//", StringComparison.Ordinal))
+        {
+            int slash = rest.IndexOf('/', 2);
+            string authority = slash >= 0 ? rest[2..slash] : rest[2..];
+
+            if (authority.Length > 0 && !string.Equals(authority, "localhost", StringComparison.OrdinalIgnoreCase))
             {
-                source = source["file:".Length..];
-                int query = source.IndexOf('?', StringComparison.Ordinal);
-                source = query >= 0 ? source[..query] : source;
+                return string.Empty;
             }
 
-            return (source, memory);
+            rest = slash >= 0 ? rest[slash..] : string.Empty;
         }
-        catch (ArgumentException)
+
+        string path = Decode(rest);
+
+        // winFullPathname: a '/' before a drive letter and a colon is not part of the path.
+        return OperatingSystem.IsWindows() && path.Length >= 3 && path[0] == '/' && char.IsAsciiLetter(path[1]) && path[2] == ':' ? path[1..] : path;
+    }
+
+    /// <summary>Decodes <c>%HH</c> as SQLite does: two hex digits make a byte, anything else stays as written; the bytes are UTF-8.</summary>
+    private static string Decode(string text)
+    {
+        if (!text.Contains('%', StringComparison.Ordinal))
         {
-            return (string.Empty, false);
+            return text;
         }
+
+        System.Text.StringBuilder decoded = new(text.Length);
+        List<byte> pending = [];
+
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '%' && i + 2 < text.Length && Uri.IsHexDigit(text[i + 1]) && Uri.IsHexDigit(text[i + 2]))
+            {
+                pending.Add(Convert.ToByte(text.Substring(i + 1, 2), 16));
+                i += 2;
+                continue;
+            }
+
+            if (pending.Count > 0)
+            {
+                decoded.Append(System.Text.Encoding.UTF8.GetString([.. pending]));
+                pending.Clear();
+            }
+
+            decoded.Append(text[i]);
+        }
+
+        if (pending.Count > 0)
+        {
+            decoded.Append(System.Text.Encoding.UTF8.GetString([.. pending]));
+        }
+
+        return decoded.ToString();
     }
 }
 

@@ -344,7 +344,7 @@ public class FisherFileTenantListTests
     }
 
     [Fact]
-    public async Task A_registry_whose_two_tenants_name_one_file_by_two_spellings_lists_one_shared_file_that_is_not_exclusive()
+    public async Task A_registry_whose_two_tenants_name_one_file_by_two_spellings_lists_two_files_each_read_through_its_own_string_and_neither_is_whole_or_exclusive()
     {
         using TempFiles files = new();
         (DocumentStore store, _) = await TwoSpellingsRegistryAsync(files);
@@ -353,13 +353,57 @@ public class FisherFileTenantListTests
         {
             FisherTenancyListing listing = await Reader.ListAsync("default", store, Token);
 
-            FisherFile file = listing.Files.Should().ContainSingle(static x => x.TenantIds.Contains(Pinned)).Subject;
-            file.TenantIds.Should().Equal(Pinned, "globex");
-            file.Identity.Should().Be("acme+globex");
-            file.IsShared.Should().BeTrue("two spellings are one file");
-            FisherReach.IsExclusivelyTenants(FisherTenancyKind.Dynamic, file, Pinned).Should().BeFalse();
-            FisherReach.IsExclusivelyTenants(FisherTenancyKind.Dynamic, file, "globex").Should().BeFalse();
+            FisherFile acme = listing.Files.Single(static x => x.Identity == Pinned);
+            FisherFile globex = listing.Files.Single(static x => x.Identity == "globex");
+
+            acme.TenantIds.Should().ContainSingle().Which.Should().Be(Pinned, "a file is never merged with another: a wrong key must not send a read to another file");
+            globex.TenantIds.Should().ContainSingle().Which.Should().Be("globex");
+            acme.Database.FilePath.Should().Be(files.FileNamed("acme.db"), "each is read through its own connection string");
+            globex.Database.FilePath.Should().Be(Path.Combine(files.Path, ".", "acme.db"));
+            FisherFileKey.Comparer.Equals(acme.Key, globex.Key).Should().BeTrue("the premise: one path");
+            acme.TenantListComplete.Should().BeFalse();
+            globex.TenantListComplete.Should().BeFalse();
+            FisherReach.IsExclusivelyTenants(FisherTenancyKind.Dynamic, acme, Pinned).Should().BeFalse();
+            FisherReach.IsExclusivelyTenants(FisherTenancyKind.Dynamic, globex, "globex").Should().BeFalse();
+            listing.Files.Where(static x => x.TenantIds[0] is not (Pinned or "globex")).Should().OnlyContain(static x => x.TenantListComplete, "the other files of the listing are untouched");
         }
+    }
+
+    [Fact]
+    public async Task A_cached_parked_count_is_not_handed_on_once_a_file_that_was_whole_turns_out_to_share_its_path_with_another()
+    {
+        using TempFiles files = new();
+        await using DocumentStore seed = RegistryStore(files, out MasterTableTenantSource registry);
+        await registry.AddTenantAsync(Pinned, files.ConnectionStringFor("acme.db"), Token);
+        files.Touch("acme.db");
+        using ServiceProvider host = FisherHost.Build(
+            static o => o.Capabilities = FisherCapabilities.All(),
+            services =>
+            {
+                services.AddSingleton(new DataStudio.Database.Services.Live.StudioSnapshotCache(TimeProvider.System, TimeSpan.FromMinutes(5)));
+                services.AddFisher(o =>
+                {
+                    o.MultiTenantedDatabasesInRegistry(x =>
+                    {
+                        x.ConnectionString = files.ConnectionStringFor("registry.db");
+                        x.SeedDatabases.RegisterDefault(files.ConnectionStringFor("default.db"));
+                    });
+                    o.Schema.For<Sighting>();
+                });
+            });
+        using IServiceScope scope = host.CreateScope();
+        IParkedIdentityDataService service = scope.ServiceProvider.GetRequiredService<IParkedIdentityDataService>();
+
+        ParkedCounts whole = await service.GetCountsAsync(Acme, Token);
+
+        whole.Availability.Should().NotBe(ParkedAvailability.NotAttributable, "the premise: acme's file is acme's alone, and that answer is now cached");
+
+        // Another tenant names the same file by another spelling: acme's identity is still "acme", and its list is not whole any more.
+        await WriteRegistryRowAsync(files, "insert into fi_tenants (tenant_id, connection_string, disabled) values ('globex', $cs, 0)", ("$cs", "Data Source=" + Path.Combine(files.Path, ".", "acme.db")));
+
+        ParkedCounts after = await service.GetCountsAsync(Acme, Token);
+
+        after.Availability.Should().Be(ParkedAvailability.NotAttributable, "the cache key carries whether the list is whole, so the earlier answer is not served");
     }
 
     [Fact]
@@ -397,6 +441,9 @@ public class FisherFileTenantListTests
         if (movedTo is not null)
         {
             await WriteRegistryRowAsync(files, "update fi_tenants set connection_string = $cs where tenant_id = 't'", ("$cs", files.ConnectionStringFor(movedTo)));
+
+            // The premise, before anything is read of the listing: Fisher still resolves t to the file it cached, whatever the registry says now.
+            FisherFileKey.Comparer.Equals(FisherFileKey.Of(store.Tenancy.DatabaseFor("t").ConnectionString), FisherFileKey.Of(files.ConnectionStringFor(tLivesIn))).Should().BeTrue("Fisher still writes t to " + tLivesIn);
         }
 
         return await Reader.ListAsync("default", store, Token);

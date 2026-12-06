@@ -1,5 +1,4 @@
 using DataStudio.Database.Services;
-using DataStudio.Sqlite.Services.Sources;
 
 using Fisher;
 using Fisher.Storage;
@@ -89,29 +88,12 @@ internal static class FisherSchemaApplier
         return file.TenantIds.Count > 0 ? file.TenantIds[0] : file.Identity;
     }
 
-    /// <summary>Whether Fisher's <paramref name="database" /> is on the file <paramref name="file" /> names: both connection strings' data sources, as full paths.</summary>
-    private static bool IsFile(FisherDatabase database, FisherFile file)
-    {
-        string actual = new SqliteDatabase(file.Identity, database.ConnectionString, null).FilePath;
-        string confirmed = file.Database.FilePath;
-
-        if (actual.Length == 0 || confirmed.Length == 0)
-        {
-            return false;
-        }
-
-        try
-        {
-            return string.Equals(
-                Path.GetFullPath(actual),
-                Path.GetFullPath(confirmed),
-                OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return false;
-        }
-    }
+    /// <summary>Whether Fisher's <paramref name="database" /> is on the file <paramref name="file" /> names: both connection strings' files by the module's one key (<see cref="FisherFileKey" />).</summary>
+    private static bool IsFile(FisherDatabase database, FisherFile file) =>
+        FisherFileKey.NamesAFile(database.ConnectionString)
+        && file.Database.FilePath.Length > 0
+        && !file.Database.IsInMemory
+        && FisherFileKey.Comparer.Equals(FisherFileKey.Of(database.ConnectionString), file.Key);
 
     /// <summary>Applies the options' schema to the file under <c>AutoCreate.CreateOrUpdate</c>, never <c>All</c>.</summary>
     /// <param name="database">A database <see cref="Find" /> returned.</param>
