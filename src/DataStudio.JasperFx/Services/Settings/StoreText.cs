@@ -128,6 +128,16 @@ internal abstract class StoreText
     /// <summary>The option a host lists its tenants' ids in, as the Tenants page names it.</summary>
     public abstract string KnownTenantIdsName { get; }
 
+    /// <summary>
+    /// Whether a database several tenants share can hold a collection that is not tenanted, so that the Tenants page says where those are counted (<see cref="UntenantedInSharedDatabaseNote" />).
+    /// <see langword="false" /> for a module whose shared database cannot: it refuses such a collection there, and the page never says it.
+    /// </summary>
+    public virtual bool SharedDatabaseHoldsUntenantedCollections => true;
+
+    /// <summary>The Tenants page's one sentence on the collections that are not tenanted, in a database several tenants share: no footer counts them and no tenant's row does.</summary>
+    public virtual string UntenantedInSharedDatabaseNote =>
+        "Collections that are not tenanted in a database several tenants share are counted on that database's own pages.";
+
     /// <summary>The heading of the connection page's section on how the store uses the connection, which the Configuration page links to.</summary>
     public abstract string ConnectionSectionTitle { get; }
 

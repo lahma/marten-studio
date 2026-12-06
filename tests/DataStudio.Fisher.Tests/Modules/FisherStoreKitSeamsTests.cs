@@ -40,6 +40,12 @@ public class FisherStoreKitSeamsTests
     }
 
     [Fact]
+    public void A_shared_fisher_file_holds_no_untenanted_collection_so_the_tenants_page_never_says_where_those_are_counted()
+    {
+        FisherStoreText.Instance.SharedDatabaseHoldsUntenantedCollections.Should().BeFalse("Fisher refuses a collection with no tenant column in a file several tenants share (fisher#257)");
+    }
+
+    [Fact]
     public void The_rebuild_timeout_defaults_to_an_hour_and_is_at_least_a_minute()
     {
         using (ServiceProvider host = FisherHost.Build())

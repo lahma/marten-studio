@@ -1,6 +1,7 @@
 using Marten;
 using Marten.Storage;
 
+using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Tenants;
 using DataStudio.Marten.Tests.Projections;
 using DataStudio.Marten.Tests.Support;
@@ -289,6 +290,120 @@ public class TenantOverviewServiceTests
         overview.Shared.Collections.Should().Be(1);
     }
 
+    // -------------------------------------------------------------------------------------------------
+    // Task rcz3: whose a collection that is not tenanted is depends on the database it is in
+    // -------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A store of several databases has no footer, and the figure does not move with the database the visitor selected. The hosts here accept and never answer, with a 300 ms budget, so a footer that
+    /// was read is "not read in time" (a footer that fails any other way is null): the footer is the one thing this proves was never attempted.
+    /// </summary>
+    [Fact]
+    public async Task A_store_of_several_databases_has_no_footer_whichever_database_is_selected()
+    {
+        using SilentServer server = SilentServer.Start(Token);
+
+        await using Harness harness = Harness.CreateStatic(
+            known: null,
+            after: static options => options.Schema.For<PlainNote>(),
+            first: server.Connection("silent-a"),
+            second: server.Connection("silent-b"),
+            activity: true,
+            budget: TimeSpan.FromMilliseconds(300));
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+        string[] databases = [.. overview.Rows.Select(static x => x.DatabaseId).Distinct(StringComparer.OrdinalIgnoreCase)];
+        databases.Should().HaveCount(2);
+
+        overview.Shared.Should().BeNull("an untenanted collection is shared by every tenant only where there is one database");
+
+        foreach (string database in databases)
+        {
+            TenantOverview selected = await harness.Service.GetAsync(new StudioScope("default", database, null), new TenantOverviewRequest(), Token);
+            selected.Shared.Should().BeNull("the figure never changes with the selected database: " + database);
+        }
+    }
+
+    /// <summary>The control: one database, where every tenant does share an untenanted collection, keeps its footer and does not say the shared-database sentence.</summary>
+    [Fact]
+    public async Task A_store_of_one_database_keeps_its_footer_and_never_says_the_shared_database_sentence()
+    {
+        using SilentServer server = SilentServer.Start(Token);
+
+        await using Harness harness = Harness.Create(
+            static options =>
+            {
+                options.Schema.For<TenantedNote>().MultiTenanted();
+                options.Schema.For<PlainNote>();
+            },
+            known: ["acme", "globex"],
+            activity: true,
+            connection: server.Connection("silent"),
+            budget: TimeSpan.FromMilliseconds(300));
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+
+        overview.Shared.Should().NotBeNull("the footer is a store with one database's");
+        overview.Shared!.Collections.Should().Be(1);
+        overview.UntenantedNotCounted.Should().BeFalse("the footer counts them");
+    }
+
+    /// <summary>
+    /// A database several tenants share holds collections that are not tenanted that no row and no footer counts: the page says so, from configuration alone, so below the activity gate nothing is attempted for
+    /// that database (a read of an unreachable host would show as the row's problem), and a page of only a database that is one tenant's alone, or a store with no such collection, says nothing.
+    /// </summary>
+    [Fact]
+    public async Task A_database_several_tenants_share_is_said_so_with_nothing_read_for_it()
+    {
+        await using Harness harness = Harness.CreateStatic(known: null, after: static options => options.Schema.For<PlainNote>());
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+
+        overview.UntenantedNotCounted.Should().BeTrue();
+        overview.Shared.Should().BeNull();
+        overview.Rows.Where(static x => x.Placement == TenantPlacement.SharedTables).Should().OnlyContain(static x => x.ReadProblem == null,
+            "below the gate no statement is attempted for the shared database, so the sentence cost no read");
+
+        TenantOverview onlyAcme = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest { Filter = "acme" }, Token);
+        onlyAcme.Rows.Should().ContainSingle().Which.Placement.Should().Be(TenantPlacement.OwnDatabase);
+        onlyAcme.UntenantedNotCounted.Should().BeFalse("the page holds only a database that is one tenant's alone, whose row counts them");
+    }
+
+    [Fact]
+    public async Task With_no_collection_that_is_not_tenanted_the_shared_database_sentence_has_nothing_to_say()
+    {
+        await using Harness harness = Harness.CreateStatic(known: null);
+
+        TenantOverview overview = await harness.Service.GetAsync(DefaultScope, new TenantOverviewRequest(), Token);
+
+        overview.Rows.Should().Contain(static x => x.Placement == TenantPlacement.SharedTables);
+        overview.UntenantedNotCounted.Should().BeFalse();
+    }
+
+    /// <summary>A database that is one tenant's alone is the tenant's whole, so its row counts the collections that are not tenanted with the conjoined ones.</summary>
+    [Fact]
+    public async Task A_database_that_is_one_tenants_alone_counts_its_untenanted_collections_in_the_tenants_row()
+    {
+        await using Harness harness = Harness.CreateStatic(known: null, after: static options => options.Schema.For<PlainNote>());
+
+        TenantOverviewService.Layout layout = ((TenantOverviewService) harness.Service).LayoutOf(harness.Store);
+
+        layout.Documents.Should().ContainSingle("the conjoined collection");
+        layout.Untenanted.Should().ContainSingle("the collection that is not tenanted");
+        layout.WholeDatabase.Should().HaveCount(2);
+
+        Dictionary<string, DocumentBrowseQueries.TableEstimate> estimates = new()
+        {
+            [DocumentBrowseQueries.Key(layout.Documents[0].Schema, layout.Documents[0].Table)] = new(100, 1),
+            [DocumentBrowseQueries.Key(layout.Untenanted[0].Schema, layout.Untenanted[0].Table)] = new(20, 1),
+        };
+
+        TenantCell cell = TenantOverviewService.WholeDatabaseDocuments(layout, estimates);
+
+        cell.Text.Should().Be("~120", "both collections are the tenant's, not the conjoined one alone");
+        cell.Title.Should().Be("every row of this database");
+    }
+
     /// <summary>F3: a duplicated KnownTenantIds entry is one row - two rows would share one @key and end the circuit.</summary>
     [Fact]
     public async Task A_duplicated_known_tenant_id_is_one_row()
@@ -414,6 +529,59 @@ public class TenantOverviewServiceTests
         public Guid Id { get; set; }
     }
 
+    /// <summary>A host that accepts every connection and never answers, so a statement against it is never answered and the budget is what ends a read.</summary>
+    private sealed class SilentServer : IDisposable
+    {
+        private readonly System.Net.Sockets.TcpListener listener = new(System.Net.IPAddress.Loopback, 0);
+        private readonly CancellationTokenSource accepting = new();
+        private readonly List<System.Net.Sockets.TcpClient> held = [];
+
+        public static SilentServer Start(CancellationToken cancellationToken)
+        {
+            SilentServer server = new();
+            server.listener.Start();
+            _ = Task.Run(server.AcceptAsync, cancellationToken);
+            return server;
+        }
+
+        public string Connection(string database) =>
+            $"Host=127.0.0.1;Port={((System.Net.IPEndPoint) listener.LocalEndpoint).Port};Database={database};Username=u;Password=p;Timeout=1;Pooling=false";
+
+        private async Task AcceptAsync()
+        {
+            try
+            {
+                while (!accepting.IsCancellationRequested)
+                {
+                    System.Net.Sockets.TcpClient client = await listener.AcceptTcpClientAsync(accepting.Token);
+                    lock (held)
+                    {
+                        held.Add(client);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        public void Dispose()
+        {
+            accepting.Cancel();
+            listener.Stop();
+
+            lock (held)
+            {
+                foreach (System.Net.Sockets.TcpClient client in held)
+                {
+                    client.Dispose();
+                }
+            }
+
+            accepting.Dispose();
+        }
+    }
+
     private sealed class Harness : IAsyncDisposable
     {
         private readonly ServiceProvider provider;
@@ -429,6 +597,8 @@ public class TenantOverviewServiceTests
         public TestStoreAuthorizationService Policies { get; }
 
         public ITenantOverviewService Service => scope.ServiceProvider.GetRequiredService<ITenantOverviewService>();
+
+        public IDocumentStore Store => scope.ServiceProvider.GetRequiredService<IDocumentStore>();
 
         /// <summary>One single-database store.</summary>
         public static Harness Create(
@@ -453,15 +623,22 @@ public class TenantOverviewServiceTests
                 budget);
 
         /// <summary>A static two-database store: acme alone in the first, globex and initech together in the second.</summary>
-        public static Harness CreateStatic(string[]? known, bool policies = false, Action<StoreOptions>? after = null) =>
+        public static Harness CreateStatic(
+            string[]? known,
+            bool policies = false,
+            Action<StoreOptions>? after = null,
+            string? first = null,
+            string? second = null,
+            bool activity = false,
+            TimeSpan? budget = null) =>
             Build(
                 options =>
                 {
                     options.DatabaseSchemaName = "scope2";
                     options.MultiTenantedDatabases(tenancy =>
                     {
-                        tenancy.AddMultipleTenantDatabase(FirstConnection, "tenants-a").ForTenants("acme");
-                        tenancy.AddMultipleTenantDatabase(SecondConnection, "tenants-b").ForTenants("globex", "initech");
+                        tenancy.AddMultipleTenantDatabase(first ?? FirstConnection, "tenants-a").ForTenants("acme");
+                        tenancy.AddMultipleTenantDatabase(second ?? SecondConnection, "tenants-b").ForTenants("globex", "initech");
                     });
                     Conjoined(options);
                     after?.Invoke(options);
@@ -469,8 +646,8 @@ public class TenantOverviewServiceTests
                 policies,
                 known,
                 discover: true,
-                activity: false,
-                budget: null);
+                activity,
+                budget);
 
         private static Harness Build(Action<StoreOptions> configure, bool policies, string[]? known, bool discover, bool activity, TimeSpan? budget)
         {
