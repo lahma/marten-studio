@@ -22,7 +22,7 @@ show a page ([fisher.md](fisher.md#a-read-never-provisions)).
 ## 2.x → 3.0: Marten 10 and Wolverine 7
 
 Data Studio 3 needs Marten 10 (10.0.0-rc.5 or later, below 11), which brings Npgsql 11, and, for the Wolverine adapter,
-WolverineFx.Kafka 7 (7.0.0-rc.6 or later, below 8). Marten 9 and Wolverine 6 stay with Data Studio 2.x: restoring Data Studio 3 beside
+WolverineFx.Kafka 7 (7.0.0-rc.7 or later, below 8). Marten 9 and Wolverine 6 stay with Data Studio 2.x: restoring Data Studio 3 beside
 them fails (NU1605), so move Marten and Wolverine first. A Wolverine 7 listener needs Kafka 4.0 or later. A
 Wolverine cluster that authenticates with GSSAPI, OAuth or MSK IAM is not listed, with a note: declare it with `AddCluster(...)`. The
 Configuration page no longer shows Marten's sticky connection lifetimes, which Marten 10 removed, nor its "Optimized rebuilds" row:
@@ -51,7 +51,7 @@ reads the client-neutral connection only (servers, client id, TLS, PLAIN or SCRA
 certificate, GSSAPI, OAuth or MSK IAM needs the Confluent driver, unless it is a Wolverine 7 host's and its builder callbacks carry them (below). Choose it for a Wolverine 7 host or an image where native code is a
 cost. It needs Dekaf 1.31.0 or later of major version 1 (from `3.0.0-preview.3`; `3.0.0-preview.2` needed 1.30.0), the first with public views of a built client,
 which it reads to check a builder callback, and one that can turn client telemetry off, which every client the driver builds does: a Wolverine 7 host
-is not raised by it (`WolverineFx.Kafka` 7.0.0-rc.6 pins Dekaf 1.32.1, which is above the driver's floor), and `UseDekaf()` refuses an older Dekaf with a sentence. It reads Kafka 3.8 and later.
+is not raised by it (`WolverineFx.Kafka` 7.0.0-rc.7 pins Dekaf 1.32.1, which is above the driver's floor), and `UseDekaf()` refuses an older Dekaf with a sentence. It reads Kafka 3.8 and later.
 
 **A Wolverine 7 host's builder callbacks** (from `3.0.0-preview.3`). With the Dekaf driver, `ConfigureConsumerBuilders` and
 `ConfigureAdminClientBuilders` (never the producer's) run on Data Studio's own read-only clients, so the credentials and TLS a host keeps there

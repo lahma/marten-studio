@@ -405,7 +405,7 @@ internal static class WolverineTopicReader
 
     /// <summary>
     /// The engine's partitioner that places a keyed record as <paramref name="type" /> does, or <see langword="null" /> where none does, which is no claim and leaves the topic unpruned.
-    /// Each mapping was read at Dekaf <c>v1.25.0</c> (the Dekaf of Wolverine 7.0.0-rc.4), <c>v1.31.0</c> (the Dekaf driver's floor, and rc.5's; the file is the same as at 1.30.0) and again at <c>v1.32.1</c> (the Dekaf of Wolverine 7.0.0-rc.6, and unchanged
+    /// Each mapping was read at Dekaf <c>v1.25.0</c> (the Dekaf of Wolverine 7.0.0-rc.4), <c>v1.31.0</c> (the Dekaf driver's floor, and rc.5's; the file is the same as at 1.30.0) and again at <c>v1.32.1</c> (the Dekaf of Wolverine 7.0.0-rc.6 and rc.7, and unchanged
     /// from 1.32.0 in this file), <c>Producer/Partitioner.cs</c>, and the fast suite compares each with Dekaf's own partitioner. A value Dekaf adds is not claimed until a test classifies it.
     /// The one change since 1.31.0 does not reach a Wolverine producer: <c>DefaultPartitioner</c> hashes an empty key with murmur2 (<c>Murmur2.PartitionEmptyKey</c>) for a topic its <c>HashEmptyKeysForTopic</c> marks, and that
     /// property is <c>internal</c> to Dekaf (on the producer's options and builder), granted by <c>InternalsVisibleTo</c> to Dekaf's own assemblies and not to Wolverine's, and only Dekaf.Streams sets it, for its repartition topics,
