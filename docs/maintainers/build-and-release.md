@@ -298,14 +298,16 @@ GitHub Actions, that `NUGET_USER` is set, and that `GITHUB_REF_NAME` matches the
 then does it mint the key, immediately before pushing — the key lives 15–60 minutes and one OIDC token
 mints exactly one key. Before it mints the key, it asserts that `artifacts/packages` holds exactly
 `DataStudio.Database.Core.<version>.nupkg`, `DataStudio.Postgres.Diagnostics.<version>.nupkg`, `DataStudio.<version>.nupkg`, `DataStudio.Database.<version>.nupkg`,
-`DataStudio.Postgres.<version>.nupkg`, `DataStudio.Marten.<version>.nupkg`, `DataStudio.Kafka.Core.<version>.nupkg`, `DataStudio.Kafka.Confluent.<version>.nupkg`,
-`DataStudio.Kafka.Dekaf.<version>.nupkg`, `DataStudio.Kafka.<version>.nupkg` and `DataStudio.Kafka.Wolverine.<version>.nupkg`, and it
+`DataStudio.Postgres.<version>.nupkg`, `DataStudio.JasperFx.<version>.nupkg`, `DataStudio.Marten.<version>.nupkg`, `DataStudio.Sqlite.<version>.nupkg`,
+`DataStudio.Fisher.<version>.nupkg`, `DataStudio.Kafka.Core.<version>.nupkg`, `DataStudio.Kafka.Confluent.<version>.nupkg`,
+`DataStudio.Kafka.Dekaf.<version>.nupkg`, `DataStudio.Kafka.<version>.nupkg` and `DataStudio.Kafka.Wolverine.<version>.nupkg` (the fourteen of `ReleasePackages`), and it
 pushes them with that one key one at a time in that order (the core first, `DataStudio.Kafka.Wolverine` last), the first failure ending
 the run, so a push that fails never lets a package that depends on exactly it reach nuget.org. `--skip-duplicate` keeps a re-run after a
 partial failure safe. nuget.org still validates and indexes each package on its own, so for a few minutes after a release
 `DataStudio.Postgres.Diagnostics` can be listed while its `DataStudio.Database.Core` is not, `DataStudio.Database` while its `DataStudio` or `DataStudio.Database.Core` is not,
 `DataStudio.Postgres` while its `DataStudio.Postgres.Diagnostics`, `DataStudio.Database` or `DataStudio` is not yet restorable, `DataStudio.Marten` while its
-`DataStudio.Postgres` is not, `DataStudio.Kafka.Confluent` and `DataStudio.Kafka` while their `DataStudio.Kafka.Core` is not. `ReleasePushOrderTests` pins the order and the stop.
+`DataStudio.Postgres` or `DataStudio.JasperFx` is not, `DataStudio.Fisher` while its `DataStudio.Sqlite` or `DataStudio.JasperFx` is not, `DataStudio.Kafka.Confluent` and
+`DataStudio.Kafka` while their `DataStudio.Kafka.Core` is not. `ReleasePushOrderTests` pins the order and the stop.
 
 The whole ladder is exercisable locally, and should be before any tag:
 

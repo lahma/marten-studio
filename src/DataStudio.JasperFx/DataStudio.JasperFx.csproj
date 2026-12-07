@@ -12,7 +12,7 @@
     <PackageTags>eventstore;event-sourcing;projections;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
     <Description>The pages and services every Data Studio event-store module shares: documents, streams and events, projections and the async daemon, tenants and stores. A host does not reference it: a store module (DataStudio.Marten, DataStudio.Fisher) brings it.</Description>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <!-- A new id has no release to compare with (3.0.0-preview.6 is the last before its first): no baseline until the release that follows, as DataStudio.Database has. -->
+    <!-- A new id has no release to compare with (3.0.0-preview.6 is its first): no baseline until the release that follows, as DataStudio.Database has. -->
     <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
     <!-- Selects the conditional JasperFx.Events PackageVersion row in Directory.Packages.props (AGENTS.md D3). -->
     <DataStudioStoreKitPinsJasperFx>true</DataStudioStoreKitPinsJasperFx>

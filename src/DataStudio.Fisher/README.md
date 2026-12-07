@@ -52,6 +52,7 @@ The minimum is your own Fisher registration, two calls, and a decision about who
 ```csharp
 using DataStudio;
 using DataStudio.Fisher;
+using Fisher;                 // the application's own AddFisher and AddFisherStore<T>
 
 // Your application's own stores, as it registers them anyway. Data Studio finds them by itself.
 builder.Services.AddFisher(options => { /* connection, document types, projections ... */ });

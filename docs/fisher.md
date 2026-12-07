@@ -28,6 +28,7 @@ it references `Microsoft.Data.Sqlite.Core` and no bundle). It references no Npgs
 ```csharp
 using DataStudio;
 using DataStudio.Fisher;
+using Fisher;                 // the application's own AddFisher and AddFisherStore<T>
 
 builder.Services.AddFisher(options => { /* your connection, document types and projections */ });   // Fisher's own registration
 builder.Services.AddFisherStore<IAuditStore>(options => { /* a further store */ });
@@ -43,8 +44,9 @@ app.MapDataStudio();                         // /studio, or MapDataStudio("/ops"
 
 A mapping that says nothing about authorization refuses to start, before the host binds a listener, with the message the other modules give
 ([postgres.md](postgres.md#install-and-register)). `AddDataStudio()` and `.AddFisher()` are idempotent, and `.AddFisher()` beside `.AddSqlite()`,
-`.AddPostgres()` or `.AddMarten()` is refused: they share their services. The studio's `AddFisher` may come before or after the application's own
-Fisher registration, because the stores are found when a page asks and not when the studio is registered.
+`.AddPostgres()` or `.AddMarten()` is refused: they share their services. So is `services.AddPostgresDiagnostics()` beside it, in either order: the
+Postgres engine alone counts as a database module ([diagnostics.md](diagnostics.md#without-the-ui)). The studio's `AddFisher` may come before or after
+the application's own Fisher registration, because the stores are found when a page asks and not when the studio is registered.
 
 The packages are released together at one version and each depends on exactly its own version of the ones below it, so a central `PackageVersion` for
 any of them must equal this package's, or be removed. `AddFisher()` checks the packages beneath it at startup and throws an `InvalidOperationException`

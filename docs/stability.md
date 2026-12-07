@@ -58,6 +58,7 @@ These are about safety, not about compatibility, and no release trades them away
 | Microsoft.Data.Sqlite.Core (the SQLite module) | from 8.0.0, with no native SQLite of its own; the database browser needs a SQLite 3.37 or later (below it the browser's pages say so, and the Overview, Connection and Storage pages keep working), the console 3.50.2 or later | 8.0.0, 9.0.0, 10.0.0 and 10.0.15 |
 | Fisher (the Fisher module) | `[2.0.0-rc.5, 3.0.0)`: a release candidate until Fisher 2.0.0, and one build of the module cannot run on two majors; Fisher brings the native SQLite | 2.0.0-rc.5 |
 | Confluent.Kafka (the Kafka module) | from 2.14.0 | 2.14.0 and 2.16.0; no version is free of librdkafka's fault with a consumer group read across a broker restart ([kafka.md](kafka.md#when-a-broker-goes-away)) |
+| Dekaf (`DataStudio.Kafka.Dekaf`) | 1.x from 1.31.0; `UseDekaf()` refuses an older one and another major. A Wolverine 7 host keeps the Dekaf `WolverineFx.Kafka` brings (1.32.1 for 7.0.0-rc.7) | 1.31.0 on every build, and 1.32.1 in a pass of its own |
 | Apache Kafka | 3.9 and 4.x | `apache/kafka` 3.9.2 and 4.4.0, the classic consumer protocol on both and Kafka 4's own on 4.4.0 |
 | WolverineFx.Kafka (`DataStudio.Kafka.Wolverine`) | 7.x from 7.0.0-rc.7 (Wolverine 6 needs Data Studio 2); a Wolverine 7 listener needs Kafka 4.0 or later | 7.0.0-rc.7 |
 | PostgreSQL | 15 to 19; 14 works, untested | every major from 15 to 19, 19 on its release candidate until its general availability |

@@ -123,6 +123,19 @@ dead-letter rewind, a progression correction, a rebuild, a schema apply), which 
 because nothing narrows them to a tenant - so a handler that let it through for everybody would hand a user scoped to one
 tenant all of them.
 
+A database that is **one tenant's alone** is not shared, so the Marten module asks an operation that reaches the whole of it (a
+rebuild, a progression correction, a high-water restart, a store-global agent, a dead-letter rewind, archiving or compacting a stream
+another tenant also wrote to) for the selected tenant instead. A database is one tenant's alone when the tenancy is not sharded, the
+database lists exactly that tenant, no other database of the store is the same physical database, and no session without a tenant can
+reach it. A tenancy's default database fails the last test, except on a static multi-tenancy (`MultiTenantedDatabases`, whose default
+is the first `AddSingleTenantDatabase` or an `AsDefault()` database) with `Advanced.DefaultTenantUsageEnabled` false, which
+`MultiTenantedDatabases` sets: Marten then refuses every session without a tenant, so from `3.0.0-preview.6` that default database
+counts as its one tenant's. A policy that allows a user one tenant therefore lets them run those operations, and LINQ queries over the
+collections not kept per tenant, on that tenant's own database, the default one included. Rows written there without a tenant (before
+default-tenant usage was turned off, by a session opened with `AllowAnyTenant`, or by a bulk insert) are not told apart from the
+tenant's. A schema apply, the SQL console and removing an orphaned progression row are always asked with `TenantId = null`, whatever
+the database holds.
+
 Register it the usual way and name the policy:
 
 ```csharp
@@ -158,7 +171,7 @@ The Marten module's:
 | `EditDocuments` | Edit a document's JSON and save it through the store's own serializer and session |
 | `DeleteDocuments` | Delete, soft-delete and undelete documents, one at a time or a selection |
 | `ArchiveStreams` | Archive an event stream. On an event store that is not conjoined, a stream that also holds another tenant's events needs the write policy for the database as a whole |
-| `ManageDeadLetters` | Discard dead-letter records, mark events as skipped, and rewind a subscription to the event that failed (a rewind reaches every tenant in the database, so it is asked with `TenantId = null` unless the database holds only the selected tenant). On a store with `Events.UseTenantPartitionedEvents`, below Marten 9.51 Skip event and Rewind subscription are refused, because Marten skips and rewinds by a number every tenant counts on its own; from 9.51 each acts on the dead letter's tenant alone and is asked for that tenant, and a rewind is offered only where the daemon in this process runs that tenant's agent; and skip a whole dead-letter group's events, at most 1,000 an action after typing the count, through Skip event's own checks |
+| `ManageDeadLetters` | Discard dead-letter records, mark events as skipped, and rewind a subscription to the event that failed (a rewind reaches every tenant in the database, so it is asked with `TenantId = null` unless the database is the selected tenant's alone: see [Resource-based authorization](#resource-based-authorization)). On a store with `Events.UseTenantPartitionedEvents`, below Marten 9.51 Skip event and Rewind subscription are refused, because Marten skips and rewinds by a number every tenant counts on its own; from 9.51 each acts on the dead letter's tenant alone and is asked for that tenant, and a rewind is offered only where the daemon in this process runs that tenant's agent; and skip a whole dead-letter group's events, at most 1,000 an action after typing the count, through Skip event's own checks |
 | `ControlDaemon` | Pause and resume the async daemon hosted in this process, start and stop individual projection agents while it is paused, and restart the high-water agent |
 | `RebuildProjections` | Rebuild a projection |
 | `CorrectProgression` | Advance the high-water mark, correct projection progression in the database, or remove an orphaned progression row (Marten's own `DeleteProjectionProgressByShardNameAsync`, after a confirmation and a second look at the table; asked for the database as a whole, `TenantId = null`, whatever tenant is selected, and never for a row the daemon may still read) |
