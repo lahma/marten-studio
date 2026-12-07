@@ -78,7 +78,7 @@ internal sealed class StudioCapabilityRequirement : IAuthorizationRequirement;
 /// the capability it names, mapped to the scope the user must hold.
 /// </summary>
 /// <remarks>
-/// It fails closed. A capability the demo does not know - one a later the Fisher module adds - needs a scope nobody has,
+/// It fails closed. A capability the demo does not know - one a later release of the Fisher module adds - needs a scope nobody has,
 /// and a call without the resource, or without a capability, is not one this policy was written for.
 /// </remarks>
 internal sealed class StudioCapabilityHandler : AuthorizationHandler<StudioCapabilityRequirement, FisherStoreResource>

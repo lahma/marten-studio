@@ -19,6 +19,14 @@ returned, beside the application's own Fisher registration, and nothing else abo
 or `.AddMarten()` is refused. It takes Fisher at `[2.0.0-rc.5, 3.0.0)` and adds no native SQLite of its own (Fisher brings it); it never creates a file or a table, migrates or registers a tenant to
 show a page ([fisher.md](fisher.md#a-read-never-provisions)).
 
+## Changed in `3.0.0-preview.6`: a static multi-tenancy's default database can be one tenant's
+
+On a static multi-tenancy (`MultiTenantedDatabases`) whose `Advanced.DefaultTenantUsageEnabled` is false, which `MultiTenantedDatabases`
+sets, the default database now counts as its one tenant's: a policy that allows a user that tenant alone now also allows them the operations
+that reach the whole database there, such as a rebuild or a dead-letter rewind. Read your store policy with that in mind
+([authorization.md](authorization.md#resource-based-authorization)); a host that sets `DefaultTenantUsageEnabled` back to true keeps the
+earlier rule.
+
 ## 2.x → 3.0: Marten 10 and Wolverine 7
 
 Data Studio 3 needs Marten 10 (10.0.0-rc.5 or later, below 11), which brings Npgsql 11, and, for the Wolverine adapter,

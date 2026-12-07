@@ -295,7 +295,9 @@ already notifies - e-mail, a chat webhook - and keeps the loop.
   `AddPostgresDiagnostics()` alone, and naming one in `AcceptedChecks` there stops the host at startup.
 - **One registration.** `AddPostgresDiagnostics()` throws in a container that already called `.AddPostgres()` or
   `.AddMarten()`, and they throw after it: the modules register the engine themselves, from the same options object.
-  An application that wants a studio calls the module's method alone.
+  An application that wants a studio calls the module's method alone. It is refused beside `.AddSqlite()` and `.AddFisher()`
+  too, in either order: a host runs one database module and the engine alone counts as one, so an application with a SQLite
+  or Fisher studio cannot also register the Postgres engine.
 - **No studio-only options.** `PostgresDiagnosticsOptions` has `QueryTimeout`, `MaxStudioConnections`, `StudioApplicationName` (whose
   derived name ends with `(Data Studio Diagnostics)` on a host with no studio), `SqlConsoleRole`, `HealthInterval`,
   `AcceptedChecks`, `BrowsableSchemas`, `IncludeDefaultDataSource`, `AddDataSource` and `AddDatabaseSource`. The path, the

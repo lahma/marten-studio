@@ -8,7 +8,7 @@ file's pages go. It reads, and never writes. Its package readme
 
 It is a database module like the Postgres module: the authorization layers, the audit, the database browser, Relationships, Find and
 the SQL console's page are the database kit's (`DataStudio.Database`), which both modules draw with, and what only one engine does
-comes from the module. A host adds **one database module** (Postgres, Marten or SQLite), and Kafka beside it.
+comes from the module. A host adds **one database module** (Postgres, Marten, SQLite or Fisher), and Kafka beside it.
 
 ## Install and register
 
@@ -44,7 +44,8 @@ app.MapDataStudio();                         // /studio, or MapDataStudio("/ops"
 
 A mapping that says nothing about authorization refuses to start, before the host binds a listener, with the message the other
 modules give ([postgres.md](postgres.md#install-and-register)). `AddDataStudio()` and `.AddSqlite()` are idempotent, and
-`.AddSqlite()` beside `.AddPostgres()` or `.AddMarten()` is refused: they share their services.
+`.AddSqlite()` beside `.AddPostgres()` or `.AddMarten()` is refused: they share their services. So is `services.AddPostgresDiagnostics()`
+beside it, in either order: the Postgres engine alone counts as a database module ([diagnostics.md](diagnostics.md#without-the-ui)).
 
 The packages are released together at one version and each depends on exactly its own version of the ones below it, so a central
 `PackageVersion` for any of them must equal this package's, or be removed. `AddSqlite()` checks the packages beneath it at startup
