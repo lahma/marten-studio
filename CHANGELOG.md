@@ -6,6 +6,10 @@ The seventh preview of 3.0.
   shows only on a store with one database, and a database that is one tenant's alone counts its untenanted collections in that tenant's row. For
   any other database on a store of several, the page says in one sentence that a tenant's row counts such collections only where its database is
   that tenant's alone, and that the others are counted on their database's own pages.
+- **Fix, Kafka module (Dekaf driver):** a cluster whose bootstrap servers are written as a URI (`plaintext://host:port/`, as Testcontainers gives
+  them) is read as Dekaf reads it. A Wolverine builder callback no longer leaves it unlisted as naming other servers, and its metadata and group
+  reads no longer fail as unreachable, with no members shown (#146). The Confluent driver needs `host:port`, or a scheme that is the connection's
+  security protocol.
 - **Fix, SQLite and Fisher modules:** with the host's `AppDomain` `DataDirectory` set, a file named `|DataDirectory|a.db` (or by a relative path)
   that exists is shown as existing, a Fisher tenant registry there is read rather than shown as not created, and the Fisher Schema page reports
   the file's size: every check of a file on disk reads the path Microsoft.Data.Sqlite opens.
