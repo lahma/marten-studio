@@ -9,6 +9,9 @@ The seventh preview of 3.0.
 - **Fix, SQLite and Fisher modules:** with the host's `AppDomain` `DataDirectory` set, a file named `|DataDirectory|a.db` (or by a relative path)
   that exists is shown as existing, a Fisher tenant registry there is read rather than shown as not created, and the Fisher Schema page reports
   the file's size: every check of a file on disk reads the path Microsoft.Data.Sqlite opens.
+- **Fix, SQLite and Fisher modules:** with a `QueryTimeout` under about 15 s, a row's References panel on a busy server could fail whole with
+  "did not finish within N s" when that time ran out during a check. The panel is now shown: the check that was stopped is marked not checked
+  (or timed out, when its own limit ran out first), and the checks after it are not checked.
 
 # 3.0.0-preview.6
 
