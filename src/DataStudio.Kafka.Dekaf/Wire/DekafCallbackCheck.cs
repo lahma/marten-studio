@@ -275,9 +275,8 @@ internal static class DekafCallbackCheck
         return info.AllowAutoTopicCreation ? new DekafRefusal(DekafRefusalKind.AutoCreation) : null;
     }
 
-    /// <summary>Whether a client's servers are the cluster's: the same set, compared ordinally.</summary>
-    private static bool SameServers(IReadOnlyList<string> built, IReadOnlyList<string> cluster) =>
-        built.ToHashSet(StringComparer.Ordinal).SetEquals(cluster);
+    /// <summary>Whether a client's servers are the cluster's: the same set of <c>host:port</c> entries as Dekaf reads them, the host compared ignoring ASCII case (#146).</summary>
+    private static bool SameServers(IReadOnlyList<string> built, IReadOnlyList<string> cluster) => DekafServers.Same(built, cluster);
 
     private static void DisposeQuietly(object? client)
     {
