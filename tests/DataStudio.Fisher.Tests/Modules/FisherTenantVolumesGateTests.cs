@@ -1,4 +1,5 @@
 using Fisher;
+using Fisher.Storage;
 
 using JasperFx.MultiTenancy;
 
@@ -221,16 +222,17 @@ public class FisherTenantVolumesGateTests
     public async Task A_file_whose_tenant_list_is_not_whole_has_no_footer_and_nothing_read_or_recorded_for_it()
     {
         using TempFiles files = new();
+        // A dynamic tenancy lists the files by the registered connection string, and Fisher 2.0.0-rc.6 refuses non-conjoined events in a file two tenants share (fisher#257, #726, #733). So the
+        // tenants are conjoined, and the listing is cut where it cannot say a file is whole: two spellings of one file are two listed files, neither of which lists who else is in it.
         Action<StoreOptions> configure = options =>
         {
-            options.Schema.For<Customer>();
-            options.MultiTenantedDatabases(tenants =>
-            {
-                // Two spellings of one file: neither list says who else is in it.
-                tenants.AddTenant("acme", files.ConnectionStringFor("one.db"));
-                tenants.AddTenant("globex", "Data Source=" + Path.Combine(files.Path, ".", "one.db"));
-                tenants.AddTenant("initech", files.ConnectionStringFor("initech.db"));
-            });
+            options.Events.TenancyStyle = TenancyStyle.Conjoined;
+            options.Schema.For<Customer>().MultiTenanted();
+            options.MultiTenantedDatabasesFrom(new InMemoryTenantSource()
+                .Add(JasperFx.StorageConstants.DefaultTenantId, files.ConnectionStringFor("default.db"))
+                .Add("acme", files.ConnectionStringFor("one.db"))
+                .Add("globex", "Data Source=" + Path.Combine(files.Path, ".", "one.db"))
+                .Add("initech", files.ConnectionStringFor("initech.db")));
         };
 
         await using (DocumentStore seeding = DocumentStore.For(configure))
@@ -246,6 +248,12 @@ public class FisherTenantVolumesGateTests
         overview.Rows.Select(static x => x.TenantId).Should().Equal("initech");
         overview.Shared.Should().BeNull("its list is not whole, so its collections are not called shared by every tenant");
         Entries(scope).Should().ContainSingle("only initech's file was read").Which.Message.Should().NotBe(FisherWords.VolumesFooterRead);
+
+        // The list that is not whole is what keeps acme's file from being called acme's own: it lists acme alone, as far as it goes.
+        using IServiceScope second = host.CreateScope();
+        TenantOverview acme = await Service(second).GetAsync(new StudioScope("default", "acme", null), new TenantOverviewRequest { Filter = "acme" }, TestContext.Current.CancellationToken);
+
+        acme.Rows.Single(static x => x.TenantId == "acme").Placement.Should().Be(TenantPlacement.Shard, "a file whose tenant list is not whole is not said to be one tenant's own");
     }
 
     private static Action<StoreOptions> Configure(TempFiles files) =>

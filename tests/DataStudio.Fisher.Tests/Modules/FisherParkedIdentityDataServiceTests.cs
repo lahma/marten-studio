@@ -138,11 +138,14 @@ public class FisherParkedIdentityDataServiceTests
     public async Task What_Fisher_writes_in_tenant_id_where_the_events_are_not_conjoined_is_the_default_tenant_not_the_tenants_own()
     {
         using FisherParkingFile perTenant = await FisherParkingFile.CreateAsync(ParkingLayout.FilePerTenant, (FisherStoreFile.Acme, "poison-acme"), (FisherStoreFile.Globex, "poison-globex"));
-        using FisherParkingFile shared = await FisherParkingFile.CreateAsync(ParkingLayout.SharedFile, (FisherStoreFile.Acme, "poison-acme"), (null, "poison-default"));
+        using FisherParkingFile unlisted = await FisherParkingFile.CreateAsync(ParkingLayout.UnlistedSource, (FisherStoreFile.Acme, "poison-acme"), (null, "poison-default"));
 
         (await perTenant.ParkedRowsAsync("acme.db")).Should().Equal([("*DEFAULT*", "poison-acme")]);
         (await perTenant.ParkedRowsAsync("globex.db")).Should().Equal([("*DEFAULT*", "poison-globex")]);
-        (await shared.ParkedRowsAsync("shared.db")).Should().Equal([("*DEFAULT*", "poison-acme"), ("*DEFAULT*", "poison-default")]);
+
+        // Fisher 2.0.0-rc.6 refuses non-conjoined events in a file two tenants share, so the files of a dynamic tenancy are apart, and each says the default tenant all the same.
+        (await unlisted.ParkedRowsAsync("acme.db")).Should().Equal([("*DEFAULT*", "poison-acme")]);
+        (await unlisted.ParkedRowsAsync("default.db")).Should().Equal([("*DEFAULT*", "poison-default")]);
     }
 
     [Fact]
@@ -166,27 +169,28 @@ public class FisherParkedIdentityDataServiceTests
     [Fact]
     public async Task A_pinned_scope_on_a_file_that_is_not_exclusively_its_tenants_is_told_so_and_nothing_is_read()
     {
-        using FisherParkingFile file = await FisherParkingFile.CreateAsync(ParkingLayout.SharedFile, (FisherStoreFile.Acme, "poison-acme"), (null, "poison-default"));
+        // The studio lists only the default tenant's file of an unlisted source, and cannot say its tenant list is whole.
+        using FisherParkingFile file = await FisherParkingFile.CreateAsync(ParkingLayout.UnlistedSource, (FisherStoreFile.Acme, "poison-acme"), (null, "poison-default"));
         using ServiceProvider host = file.Host();
         using IServiceScope scope = host.CreateScope();
         IParkedIdentityDataService service = ServiceOf(scope);
         FisherFileProof before = FisherFileProof.Of(file.Folder);
 
-        StudioScope sharedFile = new("default", "*DEFAULT*+acme", null);
-        StudioScope acme = sharedFile with { TenantId = FisherStoreFile.Acme };
+        StudioScope sharedFile = new("default", "*DEFAULT*", null);
+        StudioScope acme = sharedFile with { TenantId = "*DEFAULT*" };
 
         ParkedIdentityPage page = await service.ListAsync(acme, Query(), Token);
         ParkedCounts counts = await service.GetCountsAsync(acme, Token);
 
         page.Availability.Should().Be(ParkedAvailability.NotAttributable);
-        page.Rows.Should().BeEmpty("the other tenant's failure is never shown, and 'nothing parked' would be a false healthy");
+        page.Rows.Should().BeEmpty("another tenant's failure may be in a file whose tenant list is not whole, and 'nothing parked' would be a false healthy");
         counts.Availability.Should().Be(ParkedAvailability.NotAttributable);
         counts.Rows.Should().BeEmpty();
         FisherFileProof.AssertOnlyReadSidecarsAdded(before, FisherFileProof.Of(file.Folder));
 
         // The visitor with no tenant reads the file whole.
-        (await service.ListAsync(sharedFile, Query(), Token)).Rows.Select(static x => x.Identity).Should().BeEquivalentTo(["poison-acme", "poison-default"]);
-        (await service.GetCountsAsync(sharedFile, Token)).CountOf("ParkTally").Should().Be(2);
+        (await service.ListAsync(sharedFile, Query(), Token)).Rows.Select(static x => x.Identity).Should().BeEquivalentTo(["poison-default"]);
+        (await service.GetCountsAsync(sharedFile, Token)).CountOf("ParkTally").Should().Be(1);
     }
 
     // ---- the cap on the counts ----
@@ -234,7 +238,7 @@ public class FisherParkedIdentityDataServiceTests
     {
         // The file is made by the test and opened by no one before the assertions: no daemon, no session, no Fisher call. So there is no handle or memory map of SQLite's to race, and nothing to wait on.
         using TempFiles files = new();
-        string path = files.FileNamed("shared.db");
+        string path = files.FileNamed("default.db");
         await File.WriteAllBytesAsync(path, "this is not a SQLite database, and no read may touch it"u8.ToArray(), Token);
 
         // The file is there, so the scope resolves, but it is not a database: any statement run on it fails.
@@ -243,12 +247,12 @@ public class FisherParkedIdentityDataServiceTests
             services =>
             {
                 services.AddSingleton(new global::DataStudio.Database.Services.Live.StudioSnapshotCache(TimeProvider.System, TimeSpan.Zero));
-                services.AddFisher(o => FisherParkingFile.Configure(o, files.Path, ParkingLayout.SharedFile));
+                services.AddFisher(o => FisherParkingFile.Configure(o, files.Path, ParkingLayout.UnlistedSource));
             });
         using IServiceScope scope = host.CreateScope();
         IParkedIdentityDataService service = ServiceOf(scope);
-        StudioScope sharedFile = new("default", "*DEFAULT*+acme", null);
-        StudioScope acme = sharedFile with { TenantId = FisherStoreFile.Acme };
+        StudioScope sharedFile = new("default", "*DEFAULT*", null);
+        StudioScope acme = sharedFile with { TenantId = "*DEFAULT*" };
 
         byte[] bytes = await File.ReadAllBytesAsync(path, Token);
         DateTime modified = new FileInfo(path).LastWriteTimeUtc;

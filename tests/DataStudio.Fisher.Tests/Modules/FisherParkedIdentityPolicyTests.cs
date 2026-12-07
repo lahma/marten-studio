@@ -55,13 +55,13 @@ public class FisherParkedIdentityPolicyTests
     }
 
     /// <summary>
-    /// The policy comes before the snapshot cache, on every call. Proved with a cache that is warm: a pinned tenant on a file that is not exclusively its own is not attributable, an answer that needs no
+    /// The policy comes before the snapshot cache, on every call. Proved with a cache that is warm: a pinned tenant on a file whose tenant list is not whole (a source the studio does not list) is not attributable, an answer that needs no
     /// connection and is cached; the policy then turns the visitor away, and the very next call - the same scope, the same cache entry - is refused, not handed the cached answer.
     /// </summary>
     [Fact]
     public async Task A_cached_answer_is_never_handed_to_a_visitor_the_policy_now_refuses()
     {
-        using FisherParkingFile file = await FisherParkingFile.CreateAsync(ParkingLayout.SharedFile, (FisherStoreFile.Acme, "poison-acme"), (null, "poison-default"));
+        using FisherParkingFile file = await FisherParkingFile.CreateAsync(ParkingLayout.UnlistedSource, (FisherStoreFile.Acme, "poison-acme"), (null, "poison-default"));
         bool allowed = true;
         using ServiceProvider host = file.Host(
             options => options.StoreAuthorizationPolicy = "gate",
@@ -72,7 +72,7 @@ public class FisherParkedIdentityPolicyTests
             });
         using IServiceScope scope = host.CreateScope();
         IParkedIdentityDataService service = scope.ServiceProvider.GetRequiredService<IParkedIdentityDataService>();
-        StudioScope pinned = new("default", "*DEFAULT*+acme", FisherStoreFile.Acme);
+        StudioScope pinned = new("default", "*DEFAULT*", "*DEFAULT*");
 
         ParkedCounts warm = await service.GetCountsAsync(pinned, Token);
         warm.Availability.Should().Be(ParkedAvailability.NotAttributable, "the premise: a connection-free answer, now in the cache");
