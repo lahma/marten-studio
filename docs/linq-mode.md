@@ -239,12 +239,13 @@ The events' tenancy is `StoreOptions.Events.TenancyStyle`, not any document's.
 | Conjoined | none | none; the studio adds `AnyTenant()` | `(s, db, null)` |
 | Single (not divided by tenant) | a tenant | none | `(s, db, t)`, then `(s, db, null)` unless the database is exclusively that tenant's |
 | Single | none | none | `(s, db, null)` |
-| Separate database per tenant | a tenant | none; the session is pinned to that tenant's database | as the row above: not asked as the whole database when it is exclusively the tenant's, except in the default database (below) |
+| Separate database per tenant | a tenant | none; the session is pinned to that tenant's database | as the row above: not asked as the whole database when it is exclusively the tenant's (below) |
 
-The first-registered (default) database never counts as exclusively one tenant's, whoever is selected in it: it is where the
-default tenant lives and where anything appended outside a tenant ends up, so it is the conservative case (D27). A tenant-only
-visitor who selects their tenant there is asked the whole-database question and refused it, as on single-tenanted events;
-their own tenant's database, if it is a different one, is not asked that way.
+Whether a database is exclusively one tenant's is the rule in [authorization.md](authorization.md#resource-based-authorization): it
+lists only that tenant, and no session without a tenant can reach it. A static multi-tenancy's default database counts when Marten
+refuses a session without a tenant there, and a single-server tenancy's database when it is named for its tenant; any other default
+database, where anything appended outside a tenant ends up, is the conservative case (D27). A tenant-only visitor who selects their
+tenant in a database that is not exclusively theirs is asked the whole-database question and refused it, as on single-tenanted events.
 
 A tenant-only visitor on single-tenanted events is therefore refused with: "Your account may not run LINQ queries against
 this database as a whole, and this store's events are not divided by tenant, so a query reads the whole database's event
