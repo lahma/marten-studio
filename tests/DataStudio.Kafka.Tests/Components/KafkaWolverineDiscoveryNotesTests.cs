@@ -186,6 +186,36 @@ public class KafkaWolverineDiscoveryNotesTests
     }
 
     [Fact]
+    public void A_server_written_as_a_uri_is_the_same_server_as_its_host_and_port_and_two_hosts_never_are()
+    {
+        KafkaEngineOptions options = new();
+        options.AddSourceForTest(_ => new FakeClusterSource(new KafkaClusterContribution(
+            [
+                Cluster("wolverine", "plaintext://H:9092/", null, null),
+                Cluster("declared", "h:9092", null, null),
+                Cluster("other", "plaintext://i:9092/", null, null),
+                Cluster("pair", "PLAINTEXT://a:9092/, b:9092", null, null),
+                Cluster("pair-plain", "b:9092,a:9092", null, null),
+                Cluster("not-a-scheme", "1x://h:9092", null, null),
+            ],
+            [])));
+        KafkaClusterRegistry registry = new(options, new ServiceCollection().BuildServiceProvider());
+
+        registry.Get("wolverine").ServersKey.Should().Be("h:9092");
+        registry.Get("pair").ServersKey.Should().Be("a:9092,b:9092");
+        registry.Get("not-a-scheme").ServersKey.Should().Be("1x://h:9092", "a scheme starts with a letter; anything else is left as written");
+
+        KafkaCatalog catalog = new(registry, null!, null!);
+        Dictionary<string, KafkaClusterInfo> byKey = catalog.Clusters.ToDictionary(static x => x.Key, StringComparer.Ordinal);
+
+        byKey["wolverine"].SameServersAs.Should().Equal("declared");
+        byKey["declared"].SameServersAs.Should().Equal("wolverine");
+        byKey["other"].SameServersAs.Should().BeEmpty();
+        byKey["pair"].SameServersAs.Should().Equal("pair-plain");
+        byKey["not-a-scheme"].SameServersAs.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task The_entries_carry_the_catalogs_same_servers_keys()
     {
         FakeKafkaCluster cluster = new(new ManualTimeProvider(new DateTimeOffset(2026, 11, 8, 6, 0, 0, TimeSpan.Zero)));
