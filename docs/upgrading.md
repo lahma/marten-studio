@@ -27,6 +27,15 @@ that reach the whole database there, such as a rebuild or a dead-letter rewind. 
 ([authorization.md](authorization.md#resource-based-authorization)); a host that sets `DefaultTenantUsageEnabled` back to true keeps the
 earlier rule.
 
+## Changed in `3.0.0-preview.7`: a single-server tenant's own database, and Fisher's shared files
+
+- On a single-server tenancy (`MultiTenantedWithSingleServer`), Marten 10.0.0-rc.6 refuses a session without a tenant, so a database that
+  lists only one tenant and is named for it now counts as that tenant's own: a policy that allows a user that tenant alone now also allows
+  them the operations that reach the whole database there, such as a rebuild or a dead-letter rewind. A database mapped to a tenant under
+  another name (`InDatabaseNamed`) keeps the earlier rule ([authorization.md](authorization.md#resource-based-authorization)).
+- Fisher 2.0.0-rc.6 refuses, when the store is built, tenants that share one database file unless the store's events are conjoined, and
+  counts one file spelled two ways as one. A host whose tenants share a file conjoins its events before it moves to the new floor.
+
 ## 2.x → 3.0: Marten 10 and Wolverine 7
 
 Data Studio 3 needs Marten 10 (10.0.0-rc.6 or later, below 11), which brings Npgsql 11, and, for the Wolverine adapter,

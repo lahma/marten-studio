@@ -2,6 +2,18 @@
 
 The seventh preview of 3.0.
 
+- Needs Marten 10.0.0-rc.6 (`Marten [10.0.0-rc.6, 11.0.0)`, which brings JasperFx 3.22.0), for the Wolverine adapter WolverineFx.Kafka
+  7.0.0-rc.8 (`[7.0.0-rc.8, 8.0.0)`, which brings JasperFx 3.22.0 and still Dekaf 1.32.1) and, for the Fisher module, Fisher 2.0.0-rc.6
+  (`[2.0.0-rc.6, 3.0.0)`). The store kit's `JasperFx.Events` floor is 3.22.0, and the Dekaf driver's own floor stays Dekaf 1.31.0.
+- **Reach, Marten module:** on a single-server tenancy (`MultiTenantedWithSingleServer`), a database that lists exactly one tenant and is
+  named for it, as Marten names a tenant's database, is now that tenant's alone: Marten 10.0.0-rc.6 refuses a session or a bulk insert with
+  no tenant there. A visitor allowed only that tenant can rebuild, correct, restart and steer projections and agents, rewind dead letters,
+  archive or compact streams and run LINQ queries over collections not kept per tenant there without the database-wide grant, and the
+  Tenants overview places the tenant as owning its database. A database mapped to a tenant under another name (`InDatabaseNamed`), which a
+  tenant with that name would share, or one that lists two tenants keeps the earlier rule; a schema apply, the SQL console and removing an
+  orphaned progression row still need the database-wide grant. A session opened with `AllowAnyTenant` is not guarded by Marten.
+- **Fisher module:** Fisher 2.0.0-rc.6 refuses, when a store is built, tenants that share one database file unless the events are
+  conjoined, and counts one file spelled two ways as one; the module lists such a file once, with all its tenants.
 - **Fix, Marten module:** the Tenants page no longer labels a per-tenant database's untenanted collections "Shared by every tenant". The footer
   shows only on a store with one database, and a database that is one tenant's alone counts its untenanted collections in that tenant's row. For
   any other database on a store of several, the page says in one sentence that a tenant's row counts such collections only where its database is

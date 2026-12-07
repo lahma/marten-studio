@@ -130,11 +130,14 @@ database lists exactly that tenant, no other database of the store is the same p
 reach it. A tenancy's default database fails the last test, except on a static multi-tenancy (`MultiTenantedDatabases`, whose default
 is the first `AddSingleTenantDatabase` or an `AsDefault()` database) with `Advanced.DefaultTenantUsageEnabled` false, which
 `MultiTenantedDatabases` sets: Marten then refuses every session without a tenant, so from `3.0.0-preview.6` that default database
-counts as its one tenant's. A policy that allows a user one tenant therefore lets them run those operations, and LINQ queries over the
-collections not kept per tenant, on that tenant's own database, the default one included. Rows written there without a tenant (before
-default-tenant usage was turned off, by a session opened with `AllowAnyTenant`, or by a bulk insert) are not told apart from the
-tenant's. A schema apply, the SQL console and removing an orphaned progression row are always asked with `TenantId = null`, whatever
-the database holds.
+counts as its one tenant's. A single-server tenancy (`MultiTenantedWithSingleServer`) has no default database, and Marten refuses a
+session or a bulk insert without a tenant there, so from `3.0.0-preview.7` one of its databases counts as a tenant's when it lists only
+that tenant and is named for it, as Marten names a tenant's database. A database mapped to a tenant under another name (`InDatabaseNamed`)
+does not, because a tenant whose id is that name opens the same database. A policy that allows a user one tenant therefore lets them run
+those operations, and LINQ queries over the collections not kept per tenant, on that tenant's own database, the default one included.
+Rows written there without a tenant (before default-tenant usage was turned off, or by a session opened with `AllowAnyTenant`) are not
+told apart from the tenant's. A schema apply, the SQL console and removing an orphaned progression row are always asked with
+`TenantId = null`, whatever the database holds.
 
 Register it the usual way and name the policy:
 
