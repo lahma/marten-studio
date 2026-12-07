@@ -19,7 +19,7 @@ using DekafSaslMechanism = Dekaf.Security.Sasl.SaslMechanism;
 namespace DataStudio.Kafka.Dekaf.Wire;
 
 /// <summary>One side of a cluster's connection as Dekaf's builders are given it: the neutral connection split into what a builder takes (D37: nothing else of a host's is carried).</summary>
-/// <param name="BootstrapServers">The servers, one entry each.</param>
+/// <param name="BootstrapServers">The servers, one entry each, as Dekaf reads them (<see cref="DekafServers.Normalize" />): <c>host:port</c>, the scheme and trailing slash of a URI-form address dropped.</param>
 /// <param name="ClientId">The client id: the host's, or <c>dekaf</c>, ending in <c>.data-studio</c>.</param>
 /// <param name="UseTls">Whether the connection is TLS with the system's trust.</param>
 /// <param name="Sasl">The SASL mechanism.</param>
@@ -412,7 +412,7 @@ internal static class DekafClientSettings
         ?? throw new InvalidOperationException("The cluster's connection is another Kafka driver's: the Dekaf driver cannot use it.");
 
     private static DekafEndpoint Endpoint(KafkaNeutralEndpoint side) => new(
-        [.. (side.BootstrapServers ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
+        DekafServers.NormalizeList(side.BootstrapServers),
         ClientId(side.ClientId),
         side.UseTls,
         side.SaslMechanism,
