@@ -217,7 +217,7 @@ internal sealed class KafkaClusterDefinition
     public IReadOnlyList<string> ConsumerGroups { get; }
 
     /// <summary>
-    /// The cluster's bootstrap servers as a set: trimmed, whitespace removed, a URI form's scheme and trailing slashes dropped, lower-cased, empty entries dropped, ordinal-sorted and joined, or <see langword="null" /> when the
+    /// The cluster's bootstrap servers as a set: trimmed, whitespace removed, a URI form's scheme and any trailing slashes dropped, lower-cased, empty entries dropped, ordinal-sorted and joined, or <see langword="null" /> when the
     /// configuration names none. A key to compare clusters by, built from configuration alone - never shown, and nothing connects for it.
     /// </summary>
     public string? ServersKey { get; }
