@@ -1,7 +1,7 @@
 # Data Studio
 
 <!-- preview: remove at 3.0.0 -->
-> **Data Studio 3.0 is in preview** (`3.0.0-preview.6`) and targets the release candidates of Marten 10 and Wolverine 7.
+> **Data Studio 3.0 is in preview** (`3.0.0-preview.7`) and targets the release candidates of Marten 10 and Wolverine 7.
 > Install every package with `--prerelease`, and expect names and options to change before 3.0.0. For Marten 9 and
 > Wolverine 6, stay on 2.0.x. [docs/stability.md](https://github.com/lahma/marten-studio/blob/main/docs/stability.md)
 > says what is promised in the meantime.

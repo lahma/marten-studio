@@ -11,8 +11,6 @@
     <PackageTags>database;diagnostics</PackageTags>
     <Description>The database-neutral core under Data Studio's database modules: the store, database and tenant scope, the source seam over ADO.NET and the bounded log values. It has no ASP.NET Core and no database driver. A host does not reference it: DataStudio.Postgres.Diagnostics and the database kit (DataStudio.Database) bring it.</Description>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <!-- A new id has no release to compare with (3.0.0-preview.6 is its first): no baseline until the release that follows, as DataStudio.Kafka.Dekaf had in 3.0.0-preview.2. -->
-    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
     <!-- Selects the conditional Microsoft.Extensions.* rows in Directory.Packages.props, the engine's (AGENTS.md D3). -->
     <DataStudioDiagnosticsPinsExtensions>true</DataStudioDiagnosticsPinsExtensions>
   </PropertyGroup>
