@@ -189,7 +189,7 @@ internal static class DatabaseReach
     /// (<c>Cardinality == StaticMultiple</c>, whose other tenants have databases of their own); <c>Advanced.DefaultTenantUsageEnabled</c> is
     /// <see langword="false" /> (read now, so a host that turns it on after its tenancy keeps the condition); and the default tenant's
     /// own id is <c>*DEFAULT*</c>, which is what Marten's refusal of an untenanted session catches (<c>SessionOptions.Initialize</c>,
-    /// <c>V10.0.0-rc.5</c>). Then Marten refuses every untenanted session there unless it was opened with <c>AllowAnyTenant</c>, and what the
+    /// from <c>V10.0.0-rc.5</c>; rc.6 also refuses before it resolves a tenant). Then Marten refuses every untenanted session there unless it was opened with <c>AllowAnyTenant</c>, and what the
     /// database holds is its tenant's. <c>MultiTenantedDatabases</c> turns the flag off itself.
     /// <para>
     /// <b>What the lift widens.</b> A visitor allowed only <c>acme</c> no longer needs the database-wide grant, on <c>acme</c>'s database, to
@@ -202,10 +202,11 @@ internal static class DatabaseReach
     /// <b>The limits:</b> rows Marten cannot tell apart from the tenant's. Untenanted rows written before the flag was turned off, by a session
     /// opened with <c>AllowAnyTenant</c> (which <c>SessionOptions.ForDatabase</c> sets itself), are not told apart; a bulk insert with no tenant
     /// (<c>BulkInsertAsync</c>, <c>BulkInsertDocumentsAsync</c>, <c>BulkInsertEnlistTransactionAsync</c>, <c>BulkInsertEventsAsync</c>) is refused with the flag off from
-    /// <c>V10.0.0-rc.6</c>, the floor, and was not before it. Single-server tenancy has no default database to protect from that version: its <c>Default</c> throws, which
+    /// <c>V10.0.0-rc.6</c>, the floor, and was not before it. <b>Single-server tenancy</b> has no default database to protect from that version: its <c>Default</c> throws, which
     /// this reads as "no default database" (marten#6244), and it refuses a tenant-less session and a tenant-less bulk insert before it resolves a tenant. Its databases list their tenants
-    /// (marten#6245), so a database of it that lists exactly one tenant is that tenant's alone (task 5b4v), with the limits above. One that lists two (two tenants mapped to one database name) is
-    /// neither's, and a tenant id that is the name a tenant was mapped to opens that database as a tenant of its own, which lists it beside the first from then on. The condition is kept for a single database, conjoined or tenant-partitioned,
+    /// (marten#6245). <b>On a single-server tenancy a database is exclusively a tenant's only when the database's name equals that tenant's id</b> (ordinally, after the store's <c>TenantIdStyle</c>
+    /// correction: Marten's default naming, <see cref="IsNamedForItsTenant" />) <b>and it lists that tenant alone</b> (task 5b4v). A database that lists two tenants is neither's, and one a tenant was
+    /// mapped to with <c>InDatabaseNamed</c> under another name stays asked as a whole, because a tenant whose id is that name opens the database too, unlisted until it is resolved. The condition is kept for a single database, conjoined or tenant-partitioned,
     /// whose host turned the flag off: every tenant's session writes there. A tenancy with no default - <c>MasterTableTenancy</c> and
     /// <c>ShardedTenancy</c> throw from <c>Default</c> - has none to be.
     /// </para>
@@ -294,7 +295,7 @@ internal static class DatabaseReach
 
             string corrected = store.Options.TenantIdStyle.MaybeCorrectTenantId(tenantId);
 
-            if (!HoldsOnly(database, corrected))
+            if (!HoldsOnly(database, corrected) || !IsNamedForItsTenant(store, database, corrected))
             {
                 return false;
             }
@@ -448,6 +449,43 @@ internal static class DatabaseReach
         return tenants.Contains(tenantId, StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// On a single-server tenancy, whether the database is named for the tenant: Marten's default naming, where a tenant that no <c>InDatabaseNamed</c> mapped has a database named
+    /// by its id. Any other tenancy has no such rule and answers <see langword="true" />.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Why.</b> At <c>V10.0.0-rc.6</c> a tenant id in no mapping falls back to a database of the same name (<c>SingleServerMultiTenancy.databaseNameFor</c>, <c>SingleServerMultiTenancy.cs:176-179</c>),
+    /// and tenant resolution never checks whether that name is a database another tenant was mapped to (<c>GetTenant</c> and <c>GetTenantAsync</c>, <c>:134-174</c>; only <c>FindOrCreateDatabase</c> does,
+    /// <c>:200-218</c>). So with <c>WithTenants("x").InDatabaseNamed("db1")</c> a session for tenant <c>db1</c> writes into <c>db1</c>, and a fresh process lists it as <c>x</c>'s alone until something
+    /// resolves <c>db1</c>. A database whose name is its tenant's id can be reached, unlisted, only by that tenant: a tenant mapped to it is listed when the database is built (<c>:354-365</c>), and any
+    /// other id has a database of its own. One mapped with <c>InDatabaseNamed</c> to another name stays asked as a whole, as every release up to 3.0.0-preview.6 asked all of them.
+    /// </para>
+    /// <para>
+    /// <b>The name</b> is the database's own, read from the database Marten built: <c>IMartenDatabase.Id.Name</c>, the <c>Database</c> of the connection string the database opens (Weasel
+    /// <c>PostgresqlDatabase.cs:39</c> and <c>:49</c>, v10.0.0), which Weasel's <c>SingleServerDatabaseCollection</c> sets to the name it was asked for (<c>Migrations/SingleServerDatabaseCollection.cs:219-221</c>, the
+    /// name Marten passes as the database's identifier, <c>SingleServerMultiTenancy.cs:356</c>). Names are case-exact end to end (Weasel creates, looks up and caches by the exact name), so the comparison is
+    /// ordinal against the tenant id after <c>TenantIdStyle</c>'s correction. A name that cannot be read, or an empty one, answers <see langword="false" />: not knowing is the stricter question.
+    /// </para>
+    /// </remarks>
+    internal static bool IsNamedForItsTenant(IDocumentStore store, IMartenDatabase database, string correctedTenantId)
+    {
+        if (store.Options.Tenancy is not ISingleServerMultiTenancy)
+        {
+            return true;
+        }
+
+        try
+        {
+            string? name = database.Id?.Name;
+            return !string.IsNullOrEmpty(name) && string.Equals(name, correctedTenantId, StringComparison.Ordinal);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Whether a database lists exactly one tenant, and it is this one.</summary>
     /// <remarks>
     /// Copied before it is read: a sharded tenancy reconciles its databases' tenant lists whenever it
@@ -465,7 +503,7 @@ internal static class DatabaseReach
     /// <remarks>
     /// Read at decision time, from the configuration alone (no connection, no enumeration): the default tenant is a
     /// <c>Tenant</c> with a database, and <c>Advanced.DefaultTenantUsageEnabled</c> a flag. Marten's refusal is
-    /// <c>SessionOptions.Initialize</c> at <c>V10.0.0-rc.5</c>: with the flag off, a session whose tenant is null or whose <c>TenantId</c> is
+    /// <c>SessionOptions.Initialize</c> from <c>V10.0.0-rc.5</c> (rc.6 also refuses before it resolves a tenant): with the flag off, a session whose tenant is null or whose <c>TenantId</c> is
     /// <c>*DEFAULT*</c> throws <c>DefaultTenantUsageDisabledException</c>, unless it was opened with <c>AllowAnyTenant</c>. It is the
     /// default <em>tenant's</em> own id that decides whether the refusal covers the default database: a static tenancy's <c>AsDefault()</c>
     /// builds <c>new Tenant(*DEFAULT*, database)</c>, which it covers; single-server tenancy's <c>Default</c> was, up to <c>V10.0.0-rc.5</c>, its first resolved

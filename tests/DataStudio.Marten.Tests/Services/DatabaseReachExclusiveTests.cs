@@ -126,6 +126,50 @@ public class DatabaseReachExclusiveTests
         await AgreesAsync(store, database, "acme", listed, expected: false, because: "every tenant's session writes into a single database, even one that lists exactly this tenant");
     }
 
+    /// <summary>
+    /// Task 5b4v, single-server half, F1 of REVIEW-690-C: on a single-server tenancy a database that lists exactly one tenant is exclusively that tenant's only when the database's name is the
+    /// tenant's id (Marten's default naming), ordinally and after <c>TenantIdStyle</c>'s correction. A database a tenant was mapped to under another name is also opened, unlisted, by a tenant whose id is
+    /// that name. The databases are built over fakes of the host, nothing connects.
+    /// </summary>
+    [Fact]
+    public async Task On_a_single_server_tenancy_a_database_is_exclusive_only_to_the_tenant_it_is_named_for()
+    {
+        await using DocumentStore store = DocumentStore.For(static options => options.MultiTenantedWithSingleServer(One, static tenancy => tenancy.WithTenants("acme")));
+
+        MartenDatabase named = SingleServerDatabase(store, "acme", "acme");
+        MartenDatabase mapped = SingleServerDatabase(store, "db1", "acme");
+        MartenDatabase otherCase = SingleServerDatabase(store, "ACME", "acme");
+        MartenDatabase twoTenants = SingleServerDatabase(store, "acme", "acme", "globex");
+
+        DatabaseReach.IsExclusivelyTenants(store, named, "acme", [named]).Should().BeTrue("the database is named for the one tenant it lists");
+        DatabaseReach.IsExclusivelyTenants(store, mapped, "acme", [mapped]).Should().BeFalse("it lists the one tenant, but a tenant named db1 opens it too");
+        DatabaseReach.IsExclusivelyTenants(store, otherCase, "acme", [otherCase]).Should().BeFalse("database names are case-exact, so ACME is not acme's");
+        DatabaseReach.IsExclusivelyTenants(store, twoTenants, "acme", [twoTenants]).Should().BeFalse("it lists two tenants");
+    }
+
+    /// <summary>The name is compared with the tenant id as the store corrects it, which is how every tenancy stores a tenant.</summary>
+    [Fact]
+    public async Task The_name_rule_compares_after_the_tenant_id_style_correction()
+    {
+        await using DocumentStore store = DocumentStore.For(static options =>
+        {
+            options.MultiTenantedWithSingleServer(One, static tenancy => tenancy.WithTenants("acme"));
+            options.TenantIdStyle = TenantIdStyle.ForceLowerCase;
+        });
+
+        MartenDatabase named = SingleServerDatabase(store, "acme", "acme");
+
+        DatabaseReach.IsExclusivelyTenants(store, named, "Acme", [named]).Should().BeTrue("the style corrects Acme to acme, the database's name and its listed tenant");
+    }
+
+    /// <summary>A database over a connection string whose <c>Database</c> is its name, as Weasel's single-server collection builds it, listing <paramref name="tenants" />.</summary>
+    private static MartenDatabase SingleServerDatabase(DocumentStore store, string name, params string[] tenants)
+    {
+        MartenDatabase database = new(store.Options, Npgsql.NpgsqlDataSource.Create($"Host=scope2-single-server.invalid;Database={name};Username=u;Password=p"), name);
+        database.TenantIds.AddRange(tenants);
+        return database;
+    }
+
     [Fact]
     public async Task A_sharded_tenancy_is_pooled_by_design_and_nothing_in_it_is_exclusive()
     {
