@@ -11,8 +11,6 @@
     <PackageTags>sqlite;database;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
     <Description>The SQLite pages of Data Studio: an embeddable Blazor Server admin UI for the SQLite databases an ASP.NET Core application already registers.</Description>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <!-- A new id has no release to compare with (3.0.0-preview.6 is its first): no baseline until the release that follows, as DataStudio.Database and DataStudio.Database.Core have. -->
-    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
     <!-- Selects the conditional Microsoft.Data.Sqlite.Core PackageVersion row in Directory.Packages.props (AGENTS.md D3). -->
     <DataStudioSqlitePinsSqlite>true</DataStudioSqlitePinsSqlite>
   </PropertyGroup>

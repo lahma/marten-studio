@@ -37,9 +37,9 @@ public class SqlitePackReadinessTests
 
         File.Exists(RepositoryRoot.Combine("src", Module, "README.md")).Should().BeTrue();
 
-        // A new id has no release to compare with: the baseline is emptied in the project until the release after the first one.
+        // The id has had a release (3.0.0-preview.6, its first), so the project inherits Directory.Build.props' baseline, the last release's, like every package.
         Project.Descendants().Where(static x => x.Name.LocalName == "PackageValidationBaselineVersion")
-            .Should().ContainSingle().Which.Value.Should().BeEmpty("3.0.0-preview.6 is the first release of the id, so there is nothing to compare with");
+            .Should().BeEmpty("the baseline is Directory.Build.props' alone, the same for every package that has had a release");
     }
 
     [Theory]

@@ -11,8 +11,6 @@
     <PackageTags>fisher;sqlite;event-sourcing;document-database;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
     <Description>The Fisher pages of Data Studio: an embeddable Blazor Server admin UI for the Fisher stores an ASP.NET Core application already registers.</Description>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <!-- A new id has no release to compare with (3.0.0-preview.6 is its first): no baseline until the release that follows, as DataStudio.Sqlite and DataStudio.JasperFx have. -->
-    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <PropertyGroup>

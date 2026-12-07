@@ -11,8 +11,6 @@
     <PackageTags>database;admin;dashboard;ui;blazor;aspnetcore</PackageTags>
     <Description>The pages and services every Data Studio database module shares: the database browser, the row grid, the SQL console's page, Relationships, Find, the scope selector and the module's rail. A host does not reference it: a database module (DataStudio.Postgres, DataStudio.Marten, DataStudio.Sqlite, DataStudio.Fisher) brings it.</Description>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <!-- A new id has no release to compare with (3.0.0-preview.6 is its first): no baseline until the release that follows, as DataStudio.Database.Core has. -->
-    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <PropertyGroup>
