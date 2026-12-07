@@ -48,6 +48,7 @@ public class DekafBootstrapAddressTests
     [InlineData("plaintext://127.0.0.1:1/", "other:1")]
     [InlineData("plaintext://127.0.0.1:1/", "plaintext://other:1/")]
     [InlineData("127.0.0.1:1", "plaintext://127.0.0.1:2/")]
+    [InlineData("ς.example:1", "σ.example:1")]
     public void A_callback_that_names_other_servers_still_refuses_the_cluster(string servers, string other)
     {
         List<string> consumer = Validate(Side(servers, new Action<DekafBuilder>(b => b.WithBootstrapServers(other))), Side(servers, callback: null));
@@ -77,9 +78,18 @@ public class DekafBootstrapAddressTests
     [Fact]
     public void The_endpoint_carries_dekafs_text_and_nothing_else_of_the_connection_changes()
     {
-        DekafEndpoint endpoint = DekafClientSettings.AdminProbe(Side(" plaintext://A.example:1/ , b.example:2,,[::1]:3 ", callback: null), null).Endpoint;
+        Action<AdminClientBuilder> callback = static _ => { };
+        KafkaNeutralEndpoint side = new(" plaintext://A.example:1/ , b.example:2,,[::1]:3 ", "host", UseTls: true, KafkaSaslMechanism.Plain, "u", "p") { ClientCallback = callback };
+
+        DekafEndpoint endpoint = DekafClientSettings.AdminProbe(side, null).Endpoint;
 
         endpoint.BootstrapServers.Should().Equal("A.example:1", "b.example:2", "[::1]:3");
+        endpoint.ClientId.Should().Be(DekafClientSettings.ClientId("host"));
+        endpoint.UseTls.Should().BeTrue();
+        endpoint.Sasl.Should().Be(KafkaSaslMechanism.Plain);
+        endpoint.Username.Should().Be("u");
+        endpoint.Password.Should().Be("p");
+        endpoint.Callback.Should().BeSameAs(callback);
     }
 
     [Theory]
