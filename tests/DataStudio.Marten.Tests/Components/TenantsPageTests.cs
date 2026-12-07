@@ -113,6 +113,25 @@ public class TenantsPageTests
     }
 
     [Fact]
+    public async Task A_database_that_is_not_one_tenants_alone_says_where_its_collections_that_are_not_tenanted_are_counted_and_only_when_the_service_says_so()
+    {
+        (StudioComponentContext said, _) = await StartAsync(static (_, _) => new TenantOverview { Rows = [FakeTenantOverviewService.Row("acme")], UntenantedNotCounted = true });
+        (StudioComponentContext quiet, _) = await StartAsync(static (_, _) => new TenantOverview { Rows = [FakeTenantOverviewService.Row("acme")] });
+        await using StudioComponentContext ownedSaid = said;
+        await using StudioComponentContext ownedQuiet = quiet;
+
+        IRenderedComponent<Tenants> saidPage = said.Render<Tenants>();
+        IRenderedComponent<Tenants> quietPage = quiet.Render<Tenants>();
+        saidPage.WaitForAssertion(() => saidPage.FindAll("tr.ms-table-row").Should().ContainSingle());
+        quietPage.WaitForAssertion(() => quietPage.FindAll("tr.ms-table-row").Should().ContainSingle());
+
+        saidPage.Find(".ms-tenants-untenanted-uncounted").TextContent
+            .Should().Be("A tenant's row counts the collections that are not tenanted only where its database is that tenant's alone; the others are counted on their database's own pages.");
+        quietPage.FindAll(".ms-tenants-untenanted-uncounted").Should().BeEmpty();
+        saidPage.FindAll(".ms-tenants-shared-row").Should().BeEmpty("a store of several databases has no footer: the service gave none");
+    }
+
+    [Fact]
     public async Task A_store_whose_events_are_not_kept_per_tenant_says_why_the_event_columns_are_dashes_once_and_not_in_a_tooltip()
     {
         (StudioComponentContext context, _) = await StartAsync(static (_, _) => new TenantOverview

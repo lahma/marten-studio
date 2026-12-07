@@ -35,6 +35,8 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
 
     private const string Events = "app_events";
 
+    private const string PlainSchema = "app_plain";
+
     private static readonly StudioScope Scope = new("default", string.Empty, null);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -329,6 +331,113 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
         overview.HasNext.Should().BeTrue();
     }
 
+    /// <summary>
+    /// Task rcz3, on a live store of several databases: <c>acme</c> alone in one, <c>globex</c> and <c>initech</c> sharing another, each holding a conjoined collection and one that is not tenanted. Whose a collection
+    /// that is not tenanted is depends on the database: <c>acme</c>'s row counts both of its database's collections, there is no footer whichever database is selected, and the sentence on where the others are counted is said.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_store_of_several_databases_has_no_footer_counts_a_tenants_own_database_whole_and_says_where_the_others_are()
+    {
+        await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "rcz3_a", Prefix + "rcz3_b"], Token);
+        string first = owned[0];
+        string second = owned[1];
+
+        void Configure(StoreOptions options)
+        {
+            options.MultiTenantedDatabases(tenancy =>
+            {
+                tenancy.AddMultipleTenantDatabase(first, "rcz3-a").ForTenants(Acme);
+                tenancy.AddMultipleTenantDatabase(second, "rcz3-b").ForTenants(Globex, Initech);
+            });
+
+            Documents(options);
+
+            // A schema of its own, so the exclusive row's read has to take the untenanted collections' schemas as well as the conjoined ones' to count it.
+            options.Schema.For<TenancyPlain>().DatabaseSchemaName(PlainSchema);
+        }
+
+        await using (DocumentStore seed = DocumentStore.For(Configure))
+        {
+            await seed.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
+            await WriteAsync(seed, Acme, 100, plain: 100);
+            await WriteAsync(seed, Globex, 30, plain: 30);
+            await WriteAsync(seed, Initech, 5, plain: 5);
+        }
+
+        foreach (string database in new[] { first, second })
+        {
+            await TenancyDatabases.ExecuteAsync(database, $"analyze {Schema}.mt_doc_tenancy_note; analyze {PlainSchema}.mt_doc_tenancyplain; analyze {Events}.mt_events; analyze {Events}.mt_streams;", Token);
+        }
+
+        ServerSnapshot before = await SnapshotAsync(owned);
+
+        await using TenancyStudio studio = TenancyStudio.Start(Configure, studio: Activity);
+        await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
+        ITenantOverviewService service = circuit.ServiceProvider.GetRequiredService<ITenantOverviewService>();
+
+        TenantOverview overview = await service.GetAsync(Scope, new TenantOverviewRequest(), Token);
+
+        overview.Rows.Select(static x => x.TenantId).Should().Equal(Acme, Globex, Initech);
+        overview.Shared.Should().BeNull("an untenanted collection is shared by every tenant only where there is one database");
+
+        TenantRow acme = overview.Rows[0];
+        acme.Placement.Should().Be(TenantPlacement.OwnDatabase);
+        acme.ReadProblem.Should().BeNull();
+        Estimate(acme.Documents).Should().BeInRange(160, 240, "acme's database is acme's: its 100 conjoined documents and its 100 that are not tenanted");
+
+        overview.Rows.Skip(1).Should().OnlyContain(static x => x.Placement == TenantPlacement.SharedTables && x.ReadProblem == null);
+        overview.UntenantedNotCounted.Should().BeTrue("the database globex and initech share holds a collection that is not tenanted, which is nobody's row and nobody's footer");
+
+        // The figure does not change with the database the visitor selected.
+        foreach (string database in overview.Rows.Select(static x => x.DatabaseId).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            TenantOverview selected = await service.GetAsync(new StudioScope("default", database, null), new TenantOverviewRequest(), Token);
+            selected.Shared.Should().BeNull("selected: " + database);
+        }
+
+        // One Activity entry for each database's volumes, and nothing for a footer.
+        StudioActionLogService log = studio.Services.GetRequiredService<StudioActionLogService>();
+        log.GetLatest().Select(static x => x.Action).Should().Equal(
+            [TenantOverviewService.AuditAction, TenantOverviewService.AuditAction],
+            "one entry per database read, once per circuit, and none for a footer");
+
+        before.ShouldBeUnchangedIn(await SnapshotAsync(owned));
+    }
+
+    /// <summary>The control: a store with one database keeps its footer, whose collections every tenant does share.</summary>
+    [PostgresFact]
+    public async Task A_store_of_one_database_keeps_its_footer_of_the_collections_every_tenant_shares()
+    {
+        await using OwnedDatabases owned = await OwnedDatabases.CreateAsync(postgres, [Prefix + "rcz3_single"], Token);
+        string database = owned[0];
+
+        void Configure(StoreOptions options)
+        {
+            options.Connection(database);
+            Documents(options);
+            options.Schema.For<TenancyPlain>().DatabaseSchemaName(PlainSchema);
+        }
+
+        await using (DocumentStore seed = DocumentStore.For(Configure))
+        {
+            await seed.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
+            await WriteAsync(seed, Acme, 10, plain: 50);
+            await WriteAsync(seed, Globex, 10, plain: 50);
+        }
+
+        await TenancyDatabases.ExecuteAsync(database, $"analyze {Schema}.mt_doc_tenancy_note; analyze {PlainSchema}.mt_doc_tenancyplain;", Token);
+
+        await using TenancyStudio studio = TenancyStudio.Start(Configure, studio: Activity);
+        await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
+        TenantOverview overview = await circuit.ServiceProvider.GetRequiredService<ITenantOverviewService>()
+            .GetAsync(Scope, new TenantOverviewRequest(), Token);
+
+        overview.Shared.Should().NotBeNull();
+        overview.Shared!.Collections.Should().Be(1);
+        Estimate(overview.Shared.Documents).Should().BeInRange(80, 120, "both tenants' untenanted documents, counted whole");
+        overview.UntenantedNotCounted.Should().BeFalse("the footer counts them");
+    }
+
     private static void Activity(MartenOptions options) =>
         options.Capabilities = new MartenCapabilities { ViewDatabaseActivity = true };
 
@@ -340,9 +449,15 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
         options.Events.AddEventType<TenancyNoteWritten>();
     }
 
-    private static async Task WriteAsync(DocumentStore store, string tenantId, int documents)
+    private static async Task WriteAsync(DocumentStore store, string tenantId, int documents, int plain = 0)
     {
         await using IDocumentSession session = store.LightweightSession(tenantId);
+
+        // Not tenanted: a row of whichever database the tenant's session is in.
+        for (int i = 0; i < plain; i++)
+        {
+            session.Store(new TenancyPlain { Id = Guid.NewGuid() });
+        }
 
         for (int i = 0; i < documents; i++)
         {
@@ -362,4 +477,11 @@ public class TenantOverviewLiveTests(PostgresFixture postgres)
         cell.Text.Should().StartWith("~", "a number, not a dash: " + cell.Title);
         return double.Parse(cell.Text.TrimStart('~').TrimEnd('+'), NumberStyles.Number, CultureInfo.InvariantCulture);
     }
+}
+
+/// <summary>A document type that is not tenanted: no tenant column, a row of the database the session is in.</summary>
+public class TenancyPlain
+{
+    /// <summary>The identity.</summary>
+    public Guid Id { get; set; }
 }

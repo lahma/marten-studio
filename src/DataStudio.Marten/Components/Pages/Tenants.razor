@@ -108,6 +108,11 @@
             {
                 <p class="ms-muted ms-tenants-shared-projections">Projections run every tenant's events together in this store.</p>
             }
+
+            @if (view.UntenantedNotCounted)
+            {
+                <p class="ms-muted ms-tenants-untenanted-uncounted">@TenantOverviewService.UntenantedNotCountedNote</p>
+            }
         </div>
 
         @if (view.ListUnavailable)

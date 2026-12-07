@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using JasperFx.Descriptors;
 using JasperFx.MultiTenancy;
 
 using Marten;
@@ -226,10 +227,24 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             }
         }
 
-        TenantSharedRow? shared = await SharedRowAsync(store, resolved.Database, budget.Token, cancellationToken).ConfigureAwait(false);
+        // The footer: the collections no tenant owns, counted whole. An untenanted collection is shared by every tenant only where there is one database, so only a store with one database has a footer, and
+        // only there is anything read for it (not even a gate is asked on any other store). On a store of several databases the same collections belong to the database they are in: a database that is one
+        // tenant's has them counted in that tenant's row (ReadExclusiveAsync), and any other database is not one tenant's (the module's rule cannot call it so: several tenants share it, or an untenanted session reaches it, or the tenancy keeps no list of its tenants), so the page says only where they are counted (below), from configuration alone. The figure
+        // therefore never changes with the database the visitor selected.
+        bool singleDatabase = store.Options.Tenancy.Cardinality == DatabaseCardinality.Single;
+        TenantSharedRow? shared = singleDatabase
+            ? await SharedRowAsync(layout, resolved.Database, budget.Token, cancellationToken).ConfigureAwait(false)
+            : null;
 
+        // A row of a database that is not one tenant's alone, on a store of several databases, whose collections that are not tenanted are in nobody's row and nobody's footer.
+        bool untenantedUncounted = !singleDatabase
+            && layout.Untenanted.Count > 0
+            && drafts.Exists(static x => x.Database is not null && !x.Exclusive);
+
+        // The caption is as loose as the conjoined one beside it: it follows the page's rows, not the gate of the one database a row is in, so a page that read an exclusive database's volumes below the gate of
+        // another says it too. A caption that over-says is the safer way to be wrong about estimates that include soft-deleted rows.
         List<string> captions = [];
-        if (anyVolumes && layout.Documents.Any(static x => x.SoftDeleted))
+        if (anyVolumes && (layout.Documents.Any(static x => x.SoftDeleted) || (drafts.Exists(static x => x.Exclusive) && layout.Untenanted.Any(static x => x.SoftDeleted))))
         {
             captions.Add("includes soft-deleted documents");
         }
@@ -259,6 +274,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             ProjectionsAreShared = drafts.Any(static x => x.Database is not null && x.Projections is null && x.Placement != TenantPlacement.OwnDatabase),
             Captions = captions,
             Shared = shared,
+            UntenantedNotCounted = untenantedUncounted,
         };
     }
 
@@ -404,35 +420,46 @@ internal sealed class TenantOverviewService : ITenantOverviewService
     // The layout of the store's tenanted tables
     // -------------------------------------------------------------------------------------------------
 
-    private sealed record DocumentTable(string Schema, string Table, bool SoftDeleted);
+    internal sealed record DocumentTable(string Schema, string Table, bool SoftDeleted);
 
-    private sealed record Layout(
+    /// <summary>What the store's visible collections are, by how they are tenanted, and how its event store is kept.</summary>
+    /// <param name="Documents">The conjoined collections: a row each tenant owns.</param>
+    /// <param name="Untenanted">The other visible collections: not tenanted, so whose they are depends on the database they are in.</param>
+    /// <param name="EventSchema">The schema of the event store's tables.</param>
+    /// <param name="EventsConjoined">Whether the event store keeps a row per tenant.</param>
+    /// <param name="EventsPartitioned">Whether the event store is partitioned by tenant.</param>
+    /// <param name="DocumentsPartitioned">Whether the conjoined collections are partitioned by tenant.</param>
+    internal sealed record Layout(
         IReadOnlyList<DocumentTable> Documents,
+        IReadOnlyList<DocumentTable> Untenanted,
         string EventSchema,
         bool EventsConjoined,
         bool EventsPartitioned,
-        bool DocumentsPartitioned);
+        bool DocumentsPartitioned)
+    {
+        /// <summary>Every collection of a database that is one tenant's alone: its conjoined ones and its untenanted ones, all the tenant's.</summary>
+        public IReadOnlyList<DocumentTable> WholeDatabase { get; } = [.. Documents, .. Untenanted];
+    }
 
-    private Layout LayoutOf(IDocumentStore store)
+    internal Layout LayoutOf(IDocumentStore store)
     {
         List<DocumentTable> documents = [];
+        List<DocumentTable> untenanted = [];
 
         foreach (IDocumentType documentType in DocumentDataService.VisibleDocumentTypesOf(store, options.Value.IsDocumentTypeVisible))
         {
-            if (documentType.TenancyStyle != TenancyStyle.Conjoined)
-            {
-                continue;
-            }
+            // Conjoined collections are the tenants' own rows; every other visible collection is not tenanted, and who it belongs to depends on the database (see the footer, and an exclusive row).
+            List<DocumentTable> into = documentType.TenancyStyle == TenancyStyle.Conjoined ? documents : untenanted;
 
             DocumentTableInfo info = DocumentTableInfo.FromDocumentType(documentType);
 
             // Subclasses share their root's table and count once.
-            DocumentTable? existing = documents.Find(x => string.Equals(x.Schema, info.Schema, StringComparison.Ordinal)
+            DocumentTable? existing = into.Find(x => string.Equals(x.Schema, info.Schema, StringComparison.Ordinal)
                 && string.Equals(x.Table, info.Table, StringComparison.Ordinal));
 
             if (existing is null)
             {
-                documents.Add(new DocumentTable(info.Schema, info.Table, info.SoftDeleteEnabled));
+                into.Add(new DocumentTable(info.Schema, info.Table, info.SoftDeleteEnabled));
             }
         }
 
@@ -440,6 +467,7 @@ internal sealed class TenantOverviewService : ITenantOverviewService
 
         return new Layout(
             documents,
+            untenanted,
             store.Options.Events.DatabaseSchemaName,
             store.Options.Events.TenancyStyle == TenancyStyle.Conjoined,
             store.Options.Events.UseTenantPartitionedEvents,
@@ -497,6 +525,10 @@ internal sealed class TenantOverviewService : ITenantOverviewService
 
     /// <summary>Why ~Events, ~Streams and Last event are a dash for a tenant of a store whose event store is not kept per tenant.</summary>
     internal const string EventsNotPerTenantReason = "The event store is not kept per tenant.";
+
+    /// <summary>The Tenants page's one sentence on the collections that are not tenanted, in a database that is not one tenant's alone: no footer counts them and no tenant's row does.</summary>
+    internal const string UntenantedNotCountedNote =
+        "A tenant's row counts the collections that are not tenanted only where its database is that tenant's alone; the others are counted on their database's own pages.";
 
     private static readonly TenantCell NotRead = TenantCell.Dash("not read");
 
@@ -593,8 +625,10 @@ internal sealed class TenantOverviewService : ITenantOverviewService
         List<RowDraft> rows,
         CancellationToken cancellationToken)
     {
+        // The database is this tenant's alone, so its collections that are not tenanted are the tenant's too, and the row counts every one of them whole beside its conjoined ones, as one row counts a whole
+        // single-file database. The same statement, behind the same gate (ViewDatabaseActivity) and under the same ledger entry as the conjoined estimates: nothing more is read, only more tables of it.
         HashSet<string> schemas = new(StringComparer.Ordinal) { layout.EventSchema };
-        foreach (DocumentTable table in layout.Documents)
+        foreach (DocumentTable table in layout.WholeDatabase)
         {
             schemas.Add(table.Schema);
         }
@@ -603,12 +637,9 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             .EstimateAllAsync(connection, [.. schemas], CommandTimeoutSeconds, cancellationToken)
             .ConfigureAwait(false);
 
-        const string Whole = "every row of this database";
+        const string Whole = WholeDatabaseTitle; // the events' and streams' title as the documents'
 
-        TenantCell documents = EstimateCell(
-            layout.Documents.Select(x => estimates.TryGetValue(DocumentBrowseQueries.Key(x.Schema, x.Table), out var e) ? (long?) e.Rows : null).ToList(),
-            Whole,
-            "no conjoined collection");
+        TenantCell documents = WholeDatabaseDocuments(layout, estimates);
         TenantCell events = EstimateCell([Lookup(estimates, layout.EventSchema, EventTableInfo.EventsTable)], Whole, "no event storage yet");
         TenantCell streams = EstimateCell([Lookup(estimates, layout.EventSchema, EventTableInfo.StreamsTable)], Whole, "no event storage yet");
 
@@ -624,6 +655,12 @@ internal sealed class TenantOverviewService : ITenantOverviewService
             row.LastEvent = last;
         }
     }
+
+    /// <summary>The ~Documents cell of a database that is one tenant's alone: every collection of it, conjoined or not, from the one statement's estimates.</summary>
+    internal static TenantCell WholeDatabaseDocuments(Layout layout, IReadOnlyDictionary<string, DocumentBrowseQueries.TableEstimate> estimates) =>
+        EstimateCell([.. layout.WholeDatabase.Select(x => Lookup(estimates, x.Schema, x.Table))], WholeDatabaseTitle, "no collection");
+
+    private const string WholeDatabaseTitle = "every row of this database";
 
     private static long? Lookup(IReadOnlyDictionary<string, DocumentBrowseQueries.TableEstimate> estimates, string schema, string table) =>
         estimates.TryGetValue(DocumentBrowseQueries.Key(schema, table), out var e) ? e.Rows : null;
@@ -1019,28 +1056,17 @@ internal sealed class TenantOverviewService : ITenantOverviewService
     // The footer, and the audit
     // -------------------------------------------------------------------------------------------------
 
-    /// <summary>Whole-table estimates of the visible single-tenanted collections of the scope's database: shared by every tenant.</summary>
+    /// <summary>
+    /// Whole-table estimates of the visible collections that are not tenanted, in the store's one database: shared by every tenant. Called for a store with one database only (an untenanted collection of a
+    /// database of several is that database's, not every tenant's).
+    /// </summary>
     private async Task<TenantSharedRow?> SharedRowAsync(
-        IDocumentStore store,
+        Layout layout,
         IMartenDatabase database,
         CancellationToken cancellationToken,
         CancellationToken callerToken)
     {
-        List<(string Schema, string Table)> tables = [];
-
-        foreach (IDocumentType documentType in DocumentDataService.VisibleDocumentTypesOf(store, options.Value.IsDocumentTypeVisible))
-        {
-            if (documentType.TenancyStyle == TenancyStyle.Conjoined)
-            {
-                continue;
-            }
-
-            DocumentTableInfo info = DocumentTableInfo.FromDocumentType(documentType);
-            if (!tables.Contains((info.Schema, info.Table)))
-            {
-                tables.Add((info.Schema, info.Table));
-            }
-        }
+        List<(string Schema, string Table)> tables = [.. layout.Untenanted.Select(static x => (x.Schema, x.Table))];
 
         if (tables.Count == 0)
         {
