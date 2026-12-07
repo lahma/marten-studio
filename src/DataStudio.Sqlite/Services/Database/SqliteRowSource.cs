@@ -229,7 +229,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
                 connection =>
                 {
                     SqliteTransaction transaction = connection.BeginTransaction(deferred: true);
-                    SqliteRowTransaction rows = new(connection, timeProvider, source, started, settings.QueryTimeout);
+                    SqliteRowTransaction rows = new(connection, timeProvider, source, started, settings.QueryTimeout, cancellationToken);
                     T result;
 
                     try
@@ -269,8 +269,10 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
-    /// <summary>The reads of one guarded call, on its one connection.</summary>
-    private sealed class SqliteRowTransaction(SqliteConnection connection, TimeProvider timeProvider, SqliteRowSource source, long started, TimeSpan callBudget) : IDatabaseRowTransaction
+    /// <summary>
+    /// The reads of one guarded call, on its one connection. <c>callToken</c> is the call's own token, the one the runner interrupts on: a check's interrupt is the caller's, and no limit of the check's, when that one is cancelled.
+    /// </summary>
+    private sealed class SqliteRowTransaction(SqliteConnection connection, TimeProvider timeProvider, SqliteRowSource source, long started, TimeSpan callBudget, CancellationToken callToken) : IDatabaseRowTransaction
     {
         /// <summary>What the call keeps back from a check's limit, so that the check ends before the runner's own interrupt of the whole call does.</summary>
         private static readonly TimeSpan Margin = TimeSpan.FromMilliseconds(100);
@@ -428,7 +430,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
             try
             {
                 // Each check is held to its own limit inside the call's: a check the limit stopped fails alone, and the checks after it still run.
-                T value = SqliteStatementLimit.Run(connection, limit, timeProvider, () => Scalar<T>(statement), cancellationToken);
+                T value = SqliteStatementLimit.Run(connection, limit, timeProvider, () => Scalar<T>(statement), callToken);
                 return Task.FromResult<(bool, T, TableRowError?)>((true, value, null));
             }
             catch (StudioSourceTimeoutException) when (limit < budget.PerStatement)
@@ -483,7 +485,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
 
             try
             {
-                bool above = SqliteStatementLimit.Run(connection, limit, timeProvider, () => Probe(schema, name, threshold), cancellationToken);
+                bool above = SqliteStatementLimit.Run(connection, limit, timeProvider, () => Probe(schema, name, threshold), callToken);
                 return Task.FromResult<(bool, bool, TableRowError?)>((true, above, null));
             }
             catch (StudioSourceTimeoutException) when (limit < budget.PerStatement)

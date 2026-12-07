@@ -574,9 +574,9 @@ public sealed class SqliteRowSourceTests : IDisposable
     [Fact]
     public async Task A_check_with_its_own_binding_limit_the_runners_interrupt_reached_first_is_charged_and_the_next_check_is_not_run()
     {
-        // The check's own limit (800 ms) is under what the call has left (900 ms), so it is the binding one; its timer is held back past the runner's one second.
-        using ServiceProvider short_ = SqliteHost.Build(static o => o.QueryTimeout = TimeSpan.FromSeconds(1));
-        SqliteRowSource source = new(short_.GetRequiredService<IDatabaseSettings>(), new LateCheckTimers(TimeSpan.FromSeconds(1), Late));
+        // The check's own limit (800 ms) is under what the call has left (1.9 s), so it is the binding one even if the setup of the call takes a second under load; its timer is held back to 2.8 s, past the runner's two.
+        using ServiceProvider short_ = SqliteHost.Build(static o => o.QueryTimeout = TimeSpan.FromSeconds(2));
+        SqliteRowSource source = new(short_.GetRequiredService<IDatabaseSettings>(), new LateCheckTimers(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2)));
         ReferenceBudget budget = Budget(TimeSpan.FromMilliseconds(800));
         budget.Start();
         SqliteRowStatement runaway = new(RunawaySql, [], SqliteRowLayout.Scalar);
