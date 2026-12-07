@@ -21,8 +21,9 @@ internal static class SqliteStatementLimit
     /// <param name="limit">The longest the statement may run.</param>
     /// <param name="timeProvider">The clock of the limit.</param>
     /// <param name="statement">The statement, run to its end and materialized.</param>
+    /// <param name="cancellationToken">The caller's: an interrupt while it is cancelled is the caller's, and is not the limit running out.</param>
     /// <exception cref="StudioSourceTimeoutException">The limit ran out.</exception>
-    public static T Run<T>(SqliteConnection connection, TimeSpan limit, TimeProvider timeProvider, Func<T> statement)
+    public static T Run<T>(SqliteConnection connection, TimeSpan limit, TimeProvider timeProvider, Func<T> statement, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(statement);
@@ -30,7 +31,6 @@ internal static class SqliteStatementLimit
         using CancellationTokenSource timer = new(limit, timeProvider);
         Lock gate = new();
         bool finished = false;
-        bool ranOut = false;
 
         using CancellationTokenRegistration registration = timer.Token.Register(() =>
         {
@@ -39,7 +39,6 @@ internal static class SqliteStatementLimit
                 // Never once the statement is over: the interrupt of the next one would be this one's.
                 if (!finished && connection.Handle is { } handle)
                 {
-                    ranOut = true;
                     raw.sqlite3_interrupt(handle);
                 }
             }
@@ -49,23 +48,15 @@ internal static class SqliteStatementLimit
         {
             return statement();
         }
-        catch (SqliteException exception) when (exception.SqliteErrorCode == InterruptedCode)
+        catch (SqliteException exception) when (exception.SqliteErrorCode == InterruptedCode && !cancellationToken.IsCancellationRequested)
         {
-            bool timedOut;
-
-            lock (gate)
-            {
-                timedOut = ranOut;
-            }
-
-            if (timedOut)
-            {
-                throw new StudioSourceTimeoutException(
-                    "A check of the SQLite database did not finish within " + SqliteReadConnection.Seconds(limit) + " s and was stopped.",
-                    exception);
-            }
-
-            throw;
+            // An interrupt the caller did not ask for is this limit running out, whichever timer's callback ran first. The only other source is the runner's budget, and the
+            // caller gives a check a limit at least a margin short of what the call has left, so when the runner's interrupt arrives this limit has passed by the clock: which of
+            // the two callbacks the thread pool ran first, on a loaded machine, is not the clock's order and must not decide the outcome (task 84f5). A cancelled caller
+            // is not caught here: the exception leaves for the runner, which ends the call with OperationCanceledException.
+            throw new StudioSourceTimeoutException(
+                "A check of the SQLite database did not finish within " + SqliteReadConnection.Seconds(limit) + " s and was stopped.",
+                exception);
         }
         finally
         {

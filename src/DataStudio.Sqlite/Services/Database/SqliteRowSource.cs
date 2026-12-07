@@ -228,12 +228,41 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
                 database,
                 connection =>
                 {
-                    using SqliteTransaction _ = connection.BeginTransaction(deferred: true);
+                    SqliteTransaction transaction = connection.BeginTransaction(deferred: true);
                     SqliteRowTransaction rows = new(connection, timeProvider, source, started, settings.QueryTimeout);
+                    T result;
 
-                    return work(rows, cancellationToken).GetAwaiter().GetResult();
+                    try
+                    {
+                        result = work(rows, cancellationToken).GetAwaiter().GetResult();
+                    }
+                    catch
+                    {
+                        EndRead(transaction);
+                        throw;
+                    }
+
+                    // The work has its result, and ending the read transaction cannot turn it into a failure (task 84f5).
+                    EndRead(transaction);
+
+                    return result;
                 },
                 cancellationToken);
+        }
+
+        /// <summary>
+        /// Ends the read transaction. The runner's pump repeats its interrupt once the call's budget has run out, and it can land on this end: that interrupt is ignored, because
+        /// the runner disposes the connection next and that ends the read transaction. Any other failure of the end propagates.
+        /// </summary>
+        private static void EndRead(SqliteTransaction transaction)
+        {
+            try
+            {
+                transaction.Dispose();
+            }
+            catch (SqliteException exception) when (exception.SqliteErrorCode == SqliteResultCodes.Interrupt)
+            {
+            }
         }
 
         /// <inheritdoc />
@@ -399,7 +428,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
             try
             {
                 // Each check is held to its own limit inside the call's: a check the limit stopped fails alone, and the checks after it still run.
-                T value = SqliteStatementLimit.Run(connection, limit, timeProvider, () => Scalar<T>(statement));
+                T value = SqliteStatementLimit.Run(connection, limit, timeProvider, () => Scalar<T>(statement), cancellationToken);
                 return Task.FromResult<(bool, T, TableRowError?)>((true, value, null));
             }
             catch (StudioSourceTimeoutException) when (limit < budget.PerStatement)
@@ -454,7 +483,7 @@ internal sealed class SqliteRowSource : IDatabaseRowSource
 
             try
             {
-                bool above = SqliteStatementLimit.Run(connection, limit, timeProvider, () => Probe(schema, name, threshold));
+                bool above = SqliteStatementLimit.Run(connection, limit, timeProvider, () => Probe(schema, name, threshold), cancellationToken);
                 return Task.FromResult<(bool, bool, TableRowError?)>((true, above, null));
             }
             catch (StudioSourceTimeoutException) when (limit < budget.PerStatement)
