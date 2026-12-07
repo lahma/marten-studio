@@ -534,6 +534,139 @@ public sealed class SqliteRowSourceTests : IDisposable
             System.CreateTimer(callback, state, dueTime > early ? dueTime - early : dueTime, period);
     }
 
+    private const string RunawaySql = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT count(*) FROM c";
+
+    private static readonly TimeSpan Late = TimeSpan.FromMilliseconds(600);
+
+    /// <summary>
+    /// Task 84f5, the CI failure of <c>A_check_the_calls_remaining_time_stops...</c>: a check's timer and the runner's both interrupt a check's statement, and the check's deadline
+    /// always comes first by the clock, but on a loaded machine the thread pool can run the runner's callback first. A check's timer that is held back past the runner's makes
+    /// that order on any machine: the check must end the same way, as the budget's "not run", and the call must return.
+    /// </summary>
+    [Fact]
+    public async Task A_check_the_runners_interrupt_reaches_before_its_own_timer_ends_the_same_way_as_one_its_own_timer_stopped()
+    {
+        using ServiceProvider short_ = SqliteHost.Build(static o => o.QueryTimeout = TimeSpan.FromSeconds(1));
+        SqliteRowSource source = new(short_.GetRequiredService<IDatabaseSettings>(), new LateCheckTimers(TimeSpan.FromSeconds(1), Late));
+        ReferenceBudget budget = Budget(TimeSpan.FromSeconds(5));
+        budget.Start();
+        SqliteRowStatement runaway = new(RunawaySql, [], SqliteRowLayout.Scalar);
+
+        await using IDatabaseRowSession session = source.Begin(database.Database);
+
+        (TableRowError? Stopped, TableRowError? Later) outcome = await session.InTransactionAsync(
+            500,
+            null,
+            async (transaction, token) =>
+            {
+                (bool _, long _, TableRowError? stopped) = await transaction.TryScalarAsync<long>(runaway, null!, budget, token);
+                (bool _, bool _, TableRowError? later) = await transaction.TryScalarAsync<bool>(source.BuildExists("main", "o", ["id"], ["i:1"]), null!, budget, token);
+                return (stopped, later);
+            },
+            Token);
+
+        outcome.Stopped!.NotRun.Should().BeTrue();
+        outcome.Stopped.Sentence.Should().Be(budget.Sentence);
+        budget.Spent.Should().BeFalse("what the call had left stopped it, so nothing is charged");
+        outcome.Later!.NotRun.Should().BeTrue("the call's time is gone, and that is a value too");
+    }
+
+    [Fact]
+    public async Task A_check_with_its_own_binding_limit_the_runners_interrupt_reached_first_is_charged_and_the_next_check_is_not_run()
+    {
+        // The check's own limit (800 ms) is under what the call has left (900 ms), so it is the binding one; its timer is held back past the runner's one second.
+        using ServiceProvider short_ = SqliteHost.Build(static o => o.QueryTimeout = TimeSpan.FromSeconds(1));
+        SqliteRowSource source = new(short_.GetRequiredService<IDatabaseSettings>(), new LateCheckTimers(TimeSpan.FromSeconds(1), Late));
+        ReferenceBudget budget = Budget(TimeSpan.FromMilliseconds(800));
+        budget.Start();
+        SqliteRowStatement runaway = new(RunawaySql, [], SqliteRowLayout.Scalar);
+
+        await using IDatabaseRowSession session = source.Begin(database.Database);
+
+        (TableRowError? Stopped, TableRowError? Later) outcome = await session.InTransactionAsync(
+            500,
+            null,
+            async (transaction, token) =>
+            {
+                (bool _, long _, TableRowError? stopped) = await transaction.TryScalarAsync<long>(runaway, null!, budget, token);
+                (bool _, bool _, TableRowError? later) = await transaction.TryScalarAsync<bool>(source.BuildExists("main", "o", ["id"], ["i:1"]), null!, budget, token);
+                return (stopped, later);
+            },
+            Token);
+
+        outcome.Stopped!.NotRun.Should().BeFalse();
+        outcome.Stopped.Sentence.Should().Be(budget.TimeoutSentence);
+        outcome.Stopped.Sentence.Should().NotBe(budget.Sentence, "the check's own limit was the binding one: the sentence names it, and ChargeTimeout was called");
+        outcome.Later!.NotRun.Should().BeTrue("not run and not charged: the call's budget has run out");
+    }
+
+    [Fact]
+    public async Task A_callers_cancellation_during_a_check_ends_the_call_and_is_not_taken_for_the_checks_limit()
+    {
+        ReferenceBudget budget = Budget(TimeSpan.FromSeconds(5));
+        budget.Start();
+        SqliteRowStatement runaway = new(RunawaySql, [], SqliteRowLayout.Scalar);
+        using CancellationTokenSource cancel = new();
+
+        await using IDatabaseRowSession session = Source.Begin(database.Database);
+
+        Func<Task> act = () => session.InTransactionAsync(
+            500,
+            null,
+            async (transaction, token) =>
+            {
+                cancel.CancelAfter(TimeSpan.FromMilliseconds(200));
+                return await transaction.TryScalarAsync<long>(runaway, null!, budget, token);
+            },
+            cancel.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        budget.Spent.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_probe_the_runners_interrupt_reaches_before_its_own_timer_is_not_run_and_charged_nothing()
+    {
+        using (Microsoft.Data.Sqlite.SqliteConnection connection = new(TestDatabase.HostString(database.Path)))
+        {
+            connection.Open();
+            TestDatabase.Execute(connection, "CREATE VIEW slow AS " + RunawaySql.Replace("SELECT count(*) FROM c", "SELECT x AS id FROM c"));
+        }
+
+        using ServiceProvider short_ = SqliteHost.Build(static o => o.QueryTimeout = TimeSpan.FromSeconds(1));
+        SqliteRowSource source = new(short_.GetRequiredService<IDatabaseSettings>(), new LateCheckTimers(TimeSpan.FromSeconds(1), Late));
+        ReferenceBudget budget = Budget(TimeSpan.FromSeconds(5));
+        budget.Start();
+
+        await using IDatabaseRowSession session = source.Begin(database.Database);
+
+        (bool Ok, TableRowError? Error) probe = await session.InTransactionAsync(
+            500,
+            null,
+            async (transaction, token) =>
+            {
+                (bool ok, bool _, TableRowError? error) = await transaction.TryIsAboveThresholdAsync("main", "slow", 1_000_000_000_000, null!, budget, token);
+                return (ok, error);
+            },
+            Token);
+
+        probe.Ok.Should().BeFalse();
+        probe.Error!.NotRun.Should().BeTrue();
+        budget.Spent.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// The system's clock, with every timer of a check held back by <paramref name="late" />: the runner's budget timer (due at <paramref name="queryTimeout" />, once) and its
+    /// 10 ms pump (periodic) pass through unchanged, and any other one-shot timer is a check's.
+    /// </summary>
+    private sealed class LateCheckTimers(TimeSpan queryTimeout, TimeSpan late) : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            period == Timeout.InfiniteTimeSpan && dueTime != queryTimeout
+                ? System.CreateTimer(callback, state, dueTime + late, period)
+                : System.CreateTimer(callback, state, dueTime, period);
+    }
+
     [Fact]
     public async Task All_of_a_calls_statements_see_one_snapshot_and_the_call_holds_nothing_open_when_it_ends()
     {
