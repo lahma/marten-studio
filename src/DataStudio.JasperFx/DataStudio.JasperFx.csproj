@@ -32,7 +32,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <!-- The event-store vocabulary the models this kit takes are written in: JasperFx.Events (it brings JasperFx), at the floor Fisher 2 declares and the kit builds against (Marten 10.0.0-rc.5 declares 3.21.1, which a Marten host resolves through Marten). No store library
+  <!-- The event-store vocabulary the models this kit takes are written in: JasperFx.Events (it brings JasperFx), at the floor Fisher 2 declares and the kit builds against (Marten 10.0.0-rc.6 declares 3.22.0, which a Marten host resolves through Marten). No store library
        (Marten, Fisher), no Weasel, no driver. StoreKitFenceTests holds that at this file, the restore graph and the built references. -->
   <ItemGroup>
     <PackageReference Include="JasperFx.Events" />
@@ -61,7 +61,7 @@
   <!--
     DEFENSIVE. The kit is compiled without the JasperFx aggregate source generator, as the Marten module is (MartenWithoutTheJasperFxSourceGenerator in
     src/DataStudio.Marten/DataStudio.Marten.csproj, whose comment has the measurements): from JasperFx 2.75 the generator emits
-    [assembly: JasperFx.Events.Aggregation.JasperFxSourceGeneratorApplied] into every assembly it processes, unconditionally. JasperFx.Events 3.21.1, the one package this kit takes,
+    [assembly: JasperFx.Events.Aggregation.JasperFxSourceGeneratorApplied] into every assembly it processes, unconditionally. JasperFx.Events 3.22.0, the one package this kit takes,
     ships no generator - only Marten and Fisher bundle it - so today this target removes nothing; it is here so that a JasperFx.Events that one day does ship it cannot put a JasperFx
     attribute on the shipped DataStudio.JasperFx.dll. The kit declares no aggregate and no projection, so the generator would have nothing to generate. This file is not packed, so a
     consumer sees none of it. JasperFxSourceGeneratorTests asserts the outcome (no marker on the kit), which holds with or without the generator in the package. BeforeTargets="CoreCompile", so design-time builds see the same analyzer list as a real one.

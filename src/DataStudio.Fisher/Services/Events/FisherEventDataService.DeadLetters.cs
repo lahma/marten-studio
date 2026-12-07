@@ -162,7 +162,7 @@ internal sealed partial class FisherEventDataService
         RefuseDeadLetterWriteAsync(scope, RewindAction, StudioLogValue.Cap(projectionName) ?? string.Empty, cancellationToken);
 
     /// <summary>
-    /// Refuses a dead-letter write the way every write is gated (hard rule 5): the capability first, audited as denied. Fisher 2.0.0-rc.5 has no API to discard, skip or replay a dead letter, so the capability is never
+    /// Refuses a dead-letter write the way every write is gated (hard rule 5): the capability first, audited as denied. Fisher 2.0.0-rc.6 has no API to discard, skip or replay a dead letter, so the capability is never
     /// enabled and this always ends in <see cref="StudioCapabilityDeniedException" />; the sentence after it is only for a caller that got past the guard some other way.
     /// </summary>
     private async Task RefuseDeadLetterWriteAsync(StudioScope scope, string action, string target, CancellationToken cancellationToken)

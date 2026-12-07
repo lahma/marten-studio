@@ -101,7 +101,7 @@ public class FisherStoreWordsTests
             .UseFileName("WordsTests_DataStudioFisherStore");
 
     /// <summary>
-    /// Discarding a parked identity dead-letters each event that still fails: JasperFx's identity rebuild, which Fisher 2.0.0-rc.5 runs through <c>DiscardParkedIdentityAsync</c>, so Fisher's sentences say
+    /// Discarding a parked identity dead-letters each event that still fails: JasperFx's identity rebuild, which Fisher 2.0.0-rc.6 runs through <c>DiscardParkedIdentityAsync</c>, so Fisher's sentences say
     /// it, in the both-Park sentence and in the mixed ones, and a Park that cannot park says it pauses.
     /// </summary>
     [Fact]

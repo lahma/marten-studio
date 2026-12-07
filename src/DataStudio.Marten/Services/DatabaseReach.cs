@@ -202,8 +202,7 @@ internal static class DatabaseReach
     /// <b>The limits:</b> rows Marten cannot tell apart from the tenant's. Untenanted rows written before the flag was turned off, by a session
     /// opened with <c>AllowAnyTenant</c> (which <c>SessionOptions.ForDatabase</c> sets itself), or by a bulk insert with no tenant
     /// (<c>BulkInsertAsync</c>, <c>BulkInsertDocumentsAsync</c>, <c>BulkInsertEnlistTransactionAsync</c>, <c>BulkInsertEventsAsync</c>), which Marten
-    /// does not guard, are not told apart. Single-server tenancy keeps the condition: its <c>Default</c> is a real, resolved tenant, so the
-    /// refusal never covers it, and its databases' <c>TenantIds</c> are never filled. So does a single database, conjoined or tenant-partitioned,
+    /// does not guard, are not told apart. Single-server tenancy at <c>V10.0.0-rc.6</c> is not covered by this reasoning, and is undecided (task 5b4v): it has no default tenant (<c>Default</c> throws, marten#6244, which this reads as "no default database"), it refuses a tenant-less session before resolving a tenant, and its databases list their tenants (marten#6245), so a database that lists exactly one tenant now answers <see langword="true" /> here (it answered <see langword="false" /> up to rc.5, when <c>Default</c> was the first resolved tenant). Nothing here was changed for it. The condition is kept, too, for a single database, conjoined or tenant-partitioned,
     /// whose host turned the flag off: every tenant's session writes there. A tenancy with no default - <c>MasterTableTenancy</c> and
     /// <c>ShardedTenancy</c> throw from <c>Default</c> - has none to be.
     /// </para>
@@ -466,8 +465,8 @@ internal static class DatabaseReach
     /// <c>SessionOptions.Initialize</c> at <c>V10.0.0-rc.5</c>: with the flag off, a session whose tenant is null or whose <c>TenantId</c> is
     /// <c>*DEFAULT*</c> throws <c>DefaultTenantUsageDisabledException</c>, unless it was opened with <c>AllowAnyTenant</c>. It is the
     /// default <em>tenant's</em> own id that decides whether the refusal covers the default database: a static tenancy's <c>AsDefault()</c>
-    /// builds <c>new Tenant(*DEFAULT*, database)</c>, which it covers; single-server tenancy's <c>Default</c> is its first resolved tenant, with
-    /// that tenant's own id, which it never catches - so single-server stays strict.
+    /// builds <c>new Tenant(*DEFAULT*, database)</c>, which it covers; single-server tenancy's <c>Default</c> was, up to <c>V10.0.0-rc.5</c>, its first resolved
+    /// tenant, with that tenant's own id, which it never caught; at rc.6 it throws <c>NotSupportedException</c>, caught below as "no default database" (task 5b4v).
     /// </remarks>
     private static bool IsDefaultDatabase(IDocumentStore store, IMartenDatabase database)
     {
