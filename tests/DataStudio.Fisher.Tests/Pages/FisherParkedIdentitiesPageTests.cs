@@ -72,10 +72,10 @@ public sealed class FisherParkedIdentitiesPageTests
     [Fact]
     public async Task A_pinned_visitor_on_a_file_that_is_not_exclusively_theirs_gets_the_sentence_and_no_badge()
     {
-        using FisherParkingFile file = await FisherParkingFile.CreateAsync(ParkingLayout.SharedFile, (FisherStoreFile.Acme, "poison-acme"), (null, "poison-default"));
+        using FisherParkingFile file = await FisherParkingFile.CreateAsync(ParkingLayout.UnlistedSource, (FisherStoreFile.Acme, "poison-acme"), (null, "poison-default"));
         await using FisherComponentContext context = await ContextAsync(file);
-        await context.State.SetScopeAsync("default", "*DEFAULT*+acme", FisherStoreFile.Acme, Xunit.TestContext.Current.CancellationToken);
-        context.State.ActiveScope!.TenantId.Should().Be(FisherStoreFile.Acme);
+        await context.State.SetScopeAsync("default", "*DEFAULT*", "*DEFAULT*", Xunit.TestContext.Current.CancellationToken);
+        context.State.ActiveScope!.TenantId.Should().Be("*DEFAULT*");
         context.Navigate("studio/fisher/projections");
 
         IRenderedComponent<ProjectionsPage> projections = context.Render<ProjectionsPage>();

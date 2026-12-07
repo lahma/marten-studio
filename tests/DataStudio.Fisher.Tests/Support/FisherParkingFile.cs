@@ -25,10 +25,11 @@ internal enum ParkingLayout
     FilePerTenant,
 
     /// <summary>
-    /// A tenant source that places <c>acme</c> in the same file as the default tenant (<c>shared.db</c>), events not conjoined: where untenanted writes land, so the file is not exclusively
-    /// <c>acme</c>'s although it lists one tenant of its own.
+    /// A dynamic tenancy over a tenant source of the application's own, which the studio never lists (<c>default.db</c> for the default tenant and <c>acme.db</c> for <c>acme</c>), events not
+    /// conjoined. Fisher 2.0.0-rc.6 refuses two tenants in one file unless the events are conjoined, so the files are apart, but the studio knows only the default tenant's file and
+    /// cannot say its tenant list is whole: a visitor pinned to the default tenant is not told that file is exclusively theirs.
     /// </summary>
-    SharedFile,
+    UnlistedSource,
 }
 
 /// <summary>An event a poisoned stream's aggregate folds.</summary>
@@ -107,12 +108,10 @@ internal sealed class FisherParkingFile : IDisposable
                     .AddTenant(FisherStoreFile.Globex, UnpooledSqlite.For(Path.Combine(folder, "globex.db"))));
                 break;
 
-            case ParkingLayout.SharedFile:
-                string shared = UnpooledSqlite.For(Path.Combine(folder, "shared.db"));
-                options.MultiTenantedDatabasesFrom(
-                    new global::Fisher.Storage.InMemoryTenantSource()
-                        .Add(global::JasperFx.StorageConstants.DefaultTenantId, shared)
-                        .Add(FisherStoreFile.Acme, shared));
+            case ParkingLayout.UnlistedSource:
+                options.MultiTenantedDatabasesFrom(new UnlistedTenantSource(
+                    UnpooledSqlite.For(Path.Combine(folder, "default.db")),
+                    UnpooledSqlite.For(Path.Combine(folder, "acme.db"))));
                 break;
         }
     }
@@ -172,6 +171,27 @@ internal sealed class FisherParkingFile : IDisposable
         }
 
         return file;
+    }
+
+    /// <summary>A tenant source of the application's own: it answers for the default tenant and <c>acme</c>, and the studio never asks it to list (<c>FisherTenancyReader</c> knows only Fisher's own sources).</summary>
+    private sealed class UnlistedTenantSource(string defaultConnectionString, string acmeConnectionString) : global::Fisher.Storage.ITenantSource
+    {
+        public bool TryFind(string tenantId, out global::Fisher.Storage.TenantRegistration registration)
+        {
+            string? connectionString = tenantId == global::JasperFx.StorageConstants.DefaultTenantId
+                ? defaultConnectionString
+                : tenantId == FisherStoreFile.Acme ? acmeConnectionString : null;
+
+            registration = new global::Fisher.Storage.TenantRegistration(tenantId, connectionString ?? string.Empty);
+            return connectionString is not null;
+        }
+
+        public ValueTask<IReadOnlyList<global::Fisher.Storage.TenantRegistration>> AllAsync(CancellationToken token = default) =>
+            ValueTask.FromResult<IReadOnlyList<global::Fisher.Storage.TenantRegistration>>(
+            [
+                new(global::JasperFx.StorageConstants.DefaultTenantId, defaultConnectionString),
+                new(FisherStoreFile.Acme, acmeConnectionString),
+            ]);
     }
 
     /// <summary>A host as an application with the Fisher module builds it, over the files, with every capability on and no cache to hide a change behind.</summary>

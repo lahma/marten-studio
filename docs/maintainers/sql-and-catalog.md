@@ -204,7 +204,7 @@ unqualified name names no schema.
 **Reach, not scope.** An operation Marten runs over a whole database (a progression correction, a rebuild, a high-water
 restart, a store-global agent, cancelling a rebuild, the dead-letter "Rewind subscription") is
 authorized as `(store, database, null)` unless the database is exclusively the selected tenant's (`DatabaseReach`: not pooled, no twin,
-`TenantIds` exactly the tenant, and not the tenancy's default database *while an untenanted session can reach it*, which on a static multi-tenancy with default-tenant usage off none can; see [authorization.md](authorization.md#the-marten-modules-reach-rule)), never on a sharded
+`TenantIds` exactly the tenant, and not the tenancy's default database *while an untenanted session can reach it*, which on a static multi-tenancy with default-tenant usage off none can, and which a single-server tenancy (Marten 10.0.0-rc.6 and later) has none of, so a database of it that lists exactly one tenant is that tenant's alone, with the same limits; see [authorization.md](authorization.md#the-marten-modules-reach-rule)), never on a sharded
 tenancy (removing an orphaned progression row never takes that exception: it is always `(store, database, null)`), which pools tenants; a schema apply, which is always asked `(store, database, null)` and never takes the exception; the SQL console, the Mode A subquery lift and `EXPLAIN` are always asked with
 `TenantId = null`, as nothing narrows a typed statement to a tenant. The one exception is the dead-letter rewind under
 `UseTenantPartitionedEvents` since Marten 9.51 with JasperFx 2.91, whose

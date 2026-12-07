@@ -407,22 +407,32 @@ public class FisherFileTenantListTests
     }
 
     [Fact]
-    public async Task A_static_tenancy_with_two_spellings_of_one_file_lists_both_and_neither_is_exclusive_and_two_files_are_both_exclusive()
+    public async Task A_static_tenancy_with_two_spellings_of_one_file_lists_it_once_with_both_tenants_and_neither_is_exclusive_and_two_files_are_both_exclusive()
     {
         using TempFiles files = new();
         files.Touch("one.db");
         files.Touch("two.db");
         string respelled = "Data Source=" + Path.Combine(files.Path, ".", "one.db");
 
-        await using DocumentStore same = DocumentStore.For(o => o.MultiTenantedDatabases(t => t.AddTenant("acme", files.ConnectionStringFor("one.db")).AddTenant("globex", respelled)));
+        // Fisher 2.0.0-rc.6 compares the file, not its spelling (fisher#726), and refuses two tenants in one file unless the events are conjoined (fisher#257): so the two spellings are one
+        // database listing both tenants, where Fisher up to rc.5 built two, each listing one. The reader's own key for the case where a Fisher build does not fold them (one that compares paths
+        // case-sensitively where the file system does not, macOS) is kept as a fail-closed guard in the listing, which no configuration reaches on Windows.
+        await using DocumentStore same = DocumentStore.For(o =>
+        {
+            o.Events.TenancyStyle = JasperFx.MultiTenancy.TenancyStyle.Conjoined;
+            o.MultiTenantedDatabases(t => t.AddTenant("acme", files.ConnectionStringFor("one.db")).AddTenant("globex", respelled));
+        });
         await using DocumentStore apart = DocumentStore.For(o => o.MultiTenantedDatabases(t => t.AddTenant("acme", files.ConnectionStringFor("one.db")).AddTenant("globex", files.ConnectionStringFor("two.db"))));
 
         FisherTenancyListing twice = await Reader.ListAsync("default", same, Token);
         FisherTenancyListing control = await Reader.ListAsync("default", apart, Token);
 
-        twice.Files.Should().HaveCount(2);
-        twice.Files.Should().OnlyContain(static x => !x.TenantListComplete && !x.IsShared);
-        twice.Files.Should().OnlyContain(x => !FisherReach.IsExclusivelyTenants(FisherTenancyKind.Separate, x, x.TenantIds[0]));
+        FisherFile one = twice.Files.Should().ContainSingle("Fisher folds the two spellings into one file").Subject;
+        one.TenantIds.Should().Equal("acme", "globex");
+        one.IsShared.Should().BeTrue();
+        one.TenantListComplete.Should().BeTrue("the one database lists both, so the list is the file's");
+        FisherReach.IsExclusivelyTenants(FisherTenancyKind.Separate, one, "acme").Should().BeFalse();
+        FisherReach.IsExclusivelyTenants(FisherTenancyKind.Separate, one, "globex").Should().BeFalse();
         control.Files.Should().HaveCount(2);
         control.Files.Should().OnlyContain(static x => x.TenantListComplete);
         control.Files.Should().OnlyContain(x => FisherReach.IsExclusivelyTenants(FisherTenancyKind.Separate, x, x.TenantIds[0]));

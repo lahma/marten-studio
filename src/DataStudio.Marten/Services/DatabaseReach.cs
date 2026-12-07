@@ -200,9 +200,12 @@ internal static class DatabaseReach
     /// </para>
     /// <para>
     /// <b>The limits:</b> rows Marten cannot tell apart from the tenant's. Untenanted rows written before the flag was turned off, by a session
-    /// opened with <c>AllowAnyTenant</c> (which <c>SessionOptions.ForDatabase</c> sets itself), or by a bulk insert with no tenant
-    /// (<c>BulkInsertAsync</c>, <c>BulkInsertDocumentsAsync</c>, <c>BulkInsertEnlistTransactionAsync</c>, <c>BulkInsertEventsAsync</c>), which Marten
-    /// does not guard, are not told apart. Single-server tenancy at <c>V10.0.0-rc.6</c> is not covered by this reasoning, and is undecided (task 5b4v): it has no default tenant (<c>Default</c> throws, marten#6244, which this reads as "no default database"), it refuses a tenant-less session before resolving a tenant, and its databases list their tenants (marten#6245), so a database that lists exactly one tenant now answers <see langword="true" /> here (it answered <see langword="false" /> up to rc.5, when <c>Default</c> was the first resolved tenant). Nothing here was changed for it. The condition is kept, too, for a single database, conjoined or tenant-partitioned,
+    /// opened with <c>AllowAnyTenant</c> (which <c>SessionOptions.ForDatabase</c> sets itself), are not told apart; a bulk insert with no tenant
+    /// (<c>BulkInsertAsync</c>, <c>BulkInsertDocumentsAsync</c>, <c>BulkInsertEnlistTransactionAsync</c>, <c>BulkInsertEventsAsync</c>) is refused with the flag off from
+    /// <c>V10.0.0-rc.6</c>, the floor, and was not before it. Single-server tenancy has no default database to protect from that version: its <c>Default</c> throws, which
+    /// this reads as "no default database" (marten#6244), and it refuses a tenant-less session and a tenant-less bulk insert before it resolves a tenant. Its databases list their tenants
+    /// (marten#6245), so a database of it that lists exactly one tenant is that tenant's alone (task 5b4v), with the limits above. One that lists two (two tenants mapped to one database name) is
+    /// neither's, and a tenant id that is the name a tenant was mapped to opens that database as a tenant of its own, which lists it beside the first from then on. The condition is kept for a single database, conjoined or tenant-partitioned,
     /// whose host turned the flag off: every tenant's session writes there. A tenancy with no default - <c>MasterTableTenancy</c> and
     /// <c>ShardedTenancy</c> throw from <c>Default</c> - has none to be.
     /// </para>
@@ -346,8 +349,8 @@ internal static class DatabaseReach
     /// So on a tenancy whose cardinality is <c>DynamicMultiple</c> - or that cannot say - the tenant has to
     /// be <em>present</em> first: listed in the <c>TenantIds</c> of a database <c>AllDatabases()</c> answers
     /// (sharded and master-table tenancies fill those), or in a database descriptor
-    /// <c>DescribeDatabasesAsync</c> answers (single-server tenancy leaves its databases' lists empty and
-    /// fills only the descriptors). Both calls run <c>BuildDatabases()</c>, which the resolver has already
+    /// <c>DescribeDatabasesAsync</c> answers (single-server tenancy fills its databases' lists from Marten 10.0.0-rc.6, and did not before: its
+    /// descriptors carry the configured map as well). Both calls run <c>BuildDatabases()</c>, which the resolver has already
     /// run for this request; neither asks for a tenant by name. Only a present tenant is then asked for,
     /// through the same two calls <c>AdvancedOperations</c> makes -
     /// <c>TenantIdStyle.MaybeCorrectTenantId</c>, then <c>Tenancy.GetTenantAsync</c> - which for a present
@@ -466,7 +469,7 @@ internal static class DatabaseReach
     /// <c>*DEFAULT*</c> throws <c>DefaultTenantUsageDisabledException</c>, unless it was opened with <c>AllowAnyTenant</c>. It is the
     /// default <em>tenant's</em> own id that decides whether the refusal covers the default database: a static tenancy's <c>AsDefault()</c>
     /// builds <c>new Tenant(*DEFAULT*, database)</c>, which it covers; single-server tenancy's <c>Default</c> was, up to <c>V10.0.0-rc.5</c>, its first resolved
-    /// tenant, with that tenant's own id, which it never caught; at rc.6 it throws <c>NotSupportedException</c>, caught below as "no default database" (task 5b4v).
+    /// tenant, with that tenant's own id, which it never caught; since rc.6 (the floor) it throws <c>NotSupportedException</c>, caught below as "no default database": nothing to protect (task 5b4v).
     /// </remarks>
     private static bool IsDefaultDatabase(IDocumentStore store, IMartenDatabase database)
     {

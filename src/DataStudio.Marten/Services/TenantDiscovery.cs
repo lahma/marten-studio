@@ -320,8 +320,8 @@ internal sealed class TenantDiscovery
     /// </para>
     /// <para>
     /// <b>Every other tenancy is described.</b> A static multi-tenancy describes from its configuration, and a
-    /// single-server one from its configured tenant-to-database map, which only the descriptors carry: its
-    /// databases list no tenants. Neither reads a lookup table. A single-server describe call does run
+    /// single-server one from its configured tenant-to-database map, which the descriptors carry (its
+    /// databases list their tenants too from Marten 10.0.0-rc.6). Neither reads a lookup table. A single-server describe call does run
     /// <c>BuildDatabases()</c>, but after the caller's own enumeration every database it names is built.
     /// Their lists are the host's configuration and are kept whole, so the resolver can refuse a tenant that is
     /// another database's.

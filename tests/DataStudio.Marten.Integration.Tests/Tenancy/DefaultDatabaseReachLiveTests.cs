@@ -17,7 +17,8 @@ namespace DataStudio.Marten.Integration.Tests.Tenancy;
 /// <c>MultiTenantedDatabases</c> with <c>AddSingleTenantDatabase</c>, whose first call is <c>AsDefault()</c> - a <c>*DEFAULT*</c> tenant over that database - and which turns
 /// <c>Advanced.DefaultTenantUsageEnabled</c> off, so <c>SessionOptions.Initialize</c> throws <c>DefaultTenantUsageDisabledException</c> for every untenanted session (<c>V10.0.0-rc.5</c>).
 /// Nothing untenanted lands in that database, and a visitor pinned to its tenant is asked the tenant question alone. The control sets the flag back on after the tenancy, which
-/// is the old answer; single-server tenancy, whose default is a real resolved tenant, never changes.
+/// is the old answer. Single-server tenancy is the second half (Marten 10.0.0-rc.6, marten#6244 and #6245): it has no default tenant and refuses an untenanted session, so a
+/// database that lists exactly one tenant is that tenant's.
 /// </summary>
 public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
 {
@@ -121,40 +122,113 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>
-    /// A single-server tenancy's databases list no tenant and its <c>Default</c> is its first resolved tenant, with that tenant's own id, which Marten's refusal never
-    /// catches: it stays strict whatever the flag says, so a visitor pinned to a tenant is still asked the whole-database question.
+    /// Task 5b4v's second half, on Marten 10.0.0-rc.6 (marten#6244 and #6245): a single-server tenancy has no default tenant (<c>Default</c> throws), refuses a tenant-less session
+    /// and a tenant-less bulk insert before it resolves a tenant, and lists each database's tenants. So a database that lists exactly one tenant is that tenant's alone, as the static
+    /// default database is, and a visitor pinned to the tenant is asked the tenant question alone.
     /// </summary>
     [PostgresFact]
-    public async Task A_single_server_tenancy_is_never_exclusive()
+    public async Task A_single_server_database_that_lists_exactly_one_tenant_is_exclusively_that_tenants()
     {
-        string name = Prefix + "single_server";
+        string name = Prefix + "single_server_one";
+        await TenancyDatabases.DropAsync(postgres, name, Token);
+
+        try
+        {
+            void Configure(StoreOptions options)
+            {
+                options.MultiTenantedWithSingleServer(
+                    postgres.ConnectionString,
+                    tenancy => tenancy.WithTenants("5b4v-tenant").InDatabaseNamed(name));
+
+                // A tenanted collection, so that the store keeps rows per tenant and the Tenants overview has tenants to place.
+                options.Schema.For<TenancyNote>().MultiTenanted();
+            }
+
+            RecordingPolicy policy = new();
+
+            await using TenancyStudio studio = TenancyStudio.Start(Configure, services => services.AddSingleton<IAuthorizationService>(policy), Guarded);
+
+            await AssertNothingUntenantedCanReachAsync(studio.Store);
+
+            IReadOnlyList<IMartenDatabase> databases = await studio.Store.Storage.AllDatabases();
+            IMartenDatabase database = databases.Should().ContainSingle(static x => x.TenantIds.Contains("5b4v-tenant")).Subject;
+            database.TenantIds.Should().Equal("5b4v-tenant");
+
+            (await DatabaseReach.IsExclusivelyTenantsAsync(studio.Store, database, "5b4v-tenant", Token)).Should().BeTrue("the database lists the one tenant, and nothing without a tenant can reach it");
+            (await DatabaseReach.IsExclusivelyTenantsAsync(studio.Store, database, "another-tenant", Token)).Should().BeFalse("it is not that tenant's");
+
+            // The reach authorization of a whole-database operation asks no database-wide question.
+            policy.Allow(resource => resource.DatabaseIdentifier == database.Id.Identity && resource.TenantId == "5b4v-tenant");
+
+            await using (AsyncServiceScope circuit = studio.Services.CreateAsyncScope())
+            {
+                ResolvedScope resolved = await circuit.ServiceProvider.GetRequiredService<StudioScopeResolver>()
+                    .ResolveAsync(new StudioScope(Store, database.Id.Identity, "5b4v-tenant"), null, Token);
+                var reach = new DatabaseReachAuthorization(circuit.ServiceProvider.GetRequiredService<StudioAuthorization>(), NullLogger.Instance);
+
+                policy.Calls.Clear();
+                await reach.RequireWholeDatabaseAsync(resolved, database, StudioCapability.RebuildProjections, Token);
+
+                policy.Calls.Should().NotBeEmpty("the tenant question is asked");
+                policy.Calls.Should().NotContain(static x => x.TenantId == null, "no untenanted session reaches this database, so there is nothing wider to ask about");
+            }
+
+            // The Tenants overview places the tenant in a database of its own.
+            policy.Allow(static _ => true);
+            TenantOverview overview = await OverviewAsync(studio, new StudioScope(Store, database.Id.Identity, null));
+            overview.Rows.Single(static x => x.TenantId == "5b4v-tenant").Placement.Should().Be(TenantPlacement.OwnDatabase);
+        }
+        finally
+        {
+            await TenancyDatabases.DropAsync(postgres, name, CancellationToken.None);
+        }
+    }
+
+    /// <summary>The control: two tenants mapped to one database name share that database, so it is neither tenant's alone, however many sessions are refused.</summary>
+    [PostgresFact]
+    public async Task A_single_server_database_that_lists_two_tenants_is_not_exclusive_to_either()
+    {
+        string name = Prefix + "single_server_two";
         await TenancyDatabases.DropAsync(postgres, name, Token);
 
         try
         {
             await using TenancyStudio studio = TenancyStudio.Start(options => options.MultiTenantedWithSingleServer(
                 postgres.ConnectionString,
-                tenancy => tenancy.WithTenants("5b4v-tenant").InDatabaseNamed(name)));
+                tenancy => tenancy.WithTenants("5b4v-first", "5b4v-second").InDatabaseNamed(name)));
 
-            IReadOnlyList<IMartenDatabase> databases = await studio.Store.Storage.AllDatabases();
-            studio.Store.Options.Advanced.DefaultTenantUsageEnabled.Should().BeFalse("the premise: single-server switches it off too");
+            await AssertNothingUntenantedCanReachAsync(studio.Store);
 
-            // The premise rests on Marten's own caching: BuildDatabases resolves a tenant named after the database, and Default is the first resolved tenant. Should a Marten
-            // stop caching it, Default is null until a tenant is used and this premise no longer holds - the test then says so, instead of throwing a NullReferenceException.
-            Tenant? tenancyDefault = studio.Store.Options.Tenancy.Default;
-            tenancyDefault.Should().NotBeNull("the premise: single-server's Default is the first tenant its enumeration resolved (a phantom one named after the database, at V10.0.0-rc.5); "
-                + "if Marten stopped caching it, this control needs a tenant opened first");
-            tenancyDefault!.TenantId.Should().NotBe("*DEFAULT*", "the premise: its default is a real resolved tenant, which the refusal never catches");
+            IMartenDatabase database = (await studio.Store.Storage.AllDatabases()).Should().ContainSingle(static x => x.TenantIds.Contains("5b4v-first")).Subject;
+            database.TenantIds.Should().BeEquivalentTo(["5b4v-first", "5b4v-second"]);
 
-            foreach (IMartenDatabase database in databases)
+            foreach (string tenant in new[] { "5b4v-first", "5b4v-second" })
             {
-                (await DatabaseReach.IsExclusivelyTenantsAsync(studio.Store, database, "5b4v-tenant", Token)).Should().BeFalse();
+                (await DatabaseReach.IsExclusivelyTenantsAsync(studio.Store, database, tenant, Token)).Should().BeFalse("the database holds two tenants");
             }
         }
         finally
         {
             await TenancyDatabases.DropAsync(postgres, name, CancellationToken.None);
         }
+    }
+
+    /// <summary>The premise, on Marten rc.6: a single-server tenancy has no default, and every way in without a tenant is refused before a tenant is resolved.</summary>
+    private static async Task AssertNothingUntenantedCanReachAsync(IDocumentStore store)
+    {
+        store.Options.Advanced.DefaultTenantUsageEnabled.Should().BeFalse("the premise: single-server switches it off");
+
+        Func<Tenant?> readDefault = () => store.Options.Tenancy.Default;
+        readDefault.Should().Throw<NotSupportedException>("the premise: there is no default tenant to fall back on (marten#6244)");
+
+        Func<Task> lightweight = () => Task.FromResult(store.LightweightSession());
+        await lightweight.Should().ThrowAsync<global::Marten.Exceptions.DefaultTenantUsageDisabledException>("a tenant-less session is refused before a tenant resolves");
+
+        Func<Task> query = () => Task.FromResult(store.QuerySession());
+        await query.Should().ThrowAsync<global::Marten.Exceptions.DefaultTenantUsageDisabledException>();
+
+        Func<Task> bulk = () => store.BulkInsertAsync([new TenancyNote { Id = Guid.NewGuid(), Text = "untenanted" }]);
+        await bulk.Should().ThrowAsync<global::Marten.Exceptions.DefaultTenantUsageDisabledException>("a bulk insert with no tenant is refused too, at rc.6");
     }
 
     private static void Static(StoreOptions options, OwnedDatabases owned, bool defaultTenantUsage)
@@ -202,10 +276,10 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
     private static async Task<IMartenDatabase> DatabaseOfAsync(IDocumentStore store, string tenant) =>
         (await store.Storage.AllDatabases()).Single(x => x.TenantIds.Contains(tenant));
 
-    private static async Task<TenantOverview> OverviewAsync(TenancyStudio studio)
+    private static async Task<TenantOverview> OverviewAsync(TenancyStudio studio, StudioScope? scope = null)
     {
         await using AsyncServiceScope circuit = studio.Services.CreateAsyncScope();
-        return await circuit.ServiceProvider.GetRequiredService<ITenantOverviewService>().GetAsync(Scope, new TenantOverviewRequest(), Token);
+        return await circuit.ServiceProvider.GetRequiredService<ITenantOverviewService>().GetAsync(scope ?? Scope, new TenantOverviewRequest(), Token);
     }
 
     /// <summary>An <see cref="IAuthorizationService" /> that answers for <see cref="MartenStoreResource" /> by a rule, and records every question it was asked.</summary>
