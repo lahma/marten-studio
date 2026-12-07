@@ -15,10 +15,10 @@ namespace DataStudio.Marten.Integration.Tests.Tenancy;
 /// <summary>
 /// Task 5b4v, live: the tenancy's default database is one tenant's when Marten refuses every untenanted session there. The most common database-per-tenant setup is
 /// <c>MultiTenantedDatabases</c> with <c>AddSingleTenantDatabase</c>, whose first call is <c>AsDefault()</c> - a <c>*DEFAULT*</c> tenant over that database - and which turns
-/// <c>Advanced.DefaultTenantUsageEnabled</c> off, so <c>SessionOptions.Initialize</c> throws <c>DefaultTenantUsageDisabledException</c> for every untenanted session (<c>V10.0.0-rc.5</c>).
+/// <c>Advanced.DefaultTenantUsageEnabled</c> off, so <c>SessionOptions.Initialize</c> throws <c>DefaultTenantUsageDisabledException</c> for every untenanted session (from <c>V10.0.0-rc.5</c>; rc.6 also refuses before it resolves a tenant).
 /// Nothing untenanted lands in that database, and a visitor pinned to its tenant is asked the tenant question alone. The control sets the flag back on after the tenancy, which
 /// is the old answer. Single-server tenancy is the second half (Marten 10.0.0-rc.6, marten#6244 and #6245): it has no default tenant and refuses an untenanted session, so a
-/// database that lists exactly one tenant is that tenant's.
+/// database named for its tenant (Marten's default naming) that lists it alone is that tenant's.
 /// </summary>
 public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
 {
@@ -124,7 +124,8 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
     /// <summary>
     /// Task 5b4v's second half, on Marten 10.0.0-rc.6 (marten#6244 and #6245): a single-server tenancy has no default tenant (<c>Default</c> throws), refuses a tenant-less session
     /// and a tenant-less bulk insert before it resolves a tenant, and lists each database's tenants. So a database that lists exactly one tenant is that tenant's alone, as the static
-    /// default database is, and a visitor pinned to the tenant is asked the tenant question alone.
+    /// default database is, and a visitor pinned to the tenant is asked the tenant question alone. The tenant here is named as Marten's default naming has it: the database is named by its id,
+    /// which no other tenant can reach unlisted.
     /// </summary>
     [PostgresFact]
     public async Task A_single_server_database_that_lists_exactly_one_tenant_is_exclusively_that_tenants()
@@ -138,7 +139,7 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
             {
                 options.MultiTenantedWithSingleServer(
                     postgres.ConnectionString,
-                    tenancy => tenancy.WithTenants("5b4v-tenant").InDatabaseNamed(name));
+                    tenancy => tenancy.WithTenants(name));
 
                 // A tenanted collection, so that the store keeps rows per tenant and the Tenants overview has tenants to place.
                 options.Schema.For<TenancyNote>().MultiTenanted();
@@ -151,19 +152,19 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
             await AssertNothingUntenantedCanReachAsync(studio.Store);
 
             IReadOnlyList<IMartenDatabase> databases = await studio.Store.Storage.AllDatabases();
-            IMartenDatabase database = databases.Should().ContainSingle(static x => x.TenantIds.Contains("5b4v-tenant")).Subject;
-            database.TenantIds.Should().Equal("5b4v-tenant");
+            IMartenDatabase database = databases.Should().ContainSingle(x => x.TenantIds.Contains(name)).Subject;
+            database.TenantIds.Should().Equal(name);
 
-            (await DatabaseReach.IsExclusivelyTenantsAsync(studio.Store, database, "5b4v-tenant", Token)).Should().BeTrue("the database lists the one tenant, and nothing without a tenant can reach it");
+            (await DatabaseReach.IsExclusivelyTenantsAsync(studio.Store, database, name, Token)).Should().BeTrue("the database lists the one tenant, and nothing without a tenant can reach it");
             (await DatabaseReach.IsExclusivelyTenantsAsync(studio.Store, database, "another-tenant", Token)).Should().BeFalse("it is not that tenant's");
 
             // The reach authorization of a whole-database operation asks no database-wide question.
-            policy.Allow(resource => resource.DatabaseIdentifier == database.Id.Identity && resource.TenantId == "5b4v-tenant");
+            policy.Allow(resource => resource.DatabaseIdentifier == database.Id.Identity && resource.TenantId == name);
 
             await using (AsyncServiceScope circuit = studio.Services.CreateAsyncScope())
             {
                 ResolvedScope resolved = await circuit.ServiceProvider.GetRequiredService<StudioScopeResolver>()
-                    .ResolveAsync(new StudioScope(Store, database.Id.Identity, "5b4v-tenant"), null, Token);
+                    .ResolveAsync(new StudioScope(Store, database.Id.Identity, name), null, Token);
                 var reach = new DatabaseReachAuthorization(circuit.ServiceProvider.GetRequiredService<StudioAuthorization>(), NullLogger.Instance);
 
                 policy.Calls.Clear();
@@ -176,7 +177,69 @@ public class DefaultDatabaseReachLiveTests(PostgresFixture postgres)
             // The Tenants overview places the tenant in a database of its own.
             policy.Allow(static _ => true);
             TenantOverview overview = await OverviewAsync(studio, new StudioScope(Store, database.Id.Identity, null));
-            overview.Rows.Single(static x => x.TenantId == "5b4v-tenant").Placement.Should().Be(TenantPlacement.OwnDatabase);
+            overview.Rows.Single(x => x.TenantId == name).Placement.Should().Be(TenantPlacement.OwnDatabase);
+        }
+        finally
+        {
+            await TenancyDatabases.DropAsync(postgres, name, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// The control for the naming: a tenant mapped with <c>InDatabaseNamed</c> to a name that is not its id is the only tenant its database lists, and the database is still asked as a whole,
+    /// because a tenant whose id is that name opens it too.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_single_server_database_a_tenant_was_mapped_to_under_another_name_is_not_exclusive_though_it_lists_one_tenant()
+    {
+        string name = Prefix + "single_server_mapped";
+        await TenancyDatabases.DropAsync(postgres, name, Token);
+
+        try
+        {
+            await using TenancyStudio studio = TenancyStudio.Start(options => options.MultiTenantedWithSingleServer(
+                postgres.ConnectionString,
+                tenancy => tenancy.WithTenants("5b4v-mapped").InDatabaseNamed(name)));
+
+            IMartenDatabase database = (await studio.Store.Storage.AllDatabases()).Should().ContainSingle(static x => x.TenantIds.Contains("5b4v-mapped")).Subject;
+            database.TenantIds.Should().Equal("5b4v-mapped");
+            database.Id.Name.Should().Be(name, "the premise: the name Marten reads is the mapped name");
+
+            (await DatabaseReach.IsExclusivelyTenantsAsync(studio.Store, database, "5b4v-mapped", Token)).Should().BeFalse("the database is not named for its tenant");
+        }
+        finally
+        {
+            await TenancyDatabases.DropAsync(postgres, name, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// The premise of that rule, pinned to Marten 10.0.0-rc.6: nothing stops a session for a tenant whose id is the name of a database another tenant was mapped to. It opens that very database and
+    /// is listed beside the first tenant from then on. Should a Marten refuse such an id, the rule above can go.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_session_for_a_tenant_named_as_a_mapped_database_opens_that_database_and_lists_it_beside_the_first_tenant()
+    {
+        string name = Prefix + "single_server_alias";
+        await TenancyDatabases.DropAsync(postgres, name, Token);
+
+        try
+        {
+            await using TenancyStudio studio = TenancyStudio.Start(options => options.MultiTenantedWithSingleServer(
+                postgres.ConnectionString,
+                tenancy => tenancy.WithTenants("5b4v-first").InDatabaseNamed(name)));
+
+            IMartenDatabase database = (await studio.Store.Storage.AllDatabases()).Should().ContainSingle(static x => x.TenantIds.Contains("5b4v-first")).Subject;
+            database.TenantIds.Should().Equal("5b4v-first");
+
+            await using (IQuerySession session = studio.Store.QuerySession(name))
+            {
+                session.TenantId.Should().Be(name);
+                session.Database.Should().BeSameAs(database, "the tenant's database is the database named as it");
+            }
+
+            (await studio.Store.Storage.AllDatabases()).Should().ContainSingle("no database of its own was made for the tenant");
+            database.TenantIds.Should().BeEquivalentTo(["5b4v-first", name], "it is listed beside the first tenant from the moment it is resolved");
         }
         finally
         {

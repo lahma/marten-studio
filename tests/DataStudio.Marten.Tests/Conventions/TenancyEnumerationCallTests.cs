@@ -107,7 +107,7 @@ public class TenancyEnumerationCallTests
             + "background loop never builds a tenancy's databases - and read again only every ConnectionHistorySampler.ServersFor"),
         // P401B: the Fisher module's listing of a store's files. A Fisher store's fixed tenancies (one file, or the files named at configuration) hold their databases from construction, so
         // this is a list and neither registers a tenant nor creates a file. A dynamic tenancy is listed from its source, or its registry file, and asked only for what it has already
-        // resolved (task gc8z: a tenant moved since is still written to its old file): DynamicTenancy.AllDatabases() is its cache, _databases.Values.ToList() at Fisher 2.0.0-rc.4 and rc.5.
+        // resolved (task gc8z: a tenant moved since is still written to its old file): DynamicTenancy.AllDatabases() is its cache: _databases.Values.ToList() at Fisher 2.0.0-rc.4 and rc.5, a read of its published snapshot (Volatile.Read of _allDatabases) at rc.6.
         new("src/DataStudio.Fisher/Services/FisherTenancyReader.cs", "AllDatabases", 2,
             "names, the files of a Fisher store whose tenancy is fixed (DefaultTenancy, SeparateDatabaseTenancy): a list held since the store was built, which registers nothing; "
             + "and the databases a DynamicTenancy has already resolved, read from its cache with no I/O and registering nothing, to find a tenant moved since"),
