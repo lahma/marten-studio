@@ -28,7 +28,7 @@ namespace DataStudio.Fisher.Services.Events;
 /// asked which tenant first (<see cref="TenantsOfStream" />, which only they reach), and a stream that two tenants have is answered with "choose a tenant", never with a builder's exception.
 /// </para>
 /// <para>
-/// <b>Dead letters are read-only</b> (D-1, O4): Fisher 2.0.0-rc.5 has no API to discard, skip or replay one, so the four <c>ManageDeadLetters</c> members refuse through the capability guard, which Fisher never
+/// <b>Dead letters are read-only</b> (D-1, O4): Fisher 2.0.0-rc.6 has no API to discard, skip or replay one, so the four <c>ManageDeadLetters</c> members refuse through the capability guard, which Fisher never
 /// enables, and the shape says <see cref="EventStoreShape.CanSkip" /> is <see langword="false" />.
 /// </para>
 /// <para>

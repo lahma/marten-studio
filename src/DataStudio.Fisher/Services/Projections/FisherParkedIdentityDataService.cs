@@ -19,7 +19,7 @@ namespace DataStudio.Fisher.Services.Projections;
 /// <remarks>
 /// <para>
 /// <b>A plain read under the store policy,</b> as the dead-letter list is, which shows exception text the same way: the scope resolves on every call (store, file and tenant), no capability gates
-/// it and nothing is audited. Replaying or discarding an identity is a write and a decision of its own, and Fisher 2.0.0-rc.5's operations for it are not the studio's.
+/// it and nothing is audited. Replaying or discarding an identity is a write and a decision of its own, and Fisher 2.0.0-rc.6's operations for it are not the studio's.
 /// </para>
 /// <para>
 /// <b>Never Fisher's own read, and never a creating one</b> (D54): the file's catalog says whether the table is there (<see cref="FisherParkedIdentityQueries.Usable" />), and a file without

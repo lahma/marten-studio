@@ -219,7 +219,7 @@ internal sealed class FisherTenancyReader
                 HashSet<string> shared = new(fixedTenancy.SharedFiles().Select(static x => x.ConnectionString), StringComparer.Ordinal);
                 IReadOnlyList<FisherDatabase> databases = fixedTenancy.AllDatabases();
 
-                // Fisher groups its files by the connection string's text, so one file spelled two ways is two databases of its own, each listing only its own tenants: neither list is the file's. Two listed
+                // Fisher up to 2.0.0-rc.5 groups its files by the connection string's text (rc.6 groups a fixed tenancy's by the file, fisher#726, so the case below needs a dynamic tenancy there: kept as a guard, and no longer reached by a static one), so one file spelled two ways is two databases of its own, each listing only its own tenants: neither list is the file's. Two listed
                 // files with one key are both "not whole", and both stay listed (each holds the Fisher database it was built from).
                 string[] keys = [.. databases.Select(static x => FisherFileKey.Of(x.ConnectionString))];
                 HashSet<string> sharedKeys = KeysOfSeveralFiles(keys);

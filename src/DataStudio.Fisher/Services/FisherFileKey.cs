@@ -4,7 +4,7 @@ namespace DataStudio.Fisher.Services;
 
 /// <summary>
 /// What makes two connection strings spellings of one physical file, as far as the studio can tell without looking at the file system: the module's one answer, used wherever it compares files (Fisher's own
-/// tenancies group by the connection string's text, so <c>Data Source=a.db</c> and <c>Data Source=./a.db;Pooling=False</c> are two files to them and one to SQLite).
+/// tenancies up to 2.0.0-rc.5 group by the connection string's text (a fixed tenancy groups by the file from rc.6, fisher#726), so <c>Data Source=a.db</c> and <c>Data Source=./a.db;Pooling=False</c> are two files to them and one to SQLite).
 /// </summary>
 /// <remarks>
 /// <para>

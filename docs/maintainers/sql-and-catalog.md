@@ -123,7 +123,7 @@ adds).
 
 *What else a reader needs.* `AddFisher` brings the SQLite module's pages over the stores' files only, and is refused beside `AddSqlite()` and the other database modules (D51). The Schema
 page checks and previews read-only (Weasel's `SchemaMigration`, determined on the guarded connection, whose reads the authorizer passes) and applies per file under
-`ApplySchemaChanges`, never `All`, and never describes an apply as additive: it applies what Fisher's options declare to that file, as Weasel's migration does, and the confirmation says which file. **Dead letters are read-only in Fisher 2.0.0-rc.5**: it has no API to resolve or replay one, so the module has no `ManageDeadLetters` capability and its dead-letter pages
+`ApplySchemaChanges`, never `All`, and never describes an apply as additive: it applies what Fisher's options declare to that file, as Weasel's migration does, and the confirmation says which file. **Dead letters are read-only in Fisher 2.0.0-rc.6**: it has no API to resolve or replay one, so the module has no `ManageDeadLetters` capability and its dead-letter pages
 read the table. A write that Fisher offers later adds its own allow-list entry, its own capability and its own audit entry, in the pull request that adds it.
 
 ## D27

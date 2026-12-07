@@ -61,7 +61,7 @@ The long form is in [`security.md`](security.md). The short form:
   `lateral`, `returning`. The scanner errs towards refusing, and every refusal names what would lift it.
 - **The SQLite module's limits** (a SQLite older than 3.37 has no database browser and one older than 3.50.2 no SQL console, a private in-memory database cannot be
   read, a value over 64 MiB cannot be selected, no sessions or health pages) are in [sqlite.md](sqlite.md#limits).
-- **The Fisher module's limits** (no dead-letter operations in Fisher 2.0.0-rc.5, no LINQ mode and no health advisor, a runtime tenant's file read and never registered, a file or table that does not exist shows nothing)
+- **The Fisher module's limits** (no dead-letter operations in Fisher 2.0.0-rc.6, no LINQ mode and no health advisor, a runtime tenant's file read and never registered, a file or table that does not exist shows nothing)
   are in [fisher.md](fisher.md#limits).
 - **The Kafka module's read never writes.** No client it builds creates a topic, commits or stores an offset, joins a
   consumer group or runs your handlers or interceptors (with the Dekaf driver, a Wolverine host's consumer and admin builder callbacks run behind a read-only check: see the Kafka page); every read assigns explicit offsets, and the module has no produce,
@@ -168,7 +168,7 @@ The long form is in [`security.md`](security.md). The short form:
   every tenant's rows.
 - **A mapping made after the host has started is never checked** by the startup guard — from a hosted
   service, or a lazily built `EndpointDataSource`. Map the studio while the application is being built.
-- **The studio needs Marten 10.0.0-rc.5 or later, and uses what Marten 10 has without asking.** Nothing here is conditional on the
+- **The studio needs Marten 10.0.0-rc.6 or later, and uses what Marten 10 has without asking.** Nothing here is conditional on the
   host's Marten: LINQ mode (JasperFx 2.84, Marten 9.48), the
   `FillFactor` and `StorageParameter` remedies and the Schema screen's storage-parameter drift (9.47), D03's reading of
   the high-water agent's own liveness stamp (9.43), the daemon's own word that a projection is being rebuilt by

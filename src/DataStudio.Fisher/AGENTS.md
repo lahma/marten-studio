@@ -19,5 +19,5 @@ source and at the IL: its banned list covers `FisherDatabase`, `AdvancedOperatio
 and its allow-list is what a gated write extends, by naming each call, the type it calls and what gates it. A tenancy is listed without registering or migrating anything: a
 registry is read with the studio's own SQL, never its `AllAsync`, and a file that does not exist is never opened. `AddFisher` brings the SQLite module's pages over the
 stores' files only (one database module per host, D51). The Schema page checks and previews read-only (Weasel's `SchemaMigration` on the guarded connection) and applies per
-file under `ApplySchemaChanges`, never `All`, and never calls an apply additive (hard rule 14's neighbour). Dead letters are read-only in Fisher 2.0.0-rc.5, which has no
+file under `ApplySchemaChanges`, never `All`, and never calls an apply additive (hard rule 14's neighbour). Dead letters are read-only in Fisher 2.0.0-rc.6, which has no
 operation to replay, skip or delete one, so the module has no capability for them. Full text: [sql-and-catalog.md](../../docs/maintainers/sql-and-catalog.md#d54).
