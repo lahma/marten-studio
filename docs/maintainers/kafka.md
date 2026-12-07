@@ -756,7 +756,7 @@ a value is never sniffed, because the JSON paths of D39 read a CloudEvent's `dat
 CloudEvents. *Brokers:* `ExcludeBroker(name)` leaves a named broker out of discovery whole (ordinal match on `Transport.Protocol`, the name the
 `Cluster` callback receives; the default transport cannot be excluded); two clusters are never merged, because the cluster key is what every
 policy is written against and a cluster id needs a connection. Clusters of different base clusters whose bootstrap servers are the same set
-(`KafkaClusterDefinition.ServersKey`: split, trimmed, lower-cased, ordinal-sorted, from configuration alone) get `KafkaClusterInfo.SameServersAs`;
+(`KafkaClusterDefinition.ServersKey`: split, trimmed, a URI form's scheme and trailing slash dropped, lower-cased, ordinal-sorted, from configuration alone) get `KafkaClusterInfo.SameServersAs`;
 the selector and the Settings page name only the clusters the visitor may see, and never the servers. *Groups:* a listener's group travels with its
 topic (`KafkaDiscoveredTopic.ConsumerGroup`) and the source declares none for the cluster; `KafkaClusterDefinition.GroupsOf(topic)` is the host's
 cluster-wide groups plus the topic's own, so a topic page asks the broker about those pairs only. The first 50 discovered groups by name are read; a

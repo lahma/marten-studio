@@ -217,7 +217,7 @@ internal sealed class KafkaClusterDefinition
     public IReadOnlyList<string> ConsumerGroups { get; }
 
     /// <summary>
-    /// The cluster's bootstrap servers as a set: trimmed, lower-cased, empty entries dropped, ordinal-sorted and joined, or <see langword="null" /> when the
+    /// The cluster's bootstrap servers as a set: trimmed, whitespace removed, a URI form's scheme and trailing slashes dropped, lower-cased, empty entries dropped, ordinal-sorted and joined, or <see langword="null" /> when the
     /// configuration names none. A key to compare clusters by, built from configuration alone - never shown, and nothing connects for it.
     /// </summary>
     public string? ServersKey { get; }
@@ -262,12 +262,48 @@ internal sealed class KafkaClusterDefinition
         string[] parts =
         [
             .. servers.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                .Select(static x => string.Concat(x.Where(static c => !char.IsWhiteSpace(c))).ToLowerInvariant())
+                .Select(static x => WithoutScheme(string.Concat(x.Where(static c => !char.IsWhiteSpace(c)))).ToLowerInvariant())
+                .Where(static x => x.Length > 0)
                 .Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal),
         ];
 
         return parts.Length == 0 ? null : string.Join(',', parts);
+    }
+
+    /// <summary>
+    /// An entry without a URI form's scheme and trailing slashes (<c>plaintext://h:1/</c> is <c>h:1</c>), so that one server written two ways is one key (task nwsz, #146): the
+    /// Dekaf driver reads a scheme as syntax and drops it, and librdkafka accepts one only when it is the connection's security protocol. A scheme is a letter followed by
+    /// letters, digits, <c>+</c>, <c>-</c>, <c>.</c> or <c>_</c>, before <c>://</c>, as Dekaf reads it; anything else is left as written.
+    /// </summary>
+    private static string WithoutScheme(string entry)
+    {
+        int separator = entry.IndexOf("://", StringComparison.Ordinal);
+
+        if (separator > 0 && IsScheme(entry.AsSpan(0, separator)))
+        {
+            entry = entry[(separator + 3)..];
+        }
+
+        return entry.TrimEnd('/');
+    }
+
+    private static bool IsScheme(ReadOnlySpan<char> scheme)
+    {
+        if (!char.IsLetter(scheme[0]))
+        {
+            return false;
+        }
+
+        foreach (char c in scheme[1..])
+        {
+            if (!char.IsLetterOrDigit(c) && c is not ('+' or '-' or '.' or '_'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>The declared topics by name.</summary>
