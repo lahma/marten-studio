@@ -197,6 +197,8 @@ public class KafkaWolverineDiscoveryNotesTests
                 Cluster("pair", "PLAINTEXT://a:9092/, b:9092", null, null),
                 Cluster("pair-plain", "b:9092,a:9092", null, null),
                 Cluster("not-a-scheme", "1x://h:9092", null, null),
+                Cluster("slash", "h:9092/", null, null),
+                Cluster("scheme-only", "plaintext://", null, null),
             ],
             [])));
         KafkaClusterRegistry registry = new(options, new ServiceCollection().BuildServiceProvider());
@@ -204,12 +206,15 @@ public class KafkaWolverineDiscoveryNotesTests
         registry.Get("wolverine").ServersKey.Should().Be("h:9092");
         registry.Get("pair").ServersKey.Should().Be("a:9092,b:9092");
         registry.Get("not-a-scheme").ServersKey.Should().Be("1x://h:9092", "a scheme starts with a letter; anything else is left as written");
+        registry.Get("slash").ServersKey.Should().Be("h:9092");
+        registry.Get("scheme-only").ServersKey.Should().BeNull("an entry left empty is dropped, and a key with no entry pairs with nothing");
 
         KafkaCatalog catalog = new(registry, null!, null!);
         Dictionary<string, KafkaClusterInfo> byKey = catalog.Clusters.ToDictionary(static x => x.Key, StringComparer.Ordinal);
 
-        byKey["wolverine"].SameServersAs.Should().Equal("declared");
-        byKey["declared"].SameServersAs.Should().Equal("wolverine");
+        byKey["wolverine"].SameServersAs.Should().Equal("declared", "slash");
+        byKey["declared"].SameServersAs.Should().Equal("wolverine", "slash");
+        byKey["scheme-only"].SameServersAs.Should().BeEmpty();
         byKey["other"].SameServersAs.Should().BeEmpty();
         byKey["pair"].SameServersAs.Should().Equal("pair-plain");
         byKey["not-a-scheme"].SameServersAs.Should().BeEmpty();
