@@ -874,6 +874,37 @@ public class PostgresEndpointsTests
     }
 
     /// <summary>
+    /// With no <c>blazor.web.js</c> in the host's web root, the studio runs the host's endpoint on the script's exact route, and
+    /// <c>MapStaticAssets</c> maps the script's gzip copy on that route ahead of the file: the copy is passed over for the plain file,
+    /// which is right whatever the request accepts (REVIEW-164-D).
+    /// </summary>
+    [Fact]
+    public async Task The_framework_scripts_gzip_copy_mapped_first_is_passed_over_for_the_plain_file()
+    {
+        await using WebApplication app = CreateApp();
+        app.MapMethods("/_framework/blazor.web.js", ["GET", "HEAD"], static () => Results.Text("the gzip copy", "text/javascript"))
+            .AllowAnonymous()
+            .WithMetadata(new ContentEncodingMetadata("gzip", 1.0));
+        app.MapMethods("/_framework/blazor.web.js", ["GET", "HEAD"], static () => Results.Text("// the plain file", "text/javascript"))
+            .AllowAnonymous();
+        app.MapDataStudio().AllowAnonymous();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpResponseMessage script = await client.GetAsync(new Uri("/studio/_framework/blazor.web.js", UriKind.Relative), Token);
+
+            script.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await script.Content.ReadAsStringAsync(Token)).Should().Be("// the plain file");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
     /// An endpoint routing never matches is no candidate (REVIEW-164-C): a conventional route's link-generation endpoint, which suppresses
     /// matching, and a dynamic endpoint, whose transformer decides at the root and whose delegate is never run. The web root's file is served.
     /// </summary>
@@ -939,6 +970,38 @@ public class PostgresEndpointsTests
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             (await response.Content.ReadAsStringAsync(Token)).Should().Be("from the web root", "the test server's host is localhost");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
+    /// On one path, with equal order, precedence and methods, routing's host policy prefers a route restricted to the request's host
+    /// over one open to any host, and so does the forward (REVIEW-164-D): the mirror answers as the root does, not 404 as for two
+    /// routes routing could not choose between.
+    /// </summary>
+    [Fact]
+    public async Task A_route_restricted_to_the_requests_host_beats_one_open_to_any_host_as_at_the_root()
+    {
+        await using WebApplication app = CreateApp();
+        app.MapGet("/_content/" + PackageInitializer, static () => Results.Text("any host's", "text/javascript")).AllowAnonymous();
+        app.MapGet("/_content/" + PackageInitializer, static () => Results.Text("localhost's", "text/javascript")).RequireHost("localhost").AllowAnonymous();
+        app.MapDataStudio().AllowAnonymous();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpResponseMessage root = await client.GetAsync(new Uri("/_content/" + PackageInitializer, UriKind.Relative), Token);
+            root.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await root.Content.ReadAsStringAsync(Token)).Should().Be("localhost's", "the test server's host is localhost, and routing prefers the restricted route");
+
+            using HttpResponseMessage response = await client.GetAsync(new Uri("/studio/_content/" + PackageInitializer, UriKind.Relative), Token);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await response.Content.ReadAsStringAsync(Token)).Should().Be("localhost's", "the forward chooses as routing does");
         }
         finally
         {
