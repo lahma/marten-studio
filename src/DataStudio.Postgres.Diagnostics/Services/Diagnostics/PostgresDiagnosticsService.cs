@@ -334,6 +334,12 @@ internal sealed class PostgresDiagnosticsService : IPostgresDiagnostics
             snapshot = snapshot with { Storage = await StorageAsync(resolved, scope, settings, cancellationToken).ConfigureAwait(false) };
         }
 
+        // The regular sweep's own index read, already in hand: no statement, no limiter, no second sweep.
+        if (request.Indexes)
+        {
+            snapshot = snapshot with { Indexes = IndexInventory.FromSweep(regular, isDocumentTypeVisible: settings.IsDocumentTypeVisible).Section };
+        }
+
         if (request.Statements)
         {
             if (!request.IncludeActivity)
@@ -430,6 +436,7 @@ internal sealed class PostgresDiagnosticsService : IPostgresDiagnostics
             Storage = request.Storage
                 ? new PostgresStorageSection { Outcome = PostgresReadOutcome.Failed, Reason = NotReachedSection, MeasuredAt = now }
                 : null,
+            Indexes = request.Indexes ? IndexInventory.Unreached(NotReachedSection, now) : null,
             Statements = request.Statements && request.IncludeActivity
                 ? new PostgresStatementsSection { Outcome = PostgresReadOutcome.Failed, Reason = NotReachedSection, MeasuredAt = now }
                 : null,
@@ -738,6 +745,11 @@ internal sealed class PostgresDiagnosticsService : IPostgresDiagnostics
         if (request.Storage)
         {
             sections.Add("storage");
+        }
+
+        if (request.Indexes)
+        {
+            sections.Add("indexes");
         }
 
         if (request.Statements)

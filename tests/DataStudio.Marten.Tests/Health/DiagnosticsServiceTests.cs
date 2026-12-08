@@ -214,6 +214,39 @@ public class DiagnosticsServiceTests
     }
 
     /// <summary>
+    /// Packet 760-IX: the indexes are the regular sweep's own read, so a request that leaves them out has none, <c>AllSections</c>
+    /// has them, a sweep that kept no index read says so in the studio's words, and asking starts no sweep and no read of its own.
+    /// </summary>
+    [Fact]
+    public async Task The_indexes_section_is_null_unless_asked_and_a_sweep_that_kept_no_index_read_says_so()
+    {
+        await using HealthHarness harness = HealthHarness.Create();
+        harness.Script.Finds("T90", HealthSeverity.Warning, "A table is read whole", static x => x.Subject = "public.orders");
+
+        PostgresDiagnosticsSnapshot without = await Diagnostics(harness).GetSnapshotAsync(Database(harness), PostgresDiagnosticsRequest.FindingsOnly, Token);
+        without.Indexes.Should().BeNull();
+        without.ToJson().Should().Contain("\"indexes\": null", "the key is always written");
+        int runs = harness.Script.Runs["T90"];
+
+        PostgresDiagnosticsSnapshot all = await Diagnostics(harness).GetSnapshotAsync(Database(harness), PostgresDiagnosticsRequest.AllSections, Token);
+        PostgresDiagnosticsRequest.AllSections.Indexes.Should().BeTrue();
+
+        all.Indexes.Should().NotBeNull();
+        all.Indexes!.Outcome.Should().Be(PostgresReadOutcome.Unavailable, "the harness's sweep kept no index read");
+        all.Indexes.Reason.Should().Be(IndexInventory.NotReadNote);
+        all.Indexes.Indexes.Should().BeEmpty();
+        all.Withheld.Should().NotContainKey("indexes", "nothing in it is Activity-grade");
+        harness.Script.Runs["T90"].Should().Be(runs, "the section is built from the sweep the snapshot already holds: no second sweep, no statement of its own");
+
+        PostgresDiagnosticsSnapshot only = await Diagnostics(harness).GetSnapshotAsync(
+            Database(harness),
+            PostgresDiagnosticsRequest.FindingsOnly with { Indexes = true },
+            Token);
+        only.Indexes.Should().NotBeNull();
+        only.Storage.Should().BeNull();
+    }
+
+    /// <summary>
     /// W5-API-fix F6: when every check that reads the catalog failed to reach the database, the sections asked for are not read
     /// - each says so - so a dead database costs no further failed connection and no 9251 Warning per section.
     /// </summary>
@@ -234,6 +267,7 @@ public class DiagnosticsServiceTests
         foreach ((string Name, PostgresReadOutcome? Outcome, string? Reason) section in new (string, PostgresReadOutcome?, string?)[]
         {
             ("storage", snapshot.Storage?.Outcome, snapshot.Storage?.Reason),
+            ("indexes", snapshot.Indexes?.Outcome, snapshot.Indexes?.Reason),
             ("statements", snapshot.Statements?.Outcome, snapshot.Statements?.Reason),
             ("settings", snapshot.Settings?.Outcome, snapshot.Settings?.Reason),
             ("connections", snapshot.Connections?.Outcome, snapshot.Connections?.Reason),

@@ -5,6 +5,14 @@ The eighth preview of 3.0.
 - Needs, for the Wolverine adapter, WolverineFx.Kafka 7.0.0-rc.9 (`[7.0.0-rc.9, 8.0.0)`), which brings JasperFx 3.23.0 through Wolverine
   and the same Dekaf 1.32.1; Wolverine's Kafka transport did not change. The Dekaf driver's own floor stays Dekaf 1.31.0, and the store kit's
   `JasperFx.Events` floor stays 3.22.0.
+- **Diagnostics API and snapshot, Postgres module and engine:** a snapshot has an `Indexes` section (`PostgresDiagnosticsRequest.Indexes`, in
+  `AllSections`; the JSON's new `indexes` key, `schemaVersion` still 1) that lists the indexes on the tables the studio judges: definition, key
+  and `INCLUDE` columns, estimated size, validity, scans since the statistics' reset and where each comes from, so a remote diagnosis can say
+  which indexes a costly statement's tables have and whether they are used. It is the regular health sweep's own read, so it costs the database
+  no query; it is bounded at 1,000 indexes (the tables in the sweep's order, each table's indexes largest first) and says what the judged set
+  leaves out. The studio's own download shows it at the Health page's gate, leaves out the indexes of a table in a schema the database browser
+  withholds from the visitor, and masks a withheld schema's name in a definition; the Markdown report summarises it, and Compare with an earlier
+  snapshot shows indexes that came, went or changed, and the scans between the two snapshots.
 - **Fix, every module:** a host that also references a library with a Blazor JS initializer, a `*.lib.module.js` in a Razor class library's
   `wwwroot` (as Quartz.Dashboard 4.9.2 ships), now gets an interactive studio. Blazor lists such an initializer on every Blazor page in the
   process, the studio's included, and under the studio's path the browser asked for it at `{Path}/_content/{Package}/…`, which answered 404, so

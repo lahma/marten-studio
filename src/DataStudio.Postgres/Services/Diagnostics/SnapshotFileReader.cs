@@ -42,6 +42,8 @@ internal static class SnapshotFileReader
     private const int MaxEvidence = 100;
     private const int MaxChecks = 1_000;
     private const int MaxTables = 1_000;
+    private const int MaxIndexes = 1_000;
+    private const int MaxIndexColumns = 100;
     private const int MaxStatements = 1_000;
     private const int MaxSettings = 2_000;
     private const int MaxExtensions = 1_000;
@@ -201,6 +203,7 @@ internal static class SnapshotFileReader
                 FindingsMeasuredAt = findings is { } m ? Time(m, "measuredAt", "findings.") : null,
                 FindingsWithheld = findings is { } w ? Int(w, "withheld", "findings.") ?? 0 : 0,
                 Storage = Storage(Object(root, "storage", string.Empty)),
+                Indexes = Indexes(Object(root, "indexes", string.Empty)),
                 Statements = Statements(Object(root, "statements", string.Empty)),
                 Settings = Settings(Object(root, "settings", string.Empty)),
                 Connections = Connections(Object(root, "connections", string.Empty)),
@@ -433,6 +436,80 @@ internal static class SnapshotFileReader
                 GrowthBytesPerDay = Long(e, "growthBytesPerDay", "storage."),
                 LargestTables = tables,
             };
+        }
+
+        private PostgresIndexesSection? Indexes(JsonElement? element)
+        {
+            if (element is not { } e)
+            {
+                return null;
+            }
+
+            List<PostgresIndex> indexes = [];
+            int position = 0;
+
+            foreach (JsonElement item in Items(e, "items", "indexes.", MaxIndexes))
+            {
+                string path = "indexes.items[" + position.ToString(CultureInfo.InvariantCulture) + "].";
+                position++;
+                Entry(item, path);
+                unknownMember = false;
+
+                PostgresIndexOrigin origin = EnumOf<PostgresIndexOrigin>(item, "origin", path, required: true);
+
+                if (unknownMember)
+                {
+                    Skipped++;
+                    continue;
+                }
+
+                indexes.Add(new PostgresIndex
+                {
+                    Schema = Text(item, "schema", path, required: true)!,
+                    Table = Text(item, "table", path, required: true)!,
+                    Name = Text(item, "name", path, required: true)!,
+                    AccessMethod = Text(item, "accessMethod", path) ?? string.Empty,
+                    Definition = Text(item, "definition", path),
+                    KeyColumns = Strings(item, "keyColumns", path),
+                    IncludeColumns = Strings(item, "includeColumns", path),
+                    IsUnique = Bool(item, "isUnique", path) ?? false,
+                    IsPrimaryKey = Bool(item, "isPrimaryKey", path) ?? false,
+                    IsPartial = Bool(item, "isPartial", path) ?? false,
+                    IsValid = Bool(item, "isValid", path) ?? true,
+                    BuildPhase = Text(item, "buildPhase", path),
+                    Bytes = Size(item, "bytes", path) ?? 0,
+                    Scans = Long(item, "scans", path),
+                    LastScan = Time(item, "lastScan", path),
+                    Origin = origin,
+                });
+            }
+
+            return new PostgresIndexesSection
+            {
+                Outcome = Outcome(e, "outcome", "indexes."),
+                Reason = Text(e, "reason", "indexes."),
+                MeasuredAt = Time(e, "measuredAt", "indexes.") ?? default,
+                SizesAreEstimates = Bool(e, "sizesAreEstimates", "indexes.") ?? false,
+                StatisticsSince = Time(e, "statisticsSince", "indexes."),
+                Coverage = Text(e, "coverage", "indexes."),
+                IndexesLeftOut = Int(e, "indexesLeftOut", "indexes.") ?? 0,
+                UndeparsedTables = Int(e, "undeparsedTables", "indexes.") ?? 0,
+                Indexes = indexes,
+            };
+        }
+
+        private static List<string> Strings(JsonElement parent, string key, string path)
+        {
+            List<string> values = [];
+            int position = 0;
+
+            foreach (JsonElement item in Items(parent, key, path, MaxIndexColumns))
+            {
+                values.Add(Value(item, path + key + "[" + position.ToString(CultureInfo.InvariantCulture) + "]"));
+                position++;
+            }
+
+            return values;
         }
 
         private PostgresStatementsSection? Statements(JsonElement? element)
@@ -1037,6 +1114,7 @@ internal static class SnapshotFileReader
             "PostgresFindingCategory" => "a category",
             "PostgresActionKind" => "an action kind",
             "PostgresTableOwnership" => "an ownership",
+            "PostgresIndexOrigin" => "an index origin",
             "PostgresPlatformKind" => "a platform",
             _ => "a known value",
         };

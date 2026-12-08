@@ -177,6 +177,12 @@ internal sealed record SnapshotComparison
     /// <summary>The tables whose size moved, and the ones that came or went.</summary>
     public IReadOnlyList<SnapshotTableChange> Tables { get; init; } = [];
 
+    /// <summary>
+    /// The indexes that came, went, changed their definition, validity or size, and the scans between the two snapshots - or the
+    /// sentence that says the statistics were reset between them. One row an index (<c>schema.table.index</c>), at most 20 of each kind.
+    /// </summary>
+    public IReadOnlyList<SnapshotValueChange> Indexes { get; init; } = [];
+
     /// <summary>The statements that moved, and the ones that came or went.</summary>
     public IReadOnlyList<SnapshotStatementChange> Statements { get; init; } = [];
 

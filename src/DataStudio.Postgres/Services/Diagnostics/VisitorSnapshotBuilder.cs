@@ -79,6 +79,7 @@ internal sealed class VisitorSnapshotBuilder
     private readonly ISessionActivityService sessions;
     private readonly IReplicationService replication;
     private readonly IConnectionInsightService connection;
+    private readonly VisitorIndexInventory indexes;
     private readonly HealthCheckRegistry registry;
     private readonly IStudioSettings settings;
     private readonly StudioDescriptor descriptor;
@@ -91,6 +92,7 @@ internal sealed class VisitorSnapshotBuilder
     /// <param name="sessions">Database › Sessions' service.</param>
     /// <param name="replication">The Replication page's service, for its WAL read.</param>
     /// <param name="connection">Database › Connection's service, for its <c>connection</c> section.</param>
+    /// <param name="indexes">The Health sweep's index read as this visitor may be given it, for the <c>indexes</c> section.</param>
     /// <param name="registry">The checks, for their variants.</param>
     /// <param name="settings">The studio's settings.</param>
     /// <param name="descriptor">The studio, for its key.</param>
@@ -103,6 +105,7 @@ internal sealed class VisitorSnapshotBuilder
         ISessionActivityService sessions,
         IReplicationService replication,
         IConnectionInsightService connection,
+        VisitorIndexInventory indexes,
         HealthCheckRegistry registry,
         IStudioSettings settings,
         StudioDescriptor descriptor,
@@ -115,6 +118,7 @@ internal sealed class VisitorSnapshotBuilder
         this.sessions = sessions;
         this.replication = replication;
         this.connection = connection;
+        this.indexes = indexes;
         this.registry = registry;
         this.settings = settings;
         this.descriptor = descriptor;
@@ -176,6 +180,10 @@ internal sealed class VisitorSnapshotBuilder
             ? await connection.GetApplicationsAsync(scope, cancellationToken).ConfigureAwait(false)
             : null;
 
+        // The Health page's gate for the whole database, the regular sweep's own read (cached: the report above has just asked for it),
+        // and the Storage page's per-table gate on a name: no statement of its own.
+        VisitorIndexesView indexesView = await indexes.GetAsync(scope, cancellationToken).ConfigureAwait(false);
+
         DateTimeOffset now = timeProvider.GetUtcNow();
         PostgresDiagnosticsSnapshot snapshot = Compose(
             new PostgresDatabaseRef(scope.StoreKey, scope.DatabaseId),
@@ -190,7 +198,8 @@ internal sealed class VisitorSnapshotBuilder
             DiagnosticsJson.Producer,
             now,
             connectionView,
-            applications);
+            applications,
+            indexesView);
 
         return new VisitorView(snapshot, report, now);
     }
@@ -247,7 +256,8 @@ internal sealed class VisitorSnapshotBuilder
         string producer,
         DateTimeOffset now,
         ConnectionPageView? connectionView = null,
-        ConnectionApplicationsView? applications = null)
+        ConnectionApplicationsView? applications = null,
+        VisitorIndexesView? indexesView = null)
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(report);
@@ -309,6 +319,7 @@ internal sealed class VisitorSnapshotBuilder
             FindingsMeasuredAt = report.MeasuredAt,
             FindingsWithheld = report.WithheldCount,
             Storage = Storage(storageView, withheld),
+            Indexes = Indexes(indexesView, withheld),
             Statements = Statements(statementsView, withheld),
             Settings = settingsSection,
             Connections = Connections(summary, details, withheld),
@@ -465,6 +476,32 @@ internal sealed class VisitorSnapshotBuilder
                 }),
             ],
         };
+    }
+
+    /// <summary>
+    /// The indexes section as this visitor may be given it: a visitor short of the Health page's gate for the whole database gets a
+    /// <c>withheld</c> entry carrying the page's sentence, and tables whose schema the database browser withholds are left out of the
+    /// list and said in <c>indexes.gatedSchemas</c>.
+    /// </summary>
+    private static PostgresIndexesSection? Indexes(VisitorIndexesView? view, SortedDictionary<string, string> withheld)
+    {
+        if (view is null)
+        {
+            return null;
+        }
+
+        if (view.Withheld is { } sentence)
+        {
+            withheld["indexes"] = sentence;
+            return null;
+        }
+
+        if (view.GatedSchemas is { } gated)
+        {
+            withheld["indexes.gatedSchemas"] = gated;
+        }
+
+        return view.Section;
     }
 
     private static PostgresStatementsSection? Statements(StatementsView view, SortedDictionary<string, string> withheld)

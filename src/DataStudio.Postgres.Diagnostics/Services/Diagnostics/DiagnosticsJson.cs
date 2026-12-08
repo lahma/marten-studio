@@ -128,6 +128,7 @@ internal static class DiagnosticsJson
         json.WriteEndObject();
 
         Storage(json, snapshot.Storage);
+        Indexes(json, snapshot.Indexes);
         Statements(json, snapshot.Statements);
         Settings(json, snapshot.Settings);
         Connections(json, snapshot.Connections);
@@ -276,6 +277,64 @@ internal static class DiagnosticsJson
             Number(json, "hotUpdateRatio", table.HotUpdateRatio);
             Integer(json, "growthBytesPerDay", table.GrowthBytesPerDay);
             Number(json, "allVisibleRatio", table.AllVisibleRatio);
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+        json.WriteEndObject();
+    }
+
+    private static void Indexes(Utf8JsonWriter json, PostgresIndexesSection? indexes)
+    {
+        json.WritePropertyName("indexes");
+
+        if (indexes is null)
+        {
+            json.WriteNullValue();
+            return;
+        }
+
+        json.WriteStartObject();
+        json.WriteString("outcome", Name(indexes.Outcome));
+        Text(json, "reason", indexes.Reason);
+        Time(json, "measuredAt", indexes.MeasuredAt);
+        json.WriteBoolean("sizesAreEstimates", indexes.SizesAreEstimates);
+        Time(json, "statisticsSince", indexes.StatisticsSince);
+        Text(json, "coverage", indexes.Coverage);
+        json.WriteNumber("indexesLeftOut", indexes.IndexesLeftOut);
+        json.WriteNumber("undeparsedTables", indexes.UndeparsedTables);
+        json.WriteStartArray("items");
+        foreach (PostgresIndex index in indexes.Indexes)
+        {
+            json.WriteStartObject();
+            json.WriteString("schema", index.Schema);
+            json.WriteString("table", index.Table);
+            json.WriteString("name", index.Name);
+            json.WriteString("accessMethod", index.AccessMethod);
+            Text(json, "definition", index.Definition);
+            json.WriteStartArray("keyColumns");
+            foreach (string column in index.KeyColumns)
+            {
+                json.WriteStringValue(column);
+            }
+
+            json.WriteEndArray();
+            json.WriteStartArray("includeColumns");
+            foreach (string column in index.IncludeColumns)
+            {
+                json.WriteStringValue(column);
+            }
+
+            json.WriteEndArray();
+            json.WriteBoolean("isUnique", index.IsUnique);
+            json.WriteBoolean("isPrimaryKey", index.IsPrimaryKey);
+            json.WriteBoolean("isPartial", index.IsPartial);
+            json.WriteBoolean("isValid", index.IsValid);
+            Text(json, "buildPhase", index.BuildPhase);
+            json.WriteNumber("bytes", index.Bytes);
+            Integer(json, "scans", index.Scans);
+            Time(json, "lastScan", index.LastScan);
+            json.WriteString("origin", Name(index.Origin));
             json.WriteEndObject();
         }
 

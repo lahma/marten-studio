@@ -188,7 +188,7 @@ studio.** History: decision-notes.md, D31. `IPostgresDiagnostics`, registered by
 ASP.NET Core) and by `AddPostgres()` and `AddMarten()` (one registration per process: the
 modules register it themselves and the engine's own call is refused beside them), lists the databases the studio would list (`ListDatabasesAsync`)
 and returns each one's `PostgresDiagnosticsSnapshot` (`GetSnapshotAsync`): findings by stable code and variant, and
-typed sections for storage, statements, settings and extensions, connections and the write-ahead log (`Wal`). `IPostgresDatabaseSource` (D30) and
+typed sections for storage, the indexes of the judged tables (`Indexes`, the sweep's own read, no query of its own), statements, settings and extensions, connections and the write-ahead log (`Wal`). `IPostgresDatabaseSource` (D30) and
 `IPostgresCapacitySource`, found in DI to report compute capacity SQL cannot see (Aurora Serverless v2's ACU), point the
 other way. A Marten host reaches it through the Postgres module and the engine its exact pins name (hard rule 7).
 

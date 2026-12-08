@@ -80,6 +80,7 @@ PostgresDiagnosticsSnapshot s = await diagnostics.GetSnapshotAsync(
 | `Compute` | the compute capacity an `IPostgresCapacitySource` you register reports (Aurora Serverless v2's ACU, say) | always |
 | `Findings`, `Checks`, `FindingsMeasuredAt`, `FindingsWithheld` | the advisor's findings and every check's outcome | `Findings` (on by default) |
 | `Storage` | the database's size, its growth per day, and its largest tables, each with its all-visible ratio | `Storage` |
+| `Indexes` | the indexes on the tables the studio judges: definition, key and `INCLUDE` columns, estimated size, scans, validity and where each comes from | `Indexes` |
 | `Statements` | the most expensive statements over the statement checks' window | `Statements` |
 | `Settings` | the curated server settings and the extensions, and whether data checksums are on and what they have counted | `Settings` |
 | `Connections` | sessions by state for the database, the server's connection budget, and sessions per application | `Connections` |
@@ -130,6 +131,35 @@ them, and `Wal`, as the Replication page holds it: so a baseline needs no code o
 Download JSON**. It is read at that page's gate, the store policy over the database as a whole; a visitor short of it gets
 a `withheld` entry for `wal` with the page's own sentence, and on Amazon Aurora, or a release without the view, the
 section is `notApplicable` with its reason.
+
+### The indexes
+
+`Indexes` answers which indexes exist on the tables a costly statement touches, on which columns, and whether they are used -
+what the findings alone, which report only the problem indexes (T03, T04, T05, T15, T25), cannot say.
+
+- **It costs no query.** It is the regular sweep's own read of the indexes, kept for the checks that judge tables by them, so a
+  snapshot that asks for it adds no statement and starts no sweep. When the sweep kept no such read (the studio has no table
+  source, or the read was refused) the section's `Outcome` is `Unavailable` with the reason, and `Failed` when the index checks
+  failed; a database that could not be reached says so as every other section does.
+- **The tables are the sweep's judged set** (`Coverage` says what it leaves out, for a database with thousands of tables), in
+  the set's order, and each table's indexes largest first, then by name. At most 1,000 are listed; `IndexesLeftOut` counts the rest.
+- **Sizes are estimates** (`SizesAreEstimates`): the catalog's page counts as of the last `VACUUM`, `ANALYZE` or build, with a
+  partitioned table's partitions rolled into the parent's index. `Scans` is the index's `idx_scan` since `StatisticsSince`, the
+  statistics' last reset, and `LastScan` is PostgreSQL 16's `last_idx_scan`; read both together: an index with no scans since a reset
+  a day ago says little.
+- **A table locked for a schema change** when the sweep read it keeps its indexes - validity, size, scans and origin need no lock -
+  but they carry no `Definition`, `KeyColumns` or `IncludeColumns`, which Postgres would deparse only by queueing behind the lock.
+  `UndeparsedTables` counts such tables, and `Reason` says so.
+- **`Origin`** says who declared the index (the primary key, the library, the document type's declaration, the host's own
+  migrations, or nobody: the store's next schema apply drops it).
+- A hidden document type's table is never listed, as it is from every list.
+
+The studio's own download carries the section as the visitor's pages would show it, never as this API does: it is shown at the
+Health page's gate, the store policy over the database as a whole (a visitor short of it gets a `withheld` entry for `indexes`);
+a table in a schema the database browser withholds from the visitor (`BrowsableSchemas`, `BrowseDatabase` and the write policy)
+has its indexes left out and counted under `withheld["indexes.gatedSchemas"]`, as the Storage page leaves such a table's name out;
+and a definition is structure, as the database browser shows it, with each withheld schema's name masked. The Markdown report
+lists how many indexes there are, how many were never scanned or are invalid, and the 20 largest.
 
 A section that could not be read is still there, with its own `Outcome` and `Reason`: a privilege the role lacks or a
 statement timeout is `Unavailable` or `TimedOut`, anything else `Failed` with the SQLSTATE. The rest of the snapshot is
@@ -489,7 +519,7 @@ Adding a key keeps the version. Removing or renaming one, changing its type or c
 
 | `schemaVersion` | Written by | What changed |
 |---|---|---|
-| 1 | 0.5.0 | The first version. 1.2 fills `statements.windowSeconds` and `statements.statisticsSince` in the studio's own download, as the API always did. 0.9 added keys, and kept the version: `wal`, `settings.dataChecksums`, `settings.checksumFailures`, `settings.lastChecksumFailure` and `storage.largestTables[].allVisibleRatio`. 0.10 added `findings.items[].accepted` and `findings.items[].acceptedReason`. 1.0.1 added `connectionHistory`. 1.1 added `connection`, which only the studio's own Snapshot menu fills (the Connection page's settings, as the visitor's page shows them, passwords never among them; `connection.platform` is the managed platform's name or `null`, `connection.pooler` the poolers detected in front of the server as an array of names or `null`, and `connection.tls` one of `verified`, `encryptedNotVerified`, `encryptedVerificationUnknown`, `encryptedByProxy`, `encryptedGss`, `notEncrypted`, `notEncryptedLocal`, `notVisible` or `notRead`); a snapshot a host asks `IPostgresDiagnostics` for writes `"connection": null`. |
+| 1 | 0.5.0 | The first version. 3.0.0-preview.8 added `indexes`: the indexes of the judged tables, from the sweep's own read. 1.2 fills `statements.windowSeconds` and `statements.statisticsSince` in the studio's own download, as the API always did. 0.9 added keys, and kept the version: `wal`, `settings.dataChecksums`, `settings.checksumFailures`, `settings.lastChecksumFailure` and `storage.largestTables[].allVisibleRatio`. 0.10 added `findings.items[].accepted` and `findings.items[].acceptedReason`. 1.0.1 added `connectionHistory`. 1.1 added `connection`, which only the studio's own Snapshot menu fills (the Connection page's settings, as the visitor's page shows them, passwords never among them; `connection.platform` is the managed platform's name or `null`, `connection.pooler` the poolers detected in front of the server as an array of names or `null`, and `connection.tls` one of `verified`, `encryptedNotVerified`, `encryptedVerificationUnknown`, `encryptedByProxy`, `encryptedGss`, `notEncrypted`, `notEncryptedLocal`, `notVisible` or `notRead`); a snapshot a host asks `IPostgresDiagnostics` for writes `"connection": null`. |
 
 ## The Snapshot menu
 
@@ -501,7 +531,7 @@ deeper or statement sweep the visitor did not start, and nothing is stored: the 
 The file is named `{studio}-snapshot-{source}-{database}-{yyyyMMddTHHmmssZ}.json`.
 
 **The Markdown report** is the same gated view written for a ticket: a summary, the findings by severity with their
-evidence and remedies, the accepted checks, what was checked, storage, the statements with the most time, settings,
+evidence and remedies, the accepted checks, what was checked, storage, the indexes, the statements with the most time, settings,
 connections, the write-ahead log and the connection settings, and last a list of what was withheld from you. It is written
 from the very snapshot the JSON is, so it holds nothing the JSON does not, and it is named like the JSON with `.md`.
 Every value that came from the database is escaped: names and values are code spans, prose has every punctuation
@@ -510,7 +540,9 @@ is a plain `https` one.
 
 **Compare with an earlier snapshot** reads a snapshot file this menu saved - `schemaVersion` 1, at most 4 MB, chosen
 with a file input, never pasted - and compares it with what your pages show now: findings that are new, worse, better,
-accepted or no longer reported; statements and tables that moved; the database's size; the write-ahead log written between
+accepted or no longer reported; statements and tables that moved; the database's size; indexes that came, went, changed their
+definition, validity or size, and the scans between the two (the later count minus the earlier, or a sentence that the statistics
+were reset between them rather than a negative number); the write-ahead log written between
 the two; new checksum failures; settings and extensions; and the Connection page's settings, compared as that page shows
 each (a password or an `Options` value is never shown, only that it changed). Four rules hold it:
 

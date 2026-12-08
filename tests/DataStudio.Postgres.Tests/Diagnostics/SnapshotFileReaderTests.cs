@@ -88,7 +88,7 @@ public class SnapshotFileReaderTests
         // A section the fixture leaves null would round-trip as null whatever the reader does.
         JsonObject tree = Tree(Everything());
 
-        foreach (string key in (string[]) ["server", "compute", "findings", "storage", "statements", "settings", "connections", "wal", "connectionHistory", "connection", "withheld"])
+        foreach (string key in (string[]) ["server", "compute", "findings", "storage", "indexes", "statements", "settings", "connections", "wal", "connectionHistory", "connection", "withheld"])
         {
             tree[key].Should().NotBeNull(key + " is null in the fixture, so the round trip proves nothing about it");
         }
@@ -170,6 +170,62 @@ public class SnapshotFileReaderTests
         read.Snapshot!.Findings.Should().HaveCount(findings - 1);
         read.Snapshot.Storage!.LargestTables.Should().HaveCount(1);
         read.Snapshot.Server.Should().BeNull();
+    }
+
+    [Fact]
+    public void An_older_file_without_an_indexes_key_reads_the_section_as_absent()
+    {
+        JsonObject tree = Tree(Everything());
+        tree.Remove("indexes").Should().BeTrue("the fixture writes the key");
+
+        SnapshotFileRead read = Read(tree);
+
+        read.Problem.Should().BeNull();
+        read.Snapshot!.Indexes.Should().BeNull();
+        read.Snapshot.Storage.Should().NotBeNull("only the missing section is absent");
+    }
+
+    [Fact]
+    public void The_indexes_section_is_read_back_with_every_field()
+    {
+        SnapshotFileRead read = Read(DiagnosticsJson.Write(Everything()));
+        PostgresIndexesSection indexes = read.Snapshot!.Indexes!;
+
+        indexes.Outcome.Should().Be(PostgresReadOutcome.Read);
+        indexes.SizesAreEstimates.Should().BeTrue();
+        indexes.StatisticsSince.Should().Be(DiagnosticsTestFacts.At.AddDays(-30));
+        indexes.Coverage.Should().Be("the 2,000 largest of 3,412 tables by estimated size");
+        indexes.UndeparsedTables.Should().Be(1);
+        indexes.Indexes.Should().HaveCount(3);
+
+        PostgresIndex first = indexes.Indexes[0];
+        first.KeyColumns.Should().Equal("customer_id");
+        first.IncludeColumns.Should().Equal("total");
+        first.Definition.Should().StartWith("CREATE INDEX ix_orders_customer");
+        first.IsPartial.Should().BeTrue();
+        first.Bytes.Should().Be(3_000_000_000);
+        first.Scans.Should().Be(1_204_331);
+        first.LastScan.Should().Be(DiagnosticsTestFacts.At.AddMinutes(-5));
+        first.Origin.Should().Be(PostgresIndexOrigin.Declared);
+
+        PostgresIndex invalid = indexes.Indexes[2];
+        invalid.IsValid.Should().BeFalse();
+        invalid.Definition.Should().BeNull();
+        invalid.Scans.Should().BeNull();
+        invalid.BuildPhase.Should().Be("building index: scanning table");
+    }
+
+    [Fact]
+    public void An_index_origin_this_studio_does_not_know_leaves_the_index_out_and_counts_it()
+    {
+        JsonObject tree = Tree(Everything());
+        tree["indexes"]!["items"]![1]!["origin"] = "somethingNew";
+
+        SnapshotFileRead read = Read(tree);
+
+        read.Problem.Should().BeNull();
+        read.SkippedItems.Should().Be(1);
+        read.Snapshot!.Indexes!.Indexes.Select(static x => x.Name).Should().Equal("ix_orders_customer", "idx_qrtz_t_next_fire_time");
     }
 
     [Fact]
@@ -265,6 +321,8 @@ public class SnapshotFileReaderTests
         { "findings.items", "findings.items has more items", 5_001 },
         { "findings.checks", "findings.checks has more items", 1_001 },
         { "storage.largestTables", "storage.largestTables has more items", 1_001 },
+        { "indexes.items", "indexes.items has more items", 1_001 },
+        { "indexes.items[0].keyColumns", "indexes.items[0].keyColumns has more items", 101 },
         { "statements.top", "statements.top has more items", 1_001 },
         { "settings.settings", "settings.settings has more items", 2_001 },
         { "settings.extensions", "settings.extensions has more items", 1_001 },
@@ -366,6 +424,10 @@ public class SnapshotFileReaderTests
         { "findings.items[0].measuredAt", "findings.items[0].measuredAt is not a time" },
         { "findings.withheld", "findings.withheld is not a whole number" },
         { "storage.databaseBytes", "storage.databaseBytes is not a whole number" },
+        { "indexes.items[0].isValid", "indexes.items[0].isValid is not true or false" },
+        { "indexes.items[0].origin", "indexes.items[0].origin is not an index origin" },
+        { "indexes.items[0].scans", "indexes.items[0].scans is not a whole number" },
+        { "indexes.items[0].keyColumns", "indexes.items[0].keyColumns is not a list" },
         { "storage.largestTables[0].shareOfDatabase", "storage.largestTables[0].shareOfDatabase is not a number" },
         { "statements.top[0].queryId", "statements.top[0].queryId is not a number" },
         { "statements.windowSeconds", "statements.windowSeconds is not a number" },
@@ -382,7 +444,9 @@ public class SnapshotFileReaderTests
         JsonObject tree = Tree(Everything());
 
         // A value of the wrong kind that carries the sentinel: a string where a number is wanted, an object where text is.
-        JsonNode wrong = path.EndsWith("severity", StringComparison.Ordinal) ? JsonValue.Create(17)! : JsonValue.Create(Sentinel)!;
+        JsonNode wrong = path.EndsWith("severity", StringComparison.Ordinal) || path.EndsWith("origin", StringComparison.Ordinal)
+            ? JsonValue.Create(17)!
+            : JsonValue.Create(Sentinel)!;
 
         if (path is "findings.items[0].title" or "connection.settings[0].value")
         {
@@ -546,6 +610,7 @@ public class SnapshotFileReaderTests
     public static TheoryData<string, string> NegativeSizes => new()
     {
         { "storage.databaseBytes", "storage.databaseBytes is not a size." },
+        { "indexes.items[0].bytes", "indexes.items[0].bytes is not a size." },
         { "storage.largestTables[0].totalBytes", "storage.largestTables[0].totalBytes is not a size." },
         { "storage.largestTables[0].tableBytes", "storage.largestTables[0].tableBytes is not a size." },
         { "storage.largestTables[0].estimatedRows", "storage.largestTables[0].estimatedRows is not a size." },

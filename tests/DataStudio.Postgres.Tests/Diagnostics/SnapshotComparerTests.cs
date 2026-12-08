@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using DataStudio.Postgres.Services.Diagnostics;
 using DataStudio.Postgres.Services.Health;
+using DataStudio.Postgres.Services.Health.Checks;
 
 using static DataStudio.Postgres.Tests.Diagnostics.DiagnosticsTestFacts;
 
@@ -709,5 +710,230 @@ public class SnapshotComparerTests
         result.Connections.Should().BeEmpty();
         result.Connection.Should().BeEmpty();
         result.Verdict.Should().Contain("nothing you may see has changed");
+    }
+
+    // -------------------------------------------------------------------------------------------------
+    // Indexes
+    // -------------------------------------------------------------------------------------------------
+
+    private static PostgresIndex Ix(string name, long bytes = 100, long? scans = 10, string? definition = null, bool valid = true) => new()
+    {
+        Schema = "public",
+        Table = "orders",
+        Name = name,
+        AccessMethod = "btree",
+        Definition = definition ?? "CREATE INDEX " + name + " ON public.orders USING btree (id)",
+        KeyColumns = ["id"],
+        IsValid = valid,
+        Bytes = bytes,
+        Scans = scans,
+        Origin = PostgresIndexOrigin.Declared,
+    };
+
+    private static PostgresDiagnosticsSnapshot WithIndexes(
+        PostgresDiagnosticsSnapshot snapshot,
+        DateTimeOffset? since,
+        int leftOut = 0,
+        string? coverage = null,
+        params PostgresIndex[] indexes) =>
+        snapshot with
+        {
+            Indexes = new PostgresIndexesSection
+            {
+                Outcome = PostgresReadOutcome.Read,
+                MeasuredAt = snapshot.GeneratedAt,
+                SizesAreEstimates = true,
+                StatisticsSince = since,
+                IndexesLeftOut = leftOut,
+                Coverage = coverage,
+                Indexes = indexes,
+            },
+        };
+
+    private static SnapshotValueChange Row(SnapshotComparison result, string label) => result.Indexes.Single(x => x.Label == label);
+
+    [Fact]
+    public void An_index_that_came_and_one_that_went_are_named_by_schema_table_and_index()
+    {
+        DateTimeOffset since = At.AddDays(-30);
+        SnapshotComparison result = Compare(
+            WithIndexes(Earlier(), since, 0, null, Ix("ix_a", 500), Ix("ix_b")),
+            WithIndexes(Now(), since, 0, null, Ix("ix_b"), Ix("ix_c", 700)));
+
+        Row(result, "public.orders.ix_c").Should().BeEquivalentTo(new SnapshotValueChange("public.orders.ix_c", null, TableText.Bytes(700), "added"));
+        Row(result, "public.orders.ix_a").Should().BeEquivalentTo(new SnapshotValueChange("public.orders.ix_a", TableText.Bytes(500), null, "no longer listed"));
+        result.Indexes.Should().HaveCount(2, "ix_b is the same in both");
+        result.Verdict.Should().Contain("2 other changes");
+    }
+
+    [Fact]
+    public void A_changed_definition_and_a_changed_validity_are_each_a_row_with_both_values()
+    {
+        DateTimeOffset since = At.AddDays(-30);
+        SnapshotComparison result = Compare(
+            WithIndexes(Earlier(), since, 0, null, Ix("ix_a", definition: "CREATE INDEX ix_a ON public.orders (id)"), Ix("ix_b")),
+            WithIndexes(Now(), since, 0, null, Ix("ix_a", definition: "CREATE INDEX ix_a ON public.orders (id, total)"), Ix("ix_b", valid: false)));
+
+        SnapshotValueChange definition = Row(result, "public.orders.ix_a");
+        definition.Before.Should().Be("CREATE INDEX ix_a ON public.orders (id)");
+        definition.Now.Should().Be("CREATE INDEX ix_a ON public.orders (id, total)");
+        definition.Note.Should().Be("definition changed");
+
+        SnapshotValueChange validity = Row(result, "public.orders.ix_b");
+        validity.Before.Should().Be("valid");
+        validity.Now.Should().Be("invalid");
+        validity.Note.Should().Be("validity changed");
+    }
+
+    [Fact]
+    public void A_definition_that_was_not_deparsed_on_either_side_is_not_a_change_of_definition()
+    {
+        DateTimeOffset since = At.AddDays(-30);
+        PostgresIndex locked = Ix("ix_a") with { Definition = null, KeyColumns = [] };
+
+        SnapshotComparison result = Compare(WithIndexes(Earlier(), since, 0, null, Ix("ix_a")), WithIndexes(Now(), since, 0, null, locked));
+
+        result.Indexes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_size_that_moved_by_a_tenth_or_a_mebibyte_is_a_row_and_a_small_move_is_not()
+    {
+        DateTimeOffset since = At.AddDays(-30);
+        SnapshotComparison result = Compare(
+            WithIndexes(Earlier(), since, 0, null, Ix("ix_big", 100_000_000), Ix("ix_noise", 100_000_000), Ix("ix_tiny", 1_000), Ix("ix_same", 5)),
+            WithIndexes(Now(), since, 0, null, Ix("ix_big", 130_000_000), Ix("ix_noise", 100_000_500), Ix("ix_tiny", 1_200), Ix("ix_same", 5)));
+
+        result.Indexes.Select(static x => x.Label).Should().Equal("public.orders.ix_big", "public.orders.ix_tiny");
+        Row(result, "public.orders.ix_big").Note.Should().StartWith("+");
+    }
+
+    [Fact]
+    public void Scans_between_the_two_are_the_later_count_minus_the_earlier_one()
+    {
+        DateTimeOffset since = At.AddDays(-30);
+        SnapshotComparison result = Compare(
+            WithIndexes(Earlier(), since, 0, null, Ix("ix_a", 5, 10), Ix("ix_b", 5, 7), Ix("ix_idle", 5, 3)),
+            WithIndexes(Now(), since, 0, null, Ix("ix_a", 5, 1_025), Ix("ix_b", 5, 8), Ix("ix_idle", 5, 3)));
+
+        SnapshotValueChange busy = Row(result, "public.orders.ix_a");
+        busy.Before.Should().Be("10");
+        busy.Now.Should().Be("1,025");
+        busy.Note.Should().Be("+1,015 scans between the two");
+        result.Indexes.Select(static x => x.Label).Should().Equal("public.orders.ix_a", "public.orders.ix_b");
+    }
+
+    [Fact]
+    public void A_different_statistics_reset_says_the_scans_between_are_not_known_and_shows_no_number()
+    {
+        SnapshotComparison result = Compare(
+            WithIndexes(Earlier(), At.AddDays(-30), 0, null, Ix("ix_a", 5, 5_000)),
+            WithIndexes(Now(), At.AddDays(-1), 0, null, Ix("ix_a", 5, 40)));
+
+        result.Indexes.Should().ContainSingle().Which.Note.Should().Contain("reset between the two");
+        Dump(result).Should().NotContain("-4,960").And.NotContain("-4960");
+    }
+
+    [Fact]
+    public void A_count_that_fell_under_the_same_reset_time_is_counted_and_never_shown_as_a_negative_number()
+    {
+        DateTimeOffset since = At.AddDays(-30);
+        SnapshotComparison result = Compare(
+            WithIndexes(Earlier(), since, 0, null, Ix("ix_a", 5, 500), Ix("ix_b", 5, 5)),
+            WithIndexes(Now(), since, 0, null, Ix("ix_a", 5, 20), Ix("ix_b", 5, 9)));
+
+        SnapshotValueChange fell = result.Indexes.Single(static x => x.Label == "Index scan counts that fell");
+        fell.Now.Should().Be("1");
+        fell.Note.Should().Contain("reset");
+        Row(result, "public.orders.ix_b").Note.Should().Be("+4 scans between the two");
+        Dump(result).Should().NotContain("-480");
+    }
+
+    [Fact]
+    public void An_unknown_scan_count_on_either_side_is_not_compared()
+    {
+        DateTimeOffset since = At.AddDays(-30);
+        SnapshotComparison result = Compare(
+            WithIndexes(Earlier(), since, 0, null, Ix("ix_a", 5, null)),
+            WithIndexes(Now(), since, 0, null, Ix("ix_a", 5, 10)));
+
+        result.Indexes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_rows_are_capped_at_twenty_a_kind_with_the_rest_counted()
+    {
+        DateTimeOffset since = At.AddDays(-30);
+        PostgresIndex[] many = [.. Enumerable.Range(0, 25).Select(static i => Ix("ix_" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture), 10))];
+
+        SnapshotComparison result = Compare(WithIndexes(Earlier(), since, 0, null), WithIndexes(Now(), since, 0, null, many));
+
+        result.Indexes.Should().HaveCount(20);
+        result.NotCompared.Should().ContainSingle(static x => x.What == "Indexes").Which.Count.Should().Be(5);
+    }
+
+    [Fact]
+    public void An_index_that_is_not_listed_now_is_counted_and_not_named_where_the_view_may_not_list_it()
+    {
+        DateTimeOffset since = At.AddDays(-30);
+        PostgresDiagnosticsSnapshot earlier = WithIndexes(Earlier(), since, 0, null, Ix("ix_" + Sentinel), Ix("ix_kept"));
+
+        PostgresDiagnosticsSnapshot gated = WithIndexes(Now(), since, 0, null, Ix("ix_kept")) with
+        {
+            Withheld = new Dictionary<string, string> { ["indexes.gatedSchemas"] = "The indexes of 1 table are left out." },
+        };
+
+        foreach ((PostgresDiagnosticsSnapshot now, bool hides) in new[]
+        {
+            (gated, false),
+            (WithIndexes(Now(), since, 3, null, Ix("ix_kept")), false),
+            (WithIndexes(Now(), since, 0, "the 1 largest of 9 tables", Ix("ix_kept")), false),
+            (WithIndexes(Now(), since, 0, null, Ix("ix_kept")), true),
+        })
+        {
+            SnapshotComparison result = Compare(earlier, now, hides);
+
+            result.Indexes.Should().BeEmpty();
+            result.NotCompared.Should().ContainSingle(static x => x.What == "Earlier indexes no longer listed").Which.Count.Should().Be(1);
+            Dump(result).Should().NotContain(Sentinel);
+        }
+    }
+
+    [Fact]
+    public void An_index_that_is_new_is_not_called_new_when_the_earlier_list_was_cut()
+    {
+        DateTimeOffset since = At.AddDays(-30);
+        SnapshotComparison result = Compare(
+            WithIndexes(Earlier(), since, 40, null, Ix("ix_a")),
+            WithIndexes(Now(), since, 0, null, Ix("ix_a"), Ix("ix_b")));
+
+        result.Indexes.Should().BeEmpty();
+        result.NotCompared.Should().ContainSingle(static x => x.What == "Indexes not in the earlier list").Which.Count.Should().Be(1);
+    }
+
+    [Fact]
+    public void A_section_the_visitor_is_short_of_now_is_not_compared_with_the_views_own_sentence_and_nothing_of_the_file_is_drawn()
+    {
+        DateTimeOffset since = At.AddDays(-30);
+        PostgresDiagnosticsSnapshot now = Now() with
+        {
+            Indexes = null,
+            Withheld = new Dictionary<string, string> { ["indexes"] = "Your account may not see this database as a whole." },
+        };
+
+        SnapshotComparison result = Compare(WithIndexes(Earlier(), since, 0, null, Ix("ix_" + Sentinel)), now);
+
+        result.Indexes.Should().BeEmpty();
+        result.NotCompared.Should().Contain(new SnapshotNotCompared("Indexes", 0, "not compared - Your account may not see this database as a whole."));
+        Dump(result).Should().NotContain(Sentinel);
+    }
+
+    [Fact]
+    public void An_earlier_file_without_the_section_compares_no_indexes()
+    {
+        SnapshotComparison result = Compare(Earlier() with { Indexes = null }, WithIndexes(Now(), At.AddDays(-30), 0, null, Ix("ix_a")));
+
+        result.Indexes.Should().BeEmpty();
+        result.NotCompared.Should().NotContain(static x => x.What.StartsWith("Indexes", StringComparison.Ordinal));
     }
 }

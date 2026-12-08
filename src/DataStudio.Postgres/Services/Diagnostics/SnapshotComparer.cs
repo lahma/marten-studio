@@ -109,6 +109,7 @@ internal static class SnapshotComparer
         run.Server();
         run.Settings();
         run.Storage();
+        run.Indexes();
         run.Statements();
         run.Wal();
         run.Connections();
@@ -124,6 +125,7 @@ internal static class SnapshotComparer
             Extensions = run.ExtensionRows,
             Storage = run.StorageRows,
             Tables = run.TableRows,
+            Indexes = run.IndexRows,
             Statements = run.StatementRows,
             Wal = run.WalRows,
             Connections = run.ConnectionRows,
@@ -183,6 +185,8 @@ internal static class SnapshotComparer
 
         public List<SnapshotTableChange> TableRows { get; } = [];
 
+        public List<SnapshotValueChange> IndexRows { get; } = [];
+
         public List<SnapshotStatementChange> StatementRows { get; } = [];
 
         public List<SnapshotValueChange> WalRows { get; } = [];
@@ -201,7 +205,7 @@ internal static class SnapshotComparer
             AddCount(parts, FindingChanges.Count(static x => x.Kind == SnapshotChangeKind.NoLongerReported), "no longer reported");
             AddCount(parts, FindingChanges.Count(static x => x.Kind is SnapshotChangeKind.NowAccepted or SnapshotChangeKind.NoLongerAccepted), "with a changed acceptance");
 
-            int other = ServerRows.Count + SettingRows.Count + ExtensionRows.Count + StorageRows.Count + TableRows.Count + StatementRows.Count
+            int other = ServerRows.Count + SettingRows.Count + ExtensionRows.Count + StorageRows.Count + TableRows.Count + IndexRows.Count + StatementRows.Count
                 + WalRows.Count + ConnectionRows.Count + ConnectionSettingRows.Count;
 
             AddCount(parts, other, "other change", "other changes");
@@ -505,6 +509,165 @@ internal static class SnapshotComparer
                         : "some tables are withheld from your view of Storage, so a table that is not listed may be one of them"));
             }
         }
+
+        // ------------------------------------------------------------------------------------------------
+        // Indexes
+        // ------------------------------------------------------------------------------------------------
+
+        public void Indexes()
+        {
+            PostgresIndexesSection? before = earlier.Indexes;
+            PostgresIndexesSection? after = now.Indexes;
+
+            if (!Gate("indexes", "Indexes", before is not null, Read(before?.Outcome), Describe(before?.Outcome), after is not null, Read(after?.Outcome), after?.Reason))
+            {
+                return;
+            }
+
+            Dictionary<string, PostgresIndex> was = Index(before!.Indexes, IndexKey);
+            Dictionary<string, PostgresIndex> current = Index(after!.Indexes, IndexKey);
+
+            List<SnapshotValueChange> added = [];
+            List<SnapshotValueChange> gone = [];
+            List<SnapshotValueChange> definitions = [];
+            List<SnapshotValueChange> validity = [];
+            List<(double Move, SnapshotValueChange Row)> sizes = [];
+            int addedUnsaid = 0;
+            int goneUnsaid = 0;
+
+            // P2: "added" says the earlier list did not hold it, which a list cut at its bound cannot say; "no longer listed" says the
+            // current view would list it if it were there, which a withheld table, a hidden type, a cut list or a table set that does not
+            // judge every table cannot.
+            bool canSayAdded = before.IndexesLeftOut == 0;
+            bool canSayGone = !hides && !now.Withheld.ContainsKey("indexes.gatedSchemas") && after.IndexesLeftOut == 0 && after.Coverage is null;
+
+            foreach ((string key, PostgresIndex index) in current.OrderBy(static x => x.Key, StringComparer.Ordinal))
+            {
+                if (!was.TryGetValue(key, out PostgresIndex? old))
+                {
+                    if (canSayAdded)
+                    {
+                        added.Add(new SnapshotValueChange(key, null, TableText.Bytes(index.Bytes), "added"));
+                    }
+                    else
+                    {
+                        addedUnsaid++;
+                    }
+
+                    continue;
+                }
+
+                if (old.Definition is not null && index.Definition is not null && !string.Equals(old.Definition, index.Definition, StringComparison.Ordinal))
+                {
+                    definitions.Add(new SnapshotValueChange(key, Cap(old.Definition, MaxFileText), index.Definition, "definition changed"));
+                }
+
+                if (old.IsValid != index.IsValid)
+                {
+                    validity.Add(new SnapshotValueChange(key, old.IsValid ? "valid" : "invalid", index.IsValid ? "valid" : "invalid", "validity changed"));
+                }
+
+                double delta = Math.Abs((double) index.Bytes - old.Bytes);
+
+                if (delta > 0 && (delta >= TableAbsolute || delta >= TableRelative * old.Bytes))
+                {
+                    sizes.Add((delta, new SnapshotValueChange(key, TableText.Bytes(old.Bytes), TableText.Bytes(index.Bytes), Signed((double) index.Bytes - old.Bytes))));
+                }
+            }
+
+            foreach ((string key, PostgresIndex old) in was.OrderBy(static x => x.Key, StringComparer.Ordinal).Where(x => !current.ContainsKey(x.Key)))
+            {
+                if (canSayGone)
+                {
+                    gone.Add(new SnapshotValueChange(Cap(key, MaxFileText)!, TableText.Bytes(old.Bytes), null, "no longer listed"));
+                }
+                else
+                {
+                    goneUnsaid++;
+                }
+            }
+
+            int total = added.Count + gone.Count + definitions.Count + validity.Count + sizes.Count;
+
+            IndexRows.AddRange(added.Take(MaxListed));
+            IndexRows.AddRange(gone.Take(MaxListed));
+            IndexRows.AddRange(definitions.Take(MaxListed));
+            IndexRows.AddRange(validity.Take(MaxListed));
+            IndexRows.AddRange(sizes.OrderByDescending(static x => x.Move).ThenBy(static x => x.Row.Label, StringComparer.Ordinal).Take(MaxListed).Select(static x => x.Row));
+
+            More("Indexes", total - IndexRows.Count, "changed or listed beyond the 20 shown of each kind");
+
+            if (addedUnsaid > 0)
+            {
+                NotCompared.Add(new SnapshotNotCompared(
+                    "Indexes not in the earlier list",
+                    addedUnsaid,
+                    "the earlier list was cut at its bound, so an index it does not name may have been there"));
+            }
+
+            if (goneUnsaid > 0)
+            {
+                NotCompared.Add(new SnapshotNotCompared(
+                    "Earlier indexes no longer listed",
+                    goneUnsaid,
+                    hides
+                        ? "while this application hides some document types from the studio, an index that is gone is counted and not named"
+                        : "your current list is cut, or leaves out tables or schemas you may not see, so an index that is not listed may be one of them"));
+            }
+
+            Scans(before, after, was, current);
+        }
+
+        /// <summary>
+        /// The scans between the two snapshots: the later count minus the earlier one, for an index in both - or, when the statistics were
+        /// reset between them (a different reset time, or a count that fell), the sentence that says the difference is not known.
+        /// </summary>
+        private void Scans(PostgresIndexesSection before, PostgresIndexesSection after, Dictionary<string, PostgresIndex> was, Dictionary<string, PostgresIndex> current)
+        {
+            if (before.StatisticsSince != after.StatisticsSince)
+            {
+                IndexRows.Add(new SnapshotValueChange(
+                    "Scans between the two snapshots",
+                    null,
+                    null,
+                    "the statistics were reset between the two, so the scans between them are not known"));
+                return;
+            }
+
+            List<(string Key, long Before, long Now)> scanned = [];
+            int fell = 0;
+
+            foreach ((string key, PostgresIndex index) in current)
+            {
+                if (!was.TryGetValue(key, out PostgresIndex? old) || old.Scans is not { } scansBefore || index.Scans is not { } scansNow)
+                {
+                    continue;
+                }
+
+                if (scansNow < scansBefore)
+                {
+                    fell++;
+                }
+                else if (scansNow > scansBefore)
+                {
+                    scanned.Add((key, scansBefore, scansNow));
+                }
+            }
+
+            foreach ((string key, long scansBefore, long scansNow) in scanned.OrderByDescending(static x => x.Now - x.Before).ThenBy(static x => x.Key, StringComparer.Ordinal).Take(MaxListed))
+            {
+                IndexRows.Add(new SnapshotValueChange(key, Count(scansBefore), Count(scansNow), "+" + Count(scansNow - scansBefore) + " scans between the two"));
+            }
+
+            More("Index scans", scanned.Count - Math.Min(scanned.Count, MaxListed), "scanned between the two beyond the 20 shown");
+
+            if (fell > 0)
+            {
+                IndexRows.Add(new SnapshotValueChange("Index scan counts that fell", null, Count(fell), "their counters were reset between the two, so their scans are not known"));
+            }
+        }
+
+        private static string IndexKey(PostgresIndex index) => index.Schema + "." + index.Table + "." + index.Name;
 
         // ------------------------------------------------------------------------------------------------
         // Statements

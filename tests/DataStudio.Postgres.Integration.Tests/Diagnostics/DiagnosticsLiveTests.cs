@@ -149,6 +149,63 @@ public class DiagnosticsLiveTests(PostgresVersionMatrix matrix, PostgresFixture 
         MatrixServer.AssertUnchanged(before, await server.SnapshotAsync(database, Token), "a snapshot reads; it never creates, alters or drops anything");
     }
 
+    /// <summary>
+    /// Packet 760-IX on a real server: the indexes section is the regular sweep's own read, so a known index on a known table comes
+    /// back with its definition, its key and <c>INCLUDE</c> columns, a size and a scan count, and the snapshot still creates nothing.
+    /// </summary>
+    [PostgresFact]
+    public async Task The_indexes_section_lists_a_known_index_with_its_definition_columns_size_and_scans()
+    {
+        MatrixServer server = await matrix.ServerAsync(Major);
+        server.SkipIfUnavailable();
+
+        string database = await server.CreateDatabaseAsync("ms_dx_indexes", Token);
+        await server.ExecuteAsync(
+            "create table public.orders (id bigint primary key, customer int, total numeric); "
+            + "insert into public.orders select g, g % 50, g from pg_catalog.generate_series(1, 5000) g; "
+            + "create index orders_customer_covering on public.orders (customer) include (total); analyze public.orders",
+            database,
+            Token);
+
+        IReadOnlySet<string> before = await server.SnapshotAsync(database, Token);
+
+        await using (MatrixHost host = await MatrixHost.CreateAsync(server, MatrixRole.App, database))
+        {
+            PostgresDiagnosticsSnapshot snapshot = await host.Services.GetRequiredService<IPostgresDiagnostics>().GetSnapshotAsync(
+                new PostgresDatabaseRef("default", ""),
+                PostgresDiagnosticsRequest.FindingsOnly with { Indexes = true },
+                Token);
+
+            snapshot.Outcome.Should().Be(PostgresReadOutcome.Read, snapshot.Reason);
+            snapshot.Indexes.Should().NotBeNull();
+            snapshot.Indexes!.Outcome.Should().Be(PostgresReadOutcome.Read, snapshot.Indexes.Reason);
+            snapshot.Indexes.SizesAreEstimates.Should().BeTrue();
+            snapshot.Indexes.IndexesLeftOut.Should().Be(0);
+            snapshot.Indexes.UndeparsedTables.Should().Be(0);
+
+            PostgresIndex covering = snapshot.Indexes.Indexes.Should()
+                .ContainSingle(static x => x.Schema == "public" && x.Table == "orders" && x.Name == "orders_customer_covering").Subject;
+            covering.AccessMethod.Should().Be("btree");
+            covering.Definition.Should().Contain("orders_customer_covering").And.Contain("(customer)").And.Contain("INCLUDE (total)");
+            covering.KeyColumns.Should().Equal("customer");
+            covering.IncludeColumns.Should().Equal("total");
+            covering.IsValid.Should().BeTrue();
+            covering.IsUnique.Should().BeFalse();
+            covering.Bytes.Should().BePositive("CREATE INDEX recorded its pages");
+            covering.Scans.Should().NotBeNull().And.BeGreaterThanOrEqualTo(0);
+
+            PostgresIndex primary = snapshot.Indexes.Indexes.Should().ContainSingle(static x => x.Name == "orders_pkey").Subject;
+            primary.IsPrimaryKey.Should().BeTrue();
+            primary.IsUnique.Should().BeTrue();
+            primary.KeyColumns.Should().Equal("id");
+
+            snapshot.Indexes.Indexes.Where(static x => x.Table == "orders").Select(static x => x.Bytes).Should().BeInDescendingOrder("a table's indexes come largest first");
+            snapshot.ToJson().Should().Contain("\"orders_customer_covering\"");
+        }
+
+        MatrixServer.AssertUnchanged(before, await server.SnapshotAsync(database, Token), "a snapshot reads; it never creates, alters or drops anything");
+    }
+
     [PostgresFact]
     public async Task Three_databases_behind_a_database_source_list_without_a_data_source_and_one_disposed_fails_alone()
     {
