@@ -38,7 +38,7 @@ internal static class IndexInventory
         + "and scans, and without their definition or columns.";
 
     /// <summary>What the section says when it is cut at <see cref="MaxIndexes" />.</summary>
-    public const string CappedNote = "The list holds at most 1000 indexes; IndexesLeftOut counts the rest.";
+    public const string CappedNote = "The list holds at most 1,000 indexes; the rest are left out, and their number is said beside it.";
 
     /// <summary>What the section says when the sweep kept no index read and its index checks did not fail.</summary>
     public const string NotReadNote =
@@ -77,11 +77,16 @@ internal static class IndexInventory
     /// <param name="mayName">Whether a table may be named to this reader, or <see langword="null" /> for every one.</param>
     /// <param name="redact">Masks a definition's or a column's text for this reader, or <see langword="null" /> for none.</param>
     /// <param name="isDocumentTypeVisible">The host's document-type filter, or <see langword="null" />.</param>
+    /// <param name="coverageOf">
+    /// Which sentence of the judged set this reader is told it leaves out, or <see langword="null" /> for the whole one
+    /// (<see cref="IStudioTableSet.Coverage" />): a visitor the database browser keeps out is told the own schemas' count alone.
+    /// </param>
     public static IndexInventoryResult FromSweep(
         HealthSweep sweep,
         Func<StudioTable, bool>? mayName = null,
         Func<string, string>? redact = null,
-        Func<Type, bool>? isDocumentTypeVisible = null)
+        Func<Type, bool>? isDocumentTypeVisible = null,
+        Func<IStudioTableSet, string?>? coverageOf = null)
     {
         ArgumentNullException.ThrowIfNull(sweep);
 
@@ -97,7 +102,7 @@ internal static class IndexInventory
                 ? DatabaseStatistics.Of(tables).StatsReset
                 : null;
 
-            return Build(read, set, sweep.MeasuredAt, since, mayName, redact, isDocumentTypeVisible);
+            return Build(read, set, sweep.MeasuredAt, since, mayName, redact, isDocumentTypeVisible, coverageOf);
         }
 
         // The checks that judge a table by its indexes say whether the read failed or simply was not made (no table source).
@@ -117,6 +122,10 @@ internal static class IndexInventory
     /// <param name="mayName">Whether a table may be named to this reader, or <see langword="null" /> for every one.</param>
     /// <param name="redact">Masks a definition's or a column's text for this reader, or <see langword="null" /> for none.</param>
     /// <param name="isDocumentTypeVisible">The host's document-type filter, or <see langword="null" />: a table of a hidden type is left out.</param>
+    /// <param name="coverageOf">
+    /// Which sentence of the judged set this reader is told it leaves out, or <see langword="null" /> for the whole one
+    /// (<see cref="IStudioTableSet.Coverage" />).
+    /// </param>
     public static IndexInventoryResult Build(
         HealthIndexRead read,
         IStudioTableSet set,
@@ -124,10 +133,13 @@ internal static class IndexInventory
         DateTimeOffset? statisticsSince,
         Func<StudioTable, bool>? mayName = null,
         Func<string, string>? redact = null,
-        Func<Type, bool>? isDocumentTypeVisible = null)
+        Func<Type, bool>? isDocumentTypeVisible = null,
+        Func<IStudioTableSet, string?>? coverageOf = null)
     {
         ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(set);
+
+        string? coverage = coverageOf is null ? set.Coverage : coverageOf(set);
 
         Dictionary<string, StudioTable> byKey = new(StringComparer.Ordinal);
 
@@ -214,9 +226,9 @@ internal static class IndexInventory
             sentences.Add(CappedNote);
         }
 
-        if (!string.IsNullOrWhiteSpace(set.Coverage))
+        if (!string.IsNullOrWhiteSpace(coverage))
         {
-            sentences.Add("Judged: " + set.Coverage + ".");
+            sentences.Add("Judged: " + coverage + ".");
         }
 
         return new IndexInventoryResult(
@@ -227,7 +239,7 @@ internal static class IndexInventory
                 MeasuredAt = measuredAt,
                 SizesAreEstimates = true,
                 StatisticsSince = statisticsSince,
-                Coverage = string.IsNullOrWhiteSpace(set.Coverage) ? null : set.Coverage,
+                Coverage = string.IsNullOrWhiteSpace(coverage) ? null : coverage,
                 IndexesLeftOut = Math.Max(0, ordered.Length - MaxIndexes),
                 UndeparsedTables = lockedShown.Count,
                 Indexes = ordered.Length <= MaxIndexes ? ordered : ordered[..MaxIndexes],

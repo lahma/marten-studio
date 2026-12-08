@@ -336,8 +336,8 @@ internal static class SnapshotMarkdown
             md.Append("- **Tables judged:** ").Append(MarkdownText.Inline(coverage)).Append('\n');
         }
 
-        PostgresIndex[] counted = [.. indexes.Indexes.Where(static x => x.Scans is not null)];
-        int unused = counted.Count(static x => x.Scans == 0 && !x.IsPrimaryKey);
+        PostgresIndex[] counted = [.. indexes.Indexes.Where(static x => x.Scans is not null && !x.IsPrimaryKey)];
+        int unused = counted.Count(static x => x.Scans == 0);
 
         md.Append("- **Never scanned").Append(indexes.StatisticsSince is { } since ? " since " + MarkdownText.Utc(since) : string.Empty).Append(":** ")
             .Append(Count(unused)).Append(" of ").Append(Count(counted.Length)).Append(" with a count, primary keys apart\n");

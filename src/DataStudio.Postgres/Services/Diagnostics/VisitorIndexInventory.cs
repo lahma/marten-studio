@@ -121,7 +121,7 @@ internal sealed class VisitorIndexInventory : IVisitorIndexInventory
 
         // A table whose schema the browser withholds is left out; with no gate to ask, so is any table beyond the source's own schemas.
         (Func<StudioTable, bool> mayName, Func<string, string> redact) = Screen(browser);
-        IndexInventoryResult result = IndexInventory.FromSweep(regular, mayName, redact, settings.IsDocumentTypeVisible);
+        IndexInventoryResult result = IndexInventory.FromSweep(regular, mayName, redact, settings.IsDocumentTypeVisible, CoverageFor(browser));
 
         return new VisitorIndexesView(result.Section, null, result.TablesWithheld == 0 ? null : GatedReason(result.TablesWithheld, browser is not null));
     }
@@ -141,6 +141,23 @@ internal sealed class VisitorIndexInventory : IVisitorIndexInventory
         }
 
         return (table => !table.GatedSchemas.Any(gate.IsWithheld), text => gate.Redact(text) ?? text);
+    }
+
+    /// <summary>
+    /// Which of the judged set's coverage sentences this visitor is told, as the Storage page tells it (G1M F6, H1b): how many tables
+    /// the set leaves out counts the tables in schemas only <c>BrowsableSchemas</c> admits, which is the database browser's to show, so
+    /// the whole sentence goes to a visitor past the browser's gate (<see cref="DatabaseGate.IsOpen" />) and the own schemas' alone to
+    /// anyone else - a gate that is shut, or one that could not be read (fail closed).
+    /// </summary>
+    /// <param name="browser">The database browser's gate for this visitor, or <see langword="null" /> when it could not be read.</param>
+    internal static Func<IStudioTableSet, string?> CoverageFor(DatabaseGate? browser)
+    {
+        if (browser is { IsOpen: true })
+        {
+            return static set => set.Coverage;
+        }
+
+        return static set => set.OwnSchemasCoverage;
     }
 
     /// <summary>

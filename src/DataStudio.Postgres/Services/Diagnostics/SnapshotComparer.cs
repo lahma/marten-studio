@@ -557,7 +557,8 @@ internal static class SnapshotComparer
                     continue;
                 }
 
-                if (old.Definition is not null && index.Definition is not null && !string.Equals(old.Definition, index.Definition, StringComparison.Ordinal))
+                // A definition that was not deparsed (a locked table) or not shown (a gate that could not be read) says nothing to compare.
+                if (Comparable(old.Definition) && Comparable(index.Definition) && !string.Equals(old.Definition, index.Definition, StringComparison.Ordinal))
                 {
                     definitions.Add(new SnapshotValueChange(key, Cap(old.Definition, MaxFileText), index.Definition, "definition changed"));
                 }
@@ -666,6 +667,9 @@ internal static class SnapshotComparer
                 IndexRows.Add(new SnapshotValueChange("Index scan counts that fell", null, Count(fell), "their counters were reset between the two, so their scans are not known"));
             }
         }
+
+        private static bool Comparable(string? definition) =>
+            definition is not null && !string.Equals(definition, VisitorIndexInventory.DefinitionNotShown, StringComparison.Ordinal);
 
         private static string IndexKey(PostgresIndex index) => index.Schema + "." + index.Table + "." + index.Name;
 

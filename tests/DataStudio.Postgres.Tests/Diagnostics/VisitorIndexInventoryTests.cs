@@ -38,6 +38,18 @@ public class VisitorIndexInventoryTests
         PostgresText.Instance,
         PostgresEngine.ForRole());
 
+    /// <summary>A gate whose <c>BrowseDatabase</c> is off: the browser is shut to this visitor, though <c>public</c> is still its source's own.</summary>
+    private static DatabaseGate Shut() => new(
+        ["public"],
+        [new CatalogSchema("public", true, false), new CatalogSchema("hr", true, false)],
+        ["public"],
+        capabilityEnabled: false,
+        readOnly: false,
+        authorized: true,
+        new DatabaseObjectClassifier([]),
+        PostgresText.Instance,
+        PostgresEngine.ForRole());
+
     private static IndexFacts Index(StudioTable table, string name, string definition, params string[] columns) =>
         new(
             table,
@@ -68,7 +80,7 @@ public class VisitorIndexInventoryTests
     private static IndexInventoryResult Visitor(HealthSweep sweep, DatabaseGate? gate, Func<Type, bool>? visible = null)
     {
         (Func<StudioTable, bool> mayName, Func<string, string> redact) = VisitorIndexInventory.Screen(gate);
-        return IndexInventory.FromSweep(sweep, mayName, redact, visible);
+        return IndexInventory.FromSweep(sweep, mayName, redact, visible, VisitorIndexInventory.CoverageFor(gate));
     }
 
     private static VisitorIndexInventory Service() =>
@@ -158,14 +170,69 @@ public class VisitorIndexInventoryTests
         service.GatedReason(2, gateRead: false).Should().Contain("could not be checked against the database browser's gate for you");
     }
 
+    private const string WholeCoverage = "the 2 largest of 9 tables by estimated size";
+    private const string OwnCoverage = "the 1 largest of 3 tables in the source's own schemas by estimated size";
+
+    private static HealthSweep CoveredSweep() =>
+        Sweep() with
+        {
+            Shared = new Dictionary<string, object>
+            {
+                [HealthTables.SetKey] = new FakeSet([Orders], WholeCoverage, OwnCoverage),
+                [HealthTables.IndexesKey] = new HealthIndexRead(
+                    [Index(Orders, "orders_pkey", "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)", "id")],
+                    new HashSet<string>(StringComparer.Ordinal)),
+            },
+        };
+
+    [Fact]
+    public void A_visitor_past_the_browsers_gate_is_told_the_whole_coverage()
+    {
+        IndexInventoryResult result = Visitor(CoveredSweep(), PublicOnly());
+
+        result.Section.Coverage.Should().Be(WholeCoverage);
+        result.Section.Reason.Should().Be("Judged: " + WholeCoverage + ".");
+    }
+
+    [Fact]
+    public void A_visitor_the_browser_keeps_out_is_told_the_own_schemas_coverage_and_never_the_whole_count()
+    {
+        IndexInventoryResult result = Visitor(CoveredSweep(), Shut());
+
+        result.Section.Coverage.Should().Be(OwnCoverage);
+        result.Section.Reason.Should().Be("Judged: " + OwnCoverage + ".");
+        ToJson(result).Should().NotContain("of 9 tables", "the count of tables in schemas only BrowsableSchemas admits is the browser's to show");
+    }
+
+    [Fact]
+    public void A_gate_that_could_not_be_read_is_told_the_own_schemas_coverage()
+    {
+        IndexInventoryResult result = Visitor(CoveredSweep(), null);
+
+        result.Section.Coverage.Should().Be(OwnCoverage);
+        result.Section.Reason.Should().Be("Judged: " + OwnCoverage + ".");
+        ToJson(result).Should().NotContain("of 9 tables");
+    }
+
+    [Fact]
+    public void The_diagnostics_api_has_no_visitor_and_keeps_the_whole_coverage()
+    {
+        IndexInventoryResult result = IndexInventory.FromSweep(CoveredSweep());
+
+        result.Section.Coverage.Should().Be(WholeCoverage);
+        result.Section.Reason.Should().Be("Judged: " + WholeCoverage + ".");
+    }
+
     private static string ToJson(IndexInventoryResult result) =>
         DiagnosticsJsonTests.Minimal().With(result.Section).ToJson();
 
-    private sealed class FakeSet(IReadOnlyList<StudioTable> tables) : IStudioTableSet
+    private sealed class FakeSet(IReadOnlyList<StudioTable> tables, string? coverage = null, string? ownSchemasCoverage = null) : IStudioTableSet
     {
         public IReadOnlyList<StudioTable> Tables { get; } = tables;
 
-        public string? Coverage => null;
+        public string? Coverage { get; } = coverage;
+
+        public string? OwnSchemasCoverage { get; } = ownSchemasCoverage ?? coverage;
 
         public StudioTable? Find(string schema, string table) => Tables.FirstOrDefault(x => x.Schema == schema && x.Table == table);
 
