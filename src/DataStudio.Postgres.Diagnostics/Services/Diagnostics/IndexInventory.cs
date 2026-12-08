@@ -21,7 +21,7 @@ internal sealed record IndexInventoryResult(PostgresIndexesSection Section, int 
 /// gate's mask - so a section is never built twice with two sets of rules.
 /// </para>
 /// <para>
-/// <b>Order and bound.</b> By table in the judged set's order, then by size (largest first), then by name; at most
+/// <b>Order and bound.</b> By table - the tables whose listed indexes weigh most (their estimated sizes together) first, then by schema and table name - then each table's indexes by size (largest first) and name; at most
 /// <see cref="MaxIndexes" />, the rest counted in <see cref="PostgresIndexesSection.IndexesLeftOut" />. A table the sweep found
 /// locked for a schema change keeps its indexes - the catalog's validity, scans and size need no lock - but has no definition or
 /// column text, which <c>pg_get_indexdef</c> would have queued behind the lock to deparse.
@@ -111,7 +111,7 @@ internal static class IndexInventory
 
     /// <summary>The section for <paramref name="read" />.</summary>
     /// <param name="read">The sweep's index read.</param>
-    /// <param name="set">The judged tables, in their order, and what they leave out.</param>
+    /// <param name="set">The judged tables and what they leave out.</param>
     /// <param name="measuredAt">When the sweep read.</param>
     /// <param name="statisticsSince">When the scan counts began, or <see langword="null" /> when that is not known.</param>
     /// <param name="mayName">Whether a table may be named to this reader, or <see langword="null" /> for every one.</param>
@@ -129,13 +129,11 @@ internal static class IndexInventory
         ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(set);
 
-        Dictionary<string, int> order = new(StringComparer.Ordinal);
         Dictionary<string, StudioTable> byKey = new(StringComparer.Ordinal);
 
-        for (int i = 0; i < set.Tables.Count; i++)
+        foreach (StudioTable table in set.Tables)
         {
-            order.TryAdd(set.Tables[i].Key, i);
-            byKey.TryAdd(set.Tables[i].Key, set.Tables[i]);
+            byKey.TryAdd(table.Key, table);
         }
 
         // Each table is asked once: a screen may cost a gate read.
@@ -162,7 +160,7 @@ internal static class IndexInventory
             return named;
         }
 
-        List<(PostgresIndex Index, int Order)> listed = [];
+        List<PostgresIndex> listed = [];
         HashSet<string> lockedShown = new(StringComparer.Ordinal);
 
         foreach (IndexFacts facts in read.Indexes.Concat(read.LockedIndexes))
@@ -173,7 +171,7 @@ internal static class IndexInventory
             }
 
             bool deparsed = !facts.Row.TableLocked && !read.IsLocked(facts.Table.Key);
-            listed.Add((Map(facts, deparsed, redact), order.GetValueOrDefault(facts.Table.Key, int.MaxValue)));
+            listed.Add(Map(facts, deparsed, redact));
         }
 
         foreach (string key in read.LockedTables)
@@ -184,15 +182,24 @@ internal static class IndexInventory
             }
         }
 
+        // The tables whose indexes weigh most come first, so the bound keeps what matters most: a table's weight is the estimated size of
+        // all the indexes listed on it.
+        Dictionary<(string Schema, string Table), long> weight = [];
+
+        foreach (PostgresIndex index in listed)
+        {
+            (string, string) table = (index.Schema, index.Table);
+            weight[table] = weight.GetValueOrDefault(table) + index.Bytes;
+        }
+
         PostgresIndex[] ordered =
         [
             .. listed
-                .OrderBy(static x => x.Order)
-                .ThenBy(static x => x.Index.Schema, StringComparer.Ordinal)
-                .ThenBy(static x => x.Index.Table, StringComparer.Ordinal)
-                .ThenByDescending(static x => x.Index.Bytes)
-                .ThenBy(static x => x.Index.Name, StringComparer.Ordinal)
-                .Select(static x => x.Index),
+                .OrderByDescending(x => weight[(x.Schema, x.Table)])
+                .ThenBy(static x => x.Schema, StringComparer.Ordinal)
+                .ThenBy(static x => x.Table, StringComparer.Ordinal)
+                .ThenByDescending(static x => x.Bytes)
+                .ThenBy(static x => x.Name, StringComparer.Ordinal),
         ];
 
         List<string> sentences = [];

@@ -6,8 +6,8 @@ namespace DataStudio.Postgres;
 /// </summary>
 /// <remarks>
 /// It is the regular health sweep's own read, shared with every check that judges tables by their indexes: asking for it
-/// costs the database no statement. The tables are the sweep's judged set (<see cref="Coverage" /> says what it leaves out),
-/// in the set's order, and each table's indexes largest first.
+/// costs the database no statement. The tables are the sweep's judged set (<see cref="Coverage" /> says what it leaves out), the
+/// table whose indexes are largest by their estimated size together first, and each table's indexes largest first.
 /// </remarks>
 public sealed record PostgresIndexesSection
 {
@@ -35,7 +35,7 @@ public sealed record PostgresIndexesSection
     /// </summary>
     public string? Coverage { get; init; }
 
-    /// <summary>How many indexes are not listed because the list holds at most 1,000: the last tables' smallest.</summary>
+    /// <summary>How many indexes are not listed because the list holds at most 1,000: the smallest tables' indexes.</summary>
     public int IndexesLeftOut { get; init; }
 
     /// <summary>
@@ -44,6 +44,9 @@ public sealed record PostgresIndexesSection
     /// </summary>
     public int UndeparsedTables { get; init; }
 
-    /// <summary>The indexes: by table in the judged set's order, then largest first, then by name; at most 1,000.</summary>
+    /// <summary>
+    /// The indexes: by table, largest first by its indexes' estimated size together (ties by schema, then table name), and within a
+    /// table largest first, then by name; at most 1,000.
+    /// </summary>
     public IReadOnlyList<PostgresIndex> Indexes { get; init; } = [];
 }

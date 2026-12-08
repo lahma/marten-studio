@@ -9,7 +9,7 @@ The eighth preview of 3.0.
   `AllSections`; the JSON's new `indexes` key, `schemaVersion` still 1) that lists the indexes on the tables the studio judges: definition, key
   and `INCLUDE` columns, estimated size, validity, scans since the statistics' reset and where each comes from, so a remote diagnosis can say
   which indexes a costly statement's tables have and whether they are used. It is the regular health sweep's own read, so it costs the database
-  no query; it is bounded at 1,000 indexes (the tables in the sweep's order, each table's indexes largest first) and says what the judged set
+  no query; it is bounded at 1,000 indexes (the tables with the largest indexes first, each table's indexes largest first) and says what the judged set
   leaves out. The studio's own download shows it at the Health page's gate, leaves out the indexes of a table in a schema the database browser
   withholds from the visitor, and masks a withheld schema's name in a definition; the Markdown report summarises it, and Compare with an earlier
   snapshot shows indexes that came, went or changed, and the scans between the two snapshots.
