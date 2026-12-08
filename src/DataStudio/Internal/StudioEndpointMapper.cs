@@ -20,6 +20,7 @@
 #endregion
 
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Security.Cryptography;
 
 using DataStudio.Services.Settings;
@@ -35,6 +36,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Constraints;
 using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.AspNetCore.Routing.Template;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -533,9 +535,12 @@ internal static class StudioEndpointMapper
     /// those and any later file without naming them.
     /// </para>
     /// <para>
-    /// The packages still ship no initializer (D24); this serves the host's own files and nothing else: an endpoint whose
-    /// route is exactly <c>/{folder}/{file}</c>, or a file in the web root under <c>{folder}</c>. A path that could climb
-    /// out of that folder is a 404, and so is a file the host does not have.
+    /// The packages still ship no initializer (D24); this serves the host's own files and nothing else: what the endpoint the
+    /// host's routing would choose for <c>/{folder}/{file}</c> answers - a literal route per file, as <c>MapStaticAssets</c> maps
+    /// them, or a package's own route, as Quartz.Dashboard's <c>_content/Quartz.Dashboard/{**path}</c> - and, where no endpoint
+    /// matches, a file in the web root under <c>{folder}</c>. The endpoint is found as routing finds it
+    /// (<see cref="BestRootEndpoints" />). A path that could climb out of that folder is a 404, and so is a file the host does
+    /// not have.
     /// </para>
     /// <para>
     /// <b>These are the host's files, so the studio never serves a visitor what the host itself would refuse.</b> The
@@ -544,9 +549,10 @@ internal static class StudioEndpointMapper
     /// <c>AllowAnonymous()</c> and the host's <c>FallbackPolicy</c> govern it as they govern the page that imports the
     /// files. On top of that, as defence in depth, the forward asks for no more than the root would give: it skips a root
     /// endpoint that does not answer the request's method (a host's <c>MapPost("/_framework/x")</c> is never run by a GET),
-    /// and evaluates the root endpoint's own authorization (its <see cref="IAuthorizeData" />, or the
+    /// and evaluates the chosen endpoint's own authorization (its <see cref="IAuthorizeData" />, or the
     /// <c>FallbackPolicy</c> when it states nothing and does not allow anonymous) for this request, answering 404 on a
-    /// refusal. A file served from the web root is held to the <c>FallbackPolicy</c> the same way: a host whose
+    /// refusal; so a package's route that gates its files is never stepped around through the web root, where a host's
+    /// <c>UseStaticFiles</c> would have stepped aside for it. A file served from the web root is held to the <c>FallbackPolicy</c> the same way: a host whose
     /// <c>UseStaticFiles</c> runs before <c>UseAuthorization</c> serves those files publicly at its own root, but the studio
     /// cannot know the pipeline's order, so it takes the stricter answer. A visitor the studio admitted normally passes
     /// the fallback too, so the cost is a 404 only where the host's policies disagree with each other. A package that puts
@@ -561,7 +567,7 @@ internal static class StudioEndpointMapper
         string webRootFolder = folder + "/";
         string rootFolder = "/" + webRootFolder;
 
-        return builder.MapMethods(studioPath + rootFolder + "{**file}", GetAndHeadMethods, async (HttpContext context, string file) =>
+        RouteHandlerBuilder forward = builder.MapMethods(studioPath + rootFolder + "{**file}", GetAndHeadMethods, async (HttpContext context, string file) =>
         {
             if (file.Length == 0
                 || file.Contains("..", StringComparison.Ordinal)
@@ -574,7 +580,7 @@ internal static class StudioEndpointMapper
             }
 
             string rootPath = rootFolder + file;
-            if (await TryForwardToRootEndpointAsync(context, rootPath, enforceRootAuthorization: true).ConfigureAwait(false))
+            if (await TryForwardAsTheRootRoutesAsync(context, rootPath).ConfigureAwait(false))
             {
                 return;
             }
@@ -598,6 +604,16 @@ internal static class StudioEndpointMapper
 
             await WriteFileAsync(context, fileInfo, contentType, etagCacheKey: fileInfo.PhysicalPath).ConfigureAwait(false);
         }).ExcludeFromDescription();
+
+        // So that no forward ever takes itself, or the other, for the host's root endpoint.
+        forward.WithMetadata(HostFilesForward.Instance);
+        return forward;
+    }
+
+    /// <summary>Marks the endpoints <see cref="MapHostFiles" /> maps, which are never a candidate for the host's root endpoint.</summary>
+    private sealed class HostFilesForward
+    {
+        public static readonly HostFilesForward Instance = new();
     }
 
     private static Task WriteFrameworkScriptAsync(HttpContext context, IFileInfo fileInfo, string logicalPath)
@@ -609,17 +625,14 @@ internal static class StudioEndpointMapper
     }
 
     /// <summary>
-    /// Runs the host's own root endpoint for <paramref name="rootPath" /> in place of the mirrored request, and says whether
-    /// the request was answered (served, or refused with a 404).
+    /// Runs the host's own endpoint whose route is exactly <paramref name="rootPath" /> in place of the mirrored request, and
+    /// says whether there was one. Only the framework script asks: it is public content the studio has always mirrored for
+    /// any visitor, the host's literal copy is the one thing the D22 order prefers, and no other route of the host's is that
+    /// copy, so no authorization is evaluated and no route but the literal one is looked at.
     /// </summary>
     /// <param name="context">The mirrored request.</param>
     /// <param name="rootPath">The absolute path the host serves the file at.</param>
-    /// <param name="enforceRootAuthorization">
-    /// Whether to evaluate the root endpoint's own authorization first and answer 404 on a refusal. The framework script
-    /// does not ask for it: it is public content the studio has always mirrored for any visitor, and the host's copy of it
-    /// is the one thing the D22 order prefers. Every file <see cref="MapHostFiles" /> forwards is the host's own and does.
-    /// </param>
-    private static async Task<bool> TryForwardToRootEndpointAsync(HttpContext context, string rootPath, bool enforceRootAuthorization = false)
+    private static async Task<bool> TryForwardToRootEndpointAsync(HttpContext context, string rootPath)
     {
         EndpointDataSource dataSource = context.RequestServices.GetRequiredService<EndpointDataSource>();
         RouteEndpoint? rootEndpoint = null;
@@ -644,18 +657,183 @@ internal static class StudioEndpointMapper
             return false;
         }
 
-        if (enforceRootAuthorization && !await IsAdmittedAsync(context, rootPath, rootEndpoint).ConfigureAwait(false))
+        await RunAsTheRootAsync(context, rootPath, rootEndpoint, new RouteValueDictionary()).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// Answers the mirrored request as the host answers <paramref name="rootPath" /> through its endpoints: the endpoint its
+    /// routing would choose runs in place of the mirrored request when the host's authorization admits the visitor to it, and
+    /// the request is a 404 otherwise. Says whether an endpoint of the host's matched; when none does, the caller looks in the
+    /// web root.
+    /// </summary>
+    /// <remarks>
+    /// Two endpoints in the best rank are what routing refuses as ambiguous (a 500 at the root), so the root serves no file and
+    /// neither does the mirror.
+    /// </remarks>
+    /// <param name="context">The mirrored request.</param>
+    /// <param name="rootPath">The absolute path the host serves the file at.</param>
+    private static async Task<bool> TryForwardAsTheRootRoutesAsync(HttpContext context, string rootPath)
+    {
+        List<(RouteEndpoint Endpoint, RouteValueDictionary Values)> best = BestRootEndpoints(context, rootPath);
+        if (best.Count == 0)
+        {
+            return false;
+        }
+
+        if (best.Count > 1 || !await IsAdmittedAsync(context, rootPath, best[0].Endpoint, best[0].Values).ConfigureAwait(false))
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return true;
         }
 
-        // Handlers resolve content from the request path and the endpoint metadata, so both must describe
-        // the root endpoint while its delegate runs.
+        await RunAsTheRootAsync(context, rootPath, best[0].Endpoint, best[0].Values).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// The host's endpoints its routing would choose between for a request to <paramref name="rootPath" />, best first and with
+    /// the route values each would see: those whose route template matches it, with its constraints and required values, and
+    /// that answer the request's method, ranked as routing ranks them (order, then route precedence, then an endpoint that names
+    /// its methods before one that does not). Only the best rank is returned; this mapper's own forwards are never candidates.
+    /// </summary>
+    /// <param name="context">The mirrored request.</param>
+    /// <param name="rootPath">The absolute path the host serves the file at.</param>
+    private static List<(RouteEndpoint Endpoint, RouteValueDictionary Values)> BestRootEndpoints(HttpContext context, string rootPath)
+    {
+        EndpointDataSource dataSource = context.RequestServices.GetRequiredService<EndpointDataSource>();
+        ParameterPolicyFactory? policyFactory = context.RequestServices.GetService<ParameterPolicyFactory>();
+        int slash = rootPath.IndexOf('/', 1);
+        string firstSegment = slash < 0 ? rootPath[1..] : rootPath[1..slash];
+
+        List<(RouteEndpoint Endpoint, RouteValueDictionary Values)> best = [];
+        (int Order, decimal Precedence, int Methods) bestRank = default;
+        foreach (Endpoint endpoint in dataSource.Endpoints)
+        {
+            if (endpoint is not RouteEndpoint { RequestDelegate: not null } candidate
+                || candidate.Metadata.GetMetadata<HostFilesForward>() is not null
+                || !AnswersMethod(candidate, context.Request.Method)
+                || !MayMatchBelow(candidate.RoutePattern, firstSegment))
+            {
+                continue;
+            }
+
+            RouteValueDictionary values = new();
+            TemplateMatcher matcher = new(new RouteTemplate(candidate.RoutePattern), new RouteValueDictionary(candidate.RoutePattern.Defaults));
+            if (!matcher.TryMatch(rootPath, values)
+                || !HasRequiredValues(candidate.RoutePattern, values)
+                || !MeetsConstraints(context, policyFactory, candidate.RoutePattern, values))
+            {
+                continue;
+            }
+
+            (int Order, decimal Precedence, int Methods) rank =
+                (candidate.Order, candidate.RoutePattern.InboundPrecedence, candidate.Metadata.GetMetadata<IHttpMethodMetadata>() is null ? 1 : 0);
+            int comparison = best.Count == 0 ? -1 : rank.CompareTo(bestRank);
+            if (comparison < 0)
+            {
+                best.Clear();
+                bestRank = rank;
+            }
+
+            if (comparison <= 0)
+            {
+                best.Add((candidate, values));
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="pattern" /> could match a path whose first segment is <paramref name="firstSegment" />: a cheap
+    /// filter before the template is matched, which drops every route that starts with another literal.
+    /// </summary>
+    private static bool MayMatchBelow(RoutePattern pattern, string firstSegment)
+    {
+        if (pattern.PathSegments.Count == 0)
+        {
+            return false;
+        }
+
+        RoutePatternPathSegment first = pattern.PathSegments[0];
+        return !first.IsSimple
+            || first.Parts[0] is not RoutePatternLiteralPart literal
+            || string.Equals(literal.Content, firstSegment, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Whether the matched <paramref name="values" /> hold every value <paramref name="pattern" /> requires, as routing holds a
+    /// conventional route's endpoint to its controller and action.
+    /// </summary>
+    private static bool HasRequiredValues(RoutePattern pattern, RouteValueDictionary values)
+    {
+        foreach (KeyValuePair<string, object?> required in pattern.RequiredValues)
+        {
+            if (required.Value is null || ReferenceEquals(required.Value, RoutePattern.RequiredValueAny))
+            {
+                continue;
+            }
+
+            if (!values.TryGetValue(required.Key, out object? actual)
+                || !string.Equals(
+                    Convert.ToString(required.Value, CultureInfo.InvariantCulture),
+                    Convert.ToString(actual, CultureInfo.InvariantCulture),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the matched <paramref name="values" /> meet the route constraints of <paramref name="pattern" />, inline or given
+    /// to the pattern, built by the host's own <see cref="ParameterPolicyFactory" /> as routing builds them; an optional
+    /// parameter with no value is not asked, as routing does not ask it.
+    /// </summary>
+    private static bool MeetsConstraints(HttpContext context, ParameterPolicyFactory? policyFactory, RoutePattern pattern, RouteValueDictionary values)
+    {
+        if (policyFactory is null)
+        {
+            return true;
+        }
+
+        foreach (KeyValuePair<string, IReadOnlyList<RoutePatternParameterPolicyReference>> policies in pattern.ParameterPolicies)
+        {
+            RoutePatternParameterPart? parameter = pattern.GetParameter(policies.Key);
+            if (parameter is { IsOptional: true } && (!values.TryGetValue(policies.Key, out object? value) || value is null))
+            {
+                continue;
+            }
+
+            foreach (RoutePatternParameterPolicyReference reference in policies.Value)
+            {
+                if (policyFactory.Create(parameter, reference) is IRouteConstraint constraint
+                    && !constraint.Match(context, route: null, policies.Key, values, RouteDirection.IncomingRequest))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="rootEndpoint" />'s delegate for the mirrored request. Handlers resolve content from the request path,
+    /// the endpoint's metadata and the route values, so all three describe the root request while it runs, and are restored
+    /// whatever happens.
+    /// </summary>
+    private static async Task RunAsTheRootAsync(HttpContext context, string rootPath, RouteEndpoint rootEndpoint, RouteValueDictionary rootValues)
+    {
         PathString originalPath = context.Request.Path;
         Endpoint? originalEndpoint = context.GetEndpoint();
+        RouteValueDictionary originalValues = context.Request.RouteValues;
         context.Request.Path = rootPath;
         context.SetEndpoint(rootEndpoint);
+        context.Request.RouteValues = rootValues;
         try
         {
             await rootEndpoint.RequestDelegate!(context).ConfigureAwait(false);
@@ -664,9 +842,8 @@ internal static class StudioEndpointMapper
         {
             context.Request.Path = originalPath;
             context.SetEndpoint(originalEndpoint);
+            context.Request.RouteValues = originalValues;
         }
-
-        return true;
     }
 
     /// <summary>Whether <paramref name="endpoint" /> would be matched for <paramref name="method" />: no method metadata means any.</summary>
@@ -683,12 +860,12 @@ internal static class StudioEndpointMapper
     /// challenged: a refusal is the caller's 404.
     /// </summary>
     /// <remarks>
-    /// The middleware passes the <see cref="HttpContext" /> as the resource and runs while the request path and the matched
-    /// endpoint are the root's own, and a host's handler may read both. So this does the same: the path and the endpoint
+    /// The middleware passes the <see cref="HttpContext" /> as the resource and runs while the request path, the matched
+    /// endpoint and its route values are the root's own, and a host's handler may read them. So this does the same: they
     /// describe the root request for the length of the evaluation, as they do around the root endpoint's delegate, and are
     /// restored whatever happens.
     /// </remarks>
-    private static async Task<bool> IsAdmittedAsync(HttpContext context, string rootPath, Endpoint? rootEndpoint)
+    private static async Task<bool> IsAdmittedAsync(HttpContext context, string rootPath, Endpoint? rootEndpoint, RouteValueDictionary? rootValues = null)
     {
         if (rootEndpoint?.Metadata.GetMetadata<IAllowAnonymous>() is not null)
         {
@@ -711,8 +888,10 @@ internal static class StudioEndpointMapper
 
         PathString originalPath = context.Request.Path;
         Endpoint? originalEndpoint = context.GetEndpoint();
+        RouteValueDictionary originalValues = context.Request.RouteValues;
         context.Request.Path = rootPath;
         context.SetEndpoint(rootEndpoint);
+        context.Request.RouteValues = rootValues ?? new RouteValueDictionary();
         try
         {
             AuthorizationPolicy? policy = null;
@@ -753,6 +932,7 @@ internal static class StudioEndpointMapper
         {
             context.Request.Path = originalPath;
             context.SetEndpoint(originalEndpoint);
+            context.Request.RouteValues = originalValues;
         }
     }
 
