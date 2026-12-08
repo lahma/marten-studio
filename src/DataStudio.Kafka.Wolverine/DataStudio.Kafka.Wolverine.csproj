@@ -14,7 +14,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Product>Data Studio</Product>
     <Description>DataStudio.Kafka.Wolverine lists the Kafka clusters and topics of a Wolverine application in the Kafka pages of Data Studio, by reading its configuration and nothing else. Apache Kafka is a trademark of the Apache Software Foundation. Data Studio is not affiliated with or endorsed by the Apache Software Foundation.</Description>
-    <!-- Selects the adapter's own Microsoft.Extensions.* rows in Directory.Packages.props: the Dekaf that WolverineFx.Kafka 7.0.0-rc.8 brings (1.32.1) asks for 10.0.15, so a central pin below it is NU1109,
+    <!-- Selects the adapter's own Microsoft.Extensions.* rows in Directory.Packages.props: the Dekaf that WolverineFx.Kafka 7.0.0-rc.9 brings (1.32.1) asks for 10.0.15, so a central pin below it is NU1109,
          and the rule for floors (AGENTS.md D3) makes 10.0.15 the adapter's floor. DataStudio.Kafka.Core's rows (DataStudioKafkaCorePinsExtensions, 10.0.0) are not this project's. Measured 2026-12-03. -->
     <DataStudioKafkaWolverinePinsExtensions>true</DataStudioKafkaWolverinePinsExtensions>
   </PropertyGroup>

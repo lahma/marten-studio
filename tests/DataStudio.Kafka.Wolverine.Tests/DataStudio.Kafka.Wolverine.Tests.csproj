@@ -8,7 +8,7 @@
     <IsTestProject>true</IsTestProject>
     <!-- The linked SourceScanner.cs documents itself with crefs to the other suite's tests (CS1574), which this project does not compile. -->
     <NoWarn>$(NoWarn);CS1574</NoWarn>
-    <!-- Selects the adapter's Microsoft.Extensions.* rows in Directory.Packages.props (10.0.15, what the Dekaf of WolverineFx.Kafka 7.0.0-rc.8 asks for), as the adapter does. -->
+    <!-- Selects the adapter's Microsoft.Extensions.* rows in Directory.Packages.props (10.0.15, what the Dekaf of WolverineFx.Kafka 7.0.0-rc.9 asks for), as the adapter does. -->
     <DataStudioKafkaWolverinePinsExtensions>true</DataStudioKafkaWolverinePinsExtensions>
   </PropertyGroup>
 

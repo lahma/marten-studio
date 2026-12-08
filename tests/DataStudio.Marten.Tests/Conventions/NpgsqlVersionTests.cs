@@ -92,7 +92,7 @@ public class NpgsqlVersionTests
 
         // The Kafka projects' rows are their own groups, so the Postgres engine's floors never move for Dekaf's 10.0.14 or 10.0.15 (Package budget changes, 2026-11-28 and 2026-12-03), and under the rule for
         // floors (AGENTS.md D3) each group is the lowest version that works for the package that takes it: the Kafka engine and the Confluent driver take neither Dekaf nor Wolverine and ask for 10.0.0, the
-        // adapter and its tests ask for the 10.0.15 that the Dekaf of WolverineFx.Kafka 7.0.0-rc.8 asks for, and the Dekaf driver for the same 10.0.15 from Dekaf 1.31.0 (400-W2).
+        // adapter and its tests ask for the 10.0.15 that the Dekaf of WolverineFx.Kafka 7.0.0-rc.9 asks for, and the Dekaf driver for the same 10.0.15 from Dekaf 1.31.0 (400-W2).
         string[] abstractionIds = ["Microsoft.Extensions.DependencyInjection.Abstractions", "Microsoft.Extensions.Logging.Abstractions", "Microsoft.Extensions.Options"];
 
         XElement KafkaRow(string id, string switchName) => PackagesProps.Value.Descendants()
@@ -120,7 +120,7 @@ public class NpgsqlVersionTests
 
         ((string?) KafkaRow("Microsoft.Extensions.Hosting", "DataStudioKafkaWolverinePinsExtensions").Attribute("Version")).Should().Be("$(DataStudioExtensionsFloor)");
 
-        SingleProperty("DataStudioKafkaWolverineExtensionsVersion").Should().Be("10.0.15", "Dekaf 1.31 and 1.32.1, which WolverineFx.Kafka 7.0.0-rc.5 to rc.8 bring, ask for Logging.Abstractions and Options 10.0.15 (rc.4 brought Dekaf 1.25, which asked for 10.0.14), a central pin below it is NU1109, and the rule for floors makes it the adapter's floor");
+        SingleProperty("DataStudioKafkaWolverineExtensionsVersion").Should().Be("10.0.15", "Dekaf 1.31 and 1.32.1, which WolverineFx.Kafka 7.0.0-rc.5 to rc.9 bring, ask for Logging.Abstractions and Options 10.0.15 (rc.4 brought Dekaf 1.25, which asked for 10.0.14), a central pin below it is NU1109, and the rule for floors makes it the adapter's floor");
 
         // The Dekaf driver has rows of its own (DataStudioKafkaDekafDriver): Dekaf 1.31.0 asks for 10.0.15 (as 1.30.0 did).
         foreach (string id in abstractionIds)
