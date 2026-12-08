@@ -7,7 +7,8 @@ at 2.0.6.
   (`RequireHost`) that admit the request, the studio now serves it from the restricted one under its path, as the host's routing does at the
   root; it answered 404 (2.0.5).
 - **Fix, every module:** where the host's web root has no `blazor.web.js` and the host serves it with `MapStaticAssets()`, the studio sent the
-  script's gzip copy, with `Content-Encoding: gzip`, whatever the request accepted; it now sends the plain file (every release since 0.1).
+  script's gzip copy, with `Content-Encoding: gzip`, whatever the request accepted; it now sends the plain file, and passes over a route for the
+  script that the host restricts to other hosts (every release since 0.1).
 
 # 2.0.5
 

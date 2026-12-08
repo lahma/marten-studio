@@ -638,8 +638,10 @@ internal static class StudioEndpointMapper
     /// copy, so no authorization is evaluated and no route but the literal one is looked at.
     /// </summary>
     /// <remarks>
-    /// A content-encoded copy of the file, which <c>MapStaticAssets</c> maps on the file's own route ahead of the file, is passed
-    /// over: routing chooses it only for a request that accepts its encoding, and the plain file is right for any request.
+    /// Only an endpoint routing could choose for this request runs: one that answers its method and its host
+    /// (<see cref="AnswersHost" />), and never a content-encoded copy of the file, which <c>MapStaticAssets</c> maps on the file's
+    /// own route ahead of the file: routing chooses that copy only for a request that accepts its encoding, and the plain file is
+    /// right for any request.
     /// </remarks>
     /// <param name="context">The mirrored request.</param>
     /// <param name="rootPath">The absolute path the host serves the file at.</param>
@@ -656,7 +658,8 @@ internal static class StudioEndpointMapper
                     && (rootPath.Equals(rawText, StringComparison.OrdinalIgnoreCase)
                         || (rawText.Length == rootPath.Length - 1 && rootPath.EndsWith(rawText, StringComparison.OrdinalIgnoreCase)))
                     && routeEndpoint.Metadata.GetMetadata<ContentEncodingMetadata>() is null
-                    && AnswersMethod(routeEndpoint, context.Request.Method))
+                    && AnswersMethod(routeEndpoint, context.Request.Method)
+                    && AnswersHost(routeEndpoint, context.Request))
                 {
                     rootEndpoint = routeEndpoint;
                     break;
@@ -716,9 +719,11 @@ internal static class StudioEndpointMapper
     /// endpoint), a dynamic one (its transformer decides at the root, and its delegate is never run), and this mapper's own
     /// forwards. Nor is a content-encoding variant (<c>MapStaticAssets</c> maps a file's gzip and Brotli copies on the file's own
     /// route): routing picks between those by <c>Accept-Encoding</c>, and the file's plain endpoint beside them is always right.
-    /// One choice of routing's host policy is not made here: between two endpoints restricted to different hosts that both admit the
-    /// request, routing keeps the more specific one's (an exact host before a wildcard), and here only order, precedence and methods
-    /// tell them apart.
+    /// One step of routing's host policy is not taken here: before order and precedence count, routing keeps only the endpoints of the
+    /// most specific host entry that admits the request (a named host before a wildcard, one with a port before one without) and those
+    /// open to any host. Here, endpoints restricted to different entries that both admit the request are told apart by order, precedence
+    /// and methods alone, so where the root runs the more specific one's, the mirror may answer 404 or run the other. Either is an
+    /// endpoint of the host's that admits the request's host, and its own authorization is evaluated.
     /// </remarks>
     /// <param name="context">The mirrored request.</param>
     /// <param name="rootPath">The absolute path the host serves the file at.</param>
