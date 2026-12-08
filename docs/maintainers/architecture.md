@@ -40,14 +40,16 @@ names its module (D51). A segment and an assembly each belong to one module, and
 root module: the shell's own pages are the front page at the mount and Activity at `{mount}/activity`, and the segments the shell
 keeps for itself (`activity`, `_blazor`, `_framework`, `_content`, `opaque-redirect`) are no module's. `/_blazor`,
 `blazor.web.js`, `opaque-redirect`, `_content/DataStudio` - the shell's assets, whichever modules are mounted - and every other
-file of the host's `_framework` tree (`{Path}/_framework/{**file}`, forwarded to
-whatever the host serves at `/_framework/{file}`, else its web root's `_framework/`, and a 404 for a path that could
-climb out of it) are mirrored under the mount path. The last is what lets the .NET 11 SDK's
-hot-reload initializer, which a Debug build lists among the page's Blazor initializers, load under the studio-rooted
-`<base href>`; the two literal endpoints keep their own handlers by route precedence. That forward serves the *host's*
-files, so unlike the package-content assets it is never anonymous by the studio's own act: it carries the studio's policy,
-or is part of the builder `MapDataStudio()` returns (the caller's statement and the `FallbackPolicy` govern it as they govern
-the page), and it answers 404 where the host's root endpoint would refuse the visitor (see D22 in ui.md). One framework endpoint
+file of the host's `_framework` and `_content` trees (`{Path}/_framework/{**file}` and `{Path}/_content/{**file}`, each forwarded to
+whatever the host serves at `/{folder}/{file}`, else its web root's `{folder}/`, and a 404 for a path that could
+climb out of it) are mirrored under the mount path. The forwards are what let the page's Blazor initializers load under the
+studio-rooted `<base href>`: Blazor lists every initializer of the host's build on every Blazor page in the process, the .NET 11
+SDK's hot-reload one under `_framework` in a Debug build and a referenced Razor class library's under `_content/{Package}/` (#164),
+and one that fails to load stops `Blazor.start`. The literal endpoints (`blazor.web.js`, `opaque-redirect`, `_content/DataStudio/{**path}`)
+keep their own handlers by route precedence. The forwards serve the *host's* files, so unlike the package-content assets they are never
+anonymous by the studio's own act: they carry the studio's policy, or are part of the builder `MapDataStudio()` returns (the caller's
+statement and the `FallbackPolicy` govern them as they govern the page), and they answer 404 where the host's root endpoint would refuse
+the visitor (see D22 in ui.md). One framework endpoint
 stays at the root, because the browser asks for it there: ASP.NET Core 11's Development-only Hot Reload settings
 (`/_framework/dotnet-browser-tools/hot-reload-settings.json`), which every `MapRazorComponents` root maps, ordered last
 (dotnet/aspnetcore#70461). The studio's copy is rewritten as a parameter that matches only that file, so it ranks below a host's

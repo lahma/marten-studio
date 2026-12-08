@@ -26,7 +26,7 @@ is hosted in this process, a lazy observer on `ShardStateTracker` gives sub-seco
 map time, from each assembly's own compile-time root, to the segment it is served at (`/postgres`, `/marten`, `/kafka`, or a kit's `/database` at its module's segment),
 so a module's pages are served at `{mount}/{segment}/…` and
 the shell's own (the front page, `{mount}/activity`) at the mount; and `/_blazor`, `blazor.web.js`, `opaque-redirect` and
-`_content/DataStudio` are mirrored under the mount path (`StudioEndpointMapper`). Do not rewrite it; there is no
+`_content/DataStudio` are mirrored under the mount path, and the host's own `_framework` and `_content` files forwarded there (`StudioEndpointMapper`). Do not rewrite it; there is no
 "integrate into the host's own Blazor app" mode. Full text: [architecture.md](../../docs/maintainers/architecture.md#d11).
 
 **D22 — `blazor.web.js` reaches the host through a `PackageReference`, not through a copy in this package.** The assets

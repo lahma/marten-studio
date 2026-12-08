@@ -55,12 +55,13 @@ The static assets under `_content/DataStudio/` are package content - CSS and a l
 they carry it too; without one they opt out explicitly, so an application with a fail-closed `FallbackPolicy` can still
 load the stylesheet.
 
-The `{Path}/_framework/{**file}` forward is **not** among them: it serves files that are *yours* (the host's `_framework`
-tree, for example the .NET 11 SDK's hot-reload initializer), so it can never opt out. With an `AuthorizationPolicy` it
-carries the policy; without one it is part of what `MapDataStudio()` returns, so your `RequireAuthorization()` or
-`AllowAnonymous()` on the mapping and your `FallbackPolicy` govern it exactly as they govern the page that imports those
-files. It also never serves more than your own root would: a root endpoint that refuses the visitor, or does not answer GET,
-is a 404 under the mount.
+The `{Path}/_framework/{**file}` and `{Path}/_content/{**file}` forwards are **not** among them: they serve files that are
+*yours* (the host's `_framework` tree, for example the .NET 11 SDK's hot-reload initializer, and the static web assets of the
+other libraries your application references, for example a library's JS initializer), so they can never opt out. With an
+`AuthorizationPolicy` they carry the policy; without one they are part of what `MapDataStudio()` returns, so your
+`RequireAuthorization()` or `AllowAnonymous()` on the mapping and your `FallbackPolicy` govern them exactly as they govern the
+page that imports those files. They also never serve more than your own root would: a root endpoint that refuses the visitor,
+or does not answer GET, is a 404 under the mount, so a library that puts its own assets behind a policy stays behind it.
 
 ### Resource-based authorization
 

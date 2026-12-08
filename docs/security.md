@@ -43,10 +43,11 @@ Layer 1 can equally be `RequireAuthorization()` on the builder `MapDataStudio()`
 the studio's pages **and** its Blazor circuit, which is the half that matters most: a page that answers
 401 while `POST /_blazor/negotiate` answers 200 is a studio anyone can drive. The studio therefore stamps
 no `AllowAnonymous` of its own on the circuit; only the static assets under `_content/DataStudio/` (the shell's, shared by every module) opt out, and only when no studio policy is configured, so that an application with a fail-closed
-`FallbackPolicy` can still load a stylesheet. The `{Path}/_framework/{**file}` forward of the host's own `_framework`
-files is *not* package content and never opts out: it carries the studio policy, or else it is governed by what the caller
-said about the mapping and by the `FallbackPolicy`, and it additionally answers 404 where the host's own root endpoint (or,
-for a file of the web root, the `FallbackPolicy`) would refuse the visitor, or where the root endpoint does not answer GET.
+`FallbackPolicy` can still load a stylesheet. The `{Path}/_framework/{**file}` and `{Path}/_content/{**file}`
+forwards of the host's own `_framework` files and of its other packages' static web assets are *not* package content and never
+opt out: they carry the studio policy, or else they are governed by what the caller said about the mapping and by the
+`FallbackPolicy`, and they additionally answer 404 where the host's own root endpoint (or, for a file of the web root, the
+`FallbackPolicy`) would refuse the visitor, or where the root endpoint does not answer GET.
 
 Moving between studio pages is not a request. The studio routes inside its circuit, as a Blazor app with its own router
 does, so layer 1 is asked when a studio page is loaded and whenever the circuit connects or reconnects, not on every click;

@@ -1,3 +1,14 @@
+# 3.0.0-preview.8
+
+The eighth preview of 3.0.
+
+- **Fix, every module:** a host that also references a library with a Blazor JS initializer, a `*.lib.module.js` in a Razor class library's
+  `wwwroot` (as Quartz.Dashboard 4.9.2 ships), now gets an interactive studio. Blazor lists such an initializer on every Blazor page in the
+  process, the studio's included, and under the studio's path the browser asked for it at `{Path}/_content/{Package}/…`, which answered 404, so
+  the circuit never started (#164). The studio now serves the host's `_content` files under its path as it serves its `_framework` files: what
+  the host serves at the root, from its own endpoint (`MapStaticAssets()`) or its web root (`UseStaticFiles()`), and only to a visitor the host's
+  own authorization admits there, so a library that puts its assets behind a policy of its own stays behind it.
+
 # 3.0.0-preview.7
 
 The seventh preview of 3.0.

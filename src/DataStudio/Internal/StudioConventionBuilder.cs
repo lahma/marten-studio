@@ -44,11 +44,11 @@ namespace DataStudio.Internal;
 /// that a fail-closed <c>FallbackPolicy</c> cannot leave the studio without its stylesheet.
 /// </para>
 /// <para>
-/// The <c>{Path}/_framework/{**file}</c> forward <em>is</em> here, in a slot of its own. It serves the
-/// <em>host's</em> files, not the package's, so it cannot opt out of anything: with an
-/// <c>AuthorizationPolicy</c> it carries the policy, and without one it takes whatever the caller says
+/// The <c>{Path}/_framework/{**file}</c> and <c>{Path}/_content/{**file}</c> forwards <em>are</em> here, in slots of their own.
+/// They serve the <em>host's</em> files, not the package's, so they cannot opt out of anything: with an
+/// <c>AuthorizationPolicy</c> they carry the policy, and without one they take whatever the caller says
 /// about the studio (<c>RequireAuthorization()</c>, <c>AllowAnonymous()</c>) and, silent, the host's
-/// <c>FallbackPolicy</c> — exactly what governs the page that imports those files. At a root mount there is no such endpoint.
+/// <c>FallbackPolicy</c> — exactly what governs the page that imports those files. At a root mount there are no such endpoints.
 /// </para>
 /// <para>
 /// There is no SignalR hub (D10): pages poll through a snapshot cache. If one is ever added it must arrive without changing what this method
@@ -59,33 +59,39 @@ namespace DataStudio.Internal;
 internal sealed class StudioConventionBuilder : IEndpointConventionBuilder
 {
     private readonly IEndpointConventionBuilder components;
-    private readonly IEndpointConventionBuilder? frameworkFiles;
+    private readonly IReadOnlyList<IEndpointConventionBuilder> hostFiles;
 
     /// <param name="components">
     /// The Razor components builder the studio's pages and its Blazor circuit live in.
     /// </param>
-    /// <param name="frameworkFiles">
-    /// The forward of the host's own <c>_framework</c> files under the mount path: host-owned content, so it is governed
-    /// by what the caller says about the studio and not left to opt out like the package's static assets. <see langword="null" />
-    /// at a root mount (<c>Path = "/"</c>), where nothing is forwarded: the relative requests already reach the host's own files.
+    /// <param name="hostFiles">
+    /// The forwards of the host's own <c>_framework</c> and <c>_content</c> files under the mount path: host-owned content, so they
+    /// are governed by what the caller says about the studio and not left to opt out like the package's static assets. Empty at a
+    /// root mount (<c>Path = "/"</c>), where nothing is forwarded: the relative requests already reach the host's own files.
     /// </param>
     public StudioConventionBuilder(
         IEndpointConventionBuilder components,
-        IEndpointConventionBuilder? frameworkFiles)
+        IReadOnlyList<IEndpointConventionBuilder> hostFiles)
     {
         this.components = components;
-        this.frameworkFiles = frameworkFiles;
+        this.hostFiles = hostFiles;
     }
 
     public void Add(Action<EndpointBuilder> convention)
     {
         components.Add(convention);
-        frameworkFiles?.Add(convention);
+        foreach (IEndpointConventionBuilder forward in hostFiles)
+        {
+            forward.Add(convention);
+        }
     }
 
     public void Finally(Action<EndpointBuilder> finallyConvention)
     {
         components.Finally(finallyConvention);
-        frameworkFiles?.Finally(finallyConvention);
+        foreach (IEndpointConventionBuilder forward in hostFiles)
+        {
+            forward.Finally(finallyConvention);
+        }
     }
 }

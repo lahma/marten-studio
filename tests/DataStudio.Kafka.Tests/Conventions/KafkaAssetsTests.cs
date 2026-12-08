@@ -16,7 +16,7 @@ public partial class KafkaAssetsTests
     public void Kafka_ships_no_wwwroot()
     {
         Directory.Exists(RepositoryRoot.Combine("src", "DataStudio.Kafka", "wwwroot")).Should().BeFalse(
-            "StudioEndpointMapper mirrors only _content/DataStudio/ under the mount, so a _content/DataStudio.Kafka/ file would be unreachable under a path base");
+            "static assets live only in _content/DataStudio/ (D30): the shell serves those to every visitor of the studio, and a _content/DataStudio.Kafka/ file would be one of the host's files under the mount, forwarded only where the host's own policies admit the visitor");
     }
 
     [Fact]
