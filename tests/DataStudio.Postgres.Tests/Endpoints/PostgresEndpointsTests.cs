@@ -905,6 +905,36 @@ public class PostgresEndpointsTests
     }
 
     /// <summary>
+    /// The script's exact-route tier runs only a route routing could choose for the request: one the host restricts to another host is
+    /// passed over for the route beside it that any host may use (REVIEW-22DF).
+    /// </summary>
+    [Fact]
+    public async Task The_framework_scripts_route_for_another_host_is_passed_over()
+    {
+        await using WebApplication app = CreateApp();
+        app.MapMethods("/_framework/blazor.web.js", ["GET", "HEAD"], static () => Results.Text("// another host's", "text/javascript"))
+            .AllowAnonymous()
+            .RequireHost("other.example");
+        app.MapMethods("/_framework/blazor.web.js", ["GET", "HEAD"], static () => Results.Text("// any host's", "text/javascript"))
+            .AllowAnonymous();
+        app.MapDataStudio().AllowAnonymous();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpResponseMessage script = await client.GetAsync(new Uri("/studio/_framework/blazor.web.js", UriKind.Relative), Token);
+
+            script.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await script.Content.ReadAsStringAsync(Token)).Should().Be("// any host's", "the test server's host is localhost");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
     /// An endpoint routing never matches is no candidate (REVIEW-164-C): a conventional route's link-generation endpoint, which suppresses
     /// matching, and a dynamic endpoint, whose transformer decides at the root and whose delegate is never run. The web root's file is served.
     /// </summary>
