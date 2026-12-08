@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -611,10 +612,10 @@ public class PostgresEndpointsTests
     }
 
     /// <summary>
-    /// A package that puts its own static assets behind a policy of its own, as Quartz.Dashboard does, stays behind it under the mount
-    /// (#164): under a fail-closed <c>FallbackPolicy</c> and a studio mapped with <c>RequireAuthorization()</c>, an anonymous visitor
-    /// gets no package file, and a visitor the studio admits gets one with no metadata of its own and a 404 for one whose own policy
-    /// refuses them, as the host itself answers at the root.
+    /// A package file the host puts behind a policy of its own, on the file's own route, stays behind it under the mount (#164): under a
+    /// fail-closed <c>FallbackPolicy</c> and a studio mapped with <c>RequireAuthorization()</c>, an anonymous visitor gets no package file,
+    /// and a visitor the studio admits gets one with no metadata of its own and a 404 for one whose own policy refuses them, as the host
+    /// itself answers at the root.
     /// </summary>
     [Fact]
     public async Task A_fail_closed_host_serves_package_files_under_the_mount_only_to_who_the_host_would_serve()
@@ -647,6 +648,194 @@ public class PostgresEndpointsTests
             using HttpResponseMessage gatedUnderMount = await client.SendAsync(underMount, Token);
             gatedUnderMount.StatusCode.Should().Be(HttpStatusCode.NotFound, "the studio never serves what the host would refuse");
             (await gatedUnderMount.Content.ReadAsStringAsync(Token)).Should().NotContain("host-owned");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
+    /// A package that gates its files on a route of its own, as Quartz.Dashboard does (<c>_content/Quartz.Dashboard/{**path}</c> with its
+    /// policy), keeps them gated under the mount although the web root has the file: at the root routing chooses the package's route, and
+    /// <c>UseStaticFiles</c> steps aside for it, so the forward asks that route's policy and never falls through to the web root (REVIEW-164).
+    /// </summary>
+    [Fact]
+    public async Task A_package_route_that_gates_its_files_keeps_them_gated_under_the_mount()
+    {
+        await using WebApplication app = CreateFailClosedApp(static builder =>
+            builder.Environment.WebRootFileProvider = new TestFileProvider(new Dictionary<string, byte[]>
+            {
+                ["_content/Gated.Library/Gated.Library.lib.module.js"] = "host-owned from the web root"u8.ToArray(),
+            }));
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapMethods("_content/Gated.Library/{**path}", ["GET", "HEAD"], static (string path) => Results.Text("host-owned gated " + path, "text/javascript"))
+            .RequireAuthorization("nobody");
+        app.MapDataStudio().RequireAuthorization();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpRequestMessage atRoot = AsOperator("/_content/Gated.Library/Gated.Library.lib.module.js");
+            using HttpResponseMessage gatedAtRoot = await client.SendAsync(atRoot, Token);
+            gatedAtRoot.StatusCode.Should().Be(HttpStatusCode.Forbidden, "the package's own route refuses this visitor at the root");
+
+            using HttpRequestMessage underMount = AsOperator("/studio/_content/Gated.Library/Gated.Library.lib.module.js");
+            using HttpResponseMessage gatedUnderMount = await client.SendAsync(underMount, Token);
+            gatedUnderMount.StatusCode.Should().Be(HttpStatusCode.NotFound, "the studio never serves what the host would refuse, from its web root either");
+            (await gatedUnderMount.Content.ReadAsStringAsync(Token)).Should().NotContain("host-owned");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
+    /// The endpoint routing chooses is the one that answers under the mount, with the route values it sees at the root: a package's own
+    /// route, not the web root's copy of its file.
+    /// </summary>
+    [Fact]
+    public async Task A_package_route_answers_under_the_mount_with_the_route_values_it_sees_at_the_root()
+    {
+        await using WebApplication app = CreateApp(configureBuilder: static builder =>
+            builder.Environment.WebRootFileProvider = new TestFileProvider(new Dictionary<string, byte[]>
+            {
+                ["_content/Open.Library/Open.Library.lib.module.js"] = "from the web root"u8.ToArray(),
+            }));
+        app.MapMethods("_content/Open.Library/{**path}", ["GET", "HEAD"], static (string path) => Results.Text("served by the package's route: " + path, "text/javascript"))
+            .AllowAnonymous();
+        app.MapDataStudio().AllowAnonymous();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpResponseMessage response = await client.GetAsync(new Uri("/studio/_content/Open.Library/Open.Library.lib.module.js", UriKind.Relative), Token);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await response.Content.ReadAsStringAsync(Token)).Should().Be("served by the package's route: Open.Library.lib.module.js");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
+    /// Routing ranks a literal route above a catch-all, so where <c>MapStaticAssets</c> maps the file anonymously beside a package's gated
+    /// route, the root serves it to anyone and so does the mirror: the forward asks the policy of the route routing chooses, not of every
+    /// route that matches.
+    /// </summary>
+    [Fact]
+    public async Task A_literal_route_beats_a_gated_package_route_under_the_mount_as_at_the_root()
+    {
+        await using WebApplication app = CreateFailClosedApp();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapMethods("/_content/Gated.Library/Gated.Library.lib.module.js", ["GET", "HEAD"], static () => Results.Text("the literal route's", "text/javascript"))
+            .AllowAnonymous();
+        app.MapMethods("_content/Gated.Library/{**path}", ["GET", "HEAD"], static (string path) => Results.Text("host-owned gated " + path, "text/javascript"))
+            .RequireAuthorization("nobody");
+        app.MapDataStudio().RequireAuthorization();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpRequestMessage atRoot = AsOperator("/_content/Gated.Library/Gated.Library.lib.module.js");
+            using HttpResponseMessage root = await client.SendAsync(atRoot, Token);
+            root.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await root.Content.ReadAsStringAsync(Token)).Should().Be("the literal route's");
+
+            using HttpRequestMessage underMount = AsOperator("/studio/_content/Gated.Library/Gated.Library.lib.module.js");
+            using HttpResponseMessage mirrored = await client.SendAsync(underMount, Token);
+            mirrored.StatusCode.Should().Be(HttpStatusCode.OK, "the root serves this visitor the literal route's file");
+            (await mirrored.Content.ReadAsStringAsync(Token)).Should().Be("the literal route's");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
+    /// A route is a candidate only where routing would match it: a host's fallback (<c>{*path:nonfile}</c>) is not one for a file name,
+    /// whose constraint it fails, so its policy does not refuse a package file of the web root; for a path with no extension it is, and its
+    /// policy decides.
+    /// </summary>
+    [Fact]
+    public async Task A_constrained_host_route_is_a_candidate_only_where_its_constraint_holds()
+    {
+        await using WebApplication app = CreateApp(configureBuilder: static builder =>
+        {
+            builder.Services.AddAuthorization(static options => options.AddPolicy("nobody", static policy => policy.RequireAssertion(static _ => false)));
+            builder.Environment.WebRootFileProvider = new TestFileProvider(new Dictionary<string, byte[]>
+            {
+                ["_content/Other.Library/css/site.css"] = ".other { }"u8.ToArray(),
+                ["_content/Other.Library/no-extension"] = "host-owned extensionless"u8.ToArray(),
+            });
+        });
+        app.MapFallback(static () => Results.Text("the host's fallback")).RequireAuthorization("nobody");
+        app.MapDataStudio().AllowAnonymous();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpResponseMessage file = await client.GetAsync(new Uri("/studio/_content/Other.Library/css/site.css", UriKind.Relative), Token);
+            file.StatusCode.Should().Be(HttpStatusCode.OK, "the fallback's nonfile constraint keeps it off a file name, as routing does");
+            (await file.Content.ReadAsStringAsync(Token)).Should().Be(".other { }");
+
+            using HttpResponseMessage extensionless = await client.GetAsync(new Uri("/studio/_content/Other.Library/no-extension", UriKind.Relative), Token);
+            extensionless.StatusCode.Should().Be(HttpStatusCode.NotFound, "the fallback is what routing chooses for this path, and its policy refuses the visitor");
+            (await extensionless.Content.ReadAsStringAsync(Token)).Should().NotContain("host-owned").And.NotContain("fallback");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
+    /// A conventional route's endpoint matches only its own controller and action, as routing matches it: a host's
+    /// <c>{controller}/{action}/{id?}</c> endpoint for <c>Home/Index</c>, behind a policy no one passes, is no candidate for a package file.
+    /// </summary>
+    [Fact]
+    public async Task A_conventional_route_is_a_candidate_only_for_its_own_controller_and_action()
+    {
+        await using WebApplication app = CreateApp(configureBuilder: static builder =>
+        {
+            builder.Services.AddAuthorization(static options => options.AddPolicy("nobody", static policy => policy.RequireAssertion(static _ => false)));
+            builder.Environment.WebRootFileProvider = new TestFileProvider(new Dictionary<string, byte[]>
+            {
+                ["_content/" + PackageInitializer] = "export function afterWebStarted() { }"u8.ToArray(),
+            });
+        });
+        RoutePattern conventional = RoutePatternFactory.Parse(
+            "{controller}/{action}/{**rest}",
+            defaults: null,
+            parameterPolicies: null,
+            requiredValues: new { controller = "Home", action = "Index" });
+        RouteEndpoint homeIndex = new(
+            static context => context.Response.WriteAsync("the Home controller", context.RequestAborted),
+            conventional,
+            order: 0,
+            new EndpointMetadataCollection(new AuthorizeAttribute("nobody")),
+            "Home/Index");
+        ((IEndpointRouteBuilder) app).DataSources.Add(new DefaultEndpointDataSource(homeIndex));
+        app.MapDataStudio().AllowAnonymous();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpResponseMessage response = await client.GetAsync(new Uri("/studio/_content/" + PackageInitializer, UriKind.Relative), Token);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, "the endpoint requires controller Home, and the path names _content");
+            (await response.Content.ReadAsStringAsync(Token)).Should().Contain("afterWebStarted");
         }
         finally
         {
