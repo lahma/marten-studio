@@ -1,3 +1,14 @@
+# 3.0.0-preview.9
+
+The ninth preview of 3.0.
+
+- **Fix, every module:** a host file the studio forwards under its path (#164) that the host maps twice on one path, once restricted to
+  hosts with `RequireHost`, answered 404 under the studio's path; the studio now picks the route the host's own routing would pick, the one
+  restricted to the request's host before the one open to any (3.0.0-preview.8).
+- **Fix, every module:** where the host's web root has no `blazor.web.js` and the host serves it with `MapStaticAssets()`, the studio sent the
+  script's gzip copy, with `Content-Encoding: gzip`, whatever the request accepted; it now sends the plain file, and passes over a route for the
+  script that the host restricts to other hosts (every release since 0.1).
+
 # 3.0.0-preview.8
 
 The eighth preview of 3.0.
