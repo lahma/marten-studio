@@ -77,11 +77,9 @@ public class VisitorIndexInventoryTests
             },
         };
 
-    private static IndexInventoryResult Visitor(HealthSweep sweep, DatabaseGate? gate, Func<Type, bool>? visible = null)
-    {
-        (Func<StudioTable, bool> mayName, Func<string, string> redact) = VisitorIndexInventory.Screen(gate);
-        return IndexInventory.FromSweep(sweep, mayName, redact, visible, VisitorIndexInventory.CoverageFor(gate));
-    }
+    /// <summary>The one method the download builds its section with, as production calls it.</summary>
+    private static IndexInventoryResult Visitor(HealthSweep sweep, DatabaseGate? gate, Func<Type, bool>? visible = null) =>
+        VisitorIndexInventory.For(sweep, gate, visible);
 
     private static VisitorIndexInventory Service() =>
         new(PostgresSettings.Of(new PostgresOptions()), null!, null!, null!, null!, null!, NullLogger<VisitorIndexInventory>.Instance);
@@ -168,6 +166,31 @@ public class VisitorIndexInventoryTests
             .And.Contain("the write policy and a BrowsableSchemas entry for that schema");
         service.GatedReason(3, gateRead: true).Should().StartWith("The indexes of 3 tables are left out: they sit in a schema the database browser does not show you");
         service.GatedReason(2, gateRead: false).Should().Contain("could not be checked against the database browser's gate for you");
+    }
+
+    [Fact]
+    public void The_view_says_which_tables_were_left_out_and_why_and_says_nothing_when_none_was()
+    {
+        VisitorIndexInventory service = Service();
+        HealthSweep gated = SweepOf(
+            [Orders, Salaries],
+            Index(Orders, "orders_pkey", "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)", "id"),
+            Index(Salaries, "salaries_pkey", "CREATE UNIQUE INDEX salaries_pkey ON hr.salaries USING btree (id)", "id"));
+
+        VisitorIndexesView withGate = service.ViewOf(gated, PublicOnly());
+
+        withGate.Withheld.Should().BeNull();
+        withGate.Section!.Indexes.Select(static x => x.Name).Should().Equal("orders_pkey");
+        withGate.GatedSchemas.Should().Be(service.GatedReason(1, gateRead: true));
+
+        service.ViewOf(gated, null).GatedSchemas.Should().Be(service.GatedReason(1, gateRead: false), "with no gate to ask the table stays out, and the sentence says why");
+
+        VisitorIndexesView nothingLeftOut = service.ViewOf(
+            SweepOf([Orders], Index(Orders, "orders_pkey", "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)", "id")),
+            PublicOnly());
+
+        nothingLeftOut.GatedSchemas.Should().BeNull();
+        nothingLeftOut.Section.Should().NotBeNull();
     }
 
     private const string WholeCoverage = "the 2 largest of 9 tables by estimated size";

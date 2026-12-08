@@ -119,11 +119,37 @@ internal sealed class VisitorIndexInventory : IVisitorIndexInventory
 
         DatabaseGate? browser = await BrowserGateAsync(whole, cancellationToken).ConfigureAwait(false);
 
-        // A table whose schema the browser withholds is left out; with no gate to ask, so is any table beyond the source's own schemas.
-        (Func<StudioTable, bool> mayName, Func<string, string> redact) = Screen(browser);
-        IndexInventoryResult result = IndexInventory.FromSweep(regular, mayName, redact, settings.IsDocumentTypeVisible, CoverageFor(browser));
+        return ViewOf(regular, browser);
+    }
+
+    /// <summary>
+    /// What this visitor is given of the regular sweep, once the Health page's gate has passed and the database browser's gate was
+    /// asked: the section through <see cref="For" />, and the sentence that says tables were left out. Everything
+    /// <see cref="GetAsync" /> decides about the content is here, so a test that calls it sees it.
+    /// </summary>
+    /// <param name="sweep">The regular sweep.</param>
+    /// <param name="browser">The database browser's gate for this visitor, or <see langword="null" /> when it could not be read.</param>
+    internal VisitorIndexesView ViewOf(HealthSweep sweep, DatabaseGate? browser)
+    {
+        IndexInventoryResult result = For(sweep, browser, settings.IsDocumentTypeVisible);
 
         return new VisitorIndexesView(result.Section, null, result.TablesWithheld == 0 ? null : GatedReason(result.TablesWithheld, browser is not null));
+    }
+
+    /// <summary>
+    /// The section of <paramref name="sweep" /> as the visitor whose database browser gate is <paramref name="browser" /> may be given
+    /// it: the one method the download and its tests share. A table whose schema the gate withholds is left out and counted; a
+    /// definition and each column pass through the gate's mask; the judged set's coverage sentence is the whole one only past the
+    /// gate (D27, G1M F6, H1b); with no gate to ask, every one of them fails closed.
+    /// </summary>
+    /// <param name="sweep">The regular sweep.</param>
+    /// <param name="browser">The database browser's gate for this visitor, or <see langword="null" /> when it could not be read.</param>
+    /// <param name="visibleType">The host's document-type filter, or <see langword="null" />: a hidden type's table is absent.</param>
+    internal static IndexInventoryResult For(HealthSweep sweep, DatabaseGate? browser, Func<Type, bool>? visibleType)
+    {
+        (Func<StudioTable, bool> mayName, Func<string, string> redact) = Screen(browser);
+
+        return IndexInventory.FromSweep(sweep, mayName, redact, visibleType, CoverageFor(browser));
     }
 
     /// <summary>
@@ -133,7 +159,7 @@ internal sealed class VisitorIndexInventory : IVisitorIndexInventory
     /// with no gate to ask the whole text replaced (<see cref="DefinitionNotShown" />).
     /// </summary>
     /// <param name="browser">The database browser's gate for this visitor, or <see langword="null" /> when it could not be read.</param>
-    internal static (Func<StudioTable, bool> MayName, Func<string, string> Redact) Screen(DatabaseGate? browser)
+    private static (Func<StudioTable, bool> MayName, Func<string, string> Redact) Screen(DatabaseGate? browser)
     {
         if (browser is not { } gate)
         {
@@ -150,7 +176,7 @@ internal sealed class VisitorIndexInventory : IVisitorIndexInventory
     /// anyone else - a gate that is shut, or one that could not be read (fail closed).
     /// </summary>
     /// <param name="browser">The database browser's gate for this visitor, or <see langword="null" /> when it could not be read.</param>
-    internal static Func<IStudioTableSet, string?> CoverageFor(DatabaseGate? browser)
+    private static Func<IStudioTableSet, string?> CoverageFor(DatabaseGate? browser)
     {
         if (browser is { IsOpen: true })
         {

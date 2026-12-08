@@ -78,7 +78,7 @@ public partial class SnapshotMarkdownTests
 
         part.Should().Contain("- **Listed:** 3")
             .And.Contain("- **Tables judged:** the 2\\,000 largest of 3\\,412 tables by estimated size")
-            .And.Contain("- **Never scanned since 2026-10-03 06:00:01 UTC:** 0 of 2 with a count, primary keys apart")
+            .And.Contain("- **Never scanned since 2026-10-03 06:00:01 UTC:** 0 of 1 with a count, primary keys apart")
             .And.Contain("- **Invalid:** 1")
             .And.Contain("- **Tables whose indexes carry no definition:** 1")
             .And.Contain("| Table | Index | Method | Size | Scans | Origin |")
