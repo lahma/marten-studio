@@ -9,6 +9,8 @@ The eighth preview of 3.0.
   the host serves at the root, from the endpoint its routing would choose (a `MapStaticAssets()` file, or a library's own route) or else its
   web root (`UseStaticFiles()`), and only to a visitor that endpoint's authorization admits, so a library that puts its assets behind a policy
   of its own stays behind it. The `_framework` files are now found the same way.
+- **Fix, every module:** where the host's web root has no `blazor.web.js` and the host serves it with `MapStaticAssets()`, the studio sent the
+  script's gzip copy, with `Content-Encoding: gzip`, whatever the request accepted; it now sends the plain file (every release since 0.1).
 
 # 3.0.0-preview.7
 

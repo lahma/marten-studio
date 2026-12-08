@@ -639,6 +639,10 @@ internal static class StudioEndpointMapper
     /// any visitor, the host's literal copy is the one thing the D22 order prefers, and no other route of the host's is that
     /// copy, so no authorization is evaluated and no route but the literal one is looked at.
     /// </summary>
+    /// <remarks>
+    /// A content-encoded copy of the file, which <c>MapStaticAssets</c> maps on the file's own route ahead of the file, is passed
+    /// over: routing chooses it only for a request that accepts its encoding, and the plain file is right for any request.
+    /// </remarks>
     /// <param name="context">The mirrored request.</param>
     /// <param name="rootPath">The absolute path the host serves the file at.</param>
     private static async Task<bool> TryForwardToRootEndpointAsync(HttpContext context, string rootPath)
@@ -653,6 +657,7 @@ internal static class StudioEndpointMapper
                 if (rawText is not null
                     && (rootPath.Equals(rawText, StringComparison.OrdinalIgnoreCase)
                         || (rawText.Length == rootPath.Length - 1 && rootPath.EndsWith(rawText, StringComparison.OrdinalIgnoreCase)))
+                    && routeEndpoint.Metadata.GetMetadata<ContentEncodingMetadata>() is null
                     && AnswersMethod(routeEndpoint, context.Request.Method))
                 {
                     rootEndpoint = routeEndpoint;
@@ -705,13 +710,17 @@ internal static class StudioEndpointMapper
     /// The host's endpoints its routing would choose between for a request to <paramref name="rootPath" />, best first and with
     /// the route values each would see: those whose route template matches it, with its constraints and required values, and
     /// that answer the request's method and host, ranked as routing ranks them (order, then route precedence, then an endpoint
-    /// that names its methods before one that does not). Only the best rank is returned.
+    /// that names its methods before one that does not, then one restricted to hosts, the request's among them, before one
+    /// open to any). Only the best rank is returned.
     /// </summary>
     /// <remarks>
     /// No endpoint routing never matches is a candidate: one that suppresses matching (a conventional route's link-generation
     /// endpoint), a dynamic one (its transformer decides at the root, and its delegate is never run), and this mapper's own
     /// forwards. Nor is a content-encoding variant (<c>MapStaticAssets</c> maps a file's gzip and Brotli copies on the file's own
     /// route): routing picks between those by <c>Accept-Encoding</c>, and the file's plain endpoint beside them is always right.
+    /// One choice of routing's host policy is not made here: between two endpoints restricted to different hosts that both admit the
+    /// request, routing keeps the more specific one's (an exact host before a wildcard), and here only order, precedence and methods
+    /// tell them apart.
     /// </remarks>
     /// <param name="context">The mirrored request.</param>
     /// <param name="rootPath">The absolute path the host serves the file at.</param>
@@ -723,7 +732,7 @@ internal static class StudioEndpointMapper
         string firstSegment = slash < 0 ? rootPath[1..] : rootPath[1..slash];
 
         List<(RouteEndpoint Endpoint, RouteValueDictionary Values)> best = [];
-        (int Order, decimal Precedence, int Methods) bestRank = default;
+        (int Order, decimal Precedence, int Methods, int Hosts) bestRank = default;
         foreach (Endpoint endpoint in dataSource.Endpoints)
         {
             if (endpoint is not RouteEndpoint { RequestDelegate: not null } candidate
@@ -749,8 +758,11 @@ internal static class StudioEndpointMapper
                 continue;
             }
 
-            (int Order, decimal Precedence, int Methods) rank =
-                (candidate.Order, candidate.RoutePattern.InboundPrecedence, candidate.Metadata.GetMetadata<IHttpMethodMetadata>() is null ? 1 : 0);
+            (int Order, decimal Precedence, int Methods, int Hosts) rank = (
+                candidate.Order,
+                candidate.RoutePattern.InboundPrecedence,
+                candidate.Metadata.GetMetadata<IHttpMethodMetadata>() is null ? 1 : 0,
+                candidate.Metadata.GetMetadata<IHostMetadata>()?.Hosts is { Count: > 0 } ? 0 : 1);
             int comparison = best.Count == 0 ? -1 : rank.CompareTo(bestRank);
             if (comparison < 0)
             {
