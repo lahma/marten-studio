@@ -15,8 +15,10 @@ forwarded to by the studio's `{Path}/_framework/blazor.web.js` endpoint. `MapStu
 web root, then the host endpoint, then a normally absent packaged copy
 (`_content/DataStudio/_framework/blazor.web.js`), as the host's copy must always win. The same
 studio-rooted `<base href>` is answered for the rest of the `_framework` tree, and for the `_content` tree of every other
-package, by `MapHostFiles` (`{Path}/_framework/{**file}` and `{Path}/_content/{**file}`): each forwards to whatever the host
-serves at `/{folder}/{file}` (the exact-route endpoint `MapStaticAssets` registers per file), else to the web root's `{folder}/`,
+package, by `MapHostFiles` (`{Path}/_framework/{**file}` and `{Path}/_content/{**file}`): each forwards to the endpoint the host's
+routing would choose for `/{folder}/{file}` (the literal route `MapStaticAssets` registers per file, or a package's own route, as
+Quartz.Dashboard's `_content/Quartz.Dashboard/{**path}`, found by template, constraints, required values and method and ranked by
+order and route precedence), else to the web root's `{folder}/`,
 and answers 404 for a missing file or a path containing `..`. Unlike the other mirrored endpoints, which serve package content
 and may be anonymous, these are the **host's** files, so the forwards never opt out and never serve a visitor what the host itself
 would refuse: they carry the shell's `AuthorizationPolicy`, else they belong to the builder `MapDataStudio()` returns (the caller's
