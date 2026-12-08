@@ -27,6 +27,9 @@ internal static class SnapshotMarkdown
     /// <summary>How many of the statements by time the report prints; the JSON holds them all.</summary>
     public const int MaxStatements = 20;
 
+    /// <summary>How many of the largest indexes the report prints; the JSON holds them all.</summary>
+    public const int MaxIndexes = 20;
+
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     /// <summary>The report for <paramref name="snapshot" />.</summary>
@@ -51,6 +54,7 @@ internal static class SnapshotMarkdown
             Accepted(md, snapshot);
             Checked(md, snapshot);
             Storage(md, snapshot.Storage);
+            Indexes(md, snapshot.Indexes);
             Statements(md, snapshot.Statements);
             SettingsAndExtensions(md, snapshot.Settings);
             Connections(md, snapshot.Connections);
@@ -300,6 +304,87 @@ internal static class SnapshotMarkdown
             {
                 md.Append("The JSON holds all ").Append(Count(storage.LargestTables.Count)).Append(".\n\n");
             }
+        }
+    }
+
+    private static void Indexes(StringBuilder md, PostgresIndexesSection? indexes)
+    {
+        if (indexes is null)
+        {
+            return;
+        }
+
+        md.Append("## Indexes\n\n");
+        Outcome(md, indexes.Outcome, indexes.Reason);
+
+        if (indexes.Outcome != PostgresReadOutcome.Read)
+        {
+            return;
+        }
+
+        md.Append("- **Listed:** ").Append(Count(indexes.Indexes.Count));
+
+        if (indexes.IndexesLeftOut > 0)
+        {
+            md.Append(", ").Append(Count(indexes.IndexesLeftOut)).Append(" left out past the 1,000 the list holds");
+        }
+
+        md.Append('\n');
+
+        if (indexes.Coverage is { Length: > 0 } coverage)
+        {
+            md.Append("- **Tables judged:** ").Append(MarkdownText.Inline(coverage)).Append('\n');
+        }
+
+        PostgresIndex[] counted = [.. indexes.Indexes.Where(static x => x.Scans is not null)];
+        int unused = counted.Count(static x => x.Scans == 0 && !x.IsPrimaryKey);
+
+        md.Append("- **Never scanned").Append(indexes.StatisticsSince is { } since ? " since " + MarkdownText.Utc(since) : string.Empty).Append(":** ")
+            .Append(Count(unused)).Append(" of ").Append(Count(counted.Length)).Append(" with a count, primary keys apart\n");
+
+        md.Append("- **Invalid:** ").Append(Count(indexes.Indexes.Count(static x => !x.IsValid))).Append('\n');
+
+        if (indexes.UndeparsedTables > 0)
+        {
+            md.Append("- **Tables whose indexes carry no definition:** ").Append(Count(indexes.UndeparsedTables)).Append('\n');
+        }
+
+        md.Append('\n');
+
+        PostgresIndex[] largest =
+        [
+            .. indexes.Indexes
+                .OrderByDescending(static x => x.Bytes)
+                .ThenBy(static x => x.Schema, StringComparer.Ordinal)
+                .ThenBy(static x => x.Table, StringComparer.Ordinal)
+                .ThenBy(static x => x.Name, StringComparer.Ordinal)
+                .Take(MaxIndexes),
+        ];
+
+        if (largest.Length == 0)
+        {
+            return;
+        }
+
+        md.Append("The ").Append(Count(largest.Length)).Append(" largest indexes (sizes are estimates):\n\n");
+        md.Append("| Table | Index | Method | Size | Scans | Origin |\n|---|---|---|---:|---:|---|\n");
+
+        foreach (PostgresIndex index in largest)
+        {
+            md.Append("| ").Append(MarkdownText.Code(index.Schema + "." + index.Table, inTableCell: true))
+                .Append(" | ").Append(MarkdownText.Code(index.Name, inTableCell: true))
+                .Append(" | ").Append(MarkdownText.Code(index.AccessMethod, inTableCell: true))
+                .Append(" | ").Append("\\~" + TableText.Bytes(index.Bytes))
+                .Append(" | ").Append(index.Scans is { } scans ? Count(scans) : "-")
+                .Append(" | ").Append(MarkdownText.Code(DiagnosticsJson.Name(index.Origin), inTableCell: true))
+                .Append(" |\n");
+        }
+
+        md.Append('\n');
+
+        if (indexes.Indexes.Count > largest.Length)
+        {
+            md.Append("The JSON holds all ").Append(Count(indexes.Indexes.Count)).Append(".\n\n");
         }
     }
 

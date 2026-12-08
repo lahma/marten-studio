@@ -15,6 +15,12 @@ public sealed record PostgresDiagnosticsRequest
     public bool Storage { get; init; }
 
     /// <summary>
+    /// The indexes on the tables the studio judges: columns, definition, size, scans and where each comes from. Read from the
+    /// regular sweep's own index read, so it costs the database no statement of its own.
+    /// </summary>
+    public bool Indexes { get; init; }
+
+    /// <summary>
     /// The top statements by execution time. Activity-grade: returned only with <see cref="IncludeActivity" />. Read from the
     /// statement checks' last run; with <see cref="RunDeeperChecks" /> a run is started when none is cached.
     /// </summary>
@@ -62,6 +68,7 @@ public sealed record PostgresDiagnosticsRequest
     public static PostgresDiagnosticsRequest AllSections { get; } = new()
     {
         Storage = true,
+        Indexes = true,
         Statements = true,
         Settings = true,
         Connections = true,

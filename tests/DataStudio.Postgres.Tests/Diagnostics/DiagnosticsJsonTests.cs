@@ -123,6 +123,60 @@ public class DiagnosticsJsonTests
                 },
             ],
         },
+        Indexes = new PostgresIndexesSection
+        {
+            Outcome = PostgresReadOutcome.Read,
+            Reason = "Some tables were locked for a schema change when the sweep read their indexes: those indexes are listed with their validity, size and scans, and without their definition or columns.",
+            MeasuredAt = At,
+            SizesAreEstimates = true,
+            StatisticsSince = At.AddDays(-30),
+            Coverage = "the 2,000 largest of 3,412 tables by estimated size",
+            IndexesLeftOut = 0,
+            UndeparsedTables = 1,
+            Indexes =
+            [
+                new PostgresIndex
+                {
+                    Schema = "public",
+                    Table = "orders",
+                    Name = "ix_orders_customer",
+                    AccessMethod = "btree",
+                    Definition = "CREATE INDEX ix_orders_customer ON public.orders USING btree (customer_id) INCLUDE (total) WHERE (total > 0)",
+                    KeyColumns = ["customer_id"],
+                    IncludeColumns = ["total"],
+                    IsPartial = true,
+                    Bytes = 3_000_000_000,
+                    Scans = 1_204_331,
+                    LastScan = At.AddMinutes(-5),
+                    Origin = PostgresIndexOrigin.Declared,
+                },
+                new PostgresIndex
+                {
+                    Schema = "public",
+                    Table = "orders",
+                    Name = "orders_pkey",
+                    AccessMethod = "btree",
+                    Definition = "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)",
+                    KeyColumns = ["id"],
+                    IsUnique = true,
+                    IsPrimaryKey = true,
+                    Bytes = 2_000_000_000,
+                    Scans = 0,
+                    Origin = PostgresIndexOrigin.PrimaryKey,
+                },
+                new PostgresIndex
+                {
+                    Schema = "quartz",
+                    Table = "qrtz_triggers",
+                    Name = "idx_qrtz_t_next_fire_time",
+                    AccessMethod = "btree",
+                    IsValid = false,
+                    BuildPhase = "building index: scanning table",
+                    Bytes = 8192,
+                    Origin = PostgresIndexOrigin.Host,
+                },
+            ],
+        },
         Statements = new PostgresStatementsSection
         {
             Outcome = PostgresReadOutcome.Read,
@@ -308,6 +362,41 @@ public class DiagnosticsJsonTests
         JsonElement tables = root.GetProperty("storage").GetProperty("largestTables");
         tables[0].GetProperty("allVisibleRatio").GetDouble().Should().Be(0.75);
         tables[1].GetProperty("allVisibleRatio").ValueKind.Should().Be(JsonValueKind.Null, "the catalog counted no pages");
+    }
+
+    [Fact]
+    public void The_indexes_key_is_written_with_every_field_and_is_null_when_it_was_not_asked_for()
+    {
+        using JsonDocument full = JsonDocument.Parse(Full().ToJson());
+        JsonElement indexes = full.RootElement.GetProperty("indexes");
+
+        indexes.GetProperty("outcome").GetString().Should().Be("read");
+        indexes.GetProperty("sizesAreEstimates").GetBoolean().Should().BeTrue();
+        indexes.GetProperty("statisticsSince").GetString().Should().Be("2026-10-03T06:00:01.0000000+00:00");
+        indexes.GetProperty("coverage").GetString().Should().Be("the 2,000 largest of 3,412 tables by estimated size");
+        indexes.GetProperty("indexesLeftOut").GetInt32().Should().Be(0);
+        indexes.GetProperty("undeparsedTables").GetInt32().Should().Be(1);
+
+        JsonElement first = indexes.GetProperty("items")[0];
+        first.GetProperty("name").GetString().Should().Be("ix_orders_customer");
+        first.GetProperty("keyColumns")[0].GetString().Should().Be("customer_id");
+        first.GetProperty("includeColumns")[0].GetString().Should().Be("total");
+        first.GetProperty("isPartial").GetBoolean().Should().BeTrue();
+        first.GetProperty("bytes").GetInt64().Should().Be(3_000_000_000, "byte counts are numbers");
+        first.GetProperty("scans").GetInt64().Should().Be(1_204_331);
+        first.GetProperty("origin").GetString().Should().Be("declared");
+
+        JsonElement locked = indexes.GetProperty("items")[2];
+        locked.GetProperty("definition").ValueKind.Should().Be(JsonValueKind.Null, "it was not deparsed");
+        locked.GetProperty("scans").ValueKind.Should().Be(JsonValueKind.Null, "the collector had nothing");
+        locked.GetProperty("lastScan").ValueKind.Should().Be(JsonValueKind.Null);
+        locked.GetProperty("keyColumns").GetArrayLength().Should().Be(0);
+        locked.GetProperty("isValid").GetBoolean().Should().BeFalse();
+        locked.GetProperty("origin").GetString().Should().Be("host");
+
+        using JsonDocument minimal = JsonDocument.Parse(Minimal().ToJson());
+        minimal.RootElement.GetProperty("indexes").ValueKind.Should().Be(JsonValueKind.Null, "a section nobody asked for is null, and its key is still written");
+        full.RootElement.GetProperty("schemaVersion").GetInt32().Should().Be(1, "the key is an addition");
     }
 
     [Fact]

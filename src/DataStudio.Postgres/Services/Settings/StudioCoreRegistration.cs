@@ -208,6 +208,7 @@ internal static class StudioCoreRegistration
 
         // W5-API: the Health page's Snapshot menu. The circuit's, because it asks each page's service as this visitor; it never
         // reaches the diagnostics API, which each Add… registers for host code alone.
+        services.TryAddScoped<Diagnostics.VisitorIndexInventory>();
         services.TryAddScoped<Diagnostics.VisitorSnapshotBuilder>();
 
         // 1.2-H-B: "Compare with an earlier snapshot". The visitor's gate first, then the file; no logger, no audit, no cache.

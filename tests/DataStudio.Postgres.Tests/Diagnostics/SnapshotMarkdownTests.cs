@@ -70,6 +70,64 @@ public partial class SnapshotMarkdownTests
         MarkdownText.Utc((DateTimeOffset?) null).Should().Be("never");
     }
 
+    [Fact]
+    public void The_indexes_part_says_how_many_are_listed_never_scanned_and_invalid_and_tables_the_largest()
+    {
+        string markdown = SnapshotMarkdown.Write(SnapshotFileReaderTests.Everything());
+        string part = markdown.Split("## Indexes")[1].Split("\n## ")[0];
+
+        part.Should().Contain("- **Listed:** 3")
+            .And.Contain("- **Tables judged:** the 2\\,000 largest of 3\\,412 tables by estimated size")
+            .And.Contain("- **Never scanned since 2026-10-03 06:00:01 UTC:** 0 of 2 with a count, primary keys apart")
+            .And.Contain("- **Invalid:** 1")
+            .And.Contain("- **Tables whose indexes carry no definition:** 1")
+            .And.Contain("| Table | Index | Method | Size | Scans | Origin |")
+            .And.Contain("| `public.orders` | `ix_orders_customer` | `btree` |")
+            .And.Contain("| `quartz.qrtz_triggers` | `idx_qrtz_t_next_fire_time` | `btree` |")
+            .And.Contain("`declared` |");
+        markdown.IndexOf("## Indexes", StringComparison.Ordinal).Should().BeGreaterThan(markdown.IndexOf("## Storage", StringComparison.Ordinal))
+            .And.BeLessThan(markdown.IndexOf("## Statements", StringComparison.Ordinal), "it follows Storage");
+    }
+
+    [Fact]
+    public void The_indexes_part_lists_the_twenty_largest_and_says_the_json_holds_the_rest_and_counts_the_unscanned()
+    {
+        PostgresDiagnosticsSnapshot snapshot = SnapshotFileReaderTests.Everything();
+        PostgresIndex[] many =
+        [
+            .. Enumerable.Range(1, 25).Select(i => new PostgresIndex
+            {
+                Schema = "public",
+                Table = "t",
+                Name = "ix_" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture),
+                AccessMethod = "btree",
+                Bytes = i * 1_000_000L,
+                Scans = i % 5 == 0 ? 0 : 10,
+                Origin = PostgresIndexOrigin.Declared,
+            }),
+        ];
+
+        string markdown = SnapshotMarkdown.Write(snapshot with { Indexes = snapshot.Indexes! with { Indexes = many, IndexesLeftOut = 7 } });
+
+        markdown.Should().Contain("- **Listed:** 25, 7 left out past the 1,000 the list holds")
+            .And.Contain("- **Never scanned since 2026-10-03 06:00:01 UTC:** 5 of 25 with a count, primary keys apart")
+            .And.Contain("The 20 largest indexes")
+            .And.Contain("`ix_25`")
+            .And.NotContain("`ix_05`")
+            .And.Contain("The JSON holds all 25.");
+    }
+
+    [Fact]
+    public void An_indexes_section_that_was_not_read_is_a_sentence_and_the_part_is_absent_when_the_section_is()
+    {
+        PostgresDiagnosticsSnapshot snapshot = SnapshotFileReaderTests.Everything();
+
+        string unread = SnapshotMarkdown.Write(snapshot with { Indexes = new PostgresIndexesSection { Outcome = PostgresReadOutcome.Unavailable, Reason = "The sweep kept no index read." } });
+        unread.Should().Contain("## Indexes").And.Contain("Not read: `unavailable` - The sweep kept no index read\\.");
+
+        SnapshotMarkdown.Write(snapshot with { Indexes = null }).Should().NotContain("## Indexes");
+    }
+
     // -------------------------------------------------------------------------------------------------
     // The escaping, unit by unit
     // -------------------------------------------------------------------------------------------------

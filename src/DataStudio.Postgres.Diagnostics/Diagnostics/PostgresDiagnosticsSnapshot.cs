@@ -54,6 +54,9 @@ public sealed record PostgresDiagnosticsSnapshot
     /// <summary>Database size, growth and the largest tables.</summary>
     public PostgresStorageSection? Storage { get; init; }
 
+    /// <summary>The indexes on the tables the studio judges; <see langword="null" /> unless the request asked for them (<see cref="PostgresDiagnosticsRequest.Indexes" />).</summary>
+    public PostgresIndexesSection? Indexes { get; init; }
+
     /// <summary>The top statements.</summary>
     public PostgresStatementsSection? Statements { get; init; }
 

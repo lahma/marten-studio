@@ -399,6 +399,55 @@ public class VisitorSnapshotBuilderTests
         snapshot.Withheld.Should().NotContainKey("wal");
     }
 
+    private static PostgresDiagnosticsSnapshot ComposeWithIndexes(VisitorIndexesView? indexes) =>
+        VisitorSnapshotBuilder.Compose(
+            new PostgresDatabaseRef("tenants", "acme"),
+            Report(),
+            Storage(),
+            Statements(true),
+            Server(),
+            Summary(),
+            Details(true),
+            Wal(),
+            Registry,
+            "Data Studio 2.0.0",
+            At,
+            indexesView: indexes);
+
+    [Fact]
+    public void A_visitor_short_of_the_health_pages_gate_for_the_whole_database_gets_a_withheld_entry_and_no_section()
+    {
+        const string Sentence = "needs the store policy to allow this database as a whole";
+
+        PostgresDiagnosticsSnapshot snapshot = ComposeWithIndexes(new VisitorIndexesView(null, Sentence, null));
+
+        snapshot.Indexes.Should().BeNull();
+        snapshot.Withheld.Should().Contain(new KeyValuePair<string, string>("indexes", Sentence));
+        snapshot.ToJson().Should().Contain("\"indexes\": null");
+    }
+
+    [Fact]
+    public void Tables_left_out_by_the_browsers_schema_gate_are_said_under_their_own_withheld_key_and_the_section_is_still_there()
+    {
+        PostgresIndexesSection section = new() { Outcome = PostgresReadOutcome.Read, MeasuredAt = At, SizesAreEstimates = true };
+
+        PostgresDiagnosticsSnapshot snapshot = ComposeWithIndexes(new VisitorIndexesView(section, null, "The indexes of 1 table are left out."));
+
+        snapshot.Indexes.Should().BeSameAs(section);
+        snapshot.Withheld.Should().Contain(new KeyValuePair<string, string>("indexes.gatedSchemas", "The indexes of 1 table are left out."));
+        snapshot.Withheld.Should().NotContainKey("indexes");
+    }
+
+    [Fact]
+    public void A_view_with_nothing_to_say_adds_no_withheld_entry_and_a_download_without_one_has_no_section()
+    {
+        PostgresIndexesSection section = new() { Outcome = PostgresReadOutcome.Read, MeasuredAt = At };
+
+        ComposeWithIndexes(new VisitorIndexesView(section, null, null)).Withheld.Keys.Should().NotContain(static x => x.StartsWith("indexes", StringComparison.Ordinal));
+        ComposeWithIndexes(VisitorIndexesView.None).Indexes.Should().BeNull();
+        ComposeWithIndexes(null).Indexes.Should().BeNull();
+    }
+
     [Theory]
     [InlineData("on", true)]
     [InlineData("off", false)]
