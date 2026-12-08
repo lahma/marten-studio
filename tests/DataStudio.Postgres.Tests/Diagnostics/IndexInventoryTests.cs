@@ -63,8 +63,9 @@ public class IndexInventoryTests
         IndexInventory.Build(read, new FakeSet(tables), At, null).Section;
 
     [Fact]
-    public void Indexes_come_by_table_in_the_sets_order_then_largest_first_then_by_name()
+    public void Tables_come_largest_first_by_their_indexes_together_whatever_the_sets_order_then_each_tables_indexes_largest_first_then_by_name()
     {
+        // The set lists Items first; Orders' indexes weigh more together, so Orders comes first.
         PostgresIndexesSection section = Build(
             Read(
                 Index(Items, "items_b", 100),
@@ -73,12 +74,43 @@ public class IndexInventoryTests
                 Index(Items, "items_a", 100),
                 Index(Orders, "orders_tie_b", 70),
                 Index(Orders, "orders_tie_a", 70)),
-            Orders,
-            Items);
+            Items,
+            Orders);
 
         section.Outcome.Should().Be(PostgresReadOutcome.Read);
         section.SizesAreEstimates.Should().BeTrue();
         section.Indexes.Select(static x => x.Name).Should().Equal("orders_pkey", "orders_tie_a", "orders_tie_b", "orders_small", "items_a", "items_b");
+    }
+
+    [Fact]
+    public void Tables_whose_indexes_weigh_the_same_come_by_schema_then_table_name()
+    {
+        StudioTable zebra = new("a", "zebra", StudioTableKind.Relational, StudioTableOwnership.Owned);
+        StudioTable apple = new("b", "apple", StudioTableKind.Relational, StudioTableOwnership.Owned);
+        StudioTable mango = new("a", "mango", StudioTableKind.Relational, StudioTableOwnership.Owned);
+
+        PostgresIndexesSection section = Build(
+            Read(Index(apple, "ix", 50), Index(zebra, "ix", 30), Index(zebra, "iy", 20), Index(mango, "ix", 50)),
+            apple,
+            zebra,
+            mango);
+
+        section.Indexes.Select(static x => x.Schema + "." + x.Table + "." + x.Name).Should().Equal("a.mango.ix", "a.zebra.ix", "a.zebra.iy", "b.apple.ix");
+    }
+
+    [Fact]
+    public void The_bound_drops_the_smallest_tables_indexes_even_when_the_set_lists_them_first()
+    {
+        // 1,000 small indexes on a table the set lists first, and a few large ones on a table it lists last: the large ones are kept.
+        IndexFacts[] small = [.. Enumerable.Range(1, IndexInventory.MaxIndexes).Select(i => Index(Items, "small_" + i.ToString("D4", System.Globalization.CultureInfo.InvariantCulture), 1))];
+        IndexFacts[] large = [Index(Orders, "orders_pkey", 9_000, IndexOrigin.PrimaryKey), Index(Orders, "orders_big", 8_000)];
+
+        PostgresIndexesSection section = Build(Read([.. small, .. large]), Items, Orders);
+
+        section.Indexes.Should().HaveCount(IndexInventory.MaxIndexes);
+        section.IndexesLeftOut.Should().Be(2);
+        section.Indexes.Take(2).Select(static x => x.Name).Should().Equal("orders_pkey", "orders_big");
+        section.Indexes.Select(static x => x.Name).Should().NotContain("small_1000", "the smallest table's last indexes are the ones cut");
     }
 
     [Fact]

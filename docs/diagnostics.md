@@ -141,8 +141,9 @@ what the findings alone, which report only the problem indexes (T03, T04, T05, T
   snapshot that asks for it adds no statement and starts no sweep. When the sweep kept no such read (the studio has no table
   source, or the read was refused) the section's `Outcome` is `Unavailable` with the reason, and `Failed` when the index checks
   failed; a database that could not be reached says so as every other section does.
-- **The tables are the sweep's judged set** (`Coverage` says what it leaves out, for a database with thousands of tables), in
-  the set's order, and each table's indexes largest first, then by name. At most 1,000 are listed; `IndexesLeftOut` counts the rest.
+- **The tables are the sweep's judged set** (`Coverage` says what it leaves out, for a database with thousands of tables). They
+  come largest first by their indexes' estimated size together (ties by schema, then table name), and each table's indexes
+  largest first, then by name. At most 1,000 are listed, so the bound drops the smallest tables' indexes; `IndexesLeftOut` counts them.
 - **Sizes are estimates** (`SizesAreEstimates`): the catalog's page counts as of the last `VACUUM`, `ANALYZE` or build, with a
   partitioned table's partitions rolled into the parent's index. `Scans` is the index's `idx_scan` since `StatisticsSince`, the
   statistics' last reset, and `LastScan` is PostgreSQL 16's `last_idx_scan`; read both together: an index with no scans since a reset
