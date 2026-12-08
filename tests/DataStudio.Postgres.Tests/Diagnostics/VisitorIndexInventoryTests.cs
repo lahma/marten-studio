@@ -1,3 +1,4 @@
+using DataStudio.Database.Services;
 using DataStudio.Database.Services.Database;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Database;
@@ -98,7 +99,7 @@ public class VisitorIndexInventoryTests
         PostgresIndex index = Visitor(sweep, PublicOnly()).Section.Indexes.Single();
 
         index.Definition.Should().Contain(WithheldNames.Token).And.NotContain("hr.");
-        index.KeyColumns.Single().Should().Be(WithheldNames.Token + ".salary_band(amount)");
+        index.KeyColumns.Should().Equal(WithheldNames.Token + ".salary_band(amount)", "total");
         index.Name.Should().Be("orders_expr");
     }
 
@@ -170,6 +171,12 @@ public class VisitorIndexInventoryTests
 
         public IndexOrigin OriginOf(HealthIndexRow index, StudioTable table) => IndexOrigin.Host;
     }
+}
+
+/// <summary>The indexes service of a component test that is not about indexes: the visitor is shown no section.</summary>
+internal sealed class NoIndexes : IVisitorIndexInventory
+{
+    public Task<VisitorIndexesView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default) => Task.FromResult(VisitorIndexesView.None);
 }
 
 internal static class SnapshotIndexExtensions

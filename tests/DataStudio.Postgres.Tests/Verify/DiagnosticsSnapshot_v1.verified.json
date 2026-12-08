@@ -143,6 +143,78 @@
       }
     ]
   },
+  "indexes": {
+    "outcome": "read",
+    "reason": "Some tables were locked for a schema change when the sweep read their indexes: those indexes are listed with their validity, size and scans, and without their definition or columns.",
+    "measuredAt": "2026-11-02T06:00:01.0000000+00:00",
+    "sizesAreEstimates": true,
+    "statisticsSince": "2026-10-03T06:00:01.0000000+00:00",
+    "coverage": "the 2,000 largest of 3,412 tables by estimated size",
+    "indexesLeftOut": 0,
+    "undeparsedTables": 1,
+    "items": [
+      {
+        "schema": "public",
+        "table": "orders",
+        "name": "ix_orders_customer",
+        "accessMethod": "btree",
+        "definition": "CREATE INDEX ix_orders_customer ON public.orders USING btree (customer_id) INCLUDE (total) WHERE (total > 0)",
+        "keyColumns": [
+          "customer_id"
+        ],
+        "includeColumns": [
+          "total"
+        ],
+        "isUnique": false,
+        "isPrimaryKey": false,
+        "isPartial": true,
+        "isValid": true,
+        "buildPhase": null,
+        "bytes": 3000000000,
+        "scans": 1204331,
+        "lastScan": "2026-11-02T05:55:01.0000000+00:00",
+        "origin": "declared"
+      },
+      {
+        "schema": "public",
+        "table": "orders",
+        "name": "orders_pkey",
+        "accessMethod": "btree",
+        "definition": "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)",
+        "keyColumns": [
+          "id"
+        ],
+        "includeColumns": [],
+        "isUnique": true,
+        "isPrimaryKey": true,
+        "isPartial": false,
+        "isValid": true,
+        "buildPhase": null,
+        "bytes": 2000000000,
+        "scans": 0,
+        "lastScan": null,
+        "origin": "primaryKey"
+      },
+      {
+        "schema": "quartz",
+        "table": "qrtz_triggers",
+        "name": "idx_qrtz_t_next_fire_time",
+        "accessMethod": "btree",
+        "definition": null,
+        "keyColumns": [],
+        "includeColumns": [],
+        "isUnique": false,
+        "isPrimaryKey": false,
+        "isPartial": false,
+        "isValid": false,
+        "buildPhase": "building index: scanning table",
+        "bytes": 8192,
+        "scans": null,
+        "lastScan": null,
+        "origin": "host"
+      }
+    ]
+  },
   "statements": {
     "outcome": "read",
     "reason": null,

@@ -91,9 +91,9 @@ internal static class IndexInventory
             return new IndexInventoryResult(Unreached(unreachable ?? PostgresDiagnosticsService.NotReachedSection, sweep.MeasuredAt), 0);
         }
 
-        if (sweep.TryShared(HealthTables.IndexesKey, out HealthIndexRead? read) && sweep.TryShared(HealthTables.SetKey, out IStudioTableSet? set))
+        if (sweep.TryShared<HealthIndexRead>(HealthTables.IndexesKey, out HealthIndexRead? read) && sweep.TryShared<IStudioTableSet>(HealthTables.SetKey, out IStudioTableSet? set))
         {
-            DateTimeOffset? since = sweep.TryShared(HealthTables.TablesKey, out IReadOnlyList<TableFacts>? tables)
+            DateTimeOffset? since = sweep.TryShared<IReadOnlyList<TableFacts>>(HealthTables.TablesKey, out IReadOnlyList<TableFacts>? tables)
                 ? DatabaseStatistics.Of(tables).StatsReset
                 : null;
 

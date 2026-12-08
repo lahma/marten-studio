@@ -74,6 +74,7 @@ internal static class SnapshotCompareFixtures
             services.AddSingleton<IServerPageService>(new OneServer());
             services.AddSingleton<IReplicationService>(new NoReplication());
             services.AddSingleton(new HealthCheckRegistry(PostgresDescriptor.Instance));
+            services.AddScoped<IVisitorIndexInventory>(static _ => new NoIndexes());
             services.AddScoped<VisitorSnapshotBuilder>();
             services.AddScoped<ISnapshotCompareService, SnapshotCompareService>();
             more?.Invoke(services);

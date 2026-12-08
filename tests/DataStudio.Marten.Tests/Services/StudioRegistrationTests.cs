@@ -305,7 +305,7 @@ public class StudioRegistrationTests
         (typeof(DataStudio.Postgres.Services.Statements.IndexAdvisorFlights), ServiceLifetime.Singleton, How.Type, typeof(DataStudio.Postgres.Services.Statements.IndexAdvisorFlights)),
 
         // W5-API: the Health page's Snapshot menu, the circuit's - built from the page services as the visitor.
-        (typeof(DataStudio.Postgres.Services.Diagnostics.VisitorIndexInventory), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Postgres.Services.Diagnostics.VisitorIndexInventory)),
+        (typeof(DataStudio.Postgres.Services.Diagnostics.IVisitorIndexInventory), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Postgres.Services.Diagnostics.VisitorIndexInventory)),
         (typeof(DataStudio.Postgres.Services.Diagnostics.VisitorSnapshotBuilder), ServiceLifetime.Scoped, How.Type, typeof(DataStudio.Postgres.Services.Diagnostics.VisitorSnapshotBuilder)),
 
         // 1.2-H-B: "Compare with an earlier snapshot", the circuit's - the visitor's gated view first, then the file.

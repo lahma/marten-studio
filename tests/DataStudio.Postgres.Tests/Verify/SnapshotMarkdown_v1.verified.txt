@@ -62,6 +62,24 @@ The 2 largest tables:
 | `public.orders` | 24.2 GiB | 18.6 GiB | 4.7 GiB | 954 MiB | \~300,000,000 | 51% |
 | `quartz.qrtz_triggers` | 8.0 KiB | 8.0 KiB | 0 B | 0 B | \~3 | 0.0% |
 
+## Indexes
+
+Some tables were locked for a schema change when the sweep read their indexes\:⁠ those indexes are listed with their validity\, size and scans\, and without their definition or columns\.
+
+- **Listed:** 3
+- **Tables judged:** the 2\,000 largest of 3\,412 tables by estimated size
+- **Never scanned since 2026-10-03 06:00:01 UTC:** 0 of 2 with a count, primary keys apart
+- **Invalid:** 1
+- **Tables whose indexes carry no definition:** 1
+
+The 3 largest indexes (sizes are estimates):
+
+| Table | Index | Method | Size | Scans | Origin |
+|---|---|---|---:|---:|---|
+| `public.orders` | `ix_orders_customer` | `btree` | \~2.8 GiB | 1,204,331 | `declared` |
+| `public.orders` | `orders_pkey` | `btree` | \~1.9 GiB | 0 | `primaryKey` |
+| `quartz.qrtz_triggers` | `idx_qrtz_t_next_fire_time` | `btree` | \~8.0 KiB | - | `host` |
+
 ## Statements
 
 - **Execution time over the window:** 200.5 ms

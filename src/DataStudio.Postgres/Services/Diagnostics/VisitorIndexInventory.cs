@@ -23,6 +23,15 @@ internal sealed record VisitorIndexesView(PostgresIndexesSection? Section, strin
     public static VisitorIndexesView None { get; } = new(null, null, null);
 }
 
+/// <summary>The indexes section for one visitor: an interface so the snapshot download can be built over a fake in a component test (D12).</summary>
+internal interface IVisitorIndexInventory
+{
+    /// <summary>The indexes of the scope's database as this visitor may be given them.</summary>
+    /// <param name="scope">The visitor's scope.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    Task<VisitorIndexesView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default);
+}
+
 /// <summary>
 /// The indexes section of the studio's snapshot download, through the pages' gates and never the diagnostics API's (packet 760-IX).
 /// </summary>
@@ -48,7 +57,7 @@ internal sealed record VisitorIndexesView(PostgresIndexesSection? Section, strin
 /// kind of structure, not another session's activity.
 /// </para>
 /// </remarks>
-internal sealed class VisitorIndexInventory
+internal sealed class VisitorIndexInventory : IVisitorIndexInventory
 {
     /// <summary>What a definition says when the schema gate could not be read for this visitor, so no name in it could be masked.</summary>
     public const string DefinitionNotShown = "(not shown: the schema gate could not be read for you)";
@@ -79,9 +88,7 @@ internal sealed class VisitorIndexInventory
         this.logger = logger;
     }
 
-    /// <summary>The indexes of the scope's database as this visitor may be given them.</summary>
-    /// <param name="scope">The visitor's scope.</param>
-    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <inheritdoc />
     public async Task<VisitorIndexesView> GetAsync(StudioScope scope, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
