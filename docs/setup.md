@@ -332,6 +332,14 @@ tenant, because there is nothing to filter on and hiding it would hide something
   that script loads and the page starts. In Development the script asks `/_framework/dotnet-browser-tools/hot-reload-settings.json`
   at the root: a host with a Blazor app of its own answers it from its own endpoint, and the studio's copy answers only where
   the host has none.
+- **A catch-all route, and `UseStaticFiles()` before `UseRouting()`.** The studio serves those `_content` and `_framework` files
+  from the endpoint your routing would choose for them, but it cannot see the order of your middleware. An application that
+  calls `app.UseStaticFiles()` before its own `app.UseRouting()`, as the MVC and Razor Pages templates of .NET 6 to 8 do, and
+  has a catch-all route with no constraint (`{*url}`, `@page "/{*slug}"`) serves such a file from its web root before routing
+  runs. Under the studio's path the catch-all is the endpoint routing would choose, and it answers with a page, so the
+  initializer does not load and the studio does not start. Either serve your static files with `app.MapStaticAssets()`, whose
+  route for each file comes before a catch-all, or keep the catch-all off file names with the `nonfile` constraint:
+  `{*url:nonfile}`, `@page "/{*slug:nonfile}"`.
 - **.NET 11 and a fail-closed `FallbackPolicy`.** ASP.NET Core 11 holds the async hub methods Blazor's circuit uses to the
   `FallbackPolicy` whatever the endpoint allows, so the circuit starts only for a visitor the `FallbackPolicy` admits; an
   `AllowAnonymous()` mapping under a fail-closed policy is the usual case

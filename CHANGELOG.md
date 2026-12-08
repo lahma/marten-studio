@@ -1,3 +1,14 @@
+# 2.0.6
+
+2.0.6 fixes two answers of the studio's forward of the host's files under its path. No public type or member moves; the seven packages are
+at 2.0.6.
+
+- **Fix, every module:** where the host serves a `_content` or `_framework` file from two routes on one path, one restricted to hosts
+  (`RequireHost`) that admit the request, the studio now serves it from the restricted one under its path, as the host's routing does at the
+  root; it answered 404 (2.0.5).
+- **Fix, every module:** where the host's web root has no `blazor.web.js` and the host serves it with `MapStaticAssets()`, the studio sent the
+  script's gzip copy, with `Content-Encoding: gzip`, whatever the request accepted; it now sends the plain file (every release since 0.1).
+
 # 2.0.5
 
 2.0.5 fixes a studio that never became interactive in a host that also references another library with a Blazor JS initializer, and lists
