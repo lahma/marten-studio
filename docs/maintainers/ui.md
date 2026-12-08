@@ -12,14 +12,15 @@ from restore evaluation (`ExcludeRestorePackageImports`). A plain `PackageRefere
 pack's `buildTransitive` targets run in any Web SDK executable that references the studio, directly or transitively,
 and make `_framework/blazor.web.js` **that project's own** static web asset, served by its `MapStaticAssets()` and
 forwarded to by the studio's `{Path}/_framework/blazor.web.js` endpoint. `MapStudioFrameworkScript` tries the host
-web root, then the host endpoint, then a normally absent packaged copy
+web root, then the host endpoint on the script's exact route (one that answers the request's method and host, never a content-encoded
+copy), then a normally absent packaged copy
 (`_content/DataStudio/_framework/blazor.web.js`), as the host's copy must always win. The same
 studio-rooted `<base href>` is answered for the rest of the `_framework` tree, and for the `_content` tree of every other
 package, by `MapHostFiles` (`{Path}/_framework/{**file}` and `{Path}/_content/{**file}`): each forwards to the endpoint the host's
 routing would choose for `/{folder}/{file}` (the literal route `MapStaticAssets` registers per file, or a package's own route, as
 Quartz.Dashboard's `_content/Quartz.Dashboard/{**path}`, found by template, constraints, required values, method and host and ranked by
-order and route precedence; a file's content-encoding copies and endpoints routing never matches, suppressed or dynamic, are no
-candidates), else to the web root's `{folder}/`,
+order, route precedence, a named method and then a host restriction, though not by how specific a host entry is; a file's
+content-encoding copies and endpoints routing never matches, suppressed or dynamic, are no candidates), else to the web root's `{folder}/`,
 and answers 404 for a missing file or a path containing `..`. Unlike the other mirrored endpoints, which serve package content
 and may be anonymous, these are the **host's** files, so the forwards never opt out and never serve a visitor what the host itself
 would refuse: they carry the shell's `AuthorizationPolicy`, else they belong to the builder `MapDataStudio()` returns (the caller's
