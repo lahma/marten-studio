@@ -68,7 +68,7 @@ Some tables were locked for a schema change when the sweep read their indexes\:â
 
 - **Listed:** 3
 - **Tables judged:** the 2\,000 largest of 3\,412 tables by estimated size
-- **Never scanned since 2026-10-03 06:00:01 UTC:** 0 of 2 with a count, primary keys apart
+- **Never scanned since 2026-10-03 06:00:01 UTC:** 0 of 1 with a count, primary keys apart
 - **Invalid:** 1
 - **Tables whose indexes carry no definition:** 1
 
