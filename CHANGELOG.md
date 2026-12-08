@@ -2,6 +2,9 @@
 
 The eighth preview of 3.0.
 
+- Needs, for the Wolverine adapter, WolverineFx.Kafka 7.0.0-rc.9 (`[7.0.0-rc.9, 8.0.0)`), which brings JasperFx 3.23.0 through Wolverine
+  and the same Dekaf 1.32.1; Wolverine's Kafka transport did not change. The Dekaf driver's own floor stays Dekaf 1.31.0, and the store kit's
+  `JasperFx.Events` floor stays 3.22.0.
 - **Fix, every module:** a host that also references a library with a Blazor JS initializer, a `*.lib.module.js` in a Razor class library's
   `wwwroot` (as Quartz.Dashboard 4.9.2 ships), now gets an interactive studio. Blazor lists such an initializer on every Blazor page in the
   process, the studio's included, and under the studio's path the browser asked for it at `{Path}/_content/{Package}/…`, which answered 404, so
