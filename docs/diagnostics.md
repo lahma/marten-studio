@@ -564,5 +564,5 @@ the key it stopped at and never repeats a word the file holds.
 The read model is results, not seams: there is no way to add a check or change a threshold through it. Its records are
 sealed, with `init` properties and no `required` member, so you can build one in your own tests and a new property breaks
 nothing. A new section is a new nullable property and a new request flag. The enums - severity, category, outcome,
-action kind, platform, table ownership - have explicit values and may gain members. The three interfaces gain members
+action kind, platform, table ownership, index origin - have explicit values and may gain members. The three interfaces gain members
 only as default interface members. `PublicApiShapeTests` holds the packages to this.

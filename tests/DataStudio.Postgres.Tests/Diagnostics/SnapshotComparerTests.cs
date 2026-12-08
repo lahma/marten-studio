@@ -786,6 +786,20 @@ public class SnapshotComparerTests
     }
 
     [Fact]
+    public void A_definition_one_side_could_not_be_shown_is_not_a_change_of_definition()
+    {
+        DateTimeOffset since = At.AddDays(-30);
+        PostgresIndex hidden = Ix("ix_a", definition: VisitorIndexInventory.DefinitionNotShown);
+
+        foreach ((PostgresIndex earlierIndex, PostgresIndex nowIndex) in new[] { (hidden, Ix("ix_a")), (Ix("ix_a"), hidden), (hidden, hidden) })
+        {
+            SnapshotComparison result = Compare(WithIndexes(Earlier(), since, 0, null, earlierIndex), WithIndexes(Now(), since, 0, null, nowIndex));
+
+            result.Indexes.Should().BeEmpty("a definition that was not shown on one side says nothing to compare");
+        }
+    }
+
+    [Fact]
     public void A_definition_that_was_not_deparsed_on_either_side_is_not_a_change_of_definition()
     {
         DateTimeOffset since = At.AddDays(-30);
