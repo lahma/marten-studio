@@ -20,8 +20,8 @@ The eighth preview of 3.0.
   `autovacuum_*` setting of -1 falls back to), the four `vacuum_*freeze_*_age` settings, `track_functions` and whether spills, lock waits,
   slow statements and autovacuum runs are logged (`log_temp_files`, `log_lock_waits`, `log_min_duration_statement`,
   `log_autovacuum_min_duration`, and on 19, where that one logs only vacuum runs, `log_autoanalyze_min_duration`) (#170). The Server
-  page says what a value of -1 means for `temp_file_limit` (no limit), the logging thresholds (off) and `wal_buffers`, and that
-  `huge_pages_status` is reported by the server rather than set. On Aurora each says where it is set. A snapshot keeps `schemaVersion` 1:
+  page says what a special value means (no limit, off, every one logged, or the setting an `autovacuum_*` value of -1 falls back to),
+  and that `huge_pages_status` is reported by the server rather than set. On Aurora each says where it is set. A snapshot keeps `schemaVersion` 1:
   its `settings` section only gains rows, which compare-with-earlier shows as new settings. No check changes.
 
 # 3.0.0-preview.7

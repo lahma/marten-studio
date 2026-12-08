@@ -226,11 +226,23 @@ public class ServerSettingsFactsTests
     [InlineData("log_min_duration_statement", "-1", "ms", "off (-1)")]
     [InlineData("log_autovacuum_min_duration", "-1", "ms", "off (-1)")]
     [InlineData("log_autoanalyze_min_duration", "-1", "ms", "off (-1)")]
-    [InlineData("wal_buffers", "-1", "8kB", "sized from shared_buffers (-1)")]
+    [InlineData("log_temp_files", "0", "kB", "every temporary file (0)")]
+    [InlineData("log_min_duration_statement", "0", "ms", "every statement (0)")]
+    [InlineData("log_autovacuum_min_duration", "0", "ms", "every run (0)")]
+    [InlineData("statement_timeout", "0", "ms", "off (0)")]
+    [InlineData("idle_session_timeout", "0", "ms", "off (0)")]
+    [InlineData("max_slot_wal_keep_size", "-1", "MB", "no limit (-1)")]
+    [InlineData("max_standby_streaming_delay", "-1", "ms", "no limit (-1)")]
+    [InlineData("autovacuum_vacuum_cost_limit", "-1", null, "uses vacuum_cost_limit (-1)")]
+    [InlineData("autovacuum_vacuum_cost_delay", "-1", "ms", "uses vacuum_cost_delay (-1)")]
+    [InlineData("autovacuum_work_mem", "-1", "kB", "uses maintenance_work_mem (-1)")]
+    [InlineData("autovacuum_vacuum_insert_threshold", "-1", null, "off (-1)")]
+    [InlineData("autovacuum_vacuum_max_threshold", "-1", null, "no cap (-1)")]
     [InlineData("temp_file_limit", "1048576", "kB", "1 GB")]
-    [InlineData("log_temp_files", "0", "kB", "0 bytes")]
+    [InlineData("statement_timeout", "300000", "ms", "5 min")]
+    [InlineData("wal_buffers", "512", "8kB", "4 MB")]
     [InlineData("work_mem", "-1", "kB", "-1 (kB)")]
-    public void A_value_with_a_meaning_of_its_own_says_it_first(string name, string value, string unit, string expected)
+    public void A_value_with_a_meaning_of_its_own_says_it_first(string name, string value, string? unit, string expected)
     {
         ServerSettingText.Format(name, value, unit).Should().Be(expected);
     }
@@ -245,6 +257,7 @@ public class ServerSettingsFactsTests
             "probe");
 
         line.Value.Should().Be("off");
+        line.SetBy.Should().BeNull("nobody sets it");
         line.WhereItChanges.Should().Be(ServerPageService.ReportedSentence);
     }
 

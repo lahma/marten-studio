@@ -375,8 +375,10 @@ internal sealed class ServerPageService : IServerPageService
             ServerSettingState.Read => new ServerSettingLine(
                 row,
                 ServerSettingText.Format(row.Name, row.Setting!.Value, row.Setting.Unit),
-                DangerousSettingsCheck.SetBy(row.Setting.Source)
-                + (row.Setting.StudioSet ? " - the value a new session starts with; the studio's own read sets its own" : string.Empty),
+                ServerSettingsCatalog.IsReported(row.Name)
+                    ? null
+                    : DangerousSettingsCheck.SetBy(row.Setting.Source)
+                      + (row.Setting.StudioSet ? " - the value a new session starts with; the studio's own read sets its own" : string.Empty),
                 where),
             ServerSettingState.Hidden => new ServerSettingLine(
                 row,
@@ -515,15 +517,27 @@ internal static class ServerSettingText
     }
 
     /// <summary>
-    /// What <paramref name="value" /> means for <paramref name="name" /> where Postgres gives it a meaning of its own, or
-    /// <see langword="null" />: <c>temp_file_limit</c>'s -1 is no limit, a logging threshold's -1 is off, and <c>wal_buffers</c>'
-    /// -1 sizes it from <c>shared_buffers</c>.
+    /// What <paramref name="value" /> means for <paramref name="name" /> where Postgres gives it a meaning of its own, as its own
+    /// description of the setting says, or <see langword="null" />: a limit of -1 is none, a logging threshold of -1 is off and
+    /// of 0 logs every one, a timeout of 0 is off, and an <c>autovacuum_*</c> setting of -1 takes the setting it falls back to.
     /// </summary>
+    /// <remarks>
+    /// Only values a server reports: <c>wal_buffers = -1</c> is not one, the server replacing it at start with the size it works
+    /// out from <c>shared_buffers</c> (REVIEW-170-B).
+    /// </remarks>
     internal static string? Meaning(string name, string value) => (name, value) switch
     {
-        ("temp_file_limit", "-1") => "no limit",
+        ("temp_file_limit" or "max_slot_wal_keep_size" or "max_standby_streaming_delay", "-1") => "no limit",
         ("log_temp_files" or "log_min_duration_statement" or "log_autovacuum_min_duration" or "log_autoanalyze_min_duration", "-1") => "off",
-        ("wal_buffers", "-1") => "sized from shared_buffers",
+        ("log_temp_files", "0") => "every temporary file",
+        ("log_min_duration_statement", "0") => "every statement",
+        ("log_autovacuum_min_duration" or "log_autoanalyze_min_duration", "0") => "every run",
+        ("statement_timeout" or "lock_timeout" or "idle_in_transaction_session_timeout" or "idle_session_timeout" or "transaction_timeout", "0") => "off",
+        ("autovacuum_vacuum_cost_limit", "-1") => "uses vacuum_cost_limit",
+        ("autovacuum_vacuum_cost_delay", "-1") => "uses vacuum_cost_delay",
+        ("autovacuum_work_mem", "-1") => "uses maintenance_work_mem",
+        ("autovacuum_vacuum_insert_threshold", "-1") => "off",
+        ("autovacuum_vacuum_max_threshold", "-1") => "no cap",
         _ => null,
     };
 
