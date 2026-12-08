@@ -21,6 +21,7 @@
 
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 
 using DataStudio.Services.Settings;
@@ -115,6 +116,12 @@ internal static class StudioEndpointMapper
     private static readonly string[] GetAndHeadMethods = ["GET", "HEAD"];
 
     private static readonly ConcurrentDictionary<string, (long Length, DateTimeOffset LastModified, EntityTagHeaderValue ETag)> ETagCache = new();
+
+    /// <summary>
+    /// The template matcher of each host endpoint <see cref="BestRootEndpoints" /> has looked at, built once: an endpoint's route never
+    /// changes, and an endpoint a host's data source replaces is collected with its entry.
+    /// </summary>
+    private static readonly ConditionalWeakTable<RouteEndpoint, TemplateMatcher> RootMatchers = new();
 
     /// <summary>
     /// Refuses a <c>MapDataStudio()</c> call in an application that did not call <c>AddDataStudio()</c>, or that added no module to it: the shell
@@ -670,8 +677,9 @@ internal static class StudioEndpointMapper
     /// web root.
     /// </summary>
     /// <remarks>
-    /// Two endpoints in the best rank are what routing refuses as ambiguous (a 500 at the root), so the root serves no file and
-    /// neither does the mirror.
+    /// The content-encoding variants of one file, which routing negotiates between by <c>Accept-Encoding</c>, are no candidates
+    /// (<see cref="BestRootEndpoints" />), so two endpoints left in the best rank are what routing refuses as ambiguous (a 500 at
+    /// the root): the root serves no file, and neither does the mirror.
     /// </remarks>
     /// <param name="context">The mirrored request.</param>
     /// <param name="rootPath">The absolute path the host serves the file at.</param>
@@ -696,9 +704,15 @@ internal static class StudioEndpointMapper
     /// <summary>
     /// The host's endpoints its routing would choose between for a request to <paramref name="rootPath" />, best first and with
     /// the route values each would see: those whose route template matches it, with its constraints and required values, and
-    /// that answer the request's method, ranked as routing ranks them (order, then route precedence, then an endpoint that names
-    /// its methods before one that does not). Only the best rank is returned; this mapper's own forwards are never candidates.
+    /// that answer the request's method and host, ranked as routing ranks them (order, then route precedence, then an endpoint
+    /// that names its methods before one that does not). Only the best rank is returned.
     /// </summary>
+    /// <remarks>
+    /// No endpoint routing never matches is a candidate: one that suppresses matching (a conventional route's link-generation
+    /// endpoint), a dynamic one (its transformer decides at the root, and its delegate is never run), and this mapper's own
+    /// forwards. Nor is a content-encoding variant (<c>MapStaticAssets</c> maps a file's gzip and Brotli copies on the file's own
+    /// route): routing picks between those by <c>Accept-Encoding</c>, and the file's plain endpoint beside them is always right.
+    /// </remarks>
     /// <param name="context">The mirrored request.</param>
     /// <param name="rootPath">The absolute path the host serves the file at.</param>
     private static List<(RouteEndpoint Endpoint, RouteValueDictionary Values)> BestRootEndpoints(HttpContext context, string rootPath)
@@ -714,14 +728,20 @@ internal static class StudioEndpointMapper
         {
             if (endpoint is not RouteEndpoint { RequestDelegate: not null } candidate
                 || candidate.Metadata.GetMetadata<HostFilesForward>() is not null
+                || candidate.Metadata.GetMetadata<ISuppressMatchingMetadata>() is { SuppressMatching: true }
+                || candidate.Metadata.GetMetadata<IDynamicEndpointMetadata>() is { IsDynamic: true }
+                || candidate.Metadata.GetMetadata<ContentEncodingMetadata>() is not null
                 || !AnswersMethod(candidate, context.Request.Method)
+                || !AnswersHost(candidate, context.Request)
                 || !MayMatchBelow(candidate.RoutePattern, firstSegment))
             {
                 continue;
             }
 
             RouteValueDictionary values = new();
-            TemplateMatcher matcher = new(new RouteTemplate(candidate.RoutePattern), new RouteValueDictionary(candidate.RoutePattern.Defaults));
+            TemplateMatcher matcher = RootMatchers.GetValue(
+                candidate,
+                static x => new TemplateMatcher(new RouteTemplate(x.RoutePattern), new RouteValueDictionary(x.RoutePattern.Defaults)));
             if (!matcher.TryMatch(rootPath, values)
                 || !HasRequiredValues(candidate.RoutePattern, values)
                 || !MeetsConstraints(context, policyFactory, candidate.RoutePattern, values))
@@ -828,6 +848,12 @@ internal static class StudioEndpointMapper
     /// the endpoint's metadata and the route values, so all three describe the root request while it runs, and are restored
     /// whatever happens.
     /// </summary>
+    /// <remarks>
+    /// Only the delegate runs, not the middleware around it at the root. Its authorization has been evaluated
+    /// (<see cref="IsAdmittedAsync" />), and antiforgery validates nothing on a GET or HEAD; the endpoint's CORS policy, rate limiting,
+    /// request timeout and output caching are not applied, which for a GET or HEAD of a file leaves the same file or a stricter
+    /// answer.
+    /// </remarks>
     private static async Task RunAsTheRootAsync(HttpContext context, string rootPath, RouteEndpoint rootEndpoint, RouteValueDictionary rootValues)
     {
         PathString originalPath = context.Request.Path;
@@ -846,6 +872,52 @@ internal static class StudioEndpointMapper
             context.SetEndpoint(originalEndpoint);
             context.Request.RouteValues = originalValues;
         }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="endpoint" /> would be matched for the request's host, as routing's host policy matches it: no host
+    /// metadata means any; a host is <c>*</c>, <c>*.suffix</c> or exact, and a port <c>*</c>, the request's own (its scheme's default
+    /// when it names none) or absent.
+    /// </summary>
+    private static bool AnswersHost(Endpoint endpoint, HttpRequest request)
+    {
+        if (endpoint.Metadata.GetMetadata<IHostMetadata>()?.Hosts is not { Count: > 0 } hosts)
+        {
+            return true;
+        }
+
+        string requestHost = request.Host.Host;
+        int? requestPort = request.Host.Port;
+        if (requestPort is null && string.Equals(request.Scheme, "https", StringComparison.OrdinalIgnoreCase))
+        {
+            requestPort = 443;
+        }
+        else if (requestPort is null && string.Equals(request.Scheme, "http", StringComparison.OrdinalIgnoreCase))
+        {
+            requestPort = 80;
+        }
+
+        foreach (string allowed in hosts)
+        {
+            int pivot = allowed.IndexOf(':', StringComparison.Ordinal);
+            string host = pivot < 0 ? allowed : allowed[..pivot];
+            string port = pivot < 0 ? string.Empty : allowed[(pivot + 1)..];
+
+            bool hostMatches = host.Length == 0
+                || host == "*"
+                || (host.StartsWith("*.", StringComparison.Ordinal) && requestHost.EndsWith(host[1..], StringComparison.OrdinalIgnoreCase))
+                || string.Equals(requestHost, host, StringComparison.OrdinalIgnoreCase);
+            bool portMatches = port.Length == 0
+                || port == "*"
+                || (int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed) && parsed == requestPort);
+
+            if (hostMatches && portMatches)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether <paramref name="endpoint" /> would be matched for <paramref name="method" />: no method metadata means any.</summary>

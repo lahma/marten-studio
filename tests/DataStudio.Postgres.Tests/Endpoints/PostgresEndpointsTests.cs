@@ -843,6 +843,115 @@ public class PostgresEndpointsTests
         }
     }
 
+    /// <summary>
+    /// <c>MapStaticAssets</c> maps a file's gzip (and, published, Brotli) copy on the file's own route beside the file, and routing picks
+    /// between them by <c>Accept-Encoding</c>, never as an ambiguity: the copy is no rival to the file under the mount (REVIEW-164-C).
+    /// </summary>
+    [Fact]
+    public async Task A_content_encoded_copy_of_a_file_is_no_rival_to_the_file()
+    {
+        await using WebApplication app = CreateApp();
+        app.MapMethods("_content/" + PackageInitializer, ["GET", "HEAD"], static () => Results.Text("the plain file", "text/javascript"))
+            .AllowAnonymous();
+        app.MapMethods("_content/" + PackageInitializer, ["GET", "HEAD"], static () => Results.Text("the gzip copy", "text/javascript"))
+            .AllowAnonymous()
+            .WithMetadata(new ContentEncodingMetadata("gzip", 1.0));
+        app.MapDataStudio().AllowAnonymous();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpResponseMessage response = await client.GetAsync(new Uri("/studio/_content/" + PackageInitializer, UriKind.Relative), Token);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, "the plain file and its gzip copy are no ambiguity");
+            (await response.Content.ReadAsStringAsync(Token)).Should().Be("the plain file");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
+    /// An endpoint routing never matches is no candidate (REVIEW-164-C): a conventional route's link-generation endpoint, which suppresses
+    /// matching, and a dynamic endpoint, whose transformer decides at the root and whose delegate is never run. The web root's file is served.
+    /// </summary>
+    [Fact]
+    public async Task Endpoints_routing_never_matches_are_no_candidates()
+    {
+        await using WebApplication app = CreateApp(configureBuilder: static builder =>
+            builder.Environment.WebRootFileProvider = new TestFileProvider(new Dictionary<string, byte[]>
+            {
+                ["_content/" + PackageInitializer] = "from the web root"u8.ToArray(),
+            }));
+        RouteEndpoint linkGeneration = new(
+            static _ => Task.CompletedTask,
+            RoutePatternFactory.Parse(
+                "{controller=Home}/{action=Index}/{id?}",
+                defaults: null,
+                parameterPolicies: null,
+                requiredValues: new { controller = RoutePattern.RequiredValueAny, action = RoutePattern.RequiredValueAny }),
+            order: 0,
+            new EndpointMetadataCollection(new SuppressMatchingMetadata()),
+            "Route: default");
+        RouteEndpoint dynamic = new(
+            static _ => throw new InvalidOperationException("This endpoint is not expected to be executed directly."),
+            RoutePatternFactory.Parse("{**slug}"),
+            order: 0,
+            new EndpointMetadataCollection(new DynamicMetadata()),
+            "Dynamic {**slug}");
+        ((IEndpointRouteBuilder) app).DataSources.Add(new DefaultEndpointDataSource(linkGeneration, dynamic));
+        app.MapDataStudio().AllowAnonymous();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpResponseMessage response = await client.GetAsync(new Uri("/studio/_content/" + PackageInitializer, UriKind.Relative), Token);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await response.Content.ReadAsStringAsync(Token)).Should().Be("from the web root");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>A route the host restricts to another host name is no candidate, as routing's host policy rules it out (REVIEW-164-C).</summary>
+    [Fact]
+    public async Task A_route_for_another_host_is_no_candidate()
+    {
+        await using WebApplication app = CreateApp(configureBuilder: static builder =>
+            builder.Environment.WebRootFileProvider = new TestFileProvider(new Dictionary<string, byte[]>
+            {
+                ["_content/" + PackageInitializer] = "from the web root"u8.ToArray(),
+            }));
+        app.MapGet("/_content/" + PackageInitializer, static () => Results.Text("another host's", "text/javascript")).RequireHost("other.example");
+        app.MapDataStudio().AllowAnonymous();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpResponseMessage response = await client.GetAsync(new Uri("/studio/_content/" + PackageInitializer, UriKind.Relative), Token);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await response.Content.ReadAsStringAsync(Token)).Should().Be("from the web root", "the test server's host is localhost");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>The metadata a dynamic endpoint carries (MVC's <c>MapDynamicControllerRoute</c> marks its endpoint so).</summary>
+    private sealed class DynamicMetadata : IDynamicEndpointMetadata
+    {
+        public bool IsDynamic => true;
+    }
+
     /// <summary>A host's authorization handler that judges the request it is asked about by its path and its resource.</summary>
     private sealed class RootPathRequirement : IAuthorizationRequirement
     {
