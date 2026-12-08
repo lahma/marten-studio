@@ -1,3 +1,4 @@
+using DataStudio.Postgres.Services.Aurora;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Server;
@@ -94,6 +95,52 @@ public class ServerSettingRemedyTests
     public void On_Aurora_each_setting_changes_where_the_parameter_reference_lists_it(string setting, string where)
     {
         ServerSettingRemedy.WhereToSet(new PostgresPlatform(PostgresPlatformKind.AmazonAurora, null), setting).Should().Be(where);
+    }
+
+    /// <summary>
+    /// The settings #170 added to the Server page, each where the Aurora User Guide's two tables of <c>default.aurora-postgresql14</c>
+    /// list it (read 2026-12-08): never guessed, so <c>jit</c>'s three thresholds and <c>checkpoint_completion_target</c>, which neither
+    /// table lists, say so.
+    /// </summary>
+    [Theory]
+    [InlineData("huge_pages", "Cluster")]
+    [InlineData("hash_mem_multiplier", "ClusterAndInstance")]
+    [InlineData("temp_buffers", "ClusterAndInstance")]
+    [InlineData("temp_file_limit", "ClusterAndInstance")]
+    [InlineData("deadlock_timeout", "ClusterAndInstance")]
+    [InlineData("wal_buffers", "Cluster")]
+    [InlineData("checkpoint_completion_target", "Unlisted")]
+    [InlineData("max_standby_streaming_delay", "ClusterAndInstance")]
+    [InlineData("vacuum_cost_limit", "Cluster")]
+    [InlineData("vacuum_cost_delay", "Cluster")]
+    [InlineData("vacuum_freeze_min_age", "Cluster")]
+    [InlineData("vacuum_freeze_table_age", "Cluster")]
+    [InlineData("vacuum_multixact_freeze_min_age", "Cluster")]
+    [InlineData("vacuum_multixact_freeze_table_age", "Cluster")]
+    [InlineData("plan_cache_mode", "Cluster")]
+    [InlineData("join_collapse_limit", "ClusterAndInstance")]
+    [InlineData("from_collapse_limit", "ClusterAndInstance")]
+    [InlineData("geqo_threshold", "ClusterAndInstance")]
+    [InlineData("jit_above_cost", "Unlisted")]
+    [InlineData("jit_inline_above_cost", "Unlisted")]
+    [InlineData("jit_optimize_above_cost", "Unlisted")]
+    [InlineData("max_parallel_workers_per_gather", "ClusterAndInstance")]
+    [InlineData("max_parallel_maintenance_workers", "ClusterAndInstance")]
+    [InlineData("max_parallel_workers", "ClusterAndInstance")]
+    [InlineData("max_worker_processes", "ClusterAndInstance")]
+    [InlineData("parallel_setup_cost", "ClusterAndInstance")]
+    [InlineData("parallel_tuple_cost", "ClusterAndInstance")]
+    [InlineData("min_parallel_table_scan_size", "ClusterAndInstance")]
+    [InlineData("min_parallel_index_scan_size", "ClusterAndInstance")]
+    [InlineData("track_functions", "ClusterAndInstance")]
+    [InlineData("log_min_duration_statement", "ClusterAndInstance")]
+    [InlineData("log_lock_waits", "ClusterAndInstance")]
+    [InlineData("log_temp_files", "ClusterAndInstance")]
+    [InlineData("log_autovacuum_min_duration", "Cluster")]
+    public void The_settings_issue_170_added_are_placed_on_Aurora_where_the_parameter_reference_lists_them(string setting, string scope)
+    {
+        ServerSettingsCatalog.Names.Should().Contain(setting, "the row is one the Server page shows");
+        AuroraParameters.ScopeOf(setting).Should().Be(Enum.Parse<AuroraParameterScope>(scope));
     }
 
     [Theory]

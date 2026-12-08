@@ -17,8 +17,10 @@ internal enum AuroraParameterScope
 /// Where each server setting the studio names is changed on Aurora (issue #8 A6): the DB cluster parameter group, an instance's
 /// DB parameter group, or neither list - from the Aurora User Guide's <i>Amazon Aurora PostgreSQL parameters</i>
 /// (https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Reference.ParameterGroups.html, read
-/// 2026-10-26), whose two tables list the parameters of <c>default.aurora-postgresql14</c>, cluster-level and instance-level.
-/// Never guessed: a setting neither table lists is <see cref="AuroraParameterScope.Unlisted" />, and says so.
+/// 2026-10-26, and again on 2026-12-08 for the settings #170 added to the Server page), whose two tables list the parameters of
+/// <c>default.aurora-postgresql14</c>, cluster-level and instance-level. Never guessed: a setting neither table lists (<c>jit</c> and
+/// its three thresholds, <c>max_wal_size</c>, <c>checkpoint_completion_target</c>) is <see cref="AuroraParameterScope.Unlisted" />,
+/// and says so.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -48,7 +50,8 @@ internal static class AuroraParameters
         "compute_query_id", "max_prepared_transactions", "max_replication_slots", "max_wal_senders", "password_encryption",
         "rds.force_ssl", "rds.logical_replication", "ssl", "synchronous_commit", "track_wal_io_timing", "vacuum_failsafe_age",
         "vacuum_multixact_failsafe_age", "vacuum_freeze_min_age", "vacuum_freeze_table_age", "vacuum_cost_delay", "vacuum_cost_limit",
-        "huge_pages", "wal_buffers",
+        "huge_pages", "wal_buffers", "vacuum_multixact_freeze_min_age", "vacuum_multixact_freeze_table_age", "plan_cache_mode",
+        "log_autovacuum_min_duration",
     };
 
     /// <summary>The settings the studio names that the page lists at both levels.</summary>
@@ -62,7 +65,9 @@ internal static class AuroraParameters
         "rds.rds_superuser_reserved_connections", "seq_page_cost", "shared_buffers", "shared_preload_libraries",
         "statement_timeout", "superuser_reserved_connections", "temp_buffers", "temp_file_limit", "track_activities",
         "track_activity_query_size", "track_counts", "track_functions", "track_io_timing", "work_mem", "deadlock_timeout",
-        "pg_stat_statements.track",
+        "pg_stat_statements.track", "hash_mem_multiplier", "max_parallel_maintenance_workers", "parallel_setup_cost",
+        "parallel_tuple_cost", "min_parallel_table_scan_size", "min_parallel_index_scan_size", "join_collapse_limit",
+        "from_collapse_limit", "geqo_threshold",
     };
 
     /// <summary>The settings whose Serverless v2 default Aurora derives from the cluster's maximum capacity.</summary>
