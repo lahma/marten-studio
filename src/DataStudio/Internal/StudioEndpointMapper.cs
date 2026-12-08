@@ -85,6 +85,12 @@ internal static class StudioEndpointMapper
         defaults: null,
         parameterPolicies: new RouteValueDictionary { ["file"] = new StringRouteConstraint(HotReloadSettingsFile) });
 
+    /// <summary>The host's Blazor framework tree, whose files <see cref="MapHostFiles" /> forwards under the mount path.</summary>
+    private const string FrameworkFolder = "_framework";
+
+    /// <summary>The host's static web assets of every package, whose files <see cref="MapHostFiles" /> forwards under the mount path, this package's own excepted.</summary>
+    private const string ContentFolder = "_content";
+
     private const string FrameworkScriptPath = "/_framework/blazor.web.js";
 
     /// <summary>Where the host's own copy sits in its web root, when it has one.</summary>
@@ -216,16 +222,19 @@ internal static class StudioEndpointMapper
             MapStudioFrameworkScript(builder, studioPath)
         ];
 
-        // Not an asset endpoint, and deliberately not in the list above. The asset endpoints serve this package's own
-        // content (and the framework script, which is public by nature), so they may opt out of authorization. This one
-        // forwards to files the HOST owns, and the host may have put them behind its own policy or a fail-closed
-        // FallbackPolicy: it is governed exactly as the page that imports them is - by the studio's policy when there is
-        // one, else by whatever the caller said about the mapping (StudioConventionBuilder) and the host's FallbackPolicy.
+        // Not asset endpoints, and deliberately not in the list above. The asset endpoints serve this package's own
+        // content (and the framework script, which is public by nature), so they may opt out of authorization. These two
+        // forward to files the HOST owns - its _framework tree and every other package's static web assets - and the host may
+        // have put them behind its own policy or a fail-closed FallbackPolicy: they are governed exactly as the page that
+        // imports them is - by the studio's policy when there is one, else by whatever the caller said about the mapping
+        // (StudioConventionBuilder) and the host's FallbackPolicy.
         //
         // At a root mount (Path = "/") there is nothing to forward: the studio's relative requests already reach the host's own
-        // /_framework, and a catch-all at /_framework/{**file} would be an endpoint of the studio standing on the host's own route
+        // /_framework and /_content, and a catch-all there would be an endpoint of the studio standing on the host's own route
         // space, answering for files the host serves itself and governed by the studio's policy instead of the host's.
-        RouteHandlerBuilder? frameworkFiles = studioPath.Length > 0 ? MapStudioFrameworkFiles(builder, studioPath) : null;
+        RouteHandlerBuilder[] hostFiles = studioPath.Length > 0
+            ? [MapHostFiles(builder, studioPath, FrameworkFolder), MapHostFiles(builder, studioPath, ContentFolder)]
+            : [];
 
         if (!string.IsNullOrWhiteSpace(settings.AuthorizationPolicy))
         {
@@ -243,7 +252,10 @@ internal static class StudioEndpointMapper
             // the policy covers them all, which is also what keeps /_blazor reachable under a fail-closed
             // FallbackPolicy.
             components.RequireAuthorization(policyName);
-            frameworkFiles?.RequireAuthorization(policyName);
+            foreach (RouteHandlerBuilder forward in hostFiles)
+            {
+                forward.RequireAuthorization(policyName);
+            }
         }
         else
         {
@@ -274,7 +286,7 @@ internal static class StudioEndpointMapper
         components.Add(endpointBuilder =>
             endpointBuilder.Metadata.Add(IsStudioPage(endpointBuilder, descriptor.PageAssemblies) ? pageMarker : circuitMarker));
 
-        return new StudioConventionBuilder(components, frameworkFiles);
+        return new StudioConventionBuilder(components, hostFiles);
     }
 
     /// <summary>
@@ -504,22 +516,25 @@ internal static class StudioEndpointMapper
     }
 
     /// <summary>
-    /// Every other file of the Blazor framework tree under the mount path, forwarded to what the host serves at
-    /// <c>/_framework/{file}</c>.
+    /// The host's own files of one folder under the mount path - every file of its Blazor framework tree
+    /// (<see cref="FrameworkFolder" />) or of the static web assets of every package but this one (<see cref="ContentFolder" />) -
+    /// forwarded to what the host serves at <c>/{folder}/{file}</c>.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The studio-rooted <c>&lt;base href&gt;</c> sends every relative <c>_framework</c> request under the mount path, not
-    /// only the two that have endpoints of their own (<c>blazor.web.js</c> above and <c>opaque-redirect</c>, which keep them
-    /// by route precedence: a literal segment beats a catch-all). A host built in Debug with the .NET 11 SDK lists a
-    /// hot-reload JS initializer, <c>_framework/Microsoft.NET.Sdk.BlazorWeb.DotNetWatch.&lt;hash&gt;.lib.module.js</c>, among
-    /// the page's Blazor initializers, and the initializer imports its siblings relative to itself. A failed import stops
-    /// <c>Blazor.start</c>, so the circuit never started. Forwarding whatever the host serves covers that and any later
-    /// framework file without naming them.
+    /// The studio-rooted <c>&lt;base href&gt;</c> sends every relative request under the mount path, not only those that have
+    /// endpoints of their own (<c>blazor.web.js</c>, <c>opaque-redirect</c> and this package's <c>_content/DataStudio/{**path}</c>,
+    /// which keep them by route precedence: a literal segment beats a catch-all). Blazor lists the JS initializers of the host's
+    /// build on every Blazor page in the process, the studio's included, and a failed import stops <c>Blazor.start</c>, so the
+    /// circuit never starts. A host built in Debug with the .NET 11 SDK lists a hot-reload initializer,
+    /// <c>_framework/Microsoft.NET.Sdk.BlazorWeb.DotNetWatch.&lt;hash&gt;.lib.module.js</c>, which imports its siblings
+    /// relative to itself; a host that references a Razor class library with a <c>*.lib.module.js</c> in its <c>wwwroot</c>
+    /// lists <c>_content/{Package}/{Package}.&lt;hash&gt;.lib.module.js</c> (#164). Forwarding whatever the host serves covers
+    /// those and any later file without naming them.
     /// </para>
     /// <para>
     /// The packages still ship no initializer (D24); this serves the host's own files and nothing else: an endpoint whose
-    /// route is exactly <c>/_framework/{file}</c>, or a file in the web root under <c>_framework</c>. A path that could climb
+    /// route is exactly <c>/{folder}/{file}</c>, or a file in the web root under <c>{folder}</c>. A path that could climb
     /// out of that folder is a 404, and so is a file the host does not have.
     /// </para>
     /// <para>
@@ -534,12 +549,19 @@ internal static class StudioEndpointMapper
     /// refusal. A file served from the web root is held to the <c>FallbackPolicy</c> the same way: a host whose
     /// <c>UseStaticFiles</c> runs before <c>UseAuthorization</c> serves those files publicly at its own root, but the studio
     /// cannot know the pipeline's order, so it takes the stricter answer. A visitor the studio admitted normally passes
-    /// the fallback too, so the cost is a 404 only where the host's policies disagree with each other.
+    /// the fallback too, so the cost is a 404 only where the host's policies disagree with each other. A package that puts
+    /// its own static assets behind a policy of its own, as Quartz.Dashboard does, stays behind it under the mount.
     /// </para>
     /// </remarks>
-    private static RouteHandlerBuilder MapStudioFrameworkFiles(IEndpointRouteBuilder builder, string studioPath)
+    /// <param name="builder">The host's endpoint route builder.</param>
+    /// <param name="studioPath">The mount path, never empty: at a root mount nothing is forwarded.</param>
+    /// <param name="folder">The folder of the host's root the forward serves, <see cref="FrameworkFolder" /> or <see cref="ContentFolder" />.</param>
+    private static RouteHandlerBuilder MapHostFiles(IEndpointRouteBuilder builder, string studioPath, string folder)
     {
-        return builder.MapMethods(studioPath + "/_framework/{**file}", GetAndHeadMethods, static async (HttpContext context, string file) =>
+        string webRootFolder = folder + "/";
+        string rootFolder = "/" + webRootFolder;
+
+        return builder.MapMethods(studioPath + rootFolder + "{**file}", GetAndHeadMethods, async (HttpContext context, string file) =>
         {
             if (file.Length == 0
                 || file.Contains("..", StringComparison.Ordinal)
@@ -551,7 +573,8 @@ internal static class StudioEndpointMapper
                 return;
             }
 
-            if (await TryForwardToRootEndpointAsync(context, "/_framework/" + file, enforceRootAuthorization: true).ConfigureAwait(false))
+            string rootPath = rootFolder + file;
+            if (await TryForwardToRootEndpointAsync(context, rootPath, enforceRootAuthorization: true).ConfigureAwait(false))
             {
                 return;
             }
@@ -559,10 +582,10 @@ internal static class StudioEndpointMapper
             // A host that serves static web assets with UseStaticFiles rather than MapStaticAssets has no endpoint for
             // them, and its web root has the file - for a visitor the FallbackPolicy admits.
             IWebHostEnvironment env = context.RequestServices.GetRequiredService<IWebHostEnvironment>();
-            IFileInfo fileInfo = env.WebRootFileProvider.GetFileInfo("_framework/" + file);
+            IFileInfo fileInfo = env.WebRootFileProvider.GetFileInfo(webRootFolder + file);
             if (!fileInfo.Exists
                 || fileInfo.IsDirectory
-                || !await IsAdmittedAsync(context, "/_framework/" + file, rootEndpoint: null).ConfigureAwait(false))
+                || !await IsAdmittedAsync(context, rootPath, rootEndpoint: null).ConfigureAwait(false))
             {
                 context.Response.StatusCode = StatusCodes.Status404NotFound;
                 return;
@@ -594,7 +617,7 @@ internal static class StudioEndpointMapper
     /// <param name="enforceRootAuthorization">
     /// Whether to evaluate the root endpoint's own authorization first and answer 404 on a refusal. The framework script
     /// does not ask for it: it is public content the studio has always mirrored for any visitor, and the host's copy of it
-    /// is the one thing the D22 order prefers. Every other framework file is the host's own and does.
+    /// is the one thing the D22 order prefers. Every file <see cref="MapHostFiles" /> forwards is the host's own and does.
     /// </param>
     private static async Task<bool> TryForwardToRootEndpointAsync(HttpContext context, string rootPath, bool enforceRootAuthorization = false)
     {
