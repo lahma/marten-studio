@@ -67,7 +67,7 @@ internal static class AuroraParameters
         "track_activity_query_size", "track_counts", "track_functions", "track_io_timing", "work_mem", "deadlock_timeout",
         "pg_stat_statements.track", "hash_mem_multiplier", "max_parallel_maintenance_workers", "parallel_setup_cost",
         "parallel_tuple_cost", "min_parallel_table_scan_size", "min_parallel_index_scan_size", "join_collapse_limit",
-        "from_collapse_limit", "geqo_threshold",
+        "from_collapse_limit", "geqo_threshold", "geqo",
     };
 
     /// <summary>The settings whose Serverless v2 default Aurora derives from the cluster's maximum capacity.</summary>

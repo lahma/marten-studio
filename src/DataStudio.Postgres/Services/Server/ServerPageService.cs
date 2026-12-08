@@ -366,13 +366,15 @@ internal sealed class ServerPageService : IServerPageService
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(platform);
 
-        string where = "Changes in " + ServerSettingRemedy.WhereToSet(platform, row.Name) + ".";
+        string where = ServerSettingsCatalog.IsReported(row.Name)
+            ? ReportedSentence
+            : "Changes in " + ServerSettingRemedy.WhereToSet(platform, row.Name) + ".";
 
         return row.State switch
         {
             ServerSettingState.Read => new ServerSettingLine(
                 row,
-                ServerSettingText.Format(row.Setting!.Value, row.Setting.Unit),
+                ServerSettingText.Format(row.Name, row.Setting!.Value, row.Setting.Unit),
                 DangerousSettingsCheck.SetBy(row.Setting.Source)
                 + (row.Setting.StudioSet ? " - the value a new session starts with; the studio's own read sets its own" : string.Empty),
                 where),
@@ -385,6 +387,9 @@ internal sealed class ServerPageService : IServerPageService
             _ => new ServerSettingLine(row, "Not on this server: " + PostgresFeatures.Needs(row.Since!.Value) + ".", null, where),
         };
     }
+
+    /// <summary>Where a setting the server reports changes: nowhere (<see cref="CuratedSetting.Reported" />).</summary>
+    internal const string ReportedSentence = "Reported by the server: no setting changes it.";
 
     /// <summary>What a setting the reading role is not shown says.</summary>
     internal static string HiddenSentence(string? readsAs) =>
@@ -497,6 +502,31 @@ internal static class ServerPosture
 /// <summary>A setting's value with its unit, as a person reads it: <c>128 MB</c>, <c>5 min</c>.</summary>
 internal static class ServerSettingText
 {
+    /// <summary>
+    /// <see cref="Format(string, string?)" />, with what a value means said first where Postgres gives it a meaning of its own
+    /// (<see cref="Meaning" />): <c>no limit (-1)</c> rather than <c>-1 (kB)</c> (#170).
+    /// </summary>
+    public static string Format(string name, string value, string? unit)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(value);
+
+        return Meaning(name, value) is { } meaning ? meaning + " (" + value + ")" : Format(value, unit);
+    }
+
+    /// <summary>
+    /// What <paramref name="value" /> means for <paramref name="name" /> where Postgres gives it a meaning of its own, or
+    /// <see langword="null" />: <c>temp_file_limit</c>'s -1 is no limit, a logging threshold's -1 is off, and <c>wal_buffers</c>'
+    /// -1 sizes it from <c>shared_buffers</c>.
+    /// </summary>
+    internal static string? Meaning(string name, string value) => (name, value) switch
+    {
+        ("temp_file_limit", "-1") => "no limit",
+        ("log_temp_files" or "log_min_duration_statement" or "log_autovacuum_min_duration" or "log_autoanalyze_min_duration", "-1") => "off",
+        ("wal_buffers", "-1") => "sized from shared_buffers",
+        _ => null,
+    };
+
     /// <summary>
     /// <paramref name="value" /> in <paramref name="unit" />: a size in bytes' largest whole unit, a time in the largest unit it
     /// divides into, and anything else as Postgres spells it with its unit after it.

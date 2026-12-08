@@ -347,6 +347,7 @@ public class VersionMatrixLiveTests(PostgresVersionMatrix matrix)
         [PostgresFeature.WaitEventsView] = Relation("pg_catalog.pg_wait_events"),
         [PostgresFeature.MaintainRole] = Role("pg_maintain"),
         [PostgresFeature.TransactionTimeout] = Setting("transaction_timeout"),
+        [PostgresFeature.HugePagesStatus] = Setting("huge_pages_status"),
         [PostgresFeature.RelAllFrozen] = Column("pg_catalog.pg_class", "relallfrozen"),
         [PostgresFeature.VacuumMaxThreshold] = Setting("autovacuum_vacuum_max_threshold"),
         [PostgresFeature.PgStatIoBytes] = Column("pg_catalog.pg_stat_io", "read_bytes"),
@@ -381,6 +382,7 @@ public class VersionMatrixLiveTests(PostgresVersionMatrix matrix)
         [PostgresFeature.StatementsParallelWorkers] = Column("public.pg_stat_statements", "parallel_workers_launched"),
         [PostgresFeature.WaitTypeBufferRenamed] = null,
         [PostgresFeature.SubscriptionSyncTableErrorCount] = Column("pg_catalog.pg_stat_subscription_stats", "sync_table_error_count"),
+        [PostgresFeature.AutoanalyzeLogDuration] = Setting("log_autoanalyze_min_duration"),
     };
 
     private static async Task<bool> PresentAsync(NpgsqlConnection connection, PostgresFeature feature)

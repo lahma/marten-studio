@@ -14,12 +14,15 @@ The eighth preview of 3.0.
   (`hash_mem_multiplier`, `temp_file_limit`, `temp_buffers`, `huge_pages`, `jit_above_cost`, `jit_inline_above_cost`,
   `jit_optimize_above_cost`, `max_parallel_workers_per_gather`, `max_parallel_workers`, `max_worker_processes`,
   `max_parallel_maintenance_workers`, `parallel_setup_cost`, `parallel_tuple_cost`, `min_parallel_table_scan_size`,
-  `min_parallel_index_scan_size`, `join_collapse_limit`, `from_collapse_limit`, `geqo_threshold`, `plan_cache_mode`), and beside them
-  `wal_buffers`, `checkpoint_completion_target`, `max_standby_streaming_delay`, `deadlock_timeout`, `vacuum_cost_limit` and
-  `vacuum_cost_delay` (what an `autovacuum_*` setting of -1 falls back to), the four `vacuum_*freeze_*_age` settings, `track_functions` and
-  whether spills, lock waits, slow statements and autovacuum runs are logged (`log_temp_files`, `log_lock_waits`,
-  `log_min_duration_statement`, `log_autovacuum_min_duration`) (#170). On Aurora each says where it is set. A snapshot keeps
-  `schemaVersion` 1: its `settings` section only gains rows, which compare-with-earlier shows as new settings. No check changes.
+  `min_parallel_index_scan_size`, `join_collapse_limit`, `from_collapse_limit`, `geqo`, `geqo_threshold`, `plan_cache_mode`), and beside
+  them `huge_pages_status` (17 and later: whether `shared_buffers` is in huge pages, which `huge_pages = try` cannot say), `wal_buffers`,
+  `checkpoint_completion_target`, `max_standby_streaming_delay`, `deadlock_timeout`, `vacuum_cost_limit` and `vacuum_cost_delay` (what an
+  `autovacuum_*` setting of -1 falls back to), the four `vacuum_*freeze_*_age` settings, `track_functions` and whether spills, lock waits,
+  slow statements and autovacuum runs are logged (`log_temp_files`, `log_lock_waits`, `log_min_duration_statement`,
+  `log_autovacuum_min_duration`, and on 19, where that one logs only vacuum runs, `log_autoanalyze_min_duration`) (#170). The Server
+  page says what a value of -1 means for `temp_file_limit` (no limit), the logging thresholds (off) and `wal_buffers`, and that
+  `huge_pages_status` is reported by the server rather than set. On Aurora each says where it is set. A snapshot keeps `schemaVersion` 1:
+  its `settings` section only gains rows, which compare-with-earlier shows as new settings. No check changes.
 
 # 3.0.0-preview.7
 
