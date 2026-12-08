@@ -56,6 +56,7 @@ public class PostgresFeaturesTests
         (PostgresFeature.MaintainRole, 170000),
         (PostgresFeature.ExplainGenerationObject, 170000),
         (PostgresFeature.TransactionTimeout, 170000),
+        (PostgresFeature.HugePagesStatus, 170000),
         (PostgresFeature.ExplainMemory, 170000),
         (PostgresFeature.ExplainSerialize, 170000),
         (PostgresFeature.RelAllFrozen, 180000),
@@ -83,6 +84,7 @@ public class PostgresFeaturesTests
         (PostgresFeature.MaxLocksDefault128, 190000),
         (PostgresFeature.WaitTypeBufferRenamed, 190000),
         (PostgresFeature.SubscriptionSyncTableErrorCount, 190000),
+        (PostgresFeature.AutoanalyzeLogDuration, 190000),
     ];
 
     [Theory]

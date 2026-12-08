@@ -156,6 +156,12 @@ internal enum PostgresFeature
     TransactionTimeout,
 
     /// <summary>
+    /// The <c>huge_pages_status</c> setting: whether <c>shared_buffers</c> is in huge pages (<c>on</c>, <c>off</c> or <c>unknown</c>),
+    /// which <c>huge_pages = try</c> does not say. The PostgreSQL 17 release notes ("Add server variable huge_pages_status") (#170).
+    /// </summary>
+    HugePagesStatus,
+
+    /// <summary>
     /// <c>EXPLAIN (MEMORY)</c>: the memory planning used, in bytes. The PostgreSQL 17 release notes ("Add EXPLAIN option MEMORY"),
     /// and the matrix's own <c>explain (memory)</c>; 0.9's Plan page offers the option only where it is accepted.
     /// </summary>
@@ -285,6 +291,12 @@ internal enum PostgresFeature
     /// <c>sync_seq_error_count</c> (19 release notes, E.1.2 and E.1.3.1.3).
     /// </summary>
     SubscriptionSyncTableErrorCount,
+
+    /// <summary>
+    /// The <c>log_autoanalyze_min_duration</c> setting: autovacuum's analyze runs are logged by a setting of their own, and
+    /// <c>log_autovacuum_min_duration</c> logs only its vacuum runs (19 release notes) (#170).
+    /// </summary>
+    AutoanalyzeLogDuration,
 }
 
 /// <summary>One gate: a feature and the first <c>server_version_num</c> that has it.</summary>
@@ -368,6 +380,7 @@ internal static class PostgresFeatures
         new(PostgresFeature.MaintainRole, 170000),
         new(PostgresFeature.ExplainGenerationObject, 170000),
         new(PostgresFeature.TransactionTimeout, 170000),
+        new(PostgresFeature.HugePagesStatus, 170000),
         new(PostgresFeature.ExplainMemory, 170000),
         new(PostgresFeature.ExplainSerialize, 170000),
 
@@ -399,6 +412,7 @@ internal static class PostgresFeatures
         new(PostgresFeature.MaxLocksDefault128, 190000),
         new(PostgresFeature.WaitTypeBufferRenamed, 190000),
         new(PostgresFeature.SubscriptionSyncTableErrorCount, 190000),
+        new(PostgresFeature.AutoanalyzeLogDuration, 190000),
     ];
 
     private static readonly Dictionary<PostgresFeature, int> SinceByFeature = Gates.ToDictionary(static x => x.Feature, static x => x.Since);

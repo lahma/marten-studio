@@ -7,7 +7,11 @@ namespace DataStudio.Postgres.Services.Server;
 /// The feature whose release first has the setting, or <see langword="null" /> for one every supported release has - so that
 /// a server older than that says "needs PostgreSQL N" rather than "hidden from this role".
 /// </param>
-internal sealed record CuratedSetting(string Name, string Group, PostgresFeature? Since = null);
+/// <param name="Reported">
+/// Whether the server reports the value rather than anyone setting it (<c>pg_settings.context = 'internal'</c>, as
+/// <c>huge_pages_status</c>): the page then says so instead of where it changes.
+/// </param>
+internal sealed record CuratedSetting(string Name, string Group, PostgresFeature? Since = null, bool Reported = false);
 
 /// <summary>A family of settings the page shows whole: every <c>pg_settings</c> row whose name starts with the prefix.</summary>
 /// <param name="Prefix">What each member's name starts with (<c>autovacuum</c>, <c>enable_</c>).</param>
@@ -44,7 +48,8 @@ internal sealed record CuratedSettingFamily(string Prefix, string Group)
 /// thresholds), runs without parallel workers (the per-gather limit, the pool it draws on and the costs and sizes that decide a
 /// parallel plan) or picks its join order (<c>join_collapse_limit</c>, <c>from_collapse_limit</c>, <c>geqo_threshold</c>); what
 /// an <c>autovacuum_*</c> setting of -1 falls back to (the <c>vacuum_cost_*</c> pair); and whether spills, lock waits, slow
-/// statements and autovacuum runs are logged (#170).
+/// statements and autovacuum runs are logged - on 19 autovacuum's analyze runs by a setting of their own (#170). Whether
+/// <c>shared_buffers</c> is in huge pages is <c>huge_pages_status</c>'s answer from 17, which <c>huge_pages = try</c> cannot give.
 /// </para>
 /// </remarks>
 internal static class ServerSettingsCatalog
@@ -58,6 +63,7 @@ internal static class ServerSettingsCatalog
         // memory
         new("shared_buffers", "memory"),
         new("huge_pages", "memory"),
+        new("huge_pages_status", "memory", PostgresFeature.HugePagesStatus, Reported: true),
         new("work_mem", "memory"),
         new("hash_mem_multiplier", "memory"),
         new("maintenance_work_mem", "memory"),
@@ -116,6 +122,7 @@ internal static class ServerSettingsCatalog
         new("plan_cache_mode", "planner"),
         new("join_collapse_limit", "planner"),
         new("from_collapse_limit", "planner"),
+        new("geqo", "planner"),
         new("geqo_threshold", "planner"),
         new("jit", "planner"),
         new("jit_above_cost", "planner"),
@@ -147,6 +154,7 @@ internal static class ServerSettingsCatalog
         new("log_lock_waits", "statistics"),
         new("log_temp_files", "statistics"),
         new("log_autovacuum_min_duration", "statistics"),
+        new("log_autoanalyze_min_duration", "statistics", PostgresFeature.AutoanalyzeLogDuration),
     ];
 
     /// <summary>The families shown whole: every <c>autovacuum*</c> setting, and every <c>enable_*</c> planner switch.</summary>
@@ -161,6 +169,10 @@ internal static class ServerSettingsCatalog
 
     /// <summary>The families as <c>LIKE</c> patterns.</summary>
     public static IReadOnlyList<string> Patterns { get; } = [.. Families.Select(static x => x.Pattern)];
+
+    /// <summary>Whether the server reports <paramref name="name" />'s value rather than anyone setting it (<see cref="CuratedSetting.Reported" />).</summary>
+    public static bool IsReported(string name) =>
+        Settings.Any(x => x.Reported && string.Equals(x.Name, name, StringComparison.Ordinal));
 
     /// <summary>The group of <paramref name="name" />: its own entry's, or its family's, or <see langword="null" />.</summary>
     public static string? GroupOf(string name)

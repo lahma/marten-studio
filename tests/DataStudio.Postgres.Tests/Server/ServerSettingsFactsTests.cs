@@ -13,7 +13,7 @@ public class ServerSettingsFactsTests
     /// <summary>The curated table, as it ships: every name with its group. A change here is a change of what the page shows.</summary>
     private static readonly (string Name, string Group)[] Pinned =
     [
-        ("shared_buffers", "memory"), ("huge_pages", "memory"), ("work_mem", "memory"), ("hash_mem_multiplier", "memory"),
+        ("shared_buffers", "memory"), ("huge_pages", "memory"), ("huge_pages_status", "memory"), ("work_mem", "memory"), ("hash_mem_multiplier", "memory"),
         ("maintenance_work_mem", "memory"), ("temp_buffers", "memory"), ("temp_file_limit", "memory"), ("effective_cache_size", "memory"),
         ("max_locks_per_transaction", "memory"), ("max_prepared_transactions", "memory"),
         ("max_connections", "connections"), ("superuser_reserved_connections", "connections"), ("reserved_connections", "connections"),
@@ -29,7 +29,7 @@ public class ServerSettingsFactsTests
         ("vacuum_multixact_freeze_min_age", "vacuum"), ("vacuum_multixact_freeze_table_age", "vacuum"), ("vacuum_failsafe_age", "vacuum"),
         ("vacuum_multixact_failsafe_age", "vacuum"),
         ("random_page_cost", "planner"), ("seq_page_cost", "planner"), ("default_statistics_target", "planner"), ("plan_cache_mode", "planner"),
-        ("join_collapse_limit", "planner"), ("from_collapse_limit", "planner"), ("geqo_threshold", "planner"), ("jit", "planner"),
+        ("join_collapse_limit", "planner"), ("from_collapse_limit", "planner"), ("geqo", "planner"), ("geqo_threshold", "planner"), ("jit", "planner"),
         ("jit_above_cost", "planner"), ("jit_inline_above_cost", "planner"), ("jit_optimize_above_cost", "planner"),
         ("max_parallel_workers_per_gather", "planner"), ("max_parallel_maintenance_workers", "planner"), ("max_parallel_workers", "planner"),
         ("max_worker_processes", "planner"), ("parallel_setup_cost", "planner"), ("parallel_tuple_cost", "planner"),
@@ -39,6 +39,7 @@ public class ServerSettingsFactsTests
         ("track_wal_io_timing", "statistics"), ("track_functions", "statistics"), ("track_activity_query_size", "statistics"),
         ("compute_query_id", "statistics"), ("shared_preload_libraries", "statistics"), ("log_min_duration_statement", "statistics"),
         ("log_lock_waits", "statistics"), ("log_temp_files", "statistics"), ("log_autovacuum_min_duration", "statistics"),
+        ("log_autoanalyze_min_duration", "statistics"),
     ];
 
     [Fact]
@@ -79,10 +80,20 @@ public class ServerSettingsFactsTests
     public void The_settings_gated_on_a_release_name_it()
     {
         ServerSettingsCatalog.Settings.Where(static x => x.Since is not null).Select(static x => (x.Name, x.Since!.Value)).Should().Equal(
+            ("huge_pages_status", PostgresFeature.HugePagesStatus),
             ("reserved_connections", PostgresFeature.ReservedConnections),
             ("transaction_timeout", PostgresFeature.TransactionTimeout),
             ("vacuum_failsafe_age", PostgresFeature.VacuumFailsafeAge),
-            ("vacuum_multixact_failsafe_age", PostgresFeature.VacuumFailsafeAge));
+            ("vacuum_multixact_failsafe_age", PostgresFeature.VacuumFailsafeAge),
+            ("log_autoanalyze_min_duration", PostgresFeature.AutoanalyzeLogDuration));
+    }
+
+    [Fact]
+    public void Only_the_setting_the_server_reports_is_marked_reported()
+    {
+        ServerSettingsCatalog.Settings.Where(static x => x.Reported).Select(static x => x.Name).Should().Equal("huge_pages_status");
+        ServerSettingsCatalog.IsReported("huge_pages_status").Should().BeTrue();
+        ServerSettingsCatalog.IsReported("huge_pages").Should().BeFalse();
     }
 
     // ---- The facts' rows --------------------------------------------------------------------------------------------
@@ -206,6 +217,35 @@ public class ServerSettingsFactsTests
     public void A_value_is_printed_in_the_largest_unit_it_divides_into(string value, string? unit, string expected)
     {
         ServerSettingText.Format(value, unit).Should().Be(expected);
+    }
+
+    /// <summary>A value Postgres gives a meaning of its own says the meaning first, with the value kept beside it (#170).</summary>
+    [Theory]
+    [InlineData("temp_file_limit", "-1", "kB", "no limit (-1)")]
+    [InlineData("log_temp_files", "-1", "kB", "off (-1)")]
+    [InlineData("log_min_duration_statement", "-1", "ms", "off (-1)")]
+    [InlineData("log_autovacuum_min_duration", "-1", "ms", "off (-1)")]
+    [InlineData("log_autoanalyze_min_duration", "-1", "ms", "off (-1)")]
+    [InlineData("wal_buffers", "-1", "8kB", "sized from shared_buffers (-1)")]
+    [InlineData("temp_file_limit", "1048576", "kB", "1 GB")]
+    [InlineData("log_temp_files", "0", "kB", "0 bytes")]
+    [InlineData("work_mem", "-1", "kB", "-1 (kB)")]
+    public void A_value_with_a_meaning_of_its_own_says_it_first(string name, string value, string unit, string expected)
+    {
+        ServerSettingText.Format(name, value, unit).Should().Be(expected);
+    }
+
+    [Fact]
+    public void A_setting_the_server_reports_says_so_instead_of_where_it_changes()
+    {
+        ServerSettingLine line = ServerPageService.Line(
+            new ServerSettingRow("huge_pages_status", "memory", ServerSettingState.Read,
+                new ServerSettingValue("huge_pages_status", "off", null, "default", false, "internal", "off")),
+            SelfHosted,
+            "probe");
+
+        line.Value.Should().Be("off");
+        line.WhereItChanges.Should().Be(ServerPageService.ReportedSentence);
     }
 
     [Fact]

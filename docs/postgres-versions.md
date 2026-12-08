@@ -66,7 +66,8 @@ start time and a counter that went down.
 
 **On 17 you also get** the `pg_stat_checkpointer` view; a slot's `inactive_since` and `invalidation_reason`; vacuum
 progress per index; `pg_stat_statements`' renamed I/O-time columns (`shared_blk_read_time` and the rest); the
-`pg_wait_events` view; the `pg_maintain` role; and EXPLAIN's JIT timings as an object.
+`pg_wait_events` view; the `pg_maintain` role; EXPLAIN's JIT timings as an object; and `huge_pages_status`, which the Server
+page shows beside `huge_pages`: whether `shared_buffers` is in huge pages.
 
 **On 18 you also get** `pg_class.relallfrozen` and `autovacuum_vacuum_max_threshold`, which change when autovacuum
 runs; `pg_stat_io`'s byte counters and its WAL rows (and `pg_stat_wal` loses its write and sync columns - the studio
@@ -106,8 +107,9 @@ catalog and the statistics views only, so nothing here locks what it lists:
 (`pg_stat_autovacuum_scores`), multixact usage (`pg_get_multixact_stats()`) and the `pg_stat_lock` view. The studio also
 knows what else 19 changes: JIT is off by default (so the JIT-share check usually has nothing to judge),
 `max_locks_per_transaction` defaults to 128 and the lock table is sized differently, the `BUFFERPIN` wait type is renamed
-`BUFFER`, and `pg_stat_subscription_stats.sync_error_count` is renamed `sync_table_error_count`. Nothing the studio ships
-names either renamed literal.
+`BUFFER`, `pg_stat_subscription_stats.sync_error_count` is renamed `sync_table_error_count`, and autovacuum's analyze runs
+are logged by `log_autoanalyze_min_duration`, which the Server page shows beside `log_autovacuum_min_duration` (that one
+logs only its vacuum runs on 19). Nothing the studio ships names either renamed literal.
 
 **What the studio reads on 19, and where.** Each is absent below 19 - not a column of dashes, not an error; a view or
 function that only 19 has is never named in a statement sent to an older server - and reads the catalog and the statistics views only, so nothing here locks what it lists. Each
