@@ -18,6 +18,7 @@
     "checks": []
   },
   "storage": null,
+  "indexes": null,
   "statements": null,
   "settings": null,
   "connections": null,

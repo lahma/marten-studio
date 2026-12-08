@@ -159,6 +159,7 @@ namespace DataStudio.Postgres
         public bool Connections { get; init; }
         public bool Findings { get; init; }
         public bool IncludeActivity { get; init; }
+        public bool Indexes { get; init; }
         public bool RunDeeperChecks { get; init; }
         public bool Settings { get; init; }
         public bool Statements { get; init; }
@@ -183,6 +184,7 @@ namespace DataStudio.Postgres
         public System.DateTimeOffset? FindingsMeasuredAt { get; init; }
         public int FindingsWithheld { get; init; }
         public System.DateTimeOffset GeneratedAt { get; init; }
+        public DataStudio.Postgres.PostgresIndexesSection? Indexes { get; init; }
         public DataStudio.Postgres.PostgresReadOutcome Outcome { get; init; }
         public string Producer { get; init; }
         public string? Reason { get; init; }
@@ -252,6 +254,51 @@ namespace DataStudio.Postgres
         public string StudioPath { get; init; }
         public string? Subject { get; init; }
         public string Title { get; init; }
+    }
+    public sealed record PostgresIndex : System.IEquatable<DataStudio.Postgres.PostgresIndex>
+    {
+        public PostgresIndex() { }
+        public string AccessMethod { get; init; }
+        public string? BuildPhase { get; init; }
+        public long Bytes { get; init; }
+        public string? Definition { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> IncludeColumns { get; init; }
+        public bool IsPartial { get; init; }
+        public bool IsPrimaryKey { get; init; }
+        public bool IsUnique { get; init; }
+        public bool IsValid { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> KeyColumns { get; init; }
+        public System.DateTimeOffset? LastScan { get; init; }
+        public string Name { get; init; }
+        public DataStudio.Postgres.PostgresIndexOrigin Origin { get; init; }
+        public long? Scans { get; init; }
+        public string Schema { get; init; }
+        public string Table { get; init; }
+    }
+    public enum PostgresIndexOrigin
+    {
+        PrimaryKey = 0,
+        Structural = 1,
+        Declared = 2,
+        EventStore = 3,
+        Managed = 4,
+        Ignored = 5,
+        Undeclared = 6,
+        Host = 7,
+        StoreManaged = 8,
+    }
+    public sealed record PostgresIndexesSection : System.IEquatable<DataStudio.Postgres.PostgresIndexesSection>
+    {
+        public PostgresIndexesSection() { }
+        public string? Coverage { get; init; }
+        public System.Collections.Generic.IReadOnlyList<DataStudio.Postgres.PostgresIndex> Indexes { get; init; }
+        public int IndexesLeftOut { get; init; }
+        public System.DateTimeOffset MeasuredAt { get; init; }
+        public DataStudio.Postgres.PostgresReadOutcome Outcome { get; init; }
+        public string? Reason { get; init; }
+        public bool SizesAreEstimates { get; init; }
+        public System.DateTimeOffset? StatisticsSince { get; init; }
+        public int UndeparsedTables { get; init; }
     }
     public enum PostgresPage
     {

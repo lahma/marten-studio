@@ -94,6 +94,7 @@ public class SnapshotMenuTests
             services.AddSingleton<IServerPageService>(new FakeServer());
             services.AddSingleton<IReplicationService>(new FakeReplication());
             services.AddSingleton(new HealthCheckRegistry(PostgresDescriptor.Instance));
+            services.AddScoped<IVisitorIndexInventory>(static _ => new NoIndexes());
             services.AddScoped<VisitorSnapshotBuilder>();
             more?.Invoke(services);
         });

@@ -79,7 +79,7 @@ internal sealed class VisitorSnapshotBuilder
     private readonly ISessionActivityService sessions;
     private readonly IReplicationService replication;
     private readonly IConnectionInsightService connection;
-    private readonly VisitorIndexInventory indexes;
+    private readonly IVisitorIndexInventory indexes;
     private readonly HealthCheckRegistry registry;
     private readonly IStudioSettings settings;
     private readonly StudioDescriptor descriptor;
@@ -105,7 +105,7 @@ internal sealed class VisitorSnapshotBuilder
         ISessionActivityService sessions,
         IReplicationService replication,
         IConnectionInsightService connection,
-        VisitorIndexInventory indexes,
+        IVisitorIndexInventory indexes,
         HealthCheckRegistry registry,
         IStudioSettings settings,
         StudioDescriptor descriptor,
