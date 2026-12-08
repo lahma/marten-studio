@@ -273,8 +273,9 @@ replay, the archiver, WAL volume, checkpoints, I/O by backend type and tablespac
 `ViewDatabaseActivity`.
 
 **Server** (System, `/studio/postgres/server`) — the server's version, platform and uptime, what the studio's reading role can
-see grant by grant, a curated view of its settings, the extensions it uses and what stands in their way, and the
-security posture.
+see grant by grant, a curated view of its settings (memory and what decides a spill, connections and timeouts, WAL and checkpoints,
+vacuum, the planner with JIT and parallel workers, I/O, statistics and logging), the extensions it uses and what stands in their way,
+and the security posture.
 
 > **Seeing replication lag.** On a primary, `pg_stat_replication` shows a standby's positions and lag only to a role
 > with `pg_read_all_stats`, which `pg_monitor` includes. Any other role sees a sender's process id, role and application
