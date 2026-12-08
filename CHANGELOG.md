@@ -299,6 +299,18 @@ candidates (Marten 10.0.0-rc.3, WolverineFx.Kafka 7.0.0-rc.1); 3.0.0 follows the
   always-present metadata columns.
 - The Health page's finding prose wraps a long name instead of widening the page.
 
+# 2.0.4
+
+2.0.4 fixes what the Marten module's Tenants page says on a store of several databases. No public type or member moves; the seven packages
+are at 2.0.4.
+
+- **Fix, Marten module:** the Tenants page no longer labels a per-tenant database's untenanted collections "Shared by every tenant". The footer
+  shows only on a store with one database, and a database that is one tenant's alone counts its untenanted collections in that tenant's row. For
+  any other database on a store of several, the page says in one sentence that a tenant's row counts such collections only where its database is
+  that tenant's alone, and that the others are counted on their database's own pages. Before, on a store of several databases the footer read the
+  selected database's untenanted collections and called them every tenant's, and its figure changed with the selected database (every release
+  since 1.2.0).
+
 # 2.0.3
 
 2.0.3 fixes three faults every 2.0 release has: the document editor's check of a save, the Documents page's recent list on a conjoined Marten
