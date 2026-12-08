@@ -202,6 +202,7 @@ public class StudioEndpointsTest
         patterns.Should().Contain("/ops/marten/_framework/opaque-redirect");
         patterns.Should().Contain("/ops/marten/_framework/{**file}");
         patterns.Should().Contain("/ops/marten/_content/DataStudio/{**path}");
+        patterns.Should().Contain("/ops/marten/_content/{**file}");
         patterns.Should().Contain("_content/DataStudio/{**path}");
     }
 
@@ -230,6 +231,8 @@ public class StudioEndpointsTest
             .Metadata.GetMetadata<IAuthorizeData>()!.Policy.Should().Be("studio-policy");
         endpoints.First(x => x.RoutePattern.RawText == "/ops/marten/_framework/{**file}")
             .Metadata.GetMetadata<IAuthorizeData>()!.Policy.Should().Be("studio-policy");
+        endpoints.First(x => x.RoutePattern.RawText == "/ops/marten/_content/{**file}")
+            .Metadata.GetMetadata<IAuthorizeData>()!.Policy.Should().Be("studio-policy");
         endpoints.First(x => x.RoutePattern.RawText == "/ops/marten/_content/DataStudio/{**path}")
             .Metadata.GetMetadata<IAuthorizeData>()!.Policy.Should().Be("studio-policy");
     }
@@ -252,9 +255,11 @@ public class StudioEndpointsTest
         // FallbackPolicy, because a studio without its stylesheet is not a security win.
         endpoints.First(x => x.RoutePattern.RawText == "/ops/marten/_framework/blazor.web.js")
             .Metadata.GetMetadata<IAllowAnonymous>().Should().NotBeNull();
-        // The host's own files are not package content: the studio does not opt this forward out, so the caller's statement
-        // about the mapping and the host's FallbackPolicy govern it as they govern the page that imports them.
+        // The host's own files are not package content: the studio does not opt these forwards out, so the caller's statement
+        // about the mapping and the host's FallbackPolicy govern them as they govern the page that imports them.
         endpoints.First(x => x.RoutePattern.RawText == "/ops/marten/_framework/{**file}")
+            .Metadata.GetMetadata<IAllowAnonymous>().Should().BeNull();
+        endpoints.First(x => x.RoutePattern.RawText == "/ops/marten/_content/{**file}")
             .Metadata.GetMetadata<IAllowAnonymous>().Should().BeNull();
         endpoints.First(x => x.RoutePattern.RawText == "/ops/marten/_content/DataStudio/{**path}")
             .Metadata.GetMetadata<IAllowAnonymous>().Should().NotBeNull();
@@ -673,9 +678,11 @@ public class StudioEndpointsTest
         patterns.Where(x => x?.StartsWith("/_blazor", StringComparison.Ordinal) == true).Should().BeEmpty();
         patterns.Should().NotContain("/_framework/opaque-redirect");
         patterns.Should().NotContain("/_framework/{**file}");
+        patterns.Should().NotContain("/_content/{**file}");
 
         patterns.Should().Contain("/studio");
         patterns.Should().Contain("/studio/_framework/{**file}");
+        patterns.Should().Contain("/studio/_content/{**file}");
         patterns.Should().Contain("/studio/_blazor/negotiate");
         patterns.Should().Contain("/studio/_framework/opaque-redirect");
         patterns.Should().Contain("/studio/_framework/blazor.web.js");
@@ -948,16 +955,18 @@ public class StudioEndpointsTest
     }
 
     /// <summary>
-    /// The forward of the host's own <c>_framework</c> files is part of what the builder governs: the caller's
-    /// <c>RequireAuthorization()</c> reaches it as it reaches the pages and the circuit (1.2-NET11-FIX).
+    /// The forwards of the host's own <c>_framework</c> and <c>_content</c> files are part of what the builder governs: the caller's
+    /// <c>RequireAuthorization()</c> reaches them as it reaches the pages and the circuit (1.2-NET11-FIX, #164).
     /// </summary>
-    [Fact]
-    public async Task The_builders_authorization_reaches_the_framework_file_forward()
+    [Theory]
+    [InlineData("_framework")]
+    [InlineData("_content")]
+    public async Task The_builders_authorization_reaches_the_host_file_forwards(string folder)
     {
         await using var app = CreateApp();
         app.MapDataStudio().RequireAuthorization("x");
 
-        var forward = GetRouteEndpoints(app).Single(x => x.RoutePattern.RawText == "/studio/_framework/{**file}");
+        var forward = GetRouteEndpoints(app).Single(x => x.RoutePattern.RawText == "/studio/" + folder + "/{**file}");
 
         forward.Metadata.GetOrderedMetadata<IAuthorizeData>().Should().Contain(x => x.Policy == "x");
         forward.Metadata.GetMetadata<IAllowAnonymous>().Should().BeNull();

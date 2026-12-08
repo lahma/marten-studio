@@ -180,28 +180,39 @@ public class PostgresEndpointsTests
     }
 
     /// <summary>
-    /// A path that could climb out of <c>_framework</c> is a 404 that never reaches the web root's file provider, and so is
-    /// a file the host does not have. The rows are the request paths as the server sees them <em>after</em> decoding
-    /// (<c>%2e%2e/</c> is <c>../</c>, <c>%5C</c> a backslash, <c>%00</c> a NUL), and they are sent through the test server
-    /// directly: an ordinary client <see cref="Uri" /> would fold <c>../</c> away before it was sent and never reach the
-    /// guard. The recording provider proves the guard, not the router, refused them.
+    /// A path that could climb out of a forwarded folder (<c>_framework</c>, or <c>_content</c> since #164) is a 404 that never
+    /// reaches the web root's file provider, and so is a file the host does not have. The rows are the request paths below the
+    /// folder as the server sees them <em>after</em> decoding (<c>%2e%2e/</c> is <c>../</c>, <c>%5C</c> a backslash, <c>%00</c> a
+    /// NUL), and they are sent through the test server directly: an ordinary client <see cref="Uri" /> would fold <c>../</c> away
+    /// before it was sent and never reach the guard. The recording provider proves the guard, not the router, refused them.
     /// </summary>
     [Theory]
-    [InlineData("/studio/_framework/nothing-serves-this.js")]
-    [InlineData("/studio/_framework/../../appsettings.json")]
-    [InlineData("/studio/_framework/nested/../../appsettings.json")]
-    [InlineData("/studio/_framework/..\\..\\appsettings.json")]
-    [InlineData("/studio/_framework/nested/..\\..\\appsettings.json")]
-    [InlineData("/studio/_framework/a\0b.js")]
-    [InlineData("/studio/_framework/a\\b.js")]
-    [InlineData("/studio/_framework//appsettings.json")]
-    [InlineData("/studio/_framework/%2e%2e/appsettings.json")]
-    [InlineData("/studio/_framework/nested")]
-    public async Task A_framework_file_the_host_does_not_serve_and_any_path_that_climbs_is_404_never_500(string path)
+    [InlineData("_framework", "nothing-serves-this.js")]
+    [InlineData("_framework", "../../appsettings.json")]
+    [InlineData("_framework", "nested/../../appsettings.json")]
+    [InlineData("_framework", "..\\..\\appsettings.json")]
+    [InlineData("_framework", "nested/..\\..\\appsettings.json")]
+    [InlineData("_framework", "a\0b.js")]
+    [InlineData("_framework", "a\\b.js")]
+    [InlineData("_framework", "/appsettings.json")]
+    [InlineData("_framework", "%2e%2e/appsettings.json")]
+    [InlineData("_framework", "nested")]
+    [InlineData("_content", "Nothing.Serves/this.js")]
+    [InlineData("_content", "../../appsettings.json")]
+    [InlineData("_content", "nested/../../appsettings.json")]
+    [InlineData("_content", "..\\..\\appsettings.json")]
+    [InlineData("_content", "nested/..\\..\\appsettings.json")]
+    [InlineData("_content", "a\0b.js")]
+    [InlineData("_content", "a\\b.js")]
+    [InlineData("_content", "/appsettings.json")]
+    [InlineData("_content", "%2e%2e/appsettings.json")]
+    [InlineData("_content", "nested")]
+    public async Task A_file_the_host_does_not_serve_and_any_path_that_climbs_is_404_never_500(string folder, string file)
     {
+        string path = "/studio/" + folder + "/" + file;
         RecordingFileProvider webRoot = new(new TestFileProvider(new Dictionary<string, byte[]>
         {
-            ["_framework/nested/other.js"] = "// other"u8.ToArray(),
+            [folder + "/nested/other.js"] = "// other"u8.ToArray(),
             ["appsettings.json"] = "{ \"secret\": true }"u8.ToArray(),
         }));
         await using WebApplication app = CreateApp(configureBuilder: builder => builder.Environment.WebRootFileProvider = webRoot);
@@ -223,15 +234,15 @@ public class PostgresEndpointsTests
                 },
                 Token);
 
-            matched.Should().Be("/studio/_framework/{**file}", "the row must reach the forward's guard, not be routed elsewhere");
+            matched.Should().Be("/studio/" + folder + "/{**file}", "the row must reach the forward's guard, not be routed elsewhere");
             response.Response.StatusCode.Should().Be(StatusCodes.Status404NotFound);
             using StreamReader reader = new(response.Response.Body);
             (await reader.ReadToEndAsync(Token)).Should().NotContain("secret");
-            webRoot.Asked.Should().NotContain(static x => x.Contains("..", StringComparison.Ordinal)
+            webRoot.Asked.Should().NotContain(x => x.Contains("..", StringComparison.Ordinal)
                     || x.Contains('\\', StringComparison.Ordinal)
                     || x.Contains('\0', StringComparison.Ordinal)
                     || x.Contains("//", StringComparison.Ordinal)
-                    || x == "appsettings.json" || x == "_framework/appsettings.json",
+                    || x == "appsettings.json" || x == folder + "/appsettings.json",
                 "the guard refuses these before the provider is asked");
         }
         finally
@@ -309,16 +320,133 @@ public class PostgresEndpointsTests
         }
     }
 
+    // -------------------------------------------------------------------------------------------
+    // Every other package's static web assets: the _content forward (#164)
+    // -------------------------------------------------------------------------------------------
+
+    /// <summary>A referenced Razor class library's JS initializer below <c>_content/</c>, fingerprinted, as the page lists it.</summary>
+    private const string PackageInitializer = "Other.Library/Other.Library.jkpf97q80t.lib.module.js";
+
     /// <summary>
-    /// At a root mount the relative <c>_framework</c> requests already reach the host's own files, so the forward is not mapped:
-    /// a <c>/_framework/{**file}</c> endpoint of the studio's would stand on the host's route space (1.2-SEC-FIX).
+    /// Blazor lists the JS initializers of every Razor class library the host references on every Blazor page in the process,
+    /// the studio's included, and the studio-rooted <c>&lt;base href&gt;</c> sends their imports under the mount; a 404 on one stops
+    /// <c>Blazor.start</c>, so the circuit never starts (#164). Whatever the host serves at <c>/_content/{file}</c> is served under
+    /// the mount, at the top level of a package's folder and nested.
+    /// </summary>
+    [Fact]
+    public async Task Any_package_file_the_host_serves_at_its_root_endpoint_is_served_under_the_mount()
+    {
+        await using WebApplication app = CreateApp();
+
+        // As MapStaticAssets registers them: a literal route per file, with or without the leading slash, for GET and HEAD.
+        app.MapMethods("/_content/" + PackageInitializer, ["GET", "HEAD"], static () => Results.Text("export function afterWebStarted() { }", "text/javascript")).AllowAnonymous();
+        app.MapGet("_content/Other.Library/css/site.css", static () => Results.Text(".other { }", "text/css")).AllowAnonymous();
+        app.MapDataStudio().AllowAnonymous();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpResponseMessage initializer = await client.GetAsync(new Uri("/studio/_content/" + PackageInitializer, UriKind.Relative), Token);
+            initializer.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await initializer.Content.ReadAsStringAsync(Token)).Should().Contain("afterWebStarted");
+
+            using HttpResponseMessage nested = await client.GetAsync(new Uri("/studio/_content/Other.Library/css/site.css", UriKind.Relative), Token);
+            nested.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await nested.Content.ReadAsStringAsync(Token)).Should().Be(".other { }");
+
+            using HttpRequestMessage headRequest = new(HttpMethod.Head, new Uri("/studio/_content/" + PackageInitializer, UriKind.Relative));
+            using HttpResponseMessage head = await client.SendAsync(headRequest, Token);
+            head.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>The other host: <c>UseStaticFiles</c> has no endpoint per file, and the web root has the package's files, as a published application's <c>wwwroot/_content</c> does.</summary>
+    [Fact]
+    public async Task A_package_file_in_the_hosts_web_root_is_served_under_the_mount()
+    {
+        await using WebApplication app = CreateApp(configureBuilder: static builder =>
+            builder.Environment.WebRootFileProvider = new TestFileProvider(new Dictionary<string, byte[]>
+            {
+                ["_content/" + PackageInitializer] = "export function afterWebStarted() { }"u8.ToArray(),
+                ["_content/Other.Library/css/site.css"] = ".other { }"u8.ToArray(),
+            }));
+        app.MapDataStudio("/ops/db").AllowAnonymous();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpResponseMessage initializer = await client.GetAsync(new Uri("/ops/db/_content/" + PackageInitializer, UriKind.Relative), Token);
+            initializer.StatusCode.Should().Be(HttpStatusCode.OK);
+            initializer.Content.Headers.ContentType!.MediaType.Should().Be("text/javascript");
+            (await initializer.Content.ReadAsStringAsync(Token)).Should().Contain("afterWebStarted");
+
+            using HttpResponseMessage nested = await client.GetAsync(new Uri("/ops/db/_content/Other.Library/css/site.css", UriKind.Relative), Token);
+            nested.StatusCode.Should().Be(HttpStatusCode.OK);
+            nested.Content.Headers.ContentType!.MediaType.Should().Be("text/css");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
+    /// The shell's own assets keep their endpoint beside the forward by route precedence (a literal segment beats a catch-all), whatever the
+    /// request's casing: <c>{Path}/_content/DataStudio/…</c> is served by the shell's own handler from this package's files, never by the forward.
+    /// </summary>
+    [Fact]
+    public async Task The_shells_own_assets_keep_their_endpoint_beside_the_package_file_forward()
+    {
+        await using WebApplication app = CreateApp(configureBuilder: WithWebRoot);
+        string? matched = null;
+        app.Use(async (context, next) =>
+        {
+            matched = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
+            await next(context);
+        });
+        app.MapDataStudio().AllowAnonymous();
+
+        List<RouteEndpoint> content = [.. RouteEndpoints(app).Where(static x => x.RoutePattern.RawText!.StartsWith("/studio/_content/", StringComparison.Ordinal))];
+        content.Select(static x => x.RoutePattern.RawText).Should().BeEquivalentTo(["/studio/_content/DataStudio/{**path}", "/studio/_content/{**file}"]);
+
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            string[] paths = ["/studio/_content/DataStudio/css/studio.css", "/studio/_content/datastudio/css/studio.css"];
+            foreach (string path in paths)
+            {
+                matched = null;
+                using HttpResponseMessage stylesheet = await client.GetAsync(new Uri(path, UriKind.Relative), Token);
+                stylesheet.StatusCode.Should().Be(HttpStatusCode.OK, path);
+                (await stylesheet.Content.ReadAsStringAsync(Token)).Should().Be(":root { }", path);
+                matched.Should().Be("/studio/_content/DataStudio/{**path}", "the shell's own endpoint is matched, not the forward ({0})", path);
+            }
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
+    /// At a root mount the relative <c>_framework</c> and <c>_content</c> requests already reach the host's own files, so neither
+    /// forward is mapped: a <c>/_framework/{**file}</c> or <c>/_content/{**file}</c> endpoint of the studio's would stand on the host's
+    /// route space (1.2-SEC-FIX, #164).
     /// </summary>
     /// <remarks>
     /// <c>Path = "/"</c> normalizes to the default mount, so no option spells a root mount today; the guard is on the mapper's own
     /// answer (<c>TrimmedPath</c> empty), which the test reaches by seeding the options' derived-path cache.
     /// </remarks>
     [Fact]
-    public async Task A_root_mount_maps_no_framework_file_forward_and_leaves_the_hosts_own_files_alone()
+    public async Task A_root_mount_maps_no_file_forward_and_leaves_the_hosts_own_files_alone()
     {
         await using WebApplication app = CreateApp(
             configureShell: static options =>
@@ -330,11 +458,14 @@ public class PostgresEndpointsTests
             },
             configureBuilder: WithWebRoot);
         app.MapGet("/_framework/host-own.js", static () => Results.Text("// the host's", "text/javascript")).AllowAnonymous();
+        app.MapGet("/_content/" + PackageInitializer, static () => Results.Text("// the package's", "text/javascript")).AllowAnonymous();
         app.MapDataStudio().AllowAnonymous();
 
         List<string?> patterns = [.. RouteEndpoints(app).Select(static x => x.RoutePattern.RawText)];
         patterns.Should().NotContain(static x => x != null && x.EndsWith("/_framework/{**file}", StringComparison.Ordinal),
             "the host's own _framework files are reached by the host's own routes");
+        patterns.Should().NotContain(static x => x != null && x.EndsWith("/_content/{**file}", StringComparison.Ordinal),
+            "the host's packages' files are reached by the host's own routes");
         patterns.Should().Contain("/_framework/blazor.web.js", "the script is still served, from the host's web root");
 
         await app.StartAsync(Token);
@@ -345,6 +476,10 @@ public class PostgresEndpointsTests
             using HttpResponseMessage own = await client.GetAsync(new Uri("/_framework/host-own.js", UriKind.Relative), Token);
             own.StatusCode.Should().Be(HttpStatusCode.OK);
             (await own.Content.ReadAsStringAsync(Token)).Should().Be("// the host's");
+
+            using HttpResponseMessage package = await client.GetAsync(new Uri("/_content/" + PackageInitializer, UriKind.Relative), Token);
+            package.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await package.Content.ReadAsStringAsync(Token)).Should().Be("// the package's");
 
             using HttpResponseMessage script = await client.GetAsync(new Uri("/_framework/blazor.web.js", UriKind.Relative), Token);
             script.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -360,36 +495,42 @@ public class PostgresEndpointsTests
     // The forward serves the host's files: it is governed as the page that imports them is (1.2-NET11-FIX)
     // -------------------------------------------------------------------------------------------
 
-    /// <summary>Without the option the forward is no anonymous asset endpoint: it says nothing, so the caller and the FallbackPolicy decide.</summary>
-    [Fact]
-    public async Task Without_a_policy_the_framework_file_forward_says_nothing_and_the_builder_governs_it()
+    /// <summary>Without the option a forward is no anonymous asset endpoint: it says nothing, so the caller and the FallbackPolicy decide.</summary>
+    [Theory]
+    [InlineData("_framework")]
+    [InlineData("_content")]
+    public async Task Without_a_policy_a_file_forward_says_nothing_and_the_builder_governs_it(string folder)
     {
+        string forward = "/studio/" + folder + "/{**file}";
+
         await using WebApplication silent = CreateApp();
         silent.MapDataStudio();
-        RouteEndpoint untouched = RouteEndpoints(silent).Single(static x => x.RoutePattern.RawText == "/studio/_framework/{**file}");
+        RouteEndpoint untouched = RouteEndpoints(silent).Single(x => x.RoutePattern.RawText == forward);
         untouched.Metadata.GetMetadata<IAllowAnonymous>().Should().BeNull("the host's files may not be opted out by the studio");
         untouched.Metadata.GetOrderedMetadata<IAuthorizeData>().Should().BeEmpty();
 
         await using WebApplication required = CreateApp();
         required.MapDataStudio().RequireAuthorization("x");
-        RouteEndpoint governed = RouteEndpoints(required).Single(static x => x.RoutePattern.RawText == "/studio/_framework/{**file}");
+        RouteEndpoint governed = RouteEndpoints(required).Single(x => x.RoutePattern.RawText == forward);
         governed.Metadata.GetOrderedMetadata<IAuthorizeData>().Should().Contain(static x => x.Policy == "x");
 
         await using WebApplication anonymous = CreateApp();
         anonymous.MapDataStudio().AllowAnonymous();
-        RouteEndpoint open = RouteEndpoints(anonymous).Single(static x => x.RoutePattern.RawText == "/studio/_framework/{**file}");
+        RouteEndpoint open = RouteEndpoints(anonymous).Single(x => x.RoutePattern.RawText == forward);
         open.Metadata.GetMetadata<IAllowAnonymous>().Should().NotBeNull("the caller said so about the mapping");
     }
 
-    [Fact]
-    public async Task With_the_option_set_the_framework_file_forward_carries_the_studios_policy()
+    [Theory]
+    [InlineData("_framework")]
+    [InlineData("_content")]
+    public async Task With_the_option_set_a_file_forward_carries_the_studios_policy(string folder)
     {
         await using WebApplication governed = CreateApp(
             static options => options.AuthorizationPolicy = "ops",
             configureBuilder: static builder => builder.Services.AddAuthorization(static options => options.AddPolicy("ops", static policy => policy.RequireAssertion(static _ => true))));
         governed.MapDataStudio();
 
-        RouteEndpoint withPolicy = RouteEndpoints(governed).Single(static x => x.RoutePattern.RawText == "/studio/_framework/{**file}");
+        RouteEndpoint withPolicy = RouteEndpoints(governed).Single(x => x.RoutePattern.RawText == "/studio/" + folder + "/{**file}");
 
         withPolicy.Metadata.GetOrderedMetadata<IAuthorizeData>().Should().Contain(static x => x.Policy == "ops");
         withPolicy.Metadata.GetMetadata<IAllowAnonymous>().Should().BeNull();
@@ -462,6 +603,50 @@ public class PostgresEndpointsTests
             using HttpResponseMessage adminUnderMount = await client.SendAsync(underMount, Token);
             adminUnderMount.StatusCode.Should().Be(HttpStatusCode.NotFound, "the studio never serves what the host would refuse");
             (await adminUnderMount.Content.ReadAsStringAsync(Token)).Should().NotContain("host-owned");
+        }
+        finally
+        {
+            await app.StopAsync(Token);
+        }
+    }
+
+    /// <summary>
+    /// A package that puts its own static assets behind a policy of its own, as Quartz.Dashboard does, stays behind it under the mount
+    /// (#164): under a fail-closed <c>FallbackPolicy</c> and a studio mapped with <c>RequireAuthorization()</c>, an anonymous visitor
+    /// gets no package file, and a visitor the studio admits gets one with no metadata of its own and a 404 for one whose own policy
+    /// refuses them, as the host itself answers at the root.
+    /// </summary>
+    [Fact]
+    public async Task A_fail_closed_host_serves_package_files_under_the_mount_only_to_who_the_host_would_serve()
+    {
+        await using WebApplication app = CreateFailClosedApp();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapGet("/_content/" + PackageInitializer, static () => Results.Text("export function afterWebStarted() { }", "text/javascript"));
+        app.MapGet("_content/Gated.Library/Gated.Library.lib.module.js", static () => Results.Text("host-owned gated", "text/javascript")).RequireAuthorization("nobody");
+        app.MapDataStudio().RequireAuthorization();
+        await app.StartAsync(Token);
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+
+            using HttpResponseMessage anonymous = await client.GetAsync(new Uri("/studio/_content/" + PackageInitializer, UriKind.Relative), Token);
+            anonymous.StatusCode.Should().NotBe(HttpStatusCode.OK);
+            (await anonymous.Content.ReadAsStringAsync(Token)).Should().NotContain("afterWebStarted");
+
+            using HttpRequestMessage initializerRequest = AsOperator("/studio/_content/" + PackageInitializer);
+            using HttpResponseMessage initializer = await client.SendAsync(initializerRequest, Token);
+            initializer.StatusCode.Should().Be(HttpStatusCode.OK, "a visitor the studio admits gets the file a file with no metadata gives them");
+            (await initializer.Content.ReadAsStringAsync(Token)).Should().Contain("afterWebStarted");
+
+            using HttpRequestMessage atRoot = AsOperator("/_content/Gated.Library/Gated.Library.lib.module.js");
+            using HttpResponseMessage gatedAtRoot = await client.SendAsync(atRoot, Token);
+            gatedAtRoot.StatusCode.Should().Be(HttpStatusCode.Forbidden, "the package's own policy refuses this visitor at the root");
+
+            using HttpRequestMessage underMount = AsOperator("/studio/_content/Gated.Library/Gated.Library.lib.module.js");
+            using HttpResponseMessage gatedUnderMount = await client.SendAsync(underMount, Token);
+            gatedUnderMount.StatusCode.Should().Be(HttpStatusCode.NotFound, "the studio never serves what the host would refuse");
+            (await gatedUnderMount.Content.ReadAsStringAsync(Token)).Should().NotContain("host-owned");
         }
         finally
         {

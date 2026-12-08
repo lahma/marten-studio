@@ -332,6 +332,11 @@ tenant, because there is nothing to filter on and hiding it would hide something
   `_content/DataStudio/` mirror under the path, and the shell renders a studio-rooted `<base href>`.
   Every mount is studio-rooted — including the default `/studio` — so a host that has a Blazor app of
   its own does not end up with two endpoints on `/_blazor`.
+- **Other libraries' JS initializers.** Blazor lists the JS initializer of every Razor class library your application
+  references (any `*.lib.module.js` in its `wwwroot`) on every Blazor page in the process, the studio's included, and one that
+  fails to load stops the page from starting. The studio serves your application's `_content` tree under its path, so they
+  load, to a visitor your own root would serve them to: a library that puts its own assets behind a policy stays behind it, so
+  a visitor that policy refuses gets a studio that does not start, as on your own Blazor pages.
 - **.NET 11 and the hot-reload initializer.** A Debug build of the host with the .NET 11 SDK lists a hot-reload
   script among the page's Blazor initializers. The studio serves the host's whole `_framework` tree under its path, so
   that script loads and the page starts. In Development the script asks `/_framework/dotnet-browser-tools/hot-reload-settings.json`
