@@ -97,13 +97,15 @@ internal sealed class SampleHost : IAsyncDisposable
     /// Pass <c>--allow-data-generation</c>, without which the sample writes its demo data only to the throwaway Postgres it
     /// started itself, never to a configured one.
     /// </param>
+    /// <param name="environment">Further environment variables to set on the child (a <see langword="null" /> value removes one).</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     public static async Task<SampleHost> StartAsync(
         string? connectionString,
         bool allowDataGeneration = false,
+        IReadOnlyDictionary<string, string?>? environment = null,
         CancellationToken cancellationToken = default)
     {
-        Process process = Process.Start(CreateStartInfo(connectionString, allowDataGeneration))
+        Process process = Process.Start(CreateStartInfo(connectionString, allowDataGeneration, environment))
             ?? throw new InvalidOperationException("`dotnet` did not start the sample host.");
 
         var host = new SampleHost(process);
@@ -204,7 +206,7 @@ internal sealed class SampleHost : IAsyncDisposable
         }
     }
 
-    private static ProcessStartInfo CreateStartInfo(string? connectionString, bool allowDataGeneration)
+    private static ProcessStartInfo CreateStartInfo(string? connectionString, bool allowDataGeneration, IReadOnlyDictionary<string, string?>? environment)
     {
         string assembly = SampleAssemblyPath();
 
@@ -246,6 +248,18 @@ internal sealed class SampleHost : IAsyncDisposable
         else
         {
             startInfo.Environment.Remove(variable);
+        }
+
+        foreach ((string name, string? value) in environment ?? new Dictionary<string, string?>())
+        {
+            if (value is null)
+            {
+                startInfo.Environment.Remove(name);
+            }
+            else
+            {
+                startInfo.Environment[name] = value;
+            }
         }
 
         return startInfo;
