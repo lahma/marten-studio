@@ -45,8 +45,8 @@ The eighth preview of 3.0.
   scans stay at zero while no referenced row is deleted, and once it was dropped T15 reported the key. Of two unscanned indexes that serve
   one key, the narrower is reported and the other kept. The status row counts the indexes kept this way.
 - **Fix, T05:** the finding is Info, with the reason, also when physical replication connections stream from the server
-  (`pg_stat_replication`) or the Aurora cluster has readers: each standby or reader counts its own index scans, which the advisor cannot
-  see. Before, only a data source that names several hosts made it Info.
+  (`pg_stat_replication`, a running base backup aside) or the Aurora cluster has readers: each standby or reader counts its own index
+  scans, which the advisor cannot see. Before, only a data source that names several hosts made it Info.
 - **Fix, T04 and T05:** the remedy for a partitioned index is `DROP INDEX`, with a sentence on the lock it takes: Postgres refuses
   `DROP INDEX CONCURRENTLY` on one.
 - **Fix, T03:** an invalid index on a partitioned table - what `CREATE INDEX ON ONLY` leaves until every partition's index is attached - is a

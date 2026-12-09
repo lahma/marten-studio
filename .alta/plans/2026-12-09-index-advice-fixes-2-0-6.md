@@ -109,7 +109,7 @@ its check.
 | Check | Wrong today | Fix | Evidence |
 | --- | --- | --- | --- |
 | **T05** unused index | Offers `DROP INDEX CONCURRENTLY` for the index whose only job is a foreign key's lookup. Its `idx_scan` stays 0 while no parent row is deleted, and after the drop, T15 fires. Common on log, line-item and event tables. | T05 leaves out an index a key needs: one whose removal makes `ForeignKeyCoverage.Judge` worse for a key on its table, at any table size. Its status row counts such indexes. The keys come from T15's own read, which becomes one shared sweep read (`HealthTables.ForeignKeysAsync`). | Reproduced: the FK index's scans went 0 → 2 only after a parent delete. |
-| **T05** | Scans on a standby are invisible. Only a comma in the host string makes the finding Info. | It is Info also when this server is in recovery, or when the sweep sees a standby (`pg_stat_replication`) or an Aurora reader, using the facts R03 already reads. The caveat says to check the standby. | Reasoned: scans are counted per server. |
+| **T05** | Scans on a standby are invisible. Only a comma in the host string makes the finding Info. | It is Info also when the sweep sees a physical replication connection (`pg_stat_replication`, a running base backup aside) or an Aurora reader, using the facts R03 already reads. The caveat says to check the standby. (A standby's own counters record no writes, so T05 does not fire there.) | Reasoned: scans are counted per server. |
 | **T04 / T05** on a partitioned table | The remedy is `DROP INDEX CONCURRENTLY`, which Postgres refuses: "cannot drop partitioned index … concurrently". | `HealthIndexRow` carries `relkind`. A partitioned index gets `DROP INDEX`, with a sentence about the lock it takes. | Reproduced on 18.6. |
 | **T03** invalid index | Reports an invalid **partitioned** index as Critical, saying "every insert and every update still maintains it". That is the state after `CREATE INDEX ON ONLY`, and between the steps of the documented per-partition build. A partitioned index has no storage. | Warning, saying that partitions without the index are read without it until it is attached. | The read returned `valid=f bytes=0`; the wording is in `InvalidIndexCheck`. |
 | **P10**, and the same arithmetic in **P28** and P26's index branch | Multiplies per-loop counts that EXPLAIN rounds to integers on ≤ 17. A nested loop's inner scan with `rows=0 loops=60000 Rows Removed by Filter: 1` reads as "returned 0 rows and threw away 60,000". The true counts are 24,000 kept and 36,000 removed. | Judge on bounds when loops > 1: removed at least `(r − 0.5) × loops`, and kept at most `(k + 0.5) × loops` when `k` is a whole number (or `k + 0.005` on 18's two decimals). | Reproduced on 16.15. |
@@ -177,14 +177,17 @@ section, which needs force-pushes this session may not make, and three CI rounds
   T15 paragraph of `docs/health/tables.md`, a CHANGELOG bullet under `3.0.0-preview.8`, and "Fixes #177". *Done (PA, REVIEW-PA
   ACCEPT after two follow-ups: a single-quoted SQLite string is a value, not a column; "may leave out rows"). The review found the
   row view's own index rule has the same gap: #190. SQLite's `COLLATE NOCASE` gap is added to #179.*
-- [ ] 6. **PR B, index checks:** the shared foreign-key read and T05's guard; T05's standby rule; `relkind`, the
+- [x] 6. **PR B, index checks:** the shared foreign-key read and T05's guard; T05's standby rule; `relkind`, the
   `DROP INDEX` remedy for a partitioned index (T04, T05) and T03's partitioned severity. Unit tests for each, plus live
   cases:
   - a write-heavy child whose only index serves its key: T05 and T15 both quiet;
   - a partitioned prefix index: `DROP INDEX` without `CONCURRENTLY`;
   - an `ON ONLY` index: Warning.
 
-  Also `docs/health/tables.md` (T03, T04, T05) and the CHANGELOG.
+  Also `docs/health/tables.md` (T03, T04, T05) and the CHANGELOG. *Done (PB, REVIEW-PB ACCEPT WITH FOLLOW-UPS, all taken): a
+  table's unscanned indexes are judged together, narrowest first, so of `(parent_id)` and `(parent_id, created_at)` the narrower is
+  reported and the other kept; T03's partitioned finding says how the index becomes valid (attach, or drop) and never suggests a
+  REINDEX, which does not make it valid; a running base backup is not counted as a standby.*
 - [x] 7. **PR C, plan insights:** bounds for P10, P28 and P26's index branch, and P26's Seq Scan gate. Tests from the captured
   PG 16 plan (`rows=0 loops=60000`), from an 18-style plan with two decimals, and from a 50-row collection. Also
   `docs/health/plans.md` and the CHANGELOG. *Done (PC, REVIEW-PC REJECT then ACCEPT). P04 joined, since it multiplies the same
