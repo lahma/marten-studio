@@ -133,6 +133,12 @@ internal sealed class PlanNode
     /// <summary>The rows it returned, per loop, under <c>ANALYZE</c>.</summary>
     public double? ActualRows { get; init; }
 
+    /// <summary>
+    /// Whether <see cref="ActualRows" /> was printed with a decimal point (PostgreSQL 18 prints two decimals, <c>0.00</c>, where 17 and
+    /// earlier print a whole number): a per-loop count is rounded to what it was printed with, so this is its slack's size.
+    /// </summary>
+    internal bool ActualRowsFractional { get; init; }
+
     /// <summary>How many times it ran, under <c>ANALYZE</c>.</summary>
     public double? ActualLoops { get; init; }
 
@@ -159,6 +165,9 @@ internal sealed class PlanNode
 
     /// <summary>The rows its filter discarded, per loop.</summary>
     public double? RowsRemovedByFilter { get; init; }
+
+    /// <summary>Whether <see cref="RowsRemovedByFilter" /> was printed with a decimal point, as <see cref="ActualRowsFractional" /> says of the rows.</summary>
+    internal bool RowsRemovedFractional { get; init; }
 
     /// <summary>The rows a bitmap recheck discarded, per loop.</summary>
     public double? RowsRemovedByIndexRecheck { get; init; }

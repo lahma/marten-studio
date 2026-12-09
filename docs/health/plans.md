@@ -90,7 +90,7 @@ select list.
 tenth of them or fewer: the shape an index serves. A plain plan prints the rows a scan keeps, not the rows it reads, so it
 is not judged. `EXPLAIN ANALYZE` prints a node's rows and its discarded rows per loop, rounded, so over many loops their
 products can be far from the truth; P04 judges them at the bounds the rounding allows, and says nothing where the share it
-read and kept could be anywhere around the line.
+read and kept could lie either side of the line.
 
 **Remedy.** An index whose leading column the filter compares. In the Marten module, for a document table, it is declared in
 the store's options - a computed index, or a duplicated field - because an index made by hand on a Marten table is
@@ -334,11 +334,14 @@ index found (ten times the rows it kept, and ten thousand or more) - and the fil
 (`data ->> 'Color'`, `data -> 'Address' ->> 'City'`, `data #>> '{Address,City}'`), containment (`data @> …`) or key existence
 (`data ? 'Color'`) - and **no index the store declares serves it**. Every document is read and its JSON parsed to find the few
 that match. A sequential scan is sometimes the right plan for a small table; the insight cannot tell the table will grow, only that
-nothing is declared for when it does. **A sequential scan is judged as [P04](#p04-sequential-scan-with-a-selective-filter) judges
-one:** under `ANALYZE`, it must have read 100,000 rows or more and kept a tenth or fewer of them, and on a plain plan the planner's
-estimate for the scan must be a tenth or less of the table's own row estimate (`reltuples`, which the Plan page's facts read), and
-that estimate 100,000 rows or more; a table with no estimate - never analyzed, or no facts - is not judged, and a small or an
-unselective scan says nothing. The per-loop counts are rounded, and are judged at the bounds the rounding allows, as in P04 and P10.
+nothing is declared for when it does. **A sequential scan is judged as [P04](#p04-sequential-scan-with-a-selective-filter) judges one, where the plan tells how much it read.**
+Under `ANALYZE` it must have read 100,000 rows or more and kept a tenth or fewer of them; a small or an unselective scan says
+nothing. A plain plan prints no counts, so it is judged by the planner's estimate for the scan against the table's own row estimate
+(`reltuples`) **where that is known** - the Query › Plan page reads it beside a plan it runs - and the scan must be expected to keep a
+tenth or less of a table estimated at 100,000 rows or more (a scan the planner shares among parallel workers is counted for all of them).
+**Where the table's estimate is not known** - a plan Query's Mode A, LINQ mode or the console's Explain made, a Statements or What if?
+plan, a pasted one, or a table never analyzed - the scan is reported as it always was: a sequential scan of a document table whose
+filter no declared index serves. The per-loop counts are rounded, and are judged at the bounds the rounding allows, as in P04 and P10.
 
 **Judged against what the store declares, not what the database has.** It reads `StoreOptions` and the document type's mapping and
 touches no connection: a duplicated field with its index, a computed index over the member, or (for containment) a GIN index on

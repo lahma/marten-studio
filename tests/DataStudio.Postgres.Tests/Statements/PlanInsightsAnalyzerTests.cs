@@ -91,6 +91,9 @@ public class PlanInsightsAnalyzerTests
     [InlineData("10", 1, 200000, true)]     // one loop: exact
     [InlineData("0", 1, 9999, false)]       // one loop: exact, and under ten thousand
     [InlineData("0.00", 1, 10000, true)]    // one loop on 18: exact
+    [InlineData("0.00", 60000, 1, true)]    // 18 prints two decimals always: 0.00 is 0.005 at most, so at most 300 kept against 30,000 removed at least
+    [InlineData("1.00", 50000, 12, true)]   // 50,250 kept at most against 575,000 removed at least: 11.4 times
+    [InlineData("1.00", 50000, 1, false)]   // 18's rows are exact to a hundredth, but 1 removed a loop may be 0.5, against 50,250 kept at most
     public void P10_judges_the_per_loop_counts_at_the_bounds_their_rounding_allows(string rows, int loops, int removed, bool fires)
     {
         string json = Analyzed(
@@ -115,6 +118,15 @@ public class PlanInsightsAnalyzerTests
         counts.KeptAtMost.Should().BeApproximately(335, 1e-6);
         counts.Kept.Should().BeApproximately(330, 1e-6);
 
+        // 18 prints two decimals always, so 0.00 is as exact as 0.33; a count printed with decimals keeps its own slack, rows and removed alike.
+        PlanNode zeroWithDecimals = QueryPlanReader.Read(Analyzed("{\"Node Type\": \"Index Scan\", \"Rows Removed by Filter\": 1.00, \"Actual Rows\": 0.00, \"Actual Loops\": 100}")).Plan!.Root;
+        zeroWithDecimals.ActualRowsFractional.Should().BeTrue();
+        zeroWithDecimals.RowsRemovedFractional.Should().BeTrue();
+        PlanInsights.FilterCountsOf(zeroWithDecimals).Should().Be(new PlanInsights.PlanFilterCounts(100, 0, 99.5, 0, 0.5));
+
+        wholeNumbers.ActualRowsFractional.Should().BeFalse();
+        wholeNumbers.RowsRemovedFractional.Should().BeFalse();
+
         PlanInsights.FilterCountsOf(QueryPlanReader.Read(Analyzed("{\"Node Type\": \"Index Scan\", \"Actual Rows\": 1, \"Actual Loops\": 0}")).Plan!.Root).Should().BeNull();
         PlanInsights.FilterCountsOf(QueryPlanReader.Read(Plain("{\"Node Type\": \"Index Scan\"}")).Plan!.Root).Should().BeNull();
     }
@@ -130,9 +142,32 @@ public class PlanInsightsAnalyzerTests
         Codes(Analyzed("{\"Node Type\": \"Seq Scan\", \"Filter\": \"(a = 1)\", \"Rows Removed by Filter\": 1000, \"Actual Rows\": 0, \"Actual Loops\": 1000}"))
             .Should().Contain("P04");
 
+        // 18 prints two decimals always: 0.00 a loop kept 0.005 at most, so 3 removed a loop over a million loops is selective.
+        Codes(Analyzed("{\"Node Type\": \"Seq Scan\", \"Filter\": \"(a = 1)\", \"Rows Removed by Filter\": 3, \"Actual Rows\": 0.00, \"Actual Loops\": 1000000}"))
+            .Should().Contain("P04");
+
         // 18's decimals: 0.33 a loop kept 0.335 at most.
         Codes(Analyzed("{\"Node Type\": \"Seq Scan\", \"Filter\": \"(a = 1)\", \"Rows Removed by Filter\": 1000, \"Actual Rows\": 0.33, \"Actual Loops\": 1000}"))
             .Should().Contain("P04");
+    }
+
+    [Fact]
+    public void The_text_format_keeps_how_a_count_was_printed()
+    {
+        // PostgreSQL 18's text: two decimals on the rows, a whole number removed. 17's: a whole number on both.
+        static string Text(string rows) =>
+            "Index Scan using i on t  (cost=0.42..8.44 rows=1 width=4) (actual time=0.010..0.010 rows=" + rows + " loops=60000)\n"
+            + "  Index Cond: (id > 0)\n  Filter: (a = 1)\n  Rows Removed by Filter: 1\n";
+
+        static List<string> TextCodes(string text) =>
+            [.. PlanInsights.Evaluate(QueryPlanReader.ReadAny(text).Plan!, DataStudio.Postgres.Services.Postgres.PostgresText.Instance).Select(static x => x.Insight.Code)];
+
+        TextCodes(Text("0.00")).Should().Contain("P10");
+        TextCodes(Text("0")).Should().NotContain("P10");
+
+        QueryPlanReader.ReadAny(Text("0.00")).Plan!.Root.ActualRowsFractional.Should().BeTrue();
+        QueryPlanReader.ReadAny(Text("0.00")).Plan!.Root.RowsRemovedFractional.Should().BeFalse();
+        QueryPlanReader.ReadAny(Text("0")).Plan!.Root.ActualRowsFractional.Should().BeFalse();
     }
 
     // ---- P11 -----------------------------------------------------------------------------------------------------------

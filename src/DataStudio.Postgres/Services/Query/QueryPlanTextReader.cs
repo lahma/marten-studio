@@ -171,6 +171,8 @@ internal static class QueryPlanTextReader
 
         public double? ActualRows { get; set; }
 
+        public bool ActualRowsFractional { get; set; }
+
         public double? ActualLoops { get; set; }
 
         public bool NeverExecuted { get; set; }
@@ -190,6 +192,8 @@ internal static class QueryPlanTextReader
         public string? OneTimeFilter { get; set; }
 
         public double? RowsRemovedByFilter { get; set; }
+
+        public bool RowsRemovedFractional { get; set; }
 
         public double? RowsRemovedByIndexRecheck { get; set; }
 
@@ -633,6 +637,7 @@ internal static class QueryPlanTextReader
             if (actual.Success)
             {
                 node.ActualRows = D(actual.Groups["r"].Value);
+                node.ActualRowsFractional = actual.Groups["r"].Value.Contains('.', StringComparison.Ordinal);
                 node.ActualLoops = D(actual.Groups["l"].Value);
 
                 if (actual.Groups["s"].Success)
@@ -884,6 +889,7 @@ internal static class QueryPlanTextReader
                     return;
                 case "Rows Removed by Filter":
                     node.RowsRemovedByFilter = N(value);
+                    node.RowsRemovedFractional = NumberText.Match(value) is { Success: true } removed && removed.Value.Contains('.', StringComparison.Ordinal);
                     return;
                 case "Rows Removed by Index Recheck":
                     node.RowsRemovedByIndexRecheck = N(value);
@@ -1502,6 +1508,7 @@ internal static class QueryPlanTextReader
                 ActualStartupMs = node.ActualStartupMs,
                 ActualTotalMs = node.ActualTotalMs,
                 ActualRows = node.ActualRows,
+                ActualRowsFractional = node.ActualRowsFractional,
                 ActualLoops = node.ActualLoops,
                 Filter = node.Filter,
                 IndexCondition = node.IndexCondition,
@@ -1511,6 +1518,7 @@ internal static class QueryPlanTextReader
                 JoinFilter = node.JoinFilter,
                 OneTimeFilter = node.OneTimeFilter,
                 RowsRemovedByFilter = node.RowsRemovedByFilter,
+                RowsRemovedFractional = node.RowsRemovedFractional,
                 RowsRemovedByIndexRecheck = node.RowsRemovedByIndexRecheck,
                 RowsRemovedByJoinFilter = node.RowsRemovedByJoinFilter,
                 SortKey = node.SortKey ?? [],
