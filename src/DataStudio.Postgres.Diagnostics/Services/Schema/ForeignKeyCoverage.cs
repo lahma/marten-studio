@@ -1,3 +1,5 @@
+using DataStudio.Postgres.Internal.Sql;
+
 namespace DataStudio.Postgres.Services.Schema;
 
 /// <summary>One index on a foreign key's own table, as <see cref="ForeignKeyCoverage" /> reads it.</summary>
@@ -8,7 +10,17 @@ namespace DataStudio.Postgres.Services.Schema;
 /// <param name="IsValid"><c>indisvalid</c>: a failed concurrent build is maintained and never used.</param>
 /// <param name="IsPartial">Whether it has a predicate: a partial index holds only the rows its <c>WHERE</c> admits.</param>
 /// <param name="AccessMethod"><c>btree</c>, <c>hash</c>, <c>gin</c>...</param>
-internal sealed record CoveringIndexCandidate(IReadOnlyList<short> KeyAttributes, bool IsValid, bool IsPartial, string AccessMethod);
+/// <param name="NotNullColumns">
+/// For a partial index, the columns its predicate tests and nothing else does - each only for <c>IS NOT NULL</c>, alone or
+/// joined with <c>AND</c> (<see cref="ForeignKeyCoverage.NotNullColumns" />); <see langword="null" /> without a predicate, or
+/// when the predicate says anything else or was not read.
+/// </param>
+internal sealed record CoveringIndexCandidate(
+    IReadOnlyList<short> KeyAttributes,
+    bool IsValid,
+    bool IsPartial,
+    string AccessMethod,
+    IReadOnlyList<short>? NotNullColumns = null);
 
 /// <summary>
 /// Whether an index lets Postgres find the rows that point at a referenced row without reading the whole referencing table -
@@ -22,10 +34,15 @@ internal sealed record CoveringIndexCandidate(IReadOnlyList<short> KeyAttributes
 /// for a foreign key.
 /// </para>
 /// <para>
-/// <b>The rule (B0 §9, as the issue's host B words it).</b> A valid, non-partial b-tree whose leading key columns are
-/// exactly the key's columns, in any order: an index on <c>(b, a)</c> covers a key on <c>(a, b)</c>; one on <c>(a)</c> alone
-/// does not, because every row matching <c>a</c> is still read and filtered; an expression in the leading columns is not
-/// one of the key's columns, so it never matches. A one-column hash index answers the same equality, and counts.
+/// <b>The rule (B0 §9, as the issue's host B words it).</b> A valid b-tree whose leading key columns are exactly the key's
+/// columns, in any order: an index on <c>(b, a)</c> covers a key on <c>(a, b)</c>; one on <c>(a)</c> alone does not, because
+/// every row matching <c>a</c> is still read and filtered; an expression in the leading columns is not one of the key's
+/// columns, so it never matches. A one-column hash index answers the same equality, and counts. A partial index does not
+/// count unless its predicate only tests the key's own columns for <c>IS NOT NULL</c> (#177): the lookup's
+/// <c>$1 OPERATOR(pg_catalog.=) parent_id</c> is strict, so the planner proves <c>parent_id IS NOT NULL</c> from it whatever
+/// <c>$1</c> holds - a generic plan included - and uses an index <c>WHERE parent_id IS NOT NULL</c>; any other predicate leaves
+/// out rows the lookup must find. The predicate is read as the stored node tree (<c>indpred::text</c>), never deparsed
+/// (<see cref="ForeignKeyCoverage.NotNullColumns" />).
 /// </para>
 /// <para>
 /// <b>A partitioned referencing table prunes before it reads.</b> The check's query names every key column, so where every
@@ -47,13 +64,42 @@ internal enum ForeignKeyCover
     /// </summary>
     Partly,
 
-    /// <summary>An index leads with every column the lookup needs (<see cref="ForeignKeyCoverage.IsCovered" />).</summary>
+    /// <summary>An index leads with every column the lookup needs (<see cref="ForeignKeyCoverage.Judge" />).</summary>
     Covered,
 }
 
 internal static class ForeignKeyCoverage
 {
-    /// <summary>The indexes the foreign-key read aggregates as <c>jsonb</c>: <c>k</c> keys, <c>v</c> valid, <c>p</c> partial, <c>m</c> method.</summary>
+    /// <summary>The one way a health index row becomes a candidate: its key columns, validity, predicate and method.</summary>
+    /// <param name="row">The row of the sweep's index read (<see cref="HealthTableQueries.IndexesSql" />).</param>
+    internal static CoveringIndexCandidate Candidate(HealthIndexRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        return new CoveringIndexCandidate(row.KeyAttributes, row.IsValid, row.IsPartial, row.AccessMethod, row.NotNullColumns);
+    }
+
+    /// <summary>
+    /// What a partial index's predicate tests, read from <c>pg_index.indpred::text</c> - the stored node tree, never a deparse,
+    /// so it takes no lock: the attribute numbers it tests for <c>IS NOT NULL</c> (<c>x IS NOT NULL</c> or
+    /// <c>NOT (x IS NULL)</c>), distinct, in order of appearance, when the predicate is nothing else than such tests, alone
+    /// or joined with <c>AND</c>; <see langword="null" /> for no predicate, for any other predicate and for anything it cannot
+    /// read.
+    /// </summary>
+    /// <remarks>
+    /// Fields are read by name and the ones not needed are ignored, because <c>VAR</c> gained <c>:varnullingrels</c> in 16
+    /// and <c>:varreturningtype</c> in 18. A node other than <c>NULLTEST</c>, <c>BOOLEXPR</c> or <c>VAR</c> ends the read at
+    /// its name. A <c>VAR</c> counts only for the table itself (<c>:varno 1</c>, <c>:varlevelsup 0</c>) and a real column
+    /// (<c>:varattno</c> above zero). It never throws: input that is malformed, truncated, nested too deep or longer than
+    /// 16 KiB is <see langword="null" />, which means not usable - at worst a key stays reported.
+    /// </remarks>
+    /// <param name="predicateTree"><c>indpred::text</c>, or <see langword="null" /> for an index without a predicate.</param>
+    internal static IReadOnlyList<short>? NotNullColumns(string? predicateTree) => PredicateTreeReader.NotNullColumns(predicateTree);
+
+    /// <summary>
+    /// The indexes the foreign-key read aggregates as <c>jsonb</c>: <c>k</c> keys, <c>v</c> valid, <c>p</c> partial,
+    /// <c>q</c> the predicate's stored node tree (<c>indpred::text</c>, null without one), <c>m</c> method.
+    /// </summary>
     /// <param name="json">The aggregate.</param>
     internal static IReadOnlyList<CoveringIndexCandidate> ParseIndexes(string json)
     {
@@ -78,7 +124,10 @@ internal static class ForeignKeyCoverage
                 keys,
                 index.TryGetProperty("v", out System.Text.Json.JsonElement valid) && valid.ValueKind == System.Text.Json.JsonValueKind.True,
                 !index.TryGetProperty("p", out System.Text.Json.JsonElement partial) || partial.ValueKind != System.Text.Json.JsonValueKind.False,
-                index.TryGetProperty("m", out System.Text.Json.JsonElement method) ? method.GetString() ?? string.Empty : string.Empty));
+                index.TryGetProperty("m", out System.Text.Json.JsonElement method) ? method.GetString() ?? string.Empty : string.Empty,
+                index.TryGetProperty("q", out System.Text.Json.JsonElement predicate) && predicate.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? NotNullColumns(predicate.GetString())
+                    : null));
         }
 
         return indexes;
@@ -108,8 +157,9 @@ internal static class ForeignKeyCoverage
         ArgumentNullException.ThrowIfNull(indexes);
 
         IReadOnlyList<CoveringIndexCandidate> candidates = [.. indexes];
+        HashSet<short> key = [.. keyAttributes];
 
-        if (IsCovered(keyAttributes, partitionKey, candidates))
+        if (IsCoveredOn(keyAttributes, partitionKey, key, candidates))
         {
             return ForeignKeyCover.Covered;
         }
@@ -118,14 +168,13 @@ internal static class ForeignKeyCoverage
         {
             short[] leading = [.. keyAttributes.Where(x => !trailing.Contains(x))];
 
-            if (leading.Length > 0 && leading.Length < keyAttributes.Count && IsCovered(leading, [], candidates))
+            if (leading.Length > 0 && leading.Length < keyAttributes.Count && IsCoveredOn(leading, [], key, candidates))
             {
                 return ForeignKeyCover.Covered;
             }
         }
 
-        HashSet<short> key = [.. keyAttributes];
-        return candidates.Any(x => Usable(x) && x.KeyAttributes.Count > 0 && key.Contains(x.KeyAttributes[0]))
+        return candidates.Any(x => Usable(x, key) && x.KeyAttributes.Count > 0 && key.Contains(x.KeyAttributes[0]))
             ? ForeignKeyCover.Partly
             : ForeignKeyCover.None;
     }
@@ -143,17 +192,33 @@ internal static class ForeignKeyCoverage
         ArgumentNullException.ThrowIfNull(partitionKey);
         ArgumentNullException.ThrowIfNull(indexes);
 
-        if (keyAttributes.Count == 0)
+        HashSet<short> key = [.. keyAttributes];
+        return IsCoveredOn(keyAttributes, partitionKey, key, indexes);
+    }
+
+    /// <summary>
+    /// <see cref="IsCovered" /> for the columns
+    /// the index must lead with, <paramref name="lookup" />, which may be fewer than the key's own (without a conjoined table's
+    /// trailing <c>tenant_id</c>): a partial index's predicate is judged against <paramref name="wholeKey" /> always, since the
+    /// referential lookup's <c>WHERE</c> names every column of the key.
+    /// </summary>
+    private static bool IsCoveredOn(
+        IReadOnlyList<short> lookup,
+        IReadOnlyList<short> partitionKey,
+        IReadOnlySet<short> wholeKey,
+        IEnumerable<CoveringIndexCandidate> indexes)
+    {
+        if (lookup.Count == 0)
         {
             return true;
         }
 
-        HashSet<short> all = [.. keyAttributes];
+        HashSet<short> all = [.. lookup];
         HashSet<short>? pruned = PrunedRemainder(all, partitionKey);
 
         foreach (CoveringIndexCandidate index in indexes)
         {
-            if (!Usable(index))
+            if (!Usable(index, wholeKey))
             {
                 continue;
             }
@@ -183,14 +248,272 @@ internal static class ForeignKeyCoverage
         return remainder.Count == 0 ? null : remainder;
     }
 
-    /// <summary>Whether an index can serve the check's lookup at all: valid, unconditional, and an equality-answering method.</summary>
-    private static bool Usable(CoveringIndexCandidate index) =>
-        index.IsValid
-        && !index.IsPartial
-        && (string.Equals(index.AccessMethod, "btree", StringComparison.Ordinal)
-            || (string.Equals(index.AccessMethod, "hash", StringComparison.Ordinal) && index.KeyAttributes.Count == 1));
+    /// <summary>
+    /// Whether an index can serve the check's lookup at all: valid; not partial, or partial on <c>IS NOT NULL</c> of the key's
+    /// own columns only (<see cref="CoveringIndexCandidate.NotNullColumns" />); and an equality-answering method.
+    /// </summary>
+    /// <param name="index">The index.</param>
+    /// <param name="wholeKey">
+    /// The foreign key's whole <c>conkey</c>, also where the caller tries a narrower set: the lookup's <c>WHERE</c> names every
+    /// key column, so the planner may prove the predicate from any of them.
+    /// </param>
+    internal static bool Usable(CoveringIndexCandidate index, IReadOnlySet<short> wholeKey)
+    {
+        ArgumentNullException.ThrowIfNull(index);
+        ArgumentNullException.ThrowIfNull(wholeKey);
+
+        return index.IsValid
+            && (!index.IsPartial || (index.NotNullColumns is { Count: > 0 } tested && tested.All(wholeKey.Contains)))
+            && (string.Equals(index.AccessMethod, "btree", StringComparison.Ordinal)
+                || (string.Equals(index.AccessMethod, "hash", StringComparison.Ordinal) && index.KeyAttributes.Count == 1));
+    }
 
     /// <summary>Whether the index's first <c>set.Count</c> key columns are exactly <paramref name="set" />, in any order.</summary>
     private static bool Leads(IReadOnlyList<short> keyColumns, HashSet<short> set) =>
         keyColumns.Count >= set.Count && set.SetEquals(keyColumns.Take(set.Count)) && keyColumns.Take(set.Count).Distinct().Count() == set.Count;
+}
+
+/// <summary>
+/// Reads the one family of partial-index predicates the foreign-key rule accepts out of <c>pg_index.indpred::text</c> - the
+/// stored node tree (<see cref="ForeignKeyCoverage.NotNullColumns" />). A small tokenizer of the node syntax - <c>{</c>,
+/// <c>}</c>, <c>(</c>, <c>)</c>, <c>:field</c> and bare words - and a reader of three node kinds; every other node name ends the
+/// read where it is named, unparsed. It has no regular expression and never throws.
+/// </summary>
+internal static class PredicateTreeReader
+{
+    /// <summary>The longest tree it reads: a predicate this long is not one of the accepted shapes.</summary>
+    private const int MaxLength = 16 * 1024;
+
+    /// <summary>How deep nodes may nest: the accepted shapes nest five deep, and the bound keeps the stack's use fixed.</summary>
+    private const int MaxDepth = 24;
+
+    /// <summary>See <see cref="ForeignKeyCoverage.NotNullColumns" />.</summary>
+    /// <param name="tree"><c>indpred::text</c>.</param>
+    internal static IReadOnlyList<short>? NotNullColumns(string? tree)
+    {
+        if (string.IsNullOrWhiteSpace(tree) || tree.Length > MaxLength)
+        {
+            return null;
+        }
+
+        Cursor cursor = new(tree);
+        Node? root = cursor.ReadNode(0);
+
+        if (root is null)
+        {
+            return null;
+        }
+
+        cursor.SkipWhitespace();
+
+        if (!cursor.AtEnd)
+        {
+            return null;
+        }
+
+        List<short> columns = [];
+        return Term(root, columns) && columns.Count > 0 ? [.. columns.Distinct()] : null;
+    }
+
+    /// <summary>One of the accepted terms: an <c>IS NOT NULL</c> test, a <c>NOT</c> of an <c>IS NULL</c> test, or an <c>AND</c> of terms.</summary>
+    private static bool Term(Node node, List<short> columns)
+    {
+        if (node.Name == "NULLTEST")
+        {
+            return NullTest(node, "1", columns);
+        }
+
+        if (node.Name != "BOOLEXPR" || !node.Fields.TryGetValue(":boolop", out object? op) || op is not string boolOp
+            || !node.Fields.TryGetValue(":args", out object? args) || args is not List<object> list || list.Count == 0)
+        {
+            return false;
+        }
+
+        switch (boolOp)
+        {
+            case "and":
+                foreach (object item in list)
+                {
+                    if (item is not Node term || !Term(term, columns))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+
+            case "not":
+                return list.Count == 1 && list[0] is Node { Name: "NULLTEST" } test && NullTest(test, "0", columns);
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>A <c>NULLTEST</c> of the given kind (<c>0</c> is <c>IS NULL</c>, <c>1</c> is <c>IS NOT NULL</c>) over one column of the table itself.</summary>
+    private static bool NullTest(Node node, string kind, List<short> columns)
+    {
+        if (!node.Fields.TryGetValue(":nulltesttype", out object? type) || type is not string testType || testType != kind
+            || !node.Fields.TryGetValue(":argisrow", out object? isRow) || isRow is not string row || row != "false"
+            || !node.Fields.TryGetValue(":arg", out object? arg) || arg is not Node { Name: "VAR" } variable
+            || !Text(variable, ":varno", out string? varno) || varno != "1"
+            || !Text(variable, ":varlevelsup", out string? levelsUp) || levelsUp != "0"
+            || !Text(variable, ":varattno", out string? attributeText)
+            || !short.TryParse(attributeText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out short attribute)
+            || attribute <= 0)
+        {
+            return false;
+        }
+
+        columns.Add(attribute);
+        return true;
+    }
+
+    private static bool Text(Node node, string field, out string? value)
+    {
+        if (node.Fields.TryGetValue(field, out object? raw) && raw is string text)
+        {
+            value = text;
+            return true;
+        }
+
+        value = null;
+        return false;
+    }
+
+    /// <summary>A node: its name and its fields, a value being a bare word, a node or a list of values.</summary>
+    private sealed record Node(string Name, Dictionary<string, object> Fields);
+
+    /// <summary>The position in the text, and the reads that move it. A read that fails returns <see langword="null" /> and the caller stops.</summary>
+    private sealed class Cursor(string text)
+    {
+        private int _position;
+
+        public bool AtEnd => _position >= text.Length;
+
+        public void SkipWhitespace()
+        {
+            while (_position < text.Length && char.IsWhiteSpace(text[_position]))
+            {
+                _position++;
+            }
+        }
+
+        public Node? ReadNode(int depth)
+        {
+            SkipWhitespace();
+
+            if (depth > MaxDepth || AtEnd || text[_position] != '{')
+            {
+                return null;
+            }
+
+            _position++;
+            SkipWhitespace();
+
+            string name = ReadWord();
+
+            // Only these three are read, and no other is parsed further.
+            if (name is not ("NULLTEST" or "BOOLEXPR" or "VAR"))
+            {
+                return null;
+            }
+
+            Dictionary<string, object> fields = new(StringComparer.Ordinal);
+
+            while (true)
+            {
+                SkipWhitespace();
+
+                if (AtEnd)
+                {
+                    return null;
+                }
+
+                if (text[_position] == '}')
+                {
+                    _position++;
+                    return new Node(name, fields);
+                }
+
+                string field = ReadWord();
+
+                if (field.Length < 2 || field[0] != ':' || fields.ContainsKey(field))
+                {
+                    return null;
+                }
+
+                object? value = ReadValue(depth + 1);
+
+                if (value is null)
+                {
+                    return null;
+                }
+
+                fields.Add(field, value);
+            }
+        }
+
+        private object? ReadValue(int depth)
+        {
+            SkipWhitespace();
+
+            if (depth > MaxDepth || AtEnd)
+            {
+                return null;
+            }
+
+            switch (text[_position])
+            {
+                case '{':
+                    return ReadNode(depth);
+
+                case '(':
+                    _position++;
+                    List<object> items = [];
+
+                    while (true)
+                    {
+                        SkipWhitespace();
+
+                        if (AtEnd)
+                        {
+                            return null;
+                        }
+
+                        if (text[_position] == ')')
+                        {
+                            _position++;
+                            return items;
+                        }
+
+                        object? item = ReadValue(depth + 1);
+
+                        if (item is null)
+                        {
+                            return null;
+                        }
+
+                        items.Add(item);
+                    }
+
+                default:
+                    string word = ReadWord();
+                    return word.Length == 0 || word[0] == ':' ? null : word;
+            }
+        }
+
+        /// <summary>A run of characters up to whitespace or a delimiter - empty at a delimiter.</summary>
+        private string ReadWord()
+        {
+            int start = _position;
+
+            while (_position < text.Length && !char.IsWhiteSpace(text[_position]) && text[_position] is not ('{' or '}' or '(' or ')'))
+            {
+                _position++;
+            }
+
+            return text[start.._position];
+        }
+    }
 }

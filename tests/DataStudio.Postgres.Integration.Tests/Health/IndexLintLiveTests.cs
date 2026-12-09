@@ -44,8 +44,14 @@ public class IndexLintLiveTests(PostgresFixture postgres)
             "insert into ps_lint_t15.parent select g from generate_series(1, 1000) g",
             "insert into ps_lint_t15.child select g, 1 + g % 1000, 'note ' || g from generate_series(1, 250000) g");
 
+        // #177: an index whose predicate is anything but IS NOT NULL of the key leaves out rows the lookup must find.
+        await ExecuteAsync(
+            "create table ps_lint_t15.soft_child (id int primary key, parent_id int not null references ps_lint_t15.parent (id), deleted bool not null, note text not null)",
+            "create index soft_child_live_by_parent on ps_lint_t15.soft_child (parent_id) where not deleted",
+            "insert into ps_lint_t15.soft_child select g, 1 + g % 1000, g % 50 = 0, 'note ' || g from generate_series(1, 250000) g");
+
         // ANALYZE sets relpages, which the check sizes the table by.
-        await ExecuteAsync("analyze ps_lint_t15.child", "analyze ps_lint_t15.parent");
+        await ExecuteAsync("analyze ps_lint_t15.child", "analyze ps_lint_t15.parent", "analyze ps_lint_t15.soft_child");
 
         HealthReportFinding finding = OnTable(await ReportAsync(host), "T15", schema + ".child").Should().ContainSingle().Subject;
         finding.Severity.Should().Be(HealthSeverity.Warning);
@@ -53,6 +59,13 @@ public class IndexLintLiveTests(PostgresFixture postgres)
         finding.Evidence.Should().Contain(new HealthEvidence("References", schema + ".parent (id)"));
         finding.Finding.GatedSchemas.Should().BeEmpty("both ends are in the browsable schema");
         finding.Finding.Remedy!.Code.Should().Be("CREATE INDEX CONCURRENTLY ON \"ps_lint_t15\".\"child\" (\"parent_id\");");
+
+        HealthReportFinding soft = OnTable(await ReportAsync(host), "T15", schema + ".soft_child").Should().ContainSingle().Subject;
+        soft.Severity.Should().Be(HealthSeverity.Warning);
+        soft.Finding.Variant.Should().Be("uncovered", "WHERE NOT deleted is not an IS NOT NULL of the key: that index does not serve every lookup");
+
+        (await BrowserCoveredAsync(schema, "soft_child")).Should().BeFalse("the Keys badge judges it as T15 does");
+        (await BrowserCoveredAsync(schema, "child")).Should().BeFalse();
         host.Logs.WarningsOrWorse.Should().BeEmpty();
     }
 
@@ -198,8 +211,11 @@ public class IndexLintLiveTests(PostgresFixture postgres)
             "create table ps_lint_quiet.parent (id int generated always as identity primary key, name text)",
             "create table ps_lint_quiet.child (id int primary key, parent_id int not null references ps_lint_quiet.parent (id), note text not null)",
             "create index child_by_parent on ps_lint_quiet.child (parent_id)",
+            "create table ps_lint_quiet.sparse_child (id int primary key, parent_id int references ps_lint_quiet.parent (id), note text not null)",
+            "create index sparse_child_by_parent on ps_lint_quiet.sparse_child (parent_id) where parent_id is not null",
             "insert into ps_lint_quiet.parent (name) select 'p' || g from generate_series(1, 1000) g",
             "insert into ps_lint_quiet.child select g, 1 + g % 1000, 'note ' || g from generate_series(1, 250000) g",
+            "insert into ps_lint_quiet.sparse_child select g, case when g % 10 = 0 then 1 + g % 1000 end, 'note ' || g from generate_series(1, 250000) g",
             "create table ps_lint_quiet.events (at timestamptz not null, v int) partition by range (at)",
             "create index events_by_v on ps_lint_quiet.events (v)",
             "create table ps_lint_quiet.events_2026_10 partition of ps_lint_quiet.events for values from ('2026-10-01 00:00+00') to ('2026-11-01 00:00+00')",
@@ -213,7 +229,14 @@ public class IndexLintLiveTests(PostgresFixture postgres)
             "create table ps_lint_quiet.ledger (id int primary key, payload text not null)",
             "create index ledger_by_id_inc on ps_lint_quiet.ledger (id) include (payload)",
             "insert into ps_lint_quiet.ledger select g, pg_catalog.repeat('p', 90) || g from pg_catalog.generate_series(1, 600000) g");
-        await ExecuteAsync("analyze ps_lint_quiet.parent", "analyze ps_lint_quiet.child", "analyze ps_lint_quiet.events", "analyze ps_lint_quiet.ledger");
+        await ExecuteAsync("analyze ps_lint_quiet.parent", "analyze ps_lint_quiet.child", "analyze ps_lint_quiet.sparse_child", "analyze ps_lint_quiet.events", "analyze ps_lint_quiet.ledger");
+        (await ScalarAsync("select c.relpages::bigint * 8192 from pg_catalog.pg_class c where c.oid = 'ps_lint_quiet.sparse_child'::pg_catalog.regclass"))
+            .Should().BeGreaterThanOrEqualTo(UnindexedForeignKeyCheck.MinTableBytes, "the key is on a table T15 judges, 90% of it NULL, with an index that skips them");
+
+        // #177: Postgres itself uses the partial index for the referential check's lookup, a generic plan included.
+        (await BrowserCoveredAsync(schema, "sparse_child")).Should().BeTrue("the Keys badge counts it as T15 does");
+        (await GenericLookupPlanAsync("ps_lint_quiet.sparse_child", "int")).Should().Contain("sparse_child_by_parent",
+            "the lookup's strict = proves parent_id IS NOT NULL, so the planner reads the partial index");
         (await ScalarAsync("select pg_catalog.pg_relation_size('ps_lint_quiet.ledger_by_id_inc'::pg_catalog.regclass)"))
             .Should().BeGreaterThanOrEqualTo(BloatedIndexCheck.MinIndexBytes, "the dense index is one T25 judges");
 
@@ -276,6 +299,46 @@ public class IndexLintLiveTests(PostgresFixture postgres)
         await connection.OpenAsync(Token);
         await using NpgsqlCommand command = new(sql, connection);
         return Convert.ToInt64(await command.ExecuteScalarAsync(Token), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Whether the database browser's foreign-key read says <paramref name="table" />'s key in <paramref name="schema" /> is covered.</summary>
+    private async Task<bool?> BrowserCoveredAsync(string schema, string table)
+    {
+        await using NpgsqlConnection connection = new(postgres.ConnectionString);
+        await connection.OpenAsync(Token);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Token);
+
+        var keys = await DataStudio.Postgres.Internal.Sql.DatabaseCatalogQueries.ReadForeignKeysAsync(
+            connection, transaction, [schema], null, null, DataStudio.Database.Services.Database.DatabaseCatalog.ListCap, 30, Token);
+
+        return keys.Items.Single(x => x.Schema == schema && x.Table == table).Covered;
+    }
+
+    /// <summary>
+    /// The plan of Postgres' own referential lookup (<c>SELECT 1 FROM ONLY child x WHERE $1 OPERATOR(pg_catalog.=) fk FOR KEY SHARE OF x</c>),
+    /// generic, as JSON - inside a transaction that is rolled back.
+    /// </summary>
+    private async Task<string> GenericLookupPlanAsync(string table, string type)
+    {
+        await using NpgsqlConnection connection = new(postgres.ConnectionString);
+        await connection.OpenAsync(Token);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(Token);
+
+        foreach (string sql in new[]
+        {
+            "prepare fk(" + type + ") as select 1 from only " + table + " x where $1 operator(pg_catalog.=) parent_id for key share of x",
+            "set local plan_cache_mode = force_generic_plan",
+        })
+        {
+            await using NpgsqlCommand command = new(sql, connection, transaction);
+            await command.ExecuteNonQueryAsync(Token);
+        }
+
+        await using NpgsqlCommand explain = new("explain (format json) execute fk(1)", connection, transaction);
+        string plan = Convert.ToString(await explain.ExecuteScalarAsync(Token), System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+
+        await transaction.RollbackAsync(Token);
+        return plan;
     }
 
     /// <summary>Runs statements on one connection of the test's own, then flushes its statistics.</summary>
