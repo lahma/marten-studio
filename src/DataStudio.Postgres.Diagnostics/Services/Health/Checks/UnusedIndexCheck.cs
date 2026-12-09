@@ -210,8 +210,8 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
     }
 
     /// <summary>
-    /// The physical replication connections that may be a standby: every readable one but a running <c>pg_basebackup</c>
-    /// (state <c>backup</c>), and every one whose state the role may not read (the cautious count).
+    /// The physical replication connections that may be a standby: every readable one but a <c>pg_basebackup</c>'s
+    /// backup connection (state <c>backup</c>; its WAL-streaming connection, <c>-X stream</c>, is still counted), and every one whose state the role may not read (the cautious count).
     /// </summary>
     internal static int CountStreams(IEnumerable<StandbyRow> physical)
     {
@@ -458,6 +458,10 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         return elsewhere switch
         {
             ScansElsewhere.MultiHostSource => MultiHostCaveat,
+            ScansElsewhere.StreamingStandbys when one =>
+                "1 physical replication connection streams from this server (pg_stat_replication), and if it is a standby, it counts its own "
+                + "index scans: a query a standby serves does not show here, however long these counters have counted. "
+                + "Check pg_stat_user_indexes on that standby before removing the index. So this is Info, and stays Info.",
             ScansElsewhere.StreamingStandbys =>
                 (count is null
                     ? "Physical replication connections may stream from this server (pg_stat_replication could not be read)"

@@ -181,6 +181,16 @@ internal sealed class InvalidIndexCheck : HealthCheck<InvalidIndexFacts>
         + "CREATE INDEX CONCURRENTLY on that partition first), and it becomes valid when the last is attached; or drop it "
         + "(DROP INDEX, which takes an ACCESS EXCLUSIVE lock on the table and every partition). A REINDEX does not make it valid.";
 
+    /// <summary>
+    /// <see cref="PartitionedIndexWhose" /> for a partitioned index that backs a primary key, a unique or an exclusion
+    /// constraint: Postgres refuses <c>DROP INDEX</c> while a constraint needs it, so the way out is the constraint's own.
+    /// </summary>
+    internal const string PartitionedConstraintIndexWhose =
+        " Attach an index of each partition that has none to it (ALTER INDEX ... ATTACH PARTITION; build a missing one with "
+        + "CREATE INDEX CONCURRENTLY on that partition first), and it becomes valid when the last is attached; or remove it "
+        + "(ALTER TABLE ... DROP CONSTRAINT for the constraint it backs, or DROP INDEX where no constraint does; either takes an "
+        + "ACCESS EXCLUSIVE lock on the table and every partition). A REINDEX does not make it valid.";
+
     private static HealthFinding OnTable(IndexFacts index, IHealthTableRemedies? remedies, StudioText text)
     {
         StudioTable table = index.Table;
@@ -188,7 +198,9 @@ internal sealed class InvalidIndexCheck : HealthCheck<InvalidIndexFacts>
         (HealthSeverity severity, string builds, string caveat) = Certainty(
             index.Row.UnseenIndexBuilds, index.Row.TableBuildPhase, "pg_index.indisvalid", partitionedIndex);
 
-        string whose = partitionedIndex ? PartitionedIndexWhose : index.Origin switch
+        string whose = partitionedIndex
+            ? (index.Row is { IsPrimaryKey: true } or { IsUnique: true } or { IsExclusion: true } ? PartitionedConstraintIndexWhose : PartitionedIndexWhose)
+            : index.Origin switch
         {
             IndexOrigin.Host =>
                 " It is the host's own index, which nothing the studio knows of reconciles: whoever owns the schema rebuilds it "
