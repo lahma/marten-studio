@@ -264,8 +264,8 @@ ask for the index again. An index a *scanned* index also covers the key with is 
 **Where another server may serve reads, the finding is Info always**, and says why. Each server counts its own index scans,
 and nothing read on this one says anything about another's: a data source naming several hosts (its reads may go to a
 standby), physical replication connections that stream from this server (`pg_stat_replication`; a `pg_basebackup`'s backup
-connection is not counted, though its WAL-streaming connection is, and neither is a connection whose state the role may not read), or an Aurora cluster with reader instances. The
-finding says to check `pg_stat_user_indexes` on every standby or reader before removing the index. When the studio cannot
+connection is not counted, though its WAL-streaming connection is, and so is a connection whose state the role may not read), or an
+Aurora cluster with reader instances. The finding says to check `pg_stat_user_indexes` on every standby or reader before removing the index. When the studio cannot
 read which of them there are, it takes the cautious answer, and says so.
 
 A partitioned index's remedy is a plain `DROP INDEX`, for the reason [T04](#t04-redundant-index) gives.
