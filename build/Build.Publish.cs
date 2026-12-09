@@ -558,7 +558,7 @@ partial class Build
     /// <summary>
     /// A package's version from its <c>PackageVersion</c> row in <c>Directory.Packages.props</c>. The Microsoft.Extensions.* rows
     /// say <c>$(DataStudioExtensionsVersion)</c> (the Postgres engine's group), <c>$(DataStudioExtensionsFloor)</c> (the Kafka engine's and the Confluent driver's group, and the adapter's
-    /// Hosting row), <c>$(DataStudioKafkaWolverineExtensionsVersion)</c> (the adapter's own) or <c>$(DataStudioDekafExtensionsVersion)</c> (the Dekaf driver's), which this reads as text and never evaluates: Pack packs at
+    /// Hosting row), <c>$(DataStudioKafkaWolverineExtensionsVersion)</c> (the adapter's own) or <c>$(DataStudioDekafExtensionsVersion)</c> (the Dekaf driver's, which Pack reads as <c>DataStudioDekafExtensionsFloor</c>: the driver is packed only at the Dekaf floor, and <c>DataStudioDekafExtensionsVersion</c> is what a latest-Dekaf pass restores), which this reads as text and never evaluates: Pack packs at
     /// <see cref="ExtensionsFloor" /> for the first two, and at the property's own value for the others (the same way the Npgsql expectation is <see cref="NpgsqlFloor" />).
     /// The same id has a row in each of the groups, so the group the row is in - named by a word of its <c>Condition</c> - says which one is meant.
     /// </summary>
@@ -578,7 +578,7 @@ partial class Build
             "$(DataStudioKafkaWolverineExtensionsVersion)" => ReadPackagesProperty(XDocument.Load(PackagesPropsFile), "DataStudioKafkaWolverineExtensionsVersion"),
             "$(DataStudioDekafVersion)" => DekafFloor,
             "$(DataStudioJasperFxFloor)" => ReadPackagesProperty(XDocument.Load(PackagesPropsFile), "DataStudioJasperFxFloor"),
-            "$(DataStudioDekafExtensionsVersion)" => ReadPackagesProperty(XDocument.Load(PackagesPropsFile), "DataStudioDekafExtensionsVersion"),
+            "$(DataStudioDekafExtensionsVersion)" => ReadPackagesProperty(XDocument.Load(PackagesPropsFile), "DataStudioDekafExtensionsFloor"),
             var other => other,
         };
     }

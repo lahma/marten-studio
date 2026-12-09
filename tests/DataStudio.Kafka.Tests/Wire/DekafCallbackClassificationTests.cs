@@ -70,6 +70,17 @@ public class DekafCallbackClassificationTests
         (DekafPropertyClass.Shown, "BootstrapServers GroupId RecordFilter"),
         (DekafPropertyClass.BuildRefuses, "AutoOffsetResetNewPartitions AutoOffsetResetNewPartitionsDuration"));
 
+    /// <summary>
+    /// <c>ConsumerOptions</c>' public settings that Dekaf 1.33.0 added (absent at the 1.31.0 floor, so <see cref="A_name_in_a_class_is_a_setting_dekaf_still_has" /> does not ask for them): <c>MetadataMaxAgeMs</c>
+    /// (thomhurst/Dekaf#4588), which <c>Build()</c> copies from the builder's <c>_metadataMaxAge</c>. The driver sets that field last through <c>WithMetadataMaxAge</c>, so what a callback said is replaced: neutralized.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> ConsumerClassesSince133 = Table(
+        (DekafPropertyClass.Neutralized, "MetadataMaxAgeMs"));
+
+    /// <summary>Every public setting of <c>ConsumerOptions</c> that is classified, at any Dekaf the suites run on.</summary>
+    internal static IReadOnlyDictionary<string, DekafPropertyClass> ConsumerAllClasses { get; } =
+        ConsumerClasses.Concat(ConsumerClassesSince133).ToDictionary(static x => x.Key, static x => x.Value, StringComparer.Ordinal);
+
     /// <summary><c>ConsumerOptions</c>' internal settings (what a builder can reach beyond its public surface): <c>Interceptors</c> is shown by <c>IConsumerConfigurationInfo.HasInterceptors</c>.</summary>
     internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> ConsumerInternalClasses = Table(
         (DekafPropertyClass.Shown, "Interceptors"),
@@ -95,6 +106,17 @@ public class DekafCallbackClassificationTests
         (DekafPropertyClass.Neutralized, "ClientId RequestTimeoutMs EnableMetricsPush ConnectionsMaxIdleMs ReconnectBackoffMs ReconnectBackoffMaxMs"),
         (DekafPropertyClass.Harmless, "RetryBackoffMs RetryBackoffMaxMs ApplicationMetrics"),
         (DekafPropertyClass.Shown, "BootstrapServers BootstrapControllers"));
+
+    /// <summary>
+    /// <c>AdminClientOptions</c>' public settings that Dekaf 1.33.0 added (absent at the 1.31.0 floor, so <see cref="A_name_in_a_class_is_a_setting_dekaf_still_has" /> does not ask for them): <c>MetadataMaxAgeMs</c>
+    /// (thomhurst/Dekaf#4588), which <c>Build()</c> copies from the builder's <c>_metadataMaxAge</c>. The driver sets that field last through <c>WithMetadataMaxAge</c>, so what a callback said is replaced: neutralized.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> AdminClassesSince133 = Table(
+        (DekafPropertyClass.Neutralized, "MetadataMaxAgeMs"));
+
+    /// <summary>Every public setting of <c>AdminClientOptions</c> that is classified, at any Dekaf the suites run on.</summary>
+    internal static IReadOnlyDictionary<string, DekafPropertyClass> AdminAllClasses { get; } =
+        AdminClasses.Concat(AdminClassesSince133).ToDictionary(static x => x.Key, static x => x.Value, StringComparer.Ordinal);
 
     /// <summary><c>AdminClientOptions</c>' internal settings: flags that say whether a value was set.</summary>
     internal static readonly IReadOnlyDictionary<string, DekafPropertyClass> AdminInternalClasses = Table(
@@ -125,9 +147,9 @@ public class DekafCallbackClassificationTests
     [Fact]
     public void Every_public_setting_of_the_consumer_options_is_classified()
     {
-        string[] unclassified = [.. Names(typeof(ConsumerOptions), Public).Except(ConsumerClasses.Keys, StringComparer.Ordinal)];
+        string[] unclassified = [.. Names(typeof(ConsumerOptions), Public).Except(ConsumerAllClasses.Keys, StringComparer.Ordinal)];
 
-        unclassified.Should().BeEmpty("a ConsumerOptions setting that is in no class of ConsumerClasses is a setting a callback could set that nobody has judged: read what it does, then classify it as connection, neutralized, shown, harmless or refused by Build(). Unclassified: " + string.Join(", ", unclassified));
+        unclassified.Should().BeEmpty("a ConsumerOptions setting that is in no class of ConsumerClasses (or of ConsumerClassesSince133) is a setting a callback could set that nobody has judged: read what it does, then classify it as connection, neutralized, shown, harmless or refused by Build(). Unclassified: " + string.Join(", ", unclassified));
     }
 
     [Fact]
@@ -141,7 +163,7 @@ public class DekafCallbackClassificationTests
     [Fact]
     public void Every_public_and_internal_setting_of_the_admin_options_is_classified()
     {
-        string[] publicOnes = [.. Names(typeof(AdminClientOptions), Public).Except(AdminClasses.Keys, StringComparer.Ordinal)];
+        string[] publicOnes = [.. Names(typeof(AdminClientOptions), Public).Except(AdminAllClasses.Keys, StringComparer.Ordinal)];
         string[] internalOnes = [.. Names(typeof(AdminClientOptions), Internal).Except(AdminInternalClasses.Keys, StringComparer.Ordinal)];
 
         publicOnes.Should().BeEmpty("an AdminClientOptions setting no class names: " + string.Join(", ", publicOnes));

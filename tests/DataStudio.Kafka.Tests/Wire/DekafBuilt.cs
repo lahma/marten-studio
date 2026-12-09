@@ -15,6 +15,11 @@ internal static class DekafBuilt
 {
     private const BindingFlags NonPublic = BindingFlags.Instance | BindingFlags.NonPublic;
 
+    /// <summary>The release of the Dekaf this run loaded, read as the driver does (<c>DekafDriver</c>): from <c>AssemblyInformationalVersion</c>, never from <c>AssemblyVersion</c>, which Dekaf keeps at 1.0.0.0.</summary>
+    public static Version RunningDekaf { get; } =
+        DataStudio.Kafka.Dekaf.DekafClientGuard.ReleaseVersion(typeof(global::Dekaf.Kafka).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion)
+        ?? throw new InvalidOperationException("The loaded Dekaf has no release version in its AssemblyInformationalVersionAttribute.");
+
     /// <summary>The options an admin client was built with.</summary>
     /// <param name="client">The client a builder built.</param>
     public static AdminClientOptions AdminOptions(IAdminClient client) =>
