@@ -154,25 +154,29 @@ needs it.
 ## Steps
 
 Main work branches from `origin/main` (`fix/177-index-advice`), **not** from this worktree's branch, which is #168's. It is
-three pull requests, each routed to `studio-implementer` and reviewed by `studio-reviewer` (D21), with one `[2.0]` backport
-of all three.
+three packets (PA, PB, PC), each routed to `studio-implementer` and reviewed by `studio-reviewer` (D21), with one `[2.0]` backport
+of all three. *Delivered as **one** pull request with each packet's commits (2026-12-09): three would each add to the same CHANGELOG
+section, which needs force-pushes this session may not make, and three CI rounds in a row.*
 
-- [ ] 1. **PR A, #177:** `NotNullColumns`, `CoveringIndexCandidate.NotNullColumns` and `Usable(index, wholeKey)` in
+- [x] 1. **PR A, #177:** `NotNullColumns`, `CoveringIndexCandidate.NotNullColumns` and `Usable(index, wholeKey)` in
   `ForeignKeyCoverage`. Unit tests in `ForeignKeyCoverageTests`:
   - the node strings above, from 15 to 19;
   - `NOT (x IS NULL)`, `OR`, `NOT deleted`, a non-key column, `argisrow true`, `nulltesttype 0` and garbage;
   - the rule with trailing `tenant_id`, partition pruning and `Partly`.
 
   `A_partial_index_alone_does_not_cover_it` splits into "an IS NOT NULL predicate on the key covers" and "any other does not".
-- [ ] 2. **PR A:** the `indpred` column in `IndexesSql` and its reader, and `HealthIndexRow.NotNullColumns`. T15's candidates,
+- [x] 2. **PR A:** the `indpred` column in `IndexesSql` and its reader, and `HealthIndexRow.NotNullColumns`. T15's candidates,
   `NarrowingIndex` and caveat. Cases in `UnindexedForeignKeyCheckTests`.
-- [ ] 3. **PR A:** `'q'` in `ForeignKeysSql`, `ParseIndexes`, and the words `ForeignKeyUncoveredTitle`. Accept both
+- [x] 3. **PR A:** `'q'` in `ForeignKeysSql`, `ParseIndexes`, and the words `ForeignKeyUncoveredTitle`. Accept both
   `WordsTests_DataStudioPostgres*` baselines after reading the diff.
-- [ ] 4. **PR A, live:** in `IndexLintLiveTests`, the quiet case gains a 90%-NULL key on a table of 8 MiB or more with
+- [x] 4. **PR A, live:** in `IndexLintLiveTests`, the quiet case gains a 90%-NULL key on a table of 8 MiB or more with
   `WHERE parent_id IS NOT NULL`, and the firing case gains a `WHERE NOT deleted` index that still fires. The browser's
-  `Covered` is read on the same schema. `MatrixReads` asserts that the decoder reads the partial index on 14 to 19.
-- [ ] 5. **PR A, main only:** the SQLite badge (`SqliteDdl` predicate, `ForeignKeyNameCoverage.Usable`), with tests, the
-  T15 paragraph of `docs/health/tables.md`, a CHANGELOG bullet under `3.0.0-preview.8`, and "Fixes #177".
+  `Covered` is read on the same schema. `MatrixReads` asserts that the decoder reads the partial index on 14 to 19. *The matrix
+  runs 15 to 19 (14 left it in 1.1); REVIEW-PA captured 14.25's tree by hand: the same shape, and the lookup uses the index.*
+- [x] 5. **PR A, main only:** the SQLite badge (`SqliteDdl` predicate, `ForeignKeyNameCoverage.Usable`), with tests, the
+  T15 paragraph of `docs/health/tables.md`, a CHANGELOG bullet under `3.0.0-preview.8`, and "Fixes #177". *Done (PA, REVIEW-PA
+  ACCEPT after two follow-ups: a single-quoted SQLite string is a value, not a column; "may leave out rows"). The review found the
+  row view's own index rule has the same gap: #190. SQLite's `COLLATE NOCASE` gap is added to #179.*
 - [ ] 6. **PR B, index checks:** the shared foreign-key read and T05's guard; T05's standby rule; `relkind`, the
   `DROP INDEX` remedy for a partitioned index (T04, T05) and T03's partitioned severity. Unit tests for each, plus live
   cases:
@@ -181,9 +185,12 @@ of all three.
   - an `ON ONLY` index: Warning.
 
   Also `docs/health/tables.md` (T03, T04, T05) and the CHANGELOG.
-- [ ] 7. **PR C, plan insights:** bounds for P10, P28 and P26's index branch, and P26's Seq Scan gate. Tests from the captured
+- [x] 7. **PR C, plan insights:** bounds for P10, P28 and P26's index branch, and P26's Seq Scan gate. Tests from the captured
   PG 16 plan (`rows=0 loops=60000`), from an 18-style plan with two decimals, and from a 50-row collection. Also
-  `docs/health/plans.md` and the CHANGELOG.
+  `docs/health/plans.md` and the CHANGELOG. *Done (PC, REVIEW-PC REJECT then ACCEPT). P04 joined, since it multiplies the same
+  counts. A count printed with decimals (18's `0.00`) keeps a hundredth's slack. On a plain plan, P26 judges by the estimates only
+  where the Query › Plan page's facts give the table's `reltuples`; elsewhere (Mode A, LINQ mode, the console) it keeps its rule, so
+  no surface loses advice: #189. A parallel scan's planned rows are scaled by the Gather's processes.*
 - [ ] 8. **Backport:** once #169 is merged, branch `backport/index-advice-2.0` from `release/2.0`. Apply steps 1-4 and 6-7,
   adapted to 2.0's paths: `CatalogForeignKey.ParseIndexes` in `DatabaseCatalogQueries.cs`, and `ObjectKeysTab.razor` in
   `src/DataStudio.Postgres`. Leave out SQLite. Add bullets to #169's `# 2.0.6` section and open a `[2.0]` PR.
