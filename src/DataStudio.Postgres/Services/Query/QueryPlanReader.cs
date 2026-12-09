@@ -281,6 +281,7 @@ internal static class QueryPlanReader
                 ActualStartupMs = Number(node, PlanKeys.ActualStartupTime),
                 ActualTotalMs = Number(node, PlanKeys.ActualTotalTime),
                 ActualRows = Number(node, PlanKeys.ActualRows),
+                ActualRowsFractional = PrintedWithDecimals(node, PlanKeys.ActualRows),
                 ActualLoops = Number(node, PlanKeys.ActualLoops),
                 Filter = Masked(node, PlanKeys.Filter),
                 IndexCondition = Masked(node, PlanKeys.IndexCond),
@@ -290,6 +291,7 @@ internal static class QueryPlanReader
                 JoinFilter = Masked(node, PlanKeys.JoinFilter),
                 OneTimeFilter = Masked(node, PlanKeys.OneTimeFilter),
                 RowsRemovedByFilter = Number(node, PlanKeys.RowsRemovedByFilter),
+                RowsRemovedFractional = PrintedWithDecimals(node, PlanKeys.RowsRemovedByFilter),
                 RowsRemovedByIndexRecheck = Number(node, PlanKeys.RowsRemovedByIndexRecheck),
                 RowsRemovedByJoinFilter = Number(node, PlanKeys.RowsRemovedByJoinFilter),
                 SortKey = Texts(node, PlanKeys.SortKey),
@@ -698,6 +700,16 @@ internal static class QueryPlanReader
             _ => null,
         };
     }
+
+    /// <summary>Whether the number <paramref name="property" /> holds was printed with a decimal point (<c>0.00</c>), as PostgreSQL 18 prints a row count.</summary>
+    internal static bool PrintedWithDecimals(JsonElement node, string property) =>
+        node.TryGetProperty(property, out JsonElement value)
+        && value.ValueKind switch
+        {
+            JsonValueKind.Number => value.GetRawText().Contains('.', StringComparison.Ordinal),
+            JsonValueKind.String => value.GetString()?.Contains('.', StringComparison.Ordinal) == true,
+            _ => false,
+        };
 
     private static bool? Flag(JsonElement node, string property) =>
         node.TryGetProperty(property, out JsonElement value)
