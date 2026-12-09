@@ -266,6 +266,13 @@ internal sealed class SampleHost : IAsyncDisposable
     }
 
     /// <summary>
+    /// The sample's static web assets manifest, beside its assembly: where Development serves the packages' assets from, ahead of the web root
+    /// (ASP.NET Core's <c>StaticWebAssetsLoader</c>), unless <c>ASPNETCORE_STATICWEBASSETS</c> names another.
+    /// </summary>
+    internal static string StaticWebAssetsManifestPath() =>
+        Path.Combine(Path.GetDirectoryName(SampleAssemblyPath())!, Project + ".staticwebassets.runtime.json");
+
+    /// <summary>
     /// The sample's own build output: the project reference copies its dll here but not the <c>.runtimeconfig.json</c>
     /// that makes it runnable, so the sample's own <c>bin</c> is used, laid out like this assembly's.
     /// </summary>
