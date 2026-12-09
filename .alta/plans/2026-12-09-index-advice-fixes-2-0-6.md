@@ -189,8 +189,11 @@ of all three.
   `src/DataStudio.Postgres`. Leave out SQLite. Add bullets to #169's `# 2.0.6` section and open a `[2.0]` PR.
 - [ ] 9. **Release 2.0.6:** tag `v2.0.6` on `release/2.0` once #169 and the backport are in. Copy the `2.0.6` section into
   main's CHANGELOG, as was done for 2.0.5. Run the four suites on .NET 11 around the release.
-- [ ] 10. **GitHub:** close #109 with the summary in §4, and file its two follow-ups. File §3's rows as issues, one per check,
-  with their reproductions and no details of any user's schema.
+- [x] 10. **GitHub:** close #109 with the summary in §4, and file its two follow-ups. File §3's rows as issues, one per check,
+  with their reproductions and no details of any user's schema. *Done 2026-12-09: #109 closed; filed #178 (partition indexes),
+  #179 (T15 collation and casts), #180 (T15 into a table that never deletes, to discuss), #181 (T05 young index), #182 (T25
+  expression width), #183 (T01 index builds), #184 (T04), #185 (P17), #186 (P26, P27), #187 (Dekaf authentication hook) and
+  #188 (Dekaf pool disposal test).*
 
 ## How it is verified
 
