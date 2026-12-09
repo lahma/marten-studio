@@ -225,7 +225,10 @@ internal sealed record CatalogForeignKey(
         ? null
         : DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.Judge(Attributes, PartitionKey, Indexes) != DataStudio.Postgres.Services.Schema.ForeignKeyCover.None;
 
-    /// <summary>The indexes <see cref="DatabaseCatalogQueries.ForeignKeysSql" /> aggregates as <c>jsonb</c>: <c>k</c> keys, <c>v</c> valid, <c>p</c> partial, <c>m</c> method.</summary>
+    /// <summary>
+    /// The indexes <see cref="DatabaseCatalogQueries.ForeignKeysSql" /> aggregates as <c>jsonb</c>: <c>k</c> keys, <c>v</c> valid,
+    /// <c>p</c> partial, <c>q</c> the predicate's stored node tree (<c>indpred::text</c>, null without one), <c>m</c> method.
+    /// </summary>
     internal static IReadOnlyList<DataStudio.Postgres.Services.Schema.CoveringIndexCandidate> ParseIndexes(string json)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(json);
@@ -249,7 +252,10 @@ internal sealed record CatalogForeignKey(
                 keys,
                 index.TryGetProperty("v", out System.Text.Json.JsonElement valid) && valid.ValueKind == System.Text.Json.JsonValueKind.True,
                 !index.TryGetProperty("p", out System.Text.Json.JsonElement partial) || partial.ValueKind != System.Text.Json.JsonValueKind.False,
-                index.TryGetProperty("m", out System.Text.Json.JsonElement method) ? method.GetString() ?? string.Empty : string.Empty));
+                index.TryGetProperty("m", out System.Text.Json.JsonElement method) ? method.GetString() ?? string.Empty : string.Empty,
+                index.TryGetProperty("q", out System.Text.Json.JsonElement predicate) && predicate.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.NotNullColumns(predicate.GetString())
+                    : null));
         }
 
         return indexes;
@@ -967,9 +973,10 @@ internal static class DatabaseCatalogQueries
     /// end of it, which is what the detail view reads so that a large catalog's cap cannot hide one.
     /// <para>
     /// <b>And what says whether an index covers it (W5-B1)</b>: its columns as attribute numbers, the pointing table's
-    /// partition key, and every index on the pointing table as attribute numbers, validity, predicate and access method - all
-    /// from the catalog, nothing deparsed, so the list still locks nothing it lists. <c>ForeignKeyCoverage.IsCovered</c>, T15's
-    /// own rule, judges them.
+    /// partition key, and every index on the pointing table as attribute numbers (<c>k</c>), validity (<c>v</c>), whether it
+    /// is partial (<c>p</c>), its predicate as the stored node tree (<c>q</c>, <c>indpred::text</c>: read as text, never
+    /// deparsed) and access method (<c>m</c>) - all from the catalog, so the list still locks nothing it lists.
+    /// <c>ForeignKeyCoverage.Judge</c>, T15's own rule, judges them.
     /// </para>
     /// </remarks>
     internal const string ForeignKeysSql =
@@ -997,6 +1004,7 @@ internal static class DatabaseCatalogQueries
                            'k', (pg_catalog.string_to_array(x.indkey::text, ' ')::pg_catalog.int2[])[1:x.indnkeyatts],
                            'v', x.indisvalid,
                            'p', x.indpred is not null,
+                           'q', x.indpred::text,
                            'm', am.amname))
                   from pg_catalog.pg_index x
                   join pg_catalog.pg_class ix on ix.oid = x.indexrelid
