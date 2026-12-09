@@ -285,6 +285,13 @@ internal sealed class SqliteSampleProcess : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// The sample's static web assets manifest, beside its assembly: where Development serves the packages' assets from, ahead of the web root
+    /// (ASP.NET Core's <c>StaticWebAssetsLoader</c>), unless <c>ASPNETCORE_STATICWEBASSETS</c> names another.
+    /// </summary>
+    internal static string StaticWebAssetsManifestPath() =>
+        Path.Combine(Path.GetDirectoryName(SampleAssemblyPath())!, "DataStudio.Sample.Sqlite.staticwebassets.runtime.json");
+
     private static string SampleAssemblyPath()
     {
         DirectoryInfo output = new(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
