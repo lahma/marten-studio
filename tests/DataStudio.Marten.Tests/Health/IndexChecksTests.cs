@@ -192,7 +192,7 @@ public class IndexChecksTests
     public void A_partitioned_table_s_own_invalid_index_says_in_words_what_a_DBA_does_and_offers_no_reapply()
     {
         MartenTable tenants = Document<HealthStringDoc>();
-        IndexFacts index = Index(tenants, IndexRow(tenants, "by_name", "(data ->> 'Name'::text)") with { IsValid = false });
+        IndexFacts index = Index(tenants, IndexRow(tenants, "by_name", "(data ->> 'Name'::text)") with { IsValid = false, IsPartitioned = true });
 
         HealthFinding finding = new InvalidIndexCheck().Evaluate(
                 new InvalidIndexFacts([index], [Table(tenants, row => row with { Kind = "p" })]), Evaluation())
@@ -205,9 +205,59 @@ public class IndexChecksTests
             .And.Contain("CREATE INDEX ON ONLY leaves until an index of every partition is attached to it (ALTER INDEX ... ATTACH PARTITION)")
             .And.Contain("A partitioned index stores nothing itself and no write maintains it")
             .And.Contain("a partition with none attached is read without one.")
-            .And.Contain("A DBA drops that leftover partition index first")
-            .And.Contain("is not named here")
-            .And.NotContain("every insert and every update still");
+            .And.Contain(InvalidIndexCheck.PartitionedIndexWhose)
+            .And.Contain("A REINDEX does not make it valid.")
+            .And.NotContain("every insert and every update still")
+            .And.NotContain("REINDEX INDEX CONCURRENTLY", "a REINDEX never attaches a partition's index")
+            .And.NotContain("re-applying", "a re-apply cannot resume a partitioned build");
+    }
+
+    [Theory]
+    [InlineData(nameof(IndexOrigin.Host))]
+    [InlineData(nameof(IndexOrigin.StoreManaged))]
+    [InlineData(nameof(IndexOrigin.Declared))]
+    [InlineData(nameof(IndexOrigin.Undeclared))]
+    [InlineData(nameof(IndexOrigin.Ignored))]
+    public void Whatever_owns_a_partitioned_index_the_finding_tells_how_it_becomes_valid_and_never_advises_a_reindex_or_a_reapply(string origin)
+    {
+        MartenTable tenants = Document<HealthStringDoc>();
+        IndexFacts index = Index(
+            tenants,
+            IndexRow(tenants, "by_name", "(data ->> 'Name'::text)") with { IsValid = false, IsPartitioned = true },
+            Enum.Parse<IndexOrigin>(origin));
+
+        HealthFinding finding = new InvalidIndexCheck().Evaluate(
+                new InvalidIndexFacts([index], [Table(tenants, row => row with { Kind = "p" })]), Evaluation())
+            .Findings.Should().ContainSingle().Subject;
+
+        finding.WhyItMatters.Should().EndWith(InvalidIndexCheck.PartitionedIndexWhose)
+            .And.NotContain("REINDEX INDEX").And.NotContain("builds it again").And.NotContain("re-applying");
+        finding.Remedy.Should().BeNull();
+    }
+
+    [Fact]
+    public void A_partitioned_index_the_role_cannot_see_the_builds_of_is_a_warning_that_never_says_it_could_be_a_critical()
+    {
+        MartenTable tenants = Document<HealthStringDoc>();
+        IndexFacts index = Index(
+            tenants,
+            IndexRow(tenants, "by_name", "(data ->> 'Name'::text)") with { IsValid = false, IsPartitioned = true, UnseenIndexBuilds = 2 });
+
+        HealthFinding finding = new InvalidIndexCheck().Evaluate(
+                new InvalidIndexFacts([index], [Table(tenants, row => row with { Kind = "p" })]), Evaluation())
+            .Findings.Should().ContainSingle().Subject;
+
+        finding.Severity.Should().Be(HealthSeverity.Warning);
+        finding.Caveat.Should().StartWith("Read from pg_index.indisvalid.")
+            .And.Contain("2 index builds running in this database whose table this role may not see")
+            .And.Contain("Check pg_stat_progress_create_index as a role that can, before acting.")
+            .And.NotContain("a Warning rather than a Critical");
+
+        // An ordinary index keeps the clause: there it is true.
+        HealthFinding ordinary = new InvalidIndexCheck().Evaluate(
+                new InvalidIndexFacts([index with { Row = index.Row with { IsPartitioned = false } }], [Table(tenants)]), Evaluation())
+            .Findings.Single();
+        ordinary.Caveat.Should().Contain("so a Warning rather than a Critical until it can be told");
     }
 
     [Fact]
@@ -215,8 +265,9 @@ public class IndexChecksTests
     {
         MartenTable tenants = Document<HealthStringDoc>();
         IndexFacts index = Index(tenants, IndexRow(tenants, "by_name", "(data ->> 'Name'::text)") with { IsValid = false, UnseenIndexBuilds = 0 });
+        IndexFacts partitioned = index with { Row = index.Row with { IsPartitioned = true } };
 
-        new InvalidIndexCheck().Evaluate(new InvalidIndexFacts([index], [Table(tenants, row => row with { Kind = "p" })]), Evaluation())
+        new InvalidIndexCheck().Evaluate(new InvalidIndexFacts([partitioned], [Table(tenants, row => row with { Kind = "p" })]), Evaluation())
             .Findings.Single().Severity.Should().Be(HealthSeverity.Warning);
 
         HealthFinding ordinary = new InvalidIndexCheck().Evaluate(new InvalidIndexFacts([index], [Table(tenants)]), Evaluation()).Findings.Single();
@@ -358,12 +409,13 @@ public class IndexChecksTests
     }
 
     [Theory]
-    [InlineData(nameof(ScansElsewhere.StreamingStandbys), 3L, "3 standbys stream from this server (pg_stat_replication), and each counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every standby before removing it. So this is Info, and stays Info.")]
-    [InlineData(nameof(ScansElsewhere.StreamingStandbys), 1L, "1 standby streams from this server (pg_stat_replication), and it counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on the standby before removing it. So this is Info, and stays Info.")]
-    [InlineData(nameof(ScansElsewhere.StreamingStandbys), null, "Standbys may stream from this server (pg_stat_replication could not be read), and each counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every standby before removing it. So this is Info, and stays Info.")]
+    [InlineData(nameof(ScansElsewhere.StreamingStandbys), 3L, "3 physical replication connections stream from this server (pg_stat_replication), and a standby among them counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every standby before removing it. So this is Info, and stays Info.")]
+    [InlineData(nameof(ScansElsewhere.StreamingStandbys), 1L, "1 physical replication connection streams from this server (pg_stat_replication), and a standby among them counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every standby before removing it. So this is Info, and stays Info.")]
+    [InlineData(nameof(ScansElsewhere.StreamingStandbys), null, "Physical replication connections may stream from this server (pg_stat_replication could not be read), and a standby among them counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every standby before removing it. So this is Info, and stays Info.")]
     [InlineData(nameof(ScansElsewhere.AuroraReaders), 2L, "This Aurora cluster has 2 reader instances, and each counts its own index scans: a query a reader serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every reader before removing it. So this is Info, and stays Info.")]
     [InlineData(nameof(ScansElsewhere.AuroraReaders), 1L, "This Aurora cluster has 1 reader instance, and it counts its own index scans: a query a reader serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on the reader before removing it. So this is Info, and stays Info.")]
     [InlineData(nameof(ScansElsewhere.AuroraReaders), null, "This Aurora cluster may have reader instances (the cluster's replica status could not be read), and each counts its own index scans: a query a reader serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every reader before removing it. So this is Info, and stays Info.")]
+    [InlineData(nameof(ScansElsewhere.Undetermined), null, "Whether another server counts this index's scans could not be read, so this is Info, and stays Info. Check pg_stat_user_indexes on every standby or reader before removing it.")]
     public void Standbys_and_Aurora_readers_keep_the_finding_at_Info_with_their_own_sentence(string reason, long? count, string sentence)
     {
         ScansElsewhere elsewhere = Enum.Parse<ScansElsewhere>(reason);

@@ -244,7 +244,10 @@ public class TableHealthLiveTests(PostgresFixture postgres)
         HealthReportFinding finding = OnTable(await ReportAsync(host), "T03", schema + ".events").Should().ContainSingle().Subject;
         finding.Severity.Should().Be(HealthSeverity.Warning);
         finding.Finding.Title.Should().Be("Partitioned index events_by_name on " + schema + ".events is invalid: some partition has no index attached to it");
-        finding.Finding.WhyItMatters.Should().Contain("no write maintains it");
+        finding.Finding.WhyItMatters.Should().Contain("no write maintains it")
+            .And.Contain("Attach an index of each partition that has none to it (ALTER INDEX ... ATTACH PARTITION")
+            .And.Contain("A REINDEX does not make it valid.")
+            .And.NotContain("REINDEX INDEX CONCURRENTLY", "a REINDEX never attaches anything: measured on the server, the index stays invalid");
     }
 
     /// <summary>
