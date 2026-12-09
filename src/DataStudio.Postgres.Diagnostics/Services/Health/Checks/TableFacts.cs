@@ -174,6 +174,9 @@ internal static class HealthTables
     /// <summary>The memo key of the index read.</summary>
     internal const string IndexesKey = "tables.indexes";
 
+    /// <summary>The memo key of the foreign-key read.</summary>
+    internal const string ForeignKeysKey = "tables.foreign-keys";
+
     /// <summary>The memo key of PostgreSQL 19's autovacuum scores of the judged tables.</summary>
     internal const string AutovacuumScoresKey = "tables.autovacuum-scores";
 
@@ -329,6 +332,24 @@ internal static class HealthTables
         ArgumentNullException.ThrowIfNull(set);
 
         return context.Shared(IndexesKey, token => ReadIndexesAsync(context, set, token));
+    }
+
+    /// <summary>
+    /// The foreign keys of the judged tables, never a partition's clone (<see cref="IndexLintQueries.ForeignKeysSql" />), read once
+    /// per sweep: T15 judges them uncovered, and T05 keeps an index one of them needs. Empty, opening no connection, for an empty set.
+    /// </summary>
+    public static Task<IReadOnlyList<HealthForeignKeyRow>> ForeignKeysAsync(HealthCheckContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        return context.Shared(ForeignKeysKey, async token =>
+        {
+            IStudioTableSet set = await SetAsync(context).ConfigureAwait(false);
+
+            return set.Tables.Count == 0
+                ? (IReadOnlyList<HealthForeignKeyRow>)[]
+                : await context.Sql.QueryAsync(IndexLintQueries.ForeignKeys(Targets(set)), IndexLintQueries.ReadForeignKey, token).ConfigureAwait(false);
+        });
     }
 
     /// <summary>

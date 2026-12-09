@@ -164,6 +164,89 @@ public class TableHealthLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>
+    /// A write-heavy child whose only index serves its foreign key's lookup and was never scanned is not T05 - dropping it would
+    /// make T15 report the key - while the same index on a table with no key is; and T15 stays quiet on the child.
+    /// </summary>
+    [PostgresFact]
+    [HealthQuiet("T05")]
+    [HealthQuiet("T15")]
+    public async Task An_unscanned_index_that_serves_a_foreign_key_is_not_T05_and_its_twin_without_a_key_is()
+    {
+        const string schema = "ps_health_t05k";
+        await using StudioHost host = await HostAsync(schema, new ManualClock(Covering));
+
+        await ExecuteAsync(
+            "create table ps_health_t05k.parent (id int primary key)",
+            "insert into ps_health_t05k.parent select g from generate_series(1, 1000) g",
+            "create table ps_health_t05k.child (id int primary key, parent_id int not null references ps_health_t05k.parent (id), note text not null)",
+            "create index child_by_parent on ps_health_t05k.child (parent_id, note)",
+            "insert into ps_health_t05k.child select g, g % 1000 + 1, 'note ' || g from generate_series(1, 110000) g",
+            "create table ps_health_t05k.loose (id int primary key, parent_id int not null, note text not null)",
+            "create index loose_by_parent on ps_health_t05k.loose (parent_id, note)",
+            "insert into ps_health_t05k.loose select g, g % 1000 + 1, 'note ' || g from generate_series(1, 110000) g",
+            "analyze ps_health_t05k.child",
+            "analyze ps_health_t05k.loose");
+
+        HealthReport report = await ReportAsync(host);
+
+        OnTable(report, "T05", schema + ".child").Should().BeEmpty("the index is the foreign key's only cover");
+        OnTable(report, "T15", schema + ".child").Should().BeEmpty("the key is covered");
+        OnTable(report, "T05", schema + ".loose").Should().ContainSingle().Which.Finding.Subject.Should().Be(schema + ".loose.loose_by_parent");
+    }
+
+    /// <summary>
+    /// A partitioned table's redundant prefix index gets a plain <c>DROP INDEX</c> - Postgres refuses the concurrent form for a
+    /// partitioned index - and running that remedy's SQL on the server succeeds.
+    /// </summary>
+    [PostgresFact]
+    [HealthFires("T04")]
+    public async Task A_partitioned_tables_redundant_index_gets_a_plain_DROP_INDEX_that_runs()
+    {
+        const string schema = "ps_health_t04p";
+        await using StudioHost host = await HostAsync(schema, new ManualClock(Start));
+
+        await ExecuteAsync(
+            "create table ps_health_t04p.events (id int not null, name text not null, rank int not null) partition by range (id)",
+            "create table ps_health_t04p.events_p1 partition of ps_health_t04p.events for values from (0) to (1000)",
+            "create index events_by_name on ps_health_t04p.events (name)",
+            "create index events_by_name_rank on ps_health_t04p.events (name, rank)");
+
+        HealthReportFinding finding = OnTable(await ReportAsync(host), "T04", schema + ".events").Should().ContainSingle().Subject;
+        finding.Finding.Subject.Should().Be(schema + ".events.events_by_name");
+        finding.Finding.Remedy!.Code.Should().Be(
+            "-- \"events_by_name_rank\" already does this index's whole job:\nDROP INDEX \"ps_health_t04p\".\"events_by_name\";");
+        finding.Finding.Remedy.Explanation.Should().Contain("A partitioned index cannot be dropped CONCURRENTLY");
+
+        Func<Task> concurrently = () => ExecuteAsync("drop index concurrently ps_health_t04p.events_by_name");
+        (await concurrently.Should().ThrowAsync<PostgresException>()).Which.Message.Should().Contain("concurrently", "the studio's earlier remedy would have failed");
+
+        await ExecuteAsync(finding.Finding.Remedy.Code);
+
+        await using NpgsqlConnection connection = await postgres.OpenAsync(Token);
+        await using NpgsqlCommand exists = new("select pg_catalog.to_regclass('ps_health_t04p.events_by_name') is not null", connection);
+        ((bool) (await exists.ExecuteScalarAsync(Token))!).Should().BeFalse("the remedy dropped the partitioned index");
+    }
+
+    /// <summary>An index built <c>ON ONLY</c> a partitioned table, with no partition's attached, is a T03 Warning, not a Critical.</summary>
+    [PostgresFact]
+    [HealthFires("T03")]
+    public async Task An_invalid_partitioned_index_is_a_T03_warning_with_its_own_title()
+    {
+        const string schema = "ps_health_t03p";
+        await using StudioHost host = await HostAsync(schema, new ManualClock(Start));
+
+        await ExecuteAsync(
+            "create table ps_health_t03p.events (id int not null, name text not null) partition by range (id)",
+            "create table ps_health_t03p.events_p1 partition of ps_health_t03p.events for values from (0) to (1000)",
+            "create index events_by_name on only ps_health_t03p.events (name)");
+
+        HealthReportFinding finding = OnTable(await ReportAsync(host), "T03", schema + ".events").Should().ContainSingle().Subject;
+        finding.Severity.Should().Be(HealthSeverity.Warning);
+        finding.Finding.Title.Should().Be("Partitioned index events_by_name on " + schema + ".events is invalid: some partition has no index attached to it");
+        finding.Finding.WhyItMatters.Should().Contain("no write maintains it");
+    }
+
+    /// <summary>
     /// T06 judges a Marten document table - the one kind of table whose every write rewrites its row - and on Postgres
     /// Studio a table the <c>mt_</c> rule calls Marten's is told what is wrong and given no migration SQL: its store
     /// manages its storage, and the Marten module is where its remedy is worded.

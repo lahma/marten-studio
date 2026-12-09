@@ -711,7 +711,7 @@ internal static class CheckWordCases
 
         // T05 - an index never scanned, one not scanned for a month on 16, and a young window.
         TableFacts written = Table(Orders, static row => row with { Inserts = 500_000 });
-        UnusedIndexFacts Unused(HealthIndexRow row, bool multiHost = false) => new(At, [Index(Orders, row)], [written], DatabaseStatistics.Unknown, multiHost);
+        UnusedIndexFacts Unused(HealthIndexRow row, bool multiHost = false) => new(At, [Index(Orders, row)], [written], DatabaseStatistics.Unknown, multiHost ? ScansElsewhere.MultiHostSource : ScansElsewhere.None);
 
         yield return Case<UnusedIndexCheck>("never scanned", Unused(IndexRow(Orders, "orders_by_status", "status") with { Scans = 0, Bytes = 4 * MiB, ServerVersion = 150_008 }), Words(statistics: Month));
         yield return Case<UnusedIndexCheck>(

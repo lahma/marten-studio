@@ -340,6 +340,44 @@ public sealed class PostgresSeamTests : IDisposable
         PostgresHealthTableRemedies.Instance
             .RemoveRedundantIndex(Relational("orders"), Index("orders_by_customer"), IndexOrigin.Host, Index(coveredBy))
             .Should().BeNull("the covering name would plant a statement under the comment that names it");
+
+        PostgresHealthTableRemedies.Instance
+            .RemoveRedundantIndex(Relational("orders"), Index("orders_by_customer") with { IsPartitioned = true }, IndexOrigin.Host, Index(coveredBy))
+            .Should().BeNull("a partitioned index's comment line is built the same way");
+    }
+
+    [Fact]
+    public void A_partitioned_index_is_dropped_without_CONCURRENTLY_and_the_explanation_says_why()
+    {
+        PostgresHealthTableRemedies remedies = PostgresHealthTableRemedies.Instance;
+        StudioTable orders = Relational("orders");
+        HealthIndexRow partitioned = Index("orders_by_customer") with { IsPartitioned = true };
+
+        HealthRemedy unused = remedies.RemoveUnusedIndex(orders, partitioned, IndexOrigin.Host)!;
+        unused.Code.Should().Be("DROP INDEX \"public\".\"orders_by_customer\";");
+        unused.Explanation.Should().StartWith(
+            "A partitioned index cannot be dropped CONCURRENTLY - Postgres refuses - so this DROP INDEX takes an ACCESS EXCLUSIVE lock on the table "
+            + "and every partition until it commits: run it when the table is quiet. It reads no rows. Nothing has scanned it since the statistics "
+            + "were last reset, on this server: a query that runs only on a replica, or only at month end, does not show here, so check those first.");
+
+        HealthRemedy redundant = remedies.RemoveRedundantIndex(orders, partitioned, IndexOrigin.Host, Index("orders_by_customer_date"))!;
+        redundant.Code.Should().Be("-- \"orders_by_customer_date\" already does this index's whole job:\nDROP INDEX \"public\".\"orders_by_customer\";");
+        redundant.Explanation.Should().StartWith(
+            "Every write maintains every index, so one another index covers is cost without benefit. Check first that nothing names it - a query hint, "
+            + "a CLUSTER, a migration that alters it. A partitioned index cannot be dropped CONCURRENTLY - Postgres refuses - so this DROP INDEX takes "
+            + "an ACCESS EXCLUSIVE lock on the table and every partition until it commits: run it when the table is quiet. It reads no rows.");
+    }
+
+    [Fact]
+    public void An_ordinary_index_keeps_the_concurrent_drop()
+    {
+        PostgresHealthTableRemedies remedies = PostgresHealthTableRemedies.Instance;
+        StudioTable orders = Relational("orders");
+
+        remedies.RemoveUnusedIndex(orders, Index("orders_by_customer"), IndexOrigin.Host)!.Code
+            .Should().Be("DROP INDEX CONCURRENTLY \"public\".\"orders_by_customer\";");
+        remedies.RemoveRedundantIndex(orders, Index("orders_by_customer"), IndexOrigin.Host, Index("other"))!.Code
+            .Should().EndWith("DROP INDEX CONCURRENTLY \"public\".\"orders_by_customer\";");
     }
 
     [Fact]

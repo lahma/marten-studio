@@ -45,6 +45,7 @@ public class MigrationSqlTextTests
         MigrationSqlText.ResetStorageParameter(schema, table, "autovacuum_enabled").Should().Be("ALTER TABLE " + qualified + " RESET (autovacuum_enabled);");
         MigrationSqlText.CreateIndexConcurrently(schema, table).Should().Be("CREATE INDEX CONCURRENTLY ON " + qualified + " (filtered_column);");
         MigrationSqlText.DropIndexConcurrently(schema, table).Should().Be("DROP INDEX CONCURRENTLY " + qualified + ";");
+        MigrationSqlText.DropIndex(schema, table).Should().Be("DROP INDEX " + qualified + ";");
         MigrationSqlText.ReindexIndexConcurrently(schema, table).Should().Be("REINDEX INDEX CONCURRENTLY " + qualified + ";");
     }
 
@@ -65,10 +66,13 @@ public class MigrationSqlTextTests
         MigrationSqlText.ResetStorageParameter(schema, name, "autovacuum_enabled").Should().BeNull();
         MigrationSqlText.CreateIndexConcurrently(schema, name).Should().BeNull();
         MigrationSqlText.DropIndexConcurrently(schema, name).Should().BeNull();
+        MigrationSqlText.DropIndex(schema, name).Should().BeNull();
+        MigrationSqlText.DropRedundantIndex(schema, name, "cover").Should().BeNull();
         MigrationSqlText.ReindexIndexConcurrently(schema, name).Should().BeNull();
         MigrationSqlText.DropRedundantIndexConcurrently(schema, name, "cover").Should().BeNull();
         string hostile = schema == "public" ? name : schema;
         MigrationSqlText.DropRedundantIndexConcurrently("public", "index", hostile).Should().BeNull("the covering name is printed too");
+        MigrationSqlText.DropRedundantIndex("public", "index", hostile).Should().BeNull("the covering name is printed too");
         MigrationSqlText.IsPrintableName(hostile).Should().BeFalse();
     }
 
