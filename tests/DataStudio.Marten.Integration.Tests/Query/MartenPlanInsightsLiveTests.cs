@@ -2,6 +2,7 @@ using DataStudio.Marten.Services.Query;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Query;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Query;
 
@@ -9,7 +10,8 @@ namespace DataStudio.Marten.Integration.Tests.Query;
 /// 1.0-P3C: Data Studio's plan insights on a real store. A real document query is explained through the Plan page's own service
 /// (<c>ISqlConsoleService.PlanAsync</c>, the console's gate), and the registered contributor - the one a circuit's Plan view asks -
 /// judges the plan: P26 fires while the store declares nothing for the member, and goes quiet once the store declares
-/// <c>Duplicate(...)</c> for it. Run at the Marten floor and at the latest-tested Marten.
+/// <c>Duplicate(...)</c> for it. P26 judges a sequential scan as P04 does - read 100,000 rows or more and kept a tenth or fewer - so
+/// each store holds that many documents. Run at the Marten floor and at the latest-tested Marten.
 /// </summary>
 public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
 {
@@ -33,6 +35,14 @@ public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
         return (plan, await contributor.ContributeAsync(plan, new PlanInsightContext(harness.Scope, null), Token));
     }
 
+    /// <summary>Documents to read whole: P04's large table and then some, so the scan of it that keeps one is a selective one.</summary>
+    private const int LargeTable = 150_000;
+
+    private static async Task SeedLargeTableAsync(QueryHarness harness) =>
+        await harness.Store.BulkInsertAsync(
+            Enumerable.Range(0, LargeTable).Select(static i => new QueryTag { Id = "bulk-" + i, Label = "Other" + i }).ToList(),
+            cancellation: Token);
+
     [PostgresFact]
     public async Task P26_fires_on_a_real_JSON_filter_and_goes_quiet_once_the_store_declares_Duplicate()
     {
@@ -43,9 +53,11 @@ public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
 
         await using (QueryHarness bare = await QueryHarness.CreateAsync(fixture, "planinsightsbare"))
         {
+            await SeedLargeTableAsync(bare);
+
             (QueryPlan plan, PlanContribution contribution) = await ExplainAsync(bare, PlanMode.Analyze);
 
-            plan.Nodes.Should().Contain(static x => x.NodeType == "Seq Scan" && x.RelationName == "mt_doc_querytag", "a two-row table is read whole");
+            plan.Nodes.Should().Contain(static x => x.NodeType == "Seq Scan" && x.RelationName == "mt_doc_querytag", "nothing declared serves the filter, so the table is read whole");
 
             PlanInsightFinding finding = contribution.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26").Subject;
             finding.Remedy.Should().Contain("options.Schema.For<QueryTag>().Duplicate(x => x.Label);");
@@ -54,6 +66,8 @@ public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
 
         await using QueryHarness declared = await QueryHarness.CreateAsync(
             fixture, "planinsightsdeclared", configureStore: static options => options.Schema.For<QueryTag>().Duplicate(x => x.Label));
+
+        await SeedLargeTableAsync(declared);
 
         (_, PlanContribution quiet) = await ExplainAsync(declared, PlanMode.Analyze);
 
@@ -70,8 +84,25 @@ public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
 
         await using QueryHarness bare = await QueryHarness.CreateAsync(fixture, "planinsightsplain");
 
-        (_, PlanContribution plain) = await ExplainAsync(bare, PlanMode.Plan);
+        await SeedLargeTableAsync(bare);
 
+        (QueryPlan barePlan, PlanContribution withoutFacts) = await ExplainAsync(bare, PlanMode.Plan);
+
+        // A plain plan prints what the planner expects of the scan, not what it read: P26 judges it against the table's own estimate,
+        // which the Plan page's facts hold, and says nothing where it has none.
+        withoutFacts.Findings.Should().NotContain(static x => x.Insight.Code == "P26", "no facts, no estimate of the table to judge the scan against");
+
+        double reltuples = await AnalyzeAndReadEstimateAsync(bare.Schema, "mt_doc_querytag");
+        PlanNode scan = barePlan.Nodes.Single(static x => x.NodeType == "Seq Scan" && x.RelationName == "mt_doc_querytag");
+        PlanFacts facts = new(DateTimeOffset.UtcNow, [new PlanRelationFacts(bare.Schema, "mt_doc_querytag", PlanRelationState.Read) { EstimatedRows = reltuples }], [])
+        {
+            Requested = new Dictionary<PlanRelationRef, int> { [new PlanRelationRef(scan.Schema!, scan.RelationName!)] = 0 },
+        };
+
+        PlanContribution plain = await bare.Services.GetServices<IPlanInsightContributor>().Single()
+            .ContributeAsync(barePlan, new PlanInsightContext(bare.Scope, facts), Token);
+
+        reltuples.Should().BeGreaterThanOrEqualTo(LargeTable);
         plain.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26");
 
         await using QueryHarness hidden = await QueryHarness.CreateAsync(
@@ -88,5 +119,22 @@ public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
 
         contribution.Findings.Should().BeEmpty();
         string.Join(" ", contribution.NotJudged.Select(static x => x.Title)).Should().NotContain("QueryTag");
+    }
+
+    private async Task<double> AnalyzeAndReadEstimateAsync(string schema, string table)
+    {
+        await using NpgsqlConnection connection = new(fixture.ConnectionString);
+        await connection.OpenAsync(Token);
+
+        await using (NpgsqlCommand analyze = new("analyze \"" + schema + "\".\"" + table + "\"", connection))
+        {
+            await analyze.ExecuteNonQueryAsync(Token);
+        }
+
+        await using NpgsqlCommand read = new("select reltuples::float8 from pg_class where oid = (quote_ident(@s) || '.' || quote_ident(@t))::regclass", connection);
+        read.Parameters.AddWithValue("s", schema);
+        read.Parameters.AddWithValue("t", table);
+
+        return (double) (await read.ExecuteScalarAsync(Token))!;
     }
 }
