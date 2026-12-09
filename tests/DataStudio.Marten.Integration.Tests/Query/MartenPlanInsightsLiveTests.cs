@@ -88,9 +88,9 @@ public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
 
         (QueryPlan barePlan, PlanContribution withoutFacts) = await ExplainAsync(bare, PlanMode.Plan);
 
-        // A plain plan prints what the planner expects of the scan, not what it read: P26 judges it against the table's own estimate,
-        // which the Plan page's facts hold, and says nothing where it has none.
-        withoutFacts.Findings.Should().NotContain(static x => x.Insight.Code == "P26", "no facts, no estimate of the table to judge the scan against");
+        // A plain plan prints what the planner expects of the scan, not what it read. Without the table's estimate (the Plan page's facts
+        // hold it) P26 judges the scan as it always did: a sequential scan with an unserved JSON filter is reported.
+        withoutFacts.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26", "no facts: Query's own plans keep their advice");
 
         double reltuples = await AnalyzeAndReadEstimateAsync(bare.Schema, "mt_doc_querytag");
         PlanNode scan = barePlan.Nodes.Single(static x => x.NodeType == "Seq Scan" && x.RelationName == "mt_doc_querytag");

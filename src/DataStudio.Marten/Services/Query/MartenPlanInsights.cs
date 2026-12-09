@@ -86,8 +86,8 @@ internal static partial class MartenPlanInsights
     }
 
     /// <summary>
-    /// P26: a sequential scan P04 would judge selective (on a plain plan: the planner expects it to keep a tenth or less of a table
-    /// it estimates at P04's large table or more), or an indexed scan P10 would judge to discard most of what it read, of a document
+    /// P26: a sequential scan P04 would judge selective (on a plain plan with the table's row estimate: the planner expects it to keep a
+    /// tenth or less of a table it estimates at P04's large table or more; on one without, any such scan), or an indexed scan P10 would judge to discard most of what it read, of a document
     /// table, filtering on a member of the JSON that no index the store declares serves. The remedy is the <c>StoreOptions</c> line
     /// that declares one.
     /// </summary>
@@ -363,9 +363,12 @@ internal static partial class MartenPlanInsights
 
     /// <summary>
     /// Whether a scan of a document table is one to judge, and how much it read and threw away. A sequential scan is judged as P04
-    /// judges one: under <c>ANALYZE</c>, by what it read and kept (the per-loop counts at the bounds their rounding allows); on a plain
-    /// plan, by the planner's estimate for the scan against the table's own (<c>reltuples</c>, from <paramref name="facts" />) - a
-    /// table with no estimate, or a small one, is not judged. An index scan is judged, under <c>ANALYZE</c>, as P10 judges one.
+    /// judges one: under <c>ANALYZE</c>, by what it read and kept (the per-loop counts at the bounds their rounding allows). On a
+    /// plain plan it is judged by the planner's estimate for the scan against the table's own (<c>reltuples</c>, which only the Query ›
+    /// Plan page's facts hold) where that is known: a small table, or a scan expected to keep most of it, is not reported. Where
+    /// it is not known - the plan came without facts (Query's Mode A, LINQ mode, the console's Explain, Statements, What if?, a pasted
+    /// plan) or the table was never analyzed - the scan is reported as it always was, so no surface loses its advice. An index scan
+    /// is judged, under <c>ANALYZE</c>, as P10 judges one.
     /// </summary>
     private static bool ReadsMuch(QueryPlan plan, PlanNode node, PlanFacts? facts, out double weight)
     {
@@ -384,13 +387,22 @@ internal static partial class MartenPlanInsights
                 return true;
             }
 
-            if (facts?.Of(node) is not { EstimatedRows: { } estimated } || node.PlanRows is not { } expected
-                || estimated < PlanInsights.LargeScanRows || expected > estimated * PlanInsights.SelectiveShare)
+            if (facts?.Of(node) is { EstimatedRows: { } estimated } && node.PlanRows is { } expected)
             {
-                return false;
+                // A parallel-aware scan's rows are per process (cost_seqscan divides them by the parallel divisor, at most the workers
+                // and the leader): scale them by the processes the nearest Gather plans, an upper bound on that divisor.
+                double perScan = node.ParallelAware ? expected * ProcessesAbove(plan, node) : expected;
+
+                if (estimated < PlanInsights.LargeScanRows || perScan > estimated * PlanInsights.SelectiveShare)
+                {
+                    return false;
+                }
+
+                weight = estimated - perScan;
+                return true;
             }
 
-            weight = estimated - expected;
+            weight = node.RowsRemovedByFilter is { } removed ? removed * (node.ActualLoops ?? 1) : node.PlanRows ?? 0;
             return true;
         }
 
@@ -406,17 +418,40 @@ internal static partial class MartenPlanInsights
         return false;
     }
 
+    /// <summary>The processes the nearest <c>Gather</c> or <c>Gather Merge</c> above <paramref name="target" /> plans - its workers and the leader - or 1 for none.</summary>
+    private static double ProcessesAbove(QueryPlan plan, PlanNode target)
+    {
+        return Walk(plan.Root, 1) ?? 1;
+
+        double? Walk(PlanNode node, double processes)
+        {
+            if (ReferenceEquals(node, target))
+            {
+                return processes;
+            }
+
+            double next = node.NodeType is "Gather" or "Gather Merge" ? (node.WorkersPlanned ?? 0) + 1 : processes;
+
+            foreach (PlanNode child in node.Children)
+            {
+                if (Walk(child, next) is { } found)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+    }
+
     private static string Read(QueryPlan plan, PlanNode node)
     {
-        if (!plan.Analyzed || node is not { ActualRows: { } kept, ActualLoops: > 0 })
+        if (!plan.Analyzed || PlanInsights.FilterCountsOf(node) is not { } counts)
         {
             return string.Empty;
         }
 
-        double returned = kept * node.ActualLoops!.Value;
-        double removed = (node.RowsRemovedByFilter ?? 0) * node.ActualLoops!.Value;
-
-        return " (it read " + Rows(returned + removed) + " rows to keep " + Rows(returned) + ")";
+        return " (it read " + Rows(counts.Removed + counts.Kept) + " rows to keep " + Rows(counts.Kept) + ")";
     }
 
     private static string Subjects(IReadOnlyList<Unserved> unserved)
