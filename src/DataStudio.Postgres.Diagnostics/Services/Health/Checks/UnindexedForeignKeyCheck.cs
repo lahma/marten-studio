@@ -27,8 +27,10 @@ internal sealed record UnindexedForeignKeyFacts(
 /// <remarks>
 /// <para>
 /// <b>B0 §9's rule</b>, shared with the database browser's Keys badge as one pure function
-/// (<see cref="ForeignKeyCoverage.IsCovered" />): a valid, non-partial b-tree (or one-column hash) whose leading columns are
-/// exactly the key's, in any order; on a partitioned table, the columns the partition key prunes on are left to pruning.
+/// (<see cref="ForeignKeyCoverage.Judge" />): a valid b-tree (or one-column hash) whose leading columns are exactly the key's,
+/// in any order, and which is not partial - unless its predicate only tests the key's own columns for <c>IS NOT NULL</c>,
+/// which the lookup's strict <c>=</c> implies (#177); on a partitioned table, the columns the partition key prunes on are left
+/// to pruning.
 /// A partitioned table's foreign key is judged on the table, against its partitioned indexes - never on a partition's clone.
 /// A column the table's source names trailing (<see cref="StudioTable.TrailingKeyColumns" />: a conjoined Marten table's
 /// <c>tenant_id</c>) need not lead. A key an index leads with only some of the columns of is <b>Info</b>
@@ -119,8 +121,7 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
             }
 
             IReadOnlyList<IndexFacts> onTable = [.. indexes[key.TableKey]];
-            IEnumerable<CoveringIndexCandidate> candidates = onTable
-                .Select(static x => new CoveringIndexCandidate(x.Row.KeyAttributes, x.Row.IsValid, x.Row.IsPartial, x.Row.AccessMethod));
+            IEnumerable<CoveringIndexCandidate> candidates = onTable.Select(static x => ForeignKeyCoverage.Candidate(x.Row));
 
             ForeignKeyCover cover = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, candidates, Trailing(key, table.Table));
 
@@ -199,11 +200,15 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
         return [.. trailing];
     }
 
-    /// <summary>The index that leads with one of the key's columns, for a key it partly covers.</summary>
-    private static IndexFacts? NarrowingIndex(HealthForeignKeyRow key, IReadOnlyList<IndexFacts> indexes) =>
-        indexes.FirstOrDefault(x => x.Row is { IsValid: true, IsPartial: false, AccessMethod: "btree" or "hash" }
+    /// <summary>The index that leads with one of the key's columns, for a key it partly covers: the one the rule counted.</summary>
+    private static IndexFacts? NarrowingIndex(HealthForeignKeyRow key, IReadOnlyList<IndexFacts> indexes)
+    {
+        HashSet<short> whole = [.. key.Attributes];
+
+        return indexes.FirstOrDefault(x => ForeignKeyCoverage.Usable(ForeignKeyCoverage.Candidate(x.Row), whole)
             && x.Row.KeyAttributes.Count > 0
-            && key.Attributes.Contains(x.Row.KeyAttributes[0]));
+            && whole.Contains(x.Row.KeyAttributes[0]));
+    }
 
     private static HealthFinding Finding(
         HealthForeignKeyRow key,
@@ -265,7 +270,8 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
                 + (note is { Length: > 0 } words ? " " + words : string.Empty),
             Evidence = evidence,
             Caveat =
-                "Covered means an index - valid, not partial, a b-tree or a one-column hash - whose leading columns are exactly the "
+                "Covered means an index - valid, a b-tree or a one-column hash, and not partial unless its predicate only tests the "
+                + "key's own columns for IS NOT NULL, which the lookup's equality implies - whose leading columns are exactly the "
                 + "key's, in any order; on a partitioned table the columns its partition key prunes on are left to pruning"
                 + evaluation.Text.ConfiguredKeyColumnClause + ". "
                 + "An index that leads with some of them narrows the lookup, and is Info. The size is relpages', as of the last "

@@ -889,14 +889,18 @@ the whole referencing table, once per row deleted; a join from the referenced ta
 names the key, its columns, the referenced table, the size, and how many deletes the referenced table has taken since
 the counters began.
 
-**Covered** (B0 §9's rule, the same pure function the database browser's Keys tab uses): a valid, non-partial b-tree - or
+**Covered** (B0 §9's rule, the same pure function the database browser's Keys tab uses): a valid b-tree - or
 a one-column hash - whose leading key columns are exactly the key's, in any order. An index on `(b, a)` covers a key on
-`(a, b)`; one on `(a)` alone does not; a partial index does not; an expression among the leading columns does not. A
-partitioned table's key is judged on the table itself (never a partition's clone, `conparentid = 0`) against its
+`(a, b)`; one on `(a)` alone does not; an expression among the leading columns does not. A partial index counts when its
+predicate only tests the key's own columns for `IS NOT NULL`, alone or joined with `AND`, such as `WHERE parent_id IS NOT
+NULL` for a mostly-NULL key: the lookup's `=` never matches a NULL, so the planner proves the predicate - a generic plan
+included - and uses the index. Any other predicate, such as `WHERE NOT deleted`, leaves out rows the lookup must find, and
+that index does not count. A partitioned table's key is judged on the table itself (never a partition's clone, `conparentid = 0`) against its
 partitioned indexes, and where every partition-key column is one of the key's, those are left to partition pruning: the
 key needs an index only on the rest.
 
-Catalog only: the keys and the indexes come from `pg_constraint` and `pg_index` as attribute numbers, never deparsed. A
+Catalog only: the keys and the indexes come from `pg_constraint` and `pg_index` as attribute numbers, never deparsed; a
+partial index's predicate is read as the stored node tree (`indpred::text`), which takes no lock. A
 table locked for a schema change is left out for the sweep and counted, as every index check does. A library's table is
 exempt (index design is the library's). The remedy is `CREATE INDEX CONCURRENTLY ON ... (columns)` for the host's own
 table (`CREATE INDEX` on a partitioned one, where `CONCURRENTLY` is not allowed - or `ON ONLY` and each partition's);

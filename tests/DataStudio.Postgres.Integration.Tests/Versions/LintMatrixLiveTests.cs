@@ -113,6 +113,76 @@ public class LintMatrixLiveTests(PostgresVersionMatrix matrix)
     }
 
     /// <summary>
+    /// A foreign key whose only index is partial on <c>IS NOT NULL</c> of its column is covered, on every release the matrix
+    /// runs: the browser's Keys read says <c>Covered</c>, and the health sweep's index read decodes the stored node tree
+    /// (<c>indpred::text</c>, whose text each release writes its own way - <c>:varnullingrels</c> from 16,
+    /// <c>:varreturningtype</c> from 18) into the attribute the predicate tests. Any other predicate decodes to nothing and
+    /// leaves the key uncovered (#177).
+    /// </summary>
+    [PostgresTheory]
+    [InlineData(15)]
+    [InlineData(16)]
+    [InlineData(17)]
+    [InlineData(18)]
+    [InlineData(19)]
+    public async Task A_partial_IS_NOT_NULL_index_covers_its_key_and_its_predicate_decodes_on_every_release(int major)
+    {
+        MatrixServer server = await matrix.ServerAsync(major);
+        server.SkipIfUnavailable();
+
+        string database = await server.CreateDatabaseAsync("b177_notnull", Token);
+        await server.ExecuteAsync(
+            "create table public.parent (id bigint primary key); "
+            + "create table public.nn_child (id int primary key, parent_id bigint references public.parent (id)); "
+            + "create index nn_child_parent on public.nn_child (parent_id) where parent_id is not null; "
+            + "create table public.pair_parent (a bigint, b int, primary key (a, b)); "
+            + "create table public.not_null_pair (id int primary key, a bigint, b int, foreign key (a, b) references public.pair_parent (a, b)); "
+            + "create index not_null_pair_ab on public.not_null_pair (a, b) where a is not null and b is not null; "
+            + "create table public.neg_child (id int primary key, parent_id bigint references public.parent (id), deleted bool not null default false); "
+            + "create index neg_child_parent on public.neg_child (parent_id) where not deleted; "
+            + "create table public.nn_not (id int primary key, parent_id bigint references public.parent (id)); "
+            + "create index nn_not_parent on public.nn_not (parent_id) where not (parent_id is null);",
+            database,
+            Token);
+
+        await using NpgsqlConnection connection = await server.OpenAsync(MatrixRole.Superuser, database, Token);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Token);
+
+        var keys = await DatabaseCatalogQueries.ReadForeignKeysAsync(
+            connection, transaction, ["public"], null, null, DataStudio.Database.Services.Database.DatabaseCatalog.ListCap, 30, Token);
+
+        Covered(keys, "nn_child").Should().BeTrue("a partial index on IS NOT NULL of the key's column serves the lookup");
+        Covered(keys, "nn_not").Should().BeTrue("NOT (x IS NULL) is the same predicate");
+        Covered(keys, "neg_child").Should().BeFalse("NOT deleted leaves out rows the lookup must find");
+
+        Covered(keys, "not_null_pair").Should().BeTrue("(a, b) where a is not null and b is not null: both are the key's columns");
+
+        HealthQuery query = HealthTableQueries.Indexes(
+            [new("public", "nn_child"), new("public", "not_null_pair"), new("public", "neg_child"), new("public", "nn_not")], []);
+        await using NpgsqlCommand command = new(query.Sql, connection, transaction);
+        command.Parameters.AddRange(query.Parameters.Select(static p => p.Clone()).ToArray());
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Token);
+
+        Dictionary<string, HealthIndexRow> indexes = [];
+
+        while (await reader.ReadAsync(Token))
+        {
+            HealthIndexRow row = HealthTableQueries.ReadIndex(reader);
+            indexes[row.Name] = row;
+        }
+
+        indexes["nn_child_parent"].NotNullColumns.Should().Equal(2);
+        indexes["nn_not_parent"].NotNullColumns.Should().Equal(2);
+        indexes["not_null_pair_ab"].NotNullColumns.Should().Equal(2, 3);
+        indexes["neg_child_parent"].NotNullColumns.Should().BeNull("NOT deleted is not a null test");
+        indexes["neg_child_parent"].IsPartial.Should().BeTrue();
+        indexes["nn_child_pkey"].NotNullColumns.Should().BeNull("no predicate");
+
+        static bool Covered(DataStudio.Database.Services.Database.CatalogList<DataStudio.Database.Services.Database.CatalogForeignKey> keys, string table) =>
+            keys.Items.Single(k => k.Table == table).Covered == true;
+    }
+
+    /// <summary>
     /// The lint reads return behind somebody's <c>ACCESS EXCLUSIVE</c> on a partitioned table and its partitions, under a
     /// 300 ms <c>lock_timeout</c> - and the two deparses D27 names do not: <c>pg_get_partkeydef</c> and
     /// <c>pg_get_expr(relpartbound, &lt;relid&gt;)</c> open the relation and queue, <c>pg_get_expr(relpartbound, 0)</c> does not.

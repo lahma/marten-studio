@@ -11,6 +11,8 @@ public class ForeignKeyCoverageTests
 {
     private static CoveringIndexCandidate BTree(params short[] keys) => new(keys, IsValid: true, IsPartial: false, "btree");
 
+    private static CoveringIndexCandidate Partial(short[] keys, short[] notNull, string method = "btree") => new(keys, IsValid: true, IsPartial: true, method, notNull);
+
     [Fact]
     public void A_conjoined_Marten_key_on_its_member_and_tenant_id_is_covered_by_the_members_index_where_tenant_id_trails()
     {
@@ -60,10 +62,58 @@ public class ForeignKeyCoverageTests
     }
 
     [Fact]
-    public void A_partial_index_alone_does_not_cover_it()
+    public void A_partial_index_on_IS_NOT_NULL_of_the_keys_columns_covers_it()
+    {
+        // #177: `create index on child (parent_id) where parent_id is not null`. The lookup's strict = proves the predicate.
+        ForeignKeyCoverage.IsCovered([2], [], [Partial([2], notNull: [2])]).Should().BeTrue();
+        ForeignKeyCoverage.Judge([2], [], [Partial([2], notNull: [2])]).Should().Be(ForeignKeyCover.Covered);
+        ForeignKeyCoverage.IsCovered([2, 3], [], [Partial([2, 3], notNull: [2, 3])]).Should().BeTrue("(a, b) where a is not null and b is not null");
+        ForeignKeyCoverage.IsCovered([2, 3], [], [Partial([2, 3], notNull: [3])]).Should().BeTrue("a predicate on some of the key's columns is still implied by the lookup");
+        ForeignKeyCoverage.IsCovered([2], [], [Partial([2], notNull: [2], method: "hash")]).Should().BeTrue("a partial one-column hash is used too");
+        ForeignKeyCoverage.IsCovered([2, 3], [], [Partial([2, 3], notNull: [2], method: "hash")]).Should().BeFalse("a hash index answers one column only");
+    }
+
+    [Fact]
+    public void A_partial_index_with_any_other_predicate_does_not_cover_it()
     {
         ForeignKeyCoverage.IsCovered([2], [], [new CoveringIndexCandidate([2], true, IsPartial: true, "btree")])
-            .Should().BeFalse("store.partial_ref: the delete's lookup may match rows the predicate leaves out");
+            .Should().BeFalse("store.partial_ref: the delete's lookup may match rows the predicate leaves out (NOT deleted, a comparison)");
+        ForeignKeyCoverage.IsCovered([2], [], [Partial([2], notNull: [])]).Should().BeFalse("a decoded predicate that tests nothing counts for nothing");
+        ForeignKeyCoverage.IsCovered([2], [], [Partial([2], notNull: [5])]).Should().BeFalse("a column outside the key: the lookup says nothing of it");
+        ForeignKeyCoverage.IsCovered([2], [], [Partial([2], notNull: [2, 5])]).Should().BeFalse("one column outside the key leaves out rows");
+        ForeignKeyCoverage.IsCovered([2], [], [Partial([2], notNull: [2]) with { IsValid = false }]).Should().BeFalse("an invalid index is never used");
+        ForeignKeyCoverage.IsCovered([2], [], [Partial([2], notNull: [2], method: "gin")]).Should().BeFalse();
+        ForeignKeyCoverage.Judge([2, 3], [], [Partial([2], notNull: [5])]).Should().Be(ForeignKeyCover.None);
+    }
+
+    [Fact]
+    public void A_partial_index_judged_on_a_narrower_set_is_still_judged_against_the_whole_key()
+    {
+        // A conjoined key (customer_id = 3, tenant_id = 4), tenant_id trailing: the lookup names both, so a predicate on tenant_id is implied.
+        ForeignKeyCoverage.Judge([3, 4], [], [Partial([3], notNull: [4])], trailing: [4]).Should().Be(ForeignKeyCover.Covered);
+        ForeignKeyCoverage.Judge([3, 4], [], [Partial([3], notNull: [3])], trailing: [4]).Should().Be(ForeignKeyCover.Covered);
+        ForeignKeyCoverage.Judge([3, 4], [], [Partial([3], notNull: [9])], trailing: [4]).Should().Be(ForeignKeyCover.None);
+
+        // Partition pruning: key (2, 3), partitioned on 3; the index on the remainder (2) is partial on IS NOT NULL of 2.
+        ForeignKeyCoverage.IsCovered([2, 3], [3], [Partial([2], notNull: [2])]).Should().BeTrue();
+        ForeignKeyCoverage.IsCovered([2, 3], [3], [Partial([2], notNull: [3])]).Should().BeTrue("3 is one of the key's columns");
+        ForeignKeyCoverage.IsCovered([2, 3], [3], [Partial([2], notNull: [8])]).Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_partial_index_on_IS_NOT_NULL_of_the_leading_column_partly_covers_a_wider_key()
+    {
+        ForeignKeyCoverage.Judge([2, 3], [], [Partial([2], notNull: [2])]).Should().Be(ForeignKeyCover.Partly);
+        ForeignKeyCoverage.Judge([2, 3], [], [Partial([2], notNull: [7])]).Should().Be(ForeignKeyCover.None, "a predicate the lookup does not imply leaves the index unusable");
+    }
+
+    [Fact]
+    public void The_health_index_row_becomes_a_candidate_with_what_its_predicate_tests()
+    {
+        HealthIndexRow row = new() { Schema = "s", Table = "t", Name = "i", KeyAttributes = [2], IsValid = true, IsPartial = true, AccessMethod = "btree", NotNullColumns = [2] };
+
+        ForeignKeyCoverage.Candidate(row).Should().BeEquivalentTo(new CoveringIndexCandidate([2], true, true, "btree", [2]));
+        ForeignKeyCoverage.IsCovered([2], [], [ForeignKeyCoverage.Candidate(row)]).Should().BeTrue();
     }
 
     [Fact]
@@ -126,5 +176,128 @@ public class ForeignKeyCoverageTests
         // The reader decodes the key's columns and its indexes into the one answer the browser's Keys badge shows.
         CatalogDecoders.Covered([2], [], parsed).Should().BeTrue();
         CatalogDecoders.Covered([], [], parsed).Should().BeNull("a key whose columns were not read says nothing either way");
+    }
+
+    [Fact]
+    public void The_browsers_index_list_reads_a_predicate_through_the_decoder_and_a_missing_or_null_one_as_none()
+    {
+        string predicate = System.Text.Json.JsonSerializer.Serialize(Pg15NotNull);
+        string notDeleted = System.Text.Json.JsonSerializer.Serialize(Pg18NotDeleted);
+
+        IReadOnlyList<CoveringIndexCandidate> parsed = ForeignKeyCoverage.ParseIndexes(
+            "[{\"k\": [2], \"m\": \"btree\", \"p\": true, \"v\": true, \"q\": " + predicate + "},"
+            + " {\"k\": [2], \"m\": \"btree\", \"p\": true, \"v\": true, \"q\": " + notDeleted + "},"
+            + " {\"k\": [2], \"m\": \"btree\", \"p\": true, \"v\": true, \"q\": null},"
+            + " {\"k\": [2], \"m\": \"btree\", \"p\": true, \"v\": true},"
+            + " {\"k\": [2], \"m\": \"btree\", \"p\": false, \"v\": true, \"q\": null}]");
+
+        parsed[0].NotNullColumns.Should().Equal(2);
+        parsed[1].NotNullColumns.Should().BeNull();
+        parsed[2].NotNullColumns.Should().BeNull();
+        parsed[3].NotNullColumns.Should().BeNull("an older read without q leaves a partial index unusable");
+        parsed[4].NotNullColumns.Should().BeNull();
+
+        CatalogDecoders.Covered([2], [], [parsed[0]]).Should().BeTrue();
+        CatalogDecoders.Covered([2], [], [parsed[1]]).Should().BeFalse();
+    }
+
+    // ---- The decoder, over trees captured from real servers (15 to 19), verbatim ----
+
+    private const string Pg15NotNull =
+        "{NULLTEST :arg {VAR :varno 1 :varattno 2 :vartype 23 :vartypmod -1 :varcollid 0 :varlevelsup 0 :varnosyn 1 :varattnosyn 2 :location 122} :nulltesttype 1 :argisrow false :location 126}";
+
+    private const string Pg15TwoNotNull =
+        "{BOOLEXPR :boolop and :args ({NULLTEST :arg {VAR :varno 1 :varattno 2 :vartype 23 :vartypmod -1 :varcollid 0 :varlevelsup 0 :varnosyn 1 :varattnosyn 2 :location 222} :nulltesttype 1 :argisrow false :location 226} {NULLTEST :arg {VAR :varno 1 :varattno 1 :vartype 23 :vartypmod -1 :varcollid 0 :varlevelsup 0 :varnosyn 1 :varattnosyn 1 :location 242} :nulltesttype 1 :argisrow false :location 245}) :location -1}";
+
+    private const string Pg16NotNull =
+        "{NULLTEST :arg {VAR :varno 1 :varattno 2 :vartype 23 :vartypmod -1 :varcollid 0 :varnullingrels (b) :varlevelsup 0 :varnosyn 1 :varattnosyn 2 :location 122} :nulltesttype 1 :argisrow false :location 126}";
+
+    private const string Pg18NotIsNull =
+        "{BOOLEXPR :boolop not :args ({NULLTEST :arg {VAR :varno 1 :varattno 2 :vartype 20 :vartypmod -1 :varcollid 0 :varnullingrels (b) :varlevelsup 0 :varreturningtype 0 :varnosyn 1 :varattnosyn 2 :location -1} :nulltesttype 0 :argisrow false :location -1}) :location -1}";
+
+    private const string Pg18NotDeleted =
+        "{BOOLEXPR :boolop not :args ({VAR :varno 1 :varattno 3 :vartype 16 :vartypmod -1 :varcollid 0 :varnullingrels (b) :varlevelsup 0 :varreturningtype 0 :varnosyn 1 :varattnosyn 3 :location -1}) :location -1}";
+
+    private const string Pg18Comparison =
+        "{OPEXPR :opno 419 :opfuncid 477 :opresulttype 16 :opretset false :opcollid 0 :inputcollid 0 :args ({VAR :varno 1 :varattno 2 :vartype 20 :vartypmod -1 :varcollid 0 :varnullingrels (b) :varlevelsup 0 :varreturningtype 0 :varnosyn 1 :varattnosyn 2 :location -1} {CONST :consttype 23 :consttypmod -1 :constcollid 0 :constlen 4 :constbyval true :constisnull false :location -1 :constvalue 4 [ 0 0 0 0 0 0 0 0 ]}) :location -1}";
+
+    private const string Pg18NotNullOrComparison =
+        "{BOOLEXPR :boolop or :args ({NULLTEST :arg {VAR :varno 1 :varattno 2 :vartype 20 :vartypmod -1 :varcollid 0 :varnullingrels (b) :varlevelsup 0 :varreturningtype 0 :varnosyn 1 :varattnosyn 2 :location -1} :nulltesttype 1 :argisrow false :location -1} {OPEXPR :opno 521 :opfuncid 147 :opresulttype 16 :opretset false :opcollid 0 :inputcollid 0 :args ({VAR :varno 1 :varattno 4 :vartype 23 :vartypmod -1 :varcollid 0 :varnullingrels (b) :varlevelsup 0 :varreturningtype 0 :varnosyn 1 :varattnosyn 4 :location -1} {CONST :consttype 23 :consttypmod -1 :constcollid 0 :constlen 4 :constbyval true :constisnull false :location -1 :constvalue 4 [ 5 0 0 0 0 0 0 0 ]}) :location -1}) :location -1}";
+
+    private const string Pg19NotNull =
+        "{NULLTEST :arg {VAR :varno 1 :varattno 2 :vartype 23 :vartypmod -1 :varcollid 0 :varnullingrels (b) :varlevelsup 0 :varreturningtype 0 :varnosyn 1 :varattnosyn 2 :location -1} :nulltesttype 1 :argisrow false :location -1}";
+
+    public static TheoryData<string, short[]> Captured => new()
+    {
+        { Pg15NotNull, [2] },
+        { Pg15TwoNotNull, [2, 1] },
+        { Pg16NotNull, [2] },
+        { Pg18NotIsNull, [2] },
+        { Pg19NotNull, [2] },
+    };
+
+    [Theory]
+    [MemberData(nameof(Captured))]
+    public void The_decoder_reads_the_attribute_numbers_an_IS_NOT_NULL_predicate_tests(string tree, short[] expected) =>
+        ForeignKeyCoverage.NotNullColumns(tree).Should().Equal(expected);
+
+    public static TheoryData<string> Refused => new()
+    {
+        { string.Empty },
+        { "   \n\t " },
+        { Pg18NotDeleted },
+        { Pg18Comparison },
+        { Pg18NotNullOrComparison },
+        { Pg15NotNull.Replace(":nulltesttype 1", ":nulltesttype 0", StringComparison.Ordinal) },
+        { Pg15NotNull.Replace(":argisrow false", ":argisrow true", StringComparison.Ordinal) },
+        { Pg15NotNull.Replace(":varlevelsup 0", ":varlevelsup 1", StringComparison.Ordinal) },
+        { Pg15NotNull.Replace(":varattno 2", ":varattno 0", StringComparison.Ordinal) },
+        { Pg15NotNull.Replace(":varattno 2", ":varattno -1", StringComparison.Ordinal) },
+        { Pg15NotNull.Replace(":varno 1", ":varno 2", StringComparison.Ordinal) },
+        { Pg18NotIsNull.Replace(":nulltesttype 0", ":nulltesttype 1", StringComparison.Ordinal) },
+        { Pg15NotNull[..60] },
+        { Pg15NotNull + "}" },
+        { Pg15NotNull + " junk" },
+        { Pg15NotNull.Replace("{VAR", "{CONST", StringComparison.Ordinal) },
+        { "{NULLTEST :arg {VAR" },
+        { "{BOOLEXPR :boolop and :args ()}" },
+        { "{BOOLEXPR :boolop and :args (" + Pg15NotNull + " " + Pg18NotDeleted + ") :location -1}" },
+        { "{BOOLEXPR :boolop not :args (" + Pg18NotIsNull + ") :location -1}" },
+        { "{BOOLEXPR :boolop and :args (" + Pg15NotNull + ")" },
+        { "}{" },
+        { ")(" },
+        { "{{{{" },
+        { "{NULLTEST :arg" },
+        { "{NULLTEST :arg :nulltesttype 1}" },
+        { "{NULLTEST :nulltesttype 1 :nulltesttype 1}" },
+        { new string('{', 20 * 1024) },
+        { string.Concat(Enumerable.Repeat("{BOOLEXPR :boolop and :args (", 400)) + Pg15NotNull },
+        { "{BOOLEXPR :boolop and :args (" + Pg15NotNull + new string(' ', 20 * 1024) + ") :location -1}" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Refused))]
+    public void The_decoder_refuses_every_other_shape_and_never_throws(string tree) =>
+        ForeignKeyCoverage.NotNullColumns(tree).Should().BeNull();
+
+    [Fact]
+    public void The_decoder_reads_no_predicate_as_none() =>
+        ForeignKeyCoverage.NotNullColumns(null).Should().BeNull();
+
+    [Fact]
+    public void The_decoder_reads_an_AND_of_ANDs_and_a_repeated_column_once()
+    {
+        string nested = "{BOOLEXPR :boolop and :args (" + Pg15TwoNotNull + " " + Pg18NotIsNull + ") :location -1}";
+
+        ForeignKeyCoverage.NotNullColumns(nested).Should().Equal(2, 1);
+    }
+
+    [Fact]
+    public void The_decoder_ignores_fields_it_does_not_know_and_takes_no_field_by_position()
+    {
+        string future = Pg19NotNull.Replace(":varreturningtype 0", ":varreturningtype 0 :varnewfield (x y) :varnewer -1", StringComparison.Ordinal);
+
+        ForeignKeyCoverage.NotNullColumns(future).Should().Equal(2);
+        ForeignKeyCoverage.NotNullColumns(Pg19NotNull.Replace(":varno 1 :varattno 2", ":varattno 2 :varno 1", StringComparison.Ordinal)).Should().Equal(2);
     }
 }
