@@ -34,6 +34,32 @@ The eighth preview of 3.0.
   leaves out. The studio's own download shows it at the Health page's gate, leaves out the indexes of a table in a schema the database browser
   withholds from the visitor, and masks a withheld schema's name in a definition; the Markdown report summarises it, and Compare with an earlier
   snapshot shows indexes that came, went or changed, and the scans between the two snapshots.
+- **Fix, Postgres and Marten modules and the engine:** T15 and the database browser's Keys badge count a partial index whose predicate only
+  tests the foreign key's own columns for `IS NOT NULL`, alone or joined with `AND`, such as `WHERE parent_id IS NOT NULL` on a mostly-NULL
+  key (#177, every release since 0.5). Postgres looks up the rows that point at a deleted row with a strict `=`, which never matches a NULL,
+  so the planner proves the predicate and uses the index, a generic plan included. Such a key was reported uncovered at Warning, and the
+  remedy proposed a second, full index that also stores every NULL row. Any other predicate still does not count. The predicate is read as
+  the stored node tree (`indpred::text`), so both reads still lock and deparse nothing. The SQLite module's Keys badge counts
+  `IS NOT NULL` and `NOTNULL` predicates the same way.
+- **Fix, T05:** an index nothing has scanned is no longer offered for dropping when a foreign key's lookup needs it, at any table size. Its
+  scans stay at zero while no referenced row is deleted, and once it was dropped T15 reported the key. Of two unscanned indexes that serve
+  one key, the narrower is reported and the other kept. The status row counts the indexes kept this way.
+- **Fix, T05:** the finding is Info, with the reason, also when physical replication connections stream from the server
+  (`pg_stat_replication`) or the Aurora cluster has readers: each standby or reader counts its own index scans, which the advisor cannot
+  see. Before, only a data source that names several hosts made it Info.
+- **Fix, T04 and T05:** the remedy for a partitioned index is `DROP INDEX`, with a sentence on the lock it takes: Postgres refuses
+  `DROP INDEX CONCURRENTLY` on one.
+- **Fix, T03:** an invalid index on a partitioned table - what `CREATE INDEX ON ONLY` leaves until every partition's index is attached - is a
+  Warning rather than Critical, no longer says every write maintains it (it stores nothing itself), and says how it becomes valid instead of
+  proposing a `REINDEX` that does not make it so.
+- **Fix, plan insights P04, P10, P26 and P28:** `EXPLAIN ANALYZE` prints a node's rows and its "Rows Removed by Filter" per loop, rounded,
+  and the insights multiplied the rounded numbers by the loops. A nested loop's inner scan printed as `rows=0 loops=60000` with one row
+  removed read as "returned 0 rows and threw away 60,000" although it kept 24,000 of 60,000. They now judge the counts at the bounds the
+  rounding allows, whole numbers up to PostgreSQL 17 and two decimals from 18 (every release since 0.9 for P10).
+- **Fix, P26:** a sequential scan of a document table is judged as P04 judges one. Under `ANALYZE` it needs 100,000 rows read or more and a
+  tenth or less kept; on a plain plan the Query › Plan page ran, the planner's estimate against the table's own. A small collection or an
+  unselective filter no longer gets a Warning and a `Duplicate(...)` remedy. Where a plain plan has no table estimate (Query's Mode A, LINQ
+  mode, the console's Explain), P26 keeps its rule (#189).
 
 # 3.0.0-preview.7
 
