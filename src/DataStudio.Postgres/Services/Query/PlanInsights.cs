@@ -446,9 +446,10 @@ internal static partial class PlanInsights
 
     /// <summary>
     /// <paramref name="node" />'s filter counts as bounds, or <see langword="null" /> where it printed no actual rows or never ran.
-    /// With one loop the counts are exact. With more, each per-loop count is a rounded one: <c>Rows Removed by Filter</c> is a whole
-    /// number (half a row either way), and the rows are a whole number too, or have two decimals on PostgreSQL 18 (half a hundredth
-    /// either way) - so the bounds are the printed counts less or plus that slack, times the loops.
+    /// With one loop the counts are exact. With more, each per-loop count is rounded to what it was printed with: half a unit for a
+    /// whole number (PostgreSQL 17 and earlier print both counts so; "Rows Removed by Filter" still is on 18), half a hundredth for
+    /// one printed with two decimals (18 prints the rows so, <c>0.00</c> as well as <c>0.33</c>) - so the bounds are the printed
+    /// counts less or plus that slack, times the loops.
     /// </summary>
     /// <param name="node">The node.</param>
     internal static PlanFilterCounts? FilterCountsOf(PlanNode node)
@@ -467,14 +468,15 @@ internal static partial class PlanInsights
             return new PlanFilterCounts(removed * loops, rows * loops, removed * loops, rows * loops, rows * loops);
         }
 
-        double slack = rows == Math.Floor(rows) ? 0.5 : 0.005;
+        double rowsSlack = node.ActualRowsFractional ? 0.005 : 0.5;
+        double removedSlack = node.RowsRemovedFractional ? 0.005 : 0.5;
 
         return new PlanFilterCounts(
             removed * loops,
             rows * loops,
-            Math.Max(0, removed - 0.5) * loops,
-            Math.Max(0, rows - slack) * loops,
-            (rows + slack) * loops);
+            Math.Max(0, removed - removedSlack) * loops,
+            Math.Max(0, rows - rowsSlack) * loops,
+            (rows + rowsSlack) * loops);
     }
 
     /// <summary>

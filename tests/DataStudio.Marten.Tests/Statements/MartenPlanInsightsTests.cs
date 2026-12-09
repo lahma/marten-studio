@@ -187,13 +187,32 @@ public class MartenPlanInsightsTests
         Judge(100_000, planRows: 10_000).Should().ContainSingle("a tenth of the table is selective");
         Judge(100_000, planRows: 10_001).Should().BeEmpty("more than a tenth of the table is not");
         Judge(1_000_000, planRows: 900_000).Should().BeEmpty("the scan is expected to keep most of the table");
-        Judge(null).Should().BeEmpty("no facts: nothing to judge the scan against");
 
-        // A table the planner has no estimate for (never analyzed) is silent, as is one the facts hold none of.
-        MartenPlanInsights.Evaluate(Plan(Seq("mt_doc_plandoc", ColorFilter, analyzed: false, planRows: 100)), Estimated(null), [table]).Findings.Should().BeEmpty();
-        MartenPlanInsights.Evaluate(Plan(Seq("mt_doc_plandoc", ColorFilter, analyzed: false, planRows: 100)), Estimated(1_000_000, "mt_doc_other"), [table]).Findings.Should().BeEmpty();
+        // Where the table's estimate is not known, the scan is judged as it was before: reported. A plan with no facts (Query's Mode A,
+        // LINQ mode, the console's Explain, a pasted plan), a table never analyzed, and facts that hold another table's only.
+        Judge(null).Should().ContainSingle(static x => x.Insight.Code == "P26", "no facts: Query's own plans keep their advice");
+        MartenPlanInsights.Evaluate(Plan(Seq("mt_doc_plandoc", ColorFilter, analyzed: false, planRows: 100)), Estimated(null), [table]).Findings
+            .Should().ContainSingle(static x => x.Insight.Code == "P26", "never analyzed: no estimate to judge by");
+        MartenPlanInsights.Evaluate(Plan(Seq("mt_doc_plandoc", ColorFilter, analyzed: false, planRows: 100)), Estimated(1_000_000, "mt_doc_other"), [table]).Findings
+            .Should().ContainSingle(static x => x.Insight.Code == "P26");
 
         Judge(1_000_000).Single().Message.Should().Contain("PlanDoc documents").And.Contain("Color");
+    }
+
+    [Fact]
+    public void P26_scales_a_parallel_scans_planned_rows_by_the_processes_that_share_it()
+    {
+        MartenPlanTable table = Table<PlanDoc>();
+
+        // A parallel-aware scan's rows are per process: 41,667 under a Gather of two workers is 125,000 for the scan - 12.5% of a million.
+        static string Parallel(int planRows, int workers) => Plain(
+            "{\"Node Type\": \"Gather\", \"Workers Planned\": " + workers + ", \"Plans\": [{\"Node Type\": \"Seq Scan\", \"Parallel Aware\": true, \"Schema\": \"" + Schema
+            + "\", \"Relation Name\": \"mt_doc_plandoc\", \"Alias\": \"d\", \"Plan Rows\": " + planRows + ", \"Filter\": \"" + ColorFilter + "\"}]}");
+
+        Findings(Plan(Parallel(41_667, 2)), table).Should().ContainSingle(static x => x.Insight.Code == "P26", "no facts: reported as always");
+        MartenPlanInsights.Evaluate(Plan(Parallel(41_667, 2)), Estimated(1_000_000), [table]).Findings.Should().BeEmpty();
+        MartenPlanInsights.Evaluate(Plan(Parallel(33_333, 2)), Estimated(1_000_000), [table]).Findings.Should().ContainSingle(static x => x.Insight.Code == "P26");
+        MartenPlanInsights.Evaluate(Plan(Parallel(25_001, 3)), Estimated(1_000_000), [table]).Findings.Should().BeEmpty();
     }
 
     private static string IndexLoops(string filter, string rows, int loops, int removed) => Analyzed(
