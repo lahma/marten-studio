@@ -84,6 +84,57 @@ public class PlanInsightsAnalyzerTests
         Codes(Plain("{\"Node Type\": \"Index Scan\", \"Filter\": \"(a = 1)\"}")).Should().NotContain("P10");
     }
 
+    [Theory]
+    [InlineData("0", 60000, 1, false)]      // 24,000 kept and 36,000 removed on 16.15: the printed 0 and 1 are rounded per loop
+    [InlineData("0", 100, 500, true)]       // 49,950 removed at least, and at most 50 kept
+    [InlineData("0.33", 60000, 1, false)]   // 18: two decimals, 0.335 at most, so 20,100 kept at most against 30,000 removed at least
+    [InlineData("10", 1, 200000, true)]     // one loop: exact
+    [InlineData("0", 1, 9999, false)]       // one loop: exact, and under ten thousand
+    [InlineData("0.00", 1, 10000, true)]    // one loop on 18: exact
+    public void P10_judges_the_per_loop_counts_at_the_bounds_their_rounding_allows(string rows, int loops, int removed, bool fires)
+    {
+        string json = Analyzed(
+            "{\"Node Type\": \"Index Scan\", \"Filter\": \"(a = 1)\", \"Rows Removed by Filter\": " + removed + ", \"Actual Rows\": " + rows + ", \"Actual Loops\": " + loops + "}");
+
+        Codes(json).Contains("P10").Should().Be(fires);
+    }
+
+    [Fact]
+    public void The_filter_counts_are_exact_with_one_loop_and_bounds_with_more()
+    {
+        PlanNode one = QueryPlanReader.Read(Analyzed("{\"Node Type\": \"Index Scan\", \"Rows Removed by Filter\": 7, \"Actual Rows\": 3.00, \"Actual Loops\": 1}")).Plan!.Root;
+        PlanInsights.FilterCountsOf(one).Should().Be(new PlanInsights.PlanFilterCounts(7, 3, 7, 3, 3));
+
+        PlanNode wholeNumbers = QueryPlanReader.Read(Analyzed("{\"Node Type\": \"Index Scan\", \"Rows Removed by Filter\": 1, \"Actual Rows\": 0, \"Actual Loops\": 100}")).Plan!.Root;
+        PlanInsights.FilterCountsOf(wholeNumbers).Should().Be(new PlanInsights.PlanFilterCounts(100, 0, 50, 0, 50));
+
+        PlanNode decimals = QueryPlanReader.Read(Analyzed("{\"Node Type\": \"Index Scan\", \"Rows Removed by Filter\": 0, \"Actual Rows\": 0.33, \"Actual Loops\": 1000}")).Plan!.Root;
+        PlanInsights.PlanFilterCounts counts = PlanInsights.FilterCountsOf(decimals)!.Value;
+        counts.RemovedAtLeast.Should().Be(0, "the removed count never goes below zero");
+        counts.KeptAtLeast.Should().BeApproximately(325, 1e-6);
+        counts.KeptAtMost.Should().BeApproximately(335, 1e-6);
+        counts.Kept.Should().BeApproximately(330, 1e-6);
+
+        PlanInsights.FilterCountsOf(QueryPlanReader.Read(Analyzed("{\"Node Type\": \"Index Scan\", \"Actual Rows\": 1, \"Actual Loops\": 0}")).Plan!.Root).Should().BeNull();
+        PlanInsights.FilterCountsOf(QueryPlanReader.Read(Plain("{\"Node Type\": \"Index Scan\"}")).Plan!.Root).Should().BeNull();
+    }
+
+    [Fact]
+    public void P04_judges_the_per_loop_counts_at_the_bounds_their_rounding_allows()
+    {
+        // The inner side of a nested loop: 3 removed a loop over a million loops may keep 13% of what it read, by rounding alone.
+        Codes(Analyzed("{\"Node Type\": \"Seq Scan\", \"Filter\": \"(a = 1)\", \"Rows Removed by Filter\": 3, \"Actual Rows\": 0, \"Actual Loops\": 1000000}"))
+            .Should().NotContain("P04");
+
+        // 1,000 removed a loop and none kept, over 1,000 loops: a million read at least, and at most half a row a loop kept.
+        Codes(Analyzed("{\"Node Type\": \"Seq Scan\", \"Filter\": \"(a = 1)\", \"Rows Removed by Filter\": 1000, \"Actual Rows\": 0, \"Actual Loops\": 1000}"))
+            .Should().Contain("P04");
+
+        // 18's decimals: 0.33 a loop kept 0.335 at most.
+        Codes(Analyzed("{\"Node Type\": \"Seq Scan\", \"Filter\": \"(a = 1)\", \"Rows Removed by Filter\": 1000, \"Actual Rows\": 0.33, \"Actual Loops\": 1000}"))
+            .Should().Contain("P04");
+    }
+
     // ---- P11 -----------------------------------------------------------------------------------------------------------
 
     [Theory]
