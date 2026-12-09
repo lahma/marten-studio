@@ -58,7 +58,7 @@ public class ScansElsewhereDecisionTests
         StandbyRow Row(string? state) => new(null, null, null, state, null, null, null, null, null, null);
 
         UnusedIndexCheck.CountStreams([Row("streaming"), Row("backup"), Row("catchup"), Row(null)]).Should().Be(3);
-        UnusedIndexCheck.CountStreams([Row("backup")]).Should().Be(0, "the nightly pg_basebackup alone does not make T05 Info");
+        UnusedIndexCheck.CountStreams([Row("backup")]).Should().Be(0, "a pg_basebackup's backup connection is not counted (its WAL-streaming connection is, and still makes T05 Info)");
         UnusedIndexCheck.CountStreams([]).Should().Be(0);
     }
 
