@@ -16,7 +16,8 @@ internal static class SqliteDdl
     /// <param name="Text">The word upper-cased, the quoted name unquoted, or the character.</param>
     /// <param name="IsWord">Whether it is a bare word: not a quoted name, a string or punctuation.</param>
     /// <param name="Raw">The word as it was written: a module's name is said as its author wrote it.</param>
-    internal readonly record struct Token(string Text, bool IsWord, string Raw);
+    /// <param name="IsQuoted">Whether it was quoted - a name in quotes, backticks or brackets, or a string - so that a quoted <c>(</c> is not a parenthesis.</param>
+    internal readonly record struct Token(string Text, bool IsWord, string Raw, bool IsQuoted = false);
 
     /// <summary>The words of <paramref name="sql" />, comments dropped.</summary>
     /// <param name="sql">The text <c>sqlite_master</c> keeps.</param>
@@ -52,14 +53,14 @@ internal static class SqliteDdl
             else if (c is '\'' or '"' or '`')
             {
                 (string text, int next) = Quoted(sql, i, c);
-                tokens.Add(new Token(text, false, text));
+                tokens.Add(new Token(text, false, text, IsQuoted: true));
                 i = next;
             }
             else if (c == '[')
             {
                 int end = sql.IndexOf(']', i + 1);
                 end = end < 0 ? sql.Length : end;
-                tokens.Add(new Token(sql[(i + 1)..end], false, sql[(i + 1)..end]));
+                tokens.Add(new Token(sql[(i + 1)..end], false, sql[(i + 1)..end], IsQuoted: true));
                 i = Math.Min(end + 1, sql.Length);
             }
             else if (char.IsLetterOrDigit(c) || c is '_' or '$')
@@ -161,6 +162,119 @@ internal static class SqliteDdl
     /// <summary>Whether a table's text declares <c>AUTOINCREMENT</c>.</summary>
     /// <param name="sql">The table's text.</param>
     internal static bool IsAutoincrement(string? sql) => Lex(sql).Any(static x => x.IsWord && x.Text == "AUTOINCREMENT");
+
+    /// <summary>
+    /// The columns a partial index's <c>WHERE</c> tests for <c>IS NOT NULL</c> and nothing else, in order of appearance and distinct ignoring case, from its
+    /// <c>CREATE INDEX</c> text - or <see langword="null" /> for no predicate and for any other: the terms after the column list's <c>WHERE</c> must be
+    /// <c>name IS NOT NULL</c>, <c>name NOTNULL</c> or <c>name NOT NULL</c>, <c>name</c> a bare word or a quoted name, joined by <c>AND</c>, each term and each
+    /// group optionally parenthesised. An <c>OR</c>, a <c>NOT (x IS NULL)</c>, a qualified name, a function, a comparison and a trailing token are all
+    /// <see langword="null" />.
+    /// </summary>
+    /// <param name="createIndexSql">The index's text in <c>sqlite_schema</c>.</param>
+    internal static IReadOnlyList<string>? NotNullPredicateColumns(string? createIndexSql)
+    {
+        IReadOnlyList<Token> tokens = Lex(createIndexSql);
+
+        if (!Word(tokens, 0, "CREATE"))
+        {
+            return null;
+        }
+
+        int i = 0;
+
+        while (i < tokens.Count && !Punctuation(tokens, i, "("))
+        {
+            i++;
+        }
+
+        // The column list, to its closing parenthesis; the predicate follows it at depth zero.
+        int depth = 0;
+
+        do
+        {
+            if (Punctuation(tokens, i, "("))
+            {
+                depth++;
+            }
+            else if (Punctuation(tokens, i, ")"))
+            {
+                depth--;
+            }
+
+            i++;
+        }
+        while (i < tokens.Count && depth > 0);
+
+        if (depth != 0 || !Word(tokens, i, "WHERE"))
+        {
+            return null;
+        }
+
+        List<string> columns = [];
+        int end = Conjunction(tokens, i + 1, columns, 0);
+
+        return end == tokens.Count && columns.Count > 0 ? [.. columns.Distinct(StringComparer.OrdinalIgnoreCase)] : null;
+    }
+
+    /// <summary>Terms joined by <c>AND</c> from <paramref name="index" />; the index after the last, or -1.</summary>
+    private static int Conjunction(IReadOnlyList<Token> tokens, int index, List<string> columns, int depth)
+    {
+        index = Term(tokens, index, columns, depth);
+
+        while (index >= 0 && Word(tokens, index, "AND"))
+        {
+            index = Term(tokens, index + 1, columns, depth);
+        }
+
+        return index;
+    }
+
+    private static int Term(IReadOnlyList<Token> tokens, int index, List<string> columns, int depth)
+    {
+        if (depth > 32 || index >= tokens.Count)
+        {
+            return -1;
+        }
+
+        if (Punctuation(tokens, index, "("))
+        {
+            int inner = Conjunction(tokens, index + 1, columns, depth + 1);
+            return inner >= 0 && Punctuation(tokens, inner, ")") ? inner + 1 : -1;
+        }
+
+        Token name = tokens[index];
+
+        // A bare word that is one of the grammar's own is no column.
+        if (!name.IsQuoted && (!name.IsWord || name.Text is "NOT" or "NULL" or "AND" or "OR" or "IS" or "NOTNULL" or "ISNULL"))
+        {
+            return -1;
+        }
+
+        int next;
+
+        if (Word(tokens, index + 1, "IS") && Word(tokens, index + 2, "NOT") && Word(tokens, index + 3, "NULL"))
+        {
+            next = index + 4;
+        }
+        else if (Word(tokens, index + 1, "NOTNULL"))
+        {
+            next = index + 2;
+        }
+        else if (Word(tokens, index + 1, "NOT") && Word(tokens, index + 2, "NULL"))
+        {
+            next = index + 3;
+        }
+        else
+        {
+            return -1;
+        }
+
+        columns.Add(name.IsQuoted ? name.Text : name.Raw);
+        return next;
+    }
+
+    private static bool Punctuation(IReadOnlyList<Token> tokens, int index, string text) =>
+        index < tokens.Count && !tokens[index].IsWord && !tokens[index].IsQuoted && string.Equals(tokens[index].Text, text, StringComparison.Ordinal);
 
     private static bool Word(IReadOnlyList<Token> tokens, int index, string word) =>
         index < tokens.Count && tokens[index].IsWord && string.Equals(tokens[index].Text, word, StringComparison.Ordinal);

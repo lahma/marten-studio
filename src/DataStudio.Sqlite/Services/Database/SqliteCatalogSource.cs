@@ -473,7 +473,7 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
 
         List<CoveringIndexColumns> indexes =
         [
-            .. SqliteCatalogQueries.ReadIndexes(connection, table, withText: false).Select(static x => new CoveringIndexColumns(x.KeyColumns, IsValid: true, x.Partial)),
+            .. SqliteCatalogQueries.ReadIndexes(connection, table, withText: false).Select(static x => new CoveringIndexColumns(x.KeyColumns, IsValid: true, x.Partial, x.NotNullColumns)),
         ];
 
         bool withoutRowId = SqliteCatalogQueries.ReadTables(connection, string.Empty, table, 1).FirstOrDefault()?.WithoutRowId ?? false;

@@ -188,6 +188,54 @@ public class SqliteDdlTests
     [InlineData(null)]
     public void Text_that_is_not_a_virtual_table_has_no_module(string? sql) => SqliteDdl.VirtualModule(sql).Should().BeNull();
 
+    [Theory]
+    [InlineData("CREATE INDEX ix ON c (parent_id) WHERE parent_id IS NOT NULL", "parent_id")]
+    [InlineData("CREATE INDEX ix ON c (parent_id) WHERE \"parent_id\" NOTNULL", "parent_id")]
+    [InlineData("CREATE INDEX ix ON c (parent_id) WHERE (parent_id IS NOT NULL)", "parent_id")]
+    [InlineData("CREATE INDEX ix ON c (parent_id) WHERE parent_id NOT NULL", "parent_id")]
+    [InlineData("create unique index if not exists main.ix on c (parent_id, b) where parent_id is not null and b notnull", "parent_id,b")]
+    [InlineData("CREATE INDEX ix ON c (a, b) WHERE (a IS NOT NULL AND (b IS NOT NULL)) AND a IS NOT NULL", "a,b")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE [A] IS NOT NULL AND `a` NOTNULL -- a note", "A")]
+    [InlineData("CREATE INDEX ix ON c (\"odd ( name\") WHERE \"odd ( name\" IS NOT NULL", "odd ( name")]
+    [InlineData("CREATE INDEX ix ON c (a COLLATE NOCASE, lower(b)) WHERE a IS NOT NULL", "a")]
+    public void A_partial_indexs_IS_NOT_NULL_terms_are_read_from_its_text(string sql, string expected) =>
+        SqliteDdl.NotNullPredicateColumns(sql).Should().Equal(expected.Split(','));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("CREATE INDEX ix ON c (a)")]
+    [InlineData("CREATE TABLE t (a)")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE a IS NOT NULL OR x = 1")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE a IS NOT NULL AND x = 1")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE NOT (a IS NULL)")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE NOT a IS NULL")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE a IS NULL")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE c.a IS NOT NULL")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE lower(a) IS NOT NULL")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE a > 0")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE a = 0")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE a IS NOT NULL x")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE a IS NOT NULL;")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE (a IS NOT NULL")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE a IS NOT NULL)")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE a IS NOT NULL AND")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE NOT NULL")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE a IS NOT")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE ()")]
+    [InlineData("CREATE INDEX ix ON c (a")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE flag")]
+    public void Any_other_predicate_or_text_is_none(string? sql) => SqliteDdl.NotNullPredicateColumns(sql).Should().BeNull();
+
+    [Fact]
+    public void Predicate_groups_nested_beyond_the_bound_are_none()
+    {
+        string deep = "CREATE INDEX ix ON c (a) WHERE " + new string('(', 100) + "a IS NOT NULL" + new string(')', 100);
+
+        SqliteDdl.NotNullPredicateColumns(deep).Should().BeNull();
+    }
+
     [Fact]
     public void Autoincrement_is_a_word_of_the_text_and_not_one_inside_a_string_or_a_comment()
     {
@@ -313,6 +361,24 @@ public class ForeignKeyNameCoverageTests
         ForeignKeyNameCoverage.IsCovered(["a"], [Index(["a"], partial: true)]).Should().BeFalse();
         ForeignKeyNameCoverage.IsCovered(["a"], [Index(["a"], valid: false)]).Should().BeFalse();
         ForeignKeyNameCoverage.IsCovered(["a"], []).Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_partial_index_on_IS_NOT_NULL_of_the_keys_columns_covers_it_and_any_other_does_not()
+    {
+        // #177: the lookup's equality never matches a NULL, so SQLite uses the index (3.40.1: EXPLAIN DELETE opens it).
+        CoveringIndexColumns onKey = new(["a"], true, true, ["A"]);
+
+        ForeignKeyNameCoverage.IsCovered(["a"], [onKey]).Should().BeTrue("names compare ignoring case");
+        ForeignKeyNameCoverage.IsServed(["a"], [onKey]).Should().BeTrue();
+        ForeignKeyNameCoverage.IsCovered(["a", "b"], [new(["a", "b"], true, true, ["a", "b"])]).Should().BeTrue();
+        ForeignKeyNameCoverage.IsCovered(["a", "b"], [new(["a", "b"], true, true, ["b"])]).Should().BeTrue("a predicate on some of the key's columns is implied by the lookup");
+        ForeignKeyNameCoverage.IsCovered(["a"], [new(["a"], true, true, ["other"])]).Should().BeFalse("a column outside the key: the lookup says nothing of it");
+        ForeignKeyNameCoverage.IsCovered(["a"], [new(["a"], true, true, ["a", "other"])]).Should().BeFalse();
+        ForeignKeyNameCoverage.IsCovered(["a"], [new(["a"], true, true, [])]).Should().BeFalse();
+        ForeignKeyNameCoverage.IsCovered(["a"], [new(["a"], true, true)]).Should().BeFalse("a predicate that was not understood");
+        ForeignKeyNameCoverage.IsServed(["a", "b"], [new(["a"], true, true, ["b"])]).Should().BeTrue("it leads with one of the key's columns and is usable against the whole key");
+        ForeignKeyNameCoverage.IsServed(["a", "b"], [new(["a"], true, true, ["z"])]).Should().BeFalse();
     }
 
     [Fact]

@@ -37,8 +37,19 @@ internal sealed record SqliteColumnRow(int Cid, string Name, string Type, bool N
 /// <param name="Origin"><c>c</c> for <c>CREATE INDEX</c>, <c>u</c> for a <c>UNIQUE</c> constraint, <c>pk</c> for a primary key.</param>
 /// <param name="Partial">Whether it has a <c>WHERE</c>.</param>
 /// <param name="KeyColumns">Its key columns in order, <see langword="null" /> for an expression.</param>
-/// <param name="Sql">The text of its <c>CREATE INDEX</c> statement; <see langword="null" /> for one SQLite made.</param>
-internal sealed record SqliteIndexRow(string Name, bool Unique, string Origin, bool Partial, IReadOnlyList<string?> KeyColumns, string? Sql);
+/// <param name="Sql">The text of its <c>CREATE INDEX</c> statement; <see langword="null" /> for one SQLite made, and when the text was not asked for.</param>
+/// <param name="NotNullColumns">
+/// For a partial index a person wrote (origin <c>c</c>), the columns its <c>WHERE</c> tests and nothing else does, each only for <c>IS NOT NULL</c>
+/// (<c>SqliteDdl.NotNullPredicateColumns</c>); <see langword="null" /> otherwise.
+/// </param>
+internal sealed record SqliteIndexRow(
+    string Name,
+    bool Unique,
+    string Origin,
+    bool Partial,
+    IReadOnlyList<string?> KeyColumns,
+    string? Sql,
+    IReadOnlyList<string>? NotNullColumns = null);
 
 /// <summary>One column of one foreign key of <c>pragma_foreign_key_list</c>.</summary>
 /// <param name="Table">The pointing table.</param>
@@ -265,9 +276,12 @@ internal static class SqliteCatalogQueries
         foreach ((string name, bool unique, string origin, bool partial) in listed)
         {
             List<string?> keys = Read(connection, IndexKeysSql, [("$index", name)], static reader => reader.IsDBNull(0) ? null : reader.GetString(0));
-            string? sql = withText && origin == "c" ? ReadSchemaSql(connection, "index", name) : null;
 
-            indexes.Add(new SqliteIndexRow(name, unique, origin, partial, keys, sql));
+            // A partial index's text is read whether or not the caller asked for it: its predicate decides whether it serves a foreign key's lookup.
+            string? text = origin == "c" && (withText || partial) ? ReadSchemaSql(connection, "index", name) : null;
+            IReadOnlyList<string>? notNull = partial && origin == "c" ? Services.Database.SqliteDdl.NotNullPredicateColumns(text) : null;
+
+            indexes.Add(new SqliteIndexRow(name, unique, origin, partial, keys, withText ? text : null, notNull));
         }
 
         return indexes;
