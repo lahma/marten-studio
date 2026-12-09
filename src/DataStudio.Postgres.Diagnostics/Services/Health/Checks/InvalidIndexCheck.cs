@@ -81,9 +81,6 @@ internal sealed class InvalidIndexCheck : HealthCheck<InvalidIndexFacts>
     {
         List<HealthFinding> findings = [];
         List<string> building = [];
-        HashSet<string> partitioned = new(
-            facts.Tables.Where(static x => x.Row.IsPartitioned).Select(static x => x.Key),
-            StringComparer.Ordinal);
 
         foreach (IndexFacts index in facts.Indexes)
         {
@@ -99,7 +96,7 @@ internal sealed class InvalidIndexCheck : HealthCheck<InvalidIndexFacts>
                 continue;
             }
 
-            findings.Add(OnTable(index, partitioned.Contains(index.Table.Key), evaluation.TableRemedies, evaluation.Text));
+            findings.Add(OnTable(index, evaluation.TableRemedies, evaluation.Text));
         }
 
         foreach (TableFacts table in facts.Tables)
@@ -143,7 +140,8 @@ internal sealed class InvalidIndexCheck : HealthCheck<InvalidIndexFacts>
     /// <param name="unseenBuilds">Builds in this database whose table the role may not see.</param>
     /// <param name="tableBuild">The phase of a build of another index on the table, or <see langword="null" />.</param>
     /// <param name="source">What the finding was read from, for the caveat.</param>
-    private static (HealthSeverity Severity, string Builds, string Caveat) Certainty(int unseenBuilds, string? tableBuild, string source)
+    /// <param name="partitionedIndex">Whether the index is partitioned: a Warning in any case, so the caveat never says it could be a Critical.</param>
+    private static (HealthSeverity Severity, string Builds, string Caveat) Certainty(int unseenBuilds, string? tableBuild, string source, bool partitionedIndex = false)
     {
         string meanwhile = tableBuild is null
             ? string.Empty
@@ -163,22 +161,34 @@ internal sealed class InvalidIndexCheck : HealthCheck<InvalidIndexFacts>
                 + "(pg_stat_progress_create_index): none of them is working on this one." + meanwhile);
         }
 
+        // A partitioned index is a Warning in any case, so it never says it is one "until it can be told".
         return (HealthSeverity.Warning,
             "and no index build this role can see is working on it, so it is most likely what",
             "Read from " + source + ". Postgres reports " + unseenBuilds.ToString("N0", CultureInfo.InvariantCulture)
             + " index build" + (unseenBuilds == 1 ? string.Empty : "s")
             + " running in this database whose table this role may not see (another role's, without pg_read_all_stats), and this "
-            + "may be one of them still being built - so a Warning rather than a Critical until it can be told. Check "
-            + "pg_stat_progress_create_index as a role that can, before acting." + meanwhile);
+            + "may be one of them still being built"
+            + (partitionedIndex ? ". " : " - so a Warning rather than a Critical until it can be told. ")
+            + "Check pg_stat_progress_create_index as a role that can, before acting." + meanwhile);
     }
 
-    private static HealthFinding OnTable(IndexFacts index, bool onPartitionedTable, IHealthTableRemedies? remedies, StudioText text)
+    /// <summary>
+    /// What a partitioned index's finding says whoever owns it: how it becomes valid, and that a REINDEX does not do it (it
+    /// never attaches anything). Replaces the origin's own sentence, which would advise a rebuild or a re-apply.
+    /// </summary>
+    internal const string PartitionedIndexWhose =
+        " Attach an index of each partition that has none to it (ALTER INDEX ... ATTACH PARTITION; build a missing one with "
+        + "CREATE INDEX CONCURRENTLY on that partition first), and it becomes valid when the last is attached; or drop it "
+        + "(DROP INDEX, which takes an ACCESS EXCLUSIVE lock on the table and every partition). A REINDEX does not make it valid.";
+
+    private static HealthFinding OnTable(IndexFacts index, IHealthTableRemedies? remedies, StudioText text)
     {
         StudioTable table = index.Table;
+        bool partitionedIndex = index.Row.IsPartitioned;
         (HealthSeverity severity, string builds, string caveat) = Certainty(
-            index.Row.UnseenIndexBuilds, index.Row.TableBuildPhase, "pg_index.indisvalid");
+            index.Row.UnseenIndexBuilds, index.Row.TableBuildPhase, "pg_index.indisvalid", partitionedIndex);
 
-        string whose = index.Origin switch
+        string whose = partitionedIndex ? PartitionedIndexWhose : index.Origin switch
         {
             IndexOrigin.Host =>
                 " It is the host's own index, which nothing the studio knows of reconciles: whoever owns the schema rebuilds it "
@@ -190,9 +200,6 @@ internal sealed class InvalidIndexCheck : HealthCheck<InvalidIndexFacts>
                 " The configuration tells Marten's migration to skip it (IgnoreIndex), so an apply neither rebuilds nor drops it - "
                 + "short of one that rebuilds the whole table, as a changed partition scheme does: it stays invalid until a DBA "
                 + "drops or rebuilds it in Postgres directly.",
-            _ when onPartitionedTable =>
-                " On a partitioned table an index stays invalid until every partition has its own index attached - a build that "
-                + "stopped before the last partition." + text.PartitionedIndexRepair,
             IndexOrigin.Undeclared =>
                 " Nothing in the configuration declares it, so it is a hand-made CREATE INDEX CONCURRENTLY that failed, and the "
                 + "next apply drops it. If it is wanted, declare it first.",
@@ -201,8 +208,6 @@ internal sealed class InvalidIndexCheck : HealthCheck<InvalidIndexFacts>
 
         // A partitioned index stores nothing and no write maintains it (CREATE INDEX ON ONLY leaves it invalid until every
         // partition's index is attached): never the Critical "every write maintains it", whatever the builds in view say.
-        bool partitionedIndex = onPartitionedTable;
-
         return new HealthFinding
         {
             Code = "T03",
@@ -233,7 +238,7 @@ internal sealed class InvalidIndexCheck : HealthCheck<InvalidIndexFacts>
             Caveat = caveat,
             // An ignored index is one no apply touches, and a partitioned table's is one no apply can resume: both are said in
             // words above. Anything else is the studio's to word - a re-apply in the Marten module.
-            Remedy = index.Origin == IndexOrigin.Ignored || onPartitionedTable ? null : remedies?.RebuildInvalidIndex(table, index.Row, index.Origin),
+            Remedy = index.Origin == IndexOrigin.Ignored || partitionedIndex ? null : remedies?.RebuildInvalidIndex(table, index.Row, index.Origin),
         };
     }
 
