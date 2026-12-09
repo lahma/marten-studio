@@ -250,7 +250,9 @@ internal sealed record WhatIfResult
         "Not compared: Postgres refused the what-if (SQLSTATE " + sqlState + ")" + sqlState switch
         {
             "XX000" => " - hypopg could not imagine this index: it imagines btree, BRIN, hash and bloom indexes, on columns and expressions the table has.",
-            "42501" => " - the role the studio plans as may not read a table the statement names, or may not use hypopg.",
+            "42501" => " - the role the studio plans as may not read a table the statement names, or may not use hypopg. From hypopg "
+                + "1.4.6 it needs SELECT on the whole table - column grants are not enough - and hypopg refuses a table whose row-level "
+                + "security applies to that role.",
             "57014" => " - it ran out of the statement_timeout.",
             "55P03" => " - somebody holds a lock on a table it names that a plan has to wait for.",
             "42P01" or "42703" or "42883" => " - a name in it does not resolve for the role and search_path the studio plans with.",
