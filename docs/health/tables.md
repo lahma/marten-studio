@@ -900,8 +900,8 @@ a one-column hash - whose leading key columns are exactly the key's, in any orde
 `(a, b)`; one on `(a)` alone does not; an expression among the leading columns does not. A partial index counts when its
 predicate only tests the key's own columns for `IS NOT NULL`, alone or joined with `AND`, such as `WHERE parent_id IS NOT
 NULL` for a mostly-NULL key: the lookup's `=` never matches a NULL, so the planner proves the predicate - a generic plan
-included - and uses the index. Any other predicate, such as `WHERE NOT deleted`, leaves out rows the lookup must find, and
-that index does not count. A partitioned table's key is judged on the table itself (never a partition's clone, `conparentid = 0`) against its
+included - and uses the index. Any other predicate is not counted, because it may leave out rows the lookup must find (as `WHERE NOT deleted`
+does). A partitioned table's key is judged on the table itself (never a partition's clone, `conparentid = 0`) against its
 partitioned indexes, and where every partition-key column is one of the key's, those are left to partition pruning: the
 key needs an index only on the rest.
 
