@@ -43,7 +43,7 @@ public class DekafBuilderFieldClassificationTests
 
     private const string ConnectionOnlyBySetter = "set only by an internal constructor of Dekaf's own KafkaClient, which a callback cannot call";
 
-    /// <summary><c>ConsumerBuilder&lt;TKey, TValue&gt;</c>'s fields that are not the backing field of an option of the same name, at Dekaf 1.31.0.</summary>
+    /// <summary><c>ConsumerBuilder&lt;TKey, TValue&gt;</c>'s fields that are not the backing field of an option of the same name, at Dekaf 1.31.0; a field a later Dekaf added is in <see cref="ConsumerFieldsSince133" />.</summary>
     internal static readonly IReadOnlyDictionary<string, DekafBuilderField> ConsumerFields = Table(
         ("_clientInfrastructure", DekafBuilderFieldClass.Harmless, ConnectionOnlyBySetter),
         ("_oauthConfig", DekafBuilderFieldClass.Option, "OAuthBearerConfig"),
@@ -62,6 +62,18 @@ public class DekafBuilderFieldClassificationTests
         ("_reconnectBackoffConfigured", DekafBuilderFieldClass.Option, "IsReconnectBackoffMsConfigured"),
         ("_reconnectBackoffMaxConfigured", DekafBuilderFieldClass.Option, "IsReconnectBackoffMaxMsConfigured"),
         ("_usesHighThroughputAdaptiveDefaults", DekafBuilderFieldClass.Overridden, "WithAdaptiveFetchSizing"));
+
+    /// <summary>
+    /// <c>ConsumerBuilder&lt;TKey, TValue&gt;</c>'s fields that Dekaf 1.33.0 added (absent at the 1.31.0 floor, so <see cref="A_name_in_a_table_is_a_field_dekaf_still_has_and_names_something_that_exists" /> does not ask for them):
+    /// <c>_queuedMinMessagesFromConfluent</c>, set to true only by <c>WithConfluentQueuedMinMessages</c>, which is internal (Dekaf's own Confluent binding) and so cannot be called by a callback, and read once, by <c>Build</c>,
+    /// to log that a Confluent <c>QueuedMinMessages</c> has no effect.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, DekafBuilderField> ConsumerFieldsSince133 = Table(
+        ("_queuedMinMessagesFromConfluent", DekafBuilderFieldClass.Harmless, "set only by Dekaf's internal Confluent binding (WithConfluentQueuedMinMessages), which a callback cannot call, and read only by Build to log a warning"));
+
+    /// <summary>Every field of <c>ConsumerBuilder</c> that is classified in a table, at any Dekaf the suites run on.</summary>
+    internal static IReadOnlyDictionary<string, DekafBuilderField> ConsumerFieldsAll { get; } =
+        ConsumerFields.Concat(ConsumerFieldsSince133).ToDictionary(static x => x.Key, static x => x.Value, StringComparer.Ordinal);
 
     /// <summary><c>AdminClientBuilder</c>'s fields that are not the backing field of an option of the same name, at Dekaf 1.31.0.</summary>
     internal static readonly IReadOnlyDictionary<string, DekafBuilderField> AdminFields = Table(
@@ -92,14 +104,14 @@ public class DekafBuilderFieldClassificationTests
     private static string[] Unclassified(Type builder, IReadOnlyDictionary<string, DekafBuilderField> table, IEnumerable<string> options) =>
         [.. FieldNames(builder).Where(x => !table.ContainsKey(x) && OptionOf(x, options) is null)];
 
-    private static IEnumerable<string> ConsumerOptionNames => DekafCallbackClassificationTests.ConsumerClasses.Keys.Concat(DekafCallbackClassificationTests.ConsumerInternalAllClasses.Keys);
+    private static IEnumerable<string> ConsumerOptionNames => DekafCallbackClassificationTests.ConsumerAllClasses.Keys.Concat(DekafCallbackClassificationTests.ConsumerInternalAllClasses.Keys);
 
-    private static IEnumerable<string> AdminOptionNames => DekafCallbackClassificationTests.AdminClasses.Keys.Concat(DekafCallbackClassificationTests.AdminInternalClasses.Keys);
+    private static IEnumerable<string> AdminOptionNames => DekafCallbackClassificationTests.AdminAllClasses.Keys.Concat(DekafCallbackClassificationTests.AdminInternalClasses.Keys);
 
     [Fact]
     public void Every_field_of_the_consumer_builder_is_an_option_already_classified_or_named_here()
     {
-        string[] unclassified = Unclassified(typeof(ConsumerBuilder<string, byte[]>), ConsumerFields, ConsumerOptionNames);
+        string[] unclassified = Unclassified(typeof(ConsumerBuilder<string, byte[]>), ConsumerFieldsAll, ConsumerOptionNames);
 
         unclassified.Should().BeEmpty(
             "a field of ConsumerBuilder that is the backing field of no classified option and is not in ConsumerFields is state a callback can set that nobody has judged, and the built consumer carries it: read what it does, "

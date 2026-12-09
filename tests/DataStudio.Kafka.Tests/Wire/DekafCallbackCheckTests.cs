@@ -127,7 +127,7 @@ public class DekafCallbackCheckTests
         { "an interceptor", static b => b.AddInterceptor(new Noop()), "Interceptor" },
         { "a record filter", static b => b.WithRecordFilter(new DropAll()), "RecordFilter" },
         { "other servers", static b => b.WithBootstrapServers("elsewhere:9092"), "OtherServers" },
-        { "a subscription", static b => b.SubscribeTo("orders"), "Subscription" },
+        { "a subscription, which Dekaf 1.33.0 and later refuse at Build() for a consumer with no group (thomhurst/Dekaf#4731), so the driver's own check sees it only below", static b => b.SubscribeTo("orders"), DekafBuilt.RunningDekaf >= new Version(1, 33, 0) ? "BuildRefused" : "Subscription" },
         { "an offset reset for new partitions, which Dekaf 1.31.0 refuses at Build() for a consumer with no group", static b => b.WithAutoOffsetResetNewPartitions(AutoOffsetReset.Earliest), "BuildRefused" },
         { "a callback that throws", static _ => throw new InvalidOperationException("secret-in-the-message"), "Threw" },
     };
@@ -195,7 +195,7 @@ public class DekafCallbackCheckTests
 
             foreach (PropertyInfo property in typeof(ConsumerOptions).GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
-                if (!DekafCallbackClassificationTests.ConsumerClasses.TryGetValue(property.Name, out DekafPropertyClass @class))
+                if (!DekafCallbackClassificationTests.ConsumerAllClasses.TryGetValue(property.Name, out DekafPropertyClass @class))
                 {
                     unclassified.Add(property.Name);
                     continue;
