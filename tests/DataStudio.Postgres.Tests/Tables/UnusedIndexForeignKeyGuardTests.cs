@@ -1,0 +1,157 @@
+using static DataStudio.Postgres.Tests.Tables.LintBuilders;
+
+using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Postgres.Services.Health;
+using DataStudio.Postgres.Services.Health.Checks;
+using DataStudio.Postgres.Services.Sources;
+
+namespace DataStudio.Postgres.Tests.Tables;
+
+/// <summary>T05 never reports an index whose removal would leave a foreign key less covered, at any table size.</summary>
+public class UnusedIndexForeignKeyGuardTests
+{
+    private const string OneKept =
+        "1 index nothing has scanned is not reported: it serves a foreign key's lookup, which T15 would report without it.";
+
+    private static HealthForeignKeyRow Key(StudioTable table, short[] attributes, string[] columns, string referencedTable = "parent", short[]? partitionKey = null) =>
+        new(table.Schema, table.Table, table.Table + "_" + string.Join("_", columns) + "_fkey", attributes, columns, "app", referencedTable, ["id"], partitionKey ?? [], 0, true);
+
+    private static HealthIndexRow Unscanned(StudioTable table, string name, params short[] keys) =>
+        IndexRow(table, name, keys) with { Scans = 0, Bytes = 4 * 1024 * 1024 };
+
+    private static TableFacts Written(StudioTable table) => Table(table, 100_000, row => row with { Inserts = 1_000_000 });
+
+    private static HealthVerdict Run(StudioTable table, IReadOnlyList<HealthForeignKeyRow> keys, params HealthIndexRow[] rows) =>
+        new UnusedIndexCheck().Evaluate(
+            new UnusedIndexFacts(Now, [.. rows.Select(x => Index(table, x))], [Written(table)], new DatabaseStatistics(Now.AddDays(-30), true, 2)) { Keys = keys },
+            Covered());
+
+    [Fact]
+    public void An_index_that_is_the_only_cover_of_a_key_is_kept_and_counted_never_named()
+    {
+        StudioTable child = Host("child");
+
+        HealthVerdict verdict = Run(child, [Key(child, [2], ["parent_id"])], Unscanned(child, "child_parent_id_idx", 2));
+
+        verdict.Findings.Should().BeEmpty("dropping it would make T15 report the key");
+        verdict.Note.Should().Be(OneKept).And.NotContain("child_parent_id_idx").And.NotContain("child");
+    }
+
+    [Fact]
+    public void The_same_index_without_a_key_is_reported()
+    {
+        StudioTable child = Host("child");
+
+        HealthVerdict verdict = Run(child, [], Unscanned(child, "child_parent_id_idx", 2));
+
+        verdict.Findings.Should().ContainSingle().Which.Subject.Should().Be("app.child.child_parent_id_idx");
+        verdict.Note.Should().BeNull();
+    }
+
+    [Fact]
+    public void A_table_far_below_T15s_size_line_still_keeps_the_index()
+    {
+        StudioTable child = Host("child");
+        TableFacts tiny = Table(child, 8192, row => row with { Inserts = 1_000_000 });
+
+        new UnusedIndexCheck().Evaluate(
+                new UnusedIndexFacts(Now, [Index(child, Unscanned(child, "child_parent_id_idx", 2))], [tiny], new DatabaseStatistics(Now.AddDays(-30), true, 2))
+                {
+                    Keys = [Key(child, [2], ["parent_id"])],
+                },
+                Covered())
+            .Findings.Should().BeEmpty("T15's 8 MiB line decides whether T15 speaks, not whether the index is needed");
+    }
+
+    [Fact]
+    public void An_index_another_index_also_covers_the_key_with_is_reported()
+    {
+        StudioTable child = Host("child");
+        HealthIndexRow other = IndexRow(child, "child_parent_id_other", 2);
+
+        HealthVerdict verdict = Run(child, [Key(child, [2], ["parent_id"])], Unscanned(child, "child_parent_id_idx", 2), other);
+
+        verdict.Findings.Should().ContainSingle().Which.Subject.Should().Be("app.child.child_parent_id_idx");
+        verdict.Note.Should().BeNull();
+    }
+
+    [Fact]
+    public void An_index_whose_removal_turns_partly_covered_into_uncovered_is_kept()
+    {
+        StudioTable child = Host("child");
+
+        // (region) narrows the key (region, parent_id): Partly. Without it, None.
+        Run(child, [Key(child, [2, 3], ["region", "parent_id"])], Unscanned(child, "child_region_idx", 2)).Findings
+            .Should().BeEmpty();
+
+        // With a covering index too, the narrowing one only goes from Covered to Covered: reported.
+        Run(child, [Key(child, [2, 3], ["region", "parent_id"])], Unscanned(child, "child_region_idx", 2), IndexRow(child, "child_both", 2, 3)).Findings
+            .Should().ContainSingle();
+    }
+
+    [Fact]
+    public void A_covering_index_is_kept_when_the_other_one_only_narrows_the_key()
+    {
+        StudioTable child = Host("child");
+
+        HealthVerdict verdict = Run(child, [Key(child, [2, 3], ["region", "parent_id"])], Unscanned(child, "child_both", 2, 3), IndexRow(child, "child_region", 2));
+
+        verdict.Findings.Should().BeEmpty("without it the key falls from Covered to Partly");
+        verdict.Note.Should().Be(OneKept);
+    }
+
+    [Fact]
+    public void The_trailing_tenant_column_path_keeps_the_index_on_the_rest()
+    {
+        StudioTable orders = Host("orders") with { TrailingKeyColumns = ["tenant_id"] };
+
+        HealthVerdict verdict = Run(orders, [Key(orders, [3, 4], ["customer_id", "tenant_id"])], Unscanned(orders, "orders_idx_customer_id", 3));
+
+        verdict.Findings.Should().BeEmpty("the key is Covered through customer_id alone, and without the index it is None");
+        verdict.Note.Should().Be(OneKept);
+    }
+
+    [Fact]
+    public void A_key_into_a_table_the_studio_may_not_name_still_protects_its_index_and_names_nothing()
+    {
+        StudioTable child = Host("child");
+
+        HealthVerdict verdict = Run(child, [Key(child, [2], ["secret_id"], "mt_doc_secret")], Unscanned(child, "child_secret_idx", 2));
+
+        verdict.Findings.Should().BeEmpty();
+        verdict.Note.Should().Be(OneKept).And.NotContainEquivalentOf("secret");
+    }
+
+    [Fact]
+    public void Several_kept_indexes_are_counted_and_the_locked_note_follows()
+    {
+        StudioTable child = Host("child");
+        StudioTable line = Host("line");
+        HealthIndexRow a = Unscanned(child, "child_parent_idx", 2);
+        HealthIndexRow b = Unscanned(line, "line_parent_idx", 2);
+
+        HealthVerdict verdict = new UnusedIndexCheck().Evaluate(
+            new UnusedIndexFacts(Now, [Index(child, a), Index(line, b)], [Written(child), Written(line)], new DatabaseStatistics(Now.AddDays(-30), true, 2))
+            {
+                Keys = [Key(child, [2], ["parent_id"]), Key(line, [2], ["parent_id"])],
+                LockedTables = new HashSet<string>(StringComparer.Ordinal) { "app.other" },
+            },
+            Covered());
+
+        verdict.Findings.Should().BeEmpty();
+        verdict.Note.Should().Be(
+            "2 indexes nothing has scanned are not reported: each serves a foreign key's lookup, which T15 would report without it. "
+            + "1 table was locked for a schema change and not judged this sweep.");
+    }
+
+    [Fact]
+    public void The_count_stays_on_a_verdict_that_has_findings_too()
+    {
+        StudioTable child = Host("child");
+
+        HealthVerdict verdict = Run(child, [Key(child, [2], ["parent_id"])], Unscanned(child, "child_parent_id_idx", 2), Unscanned(child, "child_note_idx", 5));
+
+        verdict.Findings.Should().ContainSingle().Which.Subject.Should().Be("app.child.child_note_idx");
+        verdict.Note.Should().Be(OneKept);
+    }
+}

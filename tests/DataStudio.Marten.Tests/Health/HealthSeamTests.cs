@@ -66,6 +66,56 @@ public class HealthSeamTests
         set.Coverage.Should().BeNull("the declared tables are never capped");
     }
 
+    /// <summary>
+    /// T05 keeps an index a foreign key needs and T15 judges the key: one sweep reads the keys once, whichever asks first, and
+    /// a set with no table opens no connection at all (the store's connection here is unreachable).
+    /// </summary>
+    [Fact]
+    public async Task The_foreign_key_read_is_shared_by_the_sweep_and_opens_no_connection_for_an_empty_set()
+    {
+        using ServiceProvider services = new ServiceCollection().AddSingleton<IHealthTableSource>(new EmptyTableSource()).BuildServiceProvider();
+        using DocumentStore store = DocumentStore.For(options => options.Connection(SqlTestStore.Unreachable));
+        HealthSweepMemo memo = new();
+
+        HealthCheckContext context = new(
+            new ResolvedScope(
+                new StudioScope("default", string.Empty, null),
+                new MartenStoreRegistration("default", "Default", typeof(IDocumentStore)),
+                store,
+                store.Storage.Database),
+            MartenSettings.Of(new MartenOptions()),
+            MartenHealthRuntime.Current,
+            services,
+            new HealthSqlRunner(new HealthConnection(MartenSourceDatabase.Of(store.Storage.Database)), new ReadOnlySqlOptions(), null),
+            Now,
+            memo,
+            CancellationToken.None);
+
+        IReadOnlyList<HealthForeignKeyRow> first = await HealthTables.ForeignKeysAsync(context);
+        int afterFirst = memo.Reads;
+        IReadOnlyList<HealthForeignKeyRow> second = await HealthTables.ForeignKeysAsync(context);
+
+        first.Should().BeEmpty();
+        second.Should().BeSameAs(first, "T15 and T05 of one sweep are handed the same read");
+        memo.Reads.Should().Be(afterFirst, "the second ask reads nothing");
+    }
+
+    private sealed class EmptyTableSource : IHealthTableSource
+    {
+        public Task<IStudioTableSet> TablesAsync(HealthCheckContext context) => Task.FromResult<IStudioTableSet>(new EmptySet());
+
+        private sealed class EmptySet : IStudioTableSet
+        {
+            public IReadOnlyList<StudioTable> Tables => [];
+
+            public string? Coverage => null;
+
+            public StudioTable? Find(string schema, string table) => null;
+
+            public IndexOrigin OriginOf(HealthIndexRow index, StudioTable table) => IndexOrigin.Declared;
+        }
+    }
+
     /// <summary>Today's T03-T05 on an event table, pinned: a hand-made index on mt_events is judged like any other.</summary>
     [Fact]
     public void A_hand_made_index_on_an_event_table_is_still_judged_by_T03_T04_and_T05()

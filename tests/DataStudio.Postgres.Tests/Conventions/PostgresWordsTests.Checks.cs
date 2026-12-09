@@ -39,6 +39,7 @@ public partial class PostgresWordsTests
     [
         (Word("a leaf entry stores them"), "T25: the verb - a b-tree leaf stores an index's INCLUDE columns"),
         (Word("take a value and store nothing"), "T26: the verb - a rolled-back insert stores nothing"),
+        (Word("A partitioned index stores nothing itself"), "T03: the verb - a partitioned index has no storage of its own"),
     ];
 
     /// <summary>

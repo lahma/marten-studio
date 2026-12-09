@@ -1,6 +1,9 @@
 using DataStudio.Postgres.Services.Sources;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Database.Services.Sources;
+using DataStudio.Postgres.Services.Aurora;
+using DataStudio.Postgres.Services.Replication;
+using DataStudio.Postgres.Services.Schema;
 using DataStudio.Postgres.Services.Server;
 
 using Npgsql;
@@ -12,17 +15,27 @@ namespace DataStudio.Postgres.Services.Health.Checks;
 /// <param name="Indexes">The indexes on the declared tables.</param>
 /// <param name="Tables">The declared tables, for their write volume.</param>
 /// <param name="Database">The database-wide facts the table read carries.</param>
-/// <param name="MultiHost">
-/// Whether the database is reached through a multi-host data source, whose reads may be served by a standby -
-/// where an index's scans are counted on the standby, not on the primary the advisor reads.
+/// <param name="Elsewhere">
+/// Why this server's scan counters may not be every scan there is: a multi-host data source, whose reads may be served by a
+/// standby, standbys that stream from this server, or an Aurora cluster's readers - each counts its own index scans, not the
+/// primary's the advisor reads.
 /// </param>
 internal sealed record UnusedIndexFacts(
     DateTimeOffset ReadAt,
     IReadOnlyList<IndexFacts> Indexes,
     IReadOnlyList<TableFacts> Tables,
     DatabaseStatistics Database,
-    bool MultiHost = false)
+    ScansElsewhere Elsewhere = ScansElsewhere.None)
 {
+    /// <summary>
+    /// How many standbys or readers <see cref="Elsewhere" /> names, or <see langword="null" /> when it could not be counted
+    /// (a read that failed gives the cautious answer without a number).
+    /// </summary>
+    public long? ElsewhereCount { get; init; }
+
+    /// <summary>The foreign keys of the judged tables, for the indexes one of them needs (<see cref="UnusedIndexCheck" />).</summary>
+    public IReadOnlyList<HealthForeignKeyRow> Keys { get; init; } = [];
+
     /// <summary>The tables locked for a schema change, which are not judged this sweep (<see cref="HealthIndexRead.LockedTables" />).</summary>
     public IReadOnlySet<string> LockedTables { get; init; } = HealthIndexRead.Empty.LockedTables;
 
@@ -31,6 +44,22 @@ internal sealed record UnusedIndexFacts(
     /// <see langword="null" /> in a unit test that judges the window through <see cref="HealthEvaluation.Statistics" /> alone.
     /// </summary>
     public UsageWindowReading? Usage { get; init; }
+}
+
+/// <summary>Why a server's index scan counters may not hold every scan an index has had.</summary>
+internal enum ScansElsewhere
+{
+    /// <summary>Nothing says another server serves reads.</summary>
+    None,
+
+    /// <summary>The data source names several hosts, one of which may be a standby.</summary>
+    MultiHostSource,
+
+    /// <summary>Physical standbys stream from this server (<c>pg_stat_replication</c>).</summary>
+    StreamingStandbys,
+
+    /// <summary>The Aurora cluster has reader instances.</summary>
+    AuroraReaders,
 }
 
 /// <summary>
@@ -57,9 +86,15 @@ internal sealed record UnusedIndexFacts(
 /// <see cref="NotScannedFor" /> ago is unused too, with the date in the evidence.
 /// </para>
 /// <para>
-/// <b>A multi-host data source is Info always.</b> Its reads may be served by a standby, which counts its own
-/// index scans; nothing read on this primary proves anything about the standby's, and the finding says to check every
-/// standby before removing the index.
+/// <b>A server whose scans may be counted elsewhere is Info always</b> (<see cref="ScansElsewhere" />): a multi-host data
+/// source, whose reads may be served by a standby; standbys that stream from this server; an Aurora cluster's readers. Each
+/// counts its own index scans, nothing read on this primary proves anything about theirs, and the finding says to check every
+/// one before removing the index.
+/// </para>
+/// <para>
+/// <b>Never an index a foreign key needs</b> (#177's neighbour): an index whose only job is a foreign key's lookup keeps
+/// <c>idx_scan</c> at 0 until a referenced row is deleted. When removing the index would leave a key less covered
+/// (<see cref="ForeignKeyCoverage.Judge" />) it is not reported, at any table size, and the status row counts how many were kept.
 /// </para>
 /// </remarks>
 [HealthCheck("T05", HealthArea.Tables, HealthCostTier.Catalog, "Unused index on a write-heavy table")]
@@ -81,11 +116,61 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         IReadOnlyList<TableFacts> tables = await HealthTables.TablesAsync(context).ConfigureAwait(false);
         UsageWindowReading usage = await UsageGuard.ReadAsync(context).ConfigureAwait(false);
 
-        return new UnusedIndexFacts(context.Now, read.Indexes, tables, DatabaseStatistics.Of(tables), IsMultiHost(context))
+        IReadOnlyList<HealthForeignKeyRow> keys = await HealthTables.ForeignKeysAsync(context).ConfigureAwait(false);
+        (ScansElsewhere elsewhere, long? count) = await ReadElsewhereAsync(context).ConfigureAwait(false);
+
+        return new UnusedIndexFacts(context.Now, read.Indexes, tables, DatabaseStatistics.Of(tables), elsewhere)
         {
             LockedTables = read.LockedTables,
             Usage = usage,
+            Keys = keys,
+            ElsewhereCount = count,
         };
+    }
+
+    /// <summary>
+    /// Why this server's counters may not hold every scan, in order: a multi-host data source (including its cautious answer
+    /// when the connection string cannot be read); on Aurora, any reader; otherwise, on a server that is not itself a
+    /// standby, any streaming physical standby. A read that fails the way evidence is refused gives the cautious answer.
+    /// </summary>
+    private static async Task<(ScansElsewhere Elsewhere, long? Count)> ReadElsewhereAsync(HealthCheckContext context)
+    {
+        if (IsMultiHost(context))
+        {
+            return (ScansElsewhere.MultiHostSource, null);
+        }
+
+        ScansElsewhere reason = ScansElsewhere.None;
+
+        try
+        {
+            PostgresServerFacts server = await PostgresServerFacts.SharedAsync(context).ConfigureAwait(false);
+
+            if (server.Platform.Kind == PostgresPlatformKind.AmazonAurora)
+            {
+                reason = ScansElsewhere.AuroraReaders;
+                AuroraReplicaStatus status = await AuroraReplicaStatus.SharedAsync(context).ConfigureAwait(false);
+
+                return status.Readers.Count > 0 ? (ScansElsewhere.AuroraReaders, status.Readers.Count) : (ScansElsewhere.None, null);
+            }
+
+            if (!server.InRecovery)
+            {
+                reason = ScansElsewhere.StreamingStandbys;
+                StandbySnapshot standbys = await StandbySnapshot.SharedAsync(context).ConfigureAwait(false);
+
+                return standbys.Physical.Count > 0 ? (ScansElsewhere.StreamingStandbys, standbys.Physical.Count) : (ScansElsewhere.None, null);
+            }
+        }
+        catch (Exception exception) when (exception is HealthCheckUnavailableException
+                                          || (exception as PostgresException ?? exception.InnerException as PostgresException) is { } postgres
+                                             && HealthTables.IsEvidenceRefused(postgres))
+        {
+            // Unknown is the cautious answer: the reason the read was for, with no number.
+            return (reason == ScansElsewhere.None ? ScansElsewhere.StreamingStandbys : reason, null);
+        }
+
+        return (ScansElsewhere.None, null);
     }
 
     /// <summary>
@@ -149,8 +234,6 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
     /// <inheritdoc />
     public override HealthVerdict Evaluate(UnusedIndexFacts facts, HealthEvaluation evaluation)
     {
-        string? locked = HealthTables.LockedNote(facts.LockedTables);
-
         // Nothing to say how long the counters have counted: never a verdict over a window nobody measured.
         if (UsageGuard.For(facts.Usage, evaluation) is not { } usage)
         {
@@ -165,6 +248,9 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         // Ordinal, as the set keys its tables: "Orders" and orders are two tables, and ignoring case threw on the second.
         Dictionary<string, TableFacts> tables = facts.Tables.ToDictionary(static x => x.Key, StringComparer.Ordinal);
         List<HealthFinding> findings = [];
+        ILookup<string, IndexFacts> byTable = facts.Indexes.ToLookup(static x => x.Table.Key, StringComparer.Ordinal);
+        ILookup<string, HealthForeignKeyRow> keysByTable = facts.Keys.ToLookup(static x => x.TableKey, StringComparer.Ordinal);
+        int keptForKeys = 0;
 
         foreach (IndexFacts index in facts.Indexes)
         {
@@ -185,10 +271,76 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
                 continue;
             }
 
+            if (ServesAForeignKey(index, [.. byTable[index.Table.Key]], keysByTable[index.Table.Key]))
+            {
+                keptForKeys++;
+                continue;
+            }
+
             findings.Add(Finding(index, table, writes, lastScan, usage, facts, evaluation.TableRemedies));
         }
 
-        return findings.Count == 0 ? HealthVerdict.Quiet(locked) : new HealthVerdict(findings, locked);
+        string? note = HealthTables.WithLockedNote(KeptNote(keptForKeys), facts.LockedTables);
+
+        return findings.Count == 0 ? HealthVerdict.Quiet(note) : new HealthVerdict(findings, note);
+    }
+
+    /// <summary>
+    /// Whether dropping <paramref name="index" /> would leave one of its table's foreign keys less covered than it is
+    /// (<c>Covered</c> to <c>Partly</c> or <c>None</c>, <c>Partly</c> to <c>None</c>): the index whose only job is the key's
+    /// lookup, which no scan shows until a referenced row is deleted. At any table size - T15's 8 MiB line decides whether
+    /// T15 speaks, not whether the index is needed - and for a key into a table the studio may not name, too.
+    /// </summary>
+    private static bool ServesAForeignKey(IndexFacts index, IReadOnlyList<IndexFacts> onTable, IEnumerable<HealthForeignKeyRow> keys)
+    {
+        CoveringIndexCandidate[] all = [.. onTable.Select(static x => ForeignKeyCoverage.Candidate(x.Row))];
+        CoveringIndexCandidate[] without = [.. onTable.Where(x => !ReferenceEquals(x.Row, index.Row)).Select(static x => ForeignKeyCoverage.Candidate(x.Row))];
+
+        foreach (HealthForeignKeyRow key in keys)
+        {
+            short[] trailing = UnindexedForeignKeyCheck.Trailing(key, index.Table);
+            ForeignKeyCover before = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, all, trailing);
+            ForeignKeyCover after = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, without, trailing);
+
+            if (after < before)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>What the status row says of the indexes kept for a foreign key: a count, never a name.</summary>
+    internal static string? KeptNote(int count) => count switch
+    {
+        0 => null,
+        1 => "1 index nothing has scanned is not reported: it serves a foreign key's lookup, which T15 would report without it.",
+        _ => TableText.Count(count) + " indexes nothing has scanned are not reported: each serves a foreign key's lookup, which T15 would report without it.",
+    };
+
+    /// <summary>
+    /// What the caveat says of scans counted elsewhere, which no length of this primary's counters lifts, or
+    /// <see langword="null" /> when nothing says they are.
+    /// </summary>
+    internal static string? ElsewhereCaveat(ScansElsewhere elsewhere, long? count)
+    {
+        string number = count is { } known ? TableText.Count(known) : string.Empty;
+        bool one = count == 1;
+
+        return elsewhere switch
+        {
+            ScansElsewhere.MultiHostSource => MultiHostCaveat,
+            ScansElsewhere.StreamingStandbys =>
+                (count is null ? "Standbys may stream from this server (pg_stat_replication could not be read)" : number + (one ? " standby streams" : " standbys stream") + " from this server (pg_stat_replication)")
+                + (one ? ", and it counts" : ", and each counts") + " its own index scans: a query a standby serves does not show here, however long these counters have counted. "
+                + "Check pg_stat_user_indexes on " + (one ? "the standby" : "every standby") + " before removing it. So this is Info, and stays Info.",
+            ScansElsewhere.AuroraReaders =>
+                (count is null ? "This Aurora cluster may have reader instances (the cluster's replica status could not be read)" : "This Aurora cluster has " + number + (one ? " reader instance" : " reader instances"))
+                + (one ? ", and it counts" : ", and each counts") + " its own index scans: a query a reader serves does not show here, however long these counters have counted. "
+                + "Check pg_stat_user_indexes on " + (one ? "the reader" : "every reader") + " before removing it. So this is Info, and stays Info.",
+            _ => null,
+        };
     }
 
     /// <summary>What the caveat says of a multi-host data source, which no length of this primary's counters lifts.</summary>
@@ -235,7 +387,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         return new HealthFinding
         {
             Code = "T05",
-            Severity = facts.MultiHost ? HealthSeverity.Info : HealthSeverity.Warning,
+            Severity = facts.Elsewhere != ScansElsewhere.None ? HealthSeverity.Info : HealthSeverity.Warning,
             Subject = index.Key,
             DocumentTypes = index.Table.DocumentTypes,
             GatedSchemas = index.Table.GatedSchemas,
@@ -255,7 +407,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             Caveat =
                 "Judged over " + UsageWindow.Age(usage.Length) + " of statistics, " + usage.SinceText + ": a usage verdict is never "
                 + "given over less than 7 days or over counters that look reset."
-                + (facts.MultiHost ? " " + MultiHostCaveat : string.Empty)
+                + (ElsewhereCaveat(facts.Elsewhere, facts.ElsewhereCount) is { } elsewhere ? " " + elsewhere : string.Empty)
                 + " An index used by a monthly job, a failover's replica or a query that has not run yet looks unused too: "
                 + "check before removing it.",
             Remedy = remedies?.RemoveUnusedIndex(index.Table, index.Row, index.Origin),
