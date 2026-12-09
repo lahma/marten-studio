@@ -88,7 +88,9 @@ select list.
 
 **Warning**, under `ANALYZE`. A sequential scan read 100,000 rows or more - T01's large table - and its filter kept a
 tenth of them or fewer: the shape an index serves. A plain plan prints the rows a scan keeps, not the rows it reads, so it
-is not judged.
+is not judged. `EXPLAIN ANALYZE` prints a node's rows and its discarded rows per loop, rounded, so over many loops their
+products can be far from the truth; P04 judges them at the bounds the rounding allows, and says nothing where the share it
+read and kept could be anywhere around the line.
 
 **Remedy.** An index whose leading column the filter compares. In the Marten module, for a document table, it is declared in
 the store's options - a computed index, or a duplicated field - because an index made by hand on a Marten table is
@@ -150,7 +152,10 @@ Operations › Maintenance shows when autovacuum will next reach each table, and
 
 **Warning**, under `ANALYZE`. An index scan, index-only scan or bitmap heap scan threw away ten times the rows it returned or
 more with its filter, and 10,000 or more - each counted over all its loops. The index found rows the filter then rejected, so
-the table was visited for rows nobody wanted: the filter's column is not in the index.
+the table was visited for rows nobody wanted: the filter's column is not in the index. `EXPLAIN ANALYZE` prints the rows and the
+discarded rows per loop, rounded, so over many loops their products can be far from the truth (a node that kept 24,000 of 60,000
+rows prints `rows=0` and `Rows Removed by Filter: 1`); P10 judges them at the bounds the rounding allows, and is silent where
+the true counts could be either side of the line.
 
 **Remedy.** The same as P04's, with the placement each studio needs: an index whose leading column the filter compares, or the
 filter's column added to the index this node used, or - when every query has the same condition - a partial index. In a Marten
@@ -329,7 +334,11 @@ index found (ten times the rows it kept, and ten thousand or more) - and the fil
 (`data ->> 'Color'`, `data -> 'Address' ->> 'City'`, `data #>> '{Address,City}'`), containment (`data @> …`) or key existence
 (`data ? 'Color'`) - and **no index the store declares serves it**. Every document is read and its JSON parsed to find the few
 that match. A sequential scan is sometimes the right plan for a small table; the insight cannot tell the table will grow, only that
-nothing is declared for when it does.
+nothing is declared for when it does. **A sequential scan is judged as [P04](#p04-sequential-scan-with-a-selective-filter) judges
+one:** under `ANALYZE`, it must have read 100,000 rows or more and kept a tenth or fewer of them, and on a plain plan the planner's
+estimate for the scan must be a tenth or less of the table's own row estimate (`reltuples`, which the Plan page's facts read), and
+that estimate 100,000 rows or more; a table with no estimate - never analyzed, or no facts - is not judged, and a small or an
+unselective scan says nothing. The per-loop counts are rounded, and are judged at the bounds the rounding allows, as in P04 and P10.
 
 **Judged against what the store declares, not what the database has.** It reads `StoreOptions` and the document type's mapping and
 touches no connection: a duplicated field with its index, a computed index over the member, or (for containment) a GIN index on
@@ -387,6 +396,7 @@ Planning the statement again after `ANALYZE` on the table shows whether the inde
 P10's share and number of rows (ten times what it kept, and ten thousand or more). Marten adds these predicates to every query on
 such a type; when the index cannot narrow by them, it finds the rows of every tenant, or the deleted ones, and the filter rejects
 them after the table has been visited for each. The other tests in the same filter are in that count too, which the finding says.
+`EXPLAIN ANALYZE` prints the per-loop counts rounded, so P28 judges them at the bounds the rounding allows, as [P10](#p10-filter-discarding-most-rows-after-an-index) does.
 
 **Remedy.** Declare an index that includes the predicate; the line depends on the index the plan used:
 

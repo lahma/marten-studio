@@ -415,9 +415,72 @@ internal static partial class PlanInsights
     }
 
     /// <summary>
+    /// A node's filter counts, as <c>EXPLAIN ANALYZE</c> prints them, judged at the bounds their rounding allows
+    /// (<see cref="FilterCountsOf" />). <c>EXPLAIN ANALYZE</c> prints a node's rows and its "Rows Removed by Filter" <i>per loop</i>,
+    /// rounded - both to whole numbers up to PostgreSQL 17, the rows to two decimals on 18 - so over many loops the products
+    /// <see cref="Removed" /> and <see cref="Kept" /> can be far from the truth: a node that kept 24,000 of 60,000 rows prints
+    /// <c>rows=0 loops=60000</c> and <c>Rows Removed by Filter: 1</c>.
+    /// </summary>
+    /// <param name="Removed">The rows the filter discarded as printed: the per-loop count times the loops. For the messages.</param>
+    /// <param name="Kept">The rows the node returned as printed: the per-loop count times the loops. For the messages.</param>
+    /// <param name="RemovedAtLeast">The least rows the filter can have discarded, given the rounding.</param>
+    /// <param name="KeptAtLeast">The least rows the node can have returned, given the rounding.</param>
+    /// <param name="KeptAtMost">The most rows the node can have returned, given the rounding.</param>
+    internal readonly record struct PlanFilterCounts(double Removed, double Kept, double RemovedAtLeast, double KeptAtLeast, double KeptAtMost)
+    {
+        /// <summary>The least rows the node can have read: what it discarded and what it kept, each at its least.</summary>
+        public double ReadAtLeast => RemovedAtLeast + KeptAtLeast;
+
+        /// <summary>
+        /// P10's test (and P28's and P26's index branch): the filter discarded <see cref="DiscardedMinimum" /> rows or more and
+        /// <see cref="DiscardedRatio" /> times what the node returned or more, at the bounds the rounding allows.
+        /// </summary>
+        public bool Discards => RemovedAtLeast >= DiscardedMinimum && RemovedAtLeast >= KeptAtMost * DiscardedRatio;
+
+        /// <summary>
+        /// P04's test (and P26's sequential-scan branch under <c>ANALYZE</c>): the node read <see cref="LargeScanRows" /> rows or more
+        /// and kept <see cref="SelectiveShare" /> of them or less, at the bounds the rounding allows.
+        /// </summary>
+        public bool Selective => ReadAtLeast >= LargeScanRows && KeptAtMost <= ReadAtLeast * SelectiveShare;
+    }
+
+    /// <summary>
+    /// <paramref name="node" />'s filter counts as bounds, or <see langword="null" /> where it printed no actual rows or never ran.
+    /// With one loop the counts are exact. With more, each per-loop count is a rounded one: <c>Rows Removed by Filter</c> is a whole
+    /// number (half a row either way), and the rows are a whole number too, or have two decimals on PostgreSQL 18 (half a hundredth
+    /// either way) - so the bounds are the printed counts less or plus that slack, times the loops.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    internal static PlanFilterCounts? FilterCountsOf(PlanNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+
+        if (node is not { ActualRows: { } rows, ActualLoops: > 0 and { } loops })
+        {
+            return null;
+        }
+
+        double removed = node.RowsRemovedByFilter ?? 0;
+
+        if (loops <= 1)
+        {
+            return new PlanFilterCounts(removed * loops, rows * loops, removed * loops, rows * loops, rows * loops);
+        }
+
+        double slack = rows == Math.Floor(rows) ? 0.5 : 0.005;
+
+        return new PlanFilterCounts(
+            removed * loops,
+            rows * loops,
+            Math.Max(0, removed - 0.5) * loops,
+            Math.Max(0, rows - slack) * loops,
+            (rows + slack) * loops);
+    }
+
+    /// <summary>
     /// P04: a sequential scan that read <see cref="LargeScanRows" /> rows or more and kept <see cref="SelectiveShare" /> of them
     /// or less - the shape an index serves. Only under <c>ANALYZE</c>: a plain plan prints the rows a scan keeps, not those it
-    /// reads.
+    /// reads. The counts are per loop and rounded, so the test is made at the bounds the rounding allows (<see cref="FilterCountsOf" />).
     /// </summary>
     internal static IEnumerable<PlanInsightFinding> SelectiveScans(QueryPlan plan, StudioText text)
     {
@@ -427,22 +490,18 @@ internal static partial class PlanInsights
         }
 
         return plan.Nodes
-            .Where(static x => x.NodeType == "Seq Scan" && x.Filter is not null && x is { ActualRows: not null, ActualLoops: > 0 })
-            .Select(static x =>
-            {
-                double loops = x.ActualLoops!.Value;
-                double kept = x.ActualRows!.Value * loops;
-                double read = kept + ((x.RowsRemovedByFilter ?? 0) * loops);
-                return (Node: x, Kept: kept, Read: read);
-            })
-            .Where(static x => x.Read >= LargeScanRows && x.Kept <= x.Read * SelectiveShare)
-            .OrderByDescending(static x => x.Read - x.Kept)
+            .Where(static x => x.NodeType == "Seq Scan" && x.Filter is not null)
+            .Select(static x => (Node: x, Counts: FilterCountsOf(x)))
+            .Where(static x => x.Counts is { Selective: true })
+            .Select(static x => (x.Node, Counts: x.Counts!.Value))
+            .OrderByDescending(static x => x.Counts.Removed)
             .ThenBy(static x => x.Node.Id)
             .Take(MaxPerInsight)
             .Select(x => Finding(
                 SelectiveScan,
                 x.Node,
-                x.Node.Description + " read " + Rows(x.Read) + " rows to keep " + Rows(x.Kept) + " (" + TableText.Percent(x.Kept / x.Read)
+                x.Node.Description + " read " + Rows(x.Counts.Removed + x.Counts.Kept) + " rows to keep " + Rows(x.Counts.Kept) + " ("
+                + TableText.Percent(x.Counts.Kept / (x.Counts.Removed + x.Counts.Kept))
                 + "): its filter, " + x.Node.Filter + ", discards almost everything it reads.",
                 text.PlanIndexRemedy));
     }
@@ -623,8 +682,9 @@ internal static partial class PlanInsights
 
     /// <summary>
     /// P10: an index scan, index-only scan or bitmap heap scan whose filter discarded <see cref="DiscardedRatio" /> times the rows
-    /// it returned or more, and <see cref="DiscardedMinimum" /> or more - both counted over every loop. The index found rows the
-    /// filter then rejected, so the table was visited for rows nobody wanted.
+    /// it returned or more, and <see cref="DiscardedMinimum" /> or more - both counted over every loop, and judged at the bounds
+    /// the per-loop counts' rounding allows (<see cref="FilterCountsOf" />). The index found rows the filter then rejected, so the
+    /// table was visited for rows nobody wanted.
     /// </summary>
     internal static IEnumerable<PlanInsightFinding> DiscardingFilters(QueryPlan plan, StudioText text)
     {
@@ -634,18 +694,19 @@ internal static partial class PlanInsights
         }
 
         return plan.Nodes
-            .Where(static x => x.NodeType is "Index Scan" or "Index Only Scan" or "Bitmap Heap Scan" && x is { RowsRemovedByFilter: not null, ActualRows: not null, ActualLoops: > 0 })
-            .Select(static x => (Node: x, Removed: x.RowsRemovedByFilter!.Value * x.ActualLoops!.Value, Kept: x.ActualRows!.Value * x.ActualLoops!.Value))
-            .Where(static x => x.Removed >= DiscardedMinimum && x.Removed >= x.Kept * DiscardedRatio)
-            .OrderByDescending(static x => x.Removed - x.Kept)
+            .Where(static x => x.NodeType is "Index Scan" or "Index Only Scan" or "Bitmap Heap Scan" && x.RowsRemovedByFilter is not null)
+            .Select(static x => (Node: x, Counts: FilterCountsOf(x)))
+            .Where(static x => x.Counts is { Discards: true })
+            .Select(static x => (x.Node, Counts: x.Counts!.Value))
+            .OrderByDescending(static x => x.Counts.RemovedAtLeast - x.Counts.KeptAtMost)
             .ThenBy(static x => x.Node.Id)
             .Take(MaxPerInsight)
             .Select(x => Finding(
                 DiscardingFilter,
                 x.Node,
-                x.Node.Description + " returned " + Rows(x.Kept) + " rows and threw away " + Rows(x.Removed) + " more with its filter"
+                x.Node.Description + " returned " + Rows(x.Counts.Kept) + " rows and threw away " + Rows(x.Counts.Removed) + " more with its filter"
                 + (x.Node.Filter is { } filter ? ", " + filter : string.Empty)
-                + (x.Kept > 0 ? ": " + Times(x.Removed / x.Kept) + " as many as it kept" : string.Empty)
+                + (x.Counts.Kept > 0 ? ": " + Times(x.Counts.Removed / x.Counts.Kept) + " as many as it kept" : string.Empty)
                 + ". The index found rows the filter then rejected, so the table was visited for rows nobody wanted.",
                 text.PlanIndexRemedy + " A column the index lacks can instead be added to it, or the condition made a partial index when "
                 + "every query has it."));

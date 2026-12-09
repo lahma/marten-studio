@@ -91,9 +91,9 @@ public class MartenPlanInsightsTests
         QueryPlanReader.Read(File.ReadAllText(RepositoryRoot.Combine("tests", "DataStudio.Marten.Tests", "Statements", name + ".json"))).Plan
         ?? throw new InvalidOperationException(name + " is not a plan");
 
-    private static string Seq(string table, string filter, bool analyzed = true, int kept = 480, int removed = 99_520, string schema = Schema) =>
+    private static string Seq(string table, string filter, bool analyzed = true, int kept = 480, int removed = 99_520, string schema = Schema, int planRows = 500) =>
         (analyzed ? Analyzed : (Func<string, string>) Plain)(
-            "{\"Node Type\": \"Seq Scan\", \"Schema\": \"" + schema + "\", \"Relation Name\": \"" + table + "\", \"Alias\": \"d\", \"Plan Rows\": 500, \"Filter\": \""
+            "{\"Node Type\": \"Seq Scan\", \"Schema\": \"" + schema + "\", \"Relation Name\": \"" + table + "\", \"Alias\": \"d\", \"Plan Rows\": " + planRows + ", \"Filter\": \""
             + filter.Replace("\"", "\\\"", StringComparison.Ordinal) + "\""
             + (analyzed ? ", \"Actual Rows\": " + kept + ", \"Actual Loops\": 1, \"Rows Removed by Filter\": " + removed : string.Empty) + "}");
 
@@ -125,8 +125,101 @@ public class MartenPlanInsightsTests
     [Fact]
     public void P26_fires_on_a_plain_plan_too()
     {
-        MartenPlanInsights.Evaluate(Plan(Seq("mt_doc_plandoc", "((d.data ->> 'Color'::text) = $1)", analyzed: false)), null, [Table<PlanDoc>()])
+        MartenPlanInsights.Evaluate(Plan(Seq("mt_doc_plandoc", "((d.data ->> 'Color'::text) = $1)", analyzed: false)), Estimated(1_000_000), [Table<PlanDoc>()])
             .Findings.Should().ContainSingle(static x => x.Insight.Code == "P26");
+    }
+
+    /// <summary>The facts the Plan page reads beside a plan: <c>reltuples</c> of <paramref name="table" />, or none when it is <see langword="null" />.</summary>
+    private static PlanFacts Estimated(double? reltuples, string table = "mt_doc_plandoc") =>
+        new(DateTimeOffset.UnixEpoch, [new PlanRelationFacts(Schema, table, PlanRelationState.Read) { EstimatedRows = reltuples }], [])
+        {
+            Requested = new Dictionary<PlanRelationRef, int> { [new PlanRelationRef(Schema, table)] = 0 },
+        };
+
+    private const string ColorFilter = "((d.data ->> 'Color'::text) = $1)";
+
+    [Fact]
+    public void P26_judges_a_sequential_scan_under_ANALYZE_as_P04_does()
+    {
+        MartenPlanTable table = Table<PlanDoc>();
+
+        // A fifty-document collection read whole: nothing to index for.
+        Findings(Plan(Seq("mt_doc_plandoc", ColorFilter, kept: 50, removed: 0)), table).Should().BeEmpty();
+        Findings(Plan(Seq("mt_doc_plandoc", ColorFilter, kept: 5, removed: 45)), table).Should().BeEmpty("fifty rows is under P04's large table");
+
+        // 200,000 read, 1% kept.
+        Findings(Plan(Seq("mt_doc_plandoc", ColorFilter, kept: 2_000, removed: 198_000)), table).Should().ContainSingle(static x => x.Insight.Code == "P26");
+
+        // P04's boundaries: 100,000 read and a tenth kept is selective, one row more kept or one fewer read is not.
+        Findings(Plan(Seq("mt_doc_plandoc", ColorFilter, kept: 10_000, removed: 90_000)), table).Should().ContainSingle();
+        Findings(Plan(Seq("mt_doc_plandoc", ColorFilter, kept: 10_001, removed: 89_999)), table).Should().BeEmpty("a tenth is the most it may keep");
+        Findings(Plan(Seq("mt_doc_plandoc", ColorFilter, kept: 100, removed: 99_899)), table).Should().BeEmpty("99,999 rows is under the large table");
+
+        // Mostly kept: a filter that discards little is no case for an index.
+        Findings(Plan(Seq("mt_doc_plandoc", ColorFilter, kept: 60_000, removed: 40_000)), table).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void P26_judges_a_sequential_scans_loops_at_the_bounds_their_rounding_allows()
+    {
+        MartenPlanTable table = Table<PlanDoc>();
+
+        static string Scan(string rows, int loops, int removed) => Analyzed(
+            "{\"Node Type\": \"Seq Scan\", \"Schema\": \"" + Schema + "\", \"Relation Name\": \"mt_doc_plandoc\", \"Alias\": \"d\", \"Filter\": \""
+            + ColorFilter + "\", \"Actual Rows\": " + rows + ", \"Actual Loops\": " + loops + ", \"Rows Removed by Filter\": " + removed + "}");
+
+        // 3 removed a loop over a million loops, none kept: the truth may be 13% kept, so it is not judged selective.
+        Findings(Plan(Scan("0", 1_000_000, 3)), table).Should().BeEmpty();
+        Findings(Plan(Scan("0", 1_000, 1_000)), table).Should().ContainSingle(static x => x.Insight.Code == "P26");
+    }
+
+    [Fact]
+    public void P26_judges_a_sequential_scan_on_a_plain_plan_by_the_planners_estimate_against_the_tables_own()
+    {
+        MartenPlanTable table = Table<PlanDoc>();
+
+        List<PlanInsightFinding> Judge(double? reltuples, int planRows = 100) =>
+            [.. MartenPlanInsights.Evaluate(Plan(Seq("mt_doc_plandoc", ColorFilter, analyzed: false, planRows: planRows)), reltuples is null ? null : Estimated(reltuples), [table]).Findings];
+
+        Judge(50).Should().BeEmpty("a table of fifty rows is read whole by any plan");
+        Judge(99_999).Should().BeEmpty("under P04's large table");
+        Judge(1_000_000).Should().ContainSingle(static x => x.Insight.Code == "P26");
+        Judge(100_000, planRows: 10_000).Should().ContainSingle("a tenth of the table is selective");
+        Judge(100_000, planRows: 10_001).Should().BeEmpty("more than a tenth of the table is not");
+        Judge(1_000_000, planRows: 900_000).Should().BeEmpty("the scan is expected to keep most of the table");
+        Judge(null).Should().BeEmpty("no facts: nothing to judge the scan against");
+
+        // A table the planner has no estimate for (never analyzed) is silent, as is one the facts hold none of.
+        MartenPlanInsights.Evaluate(Plan(Seq("mt_doc_plandoc", ColorFilter, analyzed: false, planRows: 100)), Estimated(null), [table]).Findings.Should().BeEmpty();
+        MartenPlanInsights.Evaluate(Plan(Seq("mt_doc_plandoc", ColorFilter, analyzed: false, planRows: 100)), Estimated(1_000_000, "mt_doc_other"), [table]).Findings.Should().BeEmpty();
+
+        Judge(1_000_000).Single().Message.Should().Contain("PlanDoc documents").And.Contain("Color");
+    }
+
+    private static string IndexLoops(string filter, string rows, int loops, int removed) => Analyzed(
+        "{\"Node Type\": \"Index Scan\", \"Schema\": \"" + Schema + "\", \"Relation Name\": \"mt_doc_plandoc\", \"Index Name\": \"mt_doc_plandoc_pkey\", "
+        + "\"Index Cond\": \"(d.id > $1)\", \"Filter\": \"" + filter + "\", \"Actual Rows\": " + rows + ", \"Actual Loops\": " + loops
+        + ", \"Rows Removed by Filter\": " + removed + "}");
+
+    [Theory]
+    [InlineData("0", 60_000, 1, false)]     // 24,000 kept and 36,000 removed, in truth: the printed 0 and 1 are rounded per loop
+    [InlineData("0", 100, 500, true)]
+    [InlineData("0.33", 60_000, 1, false)]  // 18's two decimals
+    [InlineData("10", 1, 200_000, true)]    // one loop: exact
+    public void P26s_index_branch_judges_the_per_loop_counts_as_P10_does(string rows, int loops, int removed, bool fires)
+    {
+        Findings(Plan(IndexLoops(ColorFilter, rows, loops, removed)), Table<PlanDoc>()).Any(static x => x.Insight.Code == "P26").Should().Be(fires);
+    }
+
+    [Theory]
+    [InlineData("0", 60_000, 1, false)]
+    [InlineData("0", 100, 500, true)]
+    [InlineData("0.33", 60_000, 1, false)]
+    [InlineData("10", 1, 200_000, true)]
+    public void P28_judges_the_per_loop_counts_as_P10_does(string rows, int loops, int removed, bool fires)
+    {
+        Findings(Plan(IndexLoops("(d.tenant_id = 'a'::text)", rows, loops, removed).Replace("mt_doc_plandoc", "mt_doc_tenantplandoc", StringComparison.Ordinal)), Table<TenantPlanDoc>(Tenanted))
+            .Any(static x => x.Insight.Code == "P28").Should().Be(fires);
     }
 
     [Fact]
@@ -306,11 +399,12 @@ public class MartenPlanInsightsTests
     }
 
     [Fact]
-    public void P27_is_quiet_without_a_declared_GIN_index_and_P26_speaks_instead()
+    public void P27_is_quiet_without_a_declared_GIN_index_and_P26_is_quiet_for_a_scan_that_kept_most_of_what_it_read()
     {
         List<PlanInsightFinding> findings = Findings(Fixture("p27-fires"), Table<GinDoc>());
 
-        findings.Select(static x => x.Insight.Code).Should().Equal("P26");
+        // The fixture's scan read 50,000 rows and kept 39,000 of them: P26 judges a sequential scan as P04 does, and says nothing of it.
+        findings.Should().BeEmpty();
     }
 
     [Fact]
@@ -330,7 +424,7 @@ public class MartenPlanInsightsTests
         };
 
         MartenPlanInsights.Evaluate(Fixture("p27-fires"), facts, [Table<GinDoc>()]).Findings.Select(static x => x.Insight.Code)
-            .Should().Equal("P26", "P27");  // P26 too: the database has the index, but the store does not declare it, and a hand-made index is dropped by the next apply
+            .Should().Equal("P27");  // the database has the index, which the store does not declare; P26 says nothing, since the scan kept most of what it read
     }
 
     [Fact]

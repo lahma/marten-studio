@@ -85,8 +85,10 @@ internal static partial class MartenPlanInsights
     }
 
     /// <summary>
-    /// P26: a sequential scan, or an indexed scan whose filter discarded most of what it read, of a document table, filtering on a
-    /// member of the JSON that no index the store declares serves. The remedy is the <c>StoreOptions</c> line that declares one.
+    /// P26: a sequential scan P04 would judge selective (on a plain plan: the planner expects it to keep a tenth or less of a table
+    /// it estimates at P04's large table or more), or an indexed scan P10 would judge to discard most of what it read, of a document
+    /// table, filtering on a member of the JSON that no index the store declares serves. The remedy is the <c>StoreOptions</c> line
+    /// that declares one.
     /// </summary>
     internal static IEnumerable<PlanInsightFinding> JsonFilters(QueryPlan plan, PlanFacts? facts, IReadOnlyList<MartenPlanTable>? tables)
     {
@@ -94,7 +96,7 @@ internal static partial class MartenPlanInsights
 
         foreach (PlanNode node in plan.Nodes)
         {
-            if (TableOf(node, facts, tables) is not { } table || node.Filter is not { Length: > 0 } filter || !ReadsMuch(plan, node, out double weight))
+            if (TableOf(node, facts, tables) is not { } table || node.Filter is not { Length: > 0 } filter || !ReadsMuch(plan, node, facts, out double weight))
             {
                 continue;
             }
@@ -149,8 +151,8 @@ internal static partial class MartenPlanInsights
 
     /// <summary>
     /// P28: an index scan of a conjoined-tenant or soft-deleted document table whose <i>filter</i> - not its index condition - tests
-    /// <c>tenant_id</c> or <c>mt_deleted</c>, and discarded most of what the index found (P10's threshold): the index could not
-    /// narrow by the predicate Marten adds to every query.
+    /// <c>tenant_id</c> or <c>mt_deleted</c>, and discarded most of what the index found (P10's threshold, judged as P10 judges it, at
+    /// the bounds the per-loop counts' rounding allows): the index could not narrow by the predicate Marten adds to every query.
     /// </summary>
     internal static IEnumerable<PlanInsightFinding> FilteredAfterIndexes(QueryPlan plan, PlanFacts? facts, IReadOnlyList<MartenPlanTable>? tables)
     {
@@ -164,19 +166,15 @@ internal static partial class MartenPlanInsights
         foreach (PlanNode node in plan.Nodes)
         {
             if (node.NodeType is not ("Index Scan" or "Index Only Scan" or "Bitmap Heap Scan")
-                || node is not { RowsRemovedByFilter: not null, ActualRows: not null, ActualLoops: > 0, Filter: { Length: > 0 } filter }
-                || TableOf(node, facts, tables) is not { } table)
+                || node is not { RowsRemovedByFilter: not null, Filter: { Length: > 0 } filter }
+                || TableOf(node, facts, tables) is not { } table
+                || PlanInsights.FilterCountsOf(node) is not { Discards: true } counts)
             {
                 continue;
             }
 
-            double removed = node.RowsRemovedByFilter!.Value * node.ActualLoops!.Value;
-            double kept = node.ActualRows!.Value * node.ActualLoops!.Value;
-
-            if (removed < PlanInsights.DiscardedMinimum || removed < kept * PlanInsights.DiscardedRatio)
-            {
-                continue;
-            }
+            double removed = counts.Removed;
+            double kept = counts.Kept;
 
             string bare = QuotedText().Replace(filter, "''");
             bool tenant = table.Info.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined && TenantIdWord().IsMatch(bare);
@@ -363,27 +361,45 @@ internal static partial class MartenPlanInsights
             && string.Equals(x.LeadingColumn, "data", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Whether a scan of a document table is one to judge, and how much it read and threw away: a sequential scan, or an index scan
-    /// that - under <c>ANALYZE</c> - discarded P10's share and number of rows.
+    /// Whether a scan of a document table is one to judge, and how much it read and threw away. A sequential scan is judged as P04
+    /// judges one: under <c>ANALYZE</c>, by what it read and kept (the per-loop counts at the bounds their rounding allows); on a plain
+    /// plan, by the planner's estimate for the scan against the table's own (<c>reltuples</c>, from <paramref name="facts" />) - a
+    /// table with no estimate, or a small one, is not judged. An index scan is judged, under <c>ANALYZE</c>, as P10 judges one.
     /// </summary>
-    private static bool ReadsMuch(QueryPlan plan, PlanNode node, out double weight)
+    private static bool ReadsMuch(QueryPlan plan, PlanNode node, PlanFacts? facts, out double weight)
     {
         weight = 0;
 
         if (node.NodeType == "Seq Scan")
         {
-            weight = node.RowsRemovedByFilter is { } removed ? removed * (node.ActualLoops ?? 1) : node.PlanRows ?? 0;
+            if (plan.Analyzed)
+            {
+                if (PlanInsights.FilterCountsOf(node) is not { Selective: true } counts)
+                {
+                    return false;
+                }
+
+                weight = counts.Removed;
+                return true;
+            }
+
+            if (facts?.Of(node) is not { EstimatedRows: { } estimated } || node.PlanRows is not { } expected
+                || estimated < PlanInsights.LargeScanRows || expected > estimated * PlanInsights.SelectiveShare)
+            {
+                return false;
+            }
+
+            weight = estimated - expected;
             return true;
         }
 
         if (plan.Analyzed
             && node.NodeType is "Index Scan" or "Index Only Scan" or "Bitmap Heap Scan"
-            && node is { RowsRemovedByFilter: { } filtered, ActualRows: { } kept, ActualLoops: > 0 })
+            && node.RowsRemovedByFilter is not null
+            && PlanInsights.FilterCountsOf(node) is { Discards: true } discards)
         {
-            double removed = filtered * node.ActualLoops!.Value;
-            double returned = kept * node.ActualLoops!.Value;
-            weight = removed;
-            return removed >= PlanInsights.DiscardedMinimum && removed >= returned * PlanInsights.DiscardedRatio;
+            weight = discards.Removed;
+            return true;
         }
 
         return false;
