@@ -11,7 +11,7 @@ namespace DataStudio.Postgres.Tests.Tables;
 public class UnusedIndexForeignKeyGuardTests
 {
     private const string OneKept =
-        "1 index nothing has scanned is not reported: it serves a foreign key's lookup, which T15 would report without it.";
+        "1 index nothing has scanned is not reported: a foreign key's lookup reads it when a referenced row is deleted or its key changes.";
 
     private static HealthForeignKeyRow Key(StudioTable table, short[] attributes, string[] columns, string referencedTable = "parent", short[]? partitionKey = null) =>
         new(table.Schema, table.Table, table.Table + "_" + string.Join("_", columns) + "_fkey", attributes, columns, "app", referencedTable, ["id"], partitionKey ?? [], 0, true);
@@ -73,6 +73,69 @@ public class UnusedIndexForeignKeyGuardTests
 
         verdict.Findings.Should().ContainSingle().Which.Subject.Should().Be("app.child.child_parent_id_idx");
         verdict.Note.Should().BeNull();
+    }
+
+    [Fact]
+    public void Two_unscanned_indexes_that_cover_one_key_report_the_narrower_and_keep_the_wider()
+    {
+        StudioTable child = Host("child");
+
+        HealthVerdict verdict = Run(
+            child,
+            [Key(child, [2], ["parent_id"])],
+            Unscanned(child, "child_parent_created", 2, 4),
+            Unscanned(child, "child_parent", 2));
+
+        verdict.Findings.Should().ContainSingle().Which.Subject.Should().Be("app.child.child_parent", "the narrower is the one T04 calls redundant");
+        verdict.Note.Should().Be(OneKept, "the wider one now serves the key alone");
+    }
+
+    [Fact]
+    public void The_order_of_the_facts_does_not_decide_which_of_two_covers_is_kept_and_equal_widths_go_by_size_then_name()
+    {
+        StudioTable child = Host("child");
+        HealthIndexRow small = Unscanned(child, "child_a", 2) with { Bytes = 2 * 1024 * 1024 };
+        HealthIndexRow large = Unscanned(child, "child_b", 2) with { Bytes = 6 * 1024 * 1024 };
+
+        // The largest goes first: it is the one reported, and the smaller is kept as the key's cover.
+        Run(child, [Key(child, [2], ["parent_id"])], small, large).Findings.Should().ContainSingle().Which.Subject.Should().Be("app.child.child_b");
+        Run(child, [Key(child, [2], ["parent_id"])], large, small).Findings.Should().ContainSingle().Which.Subject.Should().Be("app.child.child_b");
+
+        // Equal size: by name.
+        HealthIndexRow first = Unscanned(child, "child_a", 2);
+        HealthIndexRow second = Unscanned(child, "child_b", 2);
+        Run(child, [Key(child, [2], ["parent_id"])], second, first).Findings.Should().ContainSingle().Which.Subject.Should().Be("app.child.child_a");
+    }
+
+    [Fact]
+    public void Two_unscanned_indexes_that_each_partly_cover_a_key_only_one_goes()
+    {
+        StudioTable child = Host("child");
+
+        HealthVerdict verdict = Run(
+            child,
+            [Key(child, [2, 3], ["region", "parent_id"])],
+            Unscanned(child, "child_region", 2),
+            Unscanned(child, "child_parent", 3));
+
+        // Dropping the first leaves the other, Partly, as it was; dropping both would leave None.
+        verdict.Findings.Should().ContainSingle("only one of the two may go, or the key is uncovered");
+        verdict.Note.Should().Be(OneKept);
+    }
+
+    [Fact]
+    public void Two_unscanned_indexes_each_serving_a_key_of_its_own_are_both_kept()
+    {
+        StudioTable child = Host("child");
+
+        HealthVerdict verdict = Run(
+            child,
+            [Key(child, [2], ["parent_id"]), Key(child, [3], ["owner_id"])],
+            Unscanned(child, "child_parent", 2),
+            Unscanned(child, "child_owner", 3));
+
+        verdict.Findings.Should().BeEmpty();
+        verdict.Note.Should().StartWith("2 indexes nothing has scanned are not reported:");
     }
 
     [Fact]
@@ -140,7 +203,7 @@ public class UnusedIndexForeignKeyGuardTests
 
         verdict.Findings.Should().BeEmpty();
         verdict.Note.Should().Be(
-            "2 indexes nothing has scanned are not reported: each serves a foreign key's lookup, which T15 would report without it. "
+            "2 indexes nothing has scanned are not reported: a foreign key's lookup reads each when a referenced row is deleted or its key changes. "
             + "1 table was locked for a schema change and not judged this sweep.");
     }
 

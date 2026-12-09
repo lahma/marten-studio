@@ -191,6 +191,13 @@ maintained and used as usual, and a partition with none attached is read without
 index ... is invalid: some partition has no index attached to it" and says so. A partition's own invalid index, which is
 maintained, keeps the `partitions` variant and its severity.
 
+Whoever owns it, the finding says how a partitioned index becomes valid, and never suggests a `REINDEX` or a re-apply
+(neither attaches anything: after `CREATE INDEX ... ON ONLY`, `REINDEX INDEX` leaves it invalid, measured on 17): attach an
+index of each partition that has none to it (`ALTER INDEX ... ATTACH PARTITION`, building a missing one with
+`CREATE INDEX CONCURRENTLY` on that partition first), and it becomes valid when the last is attached; or drop it (`DROP INDEX`,
+which takes an `ACCESS EXCLUSIVE` lock on the table and every partition). It offers no remedy line, and its caveat never says
+it could be a Critical.
+
 Variants: `index`, whose subject is the invalid index (`T03|index|public.mt_doc_order.mt_doc_order_idx_status`), and
 `partitions`, whose subject is the table whose partitions carry invalid indexes (`T03|partitions|public.mt_doc_order`).
 Until 0.5 the second was the subject `public.mt_doc_order#partitions`, a kind and an object at once, so both keys moved
@@ -246,14 +253,19 @@ referenced row is deleted, and dropping it would make T15 report the key. So an 
 table's foreign keys less covered ([T15](#t15-foreign-key-without-a-covering-index)'s rule: covered to partly or not at all,
 partly to not at all) is not reported, at any table size - T15's 8 MiB line decides whether T15 speaks, not whether the index
 is needed - and a key into a table the studio may not name protects its index all the same. The row says how many were
-kept, never which: "1 index nothing has scanned is not reported: it serves a foreign key's lookup, which T15 would report
-without it." An index another index also covers the key with is still reported.
+kept, never which: "1 index nothing has scanned is not reported: a foreign key's lookup reads it when a referenced row is
+deleted or its key changes." The removals of one table are **judged together**: the unscanned indexes are taken narrowest
+first (then largest, then by name), each is judged with the ones already reported gone, and one that would leave a key less
+covered than it is with every index is kept. So two unscanned indexes that each cover a key - `(parent_id)` and
+`(parent_id, created_at)` - report the narrower, the one T04 calls redundant, and keep the wider; dropping both would make T15
+ask for the index again. An index a *scanned* index also covers the key with is reported as before.
 
 **Where another server may serve reads, the finding is Info always**, and says why. Each server counts its own index scans,
 and nothing read on this one says anything about another's: a data source naming several hosts (its reads may go to a
-standby), standbys that stream from this server (`pg_stat_replication`), or an Aurora cluster with reader instances. The
+standby), physical replication connections that stream from this server (`pg_stat_replication`; a running `pg_basebackup` is not
+counted, a connection whose state the role may not read is), or an Aurora cluster with reader instances. The
 finding says to check `pg_stat_user_indexes` on every standby or reader before removing the index. When the studio cannot
-read which of them there are, it takes the cautious answer.
+read which of them there are, it takes the cautious answer, and says so.
 
 A partitioned index's remedy is a plain `DROP INDEX`, for the reason [T04](#t04-redundant-index) gives.
 

@@ -687,13 +687,18 @@ internal static class CheckWordCases
         TableFacts events = Table(Events, static row => row with { Kind = "p", InvalidPartitionIndexes = 2, PartitionLeaves = 4 });
         HealthIndexRow invalid = IndexRow(Orders, "orders_by_status", "status") with { IsValid = false };
         HealthIndexRow primaryKey = IndexRow(Orders, "orders_pkey", "id") with { IsValid = false, IsPrimaryKey = true, IsUnique = true };
-        HealthIndexRow onPartitioned = IndexRow(Events, "events_pkey", "id") with { IsValid = false, IsPrimaryKey = true, IsUnique = true };
+        HealthIndexRow onPartitioned = IndexRow(Events, "events_pkey", "id") with { IsValid = false, IsPrimaryKey = true, IsUnique = true, IsPartitioned = true };
+        HealthIndexRow partitionedByName = IndexRow(Events, "events_by_name", "name") with { IsValid = false, IsPartitioned = true };
+        HealthIndexRow partitionedUnseen = IndexRow(Events, "events_by_kind", "kind") with { IsValid = false, IsPartitioned = true, UnseenIndexBuilds = 2 };
         HealthIndexRow building = IndexRow(Orders, "orders_by_customer", "customer_id") with { IsValid = false, BuildPhase = "building index: scanning table" };
         HealthIndexRow unseen = IndexRow(Orders, "orders_by_region", "region") with { IsValid = false, UnseenIndexBuilds = 2, TableBuildPhase = "waiting for old snapshots" };
 
         yield return Case<InvalidIndexCheck>(
             "invalid indexes of every kind",
             new InvalidIndexFacts([Index(Orders, invalid), Index(Orders, primaryKey), Index(Events, onPartitioned), Index(Orders, building), Index(Orders, unseen)], [Table(Orders), events]));
+        yield return Case<InvalidIndexCheck>(
+            "a partitioned host index, with and without builds the role cannot see",
+            new InvalidIndexFacts([Index(Events, partitionedByName), Index(Events, partitionedUnseen)], [events]));
         yield return Case<InvalidIndexCheck>("a build in progress", new InvalidIndexFacts([Index(Orders, building)], [Table(Orders)]));
         yield return Case<InvalidIndexCheck>("no index at all", new InvalidIndexFacts([], []));
         yield return Case<InvalidIndexCheck>(
@@ -707,16 +712,72 @@ internal static class CheckWordCases
         yield return Case<RedundantIndexCheck>(
             "an exact duplicate",
             new RedundantIndexFacts([Index(Orders, IndexRow(Orders, "a_orders_status", "status")), Index(Orders, IndexRow(Orders, "z_orders_status", "status"))]));
+        yield return Case<RedundantIndexCheck>(
+            "a partitioned index and an ordinary one, each a prefix of another",
+            new RedundantIndexFacts(
+            [
+                Index(Events, IndexRow(Events, "events_by_status", "status") with { IsPartitioned = true }),
+                Index(Events, IndexRow(Events, "events_by_status_and_id", "status", "id") with { IsPartitioned = true }),
+                Index(Orders, IndexRow(Orders, "orders_by_status", "status")),
+                Index(Orders, IndexRow(Orders, "orders_by_status_and_id", "status", "id")),
+            ]));
         yield return Case<RedundantIndexCheck>("no redundancy", new RedundantIndexFacts([Index(Orders, IndexRow(Orders, "orders_by_status", "status"))]));
 
         // T05 - an index never scanned, one not scanned for a month on 16, and a young window.
         TableFacts written = Table(Orders, static row => row with { Inserts = 500_000 });
         UnusedIndexFacts Unused(HealthIndexRow row, bool multiHost = false) => new(At, [Index(Orders, row)], [written], DatabaseStatistics.Unknown, multiHost ? ScansElsewhere.MultiHostSource : ScansElsewhere.None);
+        UnusedIndexFacts Elsewhere(ScansElsewhere elsewhere, long? count) =>
+            new(At, [Index(Orders, IndexRow(Orders, "orders_by_status", "status") with { Scans = 0, Bytes = 4 * MiB })], [written], DatabaseStatistics.Unknown, elsewhere) { ElsewhereCount = count };
+        HealthForeignKeyRow ordersKey = new("public", "orders", "orders_status_fkey", [3], ["status"], "public", "statuses", ["id"], [], 0, true);
 
         yield return Case<UnusedIndexCheck>("never scanned", Unused(IndexRow(Orders, "orders_by_status", "status") with { Scans = 0, Bytes = 4 * MiB, ServerVersion = 150_008 }), Words(statistics: Month));
         yield return Case<UnusedIndexCheck>(
             "not scanned for a month, on a multi-host data source",
             Unused(IndexRow(Orders, "orders_by_status", "status") with { Scans = 42, Bytes = 4 * MiB, ServerVersion = 160_004, LastScan = At.AddDays(-31) }, multiHost: true),
+            Words(statistics: Month));
+        foreach ((string name, ScansElsewhere elsewhere, long? count) in new (string, ScansElsewhere, long?)[]
+        {
+            ("three physical replication connections", ScansElsewhere.StreamingStandbys, 3),
+            ("one physical replication connection", ScansElsewhere.StreamingStandbys, 1),
+            ("physical replication connections that could not be read", ScansElsewhere.StreamingStandbys, null),
+            ("two Aurora readers", ScansElsewhere.AuroraReaders, 2),
+            ("one Aurora reader", ScansElsewhere.AuroraReaders, 1),
+            ("Aurora readers that could not be read", ScansElsewhere.AuroraReaders, null),
+            ("server facts that could not be read", ScansElsewhere.Undetermined, null),
+        })
+        {
+            yield return Case<UnusedIndexCheck>("scans counted elsewhere: " + name, Elsewhere(elsewhere, count), Words(statistics: Month));
+        }
+
+        yield return Case<UnusedIndexCheck>(
+            "an index a foreign key needs, kept",
+            new UnusedIndexFacts(At, [Index(Orders, IndexRow(Orders, "orders_by_status", "status") with { KeyAttributes = [3], Scans = 0, Bytes = 4 * MiB })], [written], DatabaseStatistics.Unknown) { Keys = [ordersKey] },
+            Words(statistics: Month));
+        yield return Case<UnusedIndexCheck>(
+            "several indexes foreign keys need, kept, and one reported",
+            new UnusedIndexFacts(
+                At,
+                [
+                    Index(Orders, IndexRow(Orders, "orders_by_status", "status") with { KeyAttributes = [3], Scans = 0, Bytes = 4 * MiB }),
+                    Index(Orders, IndexRow(Orders, "orders_by_region", "region") with { KeyAttributes = [5], Scans = 0, Bytes = 4 * MiB }),
+                    Index(Orders, IndexRow(Orders, "orders_by_note", "note") with { KeyAttributes = [9], Scans = 0, Bytes = 4 * MiB }),
+                ],
+                [written],
+                DatabaseStatistics.Unknown)
+            {
+                Keys = [ordersKey, new("public", "orders", "orders_region_fkey", [5], ["region"], "public", "regions", ["id"], [], 0, true)],
+            },
+            Words(statistics: Month));
+        yield return Case<UnusedIndexCheck>(
+            "a partitioned index and an ordinary one, never scanned",
+            new UnusedIndexFacts(
+                At,
+                [
+                    Index(Events, IndexRow(Events, "events_by_name", "name") with { Scans = 0, Bytes = 4 * MiB, IsPartitioned = true }),
+                    Index(Orders, IndexRow(Orders, "orders_by_name", "name") with { Scans = 0, Bytes = 4 * MiB }),
+                ],
+                [Table(Events, static row => row with { Kind = "p", Inserts = 500_000 }), written],
+                DatabaseStatistics.Unknown),
             Words(statistics: Month));
         yield return Case<UnusedIndexCheck>("a young window", Unused(IndexRow(Orders, "orders_by_status", "status") with { Scans = 0 }), Words(statistics: Window(TimeSpan.FromDays(3))));
         yield return Case<UnusedIndexCheck>("used", Unused(IndexRow(Orders, "orders_by_status", "status")), Words(statistics: Month));
