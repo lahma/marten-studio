@@ -77,11 +77,7 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
         IStudioTableSet set = await HealthTables.SetAsync(context).ConfigureAwait(false);
         IReadOnlyList<TableFacts> tables = await HealthTables.TablesAsync(context).ConfigureAwait(false);
         HealthIndexRead read = await HealthTables.IndexReadAsync(context).ConfigureAwait(false);
-
-        IReadOnlyList<HealthForeignKeyRow> keys = set.Tables.Count == 0
-            ? []
-            : await context.Sql.QueryAsync(IndexLintQueries.ForeignKeys(HealthTables.Targets(set)), IndexLintQueries.ReadForeignKey, cancellationToken)
-                .ConfigureAwait(false);
+        IReadOnlyList<HealthForeignKeyRow> keys = await HealthTables.ForeignKeysAsync(context).ConfigureAwait(false);
 
         return new UnindexedForeignKeyFacts(tables, set.Tables, keys, read.Indexes) { LockedTables = read.LockedTables };
     }
@@ -180,7 +176,7 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
     /// The key's attribute numbers its table's source says an index need not lead with (<see cref="StudioTable.TrailingKeyColumns" />),
     /// matched by name to the key's columns.
     /// </summary>
-    private static short[] Trailing(HealthForeignKeyRow key, StudioTable table)
+    internal static short[] Trailing(HealthForeignKeyRow key, StudioTable table)
     {
         if (table.TrailingKeyColumns.Count == 0)
         {

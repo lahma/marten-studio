@@ -63,9 +63,13 @@ public class TableHealthQuietLiveTests(PostgresFixture postgres)
         // the partition read T19 and T20 share, and T17's document-named tables. Twenty before 0.6's two: X3's one read of the
         // lock table, which the table read, the index read and T14's holders read now take their locks from - and which C04, C06
         // and C12 share, so the sweep as a whole reads pg_locks once where those three statements and C04's and C06's read it
-        // seven times - and X4's T18, whose one tenant-skew read the sample's conjoined type asks for.
+        // seven times - and X4's T18, whose one tenant-skew read the sample's conjoined type asks for. Twenty-three since T05
+        // asks whether a standby may count scans the primary does not see: the sweep's one read of pg_stat_replication, which R03
+        // shares through the same memo (the server facts it reads first are T16's).
         first.Checks.Where(static x => x.Code.StartsWith('T')).SelectMany(static x => x.Statements).Select(static x => x.Sql)
-            .Distinct(StringComparer.Ordinal).Should().HaveCount(22, "the regular table checks' whole catalog cost on the sample store");
+            .Distinct(StringComparer.Ordinal).Should().HaveCount(23, "the regular table checks' whole catalog cost on the sample store");
+        first.Checks.Single(static x => x.Code == "T05").Statements.Should().Contain(
+            static x => x.Sql.Contains("pg_stat_replication", StringComparison.Ordinal), "T05 asks which standbys stream from this server");
         first.Checks.Where(static x => x.Code.StartsWith('T')).SelectMany(static x => x.Statements).Select(static x => x.Sql).Distinct(StringComparer.Ordinal)
             .Count(static x => x.Contains("from pg_locks", StringComparison.Ordinal) || x.Contains("from pg_catalog.pg_locks", StringComparison.Ordinal))
             .Should().Be(1, "the table checks read the lock table only through the sweep's one read of it (X3)");

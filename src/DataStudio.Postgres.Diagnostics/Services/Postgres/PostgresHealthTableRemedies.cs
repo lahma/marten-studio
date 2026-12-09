@@ -88,6 +88,18 @@ internal sealed class PostgresHealthTableRemedies : IHealthTableRemedies
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(coveredBy);
 
+        if (index.IsPartitioned)
+        {
+            return Droppable(table, index, origin) && MigrationSqlText.DropRedundantIndex(index.Schema, index.Name, coveredBy.Name) is { } plain
+                ? HealthRemedy.ForMigration(
+                    plain,
+                    "Every write maintains every index, so one another index covers is cost without benefit. Check first that nothing "
+                    + "names it - a query hint, a CLUSTER, a migration that alters it. A partitioned index cannot be dropped CONCURRENTLY "
+                    + "- Postgres refuses - so this DROP INDEX takes an ACCESS EXCLUSIVE lock on the table and every partition until it "
+                    + "commits: run it when the table is quiet. It reads no rows.")
+                : null;
+        }
+
         return Droppable(table, index, origin) && MigrationSqlText.DropRedundantIndexConcurrently(index.Schema, index.Name, coveredBy.Name) is { } sql
             ? HealthRemedy.ForMigration(
                 sql,
@@ -102,6 +114,18 @@ internal sealed class PostgresHealthTableRemedies : IHealthTableRemedies
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(index);
+
+        if (index.IsPartitioned)
+        {
+            return Droppable(table, index, origin) && MigrationSqlText.DropIndex(index.Schema, index.Name) is { } plain
+                ? HealthRemedy.ForMigration(
+                    plain,
+                    "A partitioned index cannot be dropped CONCURRENTLY - Postgres refuses - so this DROP INDEX takes an ACCESS "
+                    + "EXCLUSIVE lock on the table and every partition until it commits: run it when the table is quiet. It reads no "
+                    + "rows. Nothing has scanned it since the statistics were last reset, on this server: a query that runs only on a "
+                    + "replica, or only at month end, does not show here, so check those first.")
+                : null;
+        }
 
         return Droppable(table, index, origin) && MigrationSqlText.DropIndexConcurrently(index.Schema, index.Name) is { } sql
             ? HealthRemedy.ForMigration(

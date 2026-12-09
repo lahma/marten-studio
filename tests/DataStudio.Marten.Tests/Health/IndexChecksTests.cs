@@ -198,11 +198,31 @@ public class IndexChecksTests
                 new InvalidIndexFacts([index], [Table(tenants, row => row with { Kind = "p" })]), Evaluation())
             .Findings.Should().ContainSingle().Subject;
 
-        finding.Severity.Should().Be(HealthSeverity.Critical);
+        finding.Severity.Should().Be(HealthSeverity.Warning, "a partitioned index stores nothing and no write maintains it: never the Critical");
         finding.Remedy.Should().BeNull("Weasel reads only the parent's indexes, and the deterministic child name fails with 42P07");
-        finding.WhyItMatters.Should().Contain("A DBA drops that leftover partition index first")
+        finding.Title.Should().Be("Partitioned index by_name on " + tenants.Key + " is invalid: some partition has no index attached to it");
+        finding.WhyItMatters.Should().StartWith("Postgres has marked the partitioned index invalid, ")
+            .And.Contain("CREATE INDEX ON ONLY leaves until an index of every partition is attached to it (ALTER INDEX ... ATTACH PARTITION)")
+            .And.Contain("A partitioned index stores nothing itself and no write maintains it")
+            .And.Contain("a partition with none attached is read without one.")
+            .And.Contain("A DBA drops that leftover partition index first")
             .And.Contain("is not named here")
-            .And.NotContain("partitions and all");
+            .And.NotContain("every insert and every update still");
+    }
+
+    [Fact]
+    public void A_partitioned_index_is_a_warning_even_with_every_build_in_view_but_an_ordinary_invalid_index_is_still_critical()
+    {
+        MartenTable tenants = Document<HealthStringDoc>();
+        IndexFacts index = Index(tenants, IndexRow(tenants, "by_name", "(data ->> 'Name'::text)") with { IsValid = false, UnseenIndexBuilds = 0 });
+
+        new InvalidIndexCheck().Evaluate(new InvalidIndexFacts([index], [Table(tenants, row => row with { Kind = "p" })]), Evaluation())
+            .Findings.Single().Severity.Should().Be(HealthSeverity.Warning);
+
+        HealthFinding ordinary = new InvalidIndexCheck().Evaluate(new InvalidIndexFacts([index], [Table(tenants)]), Evaluation()).Findings.Single();
+        ordinary.Severity.Should().Be(HealthSeverity.Critical);
+        ordinary.Title.Should().Be("Index by_name on " + tenants.Key + " is invalid: every write maintains it and no query uses it");
+        ordinary.WhyItMatters.Should().Contain("every insert and every update still pays to maintain it");
     }
 
     [Fact]
@@ -265,8 +285,13 @@ public class IndexChecksTests
     // T05 Unused index on a write-heavy table
     // -----------------------------------------------------------------------------------------------
 
-    private static UnusedIndexFacts Unused(IndexFacts index, TableFacts table, DateTimeOffset? statsReset, bool multiHost = false) =>
-        new(Now, [index], [table], new DatabaseStatistics(statsReset, true, 2), multiHost);
+    private static UnusedIndexFacts Unused(
+        IndexFacts index,
+        TableFacts table,
+        DateTimeOffset? statsReset,
+        ScansElsewhere elsewhere = ScansElsewhere.None,
+        long? count = null) =>
+        new(Now, [index], [table], new DatabaseStatistics(statsReset, true, 2), elsewhere) { ElsewhereCount = count };
 
     [Fact]
     public void A_never_scanned_index_of_a_megabyte_on_a_table_with_a_hundred_thousand_writes_is_a_warning_over_a_covering_window()
@@ -324,12 +349,32 @@ public class IndexChecksTests
         IndexFacts index = Index(orders, IndexRow(orders, "by_status", "id") with { Scans = 0 });
         TableFacts table = Table(orders, row => row with { Inserts = 1_000_000 });
 
-        HealthFinding standby = new UnusedIndexCheck().Evaluate(Unused(index, table, Now.AddDays(-30), multiHost: true), UsageEvaluation()).Findings.Single();
+        HealthFinding standby = new UnusedIndexCheck().Evaluate(Unused(index, table, Now.AddDays(-30), ScansElsewhere.MultiHostSource), UsageEvaluation()).Findings.Single();
         standby.Severity.Should().Be(HealthSeverity.Info, "reads served by a standby are counted there, not on the primary");
         standby.Caveat.Should().Contain("multi-host data source").And.Contain("every standby").And.Contain("stays Info");
 
         new UnusedIndexCheck().Evaluate(Unused(index, table, Now.AddDays(-30)), UsageEvaluation())
             .Findings.Single().Severity.Should().Be(HealthSeverity.Warning, "the same window on one host is the proof");
+    }
+
+    [Theory]
+    [InlineData(nameof(ScansElsewhere.StreamingStandbys), 3L, "3 standbys stream from this server (pg_stat_replication), and each counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every standby before removing it. So this is Info, and stays Info.")]
+    [InlineData(nameof(ScansElsewhere.StreamingStandbys), 1L, "1 standby streams from this server (pg_stat_replication), and it counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on the standby before removing it. So this is Info, and stays Info.")]
+    [InlineData(nameof(ScansElsewhere.StreamingStandbys), null, "Standbys may stream from this server (pg_stat_replication could not be read), and each counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every standby before removing it. So this is Info, and stays Info.")]
+    [InlineData(nameof(ScansElsewhere.AuroraReaders), 2L, "This Aurora cluster has 2 reader instances, and each counts its own index scans: a query a reader serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every reader before removing it. So this is Info, and stays Info.")]
+    [InlineData(nameof(ScansElsewhere.AuroraReaders), 1L, "This Aurora cluster has 1 reader instance, and it counts its own index scans: a query a reader serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on the reader before removing it. So this is Info, and stays Info.")]
+    [InlineData(nameof(ScansElsewhere.AuroraReaders), null, "This Aurora cluster may have reader instances (the cluster's replica status could not be read), and each counts its own index scans: a query a reader serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every reader before removing it. So this is Info, and stays Info.")]
+    public void Standbys_and_Aurora_readers_keep_the_finding_at_Info_with_their_own_sentence(string reason, long? count, string sentence)
+    {
+        ScansElsewhere elsewhere = Enum.Parse<ScansElsewhere>(reason);
+        MartenTable orders = Document<HealthOrderDoc>();
+        IndexFacts index = Index(orders, IndexRow(orders, "by_status", "id") with { Scans = 0 });
+        TableFacts table = Table(orders, row => row with { Inserts = 1_000_000 });
+
+        HealthFinding finding = new UnusedIndexCheck().Evaluate(Unused(index, table, Now.AddDays(-30), elsewhere, count), UsageEvaluation()).Findings.Single();
+
+        finding.Severity.Should().Be(HealthSeverity.Info);
+        finding.Caveat.Should().Contain(sentence).And.NotContain("multi-host data source");
     }
 
     [Fact]
