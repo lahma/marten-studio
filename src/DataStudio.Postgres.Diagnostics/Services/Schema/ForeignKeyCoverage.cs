@@ -40,8 +40,8 @@ internal sealed record CoveringIndexCandidate(
 /// columns, so it never matches. A one-column hash index answers the same equality, and counts. A partial index does not
 /// count unless its predicate only tests the key's own columns for <c>IS NOT NULL</c> (#177): the lookup's
 /// <c>$1 OPERATOR(pg_catalog.=) parent_id</c> is strict, so the planner proves <c>parent_id IS NOT NULL</c> from it whatever
-/// <c>$1</c> holds - a generic plan included - and uses an index <c>WHERE parent_id IS NOT NULL</c>; any other predicate leaves
-/// out rows the lookup must find. The predicate is read as the stored node tree (<c>indpred::text</c>), never deparsed
+/// <c>$1</c> holds - a generic plan included - and uses an index <c>WHERE parent_id IS NOT NULL</c>; any other predicate is not
+/// counted, because it may leave out rows the lookup must find (as <c>WHERE NOT deleted</c> does). The predicate is read as the stored node tree (<c>indpred::text</c>), never deparsed
 /// (<see cref="ForeignKeyCoverage.NotNullColumns" />).
 /// </para>
 /// <para>

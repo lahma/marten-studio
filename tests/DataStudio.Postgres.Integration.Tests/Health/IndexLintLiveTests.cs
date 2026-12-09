@@ -44,7 +44,7 @@ public class IndexLintLiveTests(PostgresFixture postgres)
             "insert into ps_lint_t15.parent select g from generate_series(1, 1000) g",
             "insert into ps_lint_t15.child select g, 1 + g % 1000, 'note ' || g from generate_series(1, 250000) g");
 
-        // #177: an index whose predicate is anything but IS NOT NULL of the key leaves out rows the lookup must find.
+        // #177: an index whose predicate is anything but IS NOT NULL of the key may leave out rows the lookup must find (WHERE NOT deleted does).
         await ExecuteAsync(
             "create table ps_lint_t15.soft_child (id int primary key, parent_id int not null references ps_lint_t15.parent (id), deleted bool not null, note text not null)",
             "create index soft_child_live_by_parent on ps_lint_t15.soft_child (parent_id) where not deleted",
