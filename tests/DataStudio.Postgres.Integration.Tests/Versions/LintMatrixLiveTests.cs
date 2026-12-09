@@ -153,7 +153,7 @@ public class LintMatrixLiveTests(PostgresVersionMatrix matrix)
 
         Covered(keys, "nn_child").Should().BeTrue("a partial index on IS NOT NULL of the key's column serves the lookup");
         Covered(keys, "nn_not").Should().BeTrue("NOT (x IS NULL) is the same predicate");
-        Covered(keys, "neg_child").Should().BeFalse("NOT deleted leaves out rows the lookup must find");
+        Covered(keys, "neg_child").Should().BeFalse("NOT deleted leaves out rows the lookup must find, and is no IS NOT NULL of the key");
 
         Covered(keys, "not_null_pair").Should().BeTrue("(a, b) where a is not null and b is not null: both are the key's columns");
 
