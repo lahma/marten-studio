@@ -199,19 +199,29 @@ internal sealed class InvalidIndexCheck : HealthCheck<InvalidIndexFacts>
             _ => text.DeclaredIndexRebuild,
         };
 
+        // A partitioned index stores nothing and no write maintains it (CREATE INDEX ON ONLY leaves it invalid until every
+        // partition's index is attached): never the Critical "every write maintains it", whatever the builds in view say.
+        bool partitionedIndex = onPartitionedTable;
+
         return new HealthFinding
         {
             Code = "T03",
-            Severity = severity,
+            Severity = partitionedIndex ? HealthSeverity.Warning : severity,
             Variant = IndexVariant,
             Subject = index.Key,
             DocumentTypes = table.DocumentTypes,
             GatedSchemas = table.GatedSchemas,
-            Title = "Index " + index.Row.Name + " on " + table.Key + " is invalid: every write maintains it and no query uses it",
-            WhyItMatters =
-                "Postgres has marked the index invalid, " + builds + " a CREATE INDEX CONCURRENTLY that failed half-way leaves "
-                + "behind. The planner never chooses it, so every query that "
-                + "needed it reads the table instead, while every insert and every update still pays to maintain it." + whose,
+            Title = partitionedIndex
+                ? "Partitioned index " + index.Row.Name + " on " + table.Key + " is invalid: some partition has no index attached to it"
+                : "Index " + index.Row.Name + " on " + table.Key + " is invalid: every write maintains it and no query uses it",
+            WhyItMatters = partitionedIndex
+                ? "Postgres has marked the partitioned index invalid, " + builds + " CREATE INDEX ON ONLY leaves until an index of every "
+                  + "partition is attached to it (ALTER INDEX ... ATTACH PARTITION) - and the state between the steps of building it one "
+                  + "partition at a time. A partitioned index stores nothing itself and no write maintains it: each partition's attached "
+                  + "index is maintained and used as usual, and a partition with none attached is read without one." + whose
+                : "Postgres has marked the index invalid, " + builds + " a CREATE INDEX CONCURRENTLY that failed half-way leaves "
+                  + "behind. The planner never chooses it, so every query that "
+                  + "needed it reads the table instead, while every insert and every update still pays to maintain it." + whose,
             Evidence =
             [
                 new HealthEvidence("Index", index.Row.Name),

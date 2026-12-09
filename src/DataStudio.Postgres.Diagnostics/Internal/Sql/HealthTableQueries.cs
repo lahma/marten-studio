@@ -450,6 +450,12 @@ internal sealed record HealthIndexRow
     public IReadOnlyList<short>? NotNullColumns { get; init; }
 
     /// <summary>
+    /// Whether it is a partitioned index (<c>relkind 'I'</c>): it has no storage of its own and cannot be dropped
+    /// <c>CONCURRENTLY</c>.
+    /// </summary>
+    public bool IsPartitioned { get; init; }
+
+    /// <summary>
     /// Each column the index stores - its key columns and then its <c>INCLUDE</c> columns, attributes 1 to <c>indnatts</c>,
     /// since a leaf entry carries both (W5-B1 review F6) - as its <c>attlen</c> on the index relation: its width in bytes, or
     /// <c>-1</c> (and <c>-2</c>) for a variable-width type.
@@ -1182,7 +1188,8 @@ internal static class HealthTableQueries
                case when i.relkind = 'I' then r.last_scan else (pg_catalog.to_jsonb(s) ->> 'last_idx_scan')::timestamptz end,
                case when i.relkind = 'I' then r.counters_reset else (pg_catalog.to_jsonb(s) ->> 'stats_reset')::timestamptz end,
                coalesce(i.index_options, '{}'::text[]),
-               i.predicate
+               i.predicate,
+               i.relkind = 'I'
         from indexes i
         left join rolled r on r.root = i.oid
         left join pg_catalog.pg_stat_user_indexes s on s.indexrelid = i.oid
@@ -1881,6 +1888,7 @@ internal static class HealthTableQueries
             CountersReset = NullableTimestamp(reader, 31),
             IndexOptions = reader.IsDBNull(32) ? [] : reader.GetFieldValue<string[]>(32),
             NotNullColumns = reader.IsDBNull(33) ? null : DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.NotNullColumns(reader.GetString(33)),
+            IsPartitioned = !reader.IsDBNull(34) && reader.GetBoolean(34),
         };
     }
 

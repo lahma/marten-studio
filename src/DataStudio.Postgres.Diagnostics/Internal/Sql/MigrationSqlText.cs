@@ -51,6 +51,27 @@ internal static partial class MigrationSqlText
         Qualified(schema, index) is { } qualified ? "DROP INDEX CONCURRENTLY " + qualified + ";" : null;
 
     /// <summary>
+    /// <c>DROP INDEX schema.index;</c>, or <see langword="null" /> - for a partitioned index, which Postgres refuses to drop
+    /// <c>CONCURRENTLY</c> and which takes an <c>ACCESS EXCLUSIVE</c> lock on the table and every partition until it commits.
+    /// </summary>
+    /// <param name="schema">The index's schema, which is its table's.</param>
+    /// <param name="index">The index.</param>
+    public static string? DropIndex(string schema, string index) =>
+        Qualified(schema, index) is { } qualified ? "DROP INDEX " + qualified + ";" : null;
+
+    /// <summary>
+    /// <see cref="DropRedundantIndexConcurrently" />'s comment line and then <see cref="DropIndex" />'s statement - for a partitioned
+    /// index - or <see langword="null" /> when any of the three names cannot be printed honestly.
+    /// </summary>
+    /// <param name="schema">The indexes' schema, which is their table's.</param>
+    /// <param name="index">The redundant index.</param>
+    /// <param name="coveredBy">The index that already does its job.</param>
+    public static string? DropRedundantIndex(string schema, string index, string coveredBy) =>
+        IsQuotable(coveredBy) && DropIndex(schema, index) is { } drop
+            ? "-- " + SqlIdentifier.Quote(coveredBy) + " already does this index's whole job:\n" + drop
+            : null;
+
+    /// <summary>
     /// <c>-- "covering" already does this index's whole job:</c> and <c>DROP INDEX CONCURRENTLY schema.index;</c> - or
     /// <see langword="null" /> when any of the three names cannot be printed honestly. The covering index is named in a
     /// comment, quoted like every other name: a name that could end the comment line (a line feed, a carriage return, a

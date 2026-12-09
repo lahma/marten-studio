@@ -184,6 +184,13 @@ partition is still there. The finding says, in words, that a DBA drops that left
 next apply then builds the index again. It offers no code and names no partition, because Marten names a
 tenant's partition after the tenant.
 
+**A partitioned index is a Warning, never a Critical.** A partitioned index (`CREATE INDEX ... ON ONLY`, or the state between
+the steps of building one partition at a time) is invalid until every partition has an index attached to it
+(`ALTER INDEX ... ATTACH PARTITION`), but it stores nothing and no write maintains it: each partition's attached index is
+maintained and used as usual, and a partition with none attached is read without one. The finding is titled "Partitioned
+index ... is invalid: some partition has no index attached to it" and says so. A partition's own invalid index, which is
+maintained, keeps the `partitions` variant and its severity.
+
 Variants: `index`, whose subject is the invalid index (`T03|index|public.mt_doc_order.mt_doc_order_idx_status`), and
 `partitions`, whose subject is the table whose partitions carry invalid indexes (`T03|partitions|public.mt_doc_order`).
 Until 0.5 the second was the subject `public.mt_doc_order#partitions`, a kind and an object at once, so both keys moved
@@ -204,9 +211,14 @@ does not, and `ON CONFLICT` can use only an immediate one. An index Marten adds 
 costs every write and buys no read; remove its declaration (`.Index(...)`, `.Duplicate(...)`, `.UniqueIndex(...)`),
 and the next apply drops it. One nobody declares is dropped by the next apply anyway.
 
+On a table the host's own migrations own, the remedy is `DROP INDEX CONCURRENTLY`. **A partitioned index cannot be dropped
+`CONCURRENTLY`** - Postgres refuses ("cannot drop partitioned index ... concurrently") - so its remedy is a plain
+`DROP INDEX`, which takes an `ACCESS EXCLUSIVE` lock on the table and every partition until it commits: the explanation says
+to run it when the table is quiet.
+
 ## T05 Unused index on a write-heavy table
 
-**Warning** (Info on a multi-host data source). A valid, non-unique index of at least 1 MiB that nothing has scanned
+**Warning** (Info where another server may serve reads, see below). A valid, non-unique index of at least 1 MiB that nothing has scanned
 since the counters began - or, on PostgreSQL 16 and later, whose `last_idx_scan` is more than 30 days ago - on a table
 that has taken at least 100,000 inserts, updates and deletes in that time.
 
@@ -229,9 +241,21 @@ Warning over a covering window or nothing, and T05 keeps no samples of its own -
 and on PostgreSQL 15 or later a long-running database that was never reset, whose statistics record moments weeks old,
 can be a Warning from the first sweep. After a reset, a restore or a failover, T01, T05 and T06 say nothing for 7 days.
 
-On a **multi-host data source** the finding is Info always. Its reads may go to a standby, which counts its own
-index scans, and nothing read on the primary says anything about a standby's. The finding says to check
-`pg_stat_user_indexes` on every standby before removing the index.
+**Never an index a foreign key needs.** An index whose only job is a foreign key's lookup keeps `idx_scan` at 0 until a
+referenced row is deleted, and dropping it would make T15 report the key. So an index whose removal would leave one of its
+table's foreign keys less covered ([T15](#t15-foreign-key-without-a-covering-index)'s rule: covered to partly or not at all,
+partly to not at all) is not reported, at any table size - T15's 8 MiB line decides whether T15 speaks, not whether the index
+is needed - and a key into a table the studio may not name protects its index all the same. The row says how many were
+kept, never which: "1 index nothing has scanned is not reported: it serves a foreign key's lookup, which T15 would report
+without it." An index another index also covers the key with is still reported.
+
+**Where another server may serve reads, the finding is Info always**, and says why. Each server counts its own index scans,
+and nothing read on this one says anything about another's: a data source naming several hosts (its reads may go to a
+standby), standbys that stream from this server (`pg_stat_replication`), or an Aurora cluster with reader instances. The
+finding says to check `pg_stat_user_indexes` on every standby or reader before removing the index. When the studio cannot
+read which of them there are, it takes the cautious answer.
+
+A partitioned index's remedy is a plain `DROP INDEX`, for the reason [T04](#t04-redundant-index) gives.
 
 ## T06 Low HOT-update ratio
 
