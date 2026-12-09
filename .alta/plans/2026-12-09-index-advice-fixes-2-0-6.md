@@ -1,6 +1,6 @@
 ---
 title: T15 counts an IS NOT NULL partial index, and 2.0.6 fixes six more cases of wrong index advice
-status: in-progress
+status: done
 created: 2026-12-09
 summary: T15 and the Keys badge accept a partial index whose predicate only rules out NULL keys (#177). An audit against throwaway Postgres 15-19 found six more checks that give wrong or destructive index advice; those fixes ship in 2.0.6 beside #169, and the rest become 3.0 follow-ups. #109 closes.
 ---
@@ -194,11 +194,16 @@ section, which needs force-pushes this session may not make, and three CI rounds
   counts. A count printed with decimals (18's `0.00`) keeps a hundredth's slack. On a plain plan, P26 judges by the estimates only
   where the Query › Plan page's facts give the table's `reltuples`; elsewhere (Mode A, LINQ mode, the console) it keeps its rule, so
   no surface loses advice: #189. A parallel scan's planned rows are scaled by the Gather's processes.*
-- [ ] 8. **Backport:** once #169 is merged, branch `backport/index-advice-2.0` from `release/2.0`. Apply steps 1-4 and 6-7,
+- [x] 8. **Backport:** once #169 is merged, branch `backport/index-advice-2.0` from `release/2.0`. Apply steps 1-4 and 6-7,
   adapted to 2.0's paths: `CatalogForeignKey.ParseIndexes` in `DatabaseCatalogQueries.cs`, and `ObjectKeysTab.razor` in
-  `src/DataStudio.Postgres`. Leave out SQLite. Add bullets to #169's `# 2.0.6` section and open a `[2.0]` PR.
-- [ ] 9. **Release 2.0.6:** tag `v2.0.6` on `release/2.0` once #169 and the backport are in. Copy the `2.0.6` section into
-  main's CHANGELOG, as was done for 2.0.5. Run the four suites on .NET 11 around the release.
+  `src/DataStudio.Postgres`. Leave out SQLite. Add bullets to #169's `# 2.0.6` section and open a `[2.0]` PR. *Done: #169 merged
+  first; PR #193 (REVIEW-PD ACCEPT, one docs follow-up taken) merged as `release/2.0` `187067d2d`, the tree CI tested.*
+- [x] 9. **Release 2.0.6:** tag `v2.0.6` on `release/2.0` once #169 and the backport are in. Copy the `2.0.6` section into
+  main's CHANGELOG, as was done for 2.0.5. Run the four suites on .NET 11 around the release. *Done 2026-12-09: the local ladder
+  (`Pack`: 7 packages at 2.0.6; `Publish --skip`: the tag gate), annotated `v2.0.6` at `187067d2d`, publish "Pushed: 7", GitHub's latest
+  release. On the way, hypopg 1.4.6 (2026-12-06, HypoPG/hypopg#151) broke the row-level security what-if test on `main` and
+  `release/2.0`: fixed in both PRs, with the refusal's sentence and docs naming its new requirements. The .NET 11.0.1 check passed
+  but for one harness test, fixed with a zero-budget flake in #195 and #196 (tasks `fqjk`, `5pp3`).*
 - [x] 10. **GitHub:** close #109 with the summary in §4, and file its two follow-ups. File §3's rows as issues, one per check,
   with their reproductions and no details of any user's schema. *Done 2026-12-09: #109 closed; filed #178 (partition indexes),
   #179 (T15 collation and casts), #180 (T15 into a table that never deletes, to discuss), #181 (T05 young index), #182 (T25
@@ -207,14 +212,14 @@ section, which needs force-pushes this session may not make, and three CI rounds
 
 ## How it is verified
 
-- [ ] `dotnet test` of `tests/DataStudio.Postgres.Tests`, `tests/DataStudio.Marten.Tests` and `tests/DataStudio.Sqlite.Tests`
+- [x] `dotnet test` of `tests/DataStudio.Postgres.Tests`, `tests/DataStudio.Marten.Tests` and `tests/DataStudio.Sqlite.Tests`
   is green, and the only Words baseline diffs are the sentences named above.
-- [ ] The Postgres integration suite (the new `IndexLintLiveTests` cases) and the version matrix pass on 14 to 19. The matrix
-  is what proves the decoder on 14, which was not probed here.
-- [ ] #177's reproducer is quiet on T15 with the partial index, and fires again after `DROP INDEX child_parent_id_not_null`.
-- [ ] `.\build.ps1 Test` and CI are green on `main` (PRs A-C) and on `release/2.0` (the backport), and no `PublicApiTest`
+- [x] The Postgres integration suite (the new `IndexLintLiveTests` cases) and the version matrix pass on 14 to 19. The matrix
+  is what proves the decoder on 14, which was not probed here. *The matrix runs 15 to 19; REVIEW-PA checked 14.25 by hand.*
+- [x] #177's reproducer is quiet on T15 with the partial index, and fires again after `DROP INDEX child_parent_id_not_null`.
+- [x] `.\build.ps1 Test` and CI are green on `main` (PRs A-C) and on `release/2.0` (the backport), and no `PublicApiTest`
   baseline moves.
-- [ ] Before any live suite runs locally, the box is requested in `D:\Work\.bench.queue`, as the turn-taking rules say.
+- [x] Before any live suite runs locally, the box is requested in `D:\Work\.bench.queue`, as the turn-taking rules say.
 
 ## Decisions
 
