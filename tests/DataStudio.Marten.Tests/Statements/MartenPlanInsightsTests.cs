@@ -225,6 +225,8 @@ public class MartenPlanInsightsTests
     [InlineData("0", 100, 500, true)]
     [InlineData("0.33", 60_000, 1, false)]  // 18's two decimals
     [InlineData("10", 1, 200_000, true)]    // one loop: exact
+    [InlineData("0.00", 60_000, 1, true)]   // 18 prints two decimals always: 0.00 is 0.005 at most
+    [InlineData("1.00", 50_000, 12, true)]
     public void P26s_index_branch_judges_the_per_loop_counts_as_P10_does(string rows, int loops, int removed, bool fires)
     {
         Findings(Plan(IndexLoops(ColorFilter, rows, loops, removed)), Table<PlanDoc>()).Any(static x => x.Insight.Code == "P26").Should().Be(fires);
@@ -235,6 +237,8 @@ public class MartenPlanInsightsTests
     [InlineData("0", 100, 500, true)]
     [InlineData("0.33", 60_000, 1, false)]
     [InlineData("10", 1, 200_000, true)]
+    [InlineData("0.00", 60_000, 1, true)]
+    [InlineData("1.00", 50_000, 12, true)]
     public void P28_judges_the_per_loop_counts_as_P10_does(string rows, int loops, int removed, bool fires)
     {
         Findings(Plan(IndexLoops("(d.tenant_id = 'a'::text)", rows, loops, removed).Replace("mt_doc_plandoc", "mt_doc_tenantplandoc", StringComparison.Ordinal)), Table<TenantPlanDoc>(Tenanted))
