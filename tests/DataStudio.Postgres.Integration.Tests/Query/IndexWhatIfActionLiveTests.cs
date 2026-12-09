@@ -24,6 +24,13 @@ public class IndexWhatIfActionLiveTests(HypopgServer server) : IClassFixture<Hyp
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private async Task<Version> HypopgVersionAsync(string database)
+    {
+        await using NpgsqlConnection superuser = await server.OpenSuperuserAsync(database, Token);
+        await using NpgsqlCommand command = new("select extversion from pg_catalog.pg_extension where extname = 'hypopg'", superuser);
+        return Version.Parse((string) (await command.ExecuteScalarAsync(Token))!);
+    }
+
     private async Task<(string Database, string App)> SeedAsync(string name, bool hypopg = true)
     {
         server.SkipIfUnavailable();
@@ -153,11 +160,18 @@ public class IndexWhatIfActionLiveTests(HypopgServer server) : IClassFixture<Hyp
 
         HealthActionResult result = await PressAsync(circuit, "T15", "public.order_lines.order_lines_order_id_fkey", ForeignKeyWhatIfAction.ActionId);
 
+        // hypopg 1.4.6 (2026-12-06, HypoPG/hypopg#151) refuses a hypothetical index on a table whose row-level security applies to the
+        // role, so the what-if fails at that refusal before any plan is read, and resets on its failure path; before 1.4.6 the plan is
+        // read, it reads the policy's table, and the what-if resets as it ends.
+        Version hypopg = await HypopgVersionAsync(database);
+        bool refusesRowSecurity = hypopg >= new Version(1, 4, 6);
+        string refusal = refusesRowSecurity ? WhatIfResult.Failed("42501") : ForeignKeyWhatIfAction.OtherTableRefusal;
+
         result.Outcome.Should().Be(HealthActionOutcome.Refused, result.Summary);
-        result.Reason.Should().Be(ForeignKeyWhatIfAction.OtherTableRefusal).And.NotContain("hidden_rls").And.NotContain("allowed");
+        result.Reason.Should().Be(refusal, "hypopg {0} is installed", hypopg).And.NotContain("hidden_rls").And.NotContain("allowed");
         result.Rows.Should().BeEmpty("nothing of a plan that reads another table is drawn");
         result.Summary.Should().BeNull();
-        recorder.Cleanups.Should().Equal(HypotheticalIndexCleanup.Reset);
+        recorder.Cleanups.Should().Equal(refusesRowSecurity ? HypotheticalIndexCleanup.ResetAfterFailure : HypotheticalIndexCleanup.Reset);
 
         StudioActionLogEntry entry = host.Ring.GetLatest().Should().ContainSingle(static x => x.Action == "What-if foreign key lookup").Subject;
         entry.Message.Should().NotContain("hidden_rls").And.NotContain("allowed");
