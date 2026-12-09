@@ -226,6 +226,9 @@ public class SqliteDdlTests
     [InlineData("CREATE INDEX ix ON c (a) WHERE ()")]
     [InlineData("CREATE INDEX ix ON c (a")]
     [InlineData("CREATE INDEX ix ON c (a) WHERE flag")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE 'a' IS NOT NULL")]
+    [InlineData("CREATE INDEX ix ON c (a) WHERE 'a' NOTNULL")]
+    [InlineData("CREATE INDEX ix ON c (a, b) WHERE a IS NOT NULL AND 'b' NOT NULL")]
     public void Any_other_predicate_or_text_is_none(string? sql) => SqliteDdl.NotNullPredicateColumns(sql).Should().BeNull();
 
     [Fact]
