@@ -60,6 +60,9 @@ The eighth preview of 3.0.
   tenth or less kept; on a plain plan the Query › Plan page ran, the planner's estimate against the table's own. A small collection or an
   unselective filter no longer gets a Warning and a `Duplicate(...)` remedy. Where a plain plan has no table estimate (Query's Mode A, LINQ
   mode, the console's Explain), P26 keeps its rule (#189).
+- **Postgres module:** a what-if that hypopg refuses for want of read access (T15's, the console's What if? and the index advisor's)
+  says what hypopg 1.4.6 and later need: `SELECT` on the whole table, not some of its columns, and no row-level security that applies to
+  the role, since hypopg then refuses the table outright (HypoPG/hypopg#151).
 
 # 3.0.0-preview.7
 

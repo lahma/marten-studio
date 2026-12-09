@@ -962,7 +962,8 @@ cost and row count and the child table's own index names, which the finding and 
 capability. It is planned, never run; one audit entry; and not offered on a partitioned table or a partition (hypopg's
 support for those is unmeasured), nor when hypopg is absent or the role may not use it, where the answer is the sentence.
 When either plan reads a table other than the key's own (a row-level-security policy's subquery), nothing is drawn: "Not
-shown: the lookup's plan reads another table, through a row-level security policy."
+shown: the lookup's plan reads another table, through a row-level security policy." From hypopg 1.4.6, hypopg itself refuses a
+table whose row-level security applies to the role, and the what-if says so before any plan is read.
 
 ## T17 Orphaned document tables
 

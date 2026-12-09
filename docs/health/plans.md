@@ -680,7 +680,9 @@ never returns to the pool. The studio does not clear the pool: that would close 
 per database, and says which: hypopg is not installed (installing it - its package on the server, then
 `CREATE EXTENSION hypopg` - is the host's decision), or it is installed and that role may not use it (it needs `USAGE`
 on hypopg's schema and `EXECUTE` on `hypopg_create_index` and `hypopg_reset`). On a managed platform, whether hypopg is
-offered at all is in the provider's list of supported extensions.
+offered at all is in the provider's list of supported extensions. From hypopg 1.4.6, imagining an index on a table also needs
+`SELECT` on the whole table (column grants are not enough), and hypopg refuses a table whose row-level security applies to the
+role: such a what-if is not compared, and says so (SQLSTATE 42501).
 
 ### The index advisor (1.2)
 
