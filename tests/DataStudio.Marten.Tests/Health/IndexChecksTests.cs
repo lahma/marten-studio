@@ -235,6 +235,31 @@ public class IndexChecksTests
         finding.Remedy.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData("primary key")]
+    [InlineData("unique")]
+    [InlineData("exclusion")]
+    public void A_partitioned_index_that_backs_a_constraint_is_removed_with_the_constraint_not_with_DROP_INDEX(string kind)
+    {
+        MartenTable tenants = Document<HealthStringDoc>();
+        var row = IndexRow(tenants, "by_name", "(data ->> 'Name'::text)") with { IsValid = false, IsPartitioned = true };
+        row = kind switch
+        {
+            "primary key" => row with { IsPrimaryKey = true, IsUnique = true },
+            "unique" => row with { IsUnique = true },
+            _ => row with { IsExclusion = true },
+        };
+
+        HealthFinding finding = new InvalidIndexCheck().Evaluate(
+                new InvalidIndexFacts([Index(tenants, row)], [Table(tenants, r => r with { Kind = "p" })]), Evaluation())
+            .Findings.Should().ContainSingle().Subject;
+
+        finding.WhyItMatters.Should().EndWith(InvalidIndexCheck.PartitionedConstraintIndexWhose)
+            .And.Contain("or remove it (ALTER TABLE ... DROP CONSTRAINT for the constraint it backs, or DROP INDEX where no constraint does; either takes an ACCESS EXCLUSIVE lock on the table and every partition). A REINDEX does not make it valid.")
+            .And.NotContain("or drop it (DROP INDEX");
+        finding.Severity.Should().Be(HealthSeverity.Warning);
+    }
+
     [Fact]
     public void A_partitioned_index_the_role_cannot_see_the_builds_of_is_a_warning_that_never_says_it_could_be_a_critical()
     {
@@ -410,7 +435,7 @@ public class IndexChecksTests
 
     [Theory]
     [InlineData(nameof(ScansElsewhere.StreamingStandbys), 3L, "3 physical replication connections stream from this server (pg_stat_replication), and a standby among them counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every standby before removing it. So this is Info, and stays Info.")]
-    [InlineData(nameof(ScansElsewhere.StreamingStandbys), 1L, "1 physical replication connection streams from this server (pg_stat_replication), and a standby among them counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every standby before removing it. So this is Info, and stays Info.")]
+    [InlineData(nameof(ScansElsewhere.StreamingStandbys), 1L, "1 physical replication connection streams from this server (pg_stat_replication), and if it is a standby, it counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on that standby before removing the index. So this is Info, and stays Info.")]
     [InlineData(nameof(ScansElsewhere.StreamingStandbys), null, "Physical replication connections may stream from this server (pg_stat_replication could not be read), and a standby among them counts its own index scans: a query a standby serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every standby before removing it. So this is Info, and stays Info.")]
     [InlineData(nameof(ScansElsewhere.AuroraReaders), 2L, "This Aurora cluster has 2 reader instances, and each counts its own index scans: a query a reader serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on every reader before removing it. So this is Info, and stays Info.")]
     [InlineData(nameof(ScansElsewhere.AuroraReaders), 1L, "This Aurora cluster has 1 reader instance, and it counts its own index scans: a query a reader serves does not show here, however long these counters have counted. Check pg_stat_user_indexes on the reader before removing it. So this is Info, and stays Info.")]

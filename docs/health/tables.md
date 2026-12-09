@@ -195,7 +195,8 @@ Whoever owns it, the finding says how a partitioned index becomes valid, and nev
 (neither attaches anything: after `CREATE INDEX ... ON ONLY`, `REINDEX INDEX` leaves it invalid, measured on 17): attach an
 index of each partition that has none to it (`ALTER INDEX ... ATTACH PARTITION`, building a missing one with
 `CREATE INDEX CONCURRENTLY` on that partition first), and it becomes valid when the last is attached; or drop it (`DROP INDEX`,
-which takes an `ACCESS EXCLUSIVE` lock on the table and every partition). It offers no remedy line, and its caveat never says
+which takes an `ACCESS EXCLUSIVE` lock on the table and every partition; for one that backs a primary key, a unique or an
+exclusion constraint, which Postgres refuses to `DROP INDEX`, `ALTER TABLE ... DROP CONSTRAINT`). It offers no remedy line, and its caveat never says
 it could be a Critical.
 
 Variants: `index`, whose subject is the invalid index (`T03|index|public.mt_doc_order.mt_doc_order_idx_status`), and
@@ -262,8 +263,8 @@ ask for the index again. An index a *scanned* index also covers the key with is 
 
 **Where another server may serve reads, the finding is Info always**, and says why. Each server counts its own index scans,
 and nothing read on this one says anything about another's: a data source naming several hosts (its reads may go to a
-standby), physical replication connections that stream from this server (`pg_stat_replication`; a running `pg_basebackup` is not
-counted, a connection whose state the role may not read is), or an Aurora cluster with reader instances. The
+standby), physical replication connections that stream from this server (`pg_stat_replication`; a `pg_basebackup`'s backup
+connection is not counted, though its WAL-streaming connection is, and neither is a connection whose state the role may not read), or an Aurora cluster with reader instances. The
 finding says to check `pg_stat_user_indexes` on every standby or reader before removing the index. When the studio cannot
 read which of them there are, it takes the cautious answer, and says so.
 

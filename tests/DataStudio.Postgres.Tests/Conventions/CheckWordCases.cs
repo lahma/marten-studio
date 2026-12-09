@@ -699,6 +699,14 @@ internal static class CheckWordCases
         yield return Case<InvalidIndexCheck>(
             "a partitioned host index, with and without builds the role cannot see",
             new InvalidIndexFacts([Index(Events, partitionedByName), Index(Events, partitionedUnseen)], [events]));
+        yield return Case<InvalidIndexCheck>(
+            "a partitioned index that backs a constraint",
+            new InvalidIndexFacts(
+                [
+                    Index(Events, IndexRow(Events, "events_name_key", "name") with { IsValid = false, IsPartitioned = true, IsUnique = true }),
+                    Index(Events, IndexRow(Events, "events_excl", "name") with { IsValid = false, IsPartitioned = true, IsExclusion = true }),
+                ],
+                [events]));
         yield return Case<InvalidIndexCheck>("a build in progress", new InvalidIndexFacts([Index(Orders, building)], [Table(Orders)]));
         yield return Case<InvalidIndexCheck>("no index at all", new InvalidIndexFacts([], []));
         yield return Case<InvalidIndexCheck>(
