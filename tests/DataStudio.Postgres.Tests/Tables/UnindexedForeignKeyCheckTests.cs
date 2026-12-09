@@ -37,6 +37,53 @@ public class UnindexedForeignKeyCheckTests
     }
 
     [Fact]
+    public void A_partial_index_on_IS_NOT_NULL_of_the_key_leaves_it_covered_and_quiet()
+    {
+        StudioTable child = Host("child");
+        HealthIndexRow partial = IndexRow(child, "child_parent_id_notnull", 2) with { IsPartial = true, NotNullColumns = [2] };
+
+        new UnindexedForeignKeyCheck().Evaluate(
+                Facts(child, Large, [Key(child, "child_parent_id_fkey", [2], ["parent_id"])], Index(child, partial)),
+                Evaluation())
+            .Findings.Should().BeEmpty("#177: the lookup's strict = implies parent_id IS NOT NULL, so the partial index serves it");
+    }
+
+    [Fact]
+    public void A_partly_covered_key_names_the_partial_IS_NOT_NULL_index_that_narrows_it()
+    {
+        StudioTable child = Host("child");
+        HealthIndexRow partial = IndexRow(child, "child_region_notnull", 2) with { IsPartial = true, NotNullColumns = [2] };
+
+        HealthFinding finding = new UnindexedForeignKeyCheck().Evaluate(
+                Facts(child, Large, [Key(child, "child_region_parent_fkey", [2, 3], ["region", "parent_id"])], Index(child, partial)),
+                Evaluation())
+            .Findings.Single();
+
+        finding.Variant.Should().Be(UnindexedForeignKeyCheck.PartlyCoveredVariant);
+        finding.Evidence.Should().Contain(new HealthEvidence("Narrowed by", "child_region_notnull (c2)"));
+    }
+
+    [Fact]
+    public void An_index_with_any_other_predicate_leaves_the_key_uncovered_and_is_not_named_as_narrowing_it()
+    {
+        StudioTable child = Host("child");
+        HealthIndexRow notDeleted = IndexRow(child, "child_parent_live", 2) with { IsPartial = true };
+        HealthIndexRow elsewhere = IndexRow(child, "child_parent_other_notnull", 2) with { IsPartial = true, NotNullColumns = [5] };
+
+        foreach (HealthIndexRow row in new[] { notDeleted, elsewhere })
+        {
+            HealthFinding finding = new UnindexedForeignKeyCheck().Evaluate(
+                    Facts(child, Large, [Key(child, "child_parent_id_fkey", [2], ["parent_id"])], Index(child, row)),
+                    Evaluation())
+                .Findings.Single();
+
+            finding.Variant.Should().Be(UnindexedForeignKeyCheck.UncoveredVariant);
+            finding.Severity.Should().Be(HealthSeverity.Warning);
+            finding.Caveat.Should().Contain("not partial unless its predicate only tests the key's own columns for IS NOT NULL");
+        }
+    }
+
+    [Fact]
     public void A_key_whose_trailing_column_the_source_names_is_covered_by_an_index_on_the_rest()
     {
         // A conjoined Marten table's ForeignKey<TRef>: (customer_id, tenant_id), indexed on customer_id alone.

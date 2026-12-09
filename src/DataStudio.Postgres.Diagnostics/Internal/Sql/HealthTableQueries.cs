@@ -443,6 +443,13 @@ internal sealed record HealthIndexRow
     public bool IsPartial { get; init; }
 
     /// <summary>
+    /// What a partial index's predicate tests for <c>IS NOT NULL</c> and nothing else, as attribute numbers of the table
+    /// (<c>ForeignKeyCoverage.NotNullColumns</c>, decoded from <c>indpred::text</c>, the stored node tree); <see langword="null" />
+    /// without a predicate, or with any other predicate, or one the decoder could not read.
+    /// </summary>
+    public IReadOnlyList<short>? NotNullColumns { get; init; }
+
+    /// <summary>
     /// Each column the index stores - its key columns and then its <c>INCLUDE</c> columns, attributes 1 to <c>indnatts</c>,
     /// since a leaf entry carries both (W5-B1 review F6) - as its <c>attlen</c> on the index relation: its width in bytes, or
     /// <c>-1</c> (and <c>-2</c>) for a variable-width type.
@@ -1015,7 +1022,8 @@ internal static class HealthTableQueries
     /// <para>
     /// <b>What W5-B1 reads beside them, all from the catalog and the statistics views, none of it deparsed</b> - so a locked
     /// table's indexes carry it too: the key columns as attribute numbers (<c>indkey</c>, for T15's foreign-key coverage),
-    /// whether the index is partial, each key column's width and type from the index relation's own <c>pg_attribute</c>
+    /// whether the index is partial and what its predicate tests for <c>IS NOT NULL</c> (<c>indpred::text</c>, the stored node
+    /// tree, read as text: no deparse function and no lock), each key column's width and type from the index relation's own <c>pg_attribute</c>
     /// rows and its <c>pg_stats.avg_width</c> where the reading role may read it (for T25's size estimate), the index's own
     /// <c>reltuples</c>, <c>last_idx_scan</c> (16+) and <c>stats_reset</c> (19+) read by name through <c>to_jsonb</c> - each
     /// rolled up over a partitioned index's partitions - and its storage parameters.
@@ -1044,6 +1052,7 @@ internal static class HealthTableQueries
                    x.indisexclusion, x.indimmediate,
                    coalesce((pg_catalog.to_jsonb(x) ->> 'indnullsnotdistinct')::boolean, false) as nulls_not_distinct,
                    x.indpred is not null as partial,
+                   case when x.indpred is not null then x.indpred::text end as predicate,
                    ic.reltuples,
                    ic.reloptions as index_options
             from listed l
@@ -1172,7 +1181,8 @@ internal static class HealthTableQueries
                     else i.reltuples::float8 end,
                case when i.relkind = 'I' then r.last_scan else (pg_catalog.to_jsonb(s) ->> 'last_idx_scan')::timestamptz end,
                case when i.relkind = 'I' then r.counters_reset else (pg_catalog.to_jsonb(s) ->> 'stats_reset')::timestamptz end,
-               coalesce(i.index_options, '{}'::text[])
+               coalesce(i.index_options, '{}'::text[]),
+               i.predicate
         from indexes i
         left join rolled r on r.root = i.oid
         left join pg_catalog.pg_stat_user_indexes s on s.indexrelid = i.oid
@@ -1870,6 +1880,7 @@ internal static class HealthTableQueries
             LastScan = NullableTimestamp(reader, 30),
             CountersReset = NullableTimestamp(reader, 31),
             IndexOptions = reader.IsDBNull(32) ? [] : reader.GetFieldValue<string[]>(32),
+            NotNullColumns = reader.IsDBNull(33) ? null : DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.NotNullColumns(reader.GetString(33)),
         };
     }
 
