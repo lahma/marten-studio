@@ -27,7 +27,7 @@ public sealed class PartialIndexCoverageTests : IDisposable
         TestDatabase.Execute(connection, "CREATE TABLE parent (id INTEGER PRIMARY KEY, other_id INTEGER)");
         TestDatabase.Execute(connection, "CREATE UNIQUE INDEX ux_parent_pair ON parent (id, other_id)");
 
-        foreach (string table in new[] { "c_not_null", "c_quoted_notnull", "c_parenthesised", "c_not_null_short", "c_deleted", "c_or", "c_other", "c_pair_and", "c_pair_one", "c_not_is_null", "c_qualified" })
+        foreach (string table in new[] { "c_not_null", "c_quoted_notnull", "c_parenthesised", "c_not_null_short", "c_deleted", "c_or", "c_other", "c_pair_and", "c_pair_one", "c_not_is_null", "c_qualified", "c_string" })
         {
             string key = table.StartsWith("c_pair", StringComparison.Ordinal)
                 ? "a INTEGER, b INTEGER, deleted INTEGER NOT NULL DEFAULT 0, other INTEGER, x INTEGER, FOREIGN KEY (a, b) REFERENCES parent (id, other_id)"
@@ -45,6 +45,7 @@ public sealed class PartialIndexCoverageTests : IDisposable
         TestDatabase.Execute(connection, "CREATE INDEX ix_c_other ON c_other (parent_id) WHERE other IS NOT NULL");
         TestDatabase.Execute(connection, "CREATE INDEX ix_c_not_is_null ON c_not_is_null (parent_id) WHERE NOT (parent_id IS NULL)");
         TestDatabase.Execute(connection, "CREATE INDEX ix_c_qualified ON c_qualified (parent_id) WHERE c_qualified.parent_id IS NOT NULL");
+        TestDatabase.Execute(connection, "CREATE INDEX ix_c_string ON c_string (parent_id) WHERE 'parent_id' IS NOT NULL");
         TestDatabase.Execute(connection, "CREATE INDEX ix_c_pair_and ON c_pair_and (a, b) WHERE a IS NOT NULL AND b IS NOT NULL");
         TestDatabase.Execute(connection, "CREATE INDEX ix_c_pair_one ON c_pair_one (a, b) WHERE a IS NOT NULL AND other IS NOT NULL");
     }
@@ -78,6 +79,7 @@ public sealed class PartialIndexCoverageTests : IDisposable
     [InlineData("c_other")]
     [InlineData("c_not_is_null")]
     [InlineData("c_qualified")]
+    [InlineData("c_string")]
     [InlineData("c_pair_one")]
     public async Task Any_other_partial_index_is_not(string table) =>
         (await CoveredAsync(table)).Should().BeFalse();

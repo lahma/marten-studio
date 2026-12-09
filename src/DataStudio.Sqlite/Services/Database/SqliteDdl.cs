@@ -17,7 +17,8 @@ internal static class SqliteDdl
     /// <param name="IsWord">Whether it is a bare word: not a quoted name, a string or punctuation.</param>
     /// <param name="Raw">The word as it was written: a module's name is said as its author wrote it.</param>
     /// <param name="IsQuoted">Whether it was quoted - a name in quotes, backticks or brackets, or a string - so that a quoted <c>(</c> is not a parenthesis.</param>
-    internal readonly record struct Token(string Text, bool IsWord, string Raw, bool IsQuoted = false);
+    /// <param name="IsString">Whether the quote that opened it was a single quote: a string value, which is not a name (<c>'a' IS NOT NULL</c> tests a constant), where <c>"a"</c>, a backtick or brackets quote a name.</param>
+    internal readonly record struct Token(string Text, bool IsWord, string Raw, bool IsQuoted = false, bool IsString = false);
 
     /// <summary>The words of <paramref name="sql" />, comments dropped.</summary>
     /// <param name="sql">The text <c>sqlite_master</c> keeps.</param>
@@ -53,7 +54,7 @@ internal static class SqliteDdl
             else if (c is '\'' or '"' or '`')
             {
                 (string text, int next) = Quoted(sql, i, c);
-                tokens.Add(new Token(text, false, text, IsQuoted: true));
+                tokens.Add(new Token(text, false, text, IsQuoted: true, IsString: c == '\''));
                 i = next;
             }
             else if (c == '[')
@@ -243,6 +244,12 @@ internal static class SqliteDdl
         }
 
         Token name = tokens[index];
+
+        // A single-quoted string is a value, not a column: SQLite tests a constant and the index holds every row.
+        if (name.IsString)
+        {
+            return -1;
+        }
 
         // A bare word that is one of the grammar's own is no column.
         if (!name.IsQuoted && (!name.IsWord || name.Text is "NOT" or "NULL" or "AND" or "OR" or "IS" or "NOTNULL" or "ISNULL"))
