@@ -2,6 +2,10 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Postgres and Marten modules and the engine:** T04 and T05 no longer advise, between them, dropping both of two indexes that lead with
+  the same columns (#192, every release since 0.4). With `(a)` scanned and `(a, b)` never scanned, T04 called `(a)` redundant to `(a, b)`
+  and T05 called `(a, b)` unused; following both left no index on `a`, and on a foreign key T15 then asked for one. T04 now does not report
+  an index whose only cover T05 reports, and says so in its row, and T05's finding names the index to keep.
 - **Fix, Postgres and Marten modules, plan insight P17:** it is quiet when the table has an index on the same function or cast of the column,
   read from the index's stored expression without a deparse; it judges only a node that reads 100,000 rows or more, so a one-row lookup's
   residual `lower(email) = $2` is no longer a Warning; and a domain column cast to its base type is no wrapper (#185).
