@@ -207,7 +207,11 @@ capability chip lists what is off for the host's developer. The refusal itself l
 **Database › Tables** lists what the visible schemas hold, by kind, and each object has a detail page: columns, keys and
 indexes, foreign keys both ways, triggers, a view's query, its neighbourhood in the relationships diagram, and, for a
 table, view or materialized view, a **Rows** tab with a filter and its index verdict, keyset paging and row detail that
-follows foreign keys both ways.
+follows foreign keys both ways. A column's type is shown with the length or precision it declares
+(`character varying(40)`, `numeric(12,2)`), and a `character varying`, `bit varying` or `numeric` that declares none is
+badged "any length" or "any precision". A `uuid` whose default makes its values is badged `v4`, `v7` or `v1` after the
+function that makes them (`gen_random_uuid()`, 18's `uuidv7()`, uuid-ossp's `uuid_generate_v1mc()`), read from the catalog
+and never from the rows: a row written with a uuid of its own may hold any version.
 
 `BrowsableSchemas` decides which schemas it shows:
 

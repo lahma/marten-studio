@@ -296,7 +296,9 @@ materialized view that is not Marten's has a **Rows** tab: a `col = value` / `co
 filter with an index verdict (and "Run anyway" before an unindexed read of a large table), keyset paging
 over composite keys, typed and sortable headers, JSON and `bytea` cells opening in the viewer, a "≈ date"
 hint under `bigint` columns holding .NET ticks or epoch times, and row detail that follows foreign keys
-both ways. The structure of the store's own schemas is shown to every visitor, as the Schema screen always
+both ways. A column's type says what the catalog knows beyond its spelling: a `uuid` whose default makes its
+values is badged `v4`, `v7` or `v1`, and a `varchar`, `varbit` or `numeric` that declares no size is badged
+"any length" or "any precision". The structure of the store's own schemas is shown to every visitor, as the Schema screen always
 did; everything else — other schemas, definitions of what Marten does not own, and every row — needs
 `Capabilities.BrowseDatabase`, a schema `BrowsableSchemas` names (or `"*"`), and the write policy asked
 with `TenantId = null`, because nothing filters those tables by tenant. It is read-only, runs in the same

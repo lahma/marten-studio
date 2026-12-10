@@ -421,6 +421,10 @@
                             <div class="ms-kv-key ms-row-kv-key">
                                 <span class="ms-row-kv-name">@column.Name</span>
                                 <span class="ms-row-kv-type">@column.Type</span>
+                                @if (column.TypeNote is { } note)
+                                {
+                                    <span class="ms-db-badge" title="@note.Title">@note.Label</span>
+                                }
                                 @if (column.KeyPosition is not null)
                                 {
                                     <span class="ms-row-pk" title="Part of the row key">PK</span>

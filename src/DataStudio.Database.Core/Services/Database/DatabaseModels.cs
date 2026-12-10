@@ -733,6 +733,9 @@ internal sealed record DatabaseColumnInfo(
     /// computed when it is read, never stored. <see langword="false" /> for a stored one, and for every column below 18.
     /// </summary>
     public bool GeneratedVirtual { get; init; }
+
+    /// <summary>What the catalog says of the column's type beyond its spelling (a uuid's version, a size left undeclared), or <see langword="null" /> when the studio knows nothing more.</summary>
+    public ColumnTypeNote? TypeNote { get; init; }
 }
 
 /// <summary>Where a relation's row key came from.</summary>

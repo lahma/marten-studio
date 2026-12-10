@@ -122,6 +122,37 @@ public class TableRowLiveTests(TableRowLiveTests.Fixture fixture) : IClassFixtur
     }
 
     /// <summary>
+    /// CT-1: the kit carries the engine's type note from the catalog read to each column of a page - a uuid's version from its
+    /// default, "any length" for a varchar with no size - and a column the catalog says nothing more about carries none.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_columns_type_note_reaches_the_pages_column()
+    {
+        await fixture.ExecuteAsync("drop table if exists legacy.type_note_probe");
+        await fixture.ExecuteAsync(
+            "create table legacy.type_note_probe (id uuid primary key default gen_random_uuid(), label varchar, code varchar(8), amount numeric)");
+        await fixture.ExecuteAsync("insert into legacy.type_note_probe (label, code, amount) values ('a', 'b', 1)");
+
+        try
+        {
+            await using RowsHost host = fixture.Host(static options => options.BrowsableSchemas.Add("*"));
+
+            TableRowPage page = await host.RowsAsync(x => x.ListRowsAsync(RowsHost.Scope, "legacy", "type_note_probe", new TableRowRequest(), Token));
+
+            page.Refusal.Should().Be(DatabaseRefusal.None, page.Reason);
+
+            page.Columns.Single(static x => x.Name == "id").TypeNote!.Label.Should().Be("v4");
+            page.Columns.Single(static x => x.Name == "label").TypeNote!.Label.Should().Be("any length");
+            page.Columns.Single(static x => x.Name == "code").TypeNote.Should().BeNull("a declared length needs no note");
+            page.Columns.Single(static x => x.Name == "amount").TypeNote!.Label.Should().Be("any precision");
+        }
+        finally
+        {
+            await fixture.ExecuteAsync("drop table if exists legacy.type_note_probe");
+        }
+    }
+
+    /// <summary>
     /// Above <c>ExactCountThreshold</c>, a filter or sort no index serves is withheld until "Run anyway" -
     /// the documents list's rule - with the SQL there to read and nothing run.
     /// </summary>

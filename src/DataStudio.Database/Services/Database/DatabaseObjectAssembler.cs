@@ -298,6 +298,7 @@ internal static class DatabaseObjectAssembler
             PgVector.Column(column.TypeExtension, column.BaseTypeName, column.TypeModifier))
         {
             GeneratedVirtual = column.Generated == CatalogGeneratedKind.Virtual,
+            TypeNote = column.TypeNote,
         })];
 
         return new DatabaseObjectDetail(

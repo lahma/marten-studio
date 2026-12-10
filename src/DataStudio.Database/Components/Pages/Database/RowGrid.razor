@@ -98,6 +98,10 @@
                         </span>
                         <span class="ms-row-col-meta">
                             <span class="ms-row-col-type">@column.Type</span>
+                            @if (column.TypeNote is { } note)
+                            {
+                                <span class="ms-db-badge" title="@note.Title">@note.Label</span>
+                            }
                             @if (column.KeyPosition is { } keyPosition)
                             {
                                 <span class="ms-row-pk" title="@KeyTitle(page, keyPosition)">@(keyCount > 1 ? "PK " + keyPosition.ToString(System.Globalization.CultureInfo.InvariantCulture) : "PK")</span>
@@ -205,6 +209,10 @@
                                         <dt class="ms-row-preview-name">
                                             <span class="ms-row-kv-name">@column.Name</span>
                                             <span class="ms-row-col-type">@column.Type</span>
+                                            @if (column.TypeNote is { } previewNote)
+                                            {
+                                                <span class="ms-db-badge" title="@previewNote.Title">@previewNote.Label</span>
+                                            }
                                         </dt>
                                         <dd class="ms-row-preview-value">
                                             <RowValue Schema="@Schema"

@@ -103,6 +103,11 @@ catalog and the statistics views only, so nothing here locks what it lists:
   statement per snapshot reads every session shown, never one a row. The function checks no role (a role in no monitoring
   role reads another's backend, as it reads `pg_stat_io`), so the gate is the studio's, not the server's.
 
+- **`uuidv4()` and `uuidv7()` defaults**, which 18 adds as built-ins (`uuidv7()` also takes an interval to shift its
+  timestamp): the database browser badges a `uuid` column whose default calls one `v4` or `v7`, on the Columns tab, in the
+  Rows tab's headers and in row detail. Below 18 the functions do not exist, and a `gen_random_uuid()` default (a built-in
+  from 13) is badged `v4`; an extension's generator (uuid-ossp, pgcrypto) is badged from the extension the catalog records for it.
+
 **On 19 you also get** a `stats_reset` per table and per index, autovacuum's own score for each table
 (`pg_stat_autovacuum_scores`), multixact usage (`pg_get_multixact_stats()`) and the `pg_stat_lock` view. The studio also
 knows what else 19 changes: JIT is off by default (so the JIT-share check usually has nothing to judge),

@@ -364,7 +364,11 @@ internal sealed record TableRowColumn(
     IndexVerdictLevel Index,
     string IndexReason,
     string? Comment,
-    PgVectorColumn? Vector = null);
+    PgVectorColumn? Vector = null)
+{
+    /// <summary>What the catalog says of the column's type beyond its spelling (a uuid's version, a size left undeclared), or <see langword="null" /> when the studio knows nothing more.</summary>
+    public ColumnTypeNote? TypeNote { get; init; }
+}
 
 /// <summary>One row of a page.</summary>
 /// <param name="Key">

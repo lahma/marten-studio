@@ -1,4 +1,5 @@
 using DataStudio.Marten.Tests.Conventions;
+using DataStudio.Postgres.Services.Database;
 using DataStudio.Postgres.Services.Postgres;
 
 namespace DataStudio.Postgres.Tests.Conventions;
@@ -23,7 +24,11 @@ public class WordsTests
     /// </summary>
     [Fact]
     public Task The_engines_own_words_are_pinned() =>
-        Verify(WordsSnapshot.OfStudioText(PostgresText.DiagnosticsInstance, "PostgresDiagnosticsOptions.ReadOnly"), extension: "txt")
+        Verify(
+                WordsSnapshot.OfStudioText(PostgresText.DiagnosticsInstance, "PostgresDiagnosticsOptions.ReadOnly")
+                + "\n# PostgresTypeWords (what the database browser says of a column's type)\n\n"
+                + WordsSnapshot.OfStatic(typeof(PostgresTypeWords)),
+                extension: "txt")
             .UseDirectory("../Verify")
             .UseFileName("WordsTests_DataStudioPostgresDiagnostics");
 }
