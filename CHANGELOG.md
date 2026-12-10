@@ -1,3 +1,87 @@
+# 2.0.7
+
+2.0.7 moves the supported PostgreSQL floor to 15 and fixes health checks, index advice, plan insights and database-browser verdicts that
+were wrong, among them the ones issues #179 to #186, #189, #190 and #192 report. No public type or member moves; the seven packages are at 2.0.7.
+
+- **Postgres and Marten modules and the engine:** the supported PostgreSQL floor is 15: 14 reached its end of life on 2026-11-12. The
+  Overview, the Marten store page and S01 now say a 14 server is below the floor; nothing is refused, and the studio still reads 14 read by
+  read, as it reads 13. Every release is now tested on PostgreSQL 19.0, released, instead of its release candidate, and S01 holds 19's
+  published end of life, 2031-11-19 (it said 2031-11-13, the policy's projection, while 19 was planned).
+- **Fix, Marten module, plan insights P26 and P27:** an index counts as serving a JSON filter only when it starts with exactly the expression
+  the filter tests (#186). `Index(x => x.Email, i => i.Casing = Lower)` no longer silences P26 on a plain `data ->> 'Email' = ...`, nor does a
+  composite index with the member second; a partial index counts only when the scan's conditions include its predicate, and a conjoined
+  type's leading `tenant_id` is passed over. Containment on a member (Marten's `Any()` on a child collection) asks for
+  `GinIndexJsonDataMember(...)`; a key-existence test on a member (`IsOneOf` on a collection of strings) says why no single line serves it,
+  instead of offering a b-tree. A member's GIN index no longer counts for containment on the whole document, in P26 or P27, and P27 reports a
+  member GIN index that a containment test on that member did not use.
+- **Fix, Postgres and Marten modules and the engine:** of two unique indexes on the same keys, T04 now reports the one that can be dropped
+  (#184, every release since 0.4). It never reports one a foreign key depends on, or the table's replica identity (dropping that index
+  succeeds, and leaves every `UPDATE` and `DELETE` on a published table failing); it reports a constraint's index only when the other is
+  held, and then says `ALTER TABLE ... DROP CONSTRAINT`, since Postgres refuses `DROP INDEX` on it. It used to report the name that sorted
+  last, which was usually the constraint's index: `DROP INDEX` cannot remove it, and a foreign key may depend on it. An index whose cover only
+  adds `INCLUDE` columns is no longer called an exact duplicate. An index whose keys run the other way, and a hash index beside a b-tree, are
+  still not reported, on purpose.
+- **Fix, Postgres and Marten modules and the engine:** T01 no longer reports sequential scans that were an index build or a table rewrite
+  (#183, every release since 0.4). `CREATE INDEX [CONCURRENTLY]`, `REINDEX`, `VACUUM FULL`, `CLUSTER` and a rewriting `ALTER TABLE` read the
+  table sequentially and count in `seq_scan`, so a migration's builds, or T25's `REINDEX` remedy, could pass T01's line on their own: a
+  `REINDEX TABLE` and one `CREATE INDEX CONCURRENTLY` read a 300,000-row table four times. T01 now judges a table only from the second
+  sample after the advisor last saw its storage change, or a build run; the row counts the large tables that were rebuilt and are waiting
+  for their second sample, and a finding says what it left out.
+- **Fix, Marten module, plan insight P26:** a plain plan the studio planned itself - Query's Mode A and LINQ mode, the console's Explain, the
+  Statements drill-in, What if? - is judged by the planner's estimate against the document table's row estimate (`reltuples`, one catalog
+  read that locks nothing, under the store policy already checked), as a plan the Plan page runs already was. A small collection, or a
+  filter expected to keep most of the table, gets no Warning there any more. A pasted plan reads nothing and keeps the older rule, and the
+  message says which estimate it was judged by, or that there was none (#189).
+- **Plan insights P04, P10, P26 and P28:** a count multiplied over more than one loop reads "about N", or "at most N" where the per-loop count
+  was printed as zero, since `EXPLAIN ANALYZE` rounds each loop's count (#189).
+- **Fix, Postgres and Marten modules, plan insight P17:** it is quiet when the table has an index on the same function or cast of the column,
+  read from the index's stored expression without a deparse; it judges only a node that reads 100,000 rows or more, so a one-row lookup's
+  residual `lower(email) = $2` is no longer a Warning; and a domain column cast to its base type is no wrapper (#185).
+- **Fix, Postgres and Marten modules and the engine:** T04 and T05 no longer advise, between them, dropping both of two indexes that lead with
+  the same columns (#192, every release since 0.4). With `(a)` scanned and `(a, b)` never scanned, T04 called `(a)` redundant to `(a, b)`
+  and T05 called `(a, b)` unused; following both left no index on `a`, and on a foreign key T15 then asked for one. T04 now does not report
+  an index whose only cover T05 reports, and says so in its row, and T05's finding names the index to keep.
+- **Fix, Postgres and Marten modules:** the database browser's row view counts the rows that point at a row, and gives a search a green
+  verdict, where the only index on the key is a partial one that leaves out only NULL keys (`WHERE parent_id IS NOT NULL`): its `=` never
+  matches a NULL, so the index serves it. It said "no index leads with parent_id" and left a large table's inbound references uncounted
+  (#190, since #177 taught T15 and the Keys badge the same).
+- **Fix, Marten module, index advice:** the Documents search, LINQ mode, T02's statement advisor and P26 judge the expression each statement
+  compares, by the index's access method, operator class, collation and partial predicate (#186). LINQ mode tells `x.Name.ToLower()` from
+  `x.Name` and leaves a collection's element tests to the plan; a `LIKE` prefix is said to need `text_pattern_ops`, the C collation or a
+  trigram index, with the line for the first, and any other pattern a trigram index; a duplicated member read from the JSON is told to compare
+  its column; a not-equal or `NOT LIKE` test is no longer given a line that cannot help; P26 no longer misjudges a filter longer than 8,000
+  characters, and P27 counts a partial GIN index only where the scan's conditions include its predicate. On a large collection, a Documents
+  search on a member that is not duplicated now asks for Run anyway, which reads every document, as the search always did: a computed index
+  never served it, and a duplicated field does.
+- **Fix, Postgres and Marten modules and the engine:** T15, the database browser's Keys badge and T05's guard for an index a foreign key
+  needs no longer count an index whose column has another collation than the table's column - the lookup compares in the column's own
+  collation and Postgres uses no other, not even the database's own named explicitly - and a key whose lookup casts its column, such as an
+  `integer` column pointing at `numeric`, is reported as having no usable index, with no remedy, the cast it compares through, and what
+  would serve it; the T15 what-if is not offered for it (#179, every release since 0.5).
+- **Postgres and Marten modules and the engine:** T15's evidence says over what period the referenced table's deletes were counted - since when
+  this database's counters provably count, and for how long, or that they look reset - and, for a key into a table nothing has deleted from in
+  that time, that its lookup has not run and runs once per deleted row at the first delete. T15 stays a Warning there: a purge or a retention
+  job is when the missing index hurts most, and no counter sees one coming (#180).
+- **Fix, Postgres and Marten modules and the engine:** the health sweep's own catalog reads run with JIT off where the server has it on. On a
+  server with JIT available (on by default from PostgreSQL 12 to 18, and the official images ship it) each large read was JIT-compiled on every
+  sweep - about 90% of its time, seconds of the database server's CPU once a minute while a Health or Overview page is open (measured on 18 with
+  2,000 partitions: the index read from about 2 s to 0.19 s). The setting is local to the studio's own read-only transaction and set only where
+  JIT is on; the server's JIT settings, as the Server page and the snapshot report them, and where they come from, are unchanged, and a
+  visitor's own statements in the console and on the Plan page still run with the server's JIT.
+- **Fix, Marten module, plan insights:** P26 reads a plan's filter in linear time. A pasted plan with a filter of several megabytes made it copy
+  the filter once per JSON member it named, which could hold one circuit's CPU for seconds or minutes; a condition of more than 1,000,000
+  characters is no longer judged, and a pattern timeout leaves out what was not read instead of failing the plan's insights.
+- **Fix, Postgres and Marten modules:** the database browser's row view counts an index only in the column's own collation, the one its
+  comparison and its sort use: an index in another collation (`COLLATE "C"` on a column of the database's collation) no longer gives a search a
+  green verdict, or an inbound count a table it would read whole. A `!=` search is red, since no index serves a not-equal comparison: on a
+  large table it waits for Run anyway instead of reading every row. A column's sort tooltip no longer says a partial index that leaves out the
+  NULL rows serves an unfiltered sort.
+- **Fix, Postgres and Marten modules and the engine:** T25's key-width screen reads an expression key's width from the statistics Postgres
+  keeps under the index's own name, where it guessed 32 bytes and called a bloat-free `lower(c)` index over long text 5 times too big; and a
+  partitioned index's widths from its largest partitions' statistics (autovacuum never analyses a partitioned parent, so every key was
+  guessed). Where the reading role may not see those statistics - an expression's are the table owner's, a partition's need `SELECT` on it -
+  the guess stays, and the evidence now says so (#182, every release since 0.5).
+
 # 2.0.6
 
 2.0.6 fixes two answers of the studio's forward of the host's files under its path, and index advice the health advisor and the plan insights
