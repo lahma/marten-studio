@@ -5,6 +5,12 @@ using System.Text;
 
 namespace DataStudio.Kafka.Integration.Tests.Support;
 
+/// <summary>A client certificate, in the two shapes the two drivers take.</summary>
+/// <param name="Certificate">The certificate with its key, from a PKCS#12 round trip (a Dekaf <c>TlsConfig.ClientCertificate</c>).</param>
+/// <param name="CertificatePem">The certificate as PEM text (librdkafka's <c>ssl.certificate.pem</c>).</param>
+/// <param name="KeyPem">The private key as PEM text (librdkafka's <c>ssl.key.pem</c>).</param>
+internal sealed record ClientCertificate(X509Certificate2 Certificate, string CertificatePem, string KeyPem);
+
 /// <summary>
 /// A certificate authority and a broker certificate it signed, generated in the test process with <see cref="CertificateRequest" /> (310-E, #109 10: no package, no file kept): the CA's public certificate is what the
 /// clients trust, and the broker's private key and chain are one PEM file for the broker's PEM keystore.
@@ -29,6 +35,37 @@ internal sealed class TlsTestCertificates : IDisposable
 
     /// <summary>The CA's certificate as a file: librdkafka's <c>ssl.ca.location</c>.</summary>
     public string CaFile => caFile;
+
+    /// <summary>The CA's certificate as PEM text, for a broker's PEM truststore.</summary>
+    public byte[] CaPem => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(ca.ExportCertificatePem() + "\n");
+
+    /// <summary>
+    /// A client certificate for <paramref name="name" /> signed by the CA (<c>CN={name}</c>, the client-authentication usage), as the .NET certificate a Dekaf client takes and as the PEM texts librdkafka takes. The .NET certificate is
+    /// loaded from a PKCS#12 round trip: measured on Windows, a certificate whose key is ephemeral (from <c>CreateFromPemFile</c> or <c>CopyWithPrivateKey</c>) fails the TLS handshake, because SChannel cannot use an ephemeral key for client authentication.
+    /// </summary>
+    /// <param name="name">The principal's name: the certificate's common name.</param>
+    public ClientCertificate CreateClient(string name)
+    {
+        // Inside the CA's own validity, whatever the clock read when it was made.
+        DateTimeOffset notBefore = ca.NotBefore.AddMinutes(1);
+        DateTimeOffset notAfter = ca.NotAfter.AddMinutes(-1);
+
+        using RSA key = RSA.Create(2048);
+        CertificateRequest request = new("CN=" + name, key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(certificateAuthority: false, hasPathLengthConstraint: false, pathLengthConstraint: 0, critical: true));
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, critical: true));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.2")], critical: false));
+        request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, critical: false));
+
+        byte[] serial = new byte[8];
+        RandomNumberGenerator.Fill(serial);
+        serial[0] &= 0x7F;
+
+        using X509Certificate2 signed = request.Create(ca, notBefore, notAfter, serial);
+        using X509Certificate2 withKey = signed.CopyWithPrivateKey(key);
+
+        return new ClientCertificate(X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null), signed.ExportCertificatePem(), key.ExportPkcs8PrivateKeyPem());
+    }
 
     /// <summary>The CA's public certificate alone, for a client that takes certificates and not a file (the Dekaf driver's internal seam): made once, and disposed with these certificates.</summary>
     public X509Certificate2Collection Roots => roots;

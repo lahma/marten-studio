@@ -83,13 +83,14 @@ internal sealed class EngineHarness : IAsyncDisposable
         Action<KafkaEngineOptions>? configure = null) =>
         Build(null, null, catalogTimeToLive, configure, client, null);
 
-    /// <summary>The engine over the real Dekaf wire, for a live cluster: the neutral connection and <c>UseDekaf()</c>.</summary>
+    /// <summary>The engine over the real Dekaf wire, for a live cluster: the neutral connection and <c>UseDekaf()</c>, with the driver's own authentication (<c>AddCluster(key, connection, authentication)</c>) when one is given.</summary>
     public static EngineHarness ForDekaf(
         KafkaConnection connection,
         TimeSpan? catalogTimeToLive = null,
         Action<KafkaEngineOptions>? configure = null,
-        X509Certificate2Collection? trustedRoots = null) =>
-        Build(null, null, catalogTimeToLive, configure, new ClientConfig(), null, connection, trustedRoots);
+        X509Certificate2Collection? trustedRoots = null,
+        KafkaDekafAuthentication? authentication = null) =>
+        Build(null, null, catalogTimeToLive, configure, new ClientConfig(), null, connection, trustedRoots, authentication);
 
     /// <summary>Adds the cluster of a live suite to the options with the driver it runs on.</summary>
     /// <param name="options">The engine's options.</param>
@@ -97,12 +98,21 @@ internal sealed class EngineHarness : IAsyncDisposable
     /// <param name="connection">The same broker, client-neutral.</param>
     /// <param name="driver">The driver.</param>
     /// <param name="trustedRoots">The roots the Dekaf driver trusts in addition to the system's (its internal seam); <see langword="null" /> for a broker with no TLS.</param>
-    public static void AddLiveCluster(KafkaEngineOptions options, ClientConfig client, KafkaConnection connection, KafkaDriverKind driver, X509Certificate2Collection? trustedRoots = null)
+    /// <param name="authentication">The Dekaf driver's own authentication for the cluster; <see langword="null" /> for the neutral connection alone.</param>
+    public static void AddLiveCluster(KafkaEngineOptions options, ClientConfig client, KafkaConnection connection, KafkaDriverKind driver, X509Certificate2Collection? trustedRoots = null, KafkaDekafAuthentication? authentication = null)
     {
         if (driver == KafkaDriverKind.Dekaf)
         {
             options.UseDekaf(o => o.TrustedRoots = trustedRoots);
-            options.AddCluster(ClusterKey, connection);
+
+            if (authentication is not null)
+            {
+                options.AddCluster(ClusterKey, connection, authentication);
+            }
+            else
+            {
+                options.AddCluster(ClusterKey, connection);
+            }
         }
         else
         {
@@ -118,7 +128,8 @@ internal sealed class EngineHarness : IAsyncDisposable
         ClientConfig client,
         Action<KafkaClusterBuilder>? cluster,
         KafkaConnection? neutral = null,
-        X509Certificate2Collection? trustedRoots = null)
+        X509Certificate2Collection? trustedRoots = null,
+        KafkaDekafAuthentication? authentication = null)
     {
         CapturingLoggerProvider logs = new();
         TimeProvider time = clock ?? TimeProvider.System;
@@ -128,7 +139,15 @@ internal sealed class EngineHarness : IAsyncDisposable
         if (neutral is not null)
         {
             options.UseDekaf(o => o.TrustedRoots = trustedRoots);
-            options.AddCluster(ClusterKey, neutral, cluster);
+
+            if (authentication is not null)
+            {
+                options.AddCluster(ClusterKey, neutral, authentication, cluster);
+            }
+            else
+            {
+                options.AddCluster(ClusterKey, neutral, cluster);
+            }
         }
         else
         {

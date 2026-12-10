@@ -64,9 +64,10 @@ public class PublicApiTest
 
     /// <summary>The Dekaf driver's public types by name, so an extra one fails with its name rather than a diff.</summary>
     [Fact]
-    public void The_dekaf_driver_public_types_are_exactly_these_two()
+    public void The_dekaf_driver_public_types_are_exactly_these_three()
     {
         Dekaf.GetExportedTypes().Select(static type => type.FullName!).Order(StringComparer.Ordinal).Should().Equal(
+            "DataStudio.Kafka.KafkaDekafAuthentication",
             "DataStudio.Kafka.KafkaDekafExtensions",
             "DataStudio.Kafka.KafkaDekafOptions");
     }

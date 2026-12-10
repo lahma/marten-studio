@@ -21,7 +21,7 @@ group joined.
   (`DataStudio`) and the engine, and references no database module, no diagnostics engine and no Npgsql.
 - `DataStudio.Kafka.Core`: the engine, with no ASP.NET Core and no Kafka client (it comes with `DataStudio.Kafka`).
 - `DataStudio.Kafka.Confluent`: the Confluent.Kafka driver, the client the module reads with: `AddCluster`, `OAuthBearerTokenRefresh` and `UseConfluent()`, extension methods in namespace `DataStudio.Kafka` (add `using DataStudio.Kafka;` where you call them). Add the package beside `DataStudio.Kafka`.
-- `DataStudio.Kafka.Dekaf`: the Dekaf driver, over Dekaf 1.31.0 or later: `UseDekaf()`, an extension method in namespace `DataStudio.Kafka`. Add it beside `DataStudio.Kafka` instead of the Confluent package; it reads the client-neutral connection (servers, TLS, PLAIN or SCRAM), with client telemetry off.
+- `DataStudio.Kafka.Dekaf`: the Dekaf driver, over Dekaf 1.31.0 or later: `UseDekaf()` and `AddCluster(key, connection, KafkaDekafAuthentication)` (a client certificate, OAuth bearer, AWS MSK IAM or GSSAPI), extension methods in namespace `DataStudio.Kafka`. Add it beside `DataStudio.Kafka` instead of the Confluent package; it reads the client-neutral connection (servers, TLS, PLAIN or SCRAM) and that authentication, with client telemetry off.
 - `DataStudio.Kafka.Wolverine`: `k.UseWolverineKafka()` lists a Wolverine application's clusters and topics; a Wolverine host also calls `k.UseDekaf()` or `k.UseConfluent()`.
 
 Every capability is off by default (`SearchRecords`, `ReadPayloads`, `ExportRecords`, `LiveTail`), and each is asked of
