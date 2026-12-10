@@ -2,6 +2,13 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Marten module, plan insight P26:** a plain plan the studio planned itself - Query's Mode A and LINQ mode, the console's Explain, the
+  Statements drill-in, What if? - is judged by the planner's estimate against the document table's row estimate (`reltuples`, one catalog
+  read that locks nothing, under the store policy already checked), as a plan the Plan page runs already was. A small collection, or a
+  filter expected to keep most of the table, gets no Warning there any more. A pasted plan reads nothing and keeps the older rule, and the
+  message says which estimate it was judged by, or that there was none (#189).
+- **Plan insights P04, P10, P26 and P28:** a count multiplied over more than one loop reads "about N", or "at most N" where the per-loop count
+  was printed as zero, since `EXPLAIN ANALYZE` rounds each loop's count (#189).
 - **SQLite module:** a column of an ordinary (not `STRICT`) table whose declared type is not one of SQLite's own names (`INT`, `INTEGER`,
   `TEXT`, `REAL`, `BLOB`, `NUMERIC`) is badged with the affinity SQLite gives it by its rules for a declared type: `VARCHAR(40)` is TEXT,
   `UUID`, `DATETIME` and `BOOLEAN` are NUMERIC, and a column with no type is BLOB. The badge's title says what that affinity stores and that
