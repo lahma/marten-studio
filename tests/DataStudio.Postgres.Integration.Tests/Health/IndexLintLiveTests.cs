@@ -432,8 +432,57 @@ public class IndexLintLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>
-    /// #178: a lock on one partition is the table's (the sweep's lock read rolls it up to the root), so the table is left out and
-    /// counted, and no partition's index is deparsed behind it: the sweep does not wait.
+    /// #178, REVIEW-FK-4 F1: the documented online procedure, half done - <c>CREATE INDEX ... ON ONLY</c> (invalid until every
+    /// partition has one attached), one partition's index attached, the other's built and not yet attached. Postgres plans the
+    /// lookup on both partitions' indexes, so the key is covered; the attached one is returned as a partition row, because the table's
+    /// own index holding it is still invalid, and once the last is attached the table's own index holds them both.
+    /// </summary>
+    [PostgresFact]
+    [HealthQuiet("T15")]
+    public async Task A_partitioned_index_still_invalid_halfway_through_ON_ONLY_does_not_hide_the_indexes_attached_to_it()
+    {
+        const string schema = "ps_lint_t15_178_only";
+        await using StudioHost host = await HostAsync(schema);
+
+        await ExecuteAsync(
+            "create table ps_lint_t15_178_only.parent (id int primary key)",
+            "create table ps_lint_t15_178_only.pchild (id int not null, parent_id int not null, note text not null, grp int not null) partition by list (grp)",
+            "create table ps_lint_t15_178_only.pchild_1 partition of ps_lint_t15_178_only.pchild for values in (1)",
+            "create table ps_lint_t15_178_only.pchild_2 partition of ps_lint_t15_178_only.pchild for values in (2)",
+            "alter table ps_lint_t15_178_only.pchild add constraint pchild_parent_fkey foreign key (parent_id) references ps_lint_t15_178_only.parent (id)",
+            "insert into ps_lint_t15_178_only.parent select g from generate_series(1, 1000) g",
+            "insert into ps_lint_t15_178_only.pchild (id, parent_id, note, grp) select g, 1 + g % 1000, 'note ' || g, 1 + g % 2 from generate_series(1, 250000) g",
+            "create index pchild_pid on only ps_lint_t15_178_only.pchild (parent_id)",
+            "create index concurrently pchild_1_pid on ps_lint_t15_178_only.pchild_1 (parent_id)",
+            "create index concurrently pchild_2_pid on ps_lint_t15_178_only.pchild_2 (parent_id)",
+            "alter index ps_lint_t15_178_only.pchild_pid attach partition ps_lint_t15_178_only.pchild_1_pid");
+        await ExecuteAsync("analyze ps_lint_t15_178_only.pchild", "analyze ps_lint_t15_178_only.parent");
+
+        IReadOnlyList<DataStudio.Postgres.Internal.Sql.HealthIndexRow> half = await ReadIndexRowsAsync(schema, "pchild");
+        half.Single(static x => x.Partition is null).IsValid.Should().BeFalse("ON ONLY: invalid until every partition has an index attached");
+        half.Where(static x => x.Partition is not null).Select(static x => (x.Partition, x.AttachedElsewhere)).Should()
+            .BeEquivalentTo([("pchild_1", true), ("pchild_2", false)], "the attached one is returned too: the table's own index is not valid yet");
+
+        (await GenericLookupPlanAsync(schema + ".pchild", "integer", only: false)).Should().Contain("pchild_1_pid").And.Contain("pchild_2_pid");
+        OnTable(await ReportAsync(host), "T15", schema + ".pchild").Should().BeEmpty("Postgres uses both partitions' indexes");
+        (await BrowserCoveredAsync(schema, "pchild")).Should().BeTrue();
+
+        await ExecuteAsync("alter index ps_lint_t15_178_only.pchild_pid attach partition ps_lint_t15_178_only.pchild_2_pid");
+
+        IReadOnlyList<DataStudio.Postgres.Internal.Sql.HealthIndexRow> done = await ReadIndexRowsAsync(schema, "pchild");
+        done.Should().ContainSingle().Which.IsValid.Should().BeTrue("every partition has one attached: the table's own index now holds them");
+
+        await using StudioHost after = Host(postgres.ConnectionString, schema);
+        OnTable(await ReportAsync(after), "T15", schema + ".pchild").Should().BeEmpty();
+        (await BrowserCoveredAsync(schema, "pchild")).Should().BeTrue();
+        host.Logs.WarningsOrWorse.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// #178: a lock on one partition that carries an index of its own, which no index of the table holds, makes the table a locked
+    /// one (<c>partition_locked</c> in the index read), so the table is left out and counted, and that index is not deparsed behind
+    /// the lock: the sweep does not wait. (The sweep's lock read lists the relations as they are locked; nothing rolls a partition's
+    /// lock up to its table.)
     /// </summary>
     [PostgresFact]
     [HealthQuiet("T15")]

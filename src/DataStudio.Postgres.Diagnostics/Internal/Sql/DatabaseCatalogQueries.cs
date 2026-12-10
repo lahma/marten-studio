@@ -87,16 +87,28 @@ internal static class DatabaseCatalogQueries
 {
     /// <summary>
     /// Leaves <c>pg_catalog</c> alone on the <c>search_path</c> for the rest of the transaction, so every
-    /// deparsed name outside it is printed with its schema. A constant, with no parameter at all.
+    /// deparsed name outside it is printed with its schema, and - where it is <c>on</c> - pins <c>jit</c> to <c>off</c>
+    /// for it. A constant, with no parameter at all.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Every statement here already qualifies every built-in function and table it names, which is what
     /// makes this safe to run first: nothing below relies on the reading role's own path. The setting is
     /// local to the transaction, which the read-only session always rolls back.
+    /// </para>
+    /// <para>
+    /// <b><c>jit</c> is pinned to <c>off</c> as the health runner pins it</b> (<see cref="HealthSessionQueries" />, JIT-1, and
+    /// its remark there, which holds here word for word, the condition included): a catalog statement's cost estimate can cross
+    /// <c>jit_above_cost</c> on a database of a few hundred partitioned tables - the foreign-key read's did, 1.4 s of compile for a
+    /// 90 ms read on 18.7 - and the compile is the whole cost. It changes no result. No read run under this pin reports <c>jit</c>
+    /// to a visitor (the Server page reads the setting through the health runner's own path, never through here), so nothing needs
+    /// the setting's reset value.
+    /// </para>
     /// </remarks>
     internal const string PinSearchPathSql =
         """
-        select pg_catalog.set_config('search_path', 'pg_catalog', true)
+        select pg_catalog.set_config('search_path', 'pg_catalog', true),
+               case when pg_catalog.current_setting('jit') = 'on' then pg_catalog.set_config('jit', 'off', true) end
         """;
 
     /// <summary>
@@ -550,7 +562,7 @@ internal static class DatabaseCatalogQueries
                 held (relid) as (
                     select hx.indexrelid
                     from pg_catalog.pg_index hx
-                    where cl.relkind = 'p' and hx.indrelid = con.conrelid
+                    where cl.relkind = 'p' and hx.indrelid = con.conrelid and hx.indisvalid
                     union all
                     select inh.inhrelid
                     from held h
@@ -564,7 +576,7 @@ internal static class DatabaseCatalogQueries
                     select x2.*, lt.oid
                     from leaf_tree t
                     join pg_catalog.pg_class lt on lt.oid = t.relid and lt.relkind = 'r'
-                    join pg_catalog.pg_index x2 on x2.indrelid = lt.oid
+                    cross join lateral (select xi.* from pg_catalog.pg_index xi where xi.indrelid = lt.oid offset 0) x2
                     where cl.relkind = 'p' and x2.indexrelid not in (select h.relid from held h)
                 )
                 select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(

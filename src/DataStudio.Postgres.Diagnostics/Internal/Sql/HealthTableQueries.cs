@@ -1099,8 +1099,10 @@ internal static class HealthTableQueries
     /// <c>CONCURRENTLY</c> on each partition and never attached is invisible to the table's own indexes, though Postgres plans
     /// the foreign-key lookup on it. Each judged partitioned table's leaf partitions are walked through <c>pg_inherits</c>
     /// (<c>leaf_tree</c>), and an index on one is returned, as a row of its own, unless it is reached through <c>pg_inherits</c>
-    /// from one of the table's own indexes (<c>held</c>): <c>relispartition</c> is not the test, since an index attached to a
-    /// sub-partitioned partition's own partitioned index has it too. Such a row names the judged table (<c>nspname</c>,
+    /// from one of the table's own <em>valid</em> indexes (<c>held</c>): <c>relispartition</c> is not the test, since an index
+    /// attached to a sub-partitioned partition's own partitioned index has it too, and a partitioned index is valid only once every
+    /// partition has one attached, so one attached to a partitioned index still invalid - halfway through <c>CREATE INDEX ... ON
+    /// ONLY</c> - is returned, as Postgres plans the lookup on it. Such a row names the judged table (<c>nspname</c>,
     /// <c>table_name</c>, <c>root_oid</c>) and the partition (<c>rel_nspname</c>, <c>rel_name</c>, <c>table_oid</c>); every test against
     /// the lock snapshot and every walk of the table's tree uses <c>root_oid</c>. The lock snapshot lists the relations as they are
     /// locked, and the deparse of an index opens the table it is on: a partition's index is never deparsed behind somebody's lock
@@ -1177,7 +1179,7 @@ internal static class HealthTableQueries
             select x.indexrelid
             from listed l
             join pg_catalog.pg_index x on x.indrelid = l.oid
-            where l.relkind = 'p'
+            where l.relkind = 'p' and x.indisvalid
             union all
             select inh.inhrelid
             from held h
