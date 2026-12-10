@@ -66,9 +66,16 @@ internal static class IndexRedundancy
     /// <summary>Every redundant index among <paramref name="indexes" />, each with the index that covers it.</summary>
     /// <param name="indexes">Indexes on any number of tables; only indexes on the same table are compared.</param>
     /// <param name="keepRank">How much an index is worth keeping, for choosing between exact duplicates.</param>
+    /// <param name="mayCover">
+    /// Whether an index may be anyone's cover; <see langword="null" /> when every one may. One for which it answers
+    /// <see langword="false" /> is never a cover, and the tie-break between two exact duplicates applies only when both may
+    /// cover: of two where only the other may, the one that may not is reported, redundant to the other (T04 and T05 judge
+    /// together, so an index T05 reports is not the one T04 asks to keep).
+    /// </param>
     public static IReadOnlyList<RedundantIndex> Find(
         IReadOnlyList<HealthIndexRow> indexes,
-        Func<HealthIndexRow, int>? keepRank = null)
+        Func<HealthIndexRow, int>? keepRank = null,
+        Func<HealthIndexRow, bool>? mayCover = null)
     {
         ArgumentNullException.ThrowIfNull(indexes);
 
@@ -90,7 +97,7 @@ internal static class IndexRedundancy
 
                 foreach (HealthIndexRow other in onTable)
                 {
-                    if (ReferenceEquals(other, candidate) || !other.IsValid)
+                    if (ReferenceEquals(other, candidate) || !other.IsValid || (mayCover is not null && !mayCover(other)))
                     {
                         continue;
                     }
@@ -100,8 +107,12 @@ internal static class IndexRedundancy
                         continue;
                     }
 
-                    // Two exact duplicates cover each other; only the one that loses is reported.
-                    if (kind == RedundancyKind.Duplicate && Covers(candidate, other) is RedundancyKind.Duplicate && !Loses(candidate, other, rank))
+                    // Two exact duplicates cover each other; only the one that loses is reported - unless the candidate may not
+                    // cover, which leaves the other the only one that can, so the candidate goes.
+                    if (kind == RedundancyKind.Duplicate
+                        && Covers(candidate, other) is RedundancyKind.Duplicate
+                        && (mayCover is null || mayCover(candidate))
+                        && !Loses(candidate, other, rank))
                     {
                         continue;
                     }

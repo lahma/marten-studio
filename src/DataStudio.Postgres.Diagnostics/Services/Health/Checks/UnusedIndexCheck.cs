@@ -46,6 +46,27 @@ internal sealed record UnusedIndexFacts(
     public UsageWindowReading? Usage { get; init; }
 }
 
+/// <summary>An index <see cref="UnusedIndexCheck" /> reports, with what it was judged on.</summary>
+/// <param name="Index">The index.</param>
+/// <param name="Table">Its table's facts.</param>
+/// <param name="Writes">Inserts, updates and deletes the table has taken since the counters began.</param>
+/// <param name="LastScan">When it was last scanned, for one not scanned for a month; <see langword="null" /> for one never scanned.</param>
+internal sealed record UnusedIndexCandidate(IndexFacts Index, TableFacts Table, long Writes, DateTimeOffset? LastScan);
+
+/// <summary>
+/// Which indexes T05 reports: what <see cref="UnusedIndexCheck.Select" /> decides before a finding is worded, and T04 reads to
+/// judge the two checks together (#192).
+/// </summary>
+/// <param name="Usage">The window the verdict was judged over, or <see langword="null" /> when it was withheld.</param>
+/// <param name="Withheld">The status text of a withheld verdict (no window measured, or one too short or reset), or <see langword="null" />.</param>
+/// <param name="Reported">The indexes reported, in the order the facts hold them; empty when withheld.</param>
+/// <param name="KeptForKeys">How many unused indexes were kept because a foreign key needs them.</param>
+internal sealed record UnusedIndexSelection(
+    UsageWindow? Usage,
+    string? Withheld,
+    IReadOnlyList<UnusedIndexCandidate> Reported,
+    int KeptForKeys);
+
 /// <summary>Why a server's index scan counters may not hold every scan an index has had.</summary>
 internal enum ScansElsewhere
 {
@@ -133,19 +154,31 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
     /// <inheritdoc />
     public override async Task<UnusedIndexFacts> GatherAsync(HealthCheckContext context, CancellationToken cancellationToken)
     {
+        UnusedIndexFacts selection = await GatherSelectionAsync(context).ConfigureAwait(false);
+        (ScansElsewhere elsewhere, long? count) = await ReadElsewhereAsync(context).ConfigureAwait(false);
+
+        return selection with { Elsewhere = elsewhere, ElsewhereCount = count };
+    }
+
+    /// <summary>
+    /// What <see cref="Select" /> needs, from the sweep's shared reads, and nothing about scans counted elsewhere (that stays
+    /// <see cref="ScansElsewhere.None" />): it changes a finding's severity, never which indexes are reported. T04 reads this
+    /// to judge with T05, and so never makes the server, Aurora or replication reads (#192).
+    /// </summary>
+    internal static async Task<UnusedIndexFacts> GatherSelectionAsync(HealthCheckContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
         HealthIndexRead read = await HealthTables.IndexReadAsync(context).ConfigureAwait(false);
         IReadOnlyList<TableFacts> tables = await HealthTables.TablesAsync(context).ConfigureAwait(false);
         UsageWindowReading usage = await UsageGuard.ReadAsync(context).ConfigureAwait(false);
-
         IReadOnlyList<HealthForeignKeyRow> keys = await HealthTables.ForeignKeysAsync(context).ConfigureAwait(false);
-        (ScansElsewhere elsewhere, long? count) = await ReadElsewhereAsync(context).ConfigureAwait(false);
 
-        return new UnusedIndexFacts(context.Now, read.Indexes, tables, DatabaseStatistics.Of(tables), elsewhere)
+        return new UnusedIndexFacts(context.Now, read.Indexes, tables, DatabaseStatistics.Of(tables))
         {
             LockedTables = read.LockedTables,
             Usage = usage,
             Keys = keys,
-            ElsewhereCount = count,
         };
     }
 
@@ -324,22 +357,60 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
     /// <inheritdoc />
     public override HealthVerdict Evaluate(UnusedIndexFacts facts, HealthEvaluation evaluation)
     {
+        UnusedIndexSelection selection = Select(facts, evaluation);
+
+        if (selection.Usage is not { } usage)
+        {
+            return HealthVerdict.Quiet(HealthTables.WithLockedNote(selection.Withheld, facts.LockedTables));
+        }
+
+        // The indexes another index leads, which T04 would call redundant to a reported one but keeps instead (#192).
+        IReadOnlySet<HealthIndexRow> unused = RedundantIndexCheck.RowsOf(selection.Reported);
+        ILookup<HealthIndexRow, string> saved = RedundantIndexCheck.KeptForUnused(
+                [.. facts.Indexes.Where(x => !facts.LockedTables.Contains(x.Table.Key))],
+                unused)
+            .ToLookup<RedundantIndex, HealthIndexRow, string>(static x => x.CoveredBy, static x => x.Index.Name, ReferenceEqualityComparer.Instance);
+
+        List<HealthFinding> findings = [];
+
+        foreach (UnusedIndexCandidate item in selection.Reported)
+        {
+            findings.Add(Finding(item.Index, item.Table, item.Writes, item.LastScan, usage, facts, evaluation.TableRemedies, [.. saved[item.Index.Row].Order(StringComparer.Ordinal)]));
+        }
+
+        string? note = HealthTables.WithLockedNote(KeptNote(selection.KeptForKeys), facts.LockedTables);
+
+        return findings.Count == 0 ? HealthVerdict.Quiet(note) : new HealthVerdict(findings, note);
+    }
+
+    /// <summary>
+    /// Which indexes T05 reports, before any finding is worded: nothing while the window is unmeasured, too short or looks reset
+    /// (<see cref="UnusedIndexSelection.Withheld" />); otherwise every unused candidate on a table that takes enough writes, but
+    /// the ones a foreign key needs - each table's removals judged together. Pure, and shared with T04, which judges with it.
+    /// </summary>
+    /// <param name="facts">What the gatherer read.</param>
+    /// <param name="evaluation">The evaluation, whose statistics window the usage guard judges.</param>
+    internal static UnusedIndexSelection Select(UnusedIndexFacts facts, HealthEvaluation evaluation)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        ArgumentNullException.ThrowIfNull(evaluation);
+
         // Nothing to say how long the counters have counted: never a verdict over a window nobody measured.
         if (UsageGuard.For(facts.Usage, evaluation) is not { } usage)
         {
-            return HealthVerdict.Quiet(HealthTables.WithLockedNote(UsageGuard.NotRead, facts.LockedTables));
+            return new UnusedIndexSelection(null, UsageGuard.NotRead, [], 0);
         }
 
         if (usage.Withheld(UsageGuard.MinimumWindow) is { } withheld)
         {
-            return HealthVerdict.Quiet(HealthTables.WithLockedNote(withheld, facts.LockedTables));
+            return new UnusedIndexSelection(null, withheld, [], 0);
         }
 
         // Ordinal, as the set keys its tables: "Orders" and orders are two tables, and ignoring case threw on the second.
         Dictionary<string, TableFacts> tables = facts.Tables.ToDictionary(static x => x.Key, StringComparer.Ordinal);
         ILookup<string, IndexFacts> byTable = facts.Indexes.ToLookup(static x => x.Table.Key, StringComparer.Ordinal);
         ILookup<string, HealthForeignKeyRow> keysByTable = facts.Keys.ToLookup(static x => x.TableKey, StringComparer.Ordinal);
-        List<Reportable> reportable = [];
+        List<UnusedIndexCandidate> reportable = [];
 
         foreach (IndexFacts index in facts.Indexes)
         {
@@ -360,14 +431,14 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
                 continue;
             }
 
-            reportable.Add(new Reportable(index, table, writes, lastScan));
+            reportable.Add(new UnusedIndexCandidate(index, table, writes, lastScan));
         }
 
         // Judged together, per table: each removal is judged with the ones already reported gone, so two unscanned indexes that
         // each cover a key are not both advised away (the key would then be uncovered, and T15 would ask for the index back).
         HashSet<HealthIndexRow> kept = new(ReferenceEqualityComparer.Instance);
 
-        foreach (IGrouping<string, Reportable> group in reportable.GroupBy(static x => x.Index.Table.Key, StringComparer.Ordinal))
+        foreach (IGrouping<string, UnusedIndexCandidate> group in reportable.GroupBy(static x => x.Index.Table.Key, StringComparer.Ordinal))
         {
             HealthForeignKeyRow[] keys = [.. keysByTable[group.Key]];
 
@@ -378,7 +449,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
 
             List<IndexFacts> working = [.. byTable[group.Key]];
 
-            foreach (Reportable item in group
+            foreach (UnusedIndexCandidate item in group
                 .OrderBy(static x => x.Index.Row.KeyAttributes.Count)
                 .ThenByDescending(static x => x.Index.Row.Bytes)
                 .ThenBy(static x => x.Index.Row.Name, StringComparer.Ordinal))
@@ -394,22 +465,12 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             }
         }
 
-        List<HealthFinding> findings = [];
-
-        foreach (Reportable item in reportable)
-        {
-            if (!kept.Contains(item.Index.Row))
-            {
-                findings.Add(Finding(item.Index, item.Table, item.Writes, item.LastScan, usage, facts, evaluation.TableRemedies));
-            }
-        }
-
-        string? note = HealthTables.WithLockedNote(KeptNote(kept.Count), facts.LockedTables);
-
-        return findings.Count == 0 ? HealthVerdict.Quiet(note) : new HealthVerdict(findings, note);
+        return new UnusedIndexSelection(
+            usage,
+            null,
+            [.. reportable.Where(x => !kept.Contains(x.Index.Row))],
+            kept.Count);
     }
-
-    private sealed record Reportable(IndexFacts Index, TableFacts Table, long Writes, DateTimeOffset? LastScan);
 
     /// <summary>
     /// Whether dropping <paramref name="index" />, with the indexes of <paramref name="working" /> already gone, would leave one
@@ -485,6 +546,33 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         + "index scans: this primary's counters prove nothing about them, however long they have counted. Check "
         + "pg_stat_user_indexes on every standby before removing it. So this is Info, and stays Info.";
 
+    /// <summary>
+    /// What the finding says of the narrower indexes it saves: T04 would call each redundant to this one, and does not while this
+    /// one is reported here (#192). <paramref name="saved" /> is in name order; empty says nothing.
+    /// </summary>
+    internal static string KeepInstead(IReadOnlyList<string> saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+
+        if (saved.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        if (saved.Count == 1)
+        {
+            return " Drop this index rather than " + saved[0] + ", whose keys lead this one's: T04 would call " + saved[0]
+                + " redundant to this index, so it does not report it while this one is reported here - dropping both would leave "
+                + "neither for the lookups they share.";
+        }
+
+        string list = string.Join(", ", saved.Take(saved.Count - 1)) + " and " + saved[^1];
+
+        return " Drop this index rather than " + list + ", whose keys lead this one's: T04 would call each of them redundant to this "
+            + "index, so it does not report them while this one is reported here - dropping all of them would leave none for the "
+            + "lookups they share.";
+    }
+
     private static HealthFinding Finding(
         IndexFacts index,
         TableFacts table,
@@ -492,7 +580,8 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         DateTimeOffset? lastScan,
         UsageWindow usage,
         UnusedIndexFacts facts,
-        IHealthTableRemedies? remedies)
+        IHealthTableRemedies? remedies,
+        IReadOnlyList<string> saved)
     {
         long hot = table.Row.HotUpdates ?? 0;
         long maintained = (table.Row.Inserts ?? 0) + Math.Max(0, (table.Row.Updates ?? 0) - hot);
@@ -536,6 +625,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
                 + (lastScan is { } since
                     ? "No query has used it since " + TableText.When(since) + "."
                     : "No query has used it in " + UsageWindow.Age(usage.Length) + " of statistics.")
+                + KeepInstead(saved)
                 + (index.Origin == IndexOrigin.Undeclared
                     ? " Nothing declares it, so the next apply drops it anyway (AutoCreate.CreateOrUpdate is not additive)."
                     : string.Empty),
