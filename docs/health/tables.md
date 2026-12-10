@@ -1015,14 +1015,17 @@ predicate only tests the key's own columns for `IS NOT NULL`, alone or joined wi
 NULL` for a mostly-NULL key: the lookup's `=` never matches a NULL, so the planner proves the predicate - a generic plan
 included - and uses the index. Any other predicate is not counted, because it may leave out rows the lookup must find (as `WHERE NOT deleted`
 does). An index's column counts only in the column's own collation: the lookup compares in it, and the planner uses an index column whose collation is that one and no other - `(code COLLATE "C")` on a column of the database's collation is not used, nor is the database's own collation named explicitly. A key whose lookup casts its column - an `integer` column pointing at `numeric` or `double precision`, where no cross-type `=` exists - can use no index on the column, and is reported with no remedy: an index on the cast expression, or the referenced column's type, serves it. (`bigint`, a domain, `varchar` to `text` and `timestamp` to `timestamptz` are served.) A partitioned table's key is judged on the table itself (never a partition's clone, `conparentid = 0`) against its
-partitioned indexes, and where every partition-key column is one of the key's, those are left to partition pruning: the
+partitioned indexes and, partition by partition, any index built on a partition that none of them holds (an index
+built `CONCURRENTLY` on each partition and never attached): the key is covered when every partition has an index that covers
+it, and a finding counts the partitions that have none. A partition's columns are matched to the table's by name. Where every partition-key column is one of the key's, those are left to partition pruning: the
 key needs an index only on the rest.
 
 Catalog only: the keys and the indexes come from `pg_constraint` and `pg_index` as attribute numbers, never deparsed; a
 partial index's predicate is read as the stored node tree (`indpred::text`), which takes no lock. A
 table locked for a schema change is left out for the sweep and counted, as every index check does. A library's table is
 exempt (index design is the library's). The remedy is `CREATE INDEX CONCURRENTLY ON ... (columns)` for the host's own
-table (`CREATE INDEX` on a partitioned one, where `CONCURRENTLY` is not allowed - or `ON ONLY` and each partition's);
+table (`CREATE INDEX` on a partitioned one, where `CONCURRENTLY` is not allowed - or `ON ONLY` and each partition's - and it attaches each
+partition's matching index rather than building a second one);
 for a Marten document table whose key is on a duplicated field, `opts.Schema.For<T>().Duplicate(x => x.Member)` (with
 `notNull: true` where the field is declared NOT NULL, which a bare `Duplicate` would undo), which declares the column's
 index as `ForeignKey<TReference>(...)` does - or, for a conjoined key `ForeignKey<TRef>` made, that declaration with

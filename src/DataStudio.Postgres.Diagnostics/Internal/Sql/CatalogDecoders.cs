@@ -165,12 +165,25 @@ internal static class CatalogDecoders
     /// <param name="partitionKey">The pointing table's partition key columns.</param>
     /// <param name="indexes">The indexes on the pointing table.</param>
     /// <param name="cast">The key's columns the lookup compares through a cast (<see cref="ForeignKeyCoverage.Judge" />).</param>
+    /// <param name="partitions">
+    /// How many leaf partitions the pointing table has, or <see langword="null" /> when it is not partitioned. Above zero, with an
+    /// index built on a partition among <paramref name="indexes" />, the key is judged partition by partition
+    /// (<see cref="ForeignKeyCoverage.JudgeAcrossPartitions" />, #178).
+    /// </param>
     public static bool? Covered(
         IReadOnlyList<short> attributes,
         IReadOnlyList<short> partitionKey,
         IReadOnlyList<CoveringIndexCandidate> indexes,
-        IReadOnlyList<short> cast) =>
-        attributes.Count == 0
-            ? null
+        IReadOnlyList<short> cast,
+        int? partitions = null)
+    {
+        if (attributes.Count == 0)
+        {
+            return null;
+        }
+
+        return partitions is > 0 && indexes.Any(static x => x.Partition is not null)
+            ? ForeignKeyCoverage.JudgeAcrossPartitions(attributes, partitionKey, indexes, partitions.Value, cast: cast).Cover != ForeignKeyCover.None
             : ForeignKeyCoverage.Judge(attributes, partitionKey, indexes, cast: cast) != ForeignKeyCover.None;
+    }
 }

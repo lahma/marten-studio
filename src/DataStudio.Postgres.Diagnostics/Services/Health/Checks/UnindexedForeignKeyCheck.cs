@@ -24,6 +24,12 @@ internal sealed record UnindexedForeignKeyFacts(
     /// period the referenced tables' delete counts were counted; <see langword="null" /> for none read (#180).
     /// </summary>
     public UsageWindowReading? Usage { get; init; }
+
+    /// <summary>
+    /// The indexes built on a judged partitioned table's partitions that none of the table's own indexes holds
+    /// (<see cref="HealthIndexRead.PartitionIndexes" />, #178).
+    /// </summary>
+    public IReadOnlyList<IndexFacts> PartitionIndexes { get; init; } = [];
 }
 
 /// <summary>
@@ -40,7 +46,9 @@ internal sealed record UnindexedForeignKeyFacts(
 /// to pruning. A key whose lookup casts a column to the referenced column's type (an <c>integer</c> column pointing at
 /// <c>numeric</c>) is never covered by an index on the column, and is reported with no remedy: an index on the cast expression,
 /// or the referenced column's type, serves it (#179).
-/// A partitioned table's foreign key is judged on the table, against its partitioned indexes - never on a partition's clone.
+/// A partitioned table's foreign key is judged on the table, against its partitioned indexes - never on a partition's clone - and,
+/// partition by partition, against any index built on a partition that none of them holds (<see cref="ForeignKeyCoverage.JudgeAcrossPartitions" />,
+/// #178): an index built <c>CONCURRENTLY</c> on each partition and never attached serves the lookup on that partition alone.
 /// A column the table's source names trailing (<see cref="StudioTable.TrailingKeyColumns" />: a conjoined Marten table's
 /// <c>tenant_id</c>) need not lead. A key an index leads with only some of the columns of is <b>Info</b>
 /// (<see cref="PartlyCoveredVariant" />): the lookup is narrowed, not a read of the whole table (W5-B1 review F1).
@@ -88,9 +96,25 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
         HealthIndexRead read = await HealthTables.IndexReadAsync(context).ConfigureAwait(false);
         IReadOnlyList<HealthForeignKeyRow> keys = await HealthTables.ForeignKeysAsync(context).ConfigureAwait(false);
 
-        UsageWindowReading usage = await UsageGuard.ReadAsync(context).ConfigureAwait(false);
+        // The window only dates the delete counts: a read the account may not make, or that the server cut short, leaves the
+        // evidence without a period rather than the check without its findings (REVIEW-FK-7 N1).
+        UsageWindowReading? usage;
 
-        return new UnindexedForeignKeyFacts(tables, set.Tables, keys, read.Indexes) { LockedTables = read.LockedTables, Usage = usage };
+        try
+        {
+            usage = await UsageGuard.ReadAsync(context).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (UnusedIndexCheck.IsCautiousFailure(exception))
+        {
+            usage = null;
+        }
+
+        return new UnindexedForeignKeyFacts(tables, set.Tables, keys, read.Indexes)
+        {
+            LockedTables = read.LockedTables,
+            Usage = usage,
+            PartitionIndexes = read.PartitionIndexes,
+        };
     }
 
     /// <inheritdoc />
@@ -113,6 +137,7 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
         }
 
         ILookup<string, IndexFacts> indexes = facts.Indexes.ToLookup(static x => x.Table.Key, StringComparer.Ordinal);
+        ILookup<string, IndexFacts> partitionIndexes = facts.PartitionIndexes.ToLookup(static x => x.Table.Key, StringComparer.Ordinal);
         HashSet<string> ownSchemas = new(facts.Judged.Where(static x => x.GatedSchemas.Count == 0).Select(static x => x.Schema), StringComparer.Ordinal);
 
         // The period the delete counters provably cover, judged once (#180); it narrows what the evidence says, never the verdict.
@@ -131,9 +156,22 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
             }
 
             IReadOnlyList<IndexFacts> onTable = [.. indexes[key.TableKey]];
-            IEnumerable<CoveringIndexCandidate> candidates = onTable.Select(static x => ForeignKeyCoverage.Candidate(x.Row));
+            IReadOnlyList<IndexFacts> onPartitions = table.Row.IsPartitioned ? [.. partitionIndexes[key.TableKey]] : [];
+            CoveringIndexCandidate[] candidates = [.. onTable.Select(static x => ForeignKeyCoverage.Candidate(x.Row))];
 
-            ForeignKeyCover cover = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, candidates, Trailing(key, table.Table), key.CastAttributes);
+            // A partitioned table with an index of a partition's own is judged partition by partition: the weakest one decides (#178).
+            PartitionedCover? across = onPartitions.Count == 0
+                ? null
+                : ForeignKeyCoverage.JudgeAcrossPartitions(
+                    key.Attributes,
+                    key.PartitionKey,
+                    [.. candidates, .. onPartitions.Select(static x => ForeignKeyCoverage.Candidate(x.Row))],
+                    table.Row.PartitionLeaves,
+                    Trailing(key, table.Table),
+                    key.CastAttributes);
+
+            ForeignKeyCover cover = across?.Cover
+                ?? ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, candidates, Trailing(key, table.Table), key.CastAttributes);
 
             if (cover == ForeignKeyCover.Covered)
             {
@@ -150,7 +188,12 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
                 continue;
             }
 
-            findings.Add(Finding(key, table, referenced, cover == ForeignKeyCover.Partly ? NarrowingIndex(key, onTable) : null, usage, evaluation));
+            // The index that narrows the lookup: one of the table's own, or - on the weakest partition - one built on it.
+            IReadOnlyList<IndexFacts> narrowing = across?.WeakestPartition is { } weakest
+                ? [.. onTable, .. onPartitions.Where(x => string.Equals(x.Row.PartitionSchema + "." + x.Row.Partition, weakest, StringComparison.Ordinal))]
+                : onTable;
+
+            findings.Add(Finding(key, table, referenced, cover == ForeignKeyCover.Partly ? NarrowingIndex(key, narrowing) : null, usage, evaluation, across));
         }
 
         string? note = HealthTables.LockedNote(facts.LockedTables);
@@ -311,7 +354,8 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
         (string Name, IReadOnlyList<string> GatedSchemas, IReadOnlyList<Type> DocumentTypes) referenced,
         IndexFacts? narrowing,
         UsageWindow? usage,
-        HealthEvaluation evaluation)
+        HealthEvaluation evaluation,
+        PartitionedCover? across)
     {
         StudioTable referencing = table.Table;
         string columns = string.Join(", ", key.Columns);
@@ -325,7 +369,18 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
         string? note = remedy is null && !casts ? evaluation.TableRemedies?.ForeignKeyIndexNote(referencing, key.Columns) : null;
         string castList = Casts(key);
 
-        string lookup = partly
+        string partitionsText = across is { } counted
+            ? TableText.Count(counted.AtCover) + " of its " + TableText.Count(counted.Partitions) + " partitions"
+            : string.Empty;
+        string partitionsTail = ". An index built on one partition serves the lookup on that partition only.";
+
+        string lookup = across is not null && !casts
+            ? partly
+                ? "and on " + partitionsText + " the best index leads with only some of (" + columns + "), so on each of those the "
+                  + "lookup reads the rows that match those and filters them on the rest, once per row deleted" + partitionsTail
+                : "and on " + partitionsText + " no index leads with any of (" + columns + "), so on each of those the lookup reads "
+                  + "the whole partition, once per row deleted" + partitionsTail
+            : partly
             ? "and the index " + narrowing!.Row.Name + " leads with only some of (" + columns + "), so that lookup reads every "
               + "row of " + referencing.Key + " that matches those and filters it on the rest - narrower than the whole table, "
               + "wider than an index on all of the key's columns, once per row deleted."
@@ -356,6 +411,15 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
         evidence.Add(new HealthEvidence("Table", referencing.Describe()));
         evidence.Add(new HealthEvidence("Table size", TableText.Bytes(table.Row.HeapBytes) + " (heap, from relpages)"));
 
+        if (across is not null && !casts)
+        {
+            evidence.Add(new HealthEvidence(
+                "Partitions",
+                TableText.Count(across.AtCover) + " of " + TableText.Count(across.Partitions) + " "
+                + (across.Cover == ForeignKeyCover.None ? "with no index leading with the key's columns" : "with an index leading with only some of them")
+                + "; " + TableText.Count(across.WithOwnIndexes) + " with indexes of their own, not attached to an index of the table"));
+        }
+
         if (partly)
         {
             evidence.Add(new HealthEvidence("Narrowed by", narrowing!.Row.Name + " (" + string.Join(", ", narrowing.Row.Columns) + ")"));
@@ -378,7 +442,10 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
                 + referenced.Name + ", and every update of its key, looks up the rows of " + referencing.Key + " that point at "
                 + "the row - " + lookup
                 + (note is { Length: > 0 } words ? " " + words : string.Empty)
-                + (casts ? CastRemedyWords(key) : string.Empty),
+                + (casts ? CastRemedyWords(key) : string.Empty)
+                + (across is not null && !casts && remedy is not null && table.Row.IsPartitioned
+                    ? " CREATE INDEX on the partitioned table attaches each partition's own matching index instead of building a second one."
+                    : string.Empty),
             Evidence = evidence,
             Caveat =
                 "Covered means an index - valid, a b-tree or a one-column hash, and not partial unless its predicate only tests the "
