@@ -348,6 +348,19 @@ touches no connection: a duplicated field with its index, a computed index over 
 `data` serves the filter. An index somebody made by hand serves nothing here, because Marten's next schema apply drops an index its
 configuration does not declare - `AutoCreate.CreateOrUpdate` is not additive - so the remedy is always a line to declare.
 
+**What serves a filter.** An index serves a JSON filter only when its **first expression is exactly the expression the filter tests**:
+the same member, the same `lower()` or `upper()`, the same cast. `Index(x => x.Email, i => i.Casing = Lower)` declares
+`lower(data ->> 'Email')`, which a plain `data ->> 'Email' = …` does not use (the planner reads the whole table beside it), and neither
+does a composite index with the member second; the finding then names the index that nearly fits. A conjoined type's leading `tenant_id`
+is passed over, because Marten adds a `tenant_id` test to every query on such a type. **A partial index serves only when the scan's
+conditions include its predicate**: `Index(x => x.Color, i => i.Predicate = "mt_deleted = false")` serves a query that also tests
+`NOT mt_deleted` (which is what Marten adds to a soft-deleted type's queries), and not one that does not.
+
+**Member operators.** Containment on a member (`data -> 'Children' @> …`, which is what Marten writes for `Any()` on a child
+collection) needs a GIN index on that member, `GinIndexJsonDataMember(x => x.Children)`. A key-existence test on a member
+(`((data ->> 'Tags'))::jsonb ?| …`, Marten's `IsOneOf` on a collection of strings) needs a `jsonb_ops` GIN index on exactly that
+expression, which no single `StoreOptions` line declares, so P26 says so instead of offering one.
+
 **Remedy.** The `StoreOptions` line, with the member mapped back from the JSON key through the document type and the store's
 serializer casing (`UseSystemTextJsonForSerialization(casing: …)`, `[JsonPropertyName]`, Newtonsoft's `[JsonProperty]`):
 
@@ -360,10 +373,17 @@ options.Schema.For<Order>().Index(x => x.Customer.Name);
 
 // containment (@>): a GIN index on data
 options.Schema.For<Order>().GinIndexJsonData();
+
+// containment on one member (Marten's Any() on a child collection): a GIN index on that member
+options.Schema.For<Order>().GinIndexJsonDataMember(x => x.Lines);
+
+// a comparison on lower(member) or upper(member): a computed index with the casing
+options.Schema.For<Order>().Index(x => x.Customer.Name, i => i.Casing = ComputedIndex.Casings.Lower);
 ```
 
 `GinIndexJsonData()` declares the index with the `jsonb_path_ops` operator class, which serves `@>` and not the key-existence tests
-(`?`, `?|`, `?&`): for those the remedy says so instead of naming a line that would not help. When a JSON key is not exactly one
+(`?`, `?|`, `?&`): for those the remedy says so instead of naming a line that would not help. `GinIndexJsonDataMember()` declares the
+same operator class, so it serves containment on its member and no key-existence test. When a JSON key is not exactly one
 member of the type - two members written under one key, none, a path through a collection, or a key in a casing the store's
 serializer does not write - the finding names the JSON path and says it could not map it, and offers no line: a guess would index
 another member or be rejected by Marten.
@@ -378,7 +398,9 @@ either.
 
 **Info**, Marten module only (1.0). A **sequential scan** of a document table whose filter tests containment (`data @> …`), although
 the document type declares a GIN index on `data` (`GinIndexJsonData()`), or the Plan page's facts list a GIN index with `data` as its
-column. Postgres read the whole table when an index was there for the filter.
+column. Postgres read the whole table when an index was there for the filter. **A GIN index on one member counts for containment on
+that member** (`data -> 'Children' @> …` beside `GinIndexJsonDataMember(x => x.Children)`), **and never for containment on the whole
+document**: it is a different expression, and a scan of `data @> …` beside only a member's GIN index is P26's, not P27's.
 
 There is no line to declare: the index is declared. The finding says why the planner may have skipped it, and which is likely:
 

@@ -398,7 +398,7 @@ internal static class IndexAdvisor
 
         foreach (var index in indexes)
         {
-            if (CoversJsonPath(index.Definition, path))
+            if (JsonIndexExpression.MentionsPath(index.Definition, path))
             {
                 return new IndexVerdict(
                     IndexVerdictLevel.Green, $"The computed index {index.Name} matches this JSON path.", null);
@@ -458,42 +458,10 @@ internal static class IndexAdvisor
         return false;
     }
 
-    /// <summary>
-    /// Whether an index expression reaches this JSON path — Marten's computed indexes are written as
-    /// <c>(data ->> 'Email')</c> or <c>((data -> 'Address' ->> 'City'))</c>, sometimes wrapped in a cast,
-    /// so the test is that the expression is on <c>data</c> and quotes every segment in order.
-    /// </summary>
-    private static bool CoversJsonPath(string definition, IReadOnlyList<string> path)
-    {
-        var body = IndexBody(definition);
-
-        if (body is null || !body.Contains("data", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        var searchFrom = 0;
-
-        foreach (var segment in path)
-        {
-            // JSON keys are case sensitive, so the quoted literal is compared exactly.
-            var index = body.IndexOf("'" + segment + "'", searchFrom, StringComparison.Ordinal);
-
-            if (index < 0)
-            {
-                return false;
-            }
-
-            searchFrom = index + segment.Length;
-        }
-
-        return true;
-    }
-
     /// <summary>The first column or expression inside the index's column list, lower-cased.</summary>
     internal static string? LeadingColumn(string definition)
     {
-        var body = IndexBody(definition);
+        var body = JsonIndexExpression.IndexBody(definition);
 
         if (body is null)
         {
@@ -535,42 +503,9 @@ internal static class IndexAdvisor
         return first.Trim('"').ToLowerInvariant();
     }
 
-    /// <summary>The contents of the index's outermost column-list parentheses.</summary>
-    private static string? IndexBody(string definition)
-    {
-        var usingClause = definition.IndexOf("using ", StringComparison.OrdinalIgnoreCase);
-        var open = definition.IndexOf('(', usingClause < 0 ? 0 : usingClause);
-
-        if (open < 0)
-        {
-            return null;
-        }
-
-        var depth = 0;
-
-        for (var i = open; i < definition.Length; i++)
-        {
-            if (definition[i] == '(')
-            {
-                depth++;
-            }
-            else if (definition[i] == ')')
-            {
-                depth--;
-
-                if (depth == 0)
-                {
-                    return definition[(open + 1)..i];
-                }
-            }
-        }
-
-        return null;
-    }
-
     private static bool MentionsColumn(string definition, string column)
     {
-        var body = IndexBody(definition) ?? definition;
+        var body = JsonIndexExpression.IndexBody(definition) ?? definition;
         var from = 0;
 
         while (true)
