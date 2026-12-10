@@ -2,6 +2,10 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Postgres and Marten modules and the engine:** the health sweep and the database browser read the indexes built on a partitioned
+  table's partitions that no index of the table holds, such as indexes built `CONCURRENTLY` on each partition and never attached. T15 and
+  the Keys badge count a key covered when every partition has an index that serves its lookup, matching a partition's columns to the
+  table's by name, and a finding counts the partitions that have none (#178, every release since 0.5).
 - **Fix, Marten module, Documents:** a descending sort is served by the column's index where the column allows it. Newest-first by
   `mt_last_modified` with `IndexLastModified()` went from about 0.5 s to 2 ms on a million documents, and its next page from 0.5 s to
   under a millisecond. A column Marten creates `NOT NULL` (the tenant under conjoined tenancy, the version, a duplicated field declared
@@ -50,8 +54,8 @@ The ninth preview of 3.0.
 - **Fix, Marten module, plan insights:** P26 reads a plan's filter in linear time. A pasted plan with a filter of several megabytes made it copy
   the filter once per JSON member it named, which could hold one circuit's CPU for seconds or minutes; a condition of more than 1,000,000
   characters is no longer judged, and a pattern timeout leaves out what was not read instead of failing the plan's insights.
-- **Fix, Postgres and Marten modules and the engine:** the health sweep's own catalog reads run with JIT off where the server has it on. On a
-  server with JIT available (on by default from PostgreSQL 12 to 18, and the official images ship it) each large read was JIT-compiled on every
+- **Fix, Postgres and Marten modules and the engine:** the health sweep's own catalog reads, and the database browser's, run with JIT off
+  where the server has it on. On a server with JIT available (on by default from PostgreSQL 12 to 18, and the official images ship it) each large read was JIT-compiled on every
   sweep - about 90% of its time, seconds of the database server's CPU once a minute while a Health or Overview page is open (measured on 18 with
   2,000 partitions: the index read from about 2 s to 0.19 s). The setting is local to the studio's own read-only transaction and set only where
   JIT is on; the server's JIT settings, as the Server page and the snapshot report them, and where they come from, are unchanged, and a
