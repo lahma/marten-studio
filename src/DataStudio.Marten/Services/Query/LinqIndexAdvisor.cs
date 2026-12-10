@@ -22,7 +22,13 @@ namespace DataStudio.Marten.Services.Query;
 /// </para>
 /// <para>
 /// Only members read from the document itself are advised on. A condition inside <c>Any(…)</c> reads an element of
-/// a JSON array, which is the containment question (a GIN index on <c>data</c>) rather than a column question.
+/// a JSON array, by containment or by a JSON path depending on the condition, which the studio leaves to the plan.
+/// </para>
+/// <para>
+/// <b>The expression Marten's statement compares.</b> Each verdict judges the expression Marten writes into its SQL for the member
+/// (<see cref="MartenIndexDdl.Computed" />'s locator: the JSON text, a cast for a number, the column for a duplicated member), inside
+/// <c>lower()</c>, <c>upper()</c> or <c>trim()</c> when the LINQ calls the matching string method - because an index serves a filter on exactly
+/// the expression it starts with.
 /// </para>
 /// </remarks>
 internal static class LinqIndexAdvisor
@@ -59,17 +65,18 @@ internal static class LinqIndexAdvisor
         ArgumentNullException.ThrowIfNull(jsonName);
 
         Collector collector = Collect(composed, source, idMember, jsonName);
+        bool conjoined = table.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined;
 
         List<LinqIndexVerdict> verdicts = [];
         List<HypotheticalIndex> whatIf = [];
         var worst = IndexVerdictLevel.Green;
 
-        foreach ((string subject, DocumentPredicate predicate, List<MemberInfo>? chain) in collector.Predicates)
+        foreach (Term term in collector.Terms)
         {
-            IndexVerdict verdict = IndexAdvisor.Evaluate(table, indexes, predicate);
-            verdicts.Add(new LinqIndexVerdict(subject, verdict));
+            IndexVerdict verdict = Judge(term);
+            verdicts.Add(new LinqIndexVerdict(term.Subject, verdict));
             worst = verdict.Level > worst ? verdict.Level : worst;
-            Offer(subject, verdict, chain);
+            Offer(term.Subject, verdict, term.Chain);
         }
 
         foreach ((string subject, DocumentColumn sort, List<MemberInfo>? chain) in collector.Sorts)
@@ -84,10 +91,62 @@ internal static class LinqIndexAdvisor
 
         return new LinqIndexAdvice(worst, verdicts, scans, Note(worst, verdicts.Count, scans, table.Table)) { WhatIf = whatIf };
 
+        IndexVerdict Judge(Term term)
+        {
+            switch (term.Kind)
+            {
+                case TermKind.Id:
+                    return IndexAdvisor.Evaluate(table, indexes, new DocumentPredicate.IdEquals(string.Empty));
+
+                case TermKind.Containment:
+                    // Marten writes d.data @> … for a collection's Contains(value): the whole document's GIN index.
+                    return IndexAdvisor.EvaluateOperand(table, indexes, new JsonOperand(term.Subject, [], "data", JsonIndexUse.Containment, null), null);
+
+                case TermKind.Elements:
+                    return new IndexVerdict(
+                        IndexVerdictLevel.Amber,
+                        "Marten tests the elements of " + term.Subject + " by containment or by a JSON path, on data or on the member itself depending on the "
+                        + "condition, which the studio does not judge here: the plan below shows whether an index served it.",
+                        null);
+
+                default:
+                    return Operand(term) is { } operand
+                        ? IndexAdvisor.EvaluateOperand(table, indexes, operand, null)
+                        : new IndexVerdict(
+                            IndexVerdictLevel.Amber,
+                            "The studio cannot tell which expression Marten's statement compares for " + term.Subject
+                            + ", so it cannot say whether an index serves it: the plan below shows what Postgres chose.",
+                            null);
+            }
+        }
+
+        // The expression Marten's statement compares for a member: its own locator (a cast for a number, the column for a duplicated member),
+        // inside the string function the LINQ calls.
+        JsonOperand? Operand(Term term)
+        {
+            if (mapping is null || term.Chain is null || term.Wrapper == "?"
+                || MartenIndexDdl.Computed(mapping, term.Chain) is not { } definition
+                || JsonIndexExpression.LeadingKey(definition, conjoined) is not { } key)
+            {
+                return null;
+            }
+
+            string[] path = [.. term.Chain.Select(x => jsonName(x.Name))];
+            string expression = term.Wrapper is { } wrapper ? wrapper + "(" + key + ")" : key;
+            DuplicatedColumnInfo? duplicated = table.FindDuplicated(path);
+            string? column = duplicated is not null && JsonIndexExpression.Normalize(key) == JsonIndexExpression.Normalize(duplicated.ColumnName)
+                ? duplicated.ColumnName
+                : null;
+
+            return new JsonOperand(term.Subject, path, expression, term.Use, term.Wrapper) { Column = column, Member = term.Subject };
+        }
+
         void Offer(string subject, IndexVerdict verdict, List<MemberInfo>? chain)
         {
+            // A line that configures the index (", i =>") declares one other than the one MartenIndexDdl.Computed imagines.
             if (mapping is null || chain is null || verdict.Level == IndexVerdictLevel.Green || verdict.Suggestion is not { } line
                 || !(line.Contains(".Duplicate(", StringComparison.Ordinal) || line.Contains(".Index(", StringComparison.Ordinal))
+                || line.Contains(", i =>", StringComparison.Ordinal)
                 || MartenIndexDdl.Computed(mapping, chain) is not { } definition
                 || whatIf.Any(x => string.Equals(x.Definition, definition, StringComparison.Ordinal)))
             {
@@ -119,7 +178,7 @@ internal static class LinqIndexAdvisor
         Collector collector = Collect(composed, source, idMember, jsonName);
         List<HypotheticalIndex> offered = [];
 
-        foreach ((string subject, List<MemberInfo>? chain) in collector.Predicates.Select(static x => (x.Subject, x.Chain))
+        foreach ((string subject, List<MemberInfo>? chain) in collector.Terms.Select(static x => (x.Subject, x.Chain))
                      .Concat(collector.Sorts.Select(static x => ("order by " + x.Subject, x.Chain))))
         {
             if (chain is not null && MartenIndexDdl.Computed(mapping, chain) is { } definition)
@@ -189,10 +248,34 @@ internal static class LinqIndexAdvisor
         return null;
     }
 
+    private enum TermKind
+    {
+        /// <summary>The document's id: the primary key.</summary>
+        Id,
+
+        /// <summary>A member Marten compares as an expression of its own.</summary>
+        Member,
+
+        /// <summary>A collection's <c>Contains(value)</c>: containment on <c>data</c>.</summary>
+        Containment,
+
+        /// <summary>Any other test on a collection's elements, which the studio leaves to the plan.</summary>
+        Elements,
+    }
+
+    /// <summary>One thing a guarded predicate tests.</summary>
+    private sealed record Term(string Subject, TermKind Kind, List<MemberInfo>? Chain, JsonIndexUse Use, string? Wrapper);
+
+    /// <summary>A member chain with the string function wrapped around it.</summary>
+    /// <param name="Members">The members, outermost first.</param>
+    /// <param name="Wrapper"><c>lower</c>, <c>upper</c> or <c>trim</c>; <c>?</c> for any other function; <see langword="null" /> for none.</param>
+    /// <param name="Compared">Whether it was read through <c>string.Compare</c>.</param>
+    private sealed record LinqChain(List<MemberInfo> Members, string? Wrapper, bool Compared);
+
     /// <summary>Reads the members a guarded predicate filters on and a guarded ordering orders by.</summary>
     private sealed class Collector(MemberInfo? idMember, Func<string, string> jsonName)
     {
-        public List<(string Subject, DocumentPredicate Predicate, List<MemberInfo>? Chain)> Predicates { get; } = [];
+        public List<Term> Terms { get; } = [];
 
         public List<(string Subject, DocumentColumn Sort, List<MemberInfo>? Chain)> Sorts { get; } = [];
 
@@ -202,7 +285,7 @@ internal static class LinqIndexAdvisor
 
         public void Ordering(LambdaExpression lambda)
         {
-            if (Chain(lambda.Body, lambda.Parameters[0]) is not { } chain)
+            if (Chain(lambda.Body, lambda.Parameters[0])?.Members is not { } chain)
             {
                 return;
             }
@@ -232,9 +315,13 @@ internal static class LinqIndexAdvisor
                 case BinaryExpression comparison when Operator(comparison.NodeType) is { } op:
                     if ((Chain(comparison.Left, document) ?? Chain(comparison.Right, document)) is { } chain)
                     {
-                        Add(chain, IsId(chain)
-                            ? new DocumentPredicate.IdEquals(string.Empty)
-                            : new DocumentPredicate.FieldCompare(Path(chain), op, new SearchValue.Text(string.Empty)));
+                        Add(chain, op switch
+                        {
+                            _ when chain.Compared => JsonIndexUse.Range,
+                            ComparisonOperator.Equal => JsonIndexUse.Equality,
+                            ComparisonOperator.NotEqual => JsonIndexUse.NotEqual,
+                            _ => JsonIndexUse.Range,
+                        });
                     }
 
                     break;
@@ -244,7 +331,7 @@ internal static class LinqIndexAdvisor
                          && call.Method.Name is nameof(string.StartsWith) or nameof(string.EndsWith) or nameof(string.Contains):
                     if (Chain(receiver, document) is { } like)
                     {
-                        Add(like, new DocumentPredicate.FieldLike(Path(like), string.Empty));
+                        Add(like, call.Method.Name == nameof(string.StartsWith) && !IgnoresCase(call) ? JsonIndexUse.Prefix : JsonIndexUse.Pattern);
                     }
 
                     break;
@@ -254,31 +341,42 @@ internal static class LinqIndexAdvisor
                     when call.Method.DeclaringType == typeof(Enumerable) && call.Method.Name == nameof(Enumerable.Contains):
                     if (Chain(value, document) is { } member)
                     {
-                        Add(member, IsId(member)
-                            ? new DocumentPredicate.IdEquals(string.Empty)
-                            : new DocumentPredicate.FieldCompare(Path(member), ComparisonOperator.Equal, new SearchValue.Text(string.Empty)));
+                        Add(member, JsonIndexUse.Equality);
                     }
 
                     break;
 
                 case MethodCallExpression call when call.Method.DeclaringType == typeof(Enumerable) && call.Arguments.Count > 0:
-                    if (Chain(call.Arguments[0], document) is { } collection)
+                    if (Chain(call.Arguments[0], document)?.Members is { } collection)
                     {
-                        // A condition on an element of a JSON array is a containment question: the GIN index on data.
-                        Add(collection, new DocumentPredicate.Contains("{}"));
+                        // Contains(value) on a collection is containment on data; any other test on its elements is left to the plan.
+                        TermKind kind = call.Method.Name == nameof(Enumerable.Contains) && call.Arguments.Count == 2 ? TermKind.Containment : TermKind.Elements;
+
+                        if (seen.Add(Dotted(collection) + "\u001f" + kind))
+                        {
+                            Terms.Add(new Term(Dotted(collection), kind, null, JsonIndexUse.Containment, null));
+                        }
                     }
 
                     break;
             }
         }
 
-        private void Add(List<MemberInfo> chain, DocumentPredicate predicate)
-        {
-            string subject = Dotted(chain);
+        private static bool IgnoresCase(MethodCallExpression call) =>
+            call.Arguments.Count > 1
+            && call.Arguments[^1] is ConstantExpression { Value: StringComparison comparison }
+            && comparison is StringComparison.CurrentCultureIgnoreCase or StringComparison.InvariantCultureIgnoreCase or StringComparison.OrdinalIgnoreCase;
 
-            if (seen.Add(subject + "\u001f" + predicate.GetType().Name))
+        private void Add(LinqChain chain, JsonIndexUse use)
+        {
+            string subject = Dotted(chain.Members);
+            bool id = IsId(chain.Members);
+
+            if (seen.Add(subject + "\u001f" + (id ? "id" : use + "\u001f" + chain.Wrapper)))
             {
-                Predicates.Add((subject, predicate, predicate is DocumentPredicate.IdEquals ? null : chain));
+                Terms.Add(id
+                    ? new Term(subject, TermKind.Id, null, JsonIndexUse.Equality, null)
+                    : new Term(subject, TermKind.Member, chain.Members, use, chain.Wrapper));
             }
         }
 
@@ -286,14 +384,14 @@ internal static class LinqIndexAdvisor
             chain.Count == 1 && idMember is not null
             && chain[0].Module == idMember.Module && chain[0].MetadataToken == idMember.MetadataToken;
 
-        private string[] Path(List<MemberInfo> chain) => [.. chain.Select(x => jsonName(x.Name))];
-
         private static string Dotted(List<MemberInfo> chain) => string.Join('.', chain.Select(static x => x.Name));
 
         /// <summary>The member chain from the document, through any case method or conversion, or <see langword="null" />.</summary>
-        private static List<MemberInfo>? Chain(Expression expression, ParameterExpression document)
+        private static LinqChain? Chain(Expression expression, ParameterExpression document)
         {
             Expression current = expression;
+            string? wrapper = null;
+            bool compared = false;
 
             while (true)
             {
@@ -305,6 +403,14 @@ internal static class LinqIndexAdvisor
 
                     case MethodCallExpression { Object: { } receiver } call when call.Method.DeclaringType == typeof(string)
                                                                             && call.Arguments.Count == 0:
+                        // Marten's own mapping: ToLower and ToUpper (invariant too) and Trim; any other function, or two, is not one the studio can read.
+                        wrapper = wrapper is not null ? "?" : call.Method.Name switch
+                        {
+                            nameof(string.ToLower) or nameof(string.ToLowerInvariant) => "lower",
+                            nameof(string.ToUpper) or nameof(string.ToUpperInvariant) => "upper",
+                            nameof(string.Trim) => "trim",
+                            _ => "?",
+                        };
                         current = receiver;
                         continue;
 
@@ -313,6 +419,7 @@ internal static class LinqIndexAdvisor
                         when compare.Method.DeclaringType == typeof(string)
                              && compare.Method.Name is nameof(string.Compare) or nameof(string.CompareOrdinal):
                         current = compare.Arguments[0] is ConstantExpression ? compare.Arguments[1] : compare.Arguments[0];
+                        compared = true;
                         continue;
                 }
 
@@ -323,11 +430,13 @@ internal static class LinqIndexAdvisor
 
             while (current is MemberExpression { Expression: { } owner } member)
             {
-                // A framework member at the end - a string's Length, a collection's Count - is not part of the path.
+                // A framework member at the end - a string's Length, a collection's Count - is not part of the path, and the statement
+                // compares a function of the member, which the studio does not read.
                 if (member.Member.DeclaringType is { } declaring
                     && (declaring == typeof(string) || declaring.Namespace?.StartsWith("System", StringComparison.Ordinal) == true))
                 {
                     members.Clear();
+                    wrapper = "?";
                 }
                 else
                 {
@@ -343,7 +452,7 @@ internal static class LinqIndexAdvisor
             }
 
             members.Reverse();
-            return members;
+            return new LinqChain(members, wrapper, compared);
         }
 
         private static ComparisonOperator? Operator(ExpressionType type) => type switch
