@@ -81,7 +81,7 @@ internal sealed record UnusedIndexFacts(
 /// When the advisor first saw it, for one never scanned that it has watched for 7 days or more (#181): nothing records when an index was
 /// created, so it is judged from that sweep; <see langword="null" /> otherwise.
 /// </param>
-internal sealed record UnusedIndexCandidate(IndexFacts Index, TableFacts Table, long Writes, DateTimeOffset? LastScan, DateTimeOffset? WatchedSince = null);
+internal sealed record UnusedIndexCandidate(IndexFacts Index, TableFacts Table, long Writes, DateTimeOffset? LastScan, DateTimeOffset? WatchedSince);
 
 /// <summary>
 /// Which indexes T05 reports: what <see cref="UnusedIndexCheck.Select" /> decides before a finding is worded, and T04 reads to
@@ -97,7 +97,7 @@ internal sealed record UnusedIndexSelection(
     string? Withheld,
     IReadOnlyList<UnusedIndexCandidate> Reported,
     int KeptForKeys,
-    int Watching = 0);
+    int Watching);
 
 /// <summary>Why a server's index scan counters may not hold every scan an index has had.</summary>
 internal enum ScansElsewhere
@@ -584,12 +584,12 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         // Nothing to say how long the counters have counted: never a verdict over a window nobody measured.
         if (UsageGuard.For(facts.Usage, evaluation) is not { } usage)
         {
-            return new UnusedIndexSelection(null, UsageGuard.NotRead, [], 0);
+            return new UnusedIndexSelection(null, UsageGuard.NotRead, [], 0, 0);
         }
 
         if (usage.Withheld(UsageGuard.MinimumWindow) is { } withheld)
         {
-            return new UnusedIndexSelection(null, withheld, [], 0);
+            return new UnusedIndexSelection(null, withheld, [], 0, 0);
         }
 
         // Ordinal, as the set keys its tables: "Orders" and orders are two tables, and ignoring case threw on the second.

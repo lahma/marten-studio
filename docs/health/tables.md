@@ -327,8 +327,10 @@ first swept the database - the commonest case, an index a deploy adds as the app
 memory and is gone with a restart - nor one created while the database's history was gone (a restart, or past the 64 databases
 the advisor remembers). Such an index is judged on the counters' whole window, and every T05 finding says so. The rule is
 cautious where an index's row was written again (a plain `REINDEX`, `REINDEX CONCURRENTLY`, a rename, `ALTER INDEX ... SET`),
-which are each watched afresh for 7 days. An index whose `CREATE INDEX` was still running at a sweep, behind an index with a higher id
-that had already committed, is not seen to appear and is judged on the counters' whole window; `CREATE INDEX CONCURRENTLY` is still caught. [T04](#t04-redundant-index)
+which are each watched afresh for 7 days, and so are the never-scanned indexes of a table that is rewritten: `TRUNCATE`, `VACUUM FULL`
+and `CLUSTER` each give the table's indexes a new row transaction id (Marten truncates on `DeleteAllDocumentsAsync` and on a projection
+rebuild's teardown). An index whose `CREATE INDEX` was still running at a sweep, behind an index with a higher id that had already
+committed, is not seen to appear and is judged on the counters' whole window; `CREATE INDEX CONCURRENTLY` is still caught. [T04](#t04-redundant-index)
 may still call a scanned `(a)` redundant to a young `(a, b)` T05 does not judge yet; once `(a)` is dropped, `(a, b)` takes its
 queries and is scanned.
 
