@@ -2,6 +2,16 @@
 
 The ninth preview of 3.0.
 
+- **Kafka module, the Dekaf driver:** a cluster declared without Wolverine can now authenticate with a client certificate, OAuth bearer
+  (Dekaf's token endpoint configuration or a token provider of the host's), AWS MSK IAM or GSSAPI:
+  `kafka.AddCluster(key, connection, new KafkaDekafAuthentication { ... })`, a new public type and `AddCluster` overload of
+  `DataStudio.Kafka.Dekaf`, which also chooses the Dekaf driver (#187). The settings are Dekaf's own types; they run on every client the
+  driver builds for the cluster, after the connection and before the studio's own settings, behind the driver's read-only check, and
+  nothing connects at startup. A `GssapiConfig` with a `KeytabPath` is refused, because Dekaf would set `KRB5_CLIENT_KTNAME` for the whole
+  process. The Dekaf floor stays 1.31.0.
+- **Fix, Kafka module, the Dekaf driver:** the Cluster settings page named `None` as the SASL mechanism of a Wolverine cluster whose callbacks
+  authenticate with OAuth bearer, AWS MSK IAM or GSSAPI, and said its OAuth token refresh was not declared; it now names the mechanism, and
+  says the refresh is declared for OAuth.
 - **Postgres and Marten modules and the engine:** the supported PostgreSQL floor is 15: 14 reached its end of life on 2026-11-12. The
   Overview, the Marten store page and S01 now say a 14 server is below the floor; nothing is refused, and the studio still reads 14 read by
   read, as it reads 13. Every release is now tested on PostgreSQL 19.0, released, instead of its release candidate, and S01 holds 19's
