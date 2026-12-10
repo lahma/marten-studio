@@ -199,7 +199,7 @@ public partial class LintQueriesTests
         // The mapping of the partition's attributes to the table's, by name, and the partition's writes, as the last columns.
         sql.Should().Contain("pa.attrelid = i.root_oid and pa.attname = la.attname and pa.attnum > 0 and not pa.attisdropped")
             .And.Contain("s2.n_tup_ins + s2.n_tup_upd + s2.n_tup_del");
-        sql.IndexOf("i.partition_schema::text,", StringComparison.Ordinal).Should().BeGreaterThan(sql.IndexOf("pg_catalog.pg_snapshot_xmin(sn.s)::text::bigint", StringComparison.Ordinal),
+        sql.IndexOf("i.partition_schema::text,", StringComparison.Ordinal).Should().BeGreaterThan(sql.IndexOf("pg_catalog.pg_snapshot_xmin(sn.snapshot)::text::bigint", StringComparison.Ordinal),
             "appended after the last column the sweep's other readers know");
     }
 
