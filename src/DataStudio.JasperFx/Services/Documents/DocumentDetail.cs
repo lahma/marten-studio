@@ -165,6 +165,9 @@ internal sealed record DocumentDetail
     /// id column is not the type the mapping's id has (SQLite keeps a <c>Guid</c> id as text) names what the table has.
     /// </summary>
     public string? IdColumnTypeText { get; init; }
+
+    /// <summary>How the store fills the id column, from its configuration; <see langword="null" /> where it does not say.</summary>
+    public DataStudio.Database.Services.Database.ColumnTypeNote? IdNote { get; init; }
 }
 
 /// <summary>

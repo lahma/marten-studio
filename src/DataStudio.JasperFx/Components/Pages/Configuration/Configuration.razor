@@ -283,7 +283,13 @@
                                             <tr class="ms-table-row" @key="field.Column">
                                                 <td class="ms-table-cell ms-table-cell-mono">@field.Member</td>
                                                 <td class="ms-table-cell ms-table-cell-mono">@field.Column</td>
-                                                <td class="ms-table-cell ms-table-cell-mono">@field.PgType</td>
+                                                <td class="ms-table-cell ms-table-cell-mono">
+                                                    @field.PgType
+                                                    @if (field.TypeNote is { } typeNote)
+                                                    {
+                                                        <span class="ms-db-badge" title="@typeNote.Title">@typeNote.Label</span>
+                                                    }
+                                                </td>
                                             </tr>
                                         }
                                     </tbody>

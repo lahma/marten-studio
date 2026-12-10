@@ -1585,14 +1585,24 @@ internal sealed class TableRowService : ITableRowService
     // Columns and keys
     // ---------------------------------------------------------------------------------------------------
 
-    private List<TableRowColumn> Columns(DatabaseRowGrant grant, IReadOnlyList<DatabaseForeignKeyInfo> outbound)
+    private List<TableRowColumn> Columns(DatabaseRowGrant grant, IReadOnlyList<DatabaseForeignKeyInfo> outbound) =>
+        BuildColumns(grant.Columns, grant.RowKey, grant.Relation, outbound, rowSource.KindOf, settings.Text);
+
+    /// <summary>The page's columns: what the gate handed over, with each one's key position, references, index verdict and type note.</summary>
+    internal static List<TableRowColumn> BuildColumns(
+        IReadOnlyList<DatabaseColumnInfo> source,
+        DatabaseRowKey? rowKey,
+        CatalogRelationDetail relation,
+        IReadOnlyList<DatabaseForeignKeyInfo> outbound,
+        Func<string?, Query.SqlCellKind> kindOf,
+        DatabaseText text)
     {
         List<TableRowColumn> columns = [];
 
-        foreach (DatabaseColumnInfo column in grant.Columns.OrderBy(static x => x.Position))
+        foreach (DatabaseColumnInfo column in source.OrderBy(static x => x.Position))
         {
-            int keyIndex = grant.RowKey is { } key ? IndexOf(key.Columns, column.Name, StringComparison.Ordinal) : -1;
-            (IndexVerdictLevel level, string reason) = IndexVerdict(grant.Relation, column.Name, settings.Text, [column.Name]);
+            int keyIndex = rowKey is { } key ? IndexOf(key.Columns, column.Name, StringComparison.Ordinal) : -1;
+            (IndexVerdictLevel level, string reason) = IndexVerdict(relation, column.Name, text, [column.Name]);
 
             columns.Add(new TableRowColumn(
                 column.Name,
@@ -1601,7 +1611,7 @@ internal sealed class TableRowService : ITableRowService
                 column.Nullable,
                 column.Sortable,
                 column.Quotable,
-                rowSource.KindOf(column.Type),
+                kindOf(column.Type),
                 keyIndex >= 0 ? keyIndex + 1 : null,
                 [
                     .. outbound

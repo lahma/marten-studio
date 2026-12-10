@@ -297,7 +297,10 @@ internal static class ConfigurationDescriber
         // a member into a column it never asked for. See MartenDuplicatedFields.
         foreach (DuplicatedField field in MartenDuplicatedFields.Physical(documentType))
         {
-            duplicated.Add(new DuplicatedFieldConfiguration(field.MemberName, field.ColumnName, field.PgType));
+            duplicated.Add(new DuplicatedFieldConfiguration(field.MemberName, field.ColumnName, field.PgType)
+            {
+                TypeNote = MartenColumnTypes.DeclaredTypeNote(field.PgType),
+            });
         }
 
         List<ConfiguredIndex> indexes = [];

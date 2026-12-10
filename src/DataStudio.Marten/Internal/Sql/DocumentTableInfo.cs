@@ -611,6 +611,18 @@ internal static class DocumentIdColumnTypes
         _ => DocumentIdColumnType.Unknown,
     };
 
+    /// <summary>The type as the database browser spells it (<c>integer</c>, <c>bigint</c>, <c>character varying</c>), or <see langword="null" /> where it is not known.</summary>
+    /// <param name="type">The id column's type.</param>
+    public static string? Spelling(DocumentIdColumnType type) => type switch
+    {
+        DocumentIdColumnType.Uuid => "uuid",
+        DocumentIdColumnType.Int4 => "integer",
+        DocumentIdColumnType.Int8 => "bigint",
+        DocumentIdColumnType.Text => "text",
+        DocumentIdColumnType.Varchar => "character varying",
+        _ => null,
+    };
+
     /// <summary>
     /// The offline guess from <c>IDocumentType.IdType</c>. A strong-typed id, a value object or an F#
     /// discriminated union lands on <see cref="DocumentIdColumnType.Unknown"/>, which is the signal to ask

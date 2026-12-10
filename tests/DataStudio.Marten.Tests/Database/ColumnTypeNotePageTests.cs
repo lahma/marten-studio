@@ -98,6 +98,31 @@ public class ColumnTypeNotePageTests
         meta[2].QuerySelectorAll(".ms-db-badge").Should().BeEmpty();
     }
 
+    /// <summary>The Rows tab's "every column of this row" preview list is a fourth place the badge is drawn.</summary>
+    [Fact]
+    public async Task The_Rows_tabs_preview_list_draws_the_badge_beside_the_type()
+    {
+        using var context = new StudioComponentContext();
+        await context.ReadyAsync();
+
+        var grid = context.Render<RowGrid>(parameters => parameters
+            .Add(x => x.Model, (object?) Page())
+            .Add(x => x.Schema, "app")
+            .Add(x => x.Name, "people"));
+
+        grid.FindAll(".ms-row-preview").Should().BeEmpty("no row is open yet");
+        grid.FindAll("button.ms-row-expander")[0].Click();
+
+        var names = grid.FindAll(".ms-row-preview-name");
+        names.Should().HaveCount(3);
+
+        names[0].QuerySelector(".ms-row-col-type")!.TextContent.Should().Be("uuid");
+        names[0].QuerySelector(".ms-db-badge")!.TextContent.Should().Be("v7");
+        names[0].QuerySelector(".ms-db-badge")!.GetAttribute("title").Should().Be(V7.Title);
+        names[1].QuerySelector(".ms-db-badge")!.TextContent.Should().Be("any length");
+        names[2].QuerySelectorAll(".ms-db-badge").Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Row_detail_draws_the_badge_after_the_type()
     {

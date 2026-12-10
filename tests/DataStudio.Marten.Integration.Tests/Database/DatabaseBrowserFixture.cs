@@ -111,6 +111,12 @@ public abstract class DatabaseBrowserFixture(PostgresFixture postgres) : IAsyncL
     /// </summary>
     protected virtual string ExtraSql => string.Empty;
 
+    /// <summary>More document types for one test class's store, registered for the setup store and every studio host alike.</summary>
+    /// <param name="options">The store's options.</param>
+    private protected virtual void ConfigureStore(StoreOptions options)
+    {
+    }
+
     /// <summary>More setup for one test class, with Marten's own setup store still open.</summary>
     private protected virtual Task InitializeStoreAsync(BrowserHost setup) => Task.CompletedTask;
 
@@ -184,6 +190,8 @@ public abstract class DatabaseBrowserFixture(PostgresFixture postgres) : IAsyncL
             options.Schema.For<BrowserCustomer>();
             options.Schema.For<BrowserSecret>();
             options.Events.AddEventType<BrowserEvent>();
+
+            ConfigureStore(options);
         });
 
         services.AddDataStudio().AddMarten(options =>

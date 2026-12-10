@@ -623,6 +623,8 @@ internal sealed partial class DocumentDataService
             TenantId = metadata.GetValueOrDefault(DocumentMetadataColumn.TenantId),
             DocumentTypeAlias = metadata.GetValueOrDefault(DocumentMetadataColumn.DocumentType),
             IdColumnType = table.IdColumnType,
+            IdColumnTypeText = DocumentIdColumnTypes.Spelling(table.IdColumnType),
+            IdNote = MartenColumnTypes.IdNote(context.DocumentType),
         };
     }
 

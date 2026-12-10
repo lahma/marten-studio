@@ -19,6 +19,30 @@ public class TableRowServiceTests
     // Paging plans
     // ---------------------------------------------------------------------------------------------------
 
+    /// <summary>CT-1's note travels catalog column, then the gate's column, then the page's column: a regression at the last hop would pass every other fast test.</summary>
+    [Fact]
+    public void A_columns_type_note_reaches_the_pages_column()
+    {
+        ColumnTypeNote note = new("v7", "A title for the test.");
+        IReadOnlyList<DatabaseColumnInfo> source =
+        [
+            TableRowTestData.Column("id", "uuid", 1) with { TypeNote = note },
+            TableRowTestData.Column("name", "text", 2),
+        ];
+
+        List<TableRowColumn> columns = TableRowService.BuildColumns(
+            source,
+            null,
+            TableRowTestData.Detail(TableRowTestData.Relation()),
+            [],
+            static _ => SqlCellKind.Text,
+            TableRowTestData.Text);
+
+        columns.Should().HaveCount(2);
+        columns[0].TypeNote.Should().Be(note);
+        columns[1].TypeNote.Should().BeNull();
+    }
+
     [Fact]
     public void A_keyed_table_pages_by_its_key()
     {

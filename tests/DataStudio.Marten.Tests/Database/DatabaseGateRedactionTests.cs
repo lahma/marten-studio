@@ -428,6 +428,46 @@ public class DatabaseGateRedactionTests
         sequence.RolledUp.Should().Be(open ? 2 : null);
     }
 
+    /// <summary>CT-3: the owning store's note for a column fills in where the catalog has none; the catalog's own note wins; a host's table gets none.</summary>
+    [Fact]
+    public void A_store_tables_column_takes_the_stores_note_where_the_catalog_has_none_and_a_hosts_table_takes_none()
+    {
+        DatabaseGate gate = Gate(entries: ["*"]);
+        ColumnTypeNote catalog = new("any length", "The catalog's own note.");
+
+        CatalogRelationDetail Detail(string schema, string name) => new(
+            Relation(schema, name),
+            [
+                new("id", 1, "uuid", false, null, DatabaseIdentityKind.None, CatalogGeneratedKind.None, true, null),
+                new("name", 2, "text", true, null, DatabaseIdentityKind.None, CatalogGeneratedKind.None, true, null),
+                new("email", 3, "character varying", true, null, DatabaseIdentityKind.None, CatalogGeneratedKind.None, true, null) { TypeNote = catalog },
+            ],
+            [],
+            [],
+            [],
+            CatalogList<CatalogForeignKey>.Empty,
+            CatalogList<CatalogViewDependency>.Empty);
+
+        DatabaseObjectDetail store = DatabaseObjectAssembler.Detail(gate, Detail(DocumentSchema, "mt_doc_dbcustomer"));
+
+        store.Found.Should().BeTrue(store.Reason);
+        store.Columns.Single(static x => x.Name == "id").TypeNote.Should().Be(
+            new ColumnTypeNote(DataStudio.Marten.Services.MartenColumnTypeText.SequentialIdLabel, DataStudio.Marten.Services.MartenColumnTypeText.SequentialIdTitle));
+        store.Columns.Single(static x => x.Name == "name").TypeNote.Should().BeNull("the store says nothing of it");
+        store.Columns.Single(static x => x.Name == "email").TypeNote.Should().Be(catalog, "the catalog's note wins");
+
+        // Another store's table gets its own store's note, not the first one's: both default to sequential Guids, so the key it was found under is the proof.
+        DatabaseObjectDetail other = DatabaseObjectAssembler.Detail(gate, Detail(OtherSchema, "mt_doc_dbinvoice"));
+        other.Found.Should().BeTrue(other.Reason);
+        other.Columns.Single(static x => x.Name == "id").TypeNote!.Label.Should().Be("sequential");
+
+        // A table of the host's own, in the store's schema: no store owns it, so no store speaks for its columns.
+        DatabaseObjectDetail host = DatabaseObjectAssembler.Detail(gate, Detail(DocumentSchema, "host_settings"));
+        host.Found.Should().BeTrue(host.Reason);
+        host.Columns.Should().OnlyContain(static x => x.Name == "email" || x.TypeNote == null);
+        host.Columns.Single(static x => x.Name == "email").TypeNote.Should().Be(catalog);
+    }
+
     [Fact]
     public void A_gate_shut_by_the_store_policy_says_so()
     {
