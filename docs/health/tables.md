@@ -1152,8 +1152,8 @@ is mostly empty space, by a lock-free estimate from the catalog:
   keys and any `INCLUDE` columns, which a leaf entry stores too - aligned to 8 bytes, plus a 4-byte line pointer, at the
   index's fillfactor (90 by default). A fixed-width column counts its `attlen`, a
   variable-width one its `pg_stats.avg_width` - the column's, or for an expression key the index's own statistics, which
-  Postgres keeps under the index's name and shows only to the table's owner; for a partitioned index the average over its
-  partitions, whose statistics need `SELECT` on each partition - where the reading role may read it, and 32 bytes where not
+  Postgres keeps under the index's name and shows only to the table's owner; for a partitioned index the average over at most its
+  32 largest partitions, whose statistics need `SELECT` on each partition - where the reading role may read it, and 32 bytes where not
   (the evidence says which). The issue's rule
   misses narrow keys: a 95%-empty `int4` primary key measures 7.1 times its rule and 20 times this one.
 

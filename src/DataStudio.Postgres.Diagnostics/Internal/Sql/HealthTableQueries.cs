@@ -476,7 +476,7 @@ internal sealed record HealthIndexRow
     /// <summary>
     /// Each column the index stores, <c>INCLUDE</c> columns too, as its <c>pg_stats.avg_width</c>: a column's from the table's
     /// statistics, an expression's from the index's own (<c>pg_stats</c> under the index's name, which only the table's owner
-    /// may read); for a partitioned index, the average over its partitions' indexes, weighted by their entries, or else the
+    /// may read); for a partitioned index, the average over at most its 32 largest partitions' indexes, weighted by their entries, or else the
     /// parent's inherited row for a column. <c>-1</c> where none is readable: never analysed, a role without the privilege, or
     /// a partitioned parent nobody analysed whose partitions the role may not read (B0 §8c).
     /// </summary>
@@ -1161,28 +1161,6 @@ internal static class HealthTableQueries
             join pg_catalog.pg_class d on d.oid = t.relid
             left join pg_catalog.pg_stat_user_indexes s on s.indexrelid = d.oid
             group by t.root
-        ),
-        leaf_widths as materialized (
-            select t.root as oid, k.ord,
-                   pg_catalog.sum(greatest(d.reltuples, 1)::float8 * coalesce(sc.avg_width, se.avg_width))
-                       / nullif(pg_catalog.sum(greatest(d.reltuples, 1)::float8)
-                                    filter (where coalesce(sc.avg_width, se.avg_width) is not null), 0) as width
-            from tree t
-            join pg_catalog.pg_class d on d.oid = t.relid and d.relkind = 'i'
-            join pg_catalog.pg_index lx on lx.indexrelid = d.oid
-            join pg_catalog.pg_class lt on lt.oid = lx.indrelid
-            join pg_catalog.pg_namespace ln on ln.oid = lt.relnamespace
-            cross join lateral pg_catalog.unnest((pg_catalog.string_to_array(lx.indkey::text, ' ')::pg_catalog.int2[])[1:lx.indnatts])
-                 with ordinality as k(attnum, ord)
-            left join pg_catalog.pg_attribute ta on ta.attrelid = lt.oid and ta.attnum = k.attnum and k.attnum > 0
-            left join pg_catalog.pg_attribute ia on ia.attrelid = d.oid and ia.attnum = k.ord
-            left join pg_catalog.pg_stats sc
-                   on k.attnum > 0 and sc.schemaname = ln.nspname and sc.tablename = lt.relname
-                  and sc.attname = ta.attname and not sc.inherited
-            left join pg_catalog.pg_stats se
-                   on k.attnum = 0 and se.schemaname = ln.nspname and se.tablename = d.relname
-                  and se.attname = ia.attname and not se.inherited
-            group by t.root, k.ord
         )
         select i.nspname::text,
                i.table_name::text,
@@ -1271,7 +1249,34 @@ internal static class HealthTableQueries
                                      and st.attname = ia.attname and not st.inherited
                                     where ia.attrelid = i.oid and ia.attnum = w.ord) end,
                                case when i.relkind = 'I' then
-                                   (select pg_catalog.round(lw.width)::int from leaf_widths lw where lw.oid = i.oid and lw.ord = w.ord) end,
+                                   (select pg_catalog.round(pg_catalog.sum(greatest(d.reltuples, 1)::float8 * x.width)
+                                               / nullif(pg_catalog.sum(greatest(d.reltuples, 1)::float8) filter (where x.width is not null), 0))::int
+                                    from (select t0.relid
+                                          from tree t0
+                                          join pg_catalog.pg_class d0 on d0.oid = t0.relid and d0.relkind = 'i'
+                                          where t0.root = i.oid
+                                          order by d0.reltuples desc, d0.oid
+                                          limit 32) t
+                                    join pg_catalog.pg_class d on d.oid = t.relid
+                                    join pg_catalog.pg_index lx on lx.indexrelid = d.oid
+                                    join pg_catalog.pg_class lt on lt.oid = lx.indrelid
+                                    join pg_catalog.pg_namespace ln on ln.oid = lt.relnamespace
+                                    cross join lateral (
+                                        select case when (pg_catalog.string_to_array(lx.indkey::text, ' ')::pg_catalog.int2[])[w.ord] > 0 then
+                                                   (select st.avg_width
+                                                    from pg_catalog.pg_attribute ta
+                                                    join pg_catalog.pg_stats st
+                                                      on st.schemaname = ln.nspname and st.tablename = lt.relname
+                                                     and st.attname = ta.attname and not st.inherited
+                                                    where ta.attrelid = lt.oid
+                                                      and ta.attnum = (pg_catalog.string_to_array(lx.indkey::text, ' ')::pg_catalog.int2[])[w.ord])
+                                               else
+                                                   (select st.avg_width
+                                                    from pg_catalog.pg_attribute ia
+                                                    join pg_catalog.pg_stats st
+                                                      on st.schemaname = ln.nspname and st.tablename = d.relname
+                                                     and st.attname = ia.attname and not st.inherited
+                                                    where ia.attrelid = d.oid and ia.attnum = w.ord) end as width) x) end,
                                case when i.relkind = 'I' and w.attnum > 0 then
                                    (select st.avg_width
                                     from pg_catalog.pg_attribute ta
