@@ -55,7 +55,7 @@ T18 does.
 declines and says so on the badge), then a list with column chooser, keyset paging and a search
 grammar (`field:value`, `>=`, `is:deleted`, `tenant:…`) that compiles to parameterised SQL against the
 duplicated columns and JSON paths Marten actually created. Each search gets an index verdict —
-green/amber/red with the `StoreOptions` line that would fix it, judged against the expression the search compares (an index that leads with `tenant_id`, as Marten 10 leads a conjoined type's, counts only
+green/amber/red with the `StoreOptions` line that would fix it, judged against the expression the search compares (an index that leads with `tenant_id`, as Marten does for a conjoined type declared with `StartIndexesByTenantId()`, counts only
 where the search tests it: with a tenant in scope, or a `tenant:` term): a member the
 store does not duplicate is compared as `data #>> '{…}'`, which Marten's computed indexes (`data ->> '…'`) do not serve, so
 duplicating the member is what makes such a search use an index — and a "Show SQL" disclosure with the
@@ -63,7 +63,7 @@ statement that ran. Sorting by a duplicated member, by its own column or by its 
 and does not show the value, which may be in a document the page does not list. A member Marten stores in a metadata column
 (`[Version]`, `[CreatedAt]`, `[LastModified]`, `[TenantId]`) sorts by that column. A descending sort by a column Marten creates `NOT NULL` — the tenant under conjoined tenancy, the version, a duplicated field declared
 `notNull` — or by `mt_last_modified` or `mt_created_at`, which Marten always fills, is read backwards through the column's index, with a
-row that has no value first, as in Postgres' and Marten's own descending order. On any other column such rows stay last in either
+row that has no value first, as in Postgres' own descending order and Marten's LINQ `OrderByDescending`. On any other column such rows stay last in either
 direction, so a descending sort reads the whole collection, and the sort's verdict says so. The detail view puts the JSON viewer (tree or raw, search, copy, download, "copy as
 C# record") beside a metadata panel of the row's real columns. With `EditDocuments` you edit the JSON
 in place and see a **round-trip diff** before saving: Marten has no untyped write path, so the edit is
