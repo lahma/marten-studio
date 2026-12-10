@@ -11,7 +11,7 @@ using DataStudio.Postgres.Integration.Tests.Versions;
 namespace DataStudio.Postgres.Integration.Tests.Diagnostics;
 
 /// <summary>
-/// Issue #31's three additions to the diagnostics snapshot, read live on PostgreSQL 15 to 19 (19 on its release candidate): the write-ahead log's counters (<c>pg_stat_wal</c>), whether data checksums are on and what they counted, and each
+/// Issue #31's three additions to the diagnostics snapshot, read live on PostgreSQL 15 to 19 (19 on its released image): the write-ahead log's counters (<c>pg_stat_wal</c>), whether data checksums are on and what they counted, and each
 /// table's all-visible ratio (<c>relallvisible / relpages</c>). Each is held to the catalog's own answer on the same server, so
 /// a read that returned something plausible and wrong fails.
 /// </summary>

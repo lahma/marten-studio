@@ -34,7 +34,7 @@ dotnet test tests\DataStudio.Kafka.Integration.Tests
 ```
 
 The Postgres module's live suite has a container reuse identity of its own and never attaches to the Marten suite's; its
-version matrix starts one server per PostgreSQL major, 15 to 19, 19 on its release candidate.
+version matrix starts one server per PostgreSQL major, 15 to 19.
 
 (`TESTCONTAINERS_REUSE_ENABLE` is not read by Testcontainers 4.x and must not be used.)
 

@@ -98,7 +98,7 @@ nothing that touches a database; `DataStudio.Kafka.Confluent` brings `DataStudio
 Kafka host adds for a client. Your application's Npgsql stays the one Marten brings, which is never below the Postgres
 module's floor; the Marten module is tested at Marten 10.0.0-rc.6, the floor, on the Npgsql 11.0.0 it brings.
 
-**PostgreSQL 15 to 19** are tested (19 on its release candidate until it is generally available, planned 2026-11-19). 14
+**PostgreSQL 15 to 19** are tested. 14
 reached its end of life on 2026-11-12 and is below the supported floor. On 14 and older the studio still reads the server, read by
 read, with no promise. A health check that needs more privilege than the reading role has says "not checked", which grant it needs
 and who can give it on your platform. See [`postgres-versions.md`](postgres-versions.md), and, for Amazon
