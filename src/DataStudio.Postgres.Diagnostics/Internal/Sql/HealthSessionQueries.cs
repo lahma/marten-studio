@@ -3,8 +3,8 @@ using Npgsql;
 namespace DataStudio.Postgres.Internal.Sql;
 
 /// <summary>
-/// The health runner's preamble: what each health statement's read-only transaction sets for itself before the statement
-/// runs (<c>HealthCheckContext</c>), in one round trip and with no parameter at all.
+/// The health runner's preamble: what each health statement's read-only transaction pins for itself before the statement
+/// runs (<c>HealthCheckContext</c>) - <c>search_path</c>, <c>DateStyle</c> and <c>jit</c> - in one round trip and with no parameter at all.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -22,19 +22,32 @@ namespace DataStudio.Postgres.Internal.Sql;
 /// (<c>ServerSettingsCatalog</c>) - so the pin changes T20's input and nothing else.
 /// </para>
 /// <para>
-/// Both are local to the transaction, which the read-only session always rolls back, so nothing outlives the statement on the
-/// pooled connection.
+/// <b><c>jit</c> is pinned to <c>off</c></b> (JIT-1). The big catalog statements' cost estimates (about 660,000 on a database
+/// with 2,000 partitions) are far above <c>jit_above_cost</c>, so a server with JIT available - stock since PostgreSQL 12, and the
+/// official image and the PGDG packages ship <c>llvmjit</c> - compiled them to machine code on every sweep: measured on 18.7
+/// with 2,000 partitions and 300 tables, the index read took 1.6 to 3.9 s with JIT and 0.17 to 0.3 s without, the table read 3.9
+/// to 7.4 s against 0.3 to 0.9 s, about 90% of it LLVM compilation. It changes no result, only how the server executes the
+/// studio's own reads. Where JIT is not available the setting is harmless. A read that reports <c>jit</c> to a visitor must not
+/// read it inside this transaction: <c>setting</c> and <c>current_setting</c> answer <c>off</c> here, so such a read takes
+/// <c>reset_val</c> (<see cref="ServerPostureQueries.StudioSetSettings" />).
+/// </para>
+/// <para>
+/// All three are local to the transaction, which the read-only session always rolls back, so nothing outlives the statement on the
+/// pooled connection. The SQL console and the Plan page, which run a visitor's own statement, never run this preamble: their
+/// <c>EXPLAIN</c> shows the server's real JIT behaviour.
 /// </para>
 /// </remarks>
 internal static class HealthSessionQueries
 {
     /// <summary>
-    /// Pins <c>search_path</c> to <c>pg_catalog</c> and <c>DateStyle</c> to ISO for the rest of the transaction. A constant.
+    /// Pins <c>search_path</c> to <c>pg_catalog</c>, <c>DateStyle</c> to ISO and <c>jit</c> to <c>off</c> for the rest of the
+    /// transaction. A constant.
     /// </summary>
     internal const string PinSessionSql =
         """
         select pg_catalog.set_config('search_path', 'pg_catalog', true),
-               pg_catalog.set_config('datestyle', 'ISO', true)
+               pg_catalog.set_config('datestyle', 'ISO', true),
+               pg_catalog.set_config('jit', 'off', true)
         """;
 
     /// <summary>Runs <see cref="PinSessionSql" />. Run first in every health statement's transaction.</summary>
