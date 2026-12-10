@@ -576,6 +576,36 @@ The values of the parameters SQLite documents (vfs, mode, cache, psow, nolock, i
 [Withheld]
 withheld
 
+[AffinityLabel(Integer)]
+INTEGER affinity
+
+[AffinityLabel(Text)]
+TEXT affinity
+
+[AffinityLabel(Blob)]
+BLOB affinity
+
+[AffinityLabel(Real)]
+REAL affinity
+
+[AffinityLabel(Numeric)]
+NUMERIC affinity
+
+[AffinityTitle(Integer)]
+INTEGER affinity: the declared type contains INT. SQLite stores text that reads as a number as a number, and any other value as it is; it enforces no size or precision the declaration names.
+
+[AffinityTitle(Text)]
+TEXT affinity: the declared type contains CHAR, CLOB or TEXT. SQLite stores a number as text, and any other value as it is; it enforces no length the declaration names.
+
+[AffinityTitle(Blob)]
+BLOB affinity: the declared type contains BLOB, or there is none. SQLite stores every value as it is given.
+
+[AffinityTitle(Real)]
+REAL affinity: the declared type contains REAL, FLOA or DOUB. SQLite stores a number, or text that reads as one, as a floating-point number, and any other value as it is; it enforces no size or precision the declaration names.
+
+[AffinityTitle(Numeric)]
+NUMERIC affinity: the declared type contains none of INT, CHAR, CLOB, TEXT, BLOB, REAL, FLOA or DOUB. SQLite stores text that reads as a number as an integer or a real, and any other value as it is; it enforces no size or precision the declaration names.
+
 [CatalogLibraryTooOld("<version>", "<floor>")]
 The browser's catalog needs SQLite <floor> or newer, and this library is <version>. The Overview, Connection and Storage pages are not affected.
 

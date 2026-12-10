@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using DataStudio.Database.Services.Settings;
+using DataStudio.Sqlite.Services.Database;
 
 namespace DataStudio.Sqlite.Services.Sqlite;
 
@@ -582,6 +583,35 @@ internal static class SqliteWords
     /// <param name="floor">The oldest version the browser reads.</param>
     public static string CatalogLibraryTooOld(string version, string floor) =>
         "The browser's catalog needs SQLite " + floor + " or newer, and this library is " + version + ". The Overview, Connection and Storage pages are not affected.";
+
+    /// <summary>The badge on a column of an ordinary table whose declared type does not name its affinity.</summary>
+    /// <param name="affinity">The affinity SQLite gives the declared type.</param>
+    public static string AffinityLabel(SqliteColumnAffinity affinity) =>
+        affinity switch
+        {
+            SqliteColumnAffinity.Integer => "INTEGER affinity",
+            SqliteColumnAffinity.Text => "TEXT affinity",
+            SqliteColumnAffinity.Blob => "BLOB affinity",
+            SqliteColumnAffinity.Real => "REAL affinity",
+            _ => "NUMERIC affinity",
+        };
+
+    /// <summary>The sentence behind the affinity's badge: the rule that gave it, what SQLite stores, and that no declared size is enforced.</summary>
+    /// <param name="affinity">The affinity SQLite gives the declared type.</param>
+    public static string AffinityTitle(SqliteColumnAffinity affinity) =>
+        affinity switch
+        {
+            SqliteColumnAffinity.Integer =>
+                "INTEGER affinity: the declared type contains INT. SQLite stores text that reads as a number as a number, and any other value as it is; it enforces no size or precision the declaration names.",
+            SqliteColumnAffinity.Text =>
+                "TEXT affinity: the declared type contains CHAR, CLOB or TEXT. SQLite stores a number as text, and any other value as it is; it enforces no length the declaration names.",
+            SqliteColumnAffinity.Blob =>
+                "BLOB affinity: the declared type contains BLOB, or there is none. SQLite stores every value as it is given.",
+            SqliteColumnAffinity.Real =>
+                "REAL affinity: the declared type contains REAL, FLOA or DOUB. SQLite stores a number, or text that reads as one, as a floating-point number, and any other value as it is; it enforces no size or precision the declaration names.",
+            _ =>
+                "NUMERIC affinity: the declared type contains none of INT, CHAR, CLOB, TEXT, BLOB, REAL, FLOA or DOUB. SQLite stores text that reads as a number as an integer or a real, and any other value as it is; it enforces no size or precision the declaration names.",
+        };
 
     /// <summary>A read that found the file locked by another connection for as long as the studio waits.</summary>
     /// <param name="seconds">How long the connection waits, in seconds.</param>

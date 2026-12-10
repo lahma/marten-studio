@@ -528,7 +528,10 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
         bool autoincrement = SqliteDdl.IsAutoincrement(tableSql);
         string? alias = relation.Kind == DatabaseObjectKind.View || withoutRowId ? null : RowIdAlias(columnRows);
 
-        List<CatalogColumn> columns = [.. columnRows.Where(static x => x.Hidden != 1).Select(x => Column(x, withoutRowId, alias, autoincrement))];
+        // A declared type decides only an affinity, and only in an ordinary table: a view's columns have the expression's, a STRICT table's types are enforced, a virtual table's belong to its module.
+        bool affinityNote = relation.Kind == DatabaseObjectKind.Table && relation.Storage is { Strict: false, VirtualModule: null };
+
+        List<CatalogColumn> columns = [.. columnRows.Where(static x => x.Hidden != 1).Select(x => Column(x, withoutRowId, alias, autoincrement, affinityNote))];
         List<SqliteIndexRow> indexRows = relation.Kind == DatabaseObjectKind.View ? [] : SqliteCatalogQueries.ReadIndexes(connection, name, withText: true);
 
         List<CatalogIndex> indexes = [.. indexRows.Select(Index)];
@@ -576,7 +579,7 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
 
     private static bool Same(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
-    internal static CatalogColumn Column(SqliteColumnRow row, bool withoutRowId, string? rowIdAlias, bool autoincrement)
+    internal static CatalogColumn Column(SqliteColumnRow row, bool withoutRowId, string? rowIdAlias, bool autoincrement, bool affinityNote = false)
     {
         bool isAlias = rowIdAlias is not null && string.Equals(rowIdAlias, row.Name, StringComparison.Ordinal);
 
@@ -597,7 +600,10 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
                 _ => CatalogGeneratedKind.None,
             },
             Sortable: true,
-            Comment: null);
+            Comment: null)
+        {
+            TypeNote = affinityNote ? SqliteAffinity.Note(row.Type) : null,
+        };
     }
 
     internal static CatalogIndex Index(SqliteIndexRow row)
