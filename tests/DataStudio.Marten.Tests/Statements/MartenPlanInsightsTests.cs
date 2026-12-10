@@ -710,6 +710,17 @@ public class MartenPlanInsightsTests
         P26Of("((d.data ->> 'Color'::text) = $1)", Table<TenantPlanDoc>(static o => o.Schema.For<TenantPlanDoc>().MultiTenanted()), "mt_doc_tenantplandoc").Should().NotBeNull();
     }
 
+    /// <summary>REVIEW-PL-4 F1: a scan that leaves <c>tenant_id</c> out cannot use the tenant-led index, so it is not served.</summary>
+    [Fact]
+    public void P26_does_not_look_past_a_leading_tenant_id_the_scan_does_not_test()
+    {
+        MartenPlanTable table = Table<TenantPlanDoc>(static o => o.Schema.For<TenantPlanDoc>().MultiTenanted().Index(x => x.Color).StartIndexesByTenantId());
+
+        P26Of("((d.data ->> 'Color'::text) = $1)", table, "mt_doc_tenantplandoc").Should().NotBeNull();
+        P26Of("(((d.tenant_id)::text = $1) AND ((d.data ->> 'Color'::text) = $2))", table, "mt_doc_tenantplandoc").Should().BeNull();
+        P26Of("((d.data ->> 'Color'::text) = 'tenant_id')", table, "mt_doc_tenantplandoc").Should().NotBeNull("a literal that reads tenant_id is not a test of the column");
+    }
+
     private const string ChildrenFilter = "((d.data -> 'Children'::text) @> $1)";
 
     [Fact]

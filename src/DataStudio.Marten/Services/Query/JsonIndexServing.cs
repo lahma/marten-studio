@@ -62,9 +62,9 @@ internal static class JsonIndexServing
     /// <param name="candidates">The indexes of the table, in order.</param>
     /// <param name="operand">The expression the statement compares, already <see cref="JsonIndexExpression.Normalize" />d.</param>
     /// <param name="use">What the statement does with it.</param>
-    /// <param name="conjoined">Whether the type is conjoined-tenant, so its queries carry a <c>tenant_id</c> test and its indexes may lead with it.</param>
+    /// <param name="testsTenantId">Whether the statement tests <c>tenant_id</c> (a conjoined type with a tenant in scope, or a <c>tenant_id</c> among the scan's conditions), so an index that leads with it still serves a test on the key after it: Postgres before 18 does not use such an index for a statement that leaves <c>tenant_id</c> out.</param>
     /// <param name="conditions">The scan's conditions, joined, or <see langword="null" /> where there are none to judge a partial index by.</param>
-    public static JsonServing Judge(IReadOnlyList<JsonIndexCandidate> candidates, string operand, JsonIndexUse use, bool conjoined, string? conditions)
+    public static JsonServing Judge(IReadOnlyList<JsonIndexCandidate> candidates, string operand, JsonIndexUse use, bool testsTenantId, string? conditions)
     {
         ArgumentNullException.ThrowIfNull(candidates);
         ArgumentNullException.ThrowIfNull(operand);
@@ -87,7 +87,7 @@ internal static class JsonIndexServing
                 continue;
             }
 
-            IndexKeyPart key = conjoined && parts.Count > 1 && JsonIndexExpression.Normalize(parts[0].Expression) == "tenant_id" ? parts[1] : parts[0];
+            IndexKeyPart key = testsTenantId && parts.Count > 1 && JsonIndexExpression.Normalize(parts[0].Expression) == "tenant_id" ? parts[1] : parts[0];
 
             if (JsonIndexExpression.Normalize(key.Expression) != operand)
             {

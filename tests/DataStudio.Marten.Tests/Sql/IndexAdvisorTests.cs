@@ -45,18 +45,48 @@ public class IndexAdvisorTests
         verdict.Reason.Should().Contain("email");
     }
 
-    /// <summary>PL-4: Marten 10 leads a conjoined type's indexes with <c>tenant_id</c>, and adds a <c>tenant_id</c> test to every query.</summary>
+    /// <summary>
+    /// PL-4, REVIEW-PL-4 F1: Marten 10 leads a conjoined type's indexes with <c>tenant_id</c>. Such an index serves a statement that tests <c>tenant_id</c>
+    /// (a tenant in scope, or a <c>tenant:</c> term) and, before Postgres 18's skip scan, no other.
+    /// </summary>
     [Fact]
-    public void A_duplicated_column_that_follows_tenant_id_in_a_conjoined_types_index_is_green()
+    public void A_duplicated_column_that_follows_tenant_id_in_an_index_is_green_only_where_the_search_tests_tenant_id()
     {
         const string tenantLed =
             "CREATE INDEX mt_doc_sqltestcustomer_idx_email ON studio_sql.mt_doc_sqltestcustomer USING btree (tenant_id, email)";
 
-        var verdict = Evaluate("email = bob@example.com", [tenantLed]);
+        var verdict = Evaluate("email = bob@example.com", [tenantLed], tenantInScope: true);
 
         verdict.Level.ToString().Should().Be("Green");
         verdict.Reason.Should().Contain("email");
-        Evaluate("ordercount = 3", [tenantLed]).Level.ToString().Should().Be("Red", "the second key is email, not order_count");
+        Evaluate("ordercount = 3", [tenantLed], tenantInScope: true).Level.ToString().Should().Be("Red", "the second key is email, not order_count");
+
+        Evaluate("email = bob@example.com", [tenantLed]).Level.ToString().Should().Be("Amber", "no tenant is in scope, so the statement does not test tenant_id");
+        Evaluate("email = bob@example.com", [tenantLed], tenantInScope: false).Reason.Should().Contain("does not lead");
+
+        IndexAdvice withTenantTerm = IndexAdvisor.Evaluate(
+            SqlTestTables.FullyFeatured(),
+            [new StoreIndex("index_0", tenantLed)],
+            SearchGrammar.Parse("tenant:acme email = bob@example.com").Predicates);
+
+        withTenantTerm.Predicates.Single(static x => x.Predicate is DocumentPredicate.FieldCompare).Verdict.Level.ToString().Should().Be("Green", "a tenant: term is a tenant_id test");
+    }
+
+    [Fact]
+    public void A_sort_and_a_deleted_filter_behind_tenant_id_are_judged_by_the_same_rule()
+    {
+        const string tenantLed =
+            "CREATE INDEX mt_doc_sqltestcustomer_idx_email ON studio_sql.mt_doc_sqltestcustomer USING btree (tenant_id, email)";
+        const string deletedLed =
+            "CREATE INDEX mt_doc_sqltestcustomer_idx_mt_deleted ON studio_sql.mt_doc_sqltestcustomer USING btree (tenant_id, mt_deleted)";
+        StoreIndex[] indexes = [new StoreIndex("a", tenantLed), new StoreIndex("b", deletedLed)];
+        DocumentTableInfo table = SqlTestTables.FullyFeatured();
+        DocumentColumn sort = new DocumentColumn.Duplicated("email");
+
+        IndexAdvisor.EvaluateSort(table, indexes, sort, testsTenantId: true).Level.ToString().Should().Be("Green");
+        IndexAdvisor.EvaluateSort(table, indexes, sort, testsTenantId: false).Level.ToString().Should().Be("Amber");
+        IndexAdvisor.Evaluate(table, indexes, new DocumentPredicate.IsDeleted(true), testsTenantId: true).Level.ToString().Should().Be("Green");
+        IndexAdvisor.Evaluate(table, indexes, new DocumentPredicate.IsDeleted(true), testsTenantId: false).Level.ToString().Should().Be("Amber");
     }
 
     [Fact]
@@ -458,11 +488,11 @@ public class IndexAdvisorTests
     public void The_leading_column_is_read_out_of_the_definition(string definition, string expected) =>
         IndexAdvisor.LeadingColumn(definition.ToLowerInvariant()).Should().Be(expected);
 
-    private static IndexVerdict Evaluate(string search, string[] definitions)
+    private static IndexVerdict Evaluate(string search, string[] definitions, bool tenantInScope = false)
     {
         var indexes = definitions.Select((x, i) => new PostgresIndex("index_" + i, x)).ToArray();
 
         return IndexAdvisor.Evaluate(
-            SqlTestTables.FullyFeatured(), indexes, SearchGrammar.Parse(search).Predicates).Predicates.Single().Verdict;
+            SqlTestTables.FullyFeatured(), indexes, SearchGrammar.Parse(search).Predicates, tenantInScope: tenantInScope).Predicates.Single().Verdict;
     }
 }

@@ -639,7 +639,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService
             }
         }
 
-        IndexAdvice advice = IndexAdvisor.Evaluate(table, indexes, predicates, sort);
+        IndexAdvice advice = IndexAdvisor.Evaluate(table, indexes, predicates, sort, tenantInScope: resolved.TenantId is not null);
         SearchVerdict verdict = BuildVerdict(parse, advice, predicates);
         IReadOnlyList<HypotheticalIndex> whatIf = context.DocumentType is { } mapping ? WhatIfIndexes(mapping, table, advice, sort) : [];
 

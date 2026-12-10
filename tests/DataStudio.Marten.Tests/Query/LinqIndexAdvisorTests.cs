@@ -46,7 +46,7 @@ public class LinqIndexAdvisorTests
 
     private const string PatternOps = "CREATE INDEX i ON studio_sql.mt_doc_linqadvicedoc USING btree (((data ->> 'Name'::text)) text_pattern_ops)";
 
-    private static LinqIndexAdvice Advise(Func<IQueryable<LinqAdviceDoc>, IQueryable<LinqAdviceDoc>> query, string[] definitions, Action<StoreOptions>? configure = null)
+    private static LinqIndexAdvice Advise(Func<IQueryable<LinqAdviceDoc>, IQueryable<LinqAdviceDoc>> query, string[] definitions, Action<StoreOptions>? configure = null, bool tenantSelected = false)
     {
         IDocumentType mapping = SqlTestStore.DocumentType<LinqAdviceDoc>(configure);
         DocumentTableInfo table = DocumentTableInfo.FromDocumentType(mapping);
@@ -61,7 +61,26 @@ public class LinqIndexAdvisorTests
             [.. definitions.Select(static (x, i) => new StoreIndex("index_" + i, x))],
             static x => x,
             null,
-            mapping);
+            mapping,
+            tenantSelected);
+    }
+
+    private const string TenantLed = "CREATE INDEX i ON studio_sql.mt_doc_linqadvicedoc USING btree (tenant_id, ((data ->> 'Name'::text)))";
+
+    /// <summary>REVIEW-PL-4 F1: a tenant-led index serves Marten's statement only where it tests <c>tenant_id</c>, which it does with a tenant selected and not under <c>AnyTenant()</c>.</summary>
+    [Fact]
+    public void A_tenant_led_index_serves_a_comparison_only_with_a_tenant_selected()
+    {
+        static void Tenanted(StoreOptions o) => o.Schema.For<LinqAdviceDoc>().MultiTenanted();
+
+        LinqIndexAdvice selected = Advise(static q => q.Where(static x => x.Name == "a"), [TenantLed], Tenanted, tenantSelected: true);
+
+        selected.Worst.Should().Be(IndexVerdictLevel.Green);
+        selected.Verdicts.Should().ContainSingle().Which.Verdict.Reason.Should().Be("The index index_0 serves this comparison.");
+
+        LinqIndexAdvice anyTenant = Advise(static q => q.Where(static x => x.Name == "a"), [TenantLed], Tenanted, tenantSelected: false);
+
+        anyTenant.Worst.Should().NotBe(IndexVerdictLevel.Green, "with no tenant selected Marten's statement leaves tenant_id out, and Postgres before 18 does not use the index");
     }
 
     [Fact]
