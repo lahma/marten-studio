@@ -2,6 +2,12 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Postgres and Marten modules and the engine:** T01 no longer reports sequential scans that were an index build or a table rewrite
+  (#183, every release since 0.4). `CREATE INDEX [CONCURRENTLY]`, `REINDEX`, `VACUUM FULL`, `CLUSTER` and a rewriting `ALTER TABLE` read the
+  table sequentially and count in `seq_scan`, so a migration's builds, or T25's `REINDEX` remedy, could pass T01's line on their own: a
+  `REINDEX TABLE` and one `CREATE INDEX CONCURRENTLY` read a 300,000-row table four times. T01 now judges a table only from the second
+  sample after the advisor last saw its storage change, or a build run; the row counts the large tables that were rebuilt and are waiting
+  for their second sample, and a finding says what it left out.
 - **Fix, Postgres and Marten modules and the engine:** of two unique indexes on the same keys, T04 now reports the one that can be dropped
   (#184, every release since 0.4). It never reports one a foreign key depends on, or the table's replica identity (dropping that index
   succeeds, and leaves every `UPDATE` and `DELETE` on a published table failing); it reports a constraint's index only when the other is
