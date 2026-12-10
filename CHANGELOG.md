@@ -2,6 +2,10 @@
 
 The ninth preview of 3.0.
 
+- **Postgres and Marten modules and the engine:** T15's evidence says over what period the referenced table's deletes were counted - since when
+  this database's counters provably count, and for how long, or that they look reset - and, for a key into a table nothing has deleted from in
+  that time, that its lookup has not run and runs once per deleted row at the first delete. T15 stays a Warning there: a purge or a retention
+  job is when the missing index hurts most, and no counter sees one coming (#180).
 - **Fix, Postgres and Marten modules and the engine:** T15, the database browser's Keys badge and T05's guard for an index a foreign key
   needs no longer count an index whose column has another collation than the table's column - the lookup compares in the column's own
   collation and Postgres uses no other, not even the database's own named explicitly - and a key whose lookup casts its column, such as an
