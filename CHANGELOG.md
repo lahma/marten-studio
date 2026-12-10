@@ -2,6 +2,12 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Postgres, Marten and SQLite modules:** the database browser's row view counts an index only in the column's own collation, the one
+  its comparison and its sort use: an index in another collation (`COLLATE "C"` on a column of the database's collation; on SQLite,
+  `COLLATE BINARY` on a `NOCASE` column) no longer gives a search a green verdict, or an inbound count a table it would read whole. A `!=`
+  search is red, since no index serves a not-equal comparison: on a large table it waits for Run anyway instead of reading every row. A
+  column's sort tooltip no longer says a partial index that leaves out the NULL rows serves an unfiltered sort. On SQLite the Keys badge also
+  judges a key into the parent's row id in the pointing column's own collation.
 - **Fix, Marten module, plan insights:** P26 reads a plan's filter in linear time. A pasted plan with a filter of several megabytes made it copy
   the filter once per JSON member it named, which could hold one circuit's CPU for seconds or minutes; a condition of more than 1,000,000
   characters is no longer judged, and a pattern timeout leaves out what was not read instead of failing the plan's insights.
