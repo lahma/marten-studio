@@ -181,6 +181,7 @@ public partial class LintQueriesTests
             .And.Contain("where t.relkind = 'p' and ch.relispartition")
             .And.Contain("join pg_catalog.pg_class lt on lt.oid = t.relid and lt.relkind = 'r'")
             .And.Contain("where x.indexrelid not in (select h.relid from held h)")
+            .And.Contain("where l.relkind = 'p' and x.indisvalid", "held starts from the table's valid indexes: one attached to an index still invalid is planned on, and returned")
             .And.Contain("ic.relispartition as attached_elsewhere");
         sql.Should().NotContain("pg_partition_tree");
 

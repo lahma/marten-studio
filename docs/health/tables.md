@@ -62,7 +62,10 @@ What every check here has in common:
   migration of the store's or of any library's: T03-T06 then judge every other table without waiting, leave that one
   out for the sweep and say how many they left out ("1 table was locked for a schema change and not judged this
   sweep"), and read its indexes again at the next; T15 and T25, which judge by the same read, do the same. T02's index
-  advice skips such a table too. A
+  advice skips such a table too. **A partitioned table is left out the same way while one of its partitions is under that lock
+  and carries an index that none of the table's own indexes holds** (an index built on the partition and never attached, which
+  T15 judges, #178): that index would be deparsed behind the lock, so the whole table - every index check, not T15 alone - is left
+  out and counted for that sweep. A locked partition whose indexes are all attached to the table's does not count. A
   lock taken in the instant between that look and a call still waits out `lock_timeout`; the read is then asked once
   more, and leaves the table out the same way - and should that wait too, the index checks say they waited too long for
   a lock, as any check does. Nothing is held past a call.

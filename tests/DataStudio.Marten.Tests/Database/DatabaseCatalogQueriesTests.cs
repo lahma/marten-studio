@@ -72,6 +72,29 @@ public partial class DatabaseCatalogQueriesTests
         DatabaseCatalogQueries.PinSearchPathSql.Should().Contain("pg_catalog.set_config('search_path', 'pg_catalog', true)");
     }
 
+    /// <summary>
+    /// #178 (REVIEW-FK-4 B1): the foreign-key read's partition branch crossed the server's JIT thresholds - 1.4 s of compile for a 90 ms
+    /// read on 18.7 with a hundred partitioned tables - so the catalog transaction pins <c>jit</c> off as the health runner does (JIT-1),
+    /// only where it is on, for the transaction only; and the branch probes each leaf's indexes through <c>pg_index_indrelid_index</c>
+    /// (the lateral keeps the planner from hashing all of <c>pg_index</c> once per key: 15 to 540 ms with JIT off).
+    /// </summary>
+    [Fact]
+    public void The_catalog_transaction_pins_jit_off_where_it_is_on_and_the_foreign_key_read_probes_each_leafs_indexes()
+    {
+        DatabaseCatalogQueries.PinSearchPathSql.Should().Contain(
+                "case when pg_catalog.current_setting('jit') = 'on' then pg_catalog.set_config('jit', 'off', true) end",
+                "pinned only where it is on, so a server's own off keeps its source, and local to the transaction")
+            .And.NotContain("false)", "no pin outlives the transaction on the pooled connection")
+            .And.NotContain("\\", "no backslash in SQL text (standard_conforming_strings = off)");
+
+        string sql = DatabaseCatalogQueries.ForeignKeysSql;
+        sql.Should().Contain("cross join lateral (select xi.* from pg_catalog.pg_index xi where xi.indrelid = lt.oid offset 0) x2",
+                "a probe per leaf; a join planned from the recursive CTE's estimate hashes every index in the database once per key")
+            .And.NotContain("join pg_catalog.pg_index x2 on");
+        sql.Should().Contain("hx.indrelid = con.conrelid and hx.indisvalid",
+            "an index attached to a partitioned index still invalid (halfway through CREATE INDEX ... ON ONLY) is not held: Postgres plans on it");
+    }
+
     [Theory]
     [MemberData(nameof(EveryStatement))]
     public void No_statement_carries_DDL_or_DML(string name)
@@ -407,7 +430,7 @@ public partial class DatabaseCatalogQueriesTests
         "or", "not", "when", "then", "else", "is", "on", "as", "filter", "from",
 
         // Common table expressions, named with their columns: tree (root, relid) as (...).
-        "tree", "partitioned", "walk", "refs", "named", "descendants", "inherited", "leaf_tree", "held",
+        "tree", "partitioned", "walk", "refs", "named", "descendants", "inherited", "leaf_tree", "held", "lateral",
 
         // ARRAY(subquery) is syntax, not a function: it cannot be schema-qualified (#179's cast columns).
         "array",
