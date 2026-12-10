@@ -164,4 +164,104 @@ public class JsonIndexExpressionTests
         JsonIndexExpression.Implies(Scan("((d.data ->> 'Color'::text) = $1)", "(NOT d.mt_deleted)"), "mt_deleted = false").Should().BeTrue("the index condition counts too");
         JsonIndexExpression.Implies(soft, string.Empty).Should().BeFalse();
     }
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // PL-4: what an index starts with and how, the predicate, and the string overloads
+    // ------------------------------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("CREATE INDEX i ON public.t USING btree (((data ->> 'Name'::text)))", "((data ->> 'Name'::text))", null, null)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (lower((data ->> 'Email'::text)))", "lower((data ->> 'Email'::text))", null, null)]
+    [InlineData("CREATE INDEX i ON public.t USING btree ((((data ->> 'Number'::text))::integer))", "(((data ->> 'Number'::text))::integer)", null, null)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (mt_immutable_timestamp((data ->> 'Date'::text)))", "mt_immutable_timestamp((data ->> 'Date'::text))", null, null)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (((data #>> '{Email}'::text[])))", "((data #>> '{Email}'::text[]))", null, null)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (((data ->> 'Name'::text)) text_pattern_ops)", "((data ->> 'Name'::text))", "text_pattern_ops", null)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (((data ->> 'Name'::text)) COLLATE \"C\")", "((data ->> 'Name'::text))", null, "C")]
+    [InlineData("CREATE INDEX i ON public.t USING gin (((data ->> 'Name'::text)) gin_trgm_ops)", "((data ->> 'Name'::text))", "gin_trgm_ops", null)]
+    [InlineData("CREATE INDEX i ON public.t USING gin (data jsonb_path_ops)", "data", "jsonb_path_ops", null)]
+    [InlineData("CREATE INDEX i ON public.t USING gin (((data -> 'Children'::text)) jsonb_path_ops)", "((data -> 'Children'::text))", "jsonb_path_ops", null)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (((data ->> 'Number'::text)) DESC NULLS LAST)", "((data ->> 'Number'::text))", null, null)]
+    [InlineData("CREATE INDEX i ON public.t USING gin (((data ->> 'Name'::text)) public.gin_trgm_ops)", "((data ->> 'Name'::text))", "gin_trgm_ops", null)]
+    [InlineData("CREATE INDEX i ON public.t USING gist (((data ->> 'Name'::text)) gist_trgm_ops(siglen=32))", "((data ->> 'Name'::text))", "gist_trgm_ops", null)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (((data ->> 'Name'::text)) COLLATE pg_catalog.\"C\" text_pattern_ops DESC)", "((data ->> 'Name'::text))", "text_pattern_ops", "C")]
+    public void KeyParts_read_the_expression_the_operator_class_and_the_collation_of_a_deparsed_key(string definition, string expression, string? operatorClass, string? collation)
+    {
+        JsonIndexExpression.KeyParts(definition).Should().ContainSingle().Which.Should().Be(new IndexKeyPart(expression, operatorClass, collation));
+        JsonIndexExpression.Keys(definition).Should().Equal(expression);
+    }
+
+    [Fact]
+    public void KeyParts_read_each_key_of_a_composite_index()
+    {
+        IReadOnlyList<IndexKeyPart> keys = JsonIndexExpression.KeyParts(
+            "CREATE INDEX i ON public.t USING btree (tenant_id, ((data ->> 'Name'::text)) text_pattern_ops) WHERE (mt_deleted = false)");
+
+        keys.Should().Equal(new IndexKeyPart("tenant_id", null, null), new IndexKeyPart("((data ->> 'Name'::text))", "text_pattern_ops", null));
+        JsonIndexExpression.KeyParts("not an index").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("CREATE INDEX i ON public.t USING btree (((data ->> 'Name'::text))) WHERE (mt_deleted = false)", "(mt_deleted = false)")]
+    [InlineData("CREATE INDEX i ON public.t USING btree (((data ->> 'Name'::text))) WHERE mt_deleted", "mt_deleted")]
+    [InlineData("CREATE INDEX i ON public.t USING btree ((data ->> 'Name')) WHERE (mt_deleted);", "(mt_deleted)")]
+    [InlineData("CREATE INDEX i ON public.t USING btree ((data ->> 'Name')) INCLUDE (id) where (mt_deleted = false) ;", "(mt_deleted = false)")]
+    [InlineData("CREATE INDEX i ON public.t USING btree (((data ->> 'where x'::text)))", null)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (((data ->> 'Name'::text)))", null)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (((data ->> 'Name'::text))) WHERE", null)]
+    public void Predicate_is_the_text_after_a_where_outside_the_column_list(string definition, string? expected)
+    {
+        JsonIndexExpression.Predicate(definition).Should().Be(expected);
+    }
+
+    [Fact]
+    public void LeadingKey_and_Implies_have_string_overloads()
+    {
+        const string tenant = "CREATE INDEX i ON public.t USING btree (tenant_id, ((data ->> 'Name'::text)))";
+
+        JsonIndexExpression.LeadingKey(tenant, conjoined: true).Should().Be("((data ->> 'Name'::text))");
+        JsonIndexExpression.LeadingKey(tenant, conjoined: false).Should().Be("tenant_id");
+        JsonIndexExpression.LeadingKey("nothing", conjoined: true).Should().BeNull();
+
+        JsonIndexExpression.Implies("((NOT d.mt_deleted) AND (x = 1))", "mt_deleted = false").Should().BeTrue();
+        JsonIndexExpression.Implies("(x = 1)", "mt_deleted = false").Should().BeFalse();
+        JsonIndexExpression.Implies((string?)null, "mt_deleted = false").Should().BeFalse();
+        JsonIndexExpression.Implies("((NOT d.mt_deleted) AND (x = 1))", " ").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Implies_reads_into_a_parenthesised_conjunction_joined_to_another_condition()
+    {
+        PlanNode node = Scan("((NOT d.mt_deleted) AND ((d.data ->> 'Color'::text) = $1))", "(d.tenant_id = 'a'::text)");
+
+        JsonIndexExpression.ConditionsOf(node).Should().Contain("tenant_id");
+        JsonIndexExpression.Implies(node, "mt_deleted = false").Should().BeTrue();
+        JsonIndexExpression.Implies(node, "tenant_id = 'a'").Should().BeTrue();
+    }
+
+    [Fact]
+    public void The_expressions_a_statement_Marten_and_Postgres_write_are_the_same_text()
+    {
+        // Marten's locator, Postgres' deparse of the index, and the Documents search's own comparison.
+        JsonIndexExpression.Normalize("(d.data #>> '{Email}')").Should().Be(JsonIndexExpression.Normalize("((data #>> '{Email}'::text[]))"));
+        JsonIndexExpression.Normalize("((d.data #>> '{Number}'))::numeric").Should().NotBe(JsonIndexExpression.Normalize("(((data ->> 'Number'::text))::integer)"));
+        JsonIndexExpression.Normalize("(data ->> 'Name')").Should().Be(JsonIndexExpression.Normalize("((data ->> 'Name'::text))"));
+        JsonIndexExpression.Normalize("(data ->> 'Name')").Should().NotBe(JsonIndexExpression.Normalize("((d.data #>> '{Name}'))"));
+        JsonIndexExpression.Normalize("lower(d.data ->> 'Name')").Should().Be(JsonIndexExpression.Normalize("lower((data ->> 'Name'::text))"));
+    }
+
+    [Fact]
+    public void OperandAround_reads_a_member_in_a_condition_longer_than_the_bound_and_gives_the_text_as_written()
+    {
+        string filter = "((d.data ->> 'Status'::text) = ANY ('{" + string.Join(",", Enumerable.Repeat("opened", 1500)) + "}'::text[]))";
+        filter.Length.Should().BeGreaterThan(PlanConditionText.MaxCharacters);
+
+        int start = filter.IndexOf("d.data", StringComparison.Ordinal);
+        int end = filter.IndexOf("::text) =", StringComparison.Ordinal) + "::text".Length;
+
+        (string operand, string? wrapper, string text) = JsonIndexExpression.OperandAround(filter, start, end);
+
+        operand.Should().Be("data->>'Status'");
+        wrapper.Should().BeNull();
+        text.Should().Be("(d.data ->> 'Status'::text)");
+    }
 }

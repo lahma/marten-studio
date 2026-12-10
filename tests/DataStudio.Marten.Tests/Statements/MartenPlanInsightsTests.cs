@@ -203,8 +203,10 @@ public class MartenPlanInsightsTests
         MartenPlanInsights.EstimatesWanted(plain, Estimated(1_000_000), [table]).Should().BeEmpty("the facts cover the scan");
         MartenPlanInsights.EstimatesWanted(plain, null, null).Should().BeEmpty("no declarations learned");
         MartenPlanInsights.EstimatesWanted(plain, null, []).Should().BeEmpty("an undeclared table");
-        MartenPlanInsights.EstimatesWanted(Plan(Seq("mt_doc_plandoc", "((d.data ->> 'Color'::text) = $1)", analyzed: false)), null, [Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().Duplicate(x => x.Color))])
+        MartenPlanInsights.EstimatesWanted(Plan(Seq("mt_doc_plandoc", "((d.data ->> 'Color'::text) = $1)", analyzed: false)), null, [Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().Index(x => x.Color))])
             .Should().BeEmpty("a served filter");
+        MartenPlanInsights.EstimatesWanted(Plan(Seq("mt_doc_plandoc", "((d.data ->> 'Color'::text) = $1)", analyzed: false)), null, [Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().Duplicate(x => x.Color))])
+            .Should().ContainSingle("PL-4: a duplicated member read from the JSON is not served by its column");
         MartenPlanInsights.EstimatesWanted(Plan(Seq("mt_doc_plandoc", "(d.id IS NOT NULL)", analyzed: false)), null, [table]).Should().BeEmpty("a filter that reads no JSON");
     }
 
@@ -362,11 +364,103 @@ public class MartenPlanInsightsTests
     [Fact]
     public void P26_asks_for_a_computed_index_for_a_pattern_and_for_a_gin_index_for_containment()
     {
+        // PL-4: a LIKE prefix is served by text_pattern_ops (or the C collation, or a trigram index), so the line carries the mask.
         Findings(Plan(Seq("mt_doc_plandoc", "((d.data ->> 'Color'::text) ~~ 'red%'::text)")), Table<PlanDoc>()).Single().Remedy
-            .Should().Contain("Index(x => x.Color);").And.NotContain("Duplicate(x =>");
+            .Should().Contain("Index(x => x.Color, i => i.Mask = \"? text_pattern_ops\");").And.NotContain("Duplicate(x =>");
 
         Findings(Plan(Seq("mt_doc_plandoc", "(d.data @> '{\"Color\": \"red\"}'::jsonb)")), Table<PlanDoc>()).Single().Remedy
             .Should().Contain("options.Schema.For<PlanDoc>().GinIndexJsonData();");
+    }
+
+    // -----------------------------------------------------------------------------------------------
+    // PL-4: patterns and duplicated members read from the JSON
+    // -----------------------------------------------------------------------------------------------
+
+    private static void PlainColor(StoreOptions o) => o.Schema.For<PlanDoc>().Index(x => x.Color);
+
+    private static void PatternOpsColor(StoreOptions o) => o.Schema.For<PlanDoc>().Index(x => x.Color, i => i.Mask = "? text_pattern_ops");
+
+    [Fact]
+    public void P26_says_a_default_btree_serves_a_LIKE_prefix_only_on_a_C_collation_and_offers_text_pattern_ops()
+    {
+        PlanInsightFinding finding = P26Of("((d.data ->> 'Color'::text) ~~ 'red%'::text)", Table<PlanDoc>(PlainColor)).Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+
+        finding.Remedy.Should().Contain("A LIKE on Color that starts with fixed text is served by a b-tree only with the text_pattern_ops operator class or the C collation, or by a trigram index.")
+            .And.Contain("starts with this expression with the default operator class, which serves a LIKE prefix only when the database's collation is C.")
+            .And.Contain("options.Schema.For<PlanDoc>().Index(x => x.Color, i => i.Mask = \"? text_pattern_ops\");");
+    }
+
+    [Fact]
+    public void P26_is_quiet_for_a_LIKE_prefix_beside_text_pattern_ops()
+    {
+        P26Of("((d.data ->> 'Color'::text) ~~ 'red%'::text)", Table<PlanDoc>(PatternOpsColor)).Should().BeNull();
+        P26Of("((d.data ->> 'Color'::text) ~~ $1)", Table<PlanDoc>(PatternOpsColor)).Should().BeNull("a prefix or not, the operator class serves the one it can");
+        P26Of("((d.data ->> 'Color'::text) = $1)", Table<PlanDoc>(PatternOpsColor)).Should().BeNull("text_pattern_ops serves equality too");
+    }
+
+    [Fact]
+    public void P26_says_only_a_trigram_index_serves_a_pattern_and_offers_no_line()
+    {
+        PlanInsightFinding finding = P26Of("((d.data ->> 'Color'::text) ~~* '%red%'::text)", Table<PlanDoc>(PlainColor)).Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+
+        finding.Remedy.Should().Contain("is served only by a trigram index")
+            .And.NotContain("options.Schema.For<PlanDoc>().Index(")
+            .And.NotContain("Duplicate(");
+
+        P26Of("((d.data ->> 'Color'::text) ~~ '%red'::text)", Table<PlanDoc>(PatternOpsColor)).Should().NotBeNull("a leading wildcard is no prefix");
+    }
+
+    [Fact]
+    public void P26_says_it_cannot_tell_whether_a_parameter_pattern_starts_with_fixed_text()
+    {
+        PlanInsightFinding finding = P26Of("((d.data ->> 'Color'::text) ~~ $1)", Table<PlanDoc>(PlainColor)).Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+
+        finding.Remedy.Should().Contain("The pattern on Color is a parameter, so the studio cannot tell whether it starts with fixed text");
+    }
+
+    [Theory]
+    [InlineData("((d.data ->> 'Color'::text) !~~ 'x%'::text)")]
+    [InlineData("((d.data ->> 'Color'::text) <> $1)")]
+    [InlineData("((d.data ->> 'Color'::text) !~~* $1)")]
+    public void P26_does_not_report_a_not_equal_or_a_NOT_LIKE_test(string filter)
+    {
+        P26Of(filter, Table<PlanDoc>()).Should().BeNull("no index serves it, and no line helps");
+    }
+
+    [Fact]
+    public void P26_says_a_duplicated_member_read_from_the_JSON_is_not_served_by_its_column()
+    {
+        MartenPlanTable table = Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().Duplicate(x => x.Color));
+
+        PlanInsightFinding finding = P26Of(ColorFilter, table).Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+
+        finding.Remedy.Should().Contain("Color is duplicated into the column")
+            .And.Contain("but this statement reads it from the JSON, which no index on the column serves: compare ")
+            .And.NotContain("Duplicate(x =>")
+            .And.NotContain("options.Schema.For<PlanDoc>().Index(");
+    }
+
+    [Fact]
+    public void P26_judges_a_filter_longer_than_the_bound_by_each_members_own_operand()
+    {
+        string list = string.Join(",", Enumerable.Repeat("opened", 1500));
+        string filter = "((d.data ->> 'Color'::text) = ANY ('{" + list + "}'::text[]))";
+        filter.Length.Should().BeGreaterThan(PlanConditionText.MaxCharacters);
+
+        P26Of(filter, Table<PlanDoc>(PlainColor)).Should().BeNull("the declared index serves it");
+
+        PlanInsightFinding finding = P26Of(filter, Table<PlanDoc>()).Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+        finding.Message.Should().Contain("on Color in the JSON");
+    }
+
+    [Fact]
+    public void P27_is_quiet_for_a_partial_GIN_index_whose_predicate_the_scan_does_not_test()
+    {
+        MartenPlanTable table = Table<GinDoc>(static o => o.Schema.For<GinDoc>().GinIndexJsonData(i => i.Predicate = "mt_deleted = false"));
+        string Scan(string filter) => Plain("{\"Node Type\": \"Seq Scan\", \"Schema\": \"" + Schema + "\", \"Relation Name\": \"mt_doc_gindoc\", \"Alias\": \"d\", \"Plan Rows\": 500, \"Filter\": \"" + filter + "\"}");
+
+        Findings(Plan(Scan("(d.data @> $1)")), table).Should().NotContain(static x => x.Insight.Code == "P27");
+        Findings(Plan(Scan("((NOT d.mt_deleted) AND (d.data @> $1))")), table).Should().Contain(static x => x.Insight.Code == "P27");
     }
 
     [Fact]
@@ -383,7 +477,7 @@ public class MartenPlanInsightsTests
     {
         QueryPlan plan = Plan(Seq("mt_doc_plandoc", "((d.data ->> 'Color'::text) = $1)"));
 
-        Findings(plan, Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().Duplicate(x => x.Color))).Should().NotContain(static x => x.Insight.Code == "P26");
+        // PL-4: a duplicated member read from the JSON is not served by the column (it moved to P26_says_a_duplicated_member_read_from_the_JSON_is_not_served_by_its_column).
         Findings(plan, Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().Index(x => x.Color))).Should().NotContain(static x => x.Insight.Code == "P26");
         Findings(Plan(Seq("mt_doc_gindoc", "(d.data @> $1)")), Table<GinDoc>(static o => o.Schema.For<GinDoc>().GinIndexJsonData()))
             .Should().NotContain(static x => x.Insight.Code == "P26");
@@ -575,7 +669,10 @@ public class MartenPlanInsightsTests
     public void P26_offers_the_upper_casing_and_not_for_a_pattern()
     {
         P26Of("(upper((d.data ->> 'Color'::text)) = $1)", Table<PlanDoc>())!.Remedy.Should().Contain("ComputedIndex.Casings.Upper);");
-        P26Of("(lower((d.data ->> 'Color'::text)) ~~ $1)", Table<PlanDoc>())!.Remedy.Should().NotContain("Casings");
+
+        // PL-4: a pattern on lower(...) is served by text_pattern_ops on that expression, so its line carries the casing and the mask.
+        P26Of("(lower((d.data ->> 'Color'::text)) ~~ $1)", Table<PlanDoc>())!.Remedy.Should().Contain(
+            "Index(x => x.Color, i => { i.Casing = ComputedIndex.Casings.Lower; i.Mask = \"? text_pattern_ops\"; });");
     }
 
     [Fact]
