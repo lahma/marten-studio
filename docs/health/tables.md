@@ -138,6 +138,24 @@ partition and a scan of a small one cannot be told apart: whole scans of the lar
 outnumbered by per-tenant scans of small ones pull the average down and are missed - the quiet side of the line,
 on purpose.
 
+**Index builds and rewrites are left out** (#183). `CREATE INDEX`, `REINDEX` and a table rewrite read the table
+sequentially and count in `seq_scan` and `seq_tup_read`, so a migration's index build, or the `REINDEX` that T25 suggests,
+could pass the line on its own. Measured on PostgreSQL 15 and 18 alike, on a 300,000-row table, each read of the table
+counting 300,000 rows: `REINDEX TABLE` over two indexes reads it twice, `CREATE INDEX CONCURRENTLY` twice (the build and the
+validation), `CREATE INDEX` once, and `VACUUM FULL` over four indexes five times - a `REINDEX TABLE` and one concurrent build
+already read it four times, past the line of three. Every one of them gives the table, a partition or an index new storage in
+the catalog, which any role can read, so each sample also records a storage mark: the sum of the `relfilenode` of the table, its
+partitions and their indexes, an invalid index counted twice. T01 judges only the samples after the last one that saw the
+mark change, starting at the one after it: that leaves out the interval that held the change and the next, in which a backend
+reports the counters it kept while it was busy. While an index build runs on the table (its mark is then recorded as -1) it
+judges nothing of it. A table waiting for that has no finding, and the row says "1 large table had an index built or rebuilt, or was rewritten, in the window: its
+sequential scans are judged again from the second sample after it, so the build's own reads are never counted." A finding
+that comes after one names what it left out, in a "Left out" line of its evidence.
+
+*Known limit.* A parallel build's workers report their reads when they exit, which is before the build ends, and a build by
+another role that this role cannot see running (without `pg_read_all_stats`) can leave up to one table's worth of reads in
+a window. The line is three whole reads, so one build alone never passes it.
+
 ## T03 Invalid index
 
 **Critical** (or **Warning**, see below). An index on a Marten table that Postgres has marked invalid
