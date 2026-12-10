@@ -107,6 +107,12 @@ internal sealed record DocumentMetadataColumnInfo(DocumentMetadataColumn Column,
     /// </remarks>
     public NpgsqlDbType? PhysicalDbType { get; init; }
 
+    /// <summary>
+    /// Whether the catalog says the column is <c>NOT NULL</c> (REVIEW-PL-7 F1). <see langword="false" /> until
+    /// <see cref="DocumentTableInfo.WithPhysicalColumns" /> has read the database: the mapping alone does not decide it.
+    /// </summary>
+    public bool NotNull { get; init; }
+
     /// <summary>The parameter type to bind when this column is compared or used as a keyset cursor.</summary>
     public NpgsqlDbType DbType => PhysicalDbType ?? DocumentTableInfo.MetadataDbType(Column);
 }
@@ -139,6 +145,13 @@ internal sealed record DuplicatedColumnInfo(string MemberPath, string ColumnName
     /// advisor must not answer "duplicate this field" for one. See <see cref="MartenDuplicatedFields" />.
     /// </remarks>
     public bool IsMetadataAlias { get; init; }
+
+    /// <summary>
+    /// Whether the catalog says the column is <c>NOT NULL</c> (a duplicated field declared <c>notNull: true</c>; <c>mt_version</c>): a
+    /// descending sort by it is then read backwards through its index (REVIEW-PL-7 F1). <see langword="false" /> until
+    /// <see cref="DocumentTableInfo.WithPhysicalColumns" /> has read the database.
+    /// </summary>
+    public bool NotNull { get; init; }
 
     /// <summary>
     /// The member path with every separator removed and folded to lower case, which is what a search
@@ -446,7 +459,7 @@ internal sealed record DocumentTableInfo
         {
             if (physicalColumns.Find(column.ColumnName) is { } physical)
             {
-                metadata.Add(column with { PhysicalDbType = PhysicalDbTypeOf(physical) });
+                metadata.Add(column with { PhysicalDbType = PhysicalDbTypeOf(physical), NotNull = !physical.IsNullable });
             }
         }
 
@@ -454,9 +467,9 @@ internal sealed record DocumentTableInfo
 
         foreach (var column in DuplicatedColumns)
         {
-            if (physicalColumns.Has(column.ColumnName))
+            if (physicalColumns.Find(column.ColumnName) is { } physical)
             {
-                duplicated.Add(column);
+                duplicated.Add(column with { NotNull = !physical.IsNullable });
             }
         }
 
@@ -470,7 +483,8 @@ internal sealed record DocumentTableInfo
         {
             if (physicalColumns.Find(alias.ColumnName) is { } physical)
             {
-                aliases.Add(PhysicalDbTypeOf(physical) is { } dbType ? alias with { DbType = dbType } : alias);
+                var kept = alias with { NotNull = !physical.IsNullable };
+                aliases.Add(PhysicalDbTypeOf(physical) is { } dbType ? kept with { DbType = dbType } : kept);
             }
         }
 
@@ -521,6 +535,7 @@ internal sealed record DocumentTableInfo
         metadata.Add(new DocumentMetadataColumnInfo(column, columnName)
         {
             PhysicalDbType = PhysicalDbTypeOf(physical),
+            NotNull = !physical.IsNullable,
         });
     }
 
