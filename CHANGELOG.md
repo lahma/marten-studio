@@ -2,6 +2,9 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Marten module, plan insights:** P26 reads a plan's filter in linear time. A pasted plan with a filter of several megabytes made it copy
+  the filter once per JSON member it named, which could hold one circuit's CPU for seconds or minutes; a condition of more than 1,000,000
+  characters is no longer judged, and a pattern timeout leaves out what was not read instead of failing the plan's insights.
 - **Fix, Postgres and Marten modules and the engine:** the health sweep's own catalog reads run with JIT off where the server has it on. On a
   server with JIT available (on by default from PostgreSQL 12 to 18, and the official images ship it) each large read was JIT-compiled on every
   sweep - about 90% of its time, seconds of the database server's CPU once a minute while a Health or Overview page is open (measured on 18 with
