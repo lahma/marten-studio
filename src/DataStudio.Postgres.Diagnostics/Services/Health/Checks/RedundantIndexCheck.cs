@@ -23,6 +23,12 @@ internal sealed record RedundantIndexFacts(IReadOnlyList<IndexFacts> Indexes)
     /// others, never the other way round.
     /// </summary>
     public IReadOnlyList<IndexFacts> PartitionIndexes { get; init; } = [];
+
+    /// <summary>
+    /// The schemas of the judged tables that sit in the source's own schemas (<see cref="HealthIndexRead.OwnSchemas" />): a partition
+    /// in one of them adds nothing to a finding's gate (<see cref="TableText.GatedSchemas" />).
+    /// </summary>
+    public IReadOnlySet<string> OwnSchemas { get; init; } = HealthIndexRead.Empty.OwnSchemas;
 }
 
 /// <summary>
@@ -72,7 +78,7 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
         {
         }
 
-        return new RedundantIndexFacts(read.Indexes) { LockedTables = read.LockedTables, Unused = unused, PartitionIndexes = read.PartitionIndexes };
+        return new RedundantIndexFacts(read.Indexes) { LockedTables = read.LockedTables, Unused = unused, PartitionIndexes = read.PartitionIndexes, OwnSchemas = read.OwnSchemas };
     }
 
     /// <inheritdoc />
@@ -89,7 +95,7 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
 
         foreach (RedundantIndex found in Redundant(judged, unused))
         {
-            findings.Add(Finding(byRow[found.Index], byRow[found.CoveredBy], found.Kind, evaluation.TableRemedies));
+            findings.Add(Finding(byRow[found.Index], byRow[found.CoveredBy], found.Kind, facts.OwnSchemas, evaluation.TableRemedies));
         }
 
         string? note = HealthTables.WithLockedNote(KeptNote(KeptForUnused(judged, unused).Count), facts.LockedTables);
@@ -211,7 +217,7 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
         _ => 1,
     };
 
-    private static HealthFinding Finding(IndexFacts index, IndexFacts cover, RedundancyKind kind, IHealthTableRemedies? remedies)
+    private static HealthFinding Finding(IndexFacts index, IndexFacts cover, RedundancyKind kind, IReadOnlySet<string> ownSchemas, IHealthTableRemedies? remedies)
     {
         StudioTable table = index.Table;
         IReadOnlyList<string> included = IndexRedundancy.IncludedBeyond(index.Row, cover.Row);
@@ -277,7 +283,7 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
             Severity = HealthSeverity.Warning,
             Subject = index.Key,
             DocumentTypes = table.DocumentTypes,
-            GatedSchemas = TableText.GatedSchemas(index),
+            GatedSchemas = TableText.GatedSchemas(index, ownSchemas),
             Title = "Index " + index.Row.Name + " on " + TableText.Place(index) + " is redundant: " + cover.Row.Name + " already answers every lookup it answers",
             WhyItMatters =
                 first

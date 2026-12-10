@@ -138,6 +138,12 @@ internal sealed record HealthIndexRead(IReadOnlyList<IndexFacts> Indexes, IReadO
     /// </summary>
     public IReadOnlyList<IndexFacts> PartitionIndexes { get; init; } = [];
 
+    /// <summary>
+    /// The schemas of the judged tables that are among the source's own - those whose <see cref="StudioTable.GatedSchemas" /> is empty,
+    /// which a visitor may see without the database browser's gate. A finding that names a partition in one of them is not gated on it.
+    /// </summary>
+    public IReadOnlySet<string> OwnSchemas { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>Whether the table of <paramref name="tableKey" /> was locked and its indexes left out.</summary>
     public bool IsLocked(string tableKey) => LockedTables.Contains(tableKey);
 }
@@ -515,7 +521,9 @@ internal static class HealthTables
             facts.Add(index);
         }
 
-        return new HealthIndexRead(facts, locked) { LockedIndexes = undeparsed, PartitionIndexes = partitionIndexes };
+        HashSet<string> own = new(set.Tables.Where(static x => x.GatedSchemas.Count == 0).Select(static x => x.Schema), StringComparer.Ordinal);
+
+        return new HealthIndexRead(facts, locked) { LockedIndexes = undeparsed, PartitionIndexes = partitionIndexes, OwnSchemas = own };
     }
 
     /// <summary>
@@ -1173,14 +1181,19 @@ internal static class TableText
 
     /// <summary>
     /// The schemas a finding about an index is gated on (<see cref="HealthFinding.GatedSchemas" />): its table's, and - when a partition's
-    /// own schema is not the table's - that one too, since the finding names it.
+    /// own schema is neither the table's nor one of the source's own - that one too, since the finding names it (as
+    /// <c>IntegerKeyHeadroomCheck</c> does for a sequence's schema).
     /// </summary>
-    public static IReadOnlyList<string> GatedSchemas(IndexFacts index)
+    /// <param name="index">The index.</param>
+    /// <param name="ownSchemas">The source's own schemas (<see cref="HealthIndexRead.OwnSchemas" />).</param>
+    public static IReadOnlyList<string> GatedSchemas(IndexFacts index, IReadOnlySet<string> ownSchemas)
     {
         ArgumentNullException.ThrowIfNull(index);
+        ArgumentNullException.ThrowIfNull(ownSchemas);
 
         return index.Row.PartitionSchema is { } schema
                && !string.Equals(schema, index.Table.Schema, StringComparison.Ordinal)
+               && !ownSchemas.Contains(schema)
                && !index.Table.GatedSchemas.Contains(schema, StringComparer.Ordinal)
             ? [.. index.Table.GatedSchemas, schema]
             : index.Table.GatedSchemas;

@@ -17,6 +17,12 @@ internal sealed record BloatedIndexFacts(IReadOnlyList<IndexFacts> Indexes)
     /// (<see cref="HealthIndexRead.PartitionIndexes" />, #178): each is judged as an index of its partition, by its own size, entries and widths.
     /// </summary>
     public IReadOnlyList<IndexFacts> PartitionIndexes { get; init; } = [];
+
+    /// <summary>
+    /// The schemas of the judged tables that sit in the source's own schemas (<see cref="HealthIndexRead.OwnSchemas" />): a partition
+    /// in one of them adds nothing to a finding's gate (<see cref="TableText.GatedSchemas" />).
+    /// </summary>
+    public IReadOnlySet<string> OwnSchemas { get; init; } = HealthIndexRead.Empty.OwnSchemas;
 }
 
 /// <summary>How big a b-tree index should be for its entries, and how far past that it is - a lock-free estimate (T25).</summary>
@@ -95,7 +101,7 @@ internal sealed class BloatedIndexCheck : HealthCheck<BloatedIndexFacts>
     public override async Task<BloatedIndexFacts> GatherAsync(HealthCheckContext context, CancellationToken cancellationToken)
     {
         HealthIndexRead read = await HealthTables.IndexReadAsync(context).ConfigureAwait(false);
-        return new BloatedIndexFacts(read.Indexes) { LockedTables = read.LockedTables, PartitionIndexes = read.PartitionIndexes };
+        return new BloatedIndexFacts(read.Indexes) { LockedTables = read.LockedTables, PartitionIndexes = read.PartitionIndexes, OwnSchemas = read.OwnSchemas };
     }
 
     /// <summary>
@@ -181,7 +187,7 @@ internal sealed class BloatedIndexCheck : HealthCheck<BloatedIndexFacts>
                 continue;
             }
 
-            findings.Add(Finding(index, estimate, variant, evaluation));
+            findings.Add(Finding(index, estimate, variant, facts.OwnSchemas, evaluation));
         }
 
         string? note = HealthTables.LockedNote(facts.LockedTables);
@@ -190,7 +196,7 @@ internal sealed class BloatedIndexCheck : HealthCheck<BloatedIndexFacts>
 
     private static string Times(double ratio) => ratio.ToString("0.0", CultureInfo.InvariantCulture) + "×";
 
-    private static HealthFinding Finding(IndexFacts index, IndexBloatEstimate estimate, string variant, HealthEvaluation evaluation)
+    private static HealthFinding Finding(IndexFacts index, IndexBloatEstimate estimate, string variant, IReadOnlySet<string> ownSchemas, HealthEvaluation evaluation)
     {
         bool issue = variant == IssueRuleVariant;
         string keys = index.Row.KeyTypes.Count == 0
@@ -210,7 +216,7 @@ internal sealed class BloatedIndexCheck : HealthCheck<BloatedIndexFacts>
             Variant = variant,
             Subject = index.Key,
             DocumentTypes = index.Table.DocumentTypes,
-            GatedSchemas = TableText.GatedSchemas(index),
+            GatedSchemas = TableText.GatedSchemas(index, ownSchemas),
             Title = "Index " + index.Row.Name + " on " + TableText.Place(index) + " is " + TableText.Bytes(estimate.Bytes) + ", about "
                 + Times(estimate.KeyWidthRatio) + " what its " + TableText.Count(estimate.Entries) + " entries need",
             WhyItMatters =
