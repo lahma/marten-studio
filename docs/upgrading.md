@@ -1,3 +1,11 @@
+# Upgrading to 2.0.7
+
+## 2.0.6 → 2.0.7: PostgreSQL 14 is below the supported floor
+
+PostgreSQL 14 reached its community end of life on 2026-11-12, and the supported floor is now 15 ([versions](postgres-versions.md)). Nothing is
+refused: the studio still reads a 14 server, read by read, as it reads 13. The Overview, the Marten store page and health check S01 now say a
+14 server is below the supported floor (15), and S01's severity is unchanged.
+
 # Upgrading to 2.0.2
 
 ## 2.0.1 → 2.0.2: Marten 10, Wolverine 7 and Confluent.Kafka 4 are refused, with a sentence

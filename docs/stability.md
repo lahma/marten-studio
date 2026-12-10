@@ -52,11 +52,11 @@ These are about safety, not about compatibility, and no release trades them away
 | Confluent.Kafka (the Kafka module) | from 2.14.0 | 2.14.0 and 2.16.0; no version is free of librdkafka's fault with a consumer group read across a broker restart ([kafka.md](kafka.md#when-a-broker-goes-away)) |
 | Apache Kafka | 3.9 and 4.x | `apache/kafka` 3.9.2 and 4.4.0, the classic consumer protocol on both and Kafka 4's own on 4.4.0 |
 | WolverineFx.Kafka (`DataStudio.Kafka.Wolverine`) | from 6.61.0 | 6.61.0 |
-| PostgreSQL | 15 to 19; 14 works, untested | every major from 15 to 19, 19 on its release candidate until its general availability |
+| PostgreSQL | 15 to 19; 14 and older are below the floor | every major from 15 to 19, 19 on its release candidate until its general availability |
 
-PostgreSQL 14 reaches its upstream end of life on 2026-11-12. It is out of the test matrix:
-every read the studio makes on 14 is still there, and health check S01 still names its end of life, but no release is
-tested against it, and a minor release may stop supporting it outright. PostgreSQL 19 is supported on its release
+PostgreSQL 14 reached its upstream end of life on 2026-11-12, and the supported floor is 15 since 3.0.0-preview.9 and 2.0.7. 14 is out
+of the test matrix: every read the studio makes on 14 is still there, and health check S01 and the Overview say it is below the
+floor, but no release is tested against it, and a minor release may stop supporting it outright. PostgreSQL 19 is supported on its release
 candidate, and the matrix moves to its general-availability image in a later patch.
 
 [docs/postgres-versions.md](postgres-versions.md) says what each version adds.

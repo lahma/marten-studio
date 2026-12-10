@@ -9,12 +9,13 @@ using DataStudio.Postgres.Tests.Support;
 
 namespace DataStudio.Postgres.Tests.Components;
 
-/// <summary>The Overview's server line says when the server is below the supported floor (14), and only then.</summary>
+/// <summary>The Overview's server line says when the server is below the supported floor (15), and only then.</summary>
 public class PostgresOverviewFloorTests
 {
     [Theory]
-    [InlineData(130023, "13.23", "PostgreSQL 13.23, below the supported floor (14)")]
-    [InlineData(140024, "14.24", "PostgreSQL 14.24")]
+    [InlineData(130023, "13.23", "PostgreSQL 13.23, below the supported floor (15)")]
+    [InlineData(140024, "14.24", "PostgreSQL 14.24, below the supported floor (15)")]
+    [InlineData(150019, "15.19", "PostgreSQL 15.19")]
     [InlineData(180006, "18.6", "PostgreSQL 18.6")]
     public async Task The_version_line_names_the_floor_below_it(int versionNumber, string version, string line)
     {
