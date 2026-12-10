@@ -2,6 +2,13 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Marten module, plan insights P26 and P27:** an index counts as serving a JSON filter only when it starts with exactly the expression
+  the filter tests (#186). `Index(x => x.Email, i => i.Casing = Lower)` no longer silences P26 on a plain `data ->> 'Email' = ...`, nor does a
+  composite index with the member second; a partial index counts only when the scan's conditions include its predicate, and a conjoined
+  type's leading `tenant_id` is passed over. Containment on a member (Marten's `Any()` on a child collection) asks for
+  `GinIndexJsonDataMember(...)`; a key-existence test on a member (`IsOneOf` on a collection of strings) says why no single line serves it,
+  instead of offering a b-tree. A member's GIN index no longer counts for containment on the whole document, in P26 or P27, and P27 reports a
+  member GIN index that a containment test on that member did not use.
 - **Database browser, Postgres and Marten modules:** a column's type says more where the catalog knows more (#200). A `uuid` column whose
   default makes its values is badged with the version they get - `v4` for `gen_random_uuid()`, 18's `uuidv4()`, pgcrypto's
   `gen_random_uuid()` and uuid-ossp's `uuid_generate_v4()`, `v7` for 18's `uuidv7()` (shifted or not) and pg_uuidv7's `uuid_generate_v7()`,
