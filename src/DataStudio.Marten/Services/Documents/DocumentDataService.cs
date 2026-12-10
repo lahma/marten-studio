@@ -726,6 +726,13 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
             }
         }
 
+        // A cursor that is not of the member's type fails the typed form, and the fall-back's sentence would blame a document: it is the address's
+        // cursor that is unusable, and is answered as one is today. Checked only here, so a cursor Postgres would have read is never refused.
+        if (UnusableCursor(request, sortMember) is { } unusable)
+        {
+            return DocumentPage.Failed(unusable);
+        }
+
         SearchVerdict asText = WithTextFallback(verdict, members.Count > 0, sortMember is not null ? ((DocumentColumn.JsonPath) sort).Path : null);
 
         if (!DocumentQueryBuilder.TryBuildList(table, query, out NpgsqlCommand? textCommand, out DocumentQueryRefusal textRefusal))
@@ -743,6 +750,18 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
             return page with { WhatIf = [] };
         }
     }
+
+    /// <summary>
+    /// What the page says of a keyset cursor whose sort value is not of the typed sort member's type, or <see langword="null" /> when the page
+    /// pages by offset, has no typed sort or its cursor converts.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    /// <param name="sortMember">The typed sort member, or <see langword="null" />.</param>
+    internal static string? UnusableCursor(DocumentListRequest request, SortMember? sortMember) =>
+        !request.UseOffsetPaging && sortMember is not null && request.Cursor?.SortValue is { } value
+        && !DocumentQueryBuilder.TryConvert(sortMember.Locator.DbType, new SearchValue.Text(value), out _)
+            ? DocumentQueryBuilder.CursorValueRefusal(value)
+            : null;
 
     /// <summary>The SQLSTATEs of a value that is not of the type a typed form reads it as: invalid text, out of range, invalid datetime, field out of range.</summary>
     private static bool IsTypedValueFailure(PostgresException exception) =>

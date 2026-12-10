@@ -379,6 +379,23 @@ public class DocumentMemberSortLiveTests(DocumentMemberSortLiveTests.Fixture fix
         AssertNoValue(sorted);
     }
 
+    /// <summary>REVIEW-PL-7 F3: a hand-edited cursor is an unusable cursor, not a document that is not of its member's type.</summary>
+    [PostgresFact]
+    public async Task A_cursor_not_of_the_members_type_is_refused_as_a_cursor()
+    {
+        using var documents = Documents();
+
+        DocumentPage page = await documents.Service.ListAsync(
+            Scope,
+            "membersortdoc",
+            new DocumentListRequest { SortKey = KeyOf("Number"), Direction = SortDirection.Ascending, PageSize = PageSize, Cursor = new DocumentKeysetCursor("abc", Guid.NewGuid().ToString("D")) },
+            Token);
+
+        page.State.Should().Be(DocumentListState.Failed);
+        page.Error.Should().Be("The page cursor's sort value 'abc' does not fit the column it orders by.");
+        page.Verdict.Chips.Should().NotContain(static x => x.Reason.Contains("not of its member's type", StringComparison.Ordinal));
+    }
+
     private static void AssertNoValue(DocumentPage page)
     {
         page.Sql.Should().NotContain("CAST").And.NotContain("mt_immutable_");
