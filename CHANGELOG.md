@@ -2,6 +2,12 @@
 
 The ninth preview of 3.0.
 
+- **Marten module:** a document table's `id` column says how Marten fills it for a document stored without one: `sequential` for a `Guid` id
+  under Marten's default (`SequentialGuidIdGeneration`: JasperFx's `SequentialGuid`, time-ordered and carrying no RFC 9562 version, so neither
+  v4 nor v7) and `v4` under `GuidIdGeneration` (`Guid.NewGuid()`), on the database browser's Columns tab and beside the id column in a
+  document's metadata panel, which now spells that column's type as the catalog does (`integer`, `bigint`, `character varying`, not `int4`,
+  `int8`, `varchar`) (#200). It is read from `StoreOptions`, never from the rows. The Configuration page badges a duplicated field declared
+  `varchar` or `decimal` with no size "any length" or "any precision".
 - **Fix, Postgres, Marten and SQLite modules:** the database browser's row view counts the rows that point at a row, and gives a search a green
   verdict, where the only index on the key is a partial one that leaves out only NULL keys (`WHERE parent_id IS NOT NULL`): its `=` never
   matches a NULL, so the index serves it. It said "no index leads with parent_id" and left a large table's inbound references uncounted
