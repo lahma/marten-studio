@@ -45,6 +45,21 @@ public partial class LintQueriesTests
         PartitionBoundText.IsIsoDateStyle("ISO, DMY").Should().BeTrue("what a DMY session reads back under the pin");
     }
 
+    /// <summary>
+    /// JIT-1: the same preamble pins <c>jit</c> to <c>off</c>, local to the transaction (the third argument), because compiling
+    /// the big catalog statements was about 90% of their time; and what it pins is a setting the Server page reports, so the
+    /// settings read takes <c>reset_val</c> for it, as for the three timeouts the read-only transaction sets.
+    /// </summary>
+    [Fact]
+    public void The_health_runner_pins_jit_off_for_its_transaction_only_and_the_settings_read_takes_its_reset_value()
+    {
+        HealthSessionQueries.PinSessionSql.Should().Contain("pg_catalog.set_config('jit', 'off', true)", "local to the transaction")
+            .And.NotContain("false)", "no pin outlives the transaction on the pooled connection")
+            .And.NotContain("\\", "no backslash in SQL text (standard_conforming_strings = off)");
+
+        ServerPostureQueries.StudioSetSettings.Should().Contain("jit", "inside the pinned transaction setting says off, whatever the server has");
+    }
+
     [Fact]
     public void X4s_reads_deparse_only_bounds_with_no_relation_and_leave_the_parsing_to_the_studio()
     {
