@@ -10,7 +10,7 @@ using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Marten.Tests.Sql;
 
-using DataStudio.Database.Services.Query;
+using DataStudio.Postgres.Services.Query;
 
 namespace DataStudio.Marten.Tests.Query;
 
@@ -58,7 +58,7 @@ public class LinqIndexAdvisorTests
             source.Expression,
             mapping.IdMember,
             table,
-            [.. definitions.Select(static (x, i) => new StoreIndex("index_" + i, x))],
+            [.. definitions.Select(static (x, i) => new PostgresIndex("index_" + i, x))],
             static x => x,
             null,
             mapping,
