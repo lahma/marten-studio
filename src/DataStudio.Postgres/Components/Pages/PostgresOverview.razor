@@ -344,7 +344,7 @@
 
     private string ServerValue => server?.Facts is { } facts ? facts.MajorName : started ? "unknown" : "...";
 
-    /// <summary>"PostgreSQL 17.4", and for a server below the supported floor "PostgreSQL 13.23, below the supported floor (14)".</summary>
+    /// <summary>"PostgreSQL 17.4", and for a server below the supported floor "PostgreSQL 14.24, below the supported floor (15)".</summary>
     private static string VersionLine(PostgresServerFacts facts) =>
         "PostgreSQL " + facts.Version + (PostgresFeatures.IsBelowFloor(facts.VersionNumber) ? ", " + PostgresFeatures.BelowFloor : string.Empty);
 

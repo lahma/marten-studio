@@ -36,6 +36,12 @@ earlier rule.
 - Fisher 2.0.0-rc.6 refuses, when the store is built, tenants that share one database file unless the store's events are conjoined, and
   counts one file spelled two ways as one. A host whose tenants share a file conjoins its events before it moves to the new floor.
 
+## Changed in `3.0.0-preview.9`: PostgreSQL 14 is below the supported floor
+
+PostgreSQL 14 reached its community end of life on 2026-11-12, and the supported floor is now 15 ([versions](postgres-versions.md)). Nothing is
+refused: the studio still reads a 14 server, read by read, as it reads 13. The Overview, the Marten store page and health check S01 now say a
+14 server is below the supported floor (15), and S01's severity is unchanged.
+
 ## 2.x → 3.0: Marten 10 and Wolverine 7
 
 Data Studio 3 needs Marten 10 (10.0.0-rc.6 or later, below 11), which brings Npgsql 11, and, for the Wolverine adapter,

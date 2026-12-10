@@ -49,7 +49,7 @@ and from 16 only a `CREATEROLE` role holding both.
 ## S01 PostgreSQL version end of life
 
 **Critical** on and after the community's final release of the server's major version. **Warning** within 90
-days before it, and **Info** within a year. **PostgreSQL 14's final release is 2026-11-12.**
+days before it, and **Info** within a year. **PostgreSQL 14's final release was 2026-11-12, and 15's is 2027-11-11.**
 
 | Major | First release | Final release (end of life) |
 |---|---|---|
@@ -77,10 +77,10 @@ major the table lacks, so the table cannot go stale quietly.
 2026-10-15), and the policy's five years end with 2031's November minor release, 2031-11-13. A 19 server is quiet
 and says its dates are the plan's. Once 19 ships, the row takes the versioning page's dates.
 
-**Below the supported floor.** The studio supports PostgreSQL 14 and later ([versions](../postgres-versions.md)).
-On an older server S01 fires anyway (13 reached its end of life on 2025-11-13), and its finding adds that the
-server is below the supported floor (14), with the floor as evidence: the studio still reads such a server, read by
-read, but is tested only on 14 and later.
+**Below the supported floor.** The studio supports PostgreSQL 15 and later ([versions](../postgres-versions.md)).
+On an older server S01 fires anyway (14 reached its end of life on 2026-11-12, 13 on 2025-11-13), and its finding adds that the
+server is below the supported floor (15), with the floor as evidence: the studio still reads such a server, read by
+read, but is tested only on 15 and later.
 
 After the final release the community ships no more fixes for that major: no security fix, and no fix for a bug
 that corrupts data. Drivers, extensions and tools drop it in turn. A major upgrade (`pg_upgrade`, a dump and
