@@ -1,7 +1,7 @@
 # 2.0.7
 
 2.0.7 moves the supported PostgreSQL floor to 15 and fixes health checks, index advice, plan insights and database-browser verdicts that
-were wrong, among them the ones issues #179 to #186, #189, #190 and #192 report. No public type or member moves; the seven packages are at 2.0.7.
+were wrong, among them the ones issues #179, #180, #181, #182, #183, #184, #185, #186, #189, #190 and #192 report. No public type or member moves; the seven packages are at 2.0.7.
 
 - **Postgres and Marten modules and the engine:** the supported PostgreSQL floor is 15: 14 reached its end of life on 2026-11-12. The
   Overview, the Marten store page and S01 now say a 14 server is below the floor; nothing is refused, and the studio still reads 14 read by
@@ -41,6 +41,12 @@ were wrong, among them the ones issues #179 to #186, #189, #190 and #192 report.
   the same columns (#192, every release since 0.4). With `(a)` scanned and `(a, b)` never scanned, T04 called `(a)` redundant to `(a, b)`
   and T05 called `(a, b)` unused; following both left no index on `a`, and on a foreign key T15 then asked for one. T04 now does not report
   an index whose only cover T05 reports, and says so in its row, and T05's finding names the index to keep.
+- **Fix, Postgres and Marten modules and the engine:** T05 no longer advises dropping an index created while the studio watches the
+  database because nothing has scanned it in the counters' whole window (#181, every release since 0.4). An index the advisor sees appear
+  is judged from the sweep that first saw it, once it has been watched for 7 days; the check's row counts those not judged yet, and the
+  finding says since when it has been watched for as long as the index stays unscanned. Postgres records nothing that dates an index, and
+  the advisor's history is kept in memory, so an index created before the process first swept the database, such as one a deploy added as
+  the application restarted, is still judged on the counters' whole window, and the finding says so.
 - **Fix, Postgres and Marten modules:** the database browser's row view counts the rows that point at a row, and gives a search a green
   verdict, where the only index on the key is a partial one that leaves out only NULL keys (`WHERE parent_id IS NOT NULL`): its `=` never
   matches a NULL, so the index serves it. It said "no index leads with parent_id" and left a large table's inbound references uncounted
@@ -56,6 +62,19 @@ were wrong, among them the ones issues #179 to #186, #189, #190 and #192 report.
 - **Fix, Marten module, Documents:** sorting the list by a duplicated member's JSON column (`json:Number`) orders by the member's column: by
   value (`9` before `10`) and through the column's index. Measured on a million documents, a first page went from about 0.25 s to 2 ms. It
   sorted the JSON text, which no index serves, while its index verdict called the sort indexed (every release since 0.1).
+- **Fix, Marten module, Documents:** a search whose comparison meets a stored value it cannot read as its type (a date search over
+  `"abc"`, a number search over `"n/a"`) no longer shows Postgres' message, which quoted that value from whichever document Postgres was
+  reading, another tenant's or a deleted one included. The page names the term and the type instead, and suggests a text match (every
+  release since 0.1).
+- **Fix, Marten module, Documents:** a sort by a member Marten stores in a metadata column (`[Version]`, `[CreatedAt]`, `[LastModified]`,
+  `[TenantId]`) orders by that column, as the search compares it; it sorted the JSON copy, which Marten leaves one write behind, under the
+  column index's verdict (every release since 0.1).
+- **Fix, Marten module, Documents:** a descending sort is served by the column's index where the column allows it. Newest-first by
+  `mt_last_modified` with `IndexLastModified()` went from about 0.5 s to 2 ms on a million documents, and its next page from 0.5 s to
+  under a millisecond. A column Marten creates `NOT NULL` (the tenant under conjoined tenancy, the version, a duplicated field declared
+  `notNull`), and `mt_last_modified` and `mt_created_at`, which Marten always fills, sort descending as Postgres and Marten's LINQ do, a
+  row with no value first. Any other column keeps such rows last, and its sort's verdict now says when its index serves only the
+  ascending order, where it called the descending sort indexed (every release since 0.1).
 - **Fix, Postgres and Marten modules and the engine:** T15, the database browser's Keys badge and T05's guard for an index a foreign key
   needs no longer count an index whose column has another collation than the table's column - the lookup compares in the column's own
   collation and Postgres uses no other, not even the database's own named explicitly - and a key whose lookup casts its column, such as an
