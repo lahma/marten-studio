@@ -22,7 +22,11 @@ internal sealed record EventStoreConfiguration(
 /// <param name="Member">The .NET member, as <c>DuplicatedField.MemberName</c> spells it.</param>
 /// <param name="Column">The column it becomes.</param>
 /// <param name="PgType">The Postgres type of that column.</param>
-internal sealed record DuplicatedFieldConfiguration(string Member, string Column, string PgType);
+internal sealed record DuplicatedFieldConfiguration(string Member, string Column, string PgType)
+{
+    /// <summary>What the store knows of the declared type beyond its spelling (a size left undeclared), or <see langword="null" />.</summary>
+    public DataStudio.Database.Services.Database.ColumnTypeNote? TypeNote { get; init; }
+}
 
 /// <summary>One index the configuration asks for on a document type's table.</summary>
 /// <param name="Name">The index name Marten gives it.</param>

@@ -13,6 +13,7 @@ using JasperFx.MultiTenancy;
 using Marten;
 using Marten.Linq.Members;
 using Marten.Schema;
+using Marten.Schema.Identity;
 using Marten.Services;
 using Marten.Storage;
 using Marten.Storage.Metadata;
@@ -199,6 +200,37 @@ public class MartenApiSurfaceTest
     /// <c>DocumentDetailVersionedLiveTests</c> in the integration suite.
     /// </para>
     /// </remarks>
+    /// <summary>
+    /// CT-3, verified at <c>V10.0.0-rc.6</c>: a document type says how its id is filled (<c>IDocumentType.IdStrategy</c>) and of what type it is
+    /// (<c>IdType</c>). <c>StoreOptions.DetermineIdStrategy</c> gives a settable <c>Guid</c> id <see cref="SequentialGuidIdGeneration" />, a
+    /// non-settable one <see cref="NoOpIdGeneration" />, and <c>IdStrategy(new GuidIdGeneration())</c> overrides it.
+    /// </summary>
+    [Fact]
+    public void A_document_type_says_how_its_Guid_id_is_filled()
+    {
+        RequireProperty(typeof(IDocumentType), "IdStrategy").PropertyType.Should().Be<IIdGeneration>();
+        RequireProperty(typeof(IDocumentType), "IdType").PropertyType.Should().Be<Type>();
+
+        using IDocumentStore store = DocumentStore.For(x =>
+        {
+            x.Connection(DummyConnectionString);
+            x.Schema.For<SampleDocument>();
+            x.Schema.For<SampleRandomId>().IdStrategy(new GuidIdGeneration());
+            x.Schema.For<SampleReadOnlyId>();
+        });
+
+        IReadOnlyList<IDocumentType> types = store.Options.AllKnownDocumentTypes();
+
+        IDocumentType settable = types.Single(static x => x.DocumentType == typeof(SampleDocument));
+        settable.IdType.Should().Be<Guid>();
+        settable.IdStrategy.Should().BeOfType<SequentialGuidIdGeneration>();
+
+        types.Single(static x => x.DocumentType == typeof(SampleRandomId)).IdStrategy
+            .Should().BeOfType<GuidIdGeneration>();
+        types.Single(static x => x.DocumentType == typeof(SampleReadOnlyId)).IdStrategy
+            .Should().BeOfType<NoOpIdGeneration>();
+    }
+
     [Fact]
     public void A_DuplicatedField_says_whether_it_is_a_real_column_or_only_a_LINQ_alias()
     {
@@ -1955,6 +1987,16 @@ public class MartenApiSurfaceTest
     internal class SampleDocument
     {
         public Guid Id { get; set; }
+    }
+
+    internal class SampleRandomId
+    {
+        public Guid Id { get; set; }
+    }
+
+    internal class SampleReadOnlyId
+    {
+        public Guid Id { get; } = Guid.NewGuid();
     }
 
     internal class SampleAggregate

@@ -88,6 +88,14 @@ internal sealed record SchemaDeclarations(
     /// <c>SchemaDeclarationReader.ReadForClassification</c> turns it into a failure.
     /// </remarks>
     public string? ObjectsFailure { get; init; }
+
+    /// <summary>
+    /// What the store's configuration says of a column that the catalog cannot - how the store fills it - read from the options
+    /// alone, keyed <see cref="SchemaKey.For(string, string, string)" /> (schema, table, column). The database browser shows it
+    /// on a store's table when the catalog's own reading of the column has no note.
+    /// </summary>
+    public IReadOnlyDictionary<string, DataStudio.Database.Services.Database.ColumnTypeNote> ColumnNotes { get; init; } =
+        new Dictionary<string, DataStudio.Database.Services.Database.ColumnTypeNote>(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>What the store declares one database object to be.</summary>

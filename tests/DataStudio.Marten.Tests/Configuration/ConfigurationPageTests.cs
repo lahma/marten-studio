@@ -1,5 +1,6 @@
 using Bunit;
 
+using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Configuration;
 using DataStudio.Marten.Services.Health.Checks;
 using DataStudio.Marten.Tests.Components;
@@ -172,6 +173,39 @@ public class ConfigurationPageTests
             "customer duplicated fields table",
             "customer indexes table",
             "customer foreign keys table");
+    }
+
+    /// <summary>CT-3: a duplicated field declared with no size carries the badge after its type; one that declares a size carries none.</summary>
+    [Fact]
+    public void A_duplicated_field_declared_without_a_size_says_so_and_one_with_a_size_does_not()
+    {
+        using var context = NewContext(out FakeConfigurationService configuration);
+        DocumentTypeConfiguration customer = configuration.Configuration.DocumentTypes[0];
+        configuration.Configuration = configuration.Configuration with
+        {
+            DocumentTypes =
+            [
+                customer with
+                {
+                    DuplicatedFields =
+                    [
+                        new DuplicatedFieldConfiguration("Email", "email", "varchar") { TypeNote = MartenColumnTypes.DeclaredTypeNote("varchar") },
+                        new DuplicatedFieldConfiguration("Name", "name", "varchar(100)") { TypeNote = MartenColumnTypes.DeclaredTypeNote("varchar(100)") },
+                    ],
+                },
+            ],
+        };
+
+        var page = context.Render<ConfigurationPage>();
+        CardHeader(page, "customer").Click();
+
+        var cells = page.FindAll(".ms-table-cell-mono").Where(x => x.TextContent.Contains("varchar", StringComparison.Ordinal)).ToList();
+        cells.Should().HaveCount(2);
+
+        var badge = cells[0].QuerySelector(".ms-db-badge")!;
+        badge.TextContent.Should().Be("any length");
+        badge.GetAttribute("title").Should().Be(DataStudio.Postgres.Services.Database.PostgresTypeWords.AnyLengthTitle);
+        cells[1].QuerySelectorAll(".ms-db-badge").Should().BeEmpty("a declared size needs no note");
     }
 
     /// <summary>

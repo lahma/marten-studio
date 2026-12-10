@@ -57,7 +57,8 @@ grammar (`field:value`, `>=`, `is:deleted`, `tenant:…`) that compiles to param
 duplicated columns and JSON paths Marten actually created. Each search gets an index verdict —
 green/amber/red with the `StoreOptions` line that would fix it — and a "Show SQL" disclosure with the
 statement that ran. The detail view puts the JSON viewer (tree or raw, search, copy, download, "copy as
-C# record") beside a metadata panel of the row's real columns. With `EditDocuments` you edit the JSON
+C# record") beside a metadata panel of the row's real columns, whose id column says how Marten fills it for a document stored without
+an id (`sequential` for a `Guid` under Marten's default, `v4` under `GuidIdGeneration`, read from `StoreOptions`, never from the rows). With `EditDocuments` you edit the JSON
 in place and see a **round-trip diff** before saving: Marten has no untyped write path, so the edit is
 deserialized into the CLR type and serialized back, and any property the type does not have is *gone* —
 the dialog lists dropped, changed and added properties and refuses the save until you acknowledge the
@@ -298,7 +299,7 @@ over composite keys, typed and sortable headers, JSON and `bytea` cells opening 
 hint under `bigint` columns holding .NET ticks or epoch times, and row detail that follows foreign keys
 both ways. A column's type says what the catalog knows beyond its spelling: a `uuid` whose default makes its
 values is badged `v4`, `v7` or `v1`, and a `varchar`, `varbit` or `numeric` that declares no size is badged
-"any length" or "any precision". The structure of the store's own schemas is shown to every visitor, as the Schema screen always
+"any length" or "any precision"; on a store's document table the `id` column says the same as the metadata panel does. The structure of the store's own schemas is shown to every visitor, as the Schema screen always
 did; everything else — other schemas, definitions of what Marten does not own, and every row — needs
 `Capabilities.BrowseDatabase`, a schema `BrowsableSchemas` names (or `"*"`), and the write policy asked
 with `TenantId = null`, because nothing filters those tables by tenant. It is read-only, runs in the same

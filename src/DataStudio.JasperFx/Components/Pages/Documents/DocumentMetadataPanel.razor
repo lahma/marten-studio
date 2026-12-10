@@ -74,7 +74,13 @@
             </div>
             <div class="ms-kv-row">
                 <span class="ms-kv-key">id column</span>
-                <span class="ms-kv-value ms-mono">@(Detail.IdColumnTypeText ?? Detail.IdColumnType.ToString().ToLowerInvariant())</span>
+                <span class="ms-kv-value ms-mono">
+                    @(Detail.IdColumnTypeText ?? Detail.IdColumnType.ToString().ToLowerInvariant())
+                    @if (Detail.IdNote is { } idNote)
+                    {
+                        <span class="ms-db-badge" title="@idNote.Title">@idNote.Label</span>
+                    }
+                </span>
             </div>
         </div>
     </section>

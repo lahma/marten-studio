@@ -1,3 +1,4 @@
+using DataStudio.Database.Services.Schema;
 
 namespace DataStudio.Database.Services.Database;
 
@@ -284,6 +285,13 @@ internal static class DatabaseObjectAssembler
             viewReads: detail.Dependencies.Items,
             viewReferences: detail.References.Items);
 
+        // What the owning store's configuration says of a column (how it fills an id), where the catalog's own
+        // reading has no note: the catalog's note wins.
+        IReadOnlyDictionary<string, ColumnTypeNote>? storeNotes = ownership.StoreKey is { } owningStore
+            ? gate.Classifier.Stores.FirstOrDefault(
+                store => string.Equals(store.StoreKey, owningStore, StringComparison.Ordinal))?.Declarations.ColumnNotes
+            : null;
+
         List<DatabaseColumnInfo> columns = [.. detail.Columns.Select(column => new DatabaseColumnInfo(
             column.Name,
             column.Position,
@@ -298,7 +306,11 @@ internal static class DatabaseObjectAssembler
             PgVector.Column(column.TypeExtension, column.BaseTypeName, column.TypeModifier))
         {
             GeneratedVirtual = column.Generated == CatalogGeneratedKind.Virtual,
-            TypeNote = column.TypeNote,
+            TypeNote = column.TypeNote
+                ?? (storeNotes is not null
+                    && storeNotes.TryGetValue(SchemaKey.For(relation.Schema, relation.Name, column.Name), out ColumnTypeNote? declared)
+                        ? declared
+                        : null),
         })];
 
         return new DatabaseObjectDetail(

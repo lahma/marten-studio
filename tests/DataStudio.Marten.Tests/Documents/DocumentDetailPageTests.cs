@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 
 using Bunit;
 
+using DataStudio.Database.Services.Database;
 using DataStudio.Marten.Tests.Components;
 
 using Microsoft.AspNetCore.Components.Web;
@@ -102,6 +103,43 @@ public class DocumentDetailPageTests
         page.KeyValue("JSON size").Should().Be("42 B");
         page.KeyValue("Stored size").Should().Be("30 B");
         page.KeyValue("id column").Should().Be("uuid");
+    }
+
+    /// <summary>CT-3: beside the id column's type, a badge says how the store fills it, with its sentence as the title; no note, no badge.</summary>
+    [Fact]
+    public void The_id_column_carries_a_badge_saying_how_the_store_fills_it()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Detail = DocumentDetailResult.Ok(Detail() with
+        {
+            IdNote = new ColumnTypeNote("sequential", "A title for the test."),
+        });
+
+        var page = Render(context);
+
+        var value = page.FindAll(".ms-kv-row").Single(x => x.QuerySelector(".ms-kv-key")!.TextContent.Trim() == "id column")
+            .QuerySelector(".ms-kv-value")!;
+        value.TextContent.Replace("sequential", string.Empty, StringComparison.Ordinal).Trim().Should().Be("uuid");
+
+        var badge = value.QuerySelector(".ms-db-badge")!;
+        badge.TextContent.Should().Be("sequential");
+        badge.GetAttribute("title").Should().Be("A title for the test.");
+    }
+
+    [Fact]
+    public void The_id_column_says_the_catalogs_spelling_when_the_service_gives_one()
+    {
+        using var context = new DocumentsComponentContext();
+        context.Data.Detail = DocumentDetailResult.Ok(Detail() with
+        {
+            IdColumnType = DocumentIdColumnType.Varchar,
+            IdColumnTypeText = "character varying",
+        });
+
+        var page = Render(context);
+
+        page.KeyValue("id column").Should().Be("character varying");
+        page.Find(".ms-doc-meta").QuerySelectorAll(".ms-db-badge").Should().BeEmpty();
     }
 
     [Fact]

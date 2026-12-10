@@ -1417,8 +1417,8 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
     /// <para>
     /// <b>Why descending rather than ascending.</b> The primary key is indexed on every Marten table and a
     /// btree walks either way, so both directions cost the same; descending is chosen because it keeps the
-    /// behaviour people had. Marten's default identity for a <c>Guid</c> is <c>CombGuidIdGeneration</c>,
-    /// whose values increase with time, and every other generator it ships — HiLo, <c>Identity</c>,
+    /// behaviour people had. Marten's default identity for a <c>Guid</c> is <c>SequentialGuidIdGeneration</c>
+    /// (JasperFx's <c>SequentialGuid</c>), whose values increase with time, and every other generator it ships — HiLo, <c>Identity</c>,
     /// <c>Sequence</c> — is monotonic by construction. On all of them "highest id first" is "newest first",
     /// which is what <c>mt_last_modified desc</c> was being asked for. On a collection keyed by something
     /// arbitrary (a string key, a natural key) it is simply reverse key order, which is a stable, cheap,

@@ -8,7 +8,9 @@ using Weasel.Core;
 using Weasel.Core.Migrations;
 using Weasel.Postgresql.Functions;
 using Weasel.Postgresql.Tables;
+using DataStudio.Database.Services.Database;
 using DataStudio.Database.Services.Schema;
+using DataStudio.Marten.Internal.Sql;
 
 namespace DataStudio.Marten.Services.Schema;
 
@@ -102,6 +104,7 @@ internal static class SchemaDeclarationReader
         HashSet<string> functions = new(StringComparer.OrdinalIgnoreCase);
         List<DeclaredIndex> indexes = [];
         Dictionary<string, StoreDeclaredObject> objects = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, ColumnTypeNote> columnNotes = new(StringComparer.OrdinalIgnoreCase);
 
         void AddSchema(string? name)
         {
@@ -142,6 +145,13 @@ internal static class SchemaDeclarationReader
             bool visible = isDocumentTypeVisible is null || isDocumentTypeVisible(documentType.DocumentType);
 
             Declare(objects, schema, table, StoreObjectKind.DocumentTable, visible ? documentType.Alias : null, visible);
+
+            // How the store fills the id, from the configuration alone. A hierarchy's types share one table: the first wins.
+            if (visible && MartenColumnTypes.IdNote(documentType) is { } idNote)
+            {
+                columnNotes.TryAdd(SchemaKey.For(schema, table, DocumentTableInfo.IdColumn), idNote);
+            }
+
             string alias = visible ? documentType.Alias : table;
             string typeName = visible ? SchemaTypeName.Of(documentType.DocumentType) : table;
 
@@ -193,6 +203,7 @@ internal static class SchemaDeclarationReader
         {
             Objects = objects,
             ObjectsFailure = objectsFailure,
+            ColumnNotes = columnNotes,
         };
     }
 

@@ -683,3 +683,17 @@ MartenOptions.ReadOnly is true, which turns MartenOptions.Capabilities.ViewDatab
 
 [StatementsReadOnlyDenial("DataStudioOptions.ReadOnly")]
 DataStudioOptions.ReadOnly is true, which turns MartenOptions.Capabilities.ViewDatabaseActivity off with every other capability.
+
+# MartenColumnTypeText (what the module says of a store's columns)
+
+[RandomIdLabel]
+v4
+
+[RandomIdTitle]
+Marten gives a document stored without an id Guid.NewGuid(): version 4, random (the type's IdStrategy is GuidIdGeneration). A document stored with an id of its own keeps that id. Read from StoreOptions, not from the rows.
+
+[SequentialIdLabel]
+sequential
+
+[SequentialIdTitle]
+Marten gives a document stored without an id a sequential Guid (JasperFx's SequentialGuid: a 100 ns timestamp, a random worker id and a counter, in Postgres uuid order). It carries no RFC 9562 version, so uuid_extract_version() says nothing true about it. A document stored with an id of its own keeps that id. Read from StoreOptions, not from the rows.
