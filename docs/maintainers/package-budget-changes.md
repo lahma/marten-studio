@@ -825,3 +825,9 @@ restore warn (NU1608); a host that ignores the warning is stopped at startup by 
 `AddMartenDiagnostics()`) and `ConfluentClientGuard` (`AddKafka()`), and a Wolverine 7 beside the adapter lists no cluster and says why in one
 note. Exit: 3.0 moves the Marten and WolverineFx.Kafka bounds with its own floors; the Confluent.Kafka bound stays until a driver for
 Confluent.Kafka 4 exists.
+
+**2026-12-10 - the latest-Npgsql pass's `Microsoft.Extensions.*` move from 11.0.0 to 11.0.1 (`DataStudioExtensionsLatest`); no floor moves and no package is added.** CVE-2026-128145 (GHSA-jhxf-6qff-p2jg, a .NET denial of service, published 2026-12-10) affects `System.Text.Json` 11.0.0 and 10.0.0 to 10.0.15; 11.0.1 and 10.0.16 fix it.
+- **The failure:** the pass restores the worker sample's `Microsoft.Extensions.Hosting` at 11.0.0, which brings `System.Text.Json` 11.0.0 through `Microsoft.Extensions.Configuration.Json`, and NuGet's audit (NU1903, an error under `TreatWarningsAsErrors`) failed `marten-latest` at restore on every branch.
+- **The fix:** the five rows' latest moves to 11.0.1, which brings `System.Text.Json` 11.0.1. Npgsql 11.0.0's `net10.0` asset asks for at least 11.0.0, so 11.0.1 satisfies it.
+- **Shipped packages are unaffected.** `Pack` uses `DataStudioExtensionsFloor` (10.0.0), the floor build's restore passes its audit, and no package of the studio references `System.Text.Json`. On .NET 10, `System.Text.Json` is the shared framework's, which the host's runtime update patches.
+- **Verify:** `dotnet restore data-studio-postgres.slnf -p:DataStudioNpgsqlVersion=11.0.0 -p:DataStudioExtensionsVersion=11.0.1`, which passes, against `...=11.0.0`, which fails with NU1903. `release/2.0` has the same pass and took the same move for 2.0.7: main took it in 75ae9f1fe.
