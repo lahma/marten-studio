@@ -49,7 +49,14 @@ internal sealed record SqliteIndexRow(
     bool Partial,
     IReadOnlyList<string?> KeyColumns,
     string? Sql,
-    IReadOnlyList<string>? NotNullColumns = null);
+    IReadOnlyList<string>? NotNullColumns = null)
+{
+    /// <summary>
+    /// Each key column's collation (<c>coll</c> of <c>pragma_index_xinfo</c>), aligned with <see cref="KeyColumns" />: SQLite's child lookup compares in the
+    /// referenced key's collation and seeks an index column only when its collation is that one (#179).
+    /// </summary>
+    public IReadOnlyList<string> KeyCollations { get; init; } = [];
+}
 
 /// <summary>One column of one foreign key of <c>pragma_foreign_key_list</c>.</summary>
 /// <param name="Table">The pointing table.</param>
@@ -150,7 +157,7 @@ internal static class SqliteCatalogQueries
 
     private const string IndexKeysSql =
         """
-        select name
+        select name, coll
         from pragma_index_xinfo($index)
         where "key" = 1
         order by seqno
@@ -275,13 +282,18 @@ internal static class SqliteCatalogQueries
 
         foreach ((string name, bool unique, string origin, bool partial) in listed)
         {
-            List<string?> keys = Read(connection, IndexKeysSql, [("$index", name)], static reader => reader.IsDBNull(0) ? null : reader.GetString(0));
+            List<(string? Column, string Collation)> keyRows = Read(
+                connection,
+                IndexKeysSql,
+                [("$index", name)],
+                static reader => (reader.IsDBNull(0) ? null : reader.GetString(0), reader.IsDBNull(1) ? string.Empty : reader.GetString(1)));
+            List<string?> keys = [.. keyRows.Select(static x => x.Column)];
 
             // A partial index's text is read whether or not the caller asked for it: its predicate decides whether it serves a foreign key's lookup.
             string? text = origin == "c" && (withText || partial) ? ReadSchemaSql(connection, "index", name) : null;
             IReadOnlyList<string>? notNull = partial && origin == "c" ? Services.Database.SqliteDdl.NotNullPredicateColumns(text) : null;
 
-            indexes.Add(new SqliteIndexRow(name, unique, origin, partial, keys, withText ? text : null, notNull));
+            indexes.Add(new SqliteIndexRow(name, unique, origin, partial, keys, withText ? text : null, notNull) { KeyCollations = [.. keyRows.Select(static x => x.Collation)] });
         }
 
         return indexes;

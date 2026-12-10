@@ -63,6 +63,22 @@ public class SqliteEngineTests
     }
 
     [Fact]
+    public void An_indexs_key_collations_are_read_from_the_pragma_beside_its_columns()
+    {
+        using Support.BrowserDatabase file = new();
+        using SqliteConnection connection = new(Support.TestDatabase.HostString(file.Path));
+        connection.Open();
+
+        Support.TestDatabase.Execute(connection, "CREATE TABLE collated (id INTEGER PRIMARY KEY, a TEXT COLLATE NOCASE, b TEXT, c INTEGER)");
+        Support.TestDatabase.Execute(connection, "CREATE INDEX ix_collated ON collated (a, b COLLATE RTRIM, c, lower(b))");
+
+        SqliteIndexRow row = SqliteCatalogQueries.ReadIndexes(connection, "collated", withText: false).Single(static x => x.Name == "ix_collated");
+
+        row.KeyColumns.Should().Equal("a", "b", "c", null);
+        row.KeyCollations.Should().Equal("NOCASE", "RTRIM", "BINARY", "BINARY");
+    }
+
+    [Fact]
     public void There_is_no_reading_role_so_no_sentence_ever_names_one()
     {
         Engine.ReadIdentity.Should().BeEmpty("the kit passes a role only when the engine has an identity, so the role-named sentences are unreachable here");
