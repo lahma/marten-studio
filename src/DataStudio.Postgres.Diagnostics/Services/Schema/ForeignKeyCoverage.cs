@@ -354,7 +354,7 @@ internal static class ForeignKeyCoverage
     /// <param name="keyAttributes">The foreign key's columns (<c>conkey</c>).</param>
     /// <param name="partitionKey">The table's partition key columns, as <see cref="Judge" /> takes them.</param>
     /// <param name="indexes">The table's own indexes and the indexes built on its partitions.</param>
-    /// <param name="partitions">How many leaf partitions the table has.</param>
+    /// <param name="partitions">How many leaf partitions the table has - at least as many as there are partitions with an index of their own.</param>
     /// <param name="trailing">As <see cref="Judge" />.</param>
     /// <param name="cast">As <see cref="Judge" />.</param>
     public static PartitionedCover JudgeAcrossPartitions(
@@ -381,11 +381,14 @@ internal static class ForeignKeyCoverage
                 .Select(x => (x.Key, Judge(keyAttributes, partitionKey, [.. own, .. x], trailing, cast))),
         ];
 
-        int ungrouped = Math.Max(0, partitions - groups.Length);
+        // The count comes from the table read, the groups from the index read, which may be a moment later: a partition attached in
+        // between must not make the words say "3 of its 2 partitions".
+        int leaves = Math.Max(partitions, groups.Length);
+        int ungrouped = leaves - groups.Length;
 
         if (groups.Length == 0)
         {
-            return new PartitionedCover(ownCover, partitions, partitions, 0, null);
+            return new PartitionedCover(ownCover, leaves, leaves, 0, null);
         }
 
         ForeignKeyCover weakest = groups.Min(static x => x.Cover);
@@ -398,7 +401,7 @@ internal static class ForeignKeyCoverage
         int atCover = groups.Count(x => x.Cover == weakest) + (ungrouped > 0 && ownCover == weakest ? ungrouped : 0);
         string? first = groups.Where(x => x.Cover == weakest).Select(static x => x.Partition).FirstOrDefault();
 
-        return new PartitionedCover(weakest, partitions, atCover, groups.Length, first);
+        return new PartitionedCover(weakest, leaves, atCover, groups.Length, first);
     }
 
     /// <summary>Whether <paramref name="indexes" /> holds one that covers a foreign key on <paramref name="keyAttributes" />.</summary>

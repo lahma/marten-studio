@@ -150,7 +150,8 @@ what the findings alone, which report only the problem indexes (T03, T04, T05, T
   a day ago says little.
 - **A table locked for a schema change** when the sweep read it keeps its indexes - validity, size, scans and origin need no lock -
   but they carry no `Definition`, `KeyColumns` or `IncludeColumns`, which Postgres would deparse only by queueing behind the lock.
-  `UndeparsedTables` counts such tables, and `Reason` says so.
+  `UndeparsedTables` counts such tables, and `Reason` says so. A partitioned table counts too, and its indexes come back undeparsed, while a
+  partition of it is locked that carries an index no index of the table holds (an index built on the partition and never attached).
 - **`Origin`** says who declared the index (the primary key, the library, the document type's declaration, the host's own
   migrations, or nobody: the store's next schema apply drops it).
 - A hidden document type's table is never listed, as it is from every list.
