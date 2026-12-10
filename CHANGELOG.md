@@ -1,7 +1,7 @@
 # 2.0.7
 
 2.0.7 moves the supported PostgreSQL floor to 15 and fixes health checks, index advice, plan insights and database-browser verdicts that
-were wrong, among them the ones issues #179, #180, #181, #182, #183, #184, #185, #186, #189, #190 and #192 report. No public type or member moves; the seven packages are at 2.0.7.
+were wrong, among them the ones issues #178, #179, #180, #181, #182, #183, #184, #185, #186, #189, #190 and #192 report. No public type or member moves; the seven packages are at 2.0.7.
 
 - **Postgres and Marten modules and the engine:** the supported PostgreSQL floor is 15: 14 reached its end of life on 2026-11-12. The
   Overview, the Marten store page and S01 now say a 14 server is below the floor; nothing is refused, and the studio still reads 14 read by
@@ -84,8 +84,12 @@ were wrong, among them the ones issues #179, #180, #181, #182, #183, #184, #185,
   this database's counters provably count, and for how long, or that they look reset - and, for a key into a table nothing has deleted from in
   that time, that its lookup has not run and runs once per deleted row at the first delete. T15 stays a Warning there: a purge or a retention
   job is when the missing index hurts most, and no counter sees one coming (#180).
-- **Fix, Postgres and Marten modules and the engine:** the health sweep's own catalog reads run with JIT off where the server has it on. On a
-  server with JIT available (on by default from PostgreSQL 12 to 18, and the official images ship it) each large read was JIT-compiled on every
+- **Fix, Postgres and Marten modules and the engine:** the health sweep and the database browser read the indexes built on a partitioned
+  table's partitions that no index of the table holds, such as indexes built `CONCURRENTLY` on each partition and never attached. T15 and
+  the Keys badge count a key covered when every partition has an index that serves its lookup, matching a partition's columns to the
+  table's by name, and a finding counts the partitions that have none (#178, every release since 0.5).
+- **Fix, Postgres and Marten modules and the engine:** the health sweep's own catalog reads, and the database browser's, run with JIT off
+  where the server has it on. On a server with JIT available (on by default from PostgreSQL 12 to 18, and the official images ship it) each large read was JIT-compiled on every
   sweep - about 90% of its time, seconds of the database server's CPU once a minute while a Health or Overview page is open (measured on 18 with
   2,000 partitions: the index read from about 2 s to 0.19 s). The setting is local to the studio's own read-only transaction and set only where
   JIT is on; the server's JIT settings, as the Server page and the snapshot report them, and where they come from, are unchanged, and a
