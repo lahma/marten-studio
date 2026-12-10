@@ -238,7 +238,7 @@ immediate unique index when the other is `DEFERRABLE` (`indimmediate`): each of 
 does not, and `ON CONFLICT` can use only an immediate one. An index Marten adds itself (`mt_deleted`,
 `mt_doc_type`, `tenant_id`) or the event store declares is never reported as the redundant one. A redundant index
 costs every write and buys no read; remove its declaration (`.Index(...)`, `.Duplicate(...)`, `.UniqueIndex(...)`),
-and the next apply drops it. One nobody declares is dropped by the next apply anyway. An index built on one partition of a partitioned table, and attached to none of its indexes, is judged against the table's indexes and that partition's others - never the other way round - and removed with `DROP INDEX CONCURRENTLY` in the partition's schema.
+and the next apply drops it. One nobody declares is dropped by the next apply anyway. An index built on one partition of a partitioned table, and attached to none of its indexes, is judged against the table's valid indexes and that partition's others - never the other way round - and removed with `DROP INDEX CONCURRENTLY` in the partition's schema.
 
 **Of two unique duplicates, the one that can go.** Never one a foreign key depends on (`pg_constraint.conindid` of a foreign key
 made while both existed is the older of the two, since Postgres takes the first matching unique index, and Postgres refuses to
@@ -346,7 +346,7 @@ connection is not counted, though its WAL-streaming connection is, and so is a c
 Aurora cluster with reader instances. The finding says to check `pg_stat_user_indexes` on every standby or reader before removing the index. When the studio cannot
 read which of them there are, it takes the cautious answer, and says so.
 
-A partitioned index's remedy is a plain `DROP INDEX`, for the reason [T04](#t04-redundant-index) gives. An index built on one partition alone is judged by its own scans against the partition's own writes; one attached to a partition's own partitioned index cannot be dropped alone, and is not reported.
+A partitioned index's remedy is a plain `DROP INDEX`, for the reason [T04](#t04-redundant-index) gives. An index built on one partition alone is judged by its own scans against the partition's own writes; one attached to a partitioned index (a sub-partition's own, or the table's while `CREATE INDEX ... ON ONLY` is half done) cannot be dropped alone, and is not reported.
 
 ## T06 Low HOT-update ratio
 
