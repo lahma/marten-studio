@@ -18,6 +18,12 @@ internal sealed record UnindexedForeignKeyFacts(
 {
     /// <summary>The tables locked for a schema change, whose keys are not judged this sweep (<see cref="HealthIndexRead.LockedTables" />).</summary>
     public IReadOnlySet<string> LockedTables { get; init; } = HealthIndexRead.Empty.LockedTables;
+
+    /// <summary>
+    /// The statistics window's signals and the counters' oldest recorded moment (<see cref="UsageGuard" />), which say over what
+    /// period the referenced tables' delete counts were counted; <see langword="null" /> for none read (#180).
+    /// </summary>
+    public UsageWindowReading? Usage { get; init; }
 }
 
 /// <summary>
@@ -82,7 +88,9 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
         HealthIndexRead read = await HealthTables.IndexReadAsync(context).ConfigureAwait(false);
         IReadOnlyList<HealthForeignKeyRow> keys = await HealthTables.ForeignKeysAsync(context).ConfigureAwait(false);
 
-        return new UnindexedForeignKeyFacts(tables, set.Tables, keys, read.Indexes) { LockedTables = read.LockedTables };
+        UsageWindowReading usage = await UsageGuard.ReadAsync(context).ConfigureAwait(false);
+
+        return new UnindexedForeignKeyFacts(tables, set.Tables, keys, read.Indexes) { LockedTables = read.LockedTables, Usage = usage };
     }
 
     /// <inheritdoc />
@@ -106,6 +114,9 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
 
         ILookup<string, IndexFacts> indexes = facts.Indexes.ToLookup(static x => x.Table.Key, StringComparer.Ordinal);
         HashSet<string> ownSchemas = new(facts.Judged.Where(static x => x.GatedSchemas.Count == 0).Select(static x => x.Schema), StringComparer.Ordinal);
+
+        // The period the delete counters provably cover, judged once (#180); it narrows what the evidence says, never the verdict.
+        UsageWindow? usage = UsageGuard.For(facts.Usage, evaluation);
 
         List<HealthFinding> findings = [];
 
@@ -139,7 +150,7 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
                 continue;
             }
 
-            findings.Add(Finding(key, table, referenced, cover == ForeignKeyCover.Partly ? NarrowingIndex(key, onTable) : null, evaluation));
+            findings.Add(Finding(key, table, referenced, cover == ForeignKeyCover.Partly ? NarrowingIndex(key, onTable) : null, usage, evaluation));
         }
 
         string? note = HealthTables.LockedNote(facts.LockedTables);
@@ -263,11 +274,43 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
         _ => string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1],
     };
 
+    /// <summary>
+    /// What the "Deletes from the referenced table" evidence says (#180): how many, and over what period the counters provably
+    /// count - or that they look reset - and, for none, that the lookup has not run and when it will. The severity is never
+    /// lowered by it: the cost lands at the first purge, retention job or cascade, which no counter sees coming.
+    /// </summary>
+    private static string DeletesText(long? deletes, string referenced, UsageWindow? usage)
+    {
+        if (deletes is not { } count)
+        {
+            return "not counted: the statistics collector has nothing for it";
+        }
+
+        if (usage is null)
+        {
+            return TableText.Count(count) + " since the counters began - each one ran this lookup";
+        }
+
+        if (usage.Window.LooksReset)
+        {
+            return TableText.Count(count) + " since the counters were reset (" + (usage.Window.Signal ?? usage.Window.ReasonText)
+                + ") - too recently to say how often " + referenced + " deletes";
+        }
+
+        string period = usage.SinceText + ", " + UsageWindow.Age(usage.Length);
+
+        return count > 0
+            ? TableText.Count(count) + " " + period + " - each one ran this lookup"
+            : "none " + period + ": the lookup has not run in that time. It runs once for every row deleted, the first time something deletes from "
+                + referenced + " or changes its key - a purge, a retention job, a cascade.";
+    }
+
     private static HealthFinding Finding(
         HealthForeignKeyRow key,
         TableFacts table,
         (string Name, IReadOnlyList<string> GatedSchemas, IReadOnlyList<Type> DocumentTypes) referenced,
         IndexFacts? narrowing,
+        UsageWindow? usage,
         HealthEvaluation evaluation)
     {
         StudioTable referencing = table.Table;
@@ -318,11 +361,7 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
             evidence.Add(new HealthEvidence("Narrowed by", narrowing!.Row.Name + " (" + string.Join(", ", narrowing.Row.Columns) + ")"));
         }
 
-        evidence.Add(new HealthEvidence(
-            "Deletes from the referenced table",
-            key.ReferencedDeletes is { } deletes
-                ? TableText.Count(deletes) + " since the counters began - each one ran this lookup"
-                : "not counted: the statistics collector has nothing for it"));
+        evidence.Add(new HealthEvidence("Deletes from the referenced table", DeletesText(key.ReferencedDeletes, referenced.Name, usage)));
 
         return new HealthFinding
         {
@@ -349,7 +388,8 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
                 + "the column); on a partitioned table the columns its partition key prunes on are left to pruning"
                 + evaluation.Text.ConfiguredKeyColumnClause + ". "
                 + "An index that leads with some of them narrows the lookup, and is Info. The size is relpages', as of the last "
-                + "VACUUM or ANALYZE.",
+                + "VACUUM or ANALYZE. Deletes are counted over the period the evidence names: a reset of one table's counters alone "
+                + "(pg_stat_reset_single_table_counters) does not show in it, and key updates are not counted apart from other updates.",
             Remedy = remedy,
         };
     }
