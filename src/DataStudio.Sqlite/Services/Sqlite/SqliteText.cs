@@ -188,8 +188,9 @@ internal sealed class SqliteText : DatabaseText
             static name => name + "'s own bookkeeping tables are never browsed raw."),
         HiddenTableNamedDenial = "Its definition names a table the host hides from the studio, so it is not shown.",
         ForeignKeyUncoveredTitle =
-            "No index on the pointing table leads with the key's columns, so every delete from the table it references - and every update of that table's key - "
-            + "reads the whole pointing table to find the rows that point at it. SQLite indexes a primary key and a unique constraint by itself, never a foreign key.",
+            "No index on the pointing table leads with the key's columns in the referenced key's collation, so every delete from the table it references - and every "
+            + "update of that table's key - reads the whole pointing table to find the rows that point at it. SQLite compares them in the referenced column's collation, "
+            + "so an index on a COLLATE NOCASE column does not serve a key into a BINARY one. SQLite indexes a primary key and a unique constraint by itself, never a foreign key.",
         OutboundStoreDocumentReason = Say(
             store,
             "A store's document: open it in the store's own screens.",
