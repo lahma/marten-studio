@@ -534,7 +534,7 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
         List<CatalogColumn> columns = [.. columnRows.Where(static x => x.Hidden != 1).Select(x => Column(x, withoutRowId, alias, autoincrement, affinityNote))];
         List<SqliteIndexRow> indexRows = relation.Kind == DatabaseObjectKind.View ? [] : SqliteCatalogQueries.ReadIndexes(connection, name, withText: true);
 
-        List<CatalogIndex> indexes = [.. indexRows.Select(Index)];
+        List<CatalogIndex> indexes = [.. indexRows.Select(x => Index(x, columnRows))];
         List<CatalogConstraint> constraints = [];
         List<string> primary = [.. columnRows.Where(static x => x.PrimaryKeyPosition > 0).OrderBy(static x => x.PrimaryKeyPosition).Select(static x => x.Name)];
 
@@ -606,8 +606,11 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
         };
     }
 
-    internal static CatalogIndex Index(SqliteIndexRow row)
+    internal static CatalogIndex Index(SqliteIndexRow row, IReadOnlyList<SqliteColumnRow> columnRows)
     {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(columnRows);
+
         string definition = row.Sql ?? SqliteCatalogQueries.KeyDefinition(row.Origin == "pk" ? "PRIMARY KEY" : "UNIQUE", row.KeyColumns);
 
         return new CatalogIndex(
@@ -618,6 +621,35 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
             IsValid: true,
             HasPredicate: row.Partial,
             HasExpressions: row.KeyColumns.Any(static x => x is null),
-            row.KeyColumns);
+            row.KeyColumns,
+            NotNullColumns: CatalogSpelling(row.NotNullColumns, columnRows));
+    }
+
+    /// <summary>
+    /// The columns a partial index's predicate tests, each as the table's own column list spells it (SQLite compares names ignoring ASCII case, so the predicate may write
+    /// another case); <see langword="null" /> when there are none or any name has no column.
+    /// </summary>
+    private static List<string>? CatalogSpelling(IReadOnlyList<string>? tested, IReadOnlyList<SqliteColumnRow> columnRows)
+    {
+        if (tested is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        List<string> spelled = [];
+
+        foreach (string name in tested)
+        {
+            SqliteColumnRow? column = columnRows.FirstOrDefault(x => x.Hidden != 1 && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+
+            if (column is null)
+            {
+                return null;
+            }
+
+            spelled.Add(column.Name);
+        }
+
+        return spelled;
     }
 }

@@ -47,6 +47,8 @@ public sealed class PartialIndexCoverageTests : IDisposable
         TestDatabase.Execute(connection, "CREATE INDEX ix_c_qualified ON c_qualified (parent_id) WHERE c_qualified.parent_id IS NOT NULL");
         TestDatabase.Execute(connection, "CREATE INDEX ix_c_string ON c_string (parent_id) WHERE 'parent_id' IS NOT NULL");
         TestDatabase.Execute(connection, "CREATE INDEX ix_c_pair_and ON c_pair_and (a, b) WHERE a IS NOT NULL AND b IS NOT NULL");
+        TestDatabase.Execute(connection, "CREATE TABLE c_case (id INTEGER PRIMARY KEY, \"Parent_Id\" INTEGER REFERENCES parent (id))");
+        TestDatabase.Execute(connection, "CREATE INDEX ix_c_case ON c_case (\"Parent_Id\") WHERE PARENT_ID IS NOT NULL");
         TestDatabase.Execute(connection, "CREATE INDEX ix_c_pair_one ON c_pair_one (a, b) WHERE a IS NOT NULL AND other IS NOT NULL");
     }
 
@@ -83,4 +85,41 @@ public sealed class PartialIndexCoverageTests : IDisposable
     [InlineData("c_pair_one")]
     public async Task Any_other_partial_index_is_not(string table) =>
         (await CoveredAsync(table)).Should().BeFalse();
+
+    [Fact]
+    public async Task A_partial_indexs_tested_columns_are_spelled_as_the_table_spells_them()
+    {
+        SqliteCatalogSource source = new(host.GetRequiredService<DataStudio.Database.Services.Settings.IDatabaseSettings>());
+
+        CatalogRelationDetail detail = await source.ReadRelationAsync(database.Database, "main", "c_case", Token) ?? throw new InvalidOperationException("c_case is not there");
+        detail.Indexes.Single(static x => x.Name == "ix_c_case").NotNullColumns.Should().Equal(["Parent_Id"], "the predicate wrote PARENT_ID");
+
+        CatalogRelationDetail pair = await source.ReadRelationAsync(database.Database, "main", "c_pair_and", Token) ?? throw new InvalidOperationException("c_pair_and is not there");
+        pair.Indexes.Single(static x => x.Name == "ix_c_pair_and").NotNullColumns.Should().Equal("a", "b");
+
+        CatalogRelationDetail other = await source.ReadRelationAsync(database.Database, "main", "c_deleted", Token) ?? throw new InvalidOperationException("c_deleted is not there");
+        other.Indexes.Single(static x => x.Name == "ix_c_deleted").NotNullColumns.Should().BeNull("WHERE deleted = 0 is no IS NOT NULL test");
+    }
+
+    /// <summary>
+    /// #190: a child above the threshold is counted through a <c>WHERE parent_id IS NOT NULL</c> index - SQLite opens it for the count's <c>=</c> - and declined through any other partial one.
+    /// </summary>
+    [Theory]
+    [InlineData("c_not_null", true)]
+    [InlineData("c_pair_and", true)]
+    [InlineData("c_deleted", false)]
+    [InlineData("c_other", false)]
+    public async Task A_large_child_is_counted_through_an_index_that_leaves_out_only_NULL_keys(string table, bool counted)
+    {
+        DataStudio.Database.Services.Settings.IDatabaseSettings settings = host.GetRequiredService<DataStudio.Database.Services.Settings.IDatabaseSettings>();
+        SqliteCatalogSource source = new(settings);
+        CatalogRelationDetail detail = await source.ReadRelationAsync(database.Database, "main", table, Token) ?? throw new InvalidOperationException(table + " is not there");
+        CatalogRelationDetail large = detail with { Relation = detail.Relation with { EstimatedRows = settings.ExactCountThreshold + 1 } };
+
+        string[] key = table == "c_pair_and" ? ["a", "b"] : ["parent_id"];
+        DatabaseForeignKeyInfo foreignKey = new("fk_" + table, "main", table, key, "main", "parent", key.Length == 2 ? ["id", "other_id"] : ["id"], true, null, true, "no action", "no action");
+        TableRowService service = new(null!, null!, new SqliteRowSource(settings), SqliteEngine.Instance, null!, settings, null!, null!, null!);
+
+        service.SettleSize(foreignKey, null!, large).State.Should().Be(counted ? RowInboundState.Counted : RowInboundState.NotChecked);
+    }
 }

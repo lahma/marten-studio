@@ -8,6 +8,7 @@ using DataStudio.Sample.Marten.Domain.Documents;
 using DataStudio.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Database;
 
@@ -26,6 +27,22 @@ public class TableRowLiveTests(TableRowLiveTests.Fixture fixture) : IClassFixtur
     {
         /// <inheritdoc />
         protected override string DatabaseName => "table_rows_live";
+
+        /// <inheritdoc />
+        protected override Task InitializeExtrasAsync() => ExecuteAsync(
+            """
+            -- #190: children whose only index on the key is partial. 90% of nn_child's keys are NULL; nn_deleted's index is WHERE NOT deleted.
+            create table legacy.nn_parent (id int primary key);
+            insert into legacy.nn_parent select g from generate_series(0, 999) g;
+            create table legacy.nn_child (id int primary key, parent_id int references legacy.nn_parent (id));
+            insert into legacy.nn_child select g, case when g % 10 = 0 then (g / 10) % 1000 end from generate_series(1, 200000) g;
+            create index nn_child_parent on legacy.nn_child (parent_id) where parent_id is not null;
+            create table legacy.nn_deleted (id int primary key, parent_id int references legacy.nn_parent (id), deleted boolean not null default false);
+            insert into legacy.nn_deleted select g, g % 1000, false from generate_series(1, 200) g;
+            create index nn_deleted_parent on legacy.nn_deleted (parent_id) where not deleted;
+            analyze legacy.nn_child;
+            analyze legacy.nn_deleted;
+            """);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -761,6 +778,82 @@ public class TableRowLiveTests(TableRowLiveTests.Fixture fixture) : IClassFixtur
         page.Error!.SqlState.Should().Be("55000");
         logs.Lines.Should().ContainSingle(static x => x.EventId.Id == 9237).Which.Level.Should().Be(LogLevel.Debug);
         logs.WarningsOrWorse.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// #190: a child above <c>ExactCountThreshold</c> whose only index on the key is <c>WHERE parent_id IS NOT NULL</c> is counted - an <c>=</c> never matches a NULL, so
+    /// Postgres opens the index - and one whose index is <c>WHERE NOT deleted</c> is still declined.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_large_child_whose_only_index_leaves_out_only_NULL_keys_is_counted()
+    {
+        await using (NpgsqlConnection connection = await fixture.OpenAsync())
+        await using (NpgsqlTransaction transaction = await connection.BeginTransactionAsync(Token))
+        {
+            CatalogRelationDetail child = (await DatabaseCatalogQueries.ReadRelationDetailAsync(connection, transaction, "legacy", "nn_child", 30, Token))!;
+            child.Indexes.Single(static x => x.Name == "nn_child_parent").NotNullColumns.Should().Equal("parent_id");
+
+            CatalogRelationDetail deleted = (await DatabaseCatalogQueries.ReadRelationDetailAsync(connection, transaction, "legacy", "nn_deleted", 30, Token))!;
+            deleted.Indexes.Single(static x => x.Name == "nn_deleted_parent").NotNullColumns.Should().BeNull("NOT deleted is no IS NOT NULL test");
+        }
+
+        await using RowsHost host = fixture.Host(static options => options.ExactCountThreshold = 10);
+
+        TableRowReferences references = await host.RowsAsync(x => x.GetReferencesAsync(
+            RowsHost.Scope, "legacy", "nn_parent", new Dictionary<string, string> { ["id"] = "1" }, Token));
+
+        references.Found.Should().BeTrue(references.Reason ?? references.Error?.Sentence);
+
+        RowInboundReference counted = references.Inbound.Single(static x => x.Table == "nn_child");
+        counted.State.Should().Be(RowInboundState.Counted, counted.Reason);
+        counted.Count.Should().Be(await fixture.ScalarAsync("select count(*) from legacy.nn_child where parent_id = 1"));
+
+        RowInboundReference declined = references.Inbound.Single(static x => x.Table == "nn_deleted");
+        declined.State.Should().Be(RowInboundState.NotChecked);
+        declined.Reason.Should().StartWith("Not counted").And.Contain("parent_id");
+    }
+
+    /// <summary>
+    /// #190: the row view's own bounded count, planned generically (what a cached plan would be) in a transaction that is rolled back, reads the partial index.
+    /// </summary>
+    [PostgresFact]
+    public async Task The_bounded_inbound_count_runs_on_the_partial_index()
+    {
+        TableRowStatement statement = DataStudio.Postgres.Services.Database.PostgresRowSource.TableInboundCount("legacy", "nn_child", ["parent_id"], ["1"]);
+
+        string sql = statement.Sql;
+
+        for (int i = 0; i < statement.Parameters.Count; i++)
+        {
+            sql = sql.Replace("@" + statement.Parameters[i].Name, "$" + (i + 1).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        }
+
+        await using NpgsqlConnection connection = await fixture.OpenAsync();
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(Token);
+
+        await ExecuteAsync("set local plan_cache_mode = force_generic_plan");
+        await ExecuteAsync("prepare nn_count as " + sql);
+
+        List<string> plan = [];
+
+        await using (NpgsqlCommand explain = new("explain execute nn_count('1', 1000)", connection, transaction))
+        await using (NpgsqlDataReader reader = await explain.ExecuteReaderAsync(Token))
+        {
+            while (await reader.ReadAsync(Token))
+            {
+                plan.Add(reader.GetString(0));
+            }
+        }
+
+        await transaction.RollbackAsync(Token);
+
+        string.Join('\n', plan).Should().Contain("nn_child_parent").And.NotContain("Seq Scan");
+
+        async Task ExecuteAsync(string text)
+        {
+            await using NpgsqlCommand command = new(text, connection, transaction);
+            await command.ExecuteNonQueryAsync(Token);
+        }
     }
 
     private static int Ordinal(TableRowPage page, string column) =>

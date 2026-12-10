@@ -427,6 +427,10 @@ internal sealed record CatalogConstraint(string Name, DatabaseConstraintKind Kin
 /// <param name="TuplesRead"><c>idx_tup_read</c>.</param>
 /// <param name="TuplesFetched"><c>idx_tup_fetch</c>.</param>
 /// <param name="IsReady"><c>indisready</c>.</param>
+/// <param name="NotNullColumns">
+/// For a partial index, the columns its predicate tests and nothing else does, each only for IS NOT NULL, alone or joined with AND, spelled as the catalog
+/// spells the columns; null without a predicate, for any other predicate, and where it was not read.
+/// </param>
 internal sealed record CatalogIndex(
     string Name,
     string Definition,
@@ -446,7 +450,8 @@ internal sealed record CatalogIndex(
     DateTimeOffset? LastScan = null,
     long? TuplesRead = null,
     long? TuplesFetched = null,
-    bool IsReady = true);
+    bool IsReady = true,
+    IReadOnlyList<string>? NotNullColumns = null);
 
 /// <summary>Everything the detail view reads about one relation, in one transaction.</summary>
 /// <param name="Relation">The relation's own row.</param>
