@@ -72,13 +72,14 @@ public class ServerFactsLiveTests(PostgresVersionMatrix matrix, PostgresFixture 
             .Where(x => x.Since is { } since && !PostgresFeatures.Has(since, server.VersionNumber))
             .Select(static x => x.Name));
 
-        // The three the studio's own transaction sets for itself are read as a new session starts with them.
+        // The ones the studio's own transaction sets for itself - the three timeouts, and jit, which the health preamble
+        // pins to off (JIT-1) - are read as a new session starts with them: the server's built-in value on this server.
         foreach (string name in ServerPostureQueries.StudioSetSettings)
         {
             ServerSettingRow row = rows.Single(x => x.Name == name);
             row.State.Should().Be(ServerSettingState.Read);
             row.Setting!.StudioSet.Should().BeTrue(name + " is set by the studio's read-only transaction");
-            row.Setting.Value.Should().Be("0", name + "'s server default, not the studio's own value");
+            row.Setting.Value.Should().Be(row.Setting.BootValue, name + "'s server default, not the studio's own value");
             row.Setting.Source.Should().Be("default");
         }
 

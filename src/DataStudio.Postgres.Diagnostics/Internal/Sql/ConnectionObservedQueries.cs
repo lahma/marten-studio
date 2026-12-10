@@ -13,7 +13,7 @@ namespace DataStudio.Postgres.Internal.Sql;
 /// <para>
 /// <b><c>reset_val</c>, not <c>setting</c> and not <c>current_setting</c>.</b> The studio's read-only transaction sets
 /// <c>statement_timeout</c>, <c>lock_timeout</c> and <c>idle_in_transaction_session_timeout</c> for itself and pins
-/// <c>search_path</c> and <c>DateStyle</c> (<c>HealthSessionQueries.PinSessionSql</c>), so the live value of any of them is the
+/// <c>search_path</c>, <c>DateStyle</c> and <c>jit</c> (<c>HealthSessionQueries.PinSessionSql</c>), so the live value of any of them is the
 /// studio's. <c>reset_val</c> is the value a new session of this login in this database starts with: the connection's
 /// start-up options over a role-and-database, role, database or global entry over the server's configuration - the value the
 /// application's own connections get. The settings are read from <c>pg_settings</c> by name, as

@@ -16,7 +16,7 @@ namespace DataStudio.Postgres.Services.Connection;
 /// <para>
 /// <b>Every setting is its <c>reset_val</c></b> - the value a new session of this role in this database starts with - and
 /// never its live value: the studio's read-only transaction sets <c>statement_timeout</c>, <c>lock_timeout</c> and
-/// <c>idle_in_transaction_session_timeout</c> for itself, and pins <c>search_path</c> and <c>DateStyle</c>
+/// <c>idle_in_transaction_session_timeout</c> for itself, and pins <c>search_path</c>, <c>DateStyle</c> and <c>jit</c>
 /// (<c>HealthSessionQueries.PinSessionSql</c>), so <c>current_setting</c> of any of them would report the studio's value
 /// as the application's. The role is the login (<see cref="SessionUser" />), not the role a read runs as
 /// (<see cref="CurrentUser" />, <c>SqlConsoleRole</c>).
