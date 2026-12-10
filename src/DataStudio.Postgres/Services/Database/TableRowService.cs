@@ -1625,16 +1625,28 @@ internal sealed class TableRowService : ITableRowService
     // Columns and keys
     // ---------------------------------------------------------------------------------------------------
 
-    private static List<TableRowColumn> Columns(DatabaseRowGrant grant, IReadOnlyList<DatabaseForeignKeyInfo> outbound)
+    private static List<TableRowColumn> Columns(DatabaseRowGrant grant, IReadOnlyList<DatabaseForeignKeyInfo> outbound) =>
+        BuildColumns(grant.Columns, grant.RowKey, grant.Relation, outbound);
+
+    /// <summary>The page's column headers: each column with its key position, its outbound keys and its index verdict, which is the sort button's tooltip.</summary>
+    /// <param name="source">The columns the grant lets through.</param>
+    /// <param name="rowKey">The row key, or <see langword="null" />.</param>
+    /// <param name="relation">The relation's catalog detail, whose indexes are read.</param>
+    /// <param name="outbound">The relation's outbound foreign keys.</param>
+    internal static List<TableRowColumn> BuildColumns(
+        IReadOnlyList<DatabaseColumnInfo> source,
+        DatabaseRowKey? rowKey,
+        CatalogRelationDetail relation,
+        IReadOnlyList<DatabaseForeignKeyInfo> outbound)
     {
         List<TableRowColumn> columns = [];
 
-        foreach (DatabaseColumnInfo column in grant.Columns.OrderBy(static x => x.Position))
+        foreach (DatabaseColumnInfo column in source.OrderBy(static x => x.Position))
         {
-            int keyIndex = grant.RowKey is { } key ? IndexOf(key.Columns, column.Name, StringComparison.Ordinal) : -1;
+            int keyIndex = rowKey is { } key ? IndexOf(key.Columns, column.Name, StringComparison.Ordinal) : -1;
             // The header's verdict is the sort button's tooltip: an ORDER BY with no filter on the column compares nothing, so a partial index that leaves out the NULL rows cannot serve it
             // (the planner would have to prove the column non-null) and no column is passed as compared.
-            (IndexVerdictLevel level, string reason) = IndexVerdict(grant.Relation, column.Name);
+            (IndexVerdictLevel level, string reason) = IndexVerdict(relation, column.Name);
 
             columns.Add(new TableRowColumn(
                 column.Name,

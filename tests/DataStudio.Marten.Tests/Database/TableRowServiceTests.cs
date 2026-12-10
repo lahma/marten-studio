@@ -622,7 +622,10 @@ public class TableRowServiceTests
 
         CatalogRelationDetail detail = TableRowTestData.Detail(TableRowTestData.Relation(), other);
 
-        TableRowService.IndexVerdict(detail, "code").Should().Be((IndexVerdictLevel.Red, OtherCollationRed), "the column header's verdict is the same call");
+        List<TableRowColumn> header = TableRowService.BuildColumns([TableRowTestData.Column("code", "text", 1)], null, detail, []);
+
+        header[0].Index.Should().Be(IndexVerdictLevel.Red);
+        header[0].IndexReason.Should().Be(OtherCollationRed);
     }
 
     [Theory]
@@ -691,9 +694,10 @@ public class TableRowServiceTests
     {
         CatalogRelationDetail detail = TableRowTestData.Detail(TableRowTestData.Relation(), Partial("child_parent_id", "parent_id", ["parent_id"]));
 
-        TableRowService.IndexVerdict(detail, "parent_id").Should().Be(
-            (IndexVerdictLevel.Amber, "parent_id leads the partial index child_parent_id, which serves only the rows its predicate matches."),
-            "an ORDER BY with no comparison cannot use an index that leaves out the NULL rows");
+        List<TableRowColumn> header = TableRowService.BuildColumns([TableRowTestData.Column("parent_id", "bigint", 1)], null, detail, []);
+
+        header[0].Index.Should().Be(IndexVerdictLevel.Amber, "an ORDER BY with no comparison cannot use an index that leaves out the NULL rows");
+        header[0].IndexReason.Should().Be("parent_id leads the partial index child_parent_id, which serves only the rows its predicate matches.");
     }
 
     [Fact]
