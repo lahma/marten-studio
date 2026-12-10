@@ -39,9 +39,14 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
         IReadOnlyList<StoreIndex> onTable = [.. indexesOnTable.Select(static x => new StoreIndex(x.Row.Name, x.Row.Definition))];
         List<HealthIndexVerdict> verdicts = [];
 
-        foreach ((string subject, DocumentPredicate predicate) in read.Members)
+        for (int i = 0; i < read.Members.Count; i++)
         {
-            IndexVerdict verdict = IndexAdvisor.Evaluate(info, onTable, predicate);
+            (string subject, DocumentPredicate predicate) = read.Members[i];
+
+            // A use of the JSON is judged by the expression the filter compares; a duplicated column by its name, as the Query page does.
+            IndexVerdict verdict = read.Operands[i] is { } operand
+                ? IndexAdvisor.EvaluateOperand(info, onTable, operand, filter)
+                : IndexAdvisor.Evaluate(info, onTable, predicate);
 
             if (verdict.Level != IndexVerdictLevel.Green && verdict.Suggestion is { } suggestion)
             {
@@ -49,17 +54,24 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
             }
         }
 
-        return new HealthScanAdvice([.. read.Members.Select(static x => x.Subject)], read.UnnamedMember, verdicts);
+        return new HealthScanAdvice([.. read.Members.Select(static x => x.Subject).Distinct(StringComparer.Ordinal)], read.UnnamedMember, verdicts);
     }
 
     /// <summary>What a whole-table read filters on, as far as its deparsed filter says.</summary>
     /// <param name="Members">Each member it filters on, with the predicate the advisor judges.</param>
     /// <param name="UnnamedMember">Whether it filters on a JSON member whose key is a placeholder.</param>
-    internal sealed record Filter(IReadOnlyList<(string Subject, DocumentPredicate Predicate)> Members, bool UnnamedMember);
+    internal sealed record Filter(IReadOnlyList<(string Subject, DocumentPredicate Predicate)> Members, bool UnnamedMember)
+    {
+        /// <summary>
+        /// What each of <see cref="Members" /> compares, in the same order: the expression the filter wrote around a use of the JSON, or
+        /// <see langword="null" /> for a duplicated column found by its name, which is judged by <see cref="IndexAdvisor.Evaluate(DocumentTableInfo, IReadOnlyList{StoreIndex}, DocumentPredicate)" />.
+        /// </summary>
+        public IReadOnlyList<JsonOperand?> Operands { get; init; } = [];
+    }
 
     /// <summary>
-    /// The members <paramref name="filter" /> - a plan's deparsed <c>Filter</c> - reads: a duplicated column by its name, a
-    /// JSON path whose keys are literals, a containment test; and whether it reads a JSON member through a placeholder.
+    /// The members <paramref name="filter" /> - a plan's deparsed <c>Filter</c> - reads: each use of the JSON (<see cref="JsonUses" />), a
+    /// duplicated column by its name; and whether it reads a JSON member through a placeholder.
     /// </summary>
     internal static Filter FilterOf(string? filter, DocumentTableInfo table)
     {
@@ -67,53 +79,32 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
 
         if (string.IsNullOrWhiteSpace(filter))
         {
-            return new Filter([], false);
+            return new Filter([], false) { Operands = [] };
         }
 
         // Postgres parenthesises every operator it deparses; none of the shapes below needs them.
         string flat = filter.Replace('(', ' ').Replace(')', ' ');
         List<(string Subject, DocumentPredicate Predicate)> members = [];
+        List<JsonOperand?> operands = [];
         HashSet<string> seen = new(StringComparer.Ordinal);
         bool unnamed = false;
 
-        void Add(string subject, DocumentPredicate predicate)
+        void Add(string subject, DocumentPredicate predicate, JsonOperand? operand)
         {
-            if (seen.Add(subject + "\u001f" + predicate.GetType().Name))
+            if (seen.Add(subject + "\u001f" + predicate.GetType().Name + "\u001f" + operand?.Expression + "\u001f" + operand?.Use))
             {
                 members.Add((subject, predicate));
+                operands.Add(operand);
             }
         }
 
+        // A placeholder where a key should be names nothing: it is the statement's, not a member.
         foreach (Match match in JsonChain().Matches(flat))
         {
-            List<string> path = [];
-            bool placeholder = false;
-
-            foreach (Match step in JsonStep().Matches(match.Groups["chain"].Value))
-            {
-                string key = step.Groups["key"].Value;
-
-                if (key.StartsWith('$'))
-                {
-                    placeholder = true;
-                    break;
-                }
-
-                path.Add(key[1..^1].Replace("''", "'", StringComparison.Ordinal));
-            }
-
-            if (placeholder)
+            if (JsonStep().Matches(match.Groups["chain"].Value).Any(static x => x.Groups["key"].Value.StartsWith('$')))
             {
                 unnamed = true;
-                continue;
             }
-
-            bool like = Like().IsMatch(flat[(match.Index + match.Length)..]);
-            string subject = string.Join('.', path);
-
-            Add(subject, like
-                ? new DocumentPredicate.FieldLike(path, string.Empty)
-                : new DocumentPredicate.FieldCompare(path, ComparisonOperator.Equal, new SearchValue.Text(string.Empty)));
         }
 
         foreach (Match match in JsonPathOperator().Matches(flat))
@@ -121,20 +112,40 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
             if (!match.Groups["path"].Success)
             {
                 unnamed = true;
-                continue;
-            }
-
-            string[] path = match.Groups["path"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-
-            if (path.Length > 0)
-            {
-                Add(string.Join('.', path), new DocumentPredicate.FieldCompare(path, ComparisonOperator.Equal, new SearchValue.Text(string.Empty)));
             }
         }
 
-        if (Containment().IsMatch(flat))
+        foreach (JsonUse use in JsonUses.Read(filter))
         {
-            Add("JSON containment (@>)", new DocumentPredicate.Contains("{}"));
+            if (use.Operand.Length == 0)
+            {
+                continue;
+            }
+
+            bool whole = use.Path.Count == 0;
+            string path = string.Join('.', use.Path);
+            bool gin = use.IndexUse is JsonIndexUse.Containment or JsonIndexUse.KeyExists;
+            DuplicatedColumnInfo? column = !whole && !gin ? table.FindDuplicated(use.Path) : null;
+
+            string subject = use.IndexUse switch
+            {
+                JsonIndexUse.Containment when whole => "JSON containment (@>)",
+                JsonIndexUse.Containment => path + " containment (@>)",
+                JsonIndexUse.KeyExists when whole => "JSON key existence (?)",
+                JsonIndexUse.KeyExists => path + " key existence (?)",
+                _ when column is not null => path + " (from the JSON, not its duplicated column " + column.ColumnName + ")",
+                _ => path,
+            };
+
+            DocumentPredicate predicate = use.IndexUse switch
+            {
+                JsonIndexUse.Containment or JsonIndexUse.KeyExists => new DocumentPredicate.Contains("{}"),
+                JsonIndexUse.Prefix or JsonIndexUse.Pattern or JsonIndexUse.UnknownPattern or JsonIndexUse.Negated when use.Operator == JsonOperator.Pattern
+                    => new DocumentPredicate.FieldLike(use.Path, string.Empty),
+                _ => new DocumentPredicate.FieldCompare(use.Path, ComparisonOperator.Equal, new SearchValue.Text(string.Empty)),
+            };
+
+            Add(subject, predicate, new JsonOperand(subject, use.Path, use.OperandText, use.IndexUse, use.Wrapper));
         }
 
         // A duplicated column by its own name, outside any literal - which is where a JSON key would be.
@@ -149,11 +160,11 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
                     TimeSpan.FromSeconds(1)))
             {
                 Add(column.MemberPath + " (duplicated column " + column.ColumnName + ")",
-                    new DocumentPredicate.FieldCompare(column.MemberPath.Split('.'), ComparisonOperator.Equal, new SearchValue.Text(string.Empty)));
+                    new DocumentPredicate.FieldCompare(column.MemberPath.Split('.'), ComparisonOperator.Equal, new SearchValue.Text(string.Empty)), null);
             }
         }
 
-        return new Filter(members, unnamed);
+        return new Filter(members, unnamed) { Operands = operands };
     }
 
     /// <summary><c>data -&gt; 'A' -&gt;&gt; 'B'</c>, a key a literal or a placeholder, optionally qualified by an alias.</summary>
@@ -173,14 +184,6 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex JsonPathOperator();
-
-    /// <summary><c>data @&gt;</c>: a containment test on the whole document.</summary>
-    [GeneratedRegex(@"(?<![A-Za-z0-9_$])(?:[A-Za-z_][A-Za-z0-9_]*\.)?data\s*@>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Containment();
-
-    /// <summary>What a LIKE (<c>~~</c>) or ILIKE (<c>~~*</c>) after a JSON path looks like, casts allowed between.</summary>
-    [GeneratedRegex(@"^\s*(?:::\s*[a-z]+\s*)*~~", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Like();
 
     /// <summary>A string literal.</summary>
     [GeneratedRegex("'(?:[^']|'')*'", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]

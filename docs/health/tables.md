@@ -814,7 +814,10 @@ named, gives the line with a placeholder member to add if no index on that membe
 in Marten mode on the collection, whose index advice names the member and says whether an index serves it. What the
 plan does say soundly - a whole-table read filtering on a duplicated column, a containment (`@>`) test, a JSON path
 written with literal keys, or no filter at all - goes to the same index advisor the Query page uses, and its line is
-the remedy. A statement that was not planned - not a plain `select`, cut, or one
+the remedy. The advisor judges **the expression the plan's filter compares**, so an index on another expression of the same member does not
+count (a `lower(data ->> 'Email')` index does not serve `data ->> 'Email' = …`, and a default b-tree does not serve a `LIKE` prefix). A member
+the store duplicates, read from the JSON (`data ->> 'Color'` where `Color` has a column), is named as such: comparing the column is the fix, and
+the column's index does not serve the JSON read. A statement that was not planned - not a plain `select`, cut, or one
 `SqlConsoleRole` may not read - says why.
 
 The studio's own reads run as the store's role too when `SqlConsoleRole` is not set, and a **Run deeper checks**
