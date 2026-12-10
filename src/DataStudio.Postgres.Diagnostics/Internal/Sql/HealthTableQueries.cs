@@ -443,7 +443,8 @@ internal sealed record HealthIndexRow
     /// <summary>
     /// <c>indkey</c>'s key columns, as attribute numbers of the table, in index order - zero for an expression - and never
     /// an <c>INCLUDE</c> column: what T15 matches a foreign key's columns against (<c>ForeignKeyCoverage</c>). Read from the
-    /// catalog, never deparsed, so a locked table's indexes carry it too.
+    /// catalog, never deparsed, so a locked table's indexes carry it too. For an index on a partition (<see cref="Partition" />),
+    /// these are the <b>judged table's</b> attribute numbers, matched by name (<c>ForeignKeyCoverage.MapAttributes</c>).
     /// </summary>
     public IReadOnlyList<short> KeyAttributes { get; init; } = [];
 
@@ -453,7 +454,8 @@ internal sealed record HealthIndexRow
     /// <summary>
     /// What a partial index's predicate tests for <c>IS NOT NULL</c> and nothing else, as attribute numbers of the table
     /// (<c>ForeignKeyCoverage.NotNullColumns</c>, decoded from <c>indpred::text</c>, the stored node tree); <see langword="null" />
-    /// without a predicate, or with any other predicate, or one the decoder could not read.
+    /// without a predicate, or with any other predicate, or one the decoder could not read. For an index on a partition, these are
+    /// the <b>judged table's</b> attribute numbers, matched by name; <see langword="null" /> when one of them has no column there.
     /// </summary>
     public IReadOnlyList<short>? NotNullColumns { get; init; }
 
@@ -546,6 +548,28 @@ internal sealed record HealthIndexRow
     /// not was written at or after it (#181).
     /// </summary>
     public long SnapshotHorizon { get; init; }
+
+    /// <summary>
+    /// The schema of the partition this index is built on, or <see langword="null" /> for an index on the judged table itself. A
+    /// row with a partition is one of the indexes on a judged partitioned table's partitions that none of the table's own indexes
+    /// holds (#178): <c>Schema</c>, <c>Table</c> and <see cref="Key" /> are still the judged table's.
+    /// </summary>
+    public string? PartitionSchema { get; init; }
+
+    /// <summary>The partition this index is built on, or <see langword="null" /> for an index on the judged table itself.</summary>
+    public string? Partition { get; init; }
+
+    /// <summary>
+    /// For an index on a partition: whether it is attached to a partitioned index, one of a sub-partitioned partition's own
+    /// (<c>relispartition</c>), though no index of the judged table holds it. <see langword="false" /> for an index on the table.
+    /// </summary>
+    public bool AttachedElsewhere { get; init; }
+
+    /// <summary>
+    /// For an index on a partition, the partition's writes (<c>n_tup_ins + n_tup_upd + n_tup_del</c>), or <see langword="null" />
+    /// when the collector has nothing for it and for an index on the table.
+    /// </summary>
+    public long? PartitionWrites { get; init; }
 
     /// <summary>The key the findings name this index by: schema, table, index.</summary>
     public string Key => Schema + "." + Table + "." + Name;
@@ -1065,13 +1089,29 @@ internal static class HealthTableQueries
         """;
 
     /// <summary>
-    /// Every index on the listed tables - never an index on a partition, whose pages and scans are added into
-    /// its partitioned parent index's - with what the redundancy, validity, use and HOT judgements need.
+    /// Every index on the listed tables - an index on a partition only where no index of the table holds it, below; one a
+    /// partitioned parent index holds has its pages and scans added into the parent's - with what the redundancy, validity, use
+    /// and HOT judgements need.
     /// </summary>
     /// <remarks>
     /// <para>
+    /// <b>The indexes built on a partition that none of the table's own indexes holds (#178).</b> An index built
+    /// <c>CONCURRENTLY</c> on each partition and never attached is invisible to the table's own indexes, though Postgres plans
+    /// the foreign-key lookup on it. Each judged partitioned table's leaf partitions are walked through <c>pg_inherits</c>
+    /// (<c>leaf_tree</c>), and an index on one is returned, as a row of its own, unless it is reached through <c>pg_inherits</c>
+    /// from one of the table's own indexes (<c>held</c>): <c>relispartition</c> is not the test, since an index attached to a
+    /// sub-partitioned partition's own partitioned index has it too. Such a row names the judged table (<c>nspname</c>,
+    /// <c>table_name</c>, <c>root_oid</c>) and the partition (<c>rel_nspname</c>, <c>rel_name</c>, <c>table_oid</c>); every test against
+    /// the lock snapshot and every walk of the table's tree uses <c>root_oid</c>. The lock snapshot lists the relations as they are
+    /// locked, and the deparse of an index opens the table it is on: a partition's index is never deparsed behind somebody's lock
+    /// on the partition (<c>partition_locked</c>), and the judged table it is a row of is then a locked table, left out and counted - a
+    /// table whose locked partition has no such index is not. Everything that reads the index's own table keeps <c>table_oid</c>. A row's
+    /// key attributes are the partition's own; the last columns carry the mapping to the table's by name, which the reader applies.
+    /// </para>
+    /// <para>
     /// <c>pg_get_indexdef</c> deparses each index, as Weasel's own index read does and as the Schema screen's always
-    /// has - opening its table to do so (below); it is called for the listed tables' indexes only, never a partition's. The
+    /// has - opening its table to do so (below); it is called for the listed tables' indexes and for the indexes on a partition that none of them holds (above), never for one a
+    /// partitioned index holds. The
     /// referenced columns come from <c>pg_depend</c>, where Postgres records the columns an expression or a
     /// predicate reads, and from <c>indkey</c> for the plain ones - an index backing a constraint depends on the
     /// constraint rather than on its columns, so <c>pg_depend</c> alone would miss them.
@@ -1111,16 +1151,37 @@ internal static class HealthTableQueries
     internal const string IndexesSql =
         """
         with recursive listed as (
-            select c.oid, n.nspname, c.relname
+            select c.oid, n.nspname, c.relname, c.relkind
             from rows from (pg_catalog.unnest(@schemas), pg_catalog.unnest(@tables)) as m(schema_name, table_name)
             join pg_catalog.pg_namespace n on n.nspname = m.schema_name
             join pg_catalog.pg_class c on c.relnamespace = n.oid and c.relname = m.table_name
             where c.relkind in ('r', 'p')
         ),
+        leaf_tree (root, relid, relkind) as (
+            select l.oid, l.oid, l.relkind
+            from listed l
+            where l.relkind = 'p'
+            union all
+            select t.root, inh.inhrelid, ch.relkind
+            from leaf_tree t
+            join pg_catalog.pg_inherits inh on inh.inhparent = t.relid
+            join pg_catalog.pg_class ch on ch.oid = inh.inhrelid
+            where t.relkind = 'p' and ch.relispartition
+        ),
         locked as (
             select distinct k.oid
             from pg_catalog.unnest(@exclusive_locks::oid[]) as k(oid)
             where k.oid in (select l.oid from listed l)
+        ),
+        held (relid) as (
+            select x.indexrelid
+            from listed l
+            join pg_catalog.pg_index x on x.indrelid = l.oid
+            where l.relkind = 'p'
+            union all
+            select inh.inhrelid
+            from held h
+            join pg_catalog.pg_inherits inh on inh.inhparent = h.relid
         ),
         indexes as (
             select l.nspname, l.relname as table_name, l.oid as table_oid,
@@ -1134,11 +1195,42 @@ internal static class HealthTableQueries
                    case when x.indpred is not null then x.indpred::text end as predicate,
                    ic.reltuples,
                    ic.reloptions as index_options,
-                   ic.xmin as row_xmin
+                   ic.xmin as row_xmin,
+                   l.oid as root_oid,
+                   l.nspname as rel_nspname, l.relname as rel_name,
+                   null::name as partition_schema, null::name as partition_name,
+                   false as attached_elsewhere,
+                   false as partition_locked
             from listed l
             join pg_catalog.pg_index x on x.indrelid = l.oid
             join pg_catalog.pg_class ic on ic.oid = x.indexrelid
             join pg_catalog.pg_am am on am.oid = ic.relam
+            union all
+            select l.nspname, l.relname as table_name, lt.oid as table_oid,
+                   ic.oid, ic.relname as index_name, ic.relkind, ic.relpages,
+                   am.amname,
+                   x.indisunique, x.indisprimary, x.indisvalid, x.indnatts, x.indnkeyatts,
+                   x.indkey, x.indclass, x.indcollation, x.indoption,
+                   x.indisexclusion, x.indimmediate, x.indisreplident,
+                   coalesce((pg_catalog.to_jsonb(x) ->> 'indnullsnotdistinct')::boolean, false) as nulls_not_distinct,
+                   x.indpred is not null as partial,
+                   case when x.indpred is not null then x.indpred::text end as predicate,
+                   ic.reltuples,
+                   ic.reloptions as index_options,
+                   ic.xmin as row_xmin,
+                   l.oid as root_oid,
+                   ln.nspname as rel_nspname, lt.relname as rel_name,
+                   ln.nspname as partition_schema, lt.relname as partition_name,
+                   ic.relispartition as attached_elsewhere,
+                   lt.oid in (select k.oid from pg_catalog.unnest(@exclusive_locks::oid[]) as k(oid)) as partition_locked
+            from leaf_tree t
+            join listed l on l.oid = t.root
+            join pg_catalog.pg_class lt on lt.oid = t.relid and lt.relkind = 'r'
+            join pg_catalog.pg_namespace ln on ln.oid = lt.relnamespace
+            join pg_catalog.pg_index x on x.indrelid = lt.oid
+            join pg_catalog.pg_class ic on ic.oid = x.indexrelid
+            join pg_catalog.pg_am am on am.oid = ic.relam
+            where x.indexrelid not in (select h.relid from held h)
         ),
         constraints as (
             select con.conindid, pg_catalog.min(con.conname::text) as conname
@@ -1203,9 +1295,9 @@ internal static class HealthTableQueries
                i.table_name::text,
                i.index_name::text,
                i.amname::text,
-               case when i.table_oid in (select lk.oid from locked lk) then null
+               case when i.root_oid in (select lk.oid from locked lk) or i.partition_locked then null
                     else pg_catalog.pg_get_indexdef(i.oid) end,
-               case when i.table_oid in (select lk.oid from locked lk) then null
+               case when i.root_oid in (select lk.oid from locked lk) or i.partition_locked then null
                     else array(select pg_catalog.pg_get_indexdef(i.oid, k, true)
                                from pg_catalog.generate_series(1, i.indnatts::int) as k
                                order by k) end,
@@ -1248,7 +1340,7 @@ internal static class HealthTableQueries
                                  = pg_catalog.regexp_replace(i.index_name::text, '_cc(new|old)[0-9]*$', '')))
                    or (i.relkind = 'I'
                        and b.command not like 'REINDEX%'
-                       and b.relid in (select t.relid from table_tree t where t.root = i.table_oid))
+                       and b.relid in (select t.relid from table_tree t where t.root = i.root_oid))
                 limit 1),
                (select pg_catalog.count(*) from builds b where b.relid is null)::int,
                pg_catalog.current_setting('server_version_num')::int,
@@ -1257,9 +1349,9 @@ internal static class HealthTableQueries
                i.nulls_not_distinct,
                (select b.phase
                 from builds b
-                where b.relid in (select t.relid from table_tree t where t.root = i.table_oid)
+                where b.relid in (select t.relid from table_tree t where t.root = i.root_oid)
                 limit 1),
-               i.table_oid in (select lk.oid from locked lk),
+               i.root_oid in (select lk.oid from locked lk) or i.partition_locked,
                (pg_catalog.string_to_array(i.indkey::text, ' ')::pg_catalog.int2[])[1:i.indnkeyatts],
                i.partial,
                array(select a.attlen
@@ -1275,14 +1367,14 @@ internal static class HealthTableQueries
                                    (select st.avg_width
                                     from pg_catalog.pg_attribute ta
                                     join pg_catalog.pg_stats st
-                                      on st.schemaname = i.nspname and st.tablename = i.table_name
+                                      on st.schemaname = i.rel_nspname and st.tablename = i.rel_name
                                      and st.attname = ta.attname and not st.inherited
                                     where ta.attrelid = i.table_oid and ta.attnum = w.attnum)
                                     when i.relkind = 'i' then
                                    (select st.avg_width
                                     from pg_catalog.pg_attribute ia
                                     join pg_catalog.pg_stats st
-                                      on st.schemaname = i.nspname and st.tablename = i.index_name
+                                      on st.schemaname = i.rel_nspname and st.tablename = i.index_name
                                      and st.attname = ia.attname and not st.inherited
                                     where ia.attrelid = i.oid and ia.attnum = w.ord) end,
                                case when i.relkind = 'I' then
@@ -1336,7 +1428,21 @@ internal static class HealthTableQueries
                case when i.row_xmin::text::bigint < 3 then null
                     else pg_catalog.pg_snapshot_xmax(sn.snapshot)::text::bigint
                          - (((pg_catalog.pg_snapshot_xmax(sn.snapshot)::text::bigint % 4294967296) - i.row_xmin::text::bigint + 4294967296) % 4294967296) end,
-               pg_catalog.pg_snapshot_xmin(sn.snapshot)::text::bigint
+               pg_catalog.pg_snapshot_xmin(sn.snapshot)::text::bigint,
+               i.partition_schema::text,
+               i.partition_name::text,
+               i.attached_elsewhere,
+               case when i.partition_name is not null then
+                   array(select coalesce(pa.attnum, 0)::pg_catalog.int2
+                         from pg_catalog.pg_attribute la
+                         left join pg_catalog.pg_attribute pa
+                                on pa.attrelid = i.root_oid and pa.attname = la.attname and pa.attnum > 0 and not pa.attisdropped
+                         where la.attrelid = i.table_oid and la.attnum > 0
+                         order by la.attnum) end,
+               case when i.partition_name is not null then
+                   (select s2.n_tup_ins + s2.n_tup_upd + s2.n_tup_del
+                    from pg_catalog.pg_stat_all_tables s2
+                    where s2.relid = i.table_oid) end
         from indexes i
         cross join snap sn
         left join rolled r on r.root = i.oid
@@ -2004,6 +2110,27 @@ internal static class HealthTableQueries
     {
         ArgumentNullException.ThrowIfNull(reader);
 
+        string? partition = reader.IsDBNull(43) ? null : reader.GetString(43);
+        short[]? map = partition is null || reader.IsDBNull(45) ? null : reader.GetFieldValue<short[]>(45);
+        short[] keyAttributes = reader.IsDBNull(24) ? [] : reader.GetFieldValue<short[]>(24);
+        IReadOnlyList<short>? notNull = reader.IsDBNull(33)
+            ? null
+            : DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.NotNullColumns(reader.GetString(33));
+
+        if (partition is not null)
+        {
+            // The partition's own attribute numbers become the judged table's, by column name (#178); a column the table has no live
+            // namesake of is 0, which no key column matches, and makes a predicate that tests it unreadable.
+            map ??= [];
+            keyAttributes = DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.MapAttributes(keyAttributes, map);
+
+            if (notNull is not null)
+            {
+                short[] mapped = DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.MapAttributes(notNull, map);
+                notNull = mapped.Contains((short) 0) ? null : mapped;
+            }
+        }
+
         return new HealthIndexRow
         {
             Schema = reader.GetString(0),
@@ -2030,7 +2157,7 @@ internal static class HealthTableQueries
             NullsNotDistinct = reader.GetBoolean(21),
             TableBuildPhase = reader.IsDBNull(22) ? null : reader.GetString(22),
             TableLocked = !reader.IsDBNull(23) && reader.GetBoolean(23),
-            KeyAttributes = reader.IsDBNull(24) ? [] : reader.GetFieldValue<short[]>(24),
+            KeyAttributes = keyAttributes,
             IsPartial = !reader.IsDBNull(25) && reader.GetBoolean(25),
             KeyWidths = reader.IsDBNull(26) ? [] : reader.GetFieldValue<short[]>(26),
             KeyTypes = reader.IsDBNull(27) ? [] : reader.GetFieldValue<string[]>(27),
@@ -2039,7 +2166,7 @@ internal static class HealthTableQueries
             LastScan = NullableTimestamp(reader, 30),
             CountersReset = NullableTimestamp(reader, 31),
             IndexOptions = reader.IsDBNull(32) ? [] : reader.GetFieldValue<string[]>(32),
-            NotNullColumns = reader.IsDBNull(33) ? null : DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.NotNullColumns(reader.GetString(33)),
+            NotNullColumns = notNull,
             IsPartitioned = !reader.IsDBNull(34) && reader.GetBoolean(34),
             ConstraintName = reader.IsDBNull(35) ? null : reader.GetString(35),
             ReferencingKeys = reader.IsDBNull(36) ? 0 : reader.GetInt32(36),
@@ -2048,6 +2175,10 @@ internal static class HealthTableQueries
             Oid = reader.IsDBNull(39) ? 0u : reader.GetFieldValue<uint>(39),
             RowXid = NullableInt64(reader, 40),
             SnapshotHorizon = reader.IsDBNull(41) ? 0 : reader.GetInt64(41),
+            PartitionSchema = reader.IsDBNull(42) ? null : reader.GetString(42),
+            Partition = partition,
+            AttachedElsewhere = !reader.IsDBNull(44) && reader.GetBoolean(44),
+            PartitionWrites = NullableInt64(reader, 46),
         };
     }
 

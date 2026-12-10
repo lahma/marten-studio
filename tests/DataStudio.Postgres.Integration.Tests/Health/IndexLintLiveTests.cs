@@ -5,6 +5,7 @@ using Npgsql;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
+using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Integration.Tests.Health;
 
@@ -351,6 +352,153 @@ public class IndexLintLiveTests(PostgresFixture postgres)
         (await GenericLookupPlanAsync(schema + ".vchild", "text", "code")).Should().Contain("vchild_code");
     }
 
+    /// <summary>
+    /// #178: a partitioned table whose partitions each carry an index of their own on the key, built apart and never attached to an
+    /// index of the table - <c>pchild_2</c> with another column order and a dropped column, <c>pchild_3</c> sub-partitioned with a
+    /// partitioned index of its own - is covered, as Postgres plans the lookup on each partition's index. One partition without
+    /// is counted, and the finding's own remedy attaches rather than builds a second index.
+    /// </summary>
+    [PostgresFact]
+    [HealthFires("T15")]
+    [HealthQuiet("T15")]
+    public async Task A_partitioned_table_whose_partitions_are_each_indexed_apart_is_covered_and_one_without_is_counted()
+    {
+        const string schema = "ps_lint_t15_178";
+        await using StudioHost host = await HostAsync(schema);
+
+        await ExecuteAsync(
+            "create table ps_lint_t15_178.parent (id int primary key)",
+            "create table ps_lint_t15_178.pchild (id int not null, parent_id int not null, note text not null, grp int not null) partition by list (grp)",
+            "create table ps_lint_t15_178.pchild_1 partition of ps_lint_t15_178.pchild for values in (1)",
+            "create table ps_lint_t15_178.pchild_2 (junk int, id int not null, note text not null, parent_id int not null, grp int not null)",
+            "alter table ps_lint_t15_178.pchild_2 drop column junk",
+            "alter table ps_lint_t15_178.pchild attach partition ps_lint_t15_178.pchild_2 for values in (2)",
+            "create table ps_lint_t15_178.pchild_3 partition of ps_lint_t15_178.pchild for values in (3) partition by range (id)",
+            "create table ps_lint_t15_178.pchild_3a partition of ps_lint_t15_178.pchild_3 for values from (0) to (500000)",
+            "create table ps_lint_t15_178.pchild_3b partition of ps_lint_t15_178.pchild_3 for values from (500000) to (1000000)",
+            "alter table ps_lint_t15_178.pchild add primary key (grp, id)",
+            "alter table ps_lint_t15_178.pchild add constraint pchild_parent_fkey foreign key (parent_id) references ps_lint_t15_178.parent (id)",
+            "insert into ps_lint_t15_178.parent select g from generate_series(1, 1000) g",
+            "insert into ps_lint_t15_178.pchild (id, parent_id, note, grp) select g, 1 + g % 1000, 'note ' || g, 1 + g % 3 from generate_series(1, 250000) g",
+            "create index concurrently pchild_1_parent_id_idx on ps_lint_t15_178.pchild_1 (parent_id)",
+            "create index concurrently pchild_2_parent_id_idx on ps_lint_t15_178.pchild_2 (parent_id)",
+            "create index pchild_3_pid on only ps_lint_t15_178.pchild_3 (parent_id)",
+            "create index concurrently pchild_3a_parent_id_idx on ps_lint_t15_178.pchild_3a (parent_id)",
+            "create index concurrently pchild_3b_parent_id_idx on ps_lint_t15_178.pchild_3b (parent_id)",
+            "alter index ps_lint_t15_178.pchild_3_pid attach partition ps_lint_t15_178.pchild_3a_parent_id_idx",
+            "alter index ps_lint_t15_178.pchild_3_pid attach partition ps_lint_t15_178.pchild_3b_parent_id_idx");
+        await ExecuteAsync("analyze ps_lint_t15_178.pchild", "analyze ps_lint_t15_178.parent");
+        (await ScalarAsync("select pg_catalog.sum(c.relpages)::bigint * 8192 from pg_catalog.pg_class c where c.relname like 'pchild%' and c.relkind = 'r' and c.relnamespace = 'ps_lint_t15_178'::pg_catalog.regnamespace"))
+            .Should().BeGreaterThanOrEqualTo(UnindexedForeignKeyCheck.MinTableBytes, "T15 judges the table");
+
+        // The read: the four leaves' indexes, mapped to the table's attributes by name, and the table's own indexes as before.
+        IReadOnlyList<DataStudio.Postgres.Internal.Sql.HealthIndexRow> rows = await ReadIndexRowsAsync(schema, "pchild");
+        rows.Where(static x => x.Partition is null).Select(static x => x.Name).Should().BeEquivalentTo(["pchild_pkey"], "the table's own indexes are what they were");
+        IReadOnlyList<DataStudio.Postgres.Internal.Sql.HealthIndexRow> onPartitions = [.. rows.Where(static x => x.Partition is not null)];
+        onPartitions.Select(static x => x.Partition).Should().BeEquivalentTo(["pchild_1", "pchild_2", "pchild_3a", "pchild_3b"]);
+        onPartitions.Should().OnlyContain(static x => x.Table == "pchild" && x.PartitionSchema == "ps_lint_t15_178" && !x.IsPartitioned);
+        onPartitions.Should().OnlyContain(static x => x.KeyAttributes.Count == 1 && x.KeyAttributes[0] == 2, "parent_id is the table's attribute 2, whatever number it has on the partition (pchild_2's is 4)");
+        onPartitions.Single(static x => x.Partition == "pchild_2").Name.Should().Be("pchild_2_parent_id_idx");
+        onPartitions.Where(static x => x.AttachedElsewhere).Select(static x => x.Partition).Should().BeEquivalentTo(["pchild_3a", "pchild_3b"], "attached to pchild_3's own partitioned index, which nothing of pchild holds");
+        onPartitions.Should().OnlyContain(static x => x.PartitionWrites != null && x.PartitionWrites >= 0);
+
+        HealthReport report = await ReportAsync(host);
+        OnTable(report, "T15", schema + ".pchild").Should().BeEmpty("every partition has an index leading with parent_id");
+        (await BrowserCoveredAsync(schema, "pchild")).Should().BeTrue();
+        (await GenericLookupPlanAsync(schema + ".pchild", "integer", only: false)).Should().Contain("pchild_1_parent_id_idx").And.Contain("pchild_2_parent_id_idx")
+            .And.Contain("pchild_3a_parent_id_idx", "the lookup runs on each partition's own index (pchild_3b is empty: a sequential scan)");
+
+        await ExecuteAsync("drop index concurrently ps_lint_t15_178.pchild_2_parent_id_idx");
+
+        // A report is cached for its interval on the studio's fixed clock: a host of its own sees the change.
+        await using StudioHost afterDrop = Host(postgres.ConnectionString, schema);
+        HealthReportFinding finding = OnTable(await ReportAsync(afterDrop), "T15", schema + ".pchild").Should().ContainSingle().Subject;
+        finding.Finding.Variant.Should().Be("uncovered");
+        finding.Finding.WhyItMatters.Should().Contain("on 1 of its 4 partitions no index leads with any of (parent_id)");
+        finding.Evidence.Should().Contain(new HealthEvidence("Partitions", "1 of 4 with no index leading with the key's columns; 3 with indexes of their own, not attached to an index of the table"));
+        (await BrowserCoveredAsync(schema, "pchild")).Should().BeFalse();
+
+        // The remedy attaches each partition's matching index rather than building a second one.
+        await ExecuteAsync(finding.Finding.Remedy!.Code);
+        (await ScalarAsync("select count(*) from pg_catalog.pg_index x where x.indrelid = 'ps_lint_t15_178.pchild_1'::pg_catalog.regclass and x.indkey::text = '2'"))
+            .Should().Be(1, "the partition's own index was attached, not joined by a second one");
+        await using StudioHost afterRemedy = Host(postgres.ConnectionString, schema);
+        OnTable(await ReportAsync(afterRemedy), "T15", schema + ".pchild").Should().BeEmpty();
+        (await BrowserCoveredAsync(schema, "pchild")).Should().BeTrue();
+
+        host.Logs.WarningsOrWorse.Should().BeEmpty();
+        afterDrop.Logs.WarningsOrWorse.Should().BeEmpty();
+        afterRemedy.Logs.WarningsOrWorse.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// #178: a lock on one partition is the table's (the sweep's lock read rolls it up to the root), so the table is left out and
+    /// counted, and no partition's index is deparsed behind it: the sweep does not wait.
+    /// </summary>
+    [PostgresFact]
+    [HealthQuiet("T15")]
+    public async Task A_partition_under_ACCESS_EXCLUSIVE_makes_the_table_locked_and_the_sweep_does_not_wait()
+    {
+        const string schema = "ps_lint_t15_178_lock";
+        await using StudioHost host = await HostAsync(schema);
+
+        await ExecuteAsync(
+            "create table ps_lint_t15_178_lock.parent (id int primary key)",
+            "create table ps_lint_t15_178_lock.pchild (id int not null, parent_id int not null, grp int not null) partition by list (grp)",
+            "create table ps_lint_t15_178_lock.pchild_1 partition of ps_lint_t15_178_lock.pchild for values in (1)",
+            "create table ps_lint_t15_178_lock.pchild_2 partition of ps_lint_t15_178_lock.pchild for values in (2)",
+            "alter table ps_lint_t15_178_lock.pchild add constraint pchild_parent_fkey foreign key (parent_id) references ps_lint_t15_178_lock.parent (id)",
+            "create index concurrently pchild_1_parent_id_idx on ps_lint_t15_178_lock.pchild_1 (parent_id)");
+
+        await using NpgsqlConnection holder = new(postgres.ConnectionString);
+        await holder.OpenAsync(Token);
+        await using NpgsqlTransaction held = await holder.BeginTransactionAsync(Token);
+        await using (NpgsqlCommand take = new("lock table ps_lint_t15_178_lock.pchild_1 in access exclusive mode", holder, held))
+        {
+            await take.ExecuteNonQueryAsync(Token);
+        }
+
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        HealthSweep sweep = await host.CircuitAsync("admin", async circuit =>
+        {
+            ResolvedSource resolved = await circuit.GetRequiredService<StudioSourceResolver>().ResolveAsync(Scope, null, Token);
+            return await host.Services.GetRequiredService<HealthSweeper>().SweepAsync(resolved, HealthSweepKind.Regular, Token);
+        });
+        watch.Stop();
+
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "the read was handed the lock and deparsed nothing behind it");
+        sweep.Results.Single(static x => x.Check.Code == "T15").Note.Should().Contain("1 table was locked for a schema change and not judged this sweep.");
+        sweep.Results.Single(static x => x.Check.Code == "T15").Findings.Should().BeEmpty("a locked table is not judged");
+        sweep.Results.Should().NotContain(static x => x.Outcome == HealthCheckOutcome.Failed, "every check reads or says why not");
+
+        await held.RollbackAsync(Token);
+    }
+
+    /// <summary>The sweep's index read of <paramref name="table" />, as the engine maps it, with no lock reported.</summary>
+    private async Task<IReadOnlyList<DataStudio.Postgres.Internal.Sql.HealthIndexRow>> ReadIndexRowsAsync(string schema, string table)
+    {
+        DataStudio.Postgres.Internal.Sql.HealthQuery query = DataStudio.Postgres.Internal.Sql.HealthTableQueries.Indexes([new(schema, table)], []);
+
+        await using NpgsqlConnection connection = new(postgres.ConnectionString);
+        await connection.OpenAsync(Token);
+        await using NpgsqlCommand command = new(query.Sql, connection);
+
+        foreach (NpgsqlParameter parameter in query.Parameters)
+        {
+            command.Parameters.Add(parameter);
+        }
+
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Token);
+        List<DataStudio.Postgres.Internal.Sql.HealthIndexRow> rows = [];
+
+        while (await reader.ReadAsync(Token))
+        {
+            rows.Add(DataStudio.Postgres.Internal.Sql.HealthTableQueries.ReadIndex(reader));
+        }
+
+        return rows;
+    }
+
     /// <summary>A host over the <c>postgres</c> database whose only browsable schema is <paramref name="schema" />, created empty.</summary>
     private async Task<StudioHost> HostAsync(string schema, IHealthStatementObserver? observer = null)
     {
@@ -409,7 +557,7 @@ public class IndexLintLiveTests(PostgresFixture postgres)
     /// The plan of Postgres' own referential lookup (<c>SELECT 1 FROM ONLY child x WHERE $1 OPERATOR(pg_catalog.=) fk FOR KEY SHARE OF x</c>),
     /// generic, as JSON - inside a transaction that is rolled back.
     /// </summary>
-    private async Task<string> GenericLookupPlanAsync(string table, string type, string column = "parent_id")
+    private async Task<string> GenericLookupPlanAsync(string table, string type, string column = "parent_id", bool only = true)
     {
         await using NpgsqlConnection connection = new(postgres.ConnectionString);
         await connection.OpenAsync(Token);
@@ -417,7 +565,7 @@ public class IndexLintLiveTests(PostgresFixture postgres)
 
         foreach (string sql in new[]
         {
-            "prepare fk(" + type + ") as select 1 from only " + table + " x where $1 operator(pg_catalog.=) " + column + " for key share of x",
+            "prepare fk(" + type + ") as select 1 from " + (only ? "only " : string.Empty) + table + " x where $1 operator(pg_catalog.=) " + column + " for key share of x",
             "set local plan_cache_mode = force_generic_plan",
         })
         {

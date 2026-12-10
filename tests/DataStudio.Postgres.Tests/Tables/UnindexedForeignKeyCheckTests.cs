@@ -1,8 +1,14 @@
 using static DataStudio.Postgres.Tests.Tables.LintBuilders;
 
+using Microsoft.Extensions.DependencyInjection;
+
+using Npgsql;
+
+using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Health.Checks;
+using DataStudio.Postgres.Services.Postgres;
 using DataStudio.Postgres.Services.Sources;
 
 namespace DataStudio.Postgres.Tests.Tables;
@@ -380,5 +386,177 @@ public class UnindexedForeignKeyCheckTests
         quoted.Remedy!.Code.Should().Be("CREATE INDEX CONCURRENTLY ON \"Sales\".\"Order Lines; drop table x\" (\"Parent Id\");");
         MigrationSqlText.CreateIndexConcurrently("app", "t", ["a‮b"]).Should().BeNull("a format character makes the text say something else");
         MigrationSqlText.CreateIndexConcurrently("app", "t", []).Should().BeNull();
+    }
+
+    // ---- #178: the indexes built on a partition ----
+
+    private static HealthIndexRow OnPartition(StudioTable table, string partition, string name, params short[] keys) =>
+        IndexRow(table, name, keys) with { PartitionSchema = table.Schema, Partition = partition };
+
+    private static UnindexedForeignKeyFacts PartitionedFacts(StudioTable table, int leaves, IReadOnlyList<HealthForeignKeyRow> keys, IReadOnlyList<IndexFacts> own, IReadOnlyList<IndexFacts> onPartitions) =>
+        new([Table(table, Large, row => row with { Kind = "p", PartitionLeaves = leaves })], [table, Host("parent")], keys, own) { PartitionIndexes = onPartitions };
+
+    [Fact]
+    public void A_partitioned_table_whose_every_partition_has_an_index_of_its_own_on_the_key_is_quiet()
+    {
+        StudioTable child = Host("child");
+
+        new UnindexedForeignKeyCheck().Evaluate(
+                PartitionedFacts(
+                    child,
+                    3,
+                    [Key(child, "child_parent_id_fkey", [2], ["parent_id"])],
+                    [Index(child, IndexRow(child, "child_pkey", 1))],
+                    [Index(child, OnPartition(child, "c1", "c1_parent_id_idx", 2)), Index(child, OnPartition(child, "c2", "c2_parent_id_idx", 2)), Index(child, OnPartition(child, "c3", "c3_parent_id_idx", 2))]),
+                Evaluation())
+            .Findings.Should().BeEmpty("#178: an index built on each partition serves the lookup on that partition");
+    }
+
+    [Fact]
+    public void A_partition_with_no_index_leading_with_the_key_makes_the_finding_count_the_partitions_that_have_none()
+    {
+        StudioTable child = Host("child");
+
+        HealthFinding finding = new UnindexedForeignKeyCheck().Evaluate(
+                PartitionedFacts(
+                    child,
+                    4,
+                    [Key(child, "child_parent_id_fkey", [2], ["parent_id"])],
+                    [Index(child, IndexRow(child, "child_pkey", 1))],
+                    [Index(child, OnPartition(child, "c1", "c1_parent_id_idx", 2)), Index(child, OnPartition(child, "c2", "c2_parent_id_idx", 2)), Index(child, OnPartition(child, "c3", "c3_parent_id_idx", 2))]),
+                Evaluation())
+            .Findings.Single();
+
+        finding.Variant.Should().Be(UnindexedForeignKeyCheck.UncoveredVariant);
+        finding.Severity.Should().Be(HealthSeverity.Warning);
+        finding.WhyItMatters.Should().Contain(
+                "and on 1 of its 4 partitions no index leads with any of (parent_id), so on each of those the lookup reads the whole partition, once per row deleted. "
+                + "An index built on one partition serves the lookup on that partition only.")
+            .And.EndWith(" CREATE INDEX on the partitioned table attaches each partition's own matching index instead of building a second one.");
+        finding.WhyItMatters.Should().NotContain("reads the whole table");
+        finding.Evidence.Select(static x => x.Label).Should().Equal("Foreign key", "Columns", "References", "Table", "Table size", "Partitions", "Deletes from the referenced table");
+        finding.Evidence.Should().Contain(new HealthEvidence("Partitions", "1 of 4 with no index leading with the key's columns; 3 with indexes of their own, not attached to an index of the table"));
+        finding.Remedy.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Partitions_an_index_leads_with_only_some_of_the_key_in_are_info_and_narrowed_by_the_weakest_ones_index()
+    {
+        StudioTable child = Host("child");
+
+        HealthFinding finding = new UnindexedForeignKeyCheck().Evaluate(
+                PartitionedFacts(
+                    child,
+                    2,
+                    [Key(child, "child_pair_fkey", [2, 3], ["region", "parent_id"])],
+                    [Index(child, IndexRow(child, "child_pkey", 1))],
+                    [Index(child, OnPartition(child, "c1", "c1_region_idx", 2)), Index(child, OnPartition(child, "c2", "c2_region_idx", 2))]),
+                Evaluation())
+            .Findings.Single();
+
+        finding.Variant.Should().Be(UnindexedForeignKeyCheck.PartlyCoveredVariant);
+        finding.Severity.Should().Be(HealthSeverity.Info);
+        finding.WhyItMatters.Should().Contain(
+            "and on 2 of its 2 partitions the best index leads with only some of (region, parent_id), so on each of those the lookup reads the rows that match "
+            + "those and filters them on the rest, once per row deleted. An index built on one partition serves the lookup on that partition only.");
+        finding.Evidence.Should().Contain(new HealthEvidence("Partitions", "2 of 2 with an index leading with only some of them; 2 with indexes of their own, not attached to an index of the table"));
+        finding.Evidence.Should().Contain(new HealthEvidence("Narrowed by", "c1_region_idx (c2)"), "the first weakest partition's index, by name");
+    }
+
+    [Fact]
+    public void An_index_of_the_table_that_covers_the_key_leaves_it_quiet_whatever_the_partitions_hold_and_a_table_without_partition_rows_keeps_todays_words()
+    {
+        StudioTable child = Host("child");
+        UnindexedForeignKeyCheck check = new();
+
+        check.Evaluate(
+                PartitionedFacts(
+                    child,
+                    3,
+                    [Key(child, "child_parent_id_fkey", [2], ["parent_id"])],
+                    [Index(child, IndexRow(child, "child_by_parent", 2))],
+                    [Index(child, OnPartition(child, "c1", "c1_other", 7))]),
+                Evaluation())
+            .Findings.Should().BeEmpty();
+
+        HealthFinding today = check.Evaluate(
+                PartitionedFacts(child, 3, [Key(child, "child_parent_id_fkey", [2], ["parent_id"])], [Index(child, IndexRow(child, "child_pkey", 1))], []),
+                Evaluation())
+            .Findings.Single();
+
+        today.WhyItMatters.Should().Contain("and with no index leading with any of (parent_id) that lookup reads the whole table, 10.0 MiB of it, once per row deleted. ")
+            .And.NotContain("partitions").And.NotContain("attaches each partition");
+        today.Evidence.Select(static x => x.Label).Should().NotContain("Partitions");
+    }
+
+    [Fact]
+    public async Task A_failed_read_of_the_statistics_window_leaves_the_finding_without_a_period_and_not_the_check_without_its_findings()
+    {
+        // REVIEW-FK-7 N1: the window only dates the delete counts. Seeded here as the sweep's shared reads, one of which fails.
+        StudioTable child = Host("child");
+        await using ServiceProvider services = new ServiceCollection().BuildServiceProvider();
+        await using NpgsqlDataSource source = NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Database=orders;Username=none");
+        (HealthCheckContext context, HealthConnection connection) = Context(source, services);
+        await using HealthConnection owned = connection;
+
+        IStudioTableSet set = new FixedSet(child);
+        IReadOnlyList<TableFacts> tables = [Table(child, Large)];
+        IReadOnlyList<HealthForeignKeyRow> keys = [Key(child, "child_parent_id_fkey", [2], ["parent_id"])];
+        await context.Shared(HealthTables.SetKey, _ => Task.FromResult(set));
+        await context.Shared(HealthTables.TablesKey, _ => Task.FromResult(tables));
+        await context.Shared(HealthTables.IndexesKey, _ => Task.FromResult(HealthIndexRead.Empty));
+        await context.Shared(HealthTables.ForeignKeysKey, _ => Task.FromResult(keys));
+        Task<StatisticsReading> refused = Task.FromException<StatisticsReading>(new HealthCheckUnavailableException("pg_stat_database has no row"));
+        _ = context.Shared(StatisticsWindow.ReadingKey, _ => refused);
+
+        UnindexedForeignKeyFacts facts = await new UnindexedForeignKeyCheck().GatherAsync(context, TestContext.Current.CancellationToken);
+
+        facts.Usage.Should().BeNull();
+        facts.Keys.Should().ContainSingle();
+        HealthFinding finding = new UnindexedForeignKeyCheck().Evaluate(facts, Evaluation()).Findings.Single();
+        DeletesEvidence(finding).Should().Be("1,234 since the counters began - each one ran this lookup");
+    }
+
+    private static (HealthCheckContext Context, HealthConnection Connection) Context(NpgsqlDataSource source, IServiceProvider services)
+    {
+        FixedDatabase target = new(source);
+        ResolvedSource resolved = new(new StudioScope("default", "default", null), new StudioSourceRegistration("default", "Default", StudioSourceKind.DataSource), target);
+        HealthConnection connection = new(target);
+
+        HealthCheckContext context = new(
+            resolved,
+            PostgresSettings.Of(Microsoft.Extensions.Options.Options.Create(new PostgresOptions())),
+            NoStudioRuntime.Instance,
+            services,
+            new HealthSqlRunner(connection, new ReadOnlySqlOptions(), null),
+            Now,
+            new HealthSweepMemo(),
+            TestContext.Current.CancellationToken);
+
+        return (context, connection);
+    }
+
+    private sealed class FixedDatabase(NpgsqlDataSource dataSource) : IStudioDatabase
+    {
+        public string Identity => "default";
+
+        public string Name => "fixed";
+
+        public string Server => "127.0.0.1:1";
+
+        public NpgsqlDataSource? DataSource => dataSource;
+
+        public NpgsqlConnection CreateConnection(StudioConnectionUsage usage) => dataSource.CreateConnection();
+    }
+
+    private sealed class FixedSet(params StudioTable[] tables) : IStudioTableSet
+    {
+        public IReadOnlyList<StudioTable> Tables => tables;
+
+        public string? Coverage => null;
+
+        public StudioTable? Find(string schema, string table) => tables.FirstOrDefault(x => x.Schema == schema && x.Table == table);
+
+        public IndexOrigin OriginOf(HealthIndexRow index, StudioTable table) => IndexOrigin.Host;
     }
 }

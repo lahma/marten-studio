@@ -136,7 +136,7 @@ public partial class LintQueriesTests
         PartitionQueries.PartitionsSql.Should().Contain("pg_catalog.pg_inherits").And.NotContain("pg_get_partkeydef");
 
         // The columns W5-B1 adds to the shared index read are catalog values: the deparse stays behind the pg_locks guard.
-        string added = HealthTableQueries.IndexesSql[HealthTableQueries.IndexesSql.IndexOf("i.table_oid in (select lk.oid from locked lk),", StringComparison.Ordinal)..];
+        string added = HealthTableQueries.IndexesSql[HealthTableQueries.IndexesSql.IndexOf("i.root_oid in (select lk.oid from locked lk) or i.partition_locked,", StringComparison.Ordinal)..];
         added.Should().NotContain("pg_get_indexdef").And.Contain("last_idx_scan");
 
         // #182 and REVIEW-FK-3 B1: the widths are one scalar lookup per key column, as before, because the planner turns each into index
@@ -164,6 +164,42 @@ public partial class LintQueriesTests
         sql.Should().Contain("[1:i.indnatts]");
         IndexLintQueries.IntegerKeysSql.Should().Contain("q.seqmax < 9223372036854775807", "a bigint sequence capped by its own MAXVALUE is judged (F8)");
         PartitionQueries.PartitionsSql.Should().Contain("pg_catalog.current_setting('TimeZone')", "months are looked for in the session's zone (F10)");
+    }
+
+    /// <summary>
+    /// #178: the indexes built on a judged partitioned table's partitions that none of its own indexes holds come back in the one
+    /// statement, by two recursive CTEs over <c>pg_inherits</c> - never <c>pg_partition_tree</c>, never a deparse of a partition's
+    /// index behind a lock: every lock test and tree walk is by the judged table (<c>root_oid</c>), and a lock on the partition itself
+    /// (<c>partition_locked</c>) makes the table a locked one.
+    /// </summary>
+    [Fact]
+    public void The_index_read_returns_the_partition_indexes_no_own_index_holds_and_locks_them_by_their_root()
+    {
+        string sql = HealthTableQueries.IndexesSql;
+
+        sql.Should().Contain("leaf_tree (root, relid, relkind) as (").And.Contain("held (relid) as (")
+            .And.Contain("where t.relkind = 'p' and ch.relispartition")
+            .And.Contain("join pg_catalog.pg_class lt on lt.oid = t.relid and lt.relkind = 'r'")
+            .And.Contain("where x.indexrelid not in (select h.relid from held h)")
+            .And.Contain("ic.relispartition as attached_elsewhere");
+        sql.Should().NotContain("pg_partition_tree");
+
+        Regex.Matches(sql, @"i\.root_oid in \(select lk\.oid from locked lk\) or i\.partition_locked").Should().HaveCount(3, "both deparse guards and the TableLocked column");
+        sql.Should().Contain("lt.oid in (select k.oid from pg_catalog.unnest(@exclusive_locks::oid[]) as k(oid)) as partition_locked",
+            "a lock on the partition itself: its index is never deparsed behind it, and the table it belongs to is counted locked");
+        sql.Should().NotContain("i.table_oid in (select lk.oid from locked lk)");
+        Regex.Matches(sql, @"from table_tree t where t\.root = i\.root_oid").Should().HaveCount(2, "the partitioned-index branch of the build phase, and the table's");
+        sql.Should().NotContain("t.root = i.table_oid");
+
+        // The index's own table keeps table_oid: its referenced columns, collations and widths are the partition's.
+        sql.Should().Contain("a.attrelid = i.table_oid").And.Contain("where ia.attrelid = i.oid");
+        sql.Should().Contain("st.schemaname = i.rel_nspname and st.tablename = i.rel_name").And.Contain("st.schemaname = i.rel_nspname and st.tablename = i.index_name");
+
+        // The mapping of the partition's attributes to the table's, by name, and the partition's writes, as the last columns.
+        sql.Should().Contain("pa.attrelid = i.root_oid and pa.attname = la.attname and pa.attnum > 0 and not pa.attisdropped")
+            .And.Contain("s2.n_tup_ins + s2.n_tup_upd + s2.n_tup_del");
+        sql.IndexOf("i.partition_schema::text,", StringComparison.Ordinal).Should().BeGreaterThan(sql.IndexOf("pg_catalog.pg_snapshot_xmin(sn.s)::text::bigint", StringComparison.Ordinal),
+            "appended after the last column the sweep's other readers know");
     }
 
     [Fact]
@@ -202,7 +238,7 @@ public partial class LintQueriesTests
         "any", "all", "exists", "in", "coalesce", "greatest", "least", "case", "u", "ordinality", "select", "and", "or", "not",
         "when", "then", "else", "is", "on", "as", "filter", "from", "extract", "rows", "lateral", "union", "where", "join",
         "listed", "tree", "keys", "referenced", "leaves", "fed", "members", "keyed", "bounds", "valued", "read_back", "settings",
-        "judged", "sized", "candidates", "h", "x", "d", "b", "n", "m", "v", "w", "sampled", "plain", "partitioned",
+        "judged", "sized", "candidates", "h", "x", "d", "b", "n", "m", "v", "w", "sampled", "plain", "partitioned", "leaf_tree", "held",
 
         // ARRAY(subquery) is syntax, not a function: it cannot be schema-qualified (#179's cast columns).
         "array",

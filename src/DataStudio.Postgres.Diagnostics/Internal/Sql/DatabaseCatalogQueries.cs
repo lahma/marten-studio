@@ -224,6 +224,12 @@ internal sealed record CatalogForeignKey(
     public IReadOnlyList<short> Cast { get; init; } = [];
 
     /// <summary>
+    /// How many leaf partitions the pointing table has, or <see langword="null" /> when it is not partitioned. Above zero, with an index built on a
+    /// partition among <see cref="Indexes" />, the key is judged partition by partition (<c>ForeignKeyCoverage.JudgeAcrossPartitions</c>, #178).
+    /// </summary>
+    public int? Partitions { get; init; }
+
+    /// <summary>
     /// Whether an index serves its lookup at all (<c>ForeignKeyCoverage.Judge</c>, T15's rule): <see langword="false" /> only
     /// when no usable index leads with any of its columns, so the lookup reads the whole table - one that leads with some of
     /// them narrows it, and the badge's "no index covers" would not be true of it (W5-B1 review F1). <see langword="null" />
@@ -231,13 +237,19 @@ internal sealed record CatalogForeignKey(
     /// </summary>
     public bool? Covered => Attributes.Count == 0
         ? null
-        : DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.Judge(Attributes, PartitionKey, Indexes, cast: Cast) != DataStudio.Postgres.Services.Schema.ForeignKeyCover.None;
+        : Partitions is > 0 && Indexes.Any(static x => x.Partition is not null)
+            ? DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.JudgeAcrossPartitions(Attributes, PartitionKey, Indexes, Partitions.Value, cast: Cast).Cover
+                != DataStudio.Postgres.Services.Schema.ForeignKeyCover.None
+            : DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.Judge(Attributes, PartitionKey, Indexes, cast: Cast) != DataStudio.Postgres.Services.Schema.ForeignKeyCover.None;
 
     /// <summary>
     /// The indexes <see cref="DatabaseCatalogQueries.ForeignKeysSql" /> aggregates as <c>jsonb</c>: <c>k</c> keys, <c>v</c> valid,
     /// <c>p</c> partial, <c>q</c> the predicate's stored node tree (<c>indpred::text</c>, null without one), <c>m</c> method, <c>c</c> the
     /// index's key collations (<c>indcollation</c>) and <c>t</c> the table column's collation for each key column
-    /// (<c>attcollation</c>, <c>0</c> for an expression); a key's columns are then judged by <c>ForeignKeyCoverage.LookupKeys</c>.
+    /// (<c>attcollation</c>, <c>0</c> for an expression); a key's columns are then judged by <c>ForeignKeyCoverage.LookupKeys</c>. An index built on
+    /// a partition has <c>l</c>, the partition's oid, and <c>a</c>, the mapping of the partition's attribute numbers to the table's
+    /// (<c>ForeignKeyCoverage.MapAttributes</c>), which <c>k</c> and the predicate's columns pass through; a predicate that tests a column the table
+    /// has no namesake of is not readable.
     /// </summary>
     internal static IReadOnlyList<DataStudio.Postgres.Services.Schema.CoveringIndexCandidate> ParseIndexes(string json)
     {
@@ -258,14 +270,33 @@ internal sealed record CatalogForeignKey(
                 }
             }
 
+            IReadOnlyList<short>? notNull = index.TryGetProperty("q", out System.Text.Json.JsonElement predicate) && predicate.ValueKind == System.Text.Json.JsonValueKind.String
+                ? DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.NotNullColumns(predicate.GetString())
+                : null;
+
+            string? partition = null;
+
+            if (index.TryGetProperty("l", out System.Text.Json.JsonElement leaf) && leaf.ValueKind != System.Text.Json.JsonValueKind.Null)
+            {
+                partition = leaf.ValueKind == System.Text.Json.JsonValueKind.String ? leaf.GetString() : leaf.GetRawText();
+
+                short[] map = [.. Unsigned(index, "a").Select(static x => (short) x)];
+                keys = [.. DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.MapAttributes(keys, map)];
+
+                if (notNull is not null)
+                {
+                    short[] mapped = DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.MapAttributes(notNull, map);
+                    notNull = mapped.Contains((short) 0) ? null : mapped;
+                }
+            }
+
             indexes.Add(new DataStudio.Postgres.Services.Schema.CoveringIndexCandidate(
                 DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.LookupKeys(keys, Unsigned(index, "c"), Unsigned(index, "t")),
                 index.TryGetProperty("v", out System.Text.Json.JsonElement valid) && valid.ValueKind == System.Text.Json.JsonValueKind.True,
                 !index.TryGetProperty("p", out System.Text.Json.JsonElement partial) || partial.ValueKind != System.Text.Json.JsonValueKind.False,
                 index.TryGetProperty("m", out System.Text.Json.JsonElement method) ? method.GetString() ?? string.Empty : string.Empty,
-                index.TryGetProperty("q", out System.Text.Json.JsonElement predicate) && predicate.ValueKind == System.Text.Json.JsonValueKind.String
-                    ? DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.NotNullColumns(predicate.GetString())
-                    : null));
+                notNull,
+                partition));
         }
 
         return indexes;
@@ -1035,6 +1066,13 @@ internal static class DatabaseCatalogQueries
     /// compares through a cast (<c>conpfeqop</c> against the column's type and <c>pg_cast</c>) come last, as attribute numbers
     /// (#179).
     /// </para>
+    /// <para>
+    /// <b>A partitioned pointing table's partitions (#178)</b>: its per-key aggregate also holds the indexes built on its leaf
+    /// partitions that none of its own indexes holds - the same definition as the health sweep's index read, a correlated
+    /// <c>with recursive</c> over <c>pg_inherits</c> - each with <c>l</c>, the partition's oid, and <c>a</c>, the partition's
+    /// attribute numbers as the table's by name (<c>k</c> stays the partition's own). The last column is the pointing table's
+    /// number of leaf partitions, null for any other.
+    /// </para>
     /// </remarks>
     internal const string ForeignKeysSql =
         """
@@ -1057,7 +1095,45 @@ internal static class DatabaseCatalogQueries
                     then (select pg_catalog.string_to_array(p.partattrs::text, ' ')::pg_catalog.int2[]
                           from pg_catalog.pg_partitioned_table p
                           where p.partrelid = con.conrelid) end,
-               (select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+               (with recursive leaf_tree (relid, relkind) as (
+                    select cl.oid, cl.relkind
+                    where cl.relkind = 'p'
+                    union all
+                    select inh.inhrelid, ch.relkind
+                    from leaf_tree t
+                    join pg_catalog.pg_inherits inh on inh.inhparent = t.relid
+                    join pg_catalog.pg_class ch on ch.oid = inh.inhrelid
+                    where t.relkind = 'p' and ch.relispartition
+                ),
+                held (relid) as (
+                    select hx.indexrelid
+                    from pg_catalog.pg_index hx
+                    where cl.relkind = 'p' and hx.indrelid = con.conrelid
+                    union all
+                    select inh.inhrelid
+                    from held h
+                    join pg_catalog.pg_inherits inh on inh.inhparent = h.relid
+                ),
+                members as (
+                    select x1.*, null::pg_catalog.oid as leaf
+                    from pg_catalog.pg_index x1
+                    where x1.indrelid = con.conrelid
+                    union all
+                    select x2.*, lt.oid
+                    from leaf_tree t
+                    join pg_catalog.pg_class lt on lt.oid = t.relid and lt.relkind = 'r'
+                    join pg_catalog.pg_index x2 on x2.indrelid = lt.oid
+                    where cl.relkind = 'p' and x2.indexrelid not in (select h.relid from held h)
+                )
+                select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+                           'l', x.leaf,
+                           'a', case when x.leaf is not null then
+                                    array(select coalesce(pa.attnum, 0)::pg_catalog.int2
+                                          from pg_catalog.pg_attribute la
+                                          left join pg_catalog.pg_attribute pa
+                                                 on pa.attrelid = con.conrelid and pa.attname = la.attname and pa.attnum > 0 and not pa.attisdropped
+                                          where la.attrelid = x.leaf and la.attnum > 0
+                                          order by la.attnum) end,
                            'k', (pg_catalog.string_to_array(x.indkey::text, ' ')::pg_catalog.int2[])[1:x.indnkeyatts],
                            'v', x.indisvalid,
                            'p', x.indpred is not null,
@@ -1069,10 +1145,9 @@ internal static class DatabaseCatalogQueries
                                            with ordinality as u(attnum, ord)
                                       left join pg_catalog.pg_attribute a on a.attrelid = x.indrelid and a.attnum = u.attnum and u.attnum > 0
                                       order by u.ord)))
-                  from pg_catalog.pg_index x
+                  from members x
                   join pg_catalog.pg_class ix on ix.oid = x.indexrelid
-                  join pg_catalog.pg_am am on am.oid = ix.relam
-                  where x.indrelid = con.conrelid)::text,
+                  join pg_catalog.pg_am am on am.oid = ix.relam)::text,
                coalesce((pg_catalog.to_jsonb(con) ->> 'conperiod')::bool, false),
                array(select u.attnum
                      from rows from (pg_catalog.unnest(con.conkey), pg_catalog.unnest(con.conpfeqop)) with ordinality as u(attnum, op, ord)
@@ -1085,7 +1160,18 @@ internal static class DatabaseCatalogQueries
                                    where c.castsource = case when t.typtype = 'd' then t.typbasetype else t.oid end
                                      and c.casttarget = o.oprright
                                      and c.castmethod <> 'b')
-                     order by u.ord)
+                     order by u.ord),
+               case when cl.relkind = 'p' then
+                   (with recursive leaf_tree (relid, relkind) as (
+                        select cl.oid, cl.relkind
+                        union all
+                        select inh.inhrelid, ch.relkind
+                        from leaf_tree t
+                        join pg_catalog.pg_inherits inh on inh.inhparent = t.relid
+                        join pg_catalog.pg_class ch on ch.oid = inh.inhrelid
+                        where t.relkind = 'p' and ch.relispartition
+                    )
+                    select pg_catalog.count(*)::int from leaf_tree t where t.relkind = 'r') end
         from pg_catalog.pg_constraint con
         join pg_catalog.pg_class cl on cl.oid = con.conrelid
         join pg_catalog.pg_namespace ns on ns.oid = cl.relnamespace
@@ -2130,6 +2216,7 @@ internal static class DatabaseCatalogQueries
                 PartitionKey = reader.IsDBNull(11) ? [] : reader.GetFieldValue<short[]>(11),
                 Indexes = reader.IsDBNull(12) ? [] : CatalogForeignKey.ParseIndexes(reader.GetString(12)),
                 Cast = reader.IsDBNull(14) ? [] : reader.GetFieldValue<short[]>(14),
+                Partitions = reader.IsDBNull(15) ? null : reader.GetInt32(15),
                 Period = !reader.IsDBNull(13) && reader.GetBoolean(13),
             },
             schemas,
