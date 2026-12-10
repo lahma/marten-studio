@@ -58,15 +58,30 @@ public sealed class SqliteAffinityTests
         for (int i = 0; i < types.Length; i++)
         {
             TestDatabase.Execute(connection, "CREATE TABLE c" + i + " (v " + types[i] + ")");
-            TestDatabase.Execute(connection, "INSERT INTO c" + i + " VALUES ('5')");
+            TestDatabase.Execute(connection, "INSERT INTO c" + i + " VALUES ('5'), (5)");
 
             using SqliteCommand command = connection.CreateCommand();
-            command.CommandText = "SELECT typeof(v) FROM c" + i;
-            string stored = (string) command.ExecuteScalar()!;
+            command.CommandText = "SELECT typeof(v) FROM c" + i + " ORDER BY rowid";
 
-            string[] expected = SqliteAffinity.Of(types[i]) is SqliteColumnAffinity.Text or SqliteColumnAffinity.Blob ? ["text"] : ["integer", "real"];
+            List<string> stored = [];
+            using (SqliteDataReader reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    stored.Add(reader.GetString(0));
+                }
+            }
 
-            expected.Should().Contain(stored, "'5' declared as '" + types[i] + "' has " + SqliteAffinity.Of(types[i]) + " affinity by the rules, and SQLite stored it as " + stored);
+            // The text '5' and the integer 5 as the affinity stores them: Integer and Numeric make both an integer, Real a real, Text makes both text, and Blob keeps each as given.
+            string[] expected = SqliteAffinity.Of(types[i]) switch
+            {
+                SqliteColumnAffinity.Integer or SqliteColumnAffinity.Numeric => ["integer", "integer"],
+                SqliteColumnAffinity.Real => ["real", "real"],
+                SqliteColumnAffinity.Text => ["text", "text"],
+                _ => ["text", "integer"],
+            };
+
+            stored.Should().Equal(expected, "'5' and 5 declared as '" + types[i] + "' have " + SqliteAffinity.Of(types[i]) + " affinity by the rules");
         }
     }
 
