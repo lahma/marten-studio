@@ -164,6 +164,172 @@ public class PlanFactsInsightsTests
         finding.Remedy.Should().Contain("Cast the other side").And.Contain("timestamp without time zone");
     }
 
+    // ---- P17, beside an expression index, a node that reads few rows, and a domain ------------------------------------------
+
+    private const string CaveatSentence = "The table also has an index on an expression the studio cannot match to this one";
+
+    private static QueryPlan Plain(string fixture) => QueryPlanReader.Read(PlanCorpusTests.StripActuals(PlanFixtures.Get(fixture))).Plan!;
+
+    private static IReadOnlyList<PlanInsightFinding> P17(QueryPlan plan, PlanFacts facts) =>
+        [.. PlanInsights.Evaluate(plan, PostgresText.Instance, facts).Where(static x => x.Insight.Code == "P17")];
+
+    private static PlanFacts BigUsers(params PlanIndexFact[] indexes) =>
+        Facts(Relation("public", "users") with { EstimatedRows = 200_000, Columns = [Column("email", "text")], Indexes = indexes });
+
+    private static PlanIndexFact ExpressionIndex(string name, string? function, string? cast, string? column) =>
+        Index(name, (string?)null) with { LeadingFunction = function, LeadingCast = cast, LeadingExpressionColumn = column };
+
+    [Fact]
+    public void P17_fires_on_a_plain_sequential_scan_of_a_large_table_and_is_quiet_beside_an_index_on_the_same_function_of_the_column()
+    {
+        QueryPlan plain = Plain("p17-fires");
+
+        P17(plain, BigUsers(Index("users_email_idx", "email"))).Should().ContainSingle("a sequential scan of 200,000 rows is judged on a plain plan");
+        P17(plain, BigUsers(Index("users_email_idx", "email"), ExpressionIndex("users_lower_email_idx", "lower", null, "email")))
+            .Should().BeEmpty("lower(email) is indexed");
+        P17(PlanFixtures.Plan("p17-fires"), BigUsers(Index("users_email_idx", "email"), ExpressionIndex("users_lower_email_idx", "LOWER", null, "email")))
+            .Should().BeEmpty("under ANALYZE too, and the function is compared without case");
+        P17(plain, BigUsers(Index("users_email_idx", "email"), ExpressionIndex("users_lower_email_idx", "lower", null, "email") with { IsValid = false }))
+            .Should().ContainSingle("an invalid index serves nothing");
+    }
+
+    [Fact]
+    public void P17_fires_without_a_caveat_beside_an_expression_index_on_another_function_and_with_one_beside_an_expression_it_could_not_read()
+    {
+        QueryPlan plain = Plain("p17-fires");
+
+        PlanInsightFinding other = P17(plain, BigUsers(Index("users_email_idx", "email"), ExpressionIndex("users_upper_email_idx", "upper", null, "email")))
+            .Should().ContainSingle().Subject;
+
+        other.Remedy.Should().NotContain(CaveatSentence);
+
+        PlanInsightFinding unread = P17(plain, BigUsers(Index("users_email_idx", "email"), ExpressionIndex("users_expr_idx", null, null, null)))
+            .Should().ContainSingle().Subject;
+
+        unread.Remedy.Should().Contain(" " + CaveatSentence + ": if it serves this condition, a plan that used it would show it in an Index Cond.");
+
+        P17(plain, BigUsers(Index("users_email_idx", "email"), ExpressionIndex("users_expr_idx", null, null, null) with { IsValid = false }))
+            .Single().Remedy.Should().NotContain(CaveatSentence, "an invalid index is no candidate");
+    }
+
+    [Fact]
+    public void P17_reads_a_cast_beside_an_index_on_the_same_cast_only()
+    {
+        const string filter = "((created_at)::date = '2026-11-01'::date)";
+        QueryPlan plan = QueryPlanReader.Read(PlanFixtures.Get("p17-fires").Replace("(lower((email)::text) = 'ann@example.com'::text)", filter, StringComparison.Ordinal)
+            .Replace("\"users\"", "\"events\"", StringComparison.Ordinal)).Plan!;
+
+        PlanFacts Events(PlanIndexFact expression) => Facts(Relation("public", "events") with
+        {
+            Columns = [Column("created_at", "timestamp without time zone")],
+            Indexes = [Index("events_created_idx", "created_at"), expression],
+        });
+
+        P17(plan, Events(ExpressionIndex("events_day_idx", null, "date", "created_at"))).Should().BeEmpty("the index is on (created_at)::date");
+        P17(plan, Events(ExpressionIndex("events_text_idx", null, "text", "created_at"))).Should().ContainSingle("the index casts to text, not date");
+        P17(plan, Events(ExpressionIndex("events_day_idx", null, "date", "other"))).Should().ContainSingle("the cast is of another column");
+    }
+
+    private static string LookupPlan(string actuals) =>
+        """
+        [{"Plan": {"Node Type": "Index Scan", "Parallel Aware": false, "Async Capable": false, "Relation Name": "users", "Schema": "public", "Alias": "users",
+          "Startup Cost": 0.0, "Total Cost": 8.0, "Plan Rows": 1, "Plan Width": 64, "Index Name": "users_pkey", "Index Cond": "(id = 5)",
+          "Filter": "(lower((email)::text) = 'x'::text)"
+        """ + (actuals.Length == 0 ? string.Empty : ", " + actuals) + """
+        }, "Planning Time": 0.1, "Triggers": []}]
+        """;
+
+    [Fact]
+    public void P17_is_quiet_for_a_one_row_lookup_and_fires_only_where_the_scan_read_enough_rows()
+    {
+        PlanFacts facts = BigUsers(Index("users_email_idx", "email"));
+
+        P17(QueryPlanReader.Read(LookupPlan(string.Empty)).Plan!, facts).Should().BeEmpty("a plain plan's index scan is never judged: its filter sees only what the index returned");
+        P17(QueryPlanReader.Read(LookupPlan("\"Actual Rows\": 1.0, \"Actual Loops\": 1, \"Rows Removed by Filter\": 0")).Plan!, facts).Should().BeEmpty("rows=1 loops=1");
+        P17(QueryPlanReader.Read(LookupPlan("\"Actual Rows\": 0.0, \"Actual Loops\": 60000, \"Rows Removed by Filter\": 1")).Plan!, facts)
+            .Should().BeEmpty("60,000 loops that discarded one row each is under 100,000 at the rounding bounds");
+        P17(QueryPlanReader.Read(LookupPlan("\"Actual Rows\": 1.0, \"Actual Loops\": 1, \"Rows Removed by Filter\": 149999")).Plan!, facts)
+            .Should().ContainSingle("the scan read 150,000 rows");
+    }
+
+    [Fact]
+    public void P17_judges_a_plain_plan_only_when_it_is_a_sequential_scan_of_a_table_estimated_large()
+    {
+        QueryPlan plain = Plain("p17-fires");
+
+        P17(plain, Facts(Relation("public", "users") with { EstimatedRows = 50_000, Columns = [Column("email", "text")], Indexes = [Index("users_email_idx", "email")] }))
+            .Should().BeEmpty("50,000 rows is a small table");
+        P17(plain, Facts(Relation("public", "users") with { EstimatedRows = null, Columns = [Column("email", "text")], Indexes = [Index("users_email_idx", "email")] }))
+            .Should().BeEmpty("a table never analyzed has no estimate");
+        P17(plain, Facts(Relation("public", "users") with { EstimatedRows = 100_000, Columns = [Column("email", "text")], Indexes = [Index("users_email_idx", "email")] }))
+            .Should().ContainSingle("100,000 rows is the threshold, inclusive");
+    }
+
+    private static QueryPlan JoinPlan(string actuals) =>
+        QueryPlanReader.Read(
+            """
+            [{"Plan": {"Node Type": "Nested Loop", "Join Type": "Inner", "Parallel Aware": false, "Async Capable": false, "Startup Cost": 0.0, "Total Cost": 10.0,
+              "Plan Rows": 1, "Plan Width": 8, "Join Filter": "(a.x < b.y)",
+            """ + actuals + """
+            , "Plans": []}, "Planning Time": 0.1, "Triggers": []}]
+            """).Plan!;
+
+    [Theory]
+    [InlineData("\"Actual Rows\": 10.0, \"Actual Loops\": 1, \"Rows Removed by Join Filter\": 99990", true)]
+    [InlineData("\"Actual Rows\": 10.0, \"Actual Loops\": 1, \"Rows Removed by Join Filter\": 99989", false)]
+    [InlineData("\"Actual Rows\": 0.0, \"Actual Loops\": 60000, \"Rows Removed by Join Filter\": 1", false)]
+    [InlineData("\"Actual Rows\": 0.0, \"Actual Loops\": 400000, \"Rows Removed by Join Filter\": 1", true)]
+    [InlineData("\"Actual Rows\": 50.0, \"Actual Loops\": 2000, \"Rows Removed by Join Filter\": 1", true)]
+    public void A_join_filter_is_judged_by_the_pairs_it_read_at_the_rounding_bounds(string actuals, bool enough)
+    {
+        QueryPlan plan = JoinPlan(actuals);
+
+        PlanInsights.ReadsEnough(plan, plan.Root, Facts(), PlanConditionSource.JoinFilter).Should().Be(enough);
+    }
+
+    [Fact]
+    public void A_join_filter_on_a_plain_plan_and_a_node_that_never_ran_are_not_judged()
+    {
+        QueryPlan plain = QueryPlanReader.Read(
+            """
+            [{"Plan": {"Node Type": "Nested Loop", "Join Type": "Inner", "Parallel Aware": false, "Async Capable": false, "Startup Cost": 0.0, "Total Cost": 10.0,
+              "Plan Rows": 1000000, "Plan Width": 8, "Join Filter": "(a.x < b.y)", "Plans": []}, "Planning Time": 0.1, "Triggers": []}]
+            """).Plan!;
+
+        PlanInsights.ReadsEnough(plain, plain.Root, Facts(), PlanConditionSource.JoinFilter).Should().BeFalse();
+        PlanInsights.ReadsEnough(JoinPlan("\"Actual Rows\": 0.0, \"Actual Loops\": 0"), JoinPlan("\"Actual Rows\": 0.0, \"Actual Loops\": 0").Root, Facts(), PlanConditionSource.JoinFilter)
+            .Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_cast_of_a_domain_column_to_its_base_type_is_no_wrapper()
+    {
+        string json = PlanFixtures.Get("p17-fires").Replace("(lower((email)::text) = 'ann@example.com'::text)", "((email)::text = 'ann@example.com'::text)", StringComparison.Ordinal);
+        QueryPlan plan = QueryPlanReader.Read(json).Plan!;
+
+        PlanFacts Domain(string? baseType, string type) => Facts(Relation("public", "users") with
+        {
+            EstimatedRows = 200_000,
+            Columns = [Column("email", type) with { BaseType = baseType }],
+            Indexes = [Index("users_email_idx", "email")],
+        });
+
+        P17(plan, Domain("text", "public.email_t")).Should().BeEmpty("the plain index serves a cast of the domain to text");
+        P17(plan, Domain("character varying", "public.email_t")).Should().BeEmpty("text and varchar are the same bytes");
+        P17(plan, Domain("integer", "public.id_t")).Should().ContainSingle("a cast of an integer domain to text is a real wrapper").Which.Message.Should().Contain("a cast to text");
+        P17(plan, Domain(null, "integer")).Should().ContainSingle("a column that is not a domain");
+    }
+
+    [Theory]
+    [InlineData("public.mood", "mood", true)]
+    [InlineData("mood", "public.mood", true)]
+    [InlineData("\"my.schema\".mood", "mood", true)]
+    [InlineData("public.\"a.b\"", "\"a.b\"", true)]
+    [InlineData("public.mood", "other.feeling", false)]
+    [InlineData("numeric(10,2)", "pg_catalog.numeric", true)]
+    public void SameBytes_ignores_a_schema_qualifier_outside_quotes(string column, string cast, bool same) =>
+        PlanInsights.SameBytes(column, cast).Should().Be(same);
+
     // ---- P18 -----------------------------------------------------------------------------------------------------------------
 
     private static PlanFacts PartitionFacts(int total)

@@ -177,8 +177,10 @@ internal static partial class PlanInsights
     /// <summary>
     /// P17: a <c>Filter</c> or <c>Join Filter</c> that wraps a column in a function, or casts it to a type that is not its own, where
     /// that column leads an index of its table: the index cannot serve a condition on the expression. A cast between <c>varchar</c> and
-    /// <c>text</c> is the same bytes and is no wrapper. An <c>Index Cond</c> is not read: an index that serves a condition is already
-    /// being used, and one that wraps its column is an expression index.
+    /// <c>text</c> is the same bytes and is no wrapper, nor is a cast of a domain column to its base type. An <c>Index Cond</c> is not
+    /// read: an index that serves a condition is already being used, and one that wraps its column is an expression index. Quiet too
+    /// when an index of the table leads with the same function or cast of the column (<see cref="PlanIndexFact.LeadingFunction" />),
+    /// and when the node read fewer than <see cref="LargeScanRows" /> rows (<see cref="ReadsEnough" />).
     /// </summary>
     internal static IEnumerable<PlanInsightFinding> WrappedIndexedColumns(QueryPlan plan, PlanFacts? facts, PlanFactsTargets? targets)
     {
@@ -198,14 +200,18 @@ internal static partial class PlanInsights
 
                 if (relation is not { State: PlanRelationState.Read }
                     || relation.FindColumn(used.Column) is not { } column
-                    || WrapperText(used.Reference, column.Type) is not { } wrapper
+                    || WrapperText(used.Reference, column.Type, column.BaseType) is not { } wrapper
                     || relation.Indexes.FirstOrDefault(x => x.IsValid && string.Equals(x.LeadingColumn, used.Column, StringComparison.Ordinal)) is not { } index
+                    || ServedByExpressionIndex(relation, used.Reference)
+                    || !ReadsEnough(plan, node, facts, used.Source)
                     || !reported.Add(relation.Label + "\u0001" + used.Column + "\u0001" + wrapper))
                 {
                     continue;
                 }
 
-                bool expressionIndex = relation.Indexes.Any(static x => x.HasExpressions);
+                // An expression index the studio could not read as the shape P17 judges (a first key that is not one function or cast
+                // of one column) might serve this condition: only then does the remedy say so.
+                bool expressionIndex = relation.Indexes.Any(static x => x is { IsValid: true, HasExpressions: true, LeadingExpressionColumn: null });
 
                 findings.Add(Finding(
                     WrappedIndexedColumn,
@@ -226,19 +232,88 @@ internal static partial class PlanInsights
     }
 
     /// <summary>How a column is wrapped, in words, when the wrapper defeats an index - or <see langword="null" /> when it does not.</summary>
-    internal static string? WrapperText(PlanConditionColumn reference, string? columnType)
+    internal static string? WrapperText(PlanConditionColumn reference, string? columnType) => WrapperText(reference, columnType, null);
+
+    /// <summary>
+    /// How a column is wrapped, in words, when the wrapper defeats an index - or <see langword="null" /> when it does not. A cast to
+    /// the column's own type, or to the base type of the domain it is, is no wrapper: the index serves it.
+    /// </summary>
+    internal static string? WrapperText(PlanConditionColumn reference, string? columnType, string? baseType)
     {
         if (reference.Function is { } function)
         {
             return function + "()";
         }
 
-        if (reference.CastType is { } cast && columnType is not null && !SameBytes(columnType, cast))
+        if (reference.CastType is { } cast && columnType is not null && !SameBytes(columnType, cast) && !(baseType is not null && SameBytes(baseType, cast)))
         {
             return "a cast to " + cast;
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Whether some valid index of <paramref name="relation" /> leads with the same function, or the same cast, of the column
+    /// <paramref name="reference" /> wraps - read from the index's stored expression. A partial index counts: whether the statement
+    /// implies its predicate is not judged, so P17 stays quiet there rather than say a finding it cannot prove.
+    /// </summary>
+    private static bool ServedByExpressionIndex(PlanRelationFacts relation, PlanConditionColumn reference) =>
+        relation.Indexes.Any(x => x.IsValid
+            && string.Equals(x.LeadingExpressionColumn, reference.Column, StringComparison.Ordinal)
+            && (reference.Function is { } function
+                ? string.Equals(x.LeadingFunction, function, StringComparison.OrdinalIgnoreCase)
+                : reference.CastType is { } cast && x.LeadingCast is { } indexCast && SameBytes(indexCast, cast)));
+
+    /// <summary>
+    /// Whether <paramref name="node" /> read <see cref="LargeScanRows" /> rows or more for the condition of <paramref name="source" />:
+    /// a one-row lookup's residual filter is no scan. Under <c>ANALYZE</c> it is what the filter judged, at the bounds the rounding
+    /// allows; on a plain plan only a sequential scan of a table estimated that large is judged - an index scan's or a bitmap heap
+    /// scan's residual filter, a join filter and a table never analyzed are not, because the studio cannot tell how many rows the
+    /// condition is applied to.
+    /// </summary>
+    internal static bool ReadsEnough(QueryPlan plan, PlanNode node, PlanFacts facts, PlanConditionSource source)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(node);
+        ArgumentNullException.ThrowIfNull(facts);
+
+        if (!plan.Analyzed)
+        {
+            return source == PlanConditionSource.Filter
+                && node.NodeType == "Seq Scan"
+                && facts.Of(node)?.EstimatedRows >= LargeScanRows;
+        }
+
+        if (node is not { ActualRows: { } rows, ActualLoops: > 0 and { } loops })
+        {
+            return false;
+        }
+
+        switch (source)
+        {
+            case PlanConditionSource.Filter:
+                return FilterCountsOf(node) is { } counts && counts.ReadAtLeast >= LargeScanRows;
+
+            case PlanConditionSource.JoinFilter:
+                double removed = node.RowsRemovedByJoinFilter ?? 0;
+                double read;
+
+                if (loops <= 1)
+                {
+                    read = (rows + removed) * loops;
+                }
+                else
+                {
+                    double slack = node.ActualRowsFractional ? 0.005 : 0.5;
+                    read = (Math.Max(0, rows - slack) + Math.Max(0, removed - 0.5)) * loops;
+                }
+
+                return read >= LargeScanRows;
+
+            default:
+                return false;
+        }
     }
 
     /// <summary>
@@ -260,18 +335,39 @@ internal static partial class PlanInsights
         static bool IsText(string type) => type is "text" or "character varying" or "varchar";
     }
 
+    /// <summary>
+    /// A type without its size and without its schema: everything up to the last <c>.</c> outside double quotes is dropped, so
+    /// <c>public.mood</c> and <c>mood</c> are one type (the facts read prints a user type qualified, a plan may print it bare).
+    /// </summary>
     private static string BaseType(string type)
     {
         string lower = type.Trim().ToLowerInvariant();
         int size = lower.IndexOf('(', StringComparison.Ordinal);
 
-        return size < 0 ? lower : lower[..size].TrimEnd() + lower[(lower.IndexOf(')', size) + 1)..];
+        string withoutSize = size < 0 ? lower : lower[..size].TrimEnd() + lower[(lower.IndexOf(')', size) + 1)..];
+
+        bool quoted = false;
+        int dot = -1;
+
+        for (int i = 0; i < withoutSize.Length; i++)
+        {
+            if (withoutSize[i] == '"')
+            {
+                quoted = !quoted;
+            }
+            else if (withoutSize[i] == '.' && !quoted)
+            {
+                dot = i;
+            }
+        }
+
+        return dot < 0 ? withoutSize : withoutSize[(dot + 1)..];
     }
 
     private static string WrapperRemedy(PlanConditionColumn reference, string? columnType, bool expressionIndex)
     {
         string caveat = expressionIndex
-            ? " The table has an index on an expression: if it is on this one, a plan that used it would show it in an Index Cond."
+            ? " The table also has an index on an expression the studio cannot match to this one: if it serves this condition, a plan that used it would show it in an Index Cond."
             : string.Empty;
 
         if (reference.Function is { } function)
