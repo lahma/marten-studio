@@ -203,7 +203,7 @@
   -->
   <PropertyGroup Label="SQLite module Microsoft.Data.Sqlite.Core version">
     <DataStudioSqliteFloor>8.0.0</DataStudioSqliteFloor>
-    <DataStudioSqliteLatest>10.0.15</DataStudioSqliteLatest>
+    <DataStudioSqliteLatest>11.0.1</DataStudioSqliteLatest>
     <DataStudioSqliteBundleFloor>2.1.12</DataStudioSqliteBundleFloor>
     <DataStudioSqliteVersion Condition="'$(DataStudioSqliteVersion)' == ''">$(DataStudioSqliteFloor)</DataStudioSqliteVersion>
     <DataStudioSqliteBundleVersion Condition="'$(DataStudioSqliteBundleVersion)' == ''">$(DataStudioSqliteBundleFloor)</DataStudioSqliteBundleVersion>

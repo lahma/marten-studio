@@ -20,7 +20,7 @@ dotnet add package DataStudio.Sqlite --prerelease
 The package references `DataStudio` (the shell: the mount, the layout, the front page, Activity and the static assets),
 `DataStudio.Database` (the pages and services the database modules share) and `DataStudio.Database.Core` (what the kit and the
 engines share, with no ASP.NET Core and no driver), each at exactly its own version, and `Microsoft.Data.Sqlite.Core` (floor
-`8.0.0`, tested at 8.0.0, 9.0.0, 10.0.0 and 10.0.15). **It needs a SQLite of 3.37 or later for the database browser** (`pragma_table_list`),
+`8.0.0`, tested at 8.0.0, 9.0.0, 10.0.0, 10.0.15 and 11.0.1). **It needs a SQLite of 3.37 or later for the database browser** (`pragma_table_list`),
 and 3.50.2 or later for the SQL console; the Overview, Connection and Storage pages need none ([the browser's own floor](#the-browsers-own-floor),
 [the version refusal](#the-version-refusal)). **No native SQLite comes with it**: the module references
 `Microsoft.Data.Sqlite.Core`, never the `Microsoft.Data.Sqlite` meta package or a `SQLitePCLRaw` bundle, because a bundle would replace
