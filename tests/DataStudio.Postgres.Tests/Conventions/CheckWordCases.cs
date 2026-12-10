@@ -836,6 +836,28 @@ internal static class CheckWordCases
         yield return Case<UnusedIndexCheck>("a young window", Unused(IndexRow(Orders, "orders_by_status", "status") with { Scans = 0 }), Words(statistics: Window(TimeSpan.FromDays(3))));
         yield return Case<UnusedIndexCheck>("used", Unused(IndexRow(Orders, "orders_by_status", "status")), Words(statistics: Month));
 
+        // T05 (#181) - an index the advisor saw appear: not judged yet while it is young, and judged from its first sighting once it is not.
+        HealthHistoryView Seen(params (uint Oid, TimeSpan Ago)[] indexes) =>
+            new([]) { Sightings = indexes.ToDictionary(static x => UnusedIndexCheck.WatchSeries + x.Oid, x => new HealthSighting(At - x.Ago, At, HealthGate.Database), StringComparer.Ordinal) };
+        HealthIndexRow NeverScanned(string name, uint oid) => IndexRow(Orders, name, "status") with { Scans = 0, Bytes = 4 * MiB, Oid = oid };
+
+        yield return Case<UnusedIndexCheck>(
+            "one index the advisor first saw 3 days ago",
+            new UnusedIndexFacts(At, [Index(Orders, NeverScanned("orders_by_status", 16_385))], [written], DatabaseStatistics.Unknown),
+            Words(Seen((16_385, TimeSpan.FromDays(3))), Month));
+        yield return Case<UnusedIndexCheck>(
+            "several indexes the advisor first saw less than 7 days ago, and one it did not",
+            new UnusedIndexFacts(
+                At,
+                [Index(Orders, NeverScanned("orders_by_status", 16_385)), Index(Orders, NeverScanned("orders_by_region", 16_386)), Index(Orders, NeverScanned("orders_by_note", 16_387))],
+                [written],
+                DatabaseStatistics.Unknown),
+            Words(Seen((16_385, TimeSpan.FromDays(3)), (16_386, TimeSpan.FromHours(2))), Month));
+        yield return Case<UnusedIndexCheck>(
+            "an index the advisor first saw 8 days ago",
+            new UnusedIndexFacts(At, [Index(Orders, NeverScanned("orders_by_status", 16_385))], [written], DatabaseStatistics.Unknown),
+            Words(Seen((16_385, TimeSpan.FromDays(8))), Month));
+
         // T04 and T05 (#192) - an unused index and the prefix it covers, judged together.
         IndexFacts[] Together(params HealthIndexRow[] rows) => [.. rows.Select(x => Index(Orders, x))];
         UnusedIndexFacts UnusedOf(IndexFacts[] indexes) => new(At, indexes, [written], DatabaseStatistics.Unknown);

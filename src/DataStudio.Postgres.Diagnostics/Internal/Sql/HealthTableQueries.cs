@@ -528,6 +528,25 @@ internal sealed record HealthIndexRow
     /// </summary>
     public IReadOnlyList<uint> KeyColumnCollations { get; init; } = [];
 
+    /// <summary>
+    /// The index's OID, which a re-created index changes, and a <c>REINDEX CONCURRENTLY</c> too (it swaps in a new OID and copies
+    /// the counters); a plain <c>REINDEX</c> keeps it (#181).
+    /// </summary>
+    public uint Oid { get; init; }
+
+    /// <summary>
+    /// The transaction that last wrote the index's <c>pg_class</c> row, widened to 64 bits against the statement's snapshot: its
+    /// creation, or a later <c>REINDEX</c>, rename, <c>SET</c> or ATTACH, and a freeze keeps it. <see langword="null" /> for a
+    /// frozen special id (#181).
+    /// </summary>
+    public long? RowXid { get; init; }
+
+    /// <summary>
+    /// The oldest transaction still running when the read's snapshot was taken: every row a later read sees that this one did
+    /// not was written at or after it (#181).
+    /// </summary>
+    public long SnapshotHorizon { get; init; }
+
     /// <summary>The key the findings name this index by: schema, table, index.</summary>
     public string Key => Schema + "." + Table + "." + Name;
 
@@ -1080,6 +1099,13 @@ internal static class HealthTableQueries
     /// <c>reltuples</c>, <c>last_idx_scan</c> (16+) and <c>stats_reset</c> (19+) read by name through <c>to_jsonb</c> - each
     /// rolled up over a partitioned index's partitions - and its storage parameters.
     /// </para>
+    /// <para>
+    /// <b>What dates an index for T05's new-index rule (#181)</b>: its OID, the transaction that last wrote its <c>pg_class</c> row
+    /// (<c>xmin</c>, widened against the statement's snapshot) and the snapshot's own horizon (<c>pg_snapshot_xmin</c>). The
+    /// snapshot is read once, with <c>pg_current_snapshot()</c>, which assigns no transaction id. A transaction number is not a
+    /// time, and turning it into one needs <c>track_commit_timestamp</c>, so the advisor compares it with the previous sweep's
+    /// horizon instead.
+    /// </para>
     /// </remarks>
     internal const string IndexesSql =
         """
@@ -1106,7 +1132,8 @@ internal static class HealthTableQueries
                    x.indpred is not null as partial,
                    case when x.indpred is not null then x.indpred::text end as predicate,
                    ic.reltuples,
-                   ic.reloptions as index_options
+                   ic.reloptions as index_options,
+                   ic.xmin as row_xmin
             from listed l
             join pg_catalog.pg_index x on x.indrelid = l.oid
             join pg_catalog.pg_class ic on ic.oid = x.indexrelid
@@ -1167,6 +1194,9 @@ internal static class HealthTableQueries
             from tree t
             join pg_catalog.pg_class d on d.oid = t.relid and d.relkind = 'i'
             group by t.root
+        ),
+        snap as (
+            select pg_catalog.pg_current_snapshot() as s
         )
         select i.nspname::text,
                i.table_name::text,
@@ -1300,8 +1330,14 @@ internal static class HealthTableQueries
                      from pg_catalog.unnest((pg_catalog.string_to_array(i.indkey::text, ' ')::pg_catalog.int2[])[1:i.indnkeyatts])
                           with ordinality as kc(attnum, ord)
                      left join pg_catalog.pg_attribute a on a.attrelid = i.table_oid and a.attnum = kc.attnum and kc.attnum > 0
-                     order by kc.ord)
+                     order by kc.ord),
+               i.oid::pg_catalog.oid,
+               case when i.row_xmin::text::bigint < 3 then null
+                    else pg_catalog.pg_snapshot_xmax(sn.s)::text::bigint
+                         - (((pg_catalog.pg_snapshot_xmax(sn.s)::text::bigint % 4294967296) - i.row_xmin::text::bigint + 4294967296) % 4294967296) end,
+               pg_catalog.pg_snapshot_xmin(sn.s)::text::bigint
         from indexes i
+        cross join snap sn
         left join rolled r on r.root = i.oid
         left join leaves lv on lv.root = i.oid
         left join pg_catalog.pg_stat_user_indexes s on s.indexrelid = i.oid
@@ -2008,6 +2044,9 @@ internal static class HealthTableQueries
             ReferencingKeys = reader.IsDBNull(36) ? 0 : reader.GetInt32(36),
             IsReplicaIdentity = !reader.IsDBNull(37) && reader.GetBoolean(37),
             KeyColumnCollations = reader.IsDBNull(38) ? [] : reader.GetFieldValue<uint[]>(38),
+            Oid = reader.IsDBNull(39) ? 0u : reader.GetFieldValue<uint>(39),
+            RowXid = NullableInt64(reader, 40),
+            SnapshotHorizon = reader.IsDBNull(41) ? 0 : reader.GetInt64(41),
         };
     }
 
