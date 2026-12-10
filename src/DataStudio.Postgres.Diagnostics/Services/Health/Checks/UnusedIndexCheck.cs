@@ -51,17 +51,22 @@ internal sealed record UnusedIndexFacts(
 
     /// <summary>
     /// The previous regular sweep's recorded horizon (<see cref="UnusedIndexCheck.HorizonSeries" />: that read's snapshot horizon, raised past the
-    /// newest index row it saw), or <see langword="null" />
-    /// at the process's first sweep of the database: nothing is then flagged as appearing (#181). T05's own; <see cref="UnusedIndexCheck.Select" />
-    /// never reads it.
+    /// newest index row it saw), or <see langword="null" /> at the process's first sweep of the database: nothing is then flagged as appearing
+    /// (#181). T05's own; <see cref="UnusedIndexCheck.Select" /> never reads it.
     /// </summary>
     public long? PreviousHorizon { get; init; }
 
     /// <summary>
-    /// When the advisor first saw each index it is watching, by OID (<see cref="UnusedIndexCheck.WatchSeries" />). T05's own; empty in a unit test
-    /// without a history.
+    /// When the advisor first saw each index it is still watching, by OID (<see cref="UnusedIndexCheck.WatchSeries" />): the sightings the
+    /// previous sweep wrote too, which this sweep refreshes while the index stays unscanned. T05's own; empty in a unit test without a history.
     /// </summary>
     public IReadOnlyDictionary<uint, DateTimeOffset> Watched { get; init; } = new Dictionary<uint, DateTimeOffset>();
+
+    /// <summary>
+    /// Whether the statistics window this sweep reads says the counters were reset: the sightings are then not refreshed, and lapse
+    /// (<see cref="UnusedIndexCheck.Sample" />). T05's own.
+    /// </summary>
+    public bool CountersReset { get; init; }
 
     /// <summary>The indexes of the tables locked for a schema change, read but not judged: <see cref="UnusedIndexCheck.Sample" /> still sights a new one. T05's own.</summary>
     public IReadOnlyList<IndexFacts> LockedIndexes { get; init; } = [];
@@ -169,9 +174,10 @@ internal readonly record struct ServerShape(bool Aurora, bool InRecovery);
 /// <b>An index the advisor saw appear is judged from the sweep that first saw it</b> (#181). A created index's counters begin at its
 /// creation, but T05 judges on the database's window, so an index created two days ago would read "unused in 30 days". Nothing in the
 /// catalog dates an index (its row's <c>xmin</c> is a transaction number; a time needs <c>track_commit_timestamp</c>), so each sweep
-/// records its index read's snapshot horizon, raised past the newest index row it saw (<see cref="HorizonSeries" />), and an index whose row was written at or after the previous
-/// sweep's horizon is sighted (<see cref="WatchSeries" />) and, never scanned, not judged until it has been watched for 7 days. An
-/// index present at the process's first sweep keeps the counters' whole window: the history is in memory.
+/// records its index read's snapshot horizon, raised past the newest index row it saw (<see cref="HorizonSeries" />), and an index whose row
+/// was written at or after the previous sweep's horizon is sighted (<see cref="WatchSeries" />) and, never scanned, not judged until it has
+/// been watched for 7 days. The sighting is refreshed while the index stays unscanned, so the finding can say since when. An index present
+/// at the process's first sweep keeps the counters' whole window: the history is in memory.
 /// </para>
 /// </remarks>
 [HealthCheck("T05", HealthArea.Tables, HealthCostTier.Catalog, "Unused index on a write-heavy table")]
@@ -203,6 +209,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             LockedIndexes = read.LockedIndexes,
             PreviousHorizon = history.Trend(HorizonSeries).Latest is { } horizon ? (long) horizon : null,
             Watched = WatchedIn(history),
+            CountersReset = selection.Usage is { } usage && StatisticsWindow.Compute(usage.Reading, history).LooksReset,
         };
     }
 
@@ -236,16 +243,28 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             : history.Read(context.StoreKey, HealthHistory.RingOf(context.DatabaseId, HealthSweepKind.Regular)).VisibleAt(OwnGate);
     }
 
-    /// <summary>When the history first saw each index T05 is watching, by OID.</summary>
+    /// <summary>
+    /// When the history first saw each index T05 is still watching, by OID: the sightings the previous sweep wrote too. One it did not write -
+    /// this sweep did not refresh it, because the index had been scanned or the counters reset - has lapsed, and is never taken up again.
+    /// </summary>
     internal static IReadOnlyDictionary<uint, DateTimeOffset> WatchedIn(HealthHistoryView history)
     {
         ArgumentNullException.ThrowIfNull(history);
 
         Dictionary<uint, DateTimeOffset> watched = [];
+        HealthTrend horizons = history.Trend(HorizonSeries);
+
+        if (horizons.Points.Count == 0)
+        {
+            return watched;
+        }
+
+        DateTimeOffset previous = horizons.Points[^1].At;
 
         foreach ((string series, HealthSighting sighting) in history.Sightings)
         {
-            if (series.StartsWith(WatchSeries, StringComparison.Ordinal)
+            if (sighting.Last >= previous
+                && series.StartsWith(WatchSeries, StringComparison.Ordinal)
                 && uint.TryParse(series.AsSpan(WatchSeries.Length), NumberStyles.None, CultureInfo.InvariantCulture, out uint oid))
             {
                 watched[oid] = sighting.First;
@@ -255,11 +274,19 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         return watched;
     }
 
+    /// <summary>
+    /// How many sightings T05 refreshes in one sweep: the ones with the newest first-seen time. The others lapse, and their findings use the
+    /// whole window's words.
+    /// </summary>
+    public const int WatchedCapacity = 256;
+
     /// <inheritdoc />
     /// <remarks>
-    /// The read's snapshot horizon, raised past the newest index row it saw (<see cref="HorizonSeries" />), and a sighting for each index the advisor has just seen appear (its row was written at or after the previous
-    /// sweep's horizon) or is still watching (first seen less than <see cref="UsageGuard.MinimumWindow" /> ago): a judged table's or a locked
-    /// one's. The sighting outlives the ring and is refreshed every sweep for 7 days, then left to lapse (#181).
+    /// The horizon (<see cref="HorizonSeries" />: the read's snapshot horizon, raised past the newest index row it saw), and a sighting for
+    /// each index the advisor has just seen appear (its row was written at or after the previous sweep's horizon) or is still watching: a judged
+    /// table's or a locked one's. A sighting outlives the ring and is refreshed at every sweep while its index stays unscanned, so its first
+    /// time stays the first sighting; it stops at the first scan or at counters that look reset, and then lapses. At most
+    /// <see cref="WatchedCapacity" /> are written: the ones first seen most recently (#181).
     /// </remarks>
     public override IEnumerable<HealthSamplePart> Sample(UnusedIndexFacts facts)
     {
@@ -286,19 +313,36 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
 
         yield return new HealthSamplePart(HorizonSeries, next);
 
-        HashSet<uint> written = [];
+        Dictionary<uint, DateTimeOffset> sighted = [];
 
         foreach (IndexFacts index in all)
         {
             uint oid = index.Row.Oid;
 
-            bool appeared = facts.PreviousHorizon is { } horizon && index.Row.RowXid is { } xid && xid >= horizon;
-            bool watching = facts.Watched.TryGetValue(oid, out DateTimeOffset first) && facts.ReadAt - first < UsageGuard.MinimumWindow;
-
-            if ((appeared || watching) && written.Add(oid))
+            if (sighted.ContainsKey(oid))
             {
-                yield return new HealthSamplePart(WatchSeries + oid.ToString(CultureInfo.InvariantCulture), 1) { Remembered = true };
+                continue;
             }
+
+            bool appeared = facts.PreviousHorizon is { } horizon && index.Row.RowXid is { } xid && xid >= horizon;
+
+            if (facts.Watched.TryGetValue(oid, out DateTimeOffset first))
+            {
+                // Refreshed while it is still never scanned and the counters have not been reset: the sighting keeps its first time.
+                if (index.Row.Scans == 0 && !facts.CountersReset)
+                {
+                    sighted[oid] = first;
+                }
+            }
+            else if (appeared)
+            {
+                sighted[oid] = facts.ReadAt;
+            }
+        }
+
+        foreach ((uint oid, _) in sighted.OrderByDescending(static x => x.Value).ThenBy(static x => x.Key).Take(WatchedCapacity))
+        {
+            yield return new HealthSamplePart(WatchSeries + oid.ToString(CultureInfo.InvariantCulture), 1) { Remembered = true };
         }
     }
 

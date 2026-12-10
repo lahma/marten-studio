@@ -309,14 +309,17 @@ same sweep, so they agree.
 read "No query has used it in 30 days of statistics", though it has had two days to be used. Nothing in the catalog dates an
 index: its `pg_class` row's `xmin` is a transaction number, not a time, and turning it into one needs `track_commit_timestamp`,
 which is off by default. A `REINDEX CONCURRENTLY` swaps in a new OID and copies the counters, and a plain `REINDEX` keeps both,
-so only a created or re-created index has a short window. So the advisor dates an index by its own history: each sweep records
-the oldest transaction still running when it read the indexes, raised past the newest index it saw, and an index whose row was
-written at or after the previous sweep's record appeared since. (Raised, because a transaction older than an index that is still
-running holds that record back, and an index a sweep saw must never read as having appeared since it.) An index nothing has scanned that the advisor first saw less than 7 days ago is not reported,
-and the row counts them: "1 index nothing has scanned is not judged yet: the advisor first saw it less than 7 days ago, and
-nothing records when an index was created, so it is judged once it has been watched for 7 days." Once it has been watched for 7
+so only a created or re-created index has a short window. So the advisor dates an index by its own history: each sweep records the oldest transaction still running when it read the
+indexes, raised past the newest index it saw, and an index whose row was written at or after the previous sweep's record appeared
+since. (Raised, because a transaction older than an index that is still running holds that record back, and an index a sweep saw
+must never read as having appeared since it.) An index nothing has scanned that the advisor first saw less than 7 days ago is not
+reported, and the row counts them: "1 index nothing has scanned is not judged yet: the advisor first saw it less than 7 days ago,
+and nothing records when an index was created, so it is judged once it has been watched for 7 days." Once it has been watched for 7
 days it is judged, the finding says "No query has used it since ..., when the advisor first saw it", and its evidence adds
-"Watched since". An index last scanned more than 30 days ago (16+) is not subject to this: its last scan proves it was there.
+"Watched since". Those words last while the index stays unscanned: the advisor writes the sighting again at every sweep, so it keeps
+the first time, and stops at the index's first scan or when the counters look reset, after which the sighting lapses. It writes at
+most 256 sightings a sweep, the 256 first seen most recently; past 256 watched indexes the oldest revert to the whole window's words.
+An index last scanned more than 30 days ago (16+) is not subject to this: its last scan proves it was there.
 
 What this catches: an index created, or re-created, while the studio's process watches the database, such as a DBA's
 `CREATE INDEX`, another service's migration or a re-created index. **What it does not:** an index created before the process
