@@ -10,6 +10,7 @@ using NpgsqlTypes;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
+using DataStudio.Marten.Services.Query;
 
 namespace DataStudio.Marten.Internal.Sql;
 
@@ -1112,6 +1113,89 @@ internal static class DocumentQueryBuilder
                                      builder.Add(NpgsqlDbType.Text, text.Value),
             _ => throw new ArgumentException($"{compare.Value.GetType().Name} is not a value the studio can compare."),
         };
+    }
+
+    /// <summary>
+    /// What a search term compares, as <see cref="Comparison" /> and the other builders above write it: the expression the index advisor
+    /// judges (<see cref="DataStudio.Marten.Services.Query.IndexAdvisor.EvaluateOperand" />), or <see langword="null" /> for a term that compares no
+    /// single expression. The SQL itself is built above and does not change: a JSON member the store does not duplicate is read as
+    /// <c>(d.data #&gt;&gt; $path)</c>, with the path a <c>text[]</c> parameter that a custom plan folds into a constant.
+    /// </summary>
+    /// <param name="table">The document table.</param>
+    /// <param name="predicate">The term.</param>
+    internal static JsonOperand? SearchOperand(DocumentTableInfo table, DocumentPredicate predicate)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(predicate);
+
+        switch (predicate)
+        {
+            case DocumentPredicate.FieldCompare compare:
+            {
+                var duplicated = table.FindDuplicated(compare.Path);
+                var use = compare.Value is SearchValue.Null
+                    ? JsonIndexUse.Equality
+                    : compare.Operator switch
+                    {
+                        ComparisonOperator.Equal => JsonIndexUse.Equality,
+                        ComparisonOperator.NotEqual => JsonIndexUse.NotEqual,
+                        _ => JsonIndexUse.Range,
+                    };
+                var subject = string.Join('.', compare.Path);
+
+                if (duplicated is not null && (compare.Value is SearchValue.Null || TryConvert(duplicated.DbType, compare.Value, out _)))
+                {
+                    return new JsonOperand(subject, compare.Path, duplicated.ColumnName, use, null) { Column = duplicated.ColumnName };
+                }
+
+                var cast = compare.Value switch
+                {
+                    SearchValue.Number => "::numeric",
+                    SearchValue.Timestamp => "::timestamptz",
+                    SearchValue.Boolean => "::boolean",
+                    _ => string.Empty,
+                };
+
+                return new JsonOperand(subject, compare.Path, "(" + (Alias + ".data") + " #>> " + ArrayLiteral(compare.Path) + ")" + cast, use, null);
+            }
+
+            case DocumentPredicate.FieldLike like:
+            {
+                var duplicated = table.FindDuplicated(like.Path);
+                var subject = string.Join('.', like.Path);
+
+                return duplicated is not null && IsTextual(duplicated.DbType)
+                    ? new JsonOperand(subject, like.Path, duplicated.ColumnName, JsonIndexUse.Pattern, null) { Column = duplicated.ColumnName }
+                    : new JsonOperand(subject, like.Path, "(" + (Alias + ".data") + " #>> " + ArrayLiteral(like.Path) + ")", JsonIndexUse.Pattern, null);
+            }
+
+            case DocumentPredicate.Contains:
+                return new JsonOperand("data", [], (Alias + ".data"), JsonIndexUse.Containment, null);
+
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// A <c>text[]</c> literal as Postgres prints one, for what the studio compares a path as: <c>'{A,"B C"}'</c> - an element is double-quoted when it
+    /// is empty, holds a brace, a comma, a double quote, a backslash or whitespace, or reads <c>NULL</c>; inside the quotes a backslash and a double
+    /// quote are escaped, and a single quote is doubled. Text for a verdict's sentence and comparison, never SQL the studio runs.
+    /// </summary>
+    internal static string ArrayLiteral(IReadOnlyList<string> path)
+    {
+        var elements = new List<string>(path.Count);
+
+        foreach (var segment in path)
+        {
+            var quoted = segment.Length == 0
+                || string.Equals(segment, "NULL", StringComparison.OrdinalIgnoreCase)
+                || segment.Any(static c => c is '{' or '}' or ',' or '"' or '\\' || char.IsWhiteSpace(c));
+
+            elements.Add(quoted ? "\"" + segment.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\"" : segment);
+        }
+
+        return "'{" + string.Join(',', elements).Replace("'", "''", StringComparison.Ordinal) + "}'";
     }
 
     private static string SortExpression(DocumentTableInfo table, DocumentColumn sort, ParameterBuilder builder) =>

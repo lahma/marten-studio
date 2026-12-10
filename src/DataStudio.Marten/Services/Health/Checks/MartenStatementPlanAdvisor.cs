@@ -46,7 +46,9 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
             // A use of the JSON is judged by the expression the filter compares; a duplicated column by its name, as the Query page does.
             IndexVerdict verdict = read.Operands[i] is { } operand
                 ? IndexAdvisor.EvaluateOperand(info, onTable, operand, filter)
-                : IndexAdvisor.Evaluate(info, onTable, predicate);
+                : predicate is DocumentPredicate.FieldCompare byName && info.FindDuplicated(byName.Path) is { } column
+                    ? IndexAdvisor.EvaluateDuplicatedColumn(info, onTable, column)
+                    : IndexAdvisor.Evaluate(info, onTable, predicate);
 
             if (verdict.Level != IndexVerdictLevel.Green && verdict.Suggestion is { } suggestion)
             {
@@ -64,7 +66,7 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
     {
         /// <summary>
         /// What each of <see cref="Members" /> compares, in the same order: the expression the filter wrote around a use of the JSON, or
-        /// <see langword="null" /> for a duplicated column found by its name, which is judged by <see cref="IndexAdvisor.Evaluate(DocumentTableInfo, IReadOnlyList{StoreIndex}, DocumentPredicate)" />.
+        /// <see langword="null" /> for a duplicated column found by its name, which is judged by <see cref="IndexAdvisor.Evaluate(DocumentTableInfo, IReadOnlyList{PostgresIndex}, DocumentPredicate)" />.
         /// </summary>
         public IReadOnlyList<JsonOperand?> Operands { get; init; } = [];
     }

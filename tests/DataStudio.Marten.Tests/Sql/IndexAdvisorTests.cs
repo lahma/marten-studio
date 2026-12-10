@@ -127,13 +127,116 @@ public class IndexAdvisorTests
         verdict.Reason.Should().Contain("containment (@>)");
     }
 
+    /// <summary>
+    /// PL-4, on purpose (this was <c>A_computed_index_on_the_same_path_is_green</c>, which pinned the fault): the search compares
+    /// <c>(d.data #&gt;&gt; '{Profile,Nickname}')</c>, and an index serves a filter on exactly the expression it starts with, so Marten's
+    /// computed index on <c>data -&gt; 'Profile' -&gt;&gt; 'Nickname'</c> is not used (measured on PostgreSQL 15 and 18: a sequential scan).
+    /// </summary>
     [Fact]
-    public void A_computed_index_on_the_same_path_is_green()
+    public void A_computed_index_does_not_serve_the_searchs_path_comparison()
     {
         var verdict = Evaluate("Profile.Nickname = bob", [ComputedNicknameIndex]);
 
+        verdict.Level.ToString().Should().Be("Red");
+        verdict.Reason.Should().Be(
+            "Profile.Nickname is compared as (d.data #>> '{Profile,Nickname}'), which the index index_0 does not serve: "
+            + "an index serves a filter on exactly the expression it starts with.");
+        verdict.Suggestion.Should().Be("options.Schema.For<SqlTestCustomer>().Duplicate(x => x.Profile.Nickname);");
+    }
+
+    [Fact]
+    public void An_index_on_the_path_expression_the_search_compares_makes_it_green()
+    {
+        const string onPath =
+            "CREATE INDEX i ON studio_sql.mt_doc_sqltestcustomer USING btree (((data #>> '{Profile,Nickname}'::text[])))";
+
+        var verdict = Evaluate("Profile.Nickname = bob", [onPath]);
+
         verdict.Level.ToString().Should().Be("Green");
-        verdict.Reason.Should().Contain("computed index");
+        verdict.Reason.Should().Be("The index index_0 serves this comparison.");
+    }
+
+    [Fact]
+    public void A_number_compared_through_the_path_is_not_served_by_Martens_cast_index()
+    {
+        const string castIndex =
+            "CREATE INDEX i ON studio_sql.mt_doc_sqltestcustomer USING btree ((((data ->> 'Score'::text))::integer))";
+        const string onPathCast =
+            "CREATE INDEX i ON studio_sql.mt_doc_sqltestcustomer USING btree ((((data #>> '{Score}'::text[]))::numeric))";
+
+        Evaluate("Score > 5", [castIndex]).Level.ToString().Should().Be("Red");
+        Evaluate("Score > 5", [onPathCast]).Level.ToString().Should().Be("Green");
+        Evaluate("Score < 5", [onPathCast]).Level.ToString().Should().Be("Green", "a bare b-tree serves a range");
+    }
+
+    [Fact]
+    public void Containment_is_red_beside_only_a_member_GIN_index_and_amber_beside_a_partial_one()
+    {
+        const string member =
+            "CREATE INDEX i ON studio_sql.mt_doc_sqltestcustomer USING gin (((data -> 'Children'::text)) jsonb_path_ops)";
+        const string partial =
+            "CREATE INDEX i ON studio_sql.mt_doc_sqltestcustomer USING gin (data jsonb_path_ops) WHERE (mt_deleted = false)";
+
+        var onMember = Evaluate("""@> {"vip":true}""", [member]);
+
+        onMember.Level.ToString().Should().Be("Red");
+        onMember.Suggestion.Should().Be("options.Schema.For<SqlTestCustomer>().GinIndexJsonData();");
+
+        var onPartial = Evaluate("""@> {"vip":true}""", [partial]);
+
+        onPartial.Level.ToString().Should().Be("Amber");
+        onPartial.Reason.Should().Be(
+            "The index index_0 serves this containment test only where its condition ((mt_deleted = false)) holds, which the studio cannot tell of this statement.");
+    }
+
+    [Fact]
+    public void A_not_equal_test_on_a_duplicated_column_is_red_whatever_the_index()
+    {
+        var table = SqlTestTables.FullyFeatured();
+        StoreIndex[] indexes = [new StoreIndex("e", EmailIndex)];
+
+        var verdict = IndexAdvisor.Evaluate(table, indexes, new DocumentPredicate.FieldCompare(["email"], ComparisonOperator.NotEqual, new SearchValue.Text("x")));
+
+        verdict.Level.ToString().Should().Be("Red");
+        verdict.Reason.Should().Be("A not-equal or NOT LIKE test on email reads every row, whatever the index.");
+        verdict.Suggestion.Should().BeNull();
+
+        IndexAdvisor.Evaluate(table, indexes, new DocumentPredicate.FieldCompare(["email"], ComparisonOperator.NotEqual, new SearchValue.Null()))
+            .Level.ToString().Should().Be("Green", "is not null reads the column the index leads with");
+    }
+
+    [Fact]
+    public void The_search_compares_a_path_as_the_text_array_Postgres_prints_it()
+    {
+        DocumentQueryBuilder.ArrayLiteral(["Email"]).Should().Be("'{Email}'");
+        DocumentQueryBuilder.ArrayLiteral(["A", "B"]).Should().Be("'{A,B}'");
+        DocumentQueryBuilder.ArrayLiteral(["a,b", "c\"d", "e f", "g'h", "NULL", "null", "", "back\\slash", "{x}", "plain"]).Should().Be(
+            "'{\"a,b\",\"c\\\"d\",\"e f\",g''h,\"NULL\",\"null\",\"\",\"back\\\\slash\",\"{x}\",plain}'");
+        DocumentQueryBuilder.ArrayLiteral(["it's a"]).Should().Be("'{\"it''s a\"}'");
+    }
+
+    [Fact]
+    public void The_search_names_the_expression_it_compares()
+    {
+        var table = SqlTestTables.FullyFeatured();
+
+        DocumentQueryBuilder.SearchOperand(table, new DocumentPredicate.FieldCompare(["Name"], ComparisonOperator.Equal, new SearchValue.Text("a")))!
+            .Expression.Should().Be("(d.data #>> '{Name}')");
+        DocumentQueryBuilder.SearchOperand(table, new DocumentPredicate.FieldCompare(["Score"], ComparisonOperator.GreaterThan, new SearchValue.Number(5)))!
+            .Expression.Should().Be("(d.data #>> '{Score}')::numeric");
+        DocumentQueryBuilder.SearchOperand(table, new DocumentPredicate.FieldCompare(["Seen"], ComparisonOperator.Equal, new SearchValue.Boolean(true)))!
+            .Expression.Should().Be("(d.data #>> '{Seen}')::boolean");
+        DocumentQueryBuilder.SearchOperand(table, new DocumentPredicate.FieldCompare(["Born"], ComparisonOperator.Equal, new SearchValue.Timestamp(DateTimeOffset.UnixEpoch)))!
+            .Expression.Should().Be("(d.data #>> '{Born}')::timestamptz");
+
+        JsonOperand column = DocumentQueryBuilder.SearchOperand(table, new DocumentPredicate.FieldCompare(["Email"], ComparisonOperator.Equal, new SearchValue.Text("a")))!;
+
+        column.Column.Should().Be("email");
+        column.Expression.Should().Be("email");
+        DocumentQueryBuilder.SearchOperand(table, new DocumentPredicate.FieldCompare(["OrderCount"], ComparisonOperator.Equal, new SearchValue.Text("many")))!
+            .Column.Should().BeNull("a literal the column cannot take is compared through the JSON, as the SQL does");
+        DocumentQueryBuilder.SearchOperand(table, new DocumentPredicate.Contains("{}"))!.Use.Should().Be(JsonIndexUse.Containment);
+        DocumentQueryBuilder.SearchOperand(table, new DocumentPredicate.FreeText("x")).Should().BeNull();
     }
 
     /// <summary>
