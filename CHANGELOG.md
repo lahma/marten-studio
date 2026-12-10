@@ -2,6 +2,12 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Postgres and Marten modules and the engine:** T15, the database browser's Keys badge and T05's guard for an index a foreign key
+  needs no longer count an index whose column has another collation than the table's column - the lookup compares in the column's own
+  collation and Postgres uses no other, not even the database's own named explicitly - and a key whose lookup casts its column, such as an
+  `integer` column pointing at `numeric`, is reported as having no usable index, with no remedy, the cast it compares through, and what
+  would serve it; the T15 what-if is not offered for it (#179, every release since 0.5).
+- **Fix, SQLite module:** the Keys badge counts an index only in the referenced key's collation, which SQLite's lookup compares in (#179).
 - **Fix, Marten module, index advice:** the Documents search, LINQ mode, T02's statement advisor and P26 judge the expression each statement
   compares, by the index's access method, operator class, collation and partial predicate (#186). LINQ mode tells `x.Name.ToLower()` from
   `x.Name` and leaves a collection's element tests to the plan; a `LIKE` prefix is said to need `text_pattern_ops`, the C collation or a
