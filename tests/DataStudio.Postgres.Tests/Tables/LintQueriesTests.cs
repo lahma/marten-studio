@@ -142,14 +142,19 @@ public partial class LintQueriesTests
         // #182 and REVIEW-FK-3 B1: the widths are one scalar lookup per key column, as before, because the planner turns each into index
         // lookups on pg_class, pg_attribute and pg_statistic; a set-based join to pg_stats inside the correlated subplan loads the whole
         // view and rescans it for every key (18.6, 1,202 indexes and 9,924 statistics rows: the read went from about 1.4 s to 3.8 s). Only the
-        // partitions' average is no CTE either (REVIEW-FK-3 B2: a set-based join hashed the whole view, 110 ms on a 140 ms read, growing with the
-        // database's statistics): it is the same per-key lookups, run for a partitioned index's 32 largest partitions alone. No deparse.
+        // partitions' average is no set-based CTE either (REVIEW-FK-3 B2: a join hashed the whole view, 110 ms on a 140 ms read, growing with the
+        // database's statistics): it is the same per-key lookups, run for a partitioned index's 32 largest partitions alone. Those 32 are
+        // picked once per partitioned index, by a narrow `leaves` CTE (B3: a pick that scanned the whole partition tree for every partitioned
+        // index was quadratic in the schema, 165 to 962 ms over 100 partitioned tables of 50 partitions), and `offset 0` keeps the planner
+        // from flattening the lateral, which would run each lookup once per use of the width. No deparse.
         string sql = HealthTableQueries.IndexesSql;
         sql.Should().NotContain("leaf_widths").And.NotContain("own_widths").And.NotContain("parent_widths").And.NotContain("materialized");
-        Regex.Count(sql, @"st\.avg_width").Should().Be(5,
-            "scalar lookups: an own column, an own expression, a partition's column, a partition's expression and the parent's inherited row");
-        Regex.Count(sql, @"\blimit 32\b").Should().Be(1, "the partitions averaged are the 32 largest by the index's reltuples");
-        sql.Should().Contain("order by d0.reltuples desc, d0.oid").And.Contain("where t0.root = i.oid");
+        sql.Should().Contain("leaves as (").And.Contain("[1:32] as relids").And.Contain("order by d.reltuples desc, d.oid")
+            .And.Contain("left join leaves lv on lv.root = i.oid").And.Contain("pg_catalog.unnest(lv.relids) as t(relid)");
+        sql.Should().NotContain("from tree t0").And.NotContain("limit 32");
+        Regex.Count(sql, @"\boffset 0\b").Should().Be(1, "the lateral is not flattened");
+        Regex.Count(sql, @"st\.avg_width").Should().Be(4,
+            "scalar lookups: an own column, an own expression, a partition's (by the column's name) and the parent's inherited row");
         Regex.IsMatch(sql, @"pg_stats\s+\w+\s+on\s+(?:(?!\bjoin\b|\bwhere\b|\bgroup\b)[\s\S])*?\bor\b", RegexOptions.None, TimeSpan.FromSeconds(2))
             .Should().BeFalse("an OR in a pg_stats join measured 2.1 s against 120 ms over 2,000 partitions");
         sql.Should().NotContain("\\", "no backslash in a SQL literal: standard_conforming_strings = off reads it as an escape");
