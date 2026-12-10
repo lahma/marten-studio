@@ -69,10 +69,14 @@ internal sealed class MartenPlanTable
     /// <summary>The declared indexes, as the Query page's index advisor reads them.</summary>
     public IReadOnlyList<StoreIndex> AdvisorIndexes => [.. Indexes.Select(static x => new StoreIndex(x.Name, x.Definition))];
 
-    /// <summary>The declared GIN index over <c>data</c> as a whole, when there is one.</summary>
+    /// <summary>
+    /// The declared GIN index over <c>data</c> as a whole, when there is one: its leading key is <c>data</c> itself, so a GIN index on one
+    /// member (<c>GinIndexJsonDataMember</c>) is not it.
+    /// </summary>
     public MartenDeclaredIndex? GinOnData => Indexes.FirstOrDefault(static x =>
-        x.Definition.Contains("using gin", StringComparison.OrdinalIgnoreCase)
-        && x.Definition.Contains("(data", StringComparison.OrdinalIgnoreCase));
+        JsonIndexExpression.Method(x.Definition) == "gin"
+        && JsonIndexExpression.LeadingKey(x, false) is { } key
+        && JsonIndexExpression.Normalize(key) == "data");
 
     /// <summary>
     /// The member a JSON path names, written as a <c>StoreOptions</c> lambda body (<c>Address.City</c>) - or <see langword="null" />

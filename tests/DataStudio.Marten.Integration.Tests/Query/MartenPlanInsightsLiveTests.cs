@@ -1,10 +1,30 @@
 using DataStudio.Marten.Services.Query;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Query;
+using Marten;
+using Marten.Schema;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace DataStudio.Marten.Integration.Tests.Query;
+
+/// <summary>A document with a member to compare, a collection of strings and a child collection: the shapes #186 judges.</summary>
+public class PlanLiveDoc
+{
+    public string Id { get; set; } = string.Empty;
+
+    public string Email { get; set; } = string.Empty;
+
+    public List<string> Tags { get; set; } = [];
+
+    public List<PlanLiveChild> Children { get; set; } = [];
+}
+
+/// <summary>An element of <see cref="PlanLiveDoc.Children" />.</summary>
+public class PlanLiveChild
+{
+    public string Name { get; set; } = string.Empty;
+}
 
 /// <summary>
 /// 1.0-P3C: Data Studio's plan insights on a real store. A real document query is explained through the Plan page's own service
@@ -119,6 +139,146 @@ public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
 
         contribution.Findings.Should().BeEmpty();
         string.Join(" ", contribution.NotJudged.Select(static x => x.Title)).Should().NotContain("QueryTag");
+    }
+
+    // -----------------------------------------------------------------------------------------------
+    // #186: an index counts only when it starts with exactly the expression the filter tests
+    // -----------------------------------------------------------------------------------------------
+
+    private async Task SeedLiveDocsAsync(QueryHarness harness)
+    {
+        await harness.Store.BulkInsertAsync(
+            Enumerable.Range(0, LargeTable).Select(static i => new PlanLiveDoc
+            {
+                Id = "doc-" + i,
+                Email = "e" + i + "@x",
+                Tags = ["t" + i],
+                Children = [new PlanLiveChild { Name = "c" + i }],
+            }).ToList(),
+            cancellation: Token);
+
+        // The planner chooses an index by the table's statistics, which a table this new has not got yet.
+        await AnalyzeAndReadEstimateAsync(harness.Schema, "mt_doc_planlivedoc");
+    }
+
+    private static async Task<(QueryPlan Plan, PlanContribution Contribution)> JudgeAsync(QueryHarness harness, string where)
+    {
+        IReadOnlyList<QueryDocumentTypeInfo> types = await harness.Queries.ListDocumentTypesAsync(harness.Scope, Token);
+        string table = types.Single(static x => x.TypeName == nameof(PlanLiveDoc)).QualifiedTableName;
+
+        PlanRunResult result = await harness.Console.PlanAsync(
+            harness.Scope,
+            new PlanRunRequest("select data from " + table + " as d where " + where, PlanMode.Analyze) { Options = PlanOptions.PageDefault },
+            Token);
+
+        result.Succeeded.Should().BeTrue(result.Error?.MessageText);
+
+        QueryPlan plan = QueryPlanReader.Read(result.PlanJson).Plan!;
+        IPlanInsightContributor contributor = harness.Services.GetServices<IPlanInsightContributor>().Single();
+
+        return (plan, await contributor.ContributeAsync(plan, new PlanInsightContext(harness.Scope, null), Token));
+    }
+
+    [PostgresFact]
+    public async Task Marten_writes_the_SQL_the_member_operators_are_read_from()
+    {
+        if (!DockerAvailability.IsAvailable)
+        {
+            return;
+        }
+
+        await using QueryHarness harness = await QueryHarness.CreateAsync(fixture, "planinsightsmarten");
+        await using IQuerySession session = harness.Store.QuerySession();
+
+        IList<string> wanted = ["t5", "t6"];
+
+        session.Query<PlanLiveDoc>().Where(x => x.Tags.IsOneOf(wanted)).ToCommand().CommandText
+            .Should().Contain("CAST(d.data ->> 'Tags' as jsonb) ?| ");
+        session.Query<PlanLiveDoc>().Where(x => x.Children.Any(c => c.Name == "c5")).ToCommand().CommandText
+            .Should().Contain("d.data -> 'Children' @> ");
+    }
+
+    [PostgresFact]
+    public async Task A_lower_index_does_not_serve_a_plain_comparison_but_serves_the_lower_one()
+    {
+        if (!DockerAvailability.IsAvailable)
+        {
+            return;
+        }
+
+        await using QueryHarness harness = await QueryHarness.CreateAsync(
+            fixture, "planinsightslower", configureStore: static options => options.Schema.For<PlanLiveDoc>().Index(x => x.Email, i => i.Casing = ComputedIndex.Casings.Lower));
+
+        await SeedLiveDocsAsync(harness);
+        await harness.Store.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
+
+        (QueryPlan plain, PlanContribution plainFindings) = await JudgeAsync(harness, "d.data ->> 'Email' = 'e5@x'");
+
+        plain.Nodes.Should().Contain(static x => x.NodeType == "Seq Scan" && x.RelationName == "mt_doc_planlivedoc", "the index is on lower(...), not on the member");
+        plainFindings.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26")
+            .Which.Remedy.Should().Contain("which does not serve this filter: an index serves a filter on exactly the expression it starts with.");
+
+        (QueryPlan lowered, PlanContribution quiet) = await JudgeAsync(harness, "lower(d.data ->> 'Email') = 'e5@x'");
+
+        lowered.Nodes.Should().NotContain(static x => x.NodeType == "Seq Scan");
+        quiet.Findings.Should().NotContain(static x => x.Insight.Code == "P26");
+    }
+
+    [PostgresFact]
+    public async Task A_member_GIN_index_serves_containment_on_the_member_and_not_on_the_whole_document()
+    {
+        if (!DockerAvailability.IsAvailable)
+        {
+            return;
+        }
+
+        const string children = "d.data -> 'Children' @> '[{\"Name\":\"c5\"}]'";
+
+        await using (QueryHarness bare = await QueryHarness.CreateAsync(fixture, "planinsightsginbare"))
+        {
+            await SeedLiveDocsAsync(bare);
+
+            (_, PlanContribution contribution) = await JudgeAsync(bare, children);
+
+            contribution.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26")
+                .Which.Remedy.Should().Contain("options.Schema.For<PlanLiveDoc>().GinIndexJsonDataMember(x => x.Children);");
+        }
+
+        await using QueryHarness member = await QueryHarness.CreateAsync(
+            fixture, "planinsightsginmember", configureStore: static options => options.Schema.For<PlanLiveDoc>().GinIndexJsonDataMember(x => x.Children));
+
+        await SeedLiveDocsAsync(member);
+        await member.Store.Storage.ApplyAllConfiguredChangesToDatabaseAsync();
+
+        (QueryPlan served, PlanContribution quiet) = await JudgeAsync(member, children);
+
+        served.Nodes.Should().NotContain(static x => x.NodeType == "Seq Scan");
+        quiet.Findings.Select(static x => x.Insight.Code).Should().NotContain("P26").And.NotContain("P27");
+
+        (QueryPlan whole, PlanContribution wholeFindings) = await JudgeAsync(member, "d.data @> '{\"Email\":\"e5@x\"}'");
+
+        whole.Nodes.Should().Contain(static x => x.NodeType == "Seq Scan", "a GIN index on one member does not serve containment on the whole document");
+        wholeFindings.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26").Which.Remedy.Should().Contain("GinIndexJsonData();");
+        wholeFindings.Findings.Should().NotContain(static x => x.Insight.Code == "P27");
+    }
+
+    [PostgresFact]
+    public async Task A_key_existence_test_on_a_member_says_why_no_line_serves_it()
+    {
+        if (!DockerAvailability.IsAvailable)
+        {
+            return;
+        }
+
+        await using QueryHarness harness = await QueryHarness.CreateAsync(fixture, "planinsightskeys");
+
+        await SeedLiveDocsAsync(harness);
+
+        (_, PlanContribution contribution) = await JudgeAsync(harness, "CAST(d.data ->> 'Tags' as jsonb) ?| array['t5','t6']");
+
+        PlanInsightFinding finding = contribution.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26").Subject;
+        finding.Message.Should().Contain("a key-existence test (?) on Tags");
+        finding.Remedy.Should().Contain("the studio has no line to offer").And.NotContain("Index(x => x.Tags)");
     }
 
     private async Task<double> AnalyzeAndReadEstimateAsync(string schema, string table)
