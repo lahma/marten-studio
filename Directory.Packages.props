@@ -160,7 +160,8 @@
     Since 2026-11-28 the latest tested is 11.0.0, which removed NpgsqlConnectionStringBuilder.Multiplexing (the studio
     reads the keyword instead: NpgsqlMultiplexing) and whose net10.0 asset asks for 11.0.0 of two packages,
     Microsoft.Extensions.DependencyInjection.Abstractions and Microsoft.Extensions.Logging.Abstractions; the five
-    Microsoft.Extensions rows below take 11.0.0 in that pass (DataStudioExtensionsVersion).
+    Microsoft.Extensions rows below take DataStudioExtensionsLatest in that pass (DataStudioExtensionsVersion): 11.0.1 since
+    2026-12-10, since 11.0.0's System.Text.Json has CVE-2026-128145, which NuGet's audit fails the worker sample's restore on.
 
     DataStudioNpgsqlVersion is what those projects restore. Empty means the floor. Pack packs
     The Postgres module at the floor only: the build's Pack target and src/DataStudio.Postgres/DataStudio.Postgres.csproj
@@ -183,7 +184,7 @@
   -->
   <PropertyGroup Label="Microsoft.Extensions version">
     <DataStudioExtensionsFloor>10.0.0</DataStudioExtensionsFloor>
-    <DataStudioExtensionsLatest>11.0.0</DataStudioExtensionsLatest>
+    <DataStudioExtensionsLatest>11.0.1</DataStudioExtensionsLatest>
     <DataStudioExtensionsVersion Condition="'$(DataStudioExtensionsVersion)' == ''">$(DataStudioExtensionsFloor)</DataStudioExtensionsVersion>
   </PropertyGroup>
 
