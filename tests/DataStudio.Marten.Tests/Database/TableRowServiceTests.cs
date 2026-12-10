@@ -497,6 +497,105 @@ public class TableRowServiceTests
             .Should().Contain("never analysed");
     }
 
+    private static CatalogIndex Partial(string name, string key, IReadOnlyList<string>? notNullColumns) =>
+        new(name, "create index " + name, false, false, true, true, false, [key], NotNullColumns: notNullColumns);
+
+    private static string? InboundReason(params CatalogIndex[] indexes)
+    {
+        CatalogRelationDetail child = TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: 5_000_000, schema: "legacy", name: "child"), indexes);
+
+        return TableRowService.UnindexedInboundCount(child, ["parent_id"], 100_000, DataStudio.Marten.Services.MartenText.Instance);
+    }
+
+    [Fact]
+    public void A_large_pointing_table_is_counted_through_a_partial_index_that_leaves_out_only_NULL_keys()
+    {
+        InboundReason(Partial("child_parent_id", "parent_id", ["parent_id"])).Should().BeNull("the count compares the key with =, which never matches a NULL");
+        InboundReason(Partial("child_parent_id", "parent_id", null)).Should().Contain("no index leads with parent_id", "a predicate that is not an IS NOT NULL test leaves out rows the count needs");
+        InboundReason(Partial("child_parent_id", "parent_id", ["other_id"])).Should().NotBeNull("the index also leaves out rows by another column");
+        InboundReason(Partial("child_parent_id", "parent_id", ["parent_id", "other_id"])).Should().NotBeNull("the key does not compare other_id");
+        InboundReason(Partial("child_parent_id", "parent_id", [])).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void A_two_column_key_is_counted_through_a_partial_index_only_where_every_tested_column_is_in_the_key()
+    {
+        CatalogRelationDetail child = TableRowTestData.Detail(
+            TableRowTestData.Relation(estimatedRows: 5_000_000, schema: "legacy", name: "child"),
+            Partial("child_a", "a", ["a", "b"]));
+
+        TableRowService.UnindexedInboundCount(child, ["a", "b"], 100_000, DataStudio.Marten.Services.MartenText.Instance).Should().BeNull();
+        TableRowService.UnindexedInboundCount(child, ["a"], 100_000, DataStudio.Marten.Services.MartenText.Instance).Should().NotBeNull();
+    }
+
+    private static (IndexVerdictLevel Level, string Reason) Verdict(string filter, string? sortColumn, params CatalogIndex[] indexes)
+    {
+        CatalogRelationDetail detail = TableRowTestData.Detail(TableRowTestData.Relation(), indexes);
+        IReadOnlyList<DatabaseColumnInfo> columns =
+        [
+            TableRowTestData.Column("id", "bigint", 1, nullable: false),
+            TableRowTestData.Column("a", "bigint", 2),
+            TableRowTestData.Column("b", "bigint", 3),
+            TableRowTestData.Column("parent_id", "bigint", 4),
+        ];
+
+        RowFilterParse parse = RowFilterGrammar.Parse(filter, columns);
+        RowFilterVerdict verdict = TableRowService.BuildVerdict(detail, null, parse, sortColumn, TableRowPagingMode.Offset);
+
+        SearchChip chip = sortColumn is null ? verdict.Chips[0] : verdict.Chips[^1];
+
+        return (chip.Level, chip.Reason);
+    }
+
+    private const string OneColumnGreen = "parent_id leads the index child_parent_id, which leaves out only rows where parent_id is NULL - and a comparison on parent_id never matches NULL.";
+
+    [Theory]
+    [InlineData("parent_id = 7")]
+    [InlineData("parent_id >= 7")]
+    [InlineData("parent_id < 7")]
+    [InlineData("parent_id != 7")]
+    [InlineData("parent_id is:notnull")]
+    public void A_search_that_compares_the_column_is_green_through_a_partial_index_that_leaves_out_only_NULLs(string filter) =>
+        Verdict(filter, null, Partial("child_parent_id", "parent_id", ["parent_id"])).Should().Be((IndexVerdictLevel.Green, OneColumnGreen));
+
+    [Fact]
+    public void A_search_for_NULL_or_with_no_comparison_stays_amber_through_that_index()
+    {
+        CatalogIndex partial = Partial("child_parent_id", "parent_id", ["parent_id"]);
+        const string amber = "parent_id leads the partial index child_parent_id, which serves only the rows its predicate matches.";
+
+        Verdict("parent_id is:null", null, partial).Should().Be((IndexVerdictLevel.Amber, amber));
+        Verdict("", "parent_id", partial).Should().Be((IndexVerdictLevel.Amber, amber), "an unfiltered sort cannot use it");
+        Verdict("a = 1", "parent_id", Partial("child_parent_id", "parent_id", ["parent_id"])).Level.Should().Be(IndexVerdictLevel.Amber, "a term on another column does not compare this one");
+        Verdict("parent_id = 7", null, Partial("child_parent_id", "parent_id", null)).Level.Should().Be(IndexVerdictLevel.Amber, "a predicate that is not an IS NOT NULL test");
+        Verdict("parent_id ~ 7", null, partial).Level.Should().Be(IndexVerdictLevel.Red, "a substring match reads every row");
+    }
+
+    [Fact]
+    public void A_sort_on_the_column_is_green_when_the_filter_compares_it()
+    {
+        Verdict("parent_id >= 7", "parent_id", Partial("child_parent_id", "parent_id", ["parent_id"])).Should().Be((IndexVerdictLevel.Green, OneColumnGreen));
+    }
+
+    [Fact]
+    public void A_partial_index_that_tests_several_columns_is_green_only_for_a_filter_that_compares_each_of_them()
+    {
+        CatalogIndex both = Partial("ix_a", "a", ["a", "b"]);
+
+        Verdict("a = 1", null, both).Level.Should().Be(IndexVerdictLevel.Amber);
+        Verdict("a = 1 b = 2", null, both).Should().Be(
+            (IndexVerdictLevel.Green, "a leads the index ix_a, which leaves out only rows where one of a, b is NULL - and this filter compares each of them, which never matches NULL."));
+    }
+
+    [Fact]
+    public void A_column_header_is_green_for_a_partial_index_that_leaves_out_only_NULLs_of_it()
+    {
+        CatalogRelationDetail detail = TableRowTestData.Detail(TableRowTestData.Relation(), Partial("child_parent_id", "parent_id", ["parent_id"]));
+
+        TableRowService.IndexVerdict(detail, "parent_id", ["parent_id"]).Should().Be((IndexVerdictLevel.Green, OneColumnGreen));
+        TableRowService.IndexVerdict(detail, "parent_id").Level.Should().Be(IndexVerdictLevel.Amber, "a sort with no comparison");
+    }
+
     [Theory]
     [InlineData(30, 5, 10)]
     [InlineData(8, 5, 8)]

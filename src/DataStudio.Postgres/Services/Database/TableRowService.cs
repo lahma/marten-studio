@@ -1459,11 +1459,19 @@ internal sealed class TableRowService : ITableRowService
         List<SearchChip> chips = [];
         IndexVerdictLevel filterLevel = IndexVerdictLevel.Green;
 
+        // The columns the filter compares with an operator that never matches a NULL: what a partial index that leaves out only NULLs of them still serves.
+        HashSet<string> compared =
+        [
+            .. parse.Terms
+                .Where(static x => x.Operator is not (RowFilterOperator.Contains or RowFilterOperator.IsNull))
+                .Select(static x => x.Column),
+        ];
+
         foreach (RowFilterTerm term in parse.Terms)
         {
             (IndexVerdictLevel level, string reason) = term.Operator == RowFilterOperator.Contains
                 ? (IndexVerdictLevel.Red, "A substring match reads the text of every row; no index serves it.")
-                : IndexVerdict(detail, term.Column);
+                : IndexVerdict(detail, term.Column, compared);
 
             chips.Add(new SearchChip(SearchChipKind.Predicate, RowFilterGrammar.Describe(term), level, reason, null));
             filterLevel = level > filterLevel ? level : filterLevel;
@@ -1475,7 +1483,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         (IndexVerdictLevel sortLevel, string sortReason) = sortColumn is { } sorted
-            ? IndexVerdict(detail, sorted)
+            ? IndexVerdict(detail, sorted, compared)
             : mode switch
             {
                 TableRowPagingMode.Key => (IndexVerdictLevel.Green, "The row key's index serves this order."),
@@ -1498,7 +1506,16 @@ internal sealed class TableRowService : ITableRowService
     }
 
     /// <summary>Whether a valid index leads with <paramref name="column" />, and the sentence.</summary>
-    internal static (IndexVerdictLevel Level, string Reason) IndexVerdict(CatalogRelationDetail detail, string column)
+    /// <param name="detail">The relation's catalog detail, whose indexes are read.</param>
+    /// <param name="column">The column searched or sorted on.</param>
+    /// <param name="compared">
+    /// The columns the search compares with an operator that never matches a NULL (<c>=</c>, <c>!=</c>, the orderings, <c>is:notnull</c>), or <see langword="null" /> for none: a partial
+    /// index that leaves out only the NULLs of them serves the search.
+    /// </param>
+    internal static (IndexVerdictLevel Level, string Reason) IndexVerdict(
+        CatalogRelationDetail detail,
+        string column,
+        IReadOnlyCollection<string>? compared = null)
     {
         ArgumentNullException.ThrowIfNull(detail);
 
@@ -1513,6 +1530,17 @@ internal sealed class TableRowService : ITableRowService
         if (leading is not null)
         {
             return (IndexVerdictLevel.Green, column + " leads the index " + leading.Name + ".");
+        }
+
+        CatalogIndex? notNull = detail.Indexes.FirstOrDefault(index => index.IsValid
+            && index.KeyColumns.Count > 0 && string.Equals(index.KeyColumns[0], column, StringComparison.Ordinal)
+            && ServesComparisonsOn(index, compared ?? []));
+
+        if (notNull is { NotNullColumns: { } tested })
+        {
+            return (IndexVerdictLevel.Green, tested.Count == 1
+                ? column + " leads the index " + notNull.Name + ", which leaves out only rows where " + tested[0] + " is NULL - and a comparison on " + tested[0] + " never matches NULL."
+                : column + " leads the index " + notNull.Name + ", which leaves out only rows where one of " + string.Join(", ", tested) + " is NULL - and this filter compares each of them, which never matches NULL.");
         }
 
         CatalogIndex? partial = detail.Indexes.FirstOrDefault(index => index.IsValid
@@ -1579,7 +1607,7 @@ internal sealed class TableRowService : ITableRowService
         foreach (DatabaseColumnInfo column in grant.Columns.OrderBy(static x => x.Position))
         {
             int keyIndex = grant.RowKey is { } key ? IndexOf(key.Columns, column.Name, StringComparison.Ordinal) : -1;
-            (IndexVerdictLevel level, string reason) = IndexVerdict(grant.Relation, column.Name);
+            (IndexVerdictLevel level, string reason) = IndexVerdict(grant.Relation, column.Name, [column.Name]);
 
             columns.Add(new TableRowColumn(
                 column.Name,
@@ -2015,9 +2043,16 @@ internal sealed class TableRowService : ITableRowService
         queryTimeout > TimeSpan.Zero && queryTimeout < ReferenceBudgetCap ? queryTimeout : ReferenceBudgetCap;
 
     /// <summary>
+    /// Whether <paramref name="index" /> is partial only on IS NOT NULL of columns that are all in <paramref name="compared" />: a comparison on one of them never matches a NULL,
+    /// so the rows the index leaves out cannot answer the search. The names are in catalog spelling on both sides, so the comparison is ordinal.
+    /// </summary>
+    private static bool ServesComparisonsOn(CatalogIndex index, IReadOnlyCollection<string> compared) =>
+        index.NotNullColumns is { Count: > 0 } tested && tested.All(x => compared.Contains(x, StringComparer.Ordinal));
+
+    /// <summary>
     /// Why the rows of <paramref name="child" /> that point at a row are not counted - it is larger than
     /// <paramref name="threshold" /> (or, never analysed, larger than a speculative count would scan) and no
-    /// valid, unconditional index leads with one of <paramref name="columns" /> - or <see langword="null" />
+    /// valid index leads with one of <paramref name="columns" />, unconditional or partial only on IS NOT NULL of the key's columns - or <see langword="null" />
     /// when counting them is cheap enough to do.
     /// </summary>
     /// <param name="child">The pointing table's catalog detail, indexes included.</param>
@@ -2043,7 +2078,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         bool indexed = child.Indexes.Any(index => index.IsValid
-            && !index.HasPredicate
+            && (!index.HasPredicate || ServesComparisonsOn(index, columns))
             && index.KeyColumns.Count > 0
             && index.KeyColumns[0] is { } first
             && columns.Contains(first, StringComparer.Ordinal));
