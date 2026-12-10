@@ -2,6 +2,9 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Postgres and Marten modules, plan insight P17:** it is quiet when the table has an index on the same function or cast of the column,
+  read from the index's stored expression without a deparse; it judges only a node that reads 100,000 rows or more, so a one-row lookup's
+  residual `lower(email) = $2` is no longer a Warning; and a domain column cast to its base type is no wrapper (#185).
 - **Fix, Marten module, plan insight P26:** a plain plan the studio planned itself - Query's Mode A and LINQ mode, the console's Explain, the
   Statements drill-in, What if? - is judged by the planner's estimate against the document table's row estimate (`reltuples`, one catalog
   read that locks nothing, under the store policy already checked), as a plan the Plan page runs already was. A small collection, or a
