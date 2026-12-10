@@ -319,7 +319,7 @@ public class DocumentPagingLiveTests(DocumentPagingLiveTests.Fixture fixture)
 
             read.State.Should().Be(DocumentListState.Loaded, read.Error);
             read.SortKey.Should().Be("meta:LastModified");
-            read.Sql.Should().Contain("order by d.\"mt_last_modified\" desc nulls last, d.\"id\"");
+            read.Sql.Should().Contain("order by d.\"mt_last_modified\" desc, d.\"id\"");
 
             foreach (DocumentRow row in read.Rows)
             {

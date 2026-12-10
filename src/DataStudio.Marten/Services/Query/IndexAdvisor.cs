@@ -363,11 +363,18 @@ internal static class IndexAdvisor
                         IndexVerdictLevel.Red, $"{metadata.Column} is not enabled on this collection.", null);
                 }
 
-                var byColumn = ForColumn(indexes, column, testsTenantId && Conjoined(table));
+                var order = (Descending: direction == SortDirection.Descending, NullsFirst: DocumentQueryBuilder.SortsNullsFirst(table, sort, direction));
+                var tenantTested = testsTenantId && Conjoined(table);
+                var byColumn = ForColumn(indexes, column, tenantTested, order);
 
                 if (byColumn.Level == IndexVerdictLevel.Green)
                 {
                     return byColumn with { Reason = $"Sorted by {column}, which an index leads with." };
+                }
+
+                if (MisorderedIndex(indexes, column, tenantTested, order) is { } misordered)
+                {
+                    return Misordered(misordered, column, order);
                 }
 
                 // mt_last_modified is the one metadata column a host can index from StoreOptions, and it
@@ -395,7 +402,15 @@ internal static class IndexAdvisor
 
             case DocumentColumn.Duplicated duplicated:
             {
-                var byColumn = ForColumn(indexes, duplicated.ColumnName, testsTenantId && Conjoined(table));
+                var order = (Descending: direction == SortDirection.Descending, NullsFirst: DocumentQueryBuilder.SortsNullsFirst(table, sort, direction));
+                var tenantTested = testsTenantId && Conjoined(table);
+                var byColumn = ForColumn(indexes, duplicated.ColumnName, tenantTested, order);
+
+                if (byColumn.Level != IndexVerdictLevel.Green
+                    && MisorderedIndex(indexes, duplicated.ColumnName, tenantTested, order) is { } misordered)
+                {
+                    return Misordered(misordered, duplicated.ColumnName, order);
+                }
 
                 return byColumn.Level == IndexVerdictLevel.Green
                     ? byColumn with { Reason = $"Sorted by {duplicated.ColumnName}, which an index leads with." }
@@ -694,7 +709,11 @@ internal static class IndexAdvisor
     /// <c>tenant_id</c> is green too: Marten 10 leads a conjoined type's indexes with <c>tenant_id</c>. Without that test Postgres before 18 does not use such an
     /// index (measured: a sequential scan), so the column only counts as named.
     /// </summary>
-    private static IndexVerdict ForColumn(IReadOnlyList<StoreIndex> indexes, string column, bool testsTenantId = false)
+    private static IndexVerdict ForColumn(
+        IReadOnlyList<StoreIndex> indexes,
+        string column,
+        bool testsTenantId = false,
+        (bool Descending, bool NullsFirst)? order = null)
     {
         var mentioned = false;
 
@@ -703,8 +722,7 @@ internal static class IndexAdvisor
             var definition = index.Definition.ToLowerInvariant();
             var lowered = column.ToLowerInvariant();
 
-            if (string.Equals(LeadingColumn(definition), lowered, StringComparison.Ordinal)
-                || (testsTenantId && LeadingKey(index.Definition, testsTenantId) is { } key && string.Equals(JsonIndexExpression.Normalize(key), lowered, StringComparison.Ordinal)))
+            if (Leads(index, column, testsTenantId) && (order is not { } wanted || Serves(index, column, testsTenantId, wanted)))
             {
                 return new IndexVerdict(IndexVerdictLevel.Green, $"{column} leads the index {index.Name}.", null);
             }
@@ -715,6 +733,78 @@ internal static class IndexAdvisor
         return mentioned
             ? new IndexVerdict(IndexVerdictLevel.Amber, $"{column} is in an index, but does not lead one.", null)
             : new IndexVerdict(IndexVerdictLevel.Red, $"No index covers {column}.", null);
+    }
+
+    /// <summary>Whether the index leads with <paramref name="column" />: its first key, or its second where the first is <c>tenant_id</c> and the statement tests it.</summary>
+    private static bool Leads(StoreIndex index, string column, bool testsTenantId)
+    {
+        var lowered = column.ToLowerInvariant();
+
+        return string.Equals(LeadingColumn(index.Definition.ToLowerInvariant()), lowered, StringComparison.Ordinal)
+            || (testsTenantId && LeadingKey(index.Definition, testsTenantId) is { } key && string.Equals(JsonIndexExpression.Normalize(key), lowered, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Whether an index that <see cref="Leads" /> with the column gives <paramref name="order" />: a b-tree whose key reads that order forward or
+    /// backward (a backward read flips the direction and the NULL placement together). A key the text reader cannot find is given the benefit of the doubt.
+    /// </summary>
+    private static bool Serves(StoreIndex index, string column, bool testsTenantId, (bool Descending, bool NullsFirst) order)
+    {
+        if (JsonIndexExpression.Method(index.Definition) is not ("btree" or ""))
+        {
+            return false;
+        }
+
+        var keys = JsonIndexExpression.KeyParts(index.Definition);
+        var lowered = column.ToLowerInvariant();
+        IndexKeyPart? key = null;
+
+        if (keys.Count > 0 && string.Equals(LeadingColumn(index.Definition.ToLowerInvariant()), lowered, StringComparison.Ordinal))
+        {
+            key = keys[0];
+        }
+        else if (testsTenantId && keys.Count > 1 && JsonIndexExpression.Normalize(keys[0].Expression) == "tenant_id"
+            && string.Equals(JsonIndexExpression.Normalize(keys[1].Expression), lowered, StringComparison.Ordinal))
+        {
+            key = keys[1];
+        }
+
+        return key is null
+            || (key.Descending == order.Descending && key.NullsFirst == order.NullsFirst)
+            || (key.Descending != order.Descending && key.NullsFirst != order.NullsFirst);
+    }
+
+    /// <summary>The first index that leads with the column without giving <paramref name="order" />, and only when no index gives it.</summary>
+    private static StoreIndex? MisorderedIndex(IReadOnlyList<StoreIndex> indexes, string column, bool testsTenantId, (bool Descending, bool NullsFirst) order)
+    {
+        StoreIndex? first = null;
+
+        foreach (var index in indexes)
+        {
+            if (!Leads(index, column, testsTenantId))
+            {
+                continue;
+            }
+
+            if (Serves(index, column, testsTenantId, order))
+            {
+                return null;
+            }
+
+            first ??= index;
+        }
+
+        return first;
+    }
+
+    private static IndexVerdict Misordered(StoreIndex index, string column, (bool Descending, bool NullsFirst) order)
+    {
+        var wanted = !order.Descending ? "ascending, with NULLs last" : order.NullsFirst ? "descending, with NULLs first" : "descending, with NULLs last";
+
+        return new IndexVerdict(
+            IndexVerdictLevel.Amber,
+            "The index " + index.Name + " leads with " + column + " but cannot give this order (" + wanted + "), so Postgres reads and sorts the whole collection.",
+            null);
     }
 
     private static string? LeadingKey(string definition, bool skipTenantId) => JsonIndexExpression.LeadingKey(definition, skipTenantId);
