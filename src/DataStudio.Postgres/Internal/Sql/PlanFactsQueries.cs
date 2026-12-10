@@ -84,13 +84,27 @@ internal sealed record PlanFactsIndexRow(
     string AccessMethod,
     long? SizeBytes,
     long? Scans,
-    DateTimeOffset? LastScan);
+    DateTimeOffset? LastScan)
+{
+    /// <summary>The function an expression first key calls on one column (<c>lower</c>), or <see langword="null" />.</summary>
+    public string? LeadingFunction { get; init; }
+
+    /// <summary>The type an expression first key casts one column to (<c>date</c>), as <c>format_type</c> writes it, or <see langword="null" />.</summary>
+    public string? LeadingCast { get; init; }
+
+    /// <summary>The column an expression first key is a function or a cast of, or <see langword="null" />.</summary>
+    public string? LeadingExpressionColumn { get; init; }
+}
 
 /// <summary>One row of <see cref="PlanFactsQueries.ExtendedStatisticsSql" />.</summary>
 internal sealed record PlanFactsExtendedRow(uint Table, string Schema, string Name, IReadOnlyList<string> Columns, IReadOnlyList<string> Kinds);
 
 /// <summary>One row of <see cref="PlanFactsQueries.ColumnsSql" />.</summary>
-internal sealed record PlanFactsColumnRow(uint Table, string Column, string? Type, bool HasStatistics, bool Inherited, double? NullFraction, double? Distinct, double? Correlation);
+internal sealed record PlanFactsColumnRow(uint Table, string Column, string? Type, bool HasStatistics, bool Inherited, double? NullFraction, double? Distinct, double? Correlation)
+{
+    /// <summary>The base type of a domain column (a domain over a domain is followed one level), or <see langword="null" />.</summary>
+    public string? BaseType { get; init; }
+}
 
 /// <summary>One row of <see cref="PlanFactsQueries.ValuesSql" />.</summary>
 internal sealed record PlanFactsValuesRow(uint Table, string Column, bool Inherited, string? MostCommonValues, string? MostCommonFrequencies, string? HistogramBounds);
@@ -108,6 +122,13 @@ internal sealed record PlanFactsValuesRow(uint Table, string Column, bool Inheri
 /// <c>DatabaseCatalogQueries.IndexesSql</c> uses for the same columns, without its deparse - and a partition key by the columns
 /// <c>partattrs</c> names. A name resolves by a catalog join, with no lock. The matrix proves it behind a held
 /// <c>ACCESS EXCLUSIVE</c> lock on every release.
+/// </para>
+/// <para>
+/// <b>An expression's first key, read without a deparse.</b> An index's key columns are still read by name. Its first key, when that
+/// is an expression, is read from the stored node tree (<c>indexprs::text</c>: a cast to text of the stored tree, no deparse, nothing
+/// opened and nothing locked), and only for the one shape plan insight P17 asks about: a function whose first argument is one column,
+/// or a cast of one column. The text is bounded with <c>substring</c>, not <c>left</c>: <see cref="ValuesSql" /> is the one read that
+/// needs <c>left</c>, and a role that may not call it must still get the structure.
 /// </para>
 /// <para>
 /// <b>Names are parameters.</b> A schema, relation or column name goes in as an array element, never into the statement's text. The
@@ -246,11 +267,28 @@ internal static class PlanFactsQueries
                am.amname::pg_catalog.text,
                ic.relpages::pg_catalog.int8 * pg_catalog.current_setting('block_size')::pg_catalog.int8,
                s.idx_scan,
-               (pg_catalog.to_jsonb(s) operator(pg_catalog.->>) 'last_idx_scan')::pg_catalog.timestamptz
+               (pg_catalog.to_jsonb(s) operator(pg_catalog.->>) 'last_idx_scan')::pg_catalog.timestamptz,
+               lead.function_name,
+               lead.cast_type,
+               lead.column_name
         from pg_catalog.pg_index i
         join pg_catalog.pg_class ic on ic.oid = i.indexrelid
         join pg_catalog.pg_am am on am.oid = ic.relam
         left join pg_catalog.pg_stat_all_indexes s on s.indexrelid = i.indexrelid
+        left join lateral (
+            select (select p.proname::pg_catalog.text
+                      from pg_catalog.pg_proc p
+                      where p.oid = f.m[1]::pg_catalog.oid and f.m[3] in ('0', '3')) as function_name,
+                   case when f.m[3] in ('1', '2') then pg_catalog.format_type(f.m[2]::pg_catalog.oid, null)
+                        when c.m is not null then pg_catalog.format_type(c.m[1]::pg_catalog.oid, null) end as cast_type,
+                   (select a.attname::pg_catalog.text
+                      from pg_catalog.pg_attribute a
+                      where a.attrelid = i.indrelid and a.attnum = v.m[1]::pg_catalog.int2 and not a.attisdropped) as column_name
+            from (select case when i.indkey[0] = 0 then pg_catalog.substring(i.indexprs::pg_catalog.text, 1, 4000) end as tree) t
+            cross join lateral (select pg_catalog.regexp_match(t.tree, '^\(\{FUNCEXPR :funcid (\d+) :funcresulttype (\d+) :funcretset \w+ :funcvariadic \w+ :funcformat (\d+) ') as m) f
+            cross join lateral (select pg_catalog.regexp_match(t.tree, '^\(\{(?:COERCEVIAIO|RELABELTYPE) :arg \{VAR [^{}]*\} :resulttype (\d+) ') as m) c
+            cross join lateral (select pg_catalog.regexp_match(t.tree, '^\(\{(?:FUNCEXPR [^{]*:args \(|COERCEVIAIO :arg |RELABELTYPE :arg )\{(?:(?:RELABELTYPE|COERCEVIAIO) :arg \{)?VAR :varno 1 :varattno (\d+) ') as m) v
+        ) lead on true
         where i.indrelid = any(@oids)
         order by i.indrelid, i.indisprimary desc, ic.relname
         limit @cap
@@ -286,9 +324,12 @@ internal static class PlanFactsQueries
                coalesce(ps.inherited, false),
                ps.null_frac::pg_catalog.float8,
                ps.n_distinct::pg_catalog.float8,
-               ps.correlation::pg_catalog.float8
+               ps.correlation::pg_catalog.float8,
+               case when t.typtype = 'd' then pg_catalog.format_type(case when bt.typtype = 'd' then bt.typbasetype else t.typbasetype end, null) end
         from rows from (pg_catalog.unnest(@relids::pg_catalog.oid[]), pg_catalog.unnest(@names::pg_catalog.text[])) as w(relid, attname)
         join pg_catalog.pg_attribute a on a.attrelid = w.relid and a.attname = w.attname and a.attnum > 0 and not a.attisdropped
+        join pg_catalog.pg_type t on t.oid = a.atttypid
+        left join pg_catalog.pg_type bt on bt.oid = t.typbasetype
         join pg_catalog.pg_class c on c.oid = w.relid
         join pg_catalog.pg_namespace n on n.oid = c.relnamespace
         left join pg_catalog.pg_stats ps on ps.schemaname = n.nspname and ps.tablename = c.relname and ps.attname = a.attname
@@ -425,7 +466,12 @@ internal static class PlanFactsQueries
                 reader.IsDBNull(8) ? string.Empty : reader.GetString(8),
                 NullableInt64(reader, 9),
                 NullableInt64(reader, 10),
-                NullableTime(reader, 11)));
+                NullableTime(reader, 11))
+            {
+                LeadingFunction = NullableString(reader, 12),
+                LeadingCast = NullableString(reader, 13),
+                LeadingExpressionColumn = NullableString(reader, 14),
+            });
         }
 
         return rows;
@@ -488,7 +534,10 @@ internal static class PlanFactsQueries
                 reader.GetBoolean(4),
                 reader.IsDBNull(5) ? null : reader.GetDouble(5),
                 reader.IsDBNull(6) ? null : reader.GetDouble(6),
-                reader.IsDBNull(7) ? null : reader.GetDouble(7)));
+                reader.IsDBNull(7) ? null : reader.GetDouble(7))
+            {
+                BaseType = NullableString(reader, 8),
+            });
         }
 
         return rows;
