@@ -2,6 +2,10 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Postgres, Marten and SQLite modules:** the database browser's row view counts the rows that point at a row, and gives a search a green
+  verdict, where the only index on the key is a partial one that leaves out only NULL keys (`WHERE parent_id IS NOT NULL`): its `=` never
+  matches a NULL, so the index serves it. It said "no index leads with parent_id" and left a large table's inbound references uncounted
+  (#190, since #177 taught T15 and the Keys badge the same).
 - **Fix, Postgres and Marten modules and the engine:** T04 and T05 no longer advise, between them, dropping both of two indexes that lead with
   the same columns (#192, every release since 0.4). With `(a)` scanned and `(a, b)` never scanned, T04 called `(a)` redundant to `(a, b)`
   and T05 called `(a, b)` unused; following both left no index on `a`, and on a foreign key T15 then asked for one. T04 now does not report
