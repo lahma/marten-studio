@@ -63,7 +63,7 @@ What every check here has in common:
   out for the sweep and say how many they left out ("1 table was locked for a schema change and not judged this
   sweep"), and read its indexes again at the next; T15 and T25, which judge by the same read, do the same. T02's index
   advice skips such a table too. **A partitioned table is left out the same way while one of its partitions is under that lock
-  and carries an index that none of the table's own indexes holds** (an index built on the partition and never attached, which
+  and carries an index that none of the table's own valid indexes holds** (an index built on the partition and never attached, which
   T15 judges, #178): that index would be deparsed behind the lock, so the whole table - every index check, not T15 alone - is left
   out and counted for that sweep. A locked partition whose indexes are all attached to the table's does not count. A
   lock taken in the instant between that look and a call still waits out `lock_timeout`; the read is then asked once
@@ -238,7 +238,7 @@ immediate unique index when the other is `DEFERRABLE` (`indimmediate`): each of 
 does not, and `ON CONFLICT` can use only an immediate one. An index Marten adds itself (`mt_deleted`,
 `mt_doc_type`, `tenant_id`) or the event store declares is never reported as the redundant one. A redundant index
 costs every write and buys no read; remove its declaration (`.Index(...)`, `.Duplicate(...)`, `.UniqueIndex(...)`),
-and the next apply drops it. One nobody declares is dropped by the next apply anyway.
+and the next apply drops it. One nobody declares is dropped by the next apply anyway. An index built on one partition of a partitioned table, and attached to none of its indexes, is judged against the table's indexes and that partition's others - never the other way round - and removed with `DROP INDEX CONCURRENTLY` in the partition's schema.
 
 **Of two unique duplicates, the one that can go.** Never one a foreign key depends on (`pg_constraint.conindid` of a foreign key
 made while both existed is the older of the two, since Postgres takes the first matching unique index, and Postgres refuses to
@@ -346,7 +346,7 @@ connection is not counted, though its WAL-streaming connection is, and so is a c
 Aurora cluster with reader instances. The finding says to check `pg_stat_user_indexes` on every standby or reader before removing the index. When the studio cannot
 read which of them there are, it takes the cautious answer, and says so.
 
-A partitioned index's remedy is a plain `DROP INDEX`, for the reason [T04](#t04-redundant-index) gives.
+A partitioned index's remedy is a plain `DROP INDEX`, for the reason [T04](#t04-redundant-index) gives. An index built on one partition alone is judged by its own scans against the partition's own writes; one attached to a partition's own partitioned index cannot be dropped alone, and is not reported.
 
 ## T06 Low HOT-update ratio
 
@@ -1024,8 +1024,8 @@ predicate only tests the key's own columns for `IS NOT NULL`, alone or joined wi
 NULL` for a mostly-NULL key: the lookup's `=` never matches a NULL, so the planner proves the predicate - a generic plan
 included - and uses the index. Any other predicate is not counted, because it may leave out rows the lookup must find (as `WHERE NOT deleted`
 does). An index's column counts only in the column's own collation: the lookup compares in it, and the planner uses an index column whose collation is that one and no other - `(code COLLATE "C")` on a column of the database's collation is not used, nor is the database's own collation named explicitly. A key whose lookup casts its column - an `integer` column pointing at `numeric` or `double precision`, where no cross-type `=` exists - can use no index on the column, and is reported with no remedy: an index on the cast expression, or the referenced column's type, serves it. (`bigint`, a domain, `varchar` to `text` and `timestamp` to `timestamptz` are served.) A partitioned table's key is judged on the table itself (never a partition's clone, `conparentid = 0`) against its
-partitioned indexes and, partition by partition, any index built on a partition that none of them holds (an index
-built `CONCURRENTLY` on each partition and never attached): the key is covered when every partition has an index that covers
+partitioned indexes and, partition by partition, any index built on a partition that none of its valid ones holds (an index
+built `CONCURRENTLY` on each partition and never attached, or one attached to a partitioned index still invalid halfway through `CREATE INDEX ... ON ONLY`): the key is covered when every partition has an index that covers
 it, and a finding counts the partitions that have none. A partition's columns are matched to the table's by name. Where every partition-key column is one of the key's, those are left to partition pruning: the
 key needs an index only on the rest.
 
@@ -1202,7 +1202,7 @@ Both are estimates - `relpages` and `reltuples` as of the last `VACUUM` or `ANAL
 with `pgstatindex` (the Maintenance page's bloat measure) before rebuilding. A library's table is judged too: bloat is
 not index design. The remedy is `REINDEX INDEX CONCURRENTLY` for the host's own table (and a library's); for a table a
 Marten store declares there is no line - the finding says what a `REINDEX INDEX CONCURRENTLY` does, which keeps the name
-and the definition, so the next apply sees no change.
+and the definition, so the next apply sees no change. An index built on one partition alone is judged by its own size, entries and statistics, and rebuilt with `REINDEX INDEX CONCURRENTLY` in the partition's schema.
 
 ## T26 Integer key running out
 

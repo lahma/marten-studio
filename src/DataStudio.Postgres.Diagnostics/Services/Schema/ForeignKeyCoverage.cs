@@ -16,7 +16,7 @@ namespace DataStudio.Postgres.Services.Schema;
 /// when the predicate says anything else or was not read.
 /// </param>
 /// <param name="Partition">
-/// For an index built on one partition of a partitioned table that none of the table's own indexes holds (#178), which partition:
+/// For an index built on one partition of a partitioned table that none of the table's own valid indexes holds (#178), which partition:
 /// <c>schema.name</c> in the sweep, the partition's oid as text in the browser's read - only ever compared, and grouped by;
 /// <see langword="null" /> for an index on the table itself. Its <paramref name="KeyAttributes" /> and
 /// <paramref name="NotNullColumns" /> are the table's attribute numbers, matched to the partition's columns by name

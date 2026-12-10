@@ -90,7 +90,7 @@ internal sealed class PostgresHealthTableRemedies : IHealthTableRemedies
 
         if (index.IsPartitioned)
         {
-            return Droppable(table, index, origin) && MigrationSqlText.DropRedundantIndex(index.Schema, index.Name, coveredBy.Name) is { } plain
+            return Droppable(table, index, origin) && MigrationSqlText.DropRedundantIndex(SchemaOf(index), index.Name, coveredBy.Name) is { } plain
                 ? HealthRemedy.ForMigration(
                     plain,
                     "Every write maintains every index, so one another index covers is cost without benefit. Check first that nothing "
@@ -100,7 +100,7 @@ internal sealed class PostgresHealthTableRemedies : IHealthTableRemedies
                 : null;
         }
 
-        return Droppable(table, index, origin) && MigrationSqlText.DropRedundantIndexConcurrently(index.Schema, index.Name, coveredBy.Name) is { } sql
+        return Droppable(table, index, origin) && MigrationSqlText.DropRedundantIndexConcurrently(SchemaOf(index), index.Name, coveredBy.Name) is { } sql
             ? HealthRemedy.ForMigration(
                 sql,
                 "Every write maintains every index, so one another index covers is cost without benefit. Check first that nothing "
@@ -117,7 +117,7 @@ internal sealed class PostgresHealthTableRemedies : IHealthTableRemedies
 
         if (index.IsPartitioned)
         {
-            return Droppable(table, index, origin) && MigrationSqlText.DropIndex(index.Schema, index.Name) is { } plain
+            return Droppable(table, index, origin) && MigrationSqlText.DropIndex(SchemaOf(index), index.Name) is { } plain
                 ? HealthRemedy.ForMigration(
                     plain,
                     "A partitioned index cannot be dropped CONCURRENTLY - Postgres refuses - so this DROP INDEX takes an ACCESS "
@@ -127,7 +127,7 @@ internal sealed class PostgresHealthTableRemedies : IHealthTableRemedies
                 : null;
         }
 
-        return Droppable(table, index, origin) && MigrationSqlText.DropIndexConcurrently(index.Schema, index.Name) is { } sql
+        return Droppable(table, index, origin) && MigrationSqlText.DropIndexConcurrently(SchemaOf(index), index.Name) is { } sql
             ? HealthRemedy.ForMigration(
                 sql,
                 "Nothing has scanned it since the statistics were last reset, on this server: a query that runs only on a replica, "
@@ -252,7 +252,7 @@ internal sealed class PostgresHealthTableRemedies : IHealthTableRemedies
         ArgumentNullException.ThrowIfNull(index);
 
         // Any relational table's, a library's included: a rebuild keeps exactly the design it had (issue #8 G1: size rules apply).
-        return IsRelational(table) && MigrationSqlText.ReindexIndexConcurrently(index.Schema, index.Name) is { } sql
+        return (IsRelational(table) || index.Partition is not null) && MigrationSqlText.ReindexIndexConcurrently(SchemaOf(index), index.Name) is { } sql
             ? HealthRemedy.ForMigration(
                 sql,
                 "Builds the index again, packed, under the same name and definition, without blocking writes (PostgreSQL 12+; on a "
@@ -356,6 +356,12 @@ internal sealed class PostgresHealthTableRemedies : IHealthTableRemedies
     }
 
     /// <summary>
+    /// The schema an index is named in: its own partition's for one built on a partition alone (<see cref="HealthIndexRow.PartitionSchema" />,
+    /// #178), and its table's for every other.
+    /// </summary>
+    private static string SchemaOf(HealthIndexRow index) => index.PartitionSchema ?? index.Schema;
+
+    /// <summary>
     /// Whether a migration statement fits <paramref name="table" /> at all: a relational table that is not named like
     /// Marten's, whose configuration would undo it.
     /// </summary>
@@ -371,10 +377,11 @@ internal sealed class PostgresHealthTableRemedies : IHealthTableRemedies
     /// <summary>
     /// Whether <paramref name="index" /> can be dropped with <c>DROP INDEX</c>: the host's, not the primary key, and not
     /// one that backs a unique or exclusion constraint - which only <c>ALTER TABLE … DROP CONSTRAINT</c> removes, and whose
-    /// removal changes what the table allows.
+    /// removal changes what the table allows. An index built on one partition alone (<see cref="HealthIndexRow.Partition" />, #178) is
+    /// the host's whatever the table is - no source's configuration reads it - so a Marten store's own table qualifies too.
     /// </summary>
     private static bool Droppable(StudioTable table, HealthIndexRow index, IndexOrigin origin) =>
-        OffersIndexes(table)
+        (OffersIndexes(table) || (index.Partition is not null && !table.ExemptFromIndexDesign))
         && origin == IndexOrigin.Host
         && !index.IsPrimaryKey
         && !index.IsUnique

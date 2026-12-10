@@ -16,6 +16,13 @@ internal sealed record RedundantIndexFacts(IReadOnlyList<IndexFacts> Indexes)
     /// - no joint judgement - in a unit test that states T04's facts alone.
     /// </summary>
     public UnusedIndexFacts? Unused { get; init; }
+
+    /// <summary>
+    /// The indexes built on a judged partitioned table's partitions that none of the table's own indexes holds
+    /// (<see cref="HealthIndexRead.PartitionIndexes" />, #178): each is judged against the table's own valid indexes and the partition's
+    /// others, never the other way round.
+    /// </summary>
+    public IReadOnlyList<IndexFacts> PartitionIndexes { get; init; } = [];
 }
 
 /// <summary>
@@ -65,13 +72,13 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
         {
         }
 
-        return new RedundantIndexFacts(read.Indexes) { LockedTables = read.LockedTables, Unused = unused };
+        return new RedundantIndexFacts(read.Indexes) { LockedTables = read.LockedTables, Unused = unused, PartitionIndexes = read.PartitionIndexes };
     }
 
     /// <inheritdoc />
     public override HealthVerdict Evaluate(RedundantIndexFacts facts, HealthEvaluation evaluation)
     {
-        IndexFacts[] judged = [.. facts.Indexes.Where(x => !facts.LockedTables.Contains(x.Table.Key))];
+        IndexFacts[] judged = [.. facts.Indexes.Concat(facts.PartitionIndexes).Where(x => !facts.LockedTables.Contains(x.Table.Key))];
 
         Dictionary<HealthIndexRow, IndexFacts> byRow = ByRow(judged);
         IReadOnlySet<HealthIndexRow> unused = facts.Unused is { } selected
@@ -212,16 +219,22 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
         bool manyBeyond = included.Count > 1;
         string cover0 = cover.Row.Name;
 
+        // The table's own index covers a partition's by the copy Postgres keeps on each partition: said once, after the name.
+        string coverFirst = index.Row.Partition is not null && cover.Row.Partition is null ? cover0 + " (its copy on this partition)" : cover0;
+
+        // The constraint, if any, is the partition's own table's.
+        string tableName = index.Row.Partition is { } partition ? index.Row.PartitionSchema + "." + partition : table.Key;
+
         string first = kind switch
         {
             RedundancyKind.Duplicate =>
-                "The index is an exact duplicate of " + cover0 + ", with the same predicate, operator classes, collations and "
+                "The index is an exact duplicate of " + coverFirst + ", with the same predicate, operator classes, collations and "
                 + "order, so every query that could use it can use " + cover0 + " instead.",
             RedundancyKind.Prefix =>
-                "The index is a leading prefix of " + cover0 + "'s keys, with the same predicate, operator classes, collations and "
+                "The index is a leading prefix of " + coverFirst + "'s keys, with the same predicate, operator classes, collations and "
                 + "order, so every query that could use it can use " + cover0 + " instead.",
             _ =>
-                "The index has the same keys as " + cover0 + ", which carries " + beyond + " besides as "
+                "The index has the same keys as " + coverFirst + ", which carries " + beyond + " besides as "
                 + (manyBeyond ? "INCLUDE columns" : "an INCLUDE column")
                 + ", with the same predicate, operator classes, collations and order, so every query that could use it - an "
                 + "index-only scan too - can use " + cover0 + " instead.",
@@ -230,7 +243,7 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
         string removal = string.Empty;
         if (index.Row.ConstraintName is { } con)
         {
-            removal = " It backs the constraint " + con + ", so Postgres refuses DROP INDEX: ALTER TABLE " + table.Key
+            removal = " It backs the constraint " + con + ", so Postgres refuses DROP INDEX: ALTER TABLE " + tableName
                 + " DROP CONSTRAINT " + con + " removes the constraint and its index, and " + cover0
                 + " goes on refusing the same duplicates.";
         }
@@ -264,8 +277,8 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
             Severity = HealthSeverity.Warning,
             Subject = index.Key,
             DocumentTypes = table.DocumentTypes,
-            GatedSchemas = table.GatedSchemas,
-            Title = "Index " + index.Row.Name + " on " + table.Key + " is redundant: " + cover.Row.Name + " already answers every lookup it answers",
+            GatedSchemas = TableText.GatedSchemas(index),
+            Title = "Index " + index.Row.Name + " on " + TableText.Place(index) + " is redundant: " + cover.Row.Name + " already answers every lookup it answers",
             WhyItMatters =
                 first
                 + " Meanwhile every insert, every update that is not HOT and "
@@ -279,6 +292,7 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
                 new HealthEvidence("Index", index.Row.Name),
                 new HealthEvidence("Covered by", cover.Row.Name),
                 new HealthEvidence("Table", table.Describe()),
+                .. TableText.PartitionEvidence(index),
                 new HealthEvidence("How", how),
                 new HealthEvidence("Size", TableText.Bytes(index.Row.Bytes)),
                 new HealthEvidence("Scans of it", index.Row.Scans is { } scans ? TableText.Count(scans) : "n/a"),
