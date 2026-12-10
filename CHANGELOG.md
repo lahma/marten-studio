@@ -2,6 +2,12 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Marten module, Documents:** a descending sort is served by the column's index where the column allows it. Newest-first by
+  `mt_last_modified` with `IndexLastModified()` went from about 0.5 s to 2 ms on a million documents, and its next page from 0.5 s to
+  under a millisecond. A column Marten creates `NOT NULL` (the tenant under conjoined tenancy, the version, a duplicated field declared
+  `notNull`), and `mt_last_modified` and `mt_created_at`, which Marten always fills, sort descending as Postgres and Marten's LINQ do, a
+  row with no value first. Any other column keeps such rows last, and its sort's verdict now says when its index serves only the
+  ascending order, where it called the descending sort indexed (every release since 0.1).
 - **Fix, Postgres and Marten modules and the engine:** T05 no longer advises dropping an index created while the studio watches the
   database because nothing has scanned it in the counters' whole window (#181, every release since 0.4). An index the advisor sees appear
   is judged from the sweep that first saw it, once it has been watched for 7 days; the check's row counts those not judged yet, and the
