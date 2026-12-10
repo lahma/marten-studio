@@ -98,9 +98,11 @@ internal readonly record struct DocumentFindShape(bool Tenant, bool Type, bool D
 /// <remarks>
 /// <para>
 /// <b>What is interpolated.</b> Quoted identifiers, and keywords the builder itself chooses (<c>desc</c>,
-/// <c>nulls last</c>, the comparison operators, the <c>::numeric</c>-style casts). Nothing else. A JSON
-/// path is never written into the SQL: it travels as a <c>text[]</c> parameter to <c>#&gt;&gt;</c>, which
-/// is what makes a property called <c>'); drop table</c> a property name rather than an incident.
+/// <c>nulls last</c>, the comparison operators, the casts). A JSON key is written into the SQL only for a member
+/// the store's mapping declares, taken from Marten's own expression for it (<see cref="MartenMemberLocator"/>), never
+/// from the search box's text, and only when it holds no quote, no backslash and no control character. Any other
+/// JSON path travels as a <c>text[]</c> parameter to <c>#&gt;&gt;</c>, which is what makes a property called
+/// <c>'); drop table</c> a property name rather than an incident.
 /// </para>
 /// <para>
 /// <b>Why the id tiebreaker is mandatory.</b> <c>order by mt_last_modified desc</c> has no total order, so
@@ -144,15 +146,17 @@ internal static class DocumentQueryBuilder
     /// <param name="query">The request.</param>
     /// <param name="command">The read, when it could be built.</param>
     /// <param name="refusal">Why it could not, and where the page should say so.</param>
+    /// <param name="members">The members of the search the store's mapping declares, as Marten compares them, keyed by <see cref="MemberKey"/>; or <see langword="null"/>.</param>
     public static bool TryBuildList(
         DocumentTableInfo table,
         DocumentListQuery query,
         [NotNullWhen(true)] out NpgsqlCommand? command,
-        out DocumentQueryRefusal refusal)
+        out DocumentQueryRefusal refusal,
+        IReadOnlyDictionary<string, SearchMember>? members = null)
     {
         try
         {
-            command = BuildList(table, query);
+            command = BuildList(table, query, members);
             refusal = default;
             return true;
         }
@@ -168,7 +172,7 @@ internal static class DocumentQueryBuilder
     /// <exception cref="DocumentQueryRefusedException">
     /// The request does not fit the collection. Prefer <see cref="TryBuildList"/> on a read path.
     /// </exception>
-    public static NpgsqlCommand BuildList(DocumentTableInfo table, DocumentListQuery query)
+    public static NpgsqlCommand BuildList(DocumentTableInfo table, DocumentListQuery query, IReadOnlyDictionary<string, SearchMember>? members = null)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(query);
@@ -197,7 +201,7 @@ internal static class DocumentQueryBuilder
 
             sql.Append("from ").Append(table.QualifiedName).Append(AsAlias).Append('\n');
 
-            AppendWhere(sql, table, query, builder);
+            AppendWhere(sql, table, query, builder, members);
             AppendOrderAndPaging(sql, table, query, builder);
 
             command.CommandText = sql.ToString();
@@ -852,7 +856,8 @@ internal static class DocumentQueryBuilder
         StringBuilder sql,
         DocumentTableInfo table,
         DocumentListQuery query,
-        ParameterBuilder builder)
+        ParameterBuilder builder,
+        IReadOnlyDictionary<string, SearchMember>? members)
     {
         // `where 1 = 1` so that every filter below is an `and`, and the shape of the SQL does not change
         // with the number of terms - which is what makes the "Show SQL" disclosure readable.
@@ -895,7 +900,7 @@ internal static class DocumentQueryBuilder
 
         foreach (var predicate in query.Predicates)
         {
-            sql.Append("  and ").Append(Predicate(table, predicate, builder)).Append('\n');
+            sql.Append("  and ").Append(Predicate(table, predicate, builder, members)).Append('\n');
         }
     }
 
@@ -999,7 +1004,7 @@ internal static class DocumentQueryBuilder
                " or (" + sortExpression + " = " + sortParameter + " and " + IdRef + " > " + idParameter + "))";
     }
 
-    private static string Predicate(DocumentTableInfo table, DocumentPredicate predicate, ParameterBuilder builder)
+    private static string Predicate(DocumentTableInfo table, DocumentPredicate predicate, ParameterBuilder builder, IReadOnlyDictionary<string, SearchMember>? members)
     {
         switch (predicate)
         {
@@ -1062,13 +1067,15 @@ internal static class DocumentQueryBuilder
                 var duplicated = table.FindDuplicated(like.Path);
                 var target = duplicated is not null && IsTextual(duplicated.DbType)
                     ? Column(duplicated.ColumnName)
-                    : "(" + DataRef + " #>> " + JsonPathParameter(builder, like.Path) + ")";
+                    : duplicated is null && Member(members, like.Path) is { } likeMember
+                        ? likeMember.Locator.Chain()
+                        : "(" + DataRef + " #>> " + JsonPathParameter(builder, like.Path) + ")";
 
                 return target + " ilike " + builder.Add(NpgsqlDbType.Text, LikePattern(like.Text));
             }
 
             case DocumentPredicate.FieldCompare compare:
-                return Comparison(table, compare, builder);
+                return Comparison(table, compare, builder, members);
 
             default:
                 throw new ArgumentException(
@@ -1076,9 +1083,31 @@ internal static class DocumentQueryBuilder
         }
     }
 
-    private static string Comparison(DocumentTableInfo table, DocumentPredicate.FieldCompare compare, ParameterBuilder builder)
+    private static string Comparison(
+        DocumentTableInfo table,
+        DocumentPredicate.FieldCompare compare,
+        ParameterBuilder builder,
+        IReadOnlyDictionary<string, SearchMember>? members)
     {
         var duplicated = table.FindDuplicated(compare.Path);
+        var member = duplicated is null ? Member(members, compare.Path) : null;
+
+        // A member the store's mapping declares is compared as Marten compares it, which is what a computed index on it starts with. A value that is
+        // not of the member's type falls back to the JSON path below, as a duplicated column's does.
+        if (member is not null)
+        {
+            var operand = member.Locator.Sql(member.UseFunction);
+
+            if (compare.Value is SearchValue.Null)
+            {
+                return operand + (compare.Operator == ComparisonOperator.NotEqual ? " is not null" : " is null");
+            }
+
+            if (MemberValue(member, compare.Value) is { } memberValue)
+            {
+                return operand + " " + Operator(compare.Operator) + " " + builder.Add(member.Locator.DbType, memberValue);
+            }
+        }
 
         if (compare.Value is SearchValue.Null)
         {
@@ -1122,7 +1151,8 @@ internal static class DocumentQueryBuilder
     /// </summary>
     /// <param name="table">The document table.</param>
     /// <param name="predicate">The term.</param>
-    internal static JsonOperand? SearchOperand(DocumentTableInfo table, DocumentPredicate predicate)
+    /// <param name="members">The search's members the store's mapping declares, which <see cref="Comparison" /> compares as Marten does; or <see langword="null" />.</param>
+    internal static JsonOperand? SearchOperand(DocumentTableInfo table, DocumentPredicate predicate, IReadOnlyDictionary<string, SearchMember>? members = null)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(predicate);
@@ -1147,6 +1177,12 @@ internal static class DocumentQueryBuilder
                     return new JsonOperand(subject, compare.Path, duplicated.ColumnName, use, null) { Column = duplicated.ColumnName };
                 }
 
+                if (duplicated is null && Member(members, compare.Path) is { } member
+                    && (compare.Value is SearchValue.Null || MemberValue(member, compare.Value) is not null))
+                {
+                    return new JsonOperand(subject, compare.Path, member.Locator.Sql(member.UseFunction), use, null);
+                }
+
                 var cast = compare.Value switch
                 {
                     SearchValue.Number => "::numeric",
@@ -1163,6 +1199,11 @@ internal static class DocumentQueryBuilder
                 var duplicated = table.FindDuplicated(like.Path);
                 var subject = string.Join('.', like.Path);
 
+                if (duplicated is null && Member(members, like.Path) is { } likeMember)
+                {
+                    return new JsonOperand(subject, like.Path, likeMember.Locator.Chain(), JsonIndexUse.Pattern, null);
+                }
+
                 return duplicated is not null && IsTextual(duplicated.DbType)
                     ? new JsonOperand(subject, like.Path, duplicated.ColumnName, JsonIndexUse.Pattern, null) { Column = duplicated.ColumnName }
                     : new JsonOperand(subject, like.Path, "(" + (Alias + ".data") + " #>> " + ArrayLiteral(like.Path) + ")", JsonIndexUse.Pattern, null);
@@ -1174,6 +1215,49 @@ internal static class DocumentQueryBuilder
             default:
                 return null;
         }
+    }
+
+    /// <summary>The key a search path has in the members dictionary the service builds: the path's segments joined by a unit separator.</summary>
+    /// <param name="path">The JSON keys, outermost first.</param>
+    internal static string MemberKey(IReadOnlyList<string> path) => string.Join('\u001f', path);
+
+    private static SearchMember? Member(IReadOnlyDictionary<string, SearchMember>? members, IReadOnlyList<string> path) =>
+        members is not null && members.TryGetValue(MemberKey(path), out var member) ? member : null;
+
+    /// <summary>
+    /// The value a search term compares a member with, in the member's own type, or <see langword="null" /> when it is not of that type - the
+    /// comparison then falls back to the JSON path, as a duplicated column's does. A string member takes only text; an enum Marten stores as an
+    /// integer takes its name.
+    /// </summary>
+    private static object? MemberValue(SearchMember member, SearchValue value)
+    {
+        MartenMemberLocator locator = member.Locator;
+
+        if (locator.Cast == MartenMemberCast.Text)
+        {
+            return value is SearchValue.Text text ? text.Value : null;
+        }
+
+        if (locator.Cast == MartenMemberCast.Integer && member.MemberType.IsEnum && value is SearchValue.Text name)
+        {
+            if (!Enum.TryParse(member.MemberType, name.Value, ignoreCase: true, out var parsed) || parsed is null || !Enum.IsDefined(member.MemberType, parsed))
+            {
+                return null;
+            }
+
+            try
+            {
+                var number = Convert.ToInt64(parsed, CultureInfo.InvariantCulture);
+
+                return number is >= int.MinValue and <= int.MaxValue ? (int) number : null;
+            }
+            catch (OverflowException)
+            {
+                return null;
+            }
+        }
+
+        return TryConvert(locator.DbType, value, out var converted) ? converted : null;
     }
 
     /// <summary>
@@ -1362,6 +1446,7 @@ internal static class DocumentQueryBuilder
             ? DateTime.SpecifyKind(ts, DateTimeKind.Unspecified)
             : null,
         NpgsqlDbType.Date => DateOnly.TryParse(value, CultureInfo.InvariantCulture, out var date) ? date : null,
+        NpgsqlDbType.Time => TimeOnly.TryParse(value, CultureInfo.InvariantCulture, out var time) ? time : null,
         _ => null,
     };
 

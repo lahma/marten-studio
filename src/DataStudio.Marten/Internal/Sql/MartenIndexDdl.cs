@@ -91,6 +91,44 @@ internal static class MartenIndexDdl
     }
 
     /// <summary>
+    /// The expression Marten compares a member as, in its own text - the first column of the computed index
+    /// <c>Index(x =&gt; x.Member)</c> would create, in parentheses (<c>(data -&gt;&gt; 'Email')</c>, <c>(CAST(data -&gt;&gt; 'Number' as integer))</c>),
+    /// or <see langword="null" /> when the mapping is not one Marten builds that for, or Marten cannot. <c>ComputedIndex.Columns</c> is the public
+    /// way to Marten's locator text, since <c>DocumentMapping.QueryMembers</c> is internal. Registers nothing and touches no connection.
+    /// </summary>
+    /// <param name="mapping">The document type, as <c>IDocumentType</c> - a <see cref="DocumentMapping" /> on every Marten 9.</param>
+    /// <param name="members">The member chain, outermost first.</param>
+    public static string? Locator(IDocumentType mapping, IReadOnlyList<MemberInfo> members)
+    {
+        ArgumentNullException.ThrowIfNull(mapping);
+        ArgumentNullException.ThrowIfNull(members);
+
+        if (mapping is not DocumentMapping document || members.Count == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            foreach (string column in new ComputedIndex(document, [.. members]).Columns)
+            {
+                if (!string.Equals(column, "tenant_id", StringComparison.Ordinal))
+                {
+                    return column;
+                }
+            }
+
+            return null;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException or KeyNotFoundException
+                                              or JasperFx.BadLinqExpressionException)
+        {
+            // A member Marten's queryable tree does not know: Marten could not build this index either.
+            return null;
+        }
+    }
+
+    /// <summary>
     /// The index Marten creates on one metadata column - <c>IndexLastModified()</c>'s on <c>mt_last_modified</c>,
     /// <c>SoftDeletedWithIndex()</c>'s on <c>mt_deleted_at</c> where <c>mt_deleted</c> - as Marten writes it, or
     /// <see langword="null" />.

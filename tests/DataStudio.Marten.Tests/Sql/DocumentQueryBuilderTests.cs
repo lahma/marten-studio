@@ -1,4 +1,5 @@
 using DataStudio.Marten.Internal.Sql;
+using DataStudio.Marten.Services.Documents;
 
 using Npgsql;
 
@@ -777,6 +778,135 @@ public class DocumentQueryBuilderTests
             command!.CommandText.IndexOf("order by", StringComparison.Ordinal).Should()
                 .BeLessThan(command.CommandText.IndexOf("for update", StringComparison.Ordinal));
         }
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // 8f7r: a member the store's mapping declares is compared as Marten compares it.
+    // ------------------------------------------------------------------------------------------------
+
+    private static readonly DocumentTableInfo MemberTable = DocumentTableInfo.FromDocumentType(SqlTestStore.DocumentType<LocatorDoc>());
+
+    private static NpgsqlCommand BuildMemberSearch(string search, params string[] indexes) => BuildMemberSearch(MemberTable, SqlTestStore.DocumentType<LocatorDoc>(), search, indexes);
+
+    private static NpgsqlCommand BuildMemberSearch(DocumentTableInfo table, global::Marten.Schema.IDocumentType mapping, string search, params string[] indexes)
+    {
+        IReadOnlyList<DocumentPredicate> predicates = SearchGrammar.Parse(search).Predicates;
+        var context = new DocumentDataService.CollectionContext(table, mapping, typeof(LocatorDoc), null, true, null);
+        IReadOnlyDictionary<string, SearchMember> members = DocumentDataService.SearchMembers(
+            context, [.. indexes.Select(static (x, i) => new StoreIndex("index_" + i, x))], predicates);
+
+        return DocumentQueryBuilder.BuildList(table, new DocumentListQuery { Predicates = predicates }, members);
+    }
+
+    private static string Where(NpgsqlCommand command) =>
+        command.CommandText[command.CommandText.IndexOf("where 1 = 1", StringComparison.Ordinal)..command.CommandText.IndexOf("order by", StringComparison.Ordinal)];
+
+    [Theory]
+    [InlineData("Email = a@x", "(d.\"data\" ->> 'Email') = @p0", NpgsqlDbType.Text)]
+    [InlineData("Email ~ a@", "(d.\"data\" ->> 'Email') ilike @p0", NpgsqlDbType.Text)]
+    [InlineData("Number = 5", "CAST((d.\"data\" ->> 'Number') AS integer) = @p0", NpgsqlDbType.Integer)]
+    [InlineData("Number > 990", "CAST((d.\"data\" ->> 'Number') AS integer) > @p0", NpgsqlDbType.Integer)]
+    [InlineData("Number <= 3", "CAST((d.\"data\" ->> 'Number') AS integer) <= @p0", NpgsqlDbType.Integer)]
+    [InlineData("Number != 3", "CAST((d.\"data\" ->> 'Number') AS integer) <> @p0", NpgsqlDbType.Integer)]
+    [InlineData("Big = 5", "CAST((d.\"data\" ->> 'Big') AS bigint) = @p0", NpgsqlDbType.Bigint)]
+    [InlineData("Small = 5", "CAST((d.\"data\" ->> 'Small') AS smallint) = @p0", NpgsqlDbType.Smallint)]
+    [InlineData("Money > 2.5", "CAST((d.\"data\" ->> 'Money') AS numeric) > @p0", NpgsqlDbType.Numeric)]
+    [InlineData("Ratio > 2.5", "CAST((d.\"data\" ->> 'Ratio') AS double precision) > @p0", NpgsqlDbType.Double)]
+    [InlineData("Floaty > 2.5", "CAST((d.\"data\" ->> 'Floaty') AS real) > @p0", NpgsqlDbType.Real)]
+    [InlineData("Flag = true", "CAST((d.\"data\" ->> 'Flag') AS boolean) = @p0", NpgsqlDbType.Boolean)]
+    [InlineData("Ref = 6f1c2a52-8a4e-4a51-9d5a-0d1d0c9d3b11", "CAST((d.\"data\" ->> 'Ref') AS uuid) = @p0", NpgsqlDbType.Uuid)]
+    [InlineData("Address.City = Oslo", "(d.\"data\" -> 'Address' ->> 'City') = @p0", NpgsqlDbType.Text)]
+    [InlineData("Date >= 2026-03-01", "CAST((d.\"data\" ->> 'Date') AS timestamp without time zone) >= @p0", NpgsqlDbType.Timestamp)]
+    [InlineData("Maybe >= 2026-03-01", "CAST((d.\"data\" ->> 'Maybe') AS timestamp without time zone) >= @p0", NpgsqlDbType.Timestamp)]
+    [InlineData("Stamp >= 2026-03-01", "CAST((d.\"data\" ->> 'Stamp') AS timestamp with time zone) >= @p0", NpgsqlDbType.TimestampTz)]
+    [InlineData("Day = 2026-03-01", "CAST((d.\"data\" ->> 'Day') AS date) = @p0", NpgsqlDbType.Date)]
+    [InlineData("Clock >= 10:30:00", "CAST((d.\"data\" ->> 'Clock') AS time without time zone) >= @p0", NpgsqlDbType.Time)]
+    public void A_declared_member_is_compared_as_Marten_compares_it(string search, string expected, NpgsqlDbType dbType)
+    {
+        using NpgsqlCommand command = BuildMemberSearch(search);
+
+        Where(command).Should().Contain("  and " + expected + "\n");
+        command.CommandText.Should().NotContain("#>>").And.NotContain("\\");
+        command.Parameters["p0"].NpgsqlDbType.Should().Be(dbType);
+    }
+
+    [Fact]
+    public void A_null_test_reads_the_member_as_Marten_does()
+    {
+        using NpgsqlCommand isNull = BuildMemberSearch("Email = null");
+        using NpgsqlCommand notNull = BuildMemberSearch("Number != null");
+
+        Where(isNull).Should().Contain("  and (d.\"data\" ->> 'Email') is null\n");
+        Where(notNull).Should().Contain("  and CAST((d.\"data\" ->> 'Number') AS integer) is not null\n");
+        isNull.Parameters.Count.Should().BeLessThan(BuildMemberSearch("Email = a").Parameters.Count);
+    }
+
+    [Fact]
+    public void A_date_is_written_with_Martens_function_only_where_an_index_starts_with_it()
+    {
+        string function = "CREATE INDEX i ON " + SqlTestStore.Schema + ".mt_doc_locatordoc USING btree (" + SqlTestStore.Schema + ".mt_immutable_timestamp((data ->> 'Date'::text)))";
+
+        using NpgsqlCommand without = BuildMemberSearch("Date >= 2026-03-01");
+        using NpgsqlCommand with = BuildMemberSearch("Date >= 2026-03-01", function);
+        using NpgsqlCommand other = BuildMemberSearch("Date >= 2026-03-01", "CREATE INDEX i ON t USING btree (((data ->> 'Date'::text)))");
+
+        Where(without).Should().Contain("CAST((d.\"data\" ->> 'Date') AS timestamp without time zone) >= @p0");
+        Where(other).Should().Contain("CAST((d.\"data\" ->> 'Date') AS timestamp without time zone) >= @p0");
+        Where(with).Should().Contain("\"" + SqlTestStore.Schema + "\".\"mt_immutable_timestamp\"((d.\"data\" ->> 'Date')) >= @p0");
+        with.Parameters["p0"].NpgsqlDbType.Should().Be(NpgsqlDbType.Timestamp);
+    }
+
+    [Theory]
+    [InlineData("Number = 3.7", "(d.\"data\" #>> @p0)::numeric = @p1")]
+    [InlineData("Number > abc", "(d.\"data\" #>> @p0) > @p1")]
+    [InlineData("Email > 5", "(d.\"data\" #>> @p0)::numeric > @p1")]
+    [InlineData("Flag = maybe", "(d.\"data\" #>> @p0) = @p1")]
+    [InlineData("Status = nope", "(d.\"data\" #>> @p0) = @p1")]
+    [InlineData("Unknown = x", "(d.\"data\" #>> @p0) = @p1")]
+    [InlineData("Address.Missing = x", "(d.\"data\" #>> @p0) = @p1")]
+    public void A_value_that_is_not_of_the_members_type_or_a_path_with_no_member_keeps_the_JSON_path_form(string search, string expected)
+    {
+        using NpgsqlCommand command = BuildMemberSearch(search);
+
+        Where(command).Should().Contain("  and " + expected + "\n");
+        command.Parameters["p0"].NpgsqlDbType.Should().Be(NpgsqlDbType.Array | NpgsqlDbType.Text);
+    }
+
+    [Fact]
+    public void An_enum_stored_as_an_integer_is_searched_by_its_name_or_its_number()
+    {
+        using NpgsqlCommand byName = BuildMemberSearch("Status = shipped");
+        using NpgsqlCommand byNumber = BuildMemberSearch("Status = 1");
+
+        foreach (NpgsqlCommand command in new[] { byName, byNumber })
+        {
+            Where(command).Should().Contain("  and CAST((d.\"data\" ->> 'Status') AS integer) = @p0\n");
+            command.Parameters["p0"].NpgsqlDbType.Should().Be(NpgsqlDbType.Integer);
+            command.Parameters["p0"].Value.Should().Be(1);
+        }
+    }
+
+    [Fact]
+    public void A_duplicated_member_is_compared_on_its_column_and_the_other_terms_keep_their_form()
+    {
+        DocumentTableInfo table = DocumentTableInfo.FromDocumentType(SqlTestStore.DocumentType<LocatorDoc>(static o => o.Schema.For<LocatorDoc>().Duplicate(x => x.Email)));
+
+        using NpgsqlCommand command = BuildMemberSearch(table, SqlTestStore.DocumentType<LocatorDoc>(static o => o.Schema.For<LocatorDoc>().Duplicate(x => x.Email)), "Email = a@x Number = 5");
+
+        Where(command).Should().Contain("d.\"email\" = @p0").And.Contain("CAST((d.\"data\" ->> 'Number') AS integer) = @p1");
+        Where(command).Should().NotContain("'Email'");
+    }
+
+    [Fact]
+    public void Without_members_the_search_is_byte_for_byte_the_JSON_path_form()
+    {
+        IReadOnlyList<DocumentPredicate> predicates = SearchGrammar.Parse("Email = a@x Number = 5 Name ~ x").Predicates;
+
+        using NpgsqlCommand none = DocumentQueryBuilder.BuildList(MemberTable, new DocumentListQuery { Predicates = predicates });
+        using NpgsqlCommand empty = DocumentQueryBuilder.BuildList(MemberTable, new DocumentListQuery { Predicates = predicates }, new Dictionary<string, SearchMember>());
+
+        empty.CommandText.Should().Be(none.CommandText);
+        Where(none).Should().Contain("(d.\"data\" #>> @p0) = @p1").And.Contain("(d.\"data\" #>> @p2)::numeric = @p3").And.Contain("(d.\"data\" #>> @p4) ilike @p5");
     }
 
     private static NpgsqlParameter Parameter(NpgsqlCommand command, string name) => command.Parameters[name];

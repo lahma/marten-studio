@@ -57,8 +57,12 @@ grammar (`field:value`, `>=`, `is:deleted`, `tenant:…`) that compiles to param
 duplicated columns and JSON paths Marten actually created. Each search gets an index verdict —
 green/amber/red with the `StoreOptions` line that would fix it, judged against the expression the search compares (an index that leads with `tenant_id`, as Marten 10 leads a conjoined type's, counts only
 where the search tests it: with a tenant in scope, or a `tenant:` term): a member the
-store does not duplicate is compared as `data #>> '{…}'`, which Marten's computed indexes (`data ->> '…'`) do not serve, so
-duplicating the member is what makes such a search use an index — and a "Show SQL" disclosure with the
+store's mapping declares is compared as Marten compares it — the same JSON operators, the member's own type, and Marten's date
+functions where an index starts with them — so a computed index declared on it (`Index(x => x.Email)`) serves the search; a
+`DateTime` member is compared as the time its JSON holds (Marten's `timestamp without time zone`), a `DateTimeOffset` as an instant,
+and an enum Marten stores as an integer can be searched by its name. A path Marten has no member for (through a collection, or not
+a member) is compared as `data #>> '{…}'`, which no Marten index serves, and so is a value that is not of the member's type. A
+duplicated member is compared on its column. Each search also has a "Show SQL" disclosure with the
 statement that ran. The detail view puts the JSON viewer (tree or raw, search, copy, download, "copy as
 C# record") beside a metadata panel of the row's real columns, whose id column says how Marten fills it for a document stored without
 an id (`sequential` for a `Guid` under Marten's default, `v4` under `GuidIdGeneration`, read from `StoreOptions`, never from the rows). With `EditDocuments` you edit the JSON

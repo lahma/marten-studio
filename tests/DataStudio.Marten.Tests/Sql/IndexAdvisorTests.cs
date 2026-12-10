@@ -488,6 +488,77 @@ public class IndexAdvisorTests
     public void The_leading_column_is_read_out_of_the_definition(string definition, string expected) =>
         IndexAdvisor.LeadingColumn(definition.ToLowerInvariant()).Should().Be(expected);
 
+    // ------------------------------------------------------------------------------------------------
+    // 8f7r: a member the store's mapping declares is compared as Marten compares it, so its computed index serves the search.
+    // ------------------------------------------------------------------------------------------------
+
+    private static (IndexVerdict Verdict, IReadOnlyDictionary<string, SearchMember> Members) EvaluateMember(
+        string search, string[] definitions, bool tenantInScope = false, Action<global::Marten.StoreOptions>? configure = null)
+    {
+        global::Marten.Schema.IDocumentType mapping = SqlTestStore.DocumentType<LocatorDoc>(configure);
+        DocumentTableInfo table = DocumentTableInfo.FromDocumentType(mapping);
+        StoreIndex[] indexes = [.. definitions.Select(static (x, i) => new StoreIndex("index_" + i, x))];
+        IReadOnlyList<DocumentPredicate> predicates = SearchGrammar.Parse(search).Predicates;
+        var context = new DataStudio.Marten.Services.Documents.DocumentDataService.CollectionContext(table, mapping, typeof(LocatorDoc), null, true, null);
+        IReadOnlyDictionary<string, SearchMember> members = DataStudio.Marten.Services.Documents.DocumentDataService.SearchMembers(context, indexes, predicates, tenantInScope);
+
+        return (IndexAdvisor.Evaluate(table, indexes, predicates, null, tenantInScope, members).Predicates.Single(static x => x.Predicate is DocumentPredicate.FieldCompare or DocumentPredicate.FieldLike).Verdict, members);
+    }
+
+    [Theory]
+    [InlineData("Email = a@x", "((data ->> 'Email'::text))")]
+    [InlineData("Number = 5", "((((data ->> 'Number'::text))::integer))")]
+    [InlineData("Number > 990", "((((data ->> 'Number'::text))::integer))")]
+    [InlineData("Flag = true", "((((data ->> 'Flag'::text))::boolean))")]
+    [InlineData("Ref = 6f1c2a52-8a4e-4a51-9d5a-0d1d0c9d3b11", "((((data ->> 'Ref'::text))::uuid))")]
+    [InlineData("Address.City = Oslo", "(((data -> 'Address'::text) ->> 'City'::text))")]
+    [InlineData("Email = null", "((data ->> 'Email'::text))")]
+    public void A_computed_index_on_a_declared_member_serves_the_search_and_the_verdict_is_green(string search, string key)
+    {
+        (IndexVerdict verdict, _) = EvaluateMember(search, ["CREATE INDEX ix ON studio_sql.mt_doc_locatordoc USING btree (" + key + ")"]);
+
+        verdict.Level.Should().Be(IndexVerdictLevel.Green, verdict.Reason);
+        verdict.Reason.Should().Be("The index index_0 serves this comparison.");
+    }
+
+    [Fact]
+    public void A_date_member_is_written_with_the_function_only_beside_an_index_that_starts_with_it()
+    {
+        string function = "CREATE INDEX ix ON studio_sql.mt_doc_locatordoc USING btree (studio_sql.mt_immutable_timestamp((data ->> 'Date'::text)))";
+
+        (IndexVerdict served, IReadOnlyDictionary<string, SearchMember> withFunction) = EvaluateMember("Date >= 2026-03-01", [function]);
+        (IndexVerdict unserved, IReadOnlyDictionary<string, SearchMember> without) = EvaluateMember("Date >= 2026-03-01", []);
+
+        served.Level.Should().Be(IndexVerdictLevel.Green, served.Reason);
+        withFunction.Values.Single().UseFunction.Should().BeTrue();
+        unserved.Level.Should().Be(IndexVerdictLevel.Red);
+        without.Values.Single().UseFunction.Should().BeFalse("without an index the inline cast is the cheaper plan");
+        unserved.Suggestion.Should().Contain("Duplicate(x => x.Date)");
+    }
+
+    [Fact]
+    public void A_path_with_no_member_keeps_the_JSON_path_verdict_and_the_near_miss_sentence()
+    {
+        (IndexVerdict verdict, IReadOnlyDictionary<string, SearchMember> members) = EvaluateMember(
+            "Nope = x", ["CREATE INDEX ix ON studio_sql.mt_doc_locatordoc USING btree (((data ->> 'Nope'::text)))"]);
+
+        members.Should().BeEmpty();
+        verdict.Level.Should().Be(IndexVerdictLevel.Red);
+        verdict.Reason.Should().Contain("does not serve: an index serves a filter on exactly the expression it starts with");
+    }
+
+    /// <summary>REVIEW-PL-4 F1 for a member: the tenant-led computed index serves the search only where it tests tenant_id.</summary>
+    [Fact]
+    public void A_tenant_led_computed_index_serves_a_declared_member_only_with_a_tenant_in_scope()
+    {
+        const string tenantLed = "CREATE INDEX ix ON studio_sql.mt_doc_locatordoc USING btree (tenant_id, ((data ->> 'Email'::text)))";
+        Action<global::Marten.StoreOptions> tenanted = static o => o.Schema.For<LocatorDoc>().MultiTenanted();
+
+        EvaluateMember("Email = a@x", [tenantLed], tenantInScope: true, configure: tenanted).Verdict.Level.Should().Be(IndexVerdictLevel.Green);
+        EvaluateMember("Email = a@x", [tenantLed], tenantInScope: false, configure: tenanted).Verdict.Level.Should().NotBe(IndexVerdictLevel.Green);
+        EvaluateMember("tenant:acme Email = a@x", [tenantLed], tenantInScope: false, configure: tenanted).Verdict.Level.Should().Be(IndexVerdictLevel.Green, "a tenant: term is a tenant_id test");
+    }
+
     private static IndexVerdict Evaluate(string search, string[] definitions, bool tenantInScope = false)
     {
         var indexes = definitions.Select((x, i) => new StoreIndex("index_" + i, x)).ToArray();

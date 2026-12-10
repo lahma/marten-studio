@@ -617,7 +617,9 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
             }
         }
 
-        IndexAdvice advice = IndexAdvisor.Evaluate(table, indexes, predicates, sort, tenantInScope: resolved.TenantId is not null);
+        IReadOnlyDictionary<string, SearchMember> members = SearchMembers(context, indexes, predicates, resolved.TenantId is not null);
+
+        IndexAdvice advice = IndexAdvisor.Evaluate(table, indexes, predicates, sort, tenantInScope: resolved.TenantId is not null, members: members);
         SearchVerdict verdict = BuildVerdict(parse, advice, predicates);
         IReadOnlyList<HypotheticalIndex> whatIf = context.DocumentType is { } mapping ? WhatIfIndexes(mapping, table, advice, sort) : [];
 
@@ -651,7 +653,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         // single-tenant one, an `id:` that is not a GUID - used to throw out of here after the strip had
         // already been drawn green, and the page rendered an ArgumentException's text (parameter name and
         // all) beside a green badge. It is a grammar error like any other (W2-fix-2).
-        if (!DocumentQueryBuilder.TryBuildList(table, query, out NpgsqlCommand? command, out DocumentQueryRefusal refusal))
+        if (!DocumentQueryBuilder.TryBuildList(table, query, out NpgsqlCommand? command, out DocumentQueryRefusal refusal, members))
         {
             // Paging is not something anybody typed into the search box: an offset past the studio's cap,
             // or a cursor from a stale bookmark, belongs in the page's error region rather than as a red
@@ -694,6 +696,76 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
 
             return page with { WhatIf = whatIf };
         }
+    }
+
+    /// <summary>
+    /// The members of the search the store's mapping declares, as Marten compares them (<see cref="MartenMemberLocator" />), keyed by
+    /// <see cref="DocumentQueryBuilder.MemberKey" />: what lets a computed index the store declares (<c>Index(x =&gt; x.Email)</c>) serve the search.
+    /// A path has no entry when it is duplicated (compared on its column), when it goes through a collection or names no single member the
+    /// mapping knows, or when Marten's text for it is not a shape <see cref="MartenMemberLocator.Read" /> recognizes: it keeps the <c>#&gt;&gt;</c> form.
+    /// Runs no query and opens nothing: the options and the mapping only (hard rule 14).
+    /// </summary>
+    /// <param name="context">The collection.</param>
+    /// <param name="indexes">The table's indexes, which decide whether a date member is written with Marten's function.</param>
+    /// <param name="predicates">The search's terms.</param>
+    /// <param name="tenantInScope">Whether a tenant is in scope, so the statement tests <c>tenant_id</c> (a <c>tenant:</c> term does too): an index that leads with it then counts.</param>
+    internal static IReadOnlyDictionary<string, SearchMember> SearchMembers(
+        CollectionContext context,
+        IReadOnlyList<StoreIndex> indexes,
+        IReadOnlyList<DocumentPredicate> predicates,
+        bool tenantInScope = false)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(indexes);
+        ArgumentNullException.ThrowIfNull(predicates);
+
+        Dictionary<string, SearchMember> found = new(StringComparer.Ordinal);
+
+        if (context.DocumentType is not { } mapping || context.ClrType is not { } clrType)
+        {
+            return found;
+        }
+
+        DocumentTableInfo table = context.Table;
+        bool testsTenantId = table.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined
+            && (tenantInScope || predicates.Any(static x => x is DocumentPredicate.Tenant));
+        List<JsonIndexCandidate>? candidates = null;
+
+        foreach (DocumentPredicate predicate in predicates)
+        {
+            IReadOnlyList<string>? path = predicate switch
+            {
+                DocumentPredicate.FieldCompare compare => compare.Path,
+                DocumentPredicate.FieldLike like => like.Path,
+                _ => null,
+            };
+
+            if (path is null || table.FindDuplicated(path) is not null || found.ContainsKey(DocumentQueryBuilder.MemberKey(path))
+                || MartenJsonMembers.ResolveMembers(clrType, path, context.NamingPolicy) is not { } chain
+                || MartenIndexDdl.Locator(mapping, chain) is not { } text
+                || MartenMemberLocator.Read(text) is not { } locator)
+            {
+                continue;
+            }
+
+            bool useFunction = false;
+
+            if (locator.FunctionName is not null)
+            {
+                candidates ??= [.. indexes.Select(static x => new JsonIndexCandidate(x.Name, x.Definition, JsonIndexExpression.Predicate(x.Definition)))];
+
+                JsonServing judged = JsonIndexServing.Judge(
+                    candidates, JsonIndexExpression.Normalize(locator.Sql(true)), JsonIndexUse.Equality, testsTenantId, conditions: null);
+
+                useFunction = judged.Serving is not null || judged.PartialOnly is not null;
+            }
+
+            Type last = chain[^1] is System.Reflection.PropertyInfo property ? property.PropertyType : ((System.Reflection.FieldInfo) chain[^1]).FieldType;
+
+            found[DocumentQueryBuilder.MemberKey(path)] = new SearchMember(locator, useFunction, Nullable.GetUnderlyingType(last) ?? last);
+        }
+
+        return found;
     }
 
     /// <summary>What the audit ring calls a what-if over a Documents list (X2).</summary>
