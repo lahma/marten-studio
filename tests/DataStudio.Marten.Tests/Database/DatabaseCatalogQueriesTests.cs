@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 
 using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Postgres.Services.Schema;
 
 namespace DataStudio.Marten.Tests.Database;
 
@@ -381,6 +382,23 @@ public partial class DatabaseCatalogQueriesTests
     [InlineData(null, false)]
     public void Quotable_is_exactly_what_SqlIdentifier_Quote_accepts(string? name, bool quotable) =>
         DatabaseCatalogQueries.IsQuotable(name).Should().Be(quotable);
+
+    private const string NotNullTwoColumns =
+        "{BOOLEXPR :boolop and :args ({NULLTEST :arg {VAR :varno 1 :varattno 2 :vartype 23 :vartypmod -1 :varcollid 0 :varlevelsup 0 :varnosyn 1 :varattnosyn 2 :location -1} :nulltesttype 1 :argisrow false :location -1} " +
+        "{NULLTEST :arg {VAR :varno 1 :varattno 4 :vartype 23 :vartypmod -1 :varcollid 0 :varlevelsup 0 :varnosyn 1 :varattnosyn 4 :location -1} :nulltesttype 1 :argisrow false :location -1}) :location -1}";
+
+    private static CatalogColumn Column(string name, int position) =>
+        new(name, position, "integer", true, null, string.Empty, string.Empty, true, null);
+
+    [Fact]
+    public void A_partial_indexs_tested_attribute_numbers_are_named_by_the_relations_columns_and_an_unknown_number_leaves_the_list_unknown()
+    {
+        IReadOnlyList<short> numbers = ForeignKeyCoverage.NotNullColumns(NotNullTwoColumns)!;
+        numbers.Should().Equal(2, 4);
+
+        DatabaseCatalogQueries.NotNullNames(numbers, [Column("id", 1), Column("a", 2), Column("c", 3), Column("Parent_Id", 4)]).Should().Equal("a", "Parent_Id");
+        DatabaseCatalogQueries.NotNullNames(numbers, [Column("id", 1), Column("a", 2), Column("c", 3)]).Should().BeNull("attribute 4 is no column of the relation");
+    }
 
     /// <summary>The words a regex for "name(" catches that are SQL syntax rather than functions.</summary>
     private static readonly string[] KeywordsThatLookLikeCalls =
