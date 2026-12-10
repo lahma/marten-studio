@@ -2,6 +2,13 @@
 
 The ninth preview of 3.0.
 
+- **Database browser, Postgres and Marten modules:** a column's type says more where the catalog knows more (#200). A `uuid` column whose
+  default makes its values is badged with the version they get - `v4` for `gen_random_uuid()`, 18's `uuidv4()`, pgcrypto's
+  `gen_random_uuid()` and uuid-ossp's `uuid_generate_v4()`, `v7` for 18's `uuidv7()` (shifted or not) and pg_uuidv7's `uuid_generate_v7()`,
+  `v1` for uuid-ossp's `uuid_generate_v1()` and `uuid_generate_v1mc()` - on the Columns tab, in the Rows tab's headers and in row detail,
+  and the badge's title names the default. It is read from the catalog, never from the rows: a row written with a uuid of its own may hold
+  any version. A `character varying`, `bit varying` or `numeric` column, or an array of one, that declares no length or precision is badged
+  "any length" or "any precision"; a declared one was already shown with its type (`character varying(40)`, `numeric(12,2)`).
 - **Kafka module, the Dekaf driver:** a cluster declared without Wolverine can now authenticate with a client certificate, OAuth bearer
   (Dekaf's token endpoint configuration or a token provider of the host's), AWS MSK IAM or GSSAPI:
   `kafka.AddCluster(key, connection, new KafkaDekafAuthentication { ... })`, a new public type and `AddCluster` overload of
