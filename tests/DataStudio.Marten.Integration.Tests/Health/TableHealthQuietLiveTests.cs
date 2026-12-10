@@ -148,6 +148,26 @@ public class TableHealthQuietLiveTests(PostgresFixture postgres)
 
             // ANALYZE refreshes the indexes' relpages, which is what T05 sizes them by: inserts alone do not.
             await ExecuteAsync(postgres, "analyze " + table);
+
+            // The composite (name, rank) index is read, so it is not T05's: that leaves (name), which only it covers, both redundant
+            // (T04) and unused (T05). Were both unscanned, T05 would report the composite one, and T04 - judging with T05 (#192) -
+            // would not call (name) redundant to an index T05 reports. Ordering by both keys is a plan only the composite serves.
+            await using (NpgsqlConnection connection = await postgres.OpenAsync(TestContext.Current.CancellationToken))
+            {
+                await using NpgsqlCommand find = new(
+                    "select pg_catalog.pg_get_expr(indexprs, indrelid) from pg_catalog.pg_index where indrelid = '" + table
+                    + "'::regclass and indnkeyatts = 2 and indisvalid and not indisunique",
+                    connection);
+                string keys = (string) (await find.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+
+                foreach (string sql in new[] { "set enable_seqscan = off", "select count(*) from (select 1 from " + table + " order by " + keys + " limit 5) as read" })
+                {
+                    await using NpgsqlCommand command = new(sql, connection);
+                    await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+                }
+
+                await FlushStatisticsAsync(connection);
+            }
         }
 
         HealthReport report = await ReportAsync(host);
