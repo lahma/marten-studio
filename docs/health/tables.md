@@ -299,10 +299,33 @@ covered than it is with every index is kept. So two unscanned indexes that each 
 ask for the index again. An index a *scanned* index also covers the key with is reported as before.
 
 **Which narrower index to keep.** When an index T05 reports leads with the keys of another that T04 would call redundant to it
-(a scanned `(a)` beside the unused `(a, b)`), the finding says so: "Drop this index rather than `by_customer`, whose keys lead
-this one's: T04 would call it redundant to this index, so it does not report it while this one is reported here - dropping both
-would leave neither for the lookups they share." Several are named in name order. T04 and T05 read the same catalogue reads in the
+(a scanned `(a)` beside the unused `(a, b)`), the finding says so: "Drop this index rather than by_customer, whose keys lead
+this one's: T04 would call by_customer redundant to this index, so it does not report it while this one is reported here -
+dropping both would leave neither for the lookups they share." Several are named in name order, and the sentence says "each of
+them". T04 and T05 read the same catalogue reads in the
 same sweep, so they agree.
+
+**An index the advisor saw appear (#181).** An index created two days ago, in a database whose counters are 30 days old, would
+read "No query has used it in 30 days of statistics", though it has had two days to be used. Nothing in the catalog dates an
+index: its `pg_class` row's `xmin` is a transaction number, not a time, and turning it into one needs `track_commit_timestamp`,
+which is off by default. A `REINDEX CONCURRENTLY` swaps in a new OID and copies the counters, and a plain `REINDEX` keeps both,
+so only a created or re-created index has a short window. So the advisor dates an index by its own history: each sweep records
+the oldest transaction still running when it read the indexes, and an index whose row was written at or after the previous
+sweep's record appeared since. An index nothing has scanned that the advisor first saw less than 7 days ago is not reported,
+and the row counts them: "1 index nothing has scanned is not judged yet: the advisor first saw it less than 7 days ago, and
+nothing records when an index was created, so it is judged once it has been watched for 7 days." Once it has been watched for 7
+days it is judged, the finding says "No query has used it since ..., when the advisor first saw it", and its evidence adds
+"Watched since". An index last scanned more than 30 days ago (16+) is not subject to this: its last scan proves it was there.
+
+What this catches: an index created, or re-created, while the studio's process watches the database, such as a DBA's
+`CREATE INDEX`, another service's migration or a re-created index. **What it does not:** an index created before the process
+first swept the database - the commonest case, an index a deploy adds as the application restarts, since the history is in
+memory and is gone with a restart - nor one created while the database's history was gone (a restart, or past the 64 databases
+the advisor remembers). Such an index is judged on the counters' whole window, and every T05 finding says so. The rule is
+cautious where an index's row was written again (a plain `REINDEX`, `REINDEX CONCURRENTLY`, a rename, `ALTER INDEX ... SET`),
+which are each watched afresh for 7 days, and where an hours-long transaction holds the horizon back. [T04](#t04-redundant-index)
+may still call a scanned `(a)` redundant to a young `(a, b)` T05 does not judge yet; once `(a)` is dropped, `(a, b)` takes its
+queries and is scanned.
 
 **Where another server may serve reads, the finding is Info always**, and says why. Each server counts its own index scans,
 and nothing read on this one says anything about another's: a data source naming several hosts (its reads may go to a

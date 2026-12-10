@@ -1,9 +1,14 @@
+using System.Globalization;
+using System.Reflection;
+
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services.Aurora;
 using DataStudio.Postgres.Services.Replication;
 using DataStudio.Postgres.Services.Schema;
 using DataStudio.Postgres.Services.Server;
 using DataStudio.Postgres.Services.Sources;
+
+using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
 
@@ -43,6 +48,22 @@ internal sealed record UnusedIndexFacts(
     /// <see langword="null" /> in a unit test that judges the window through <see cref="HealthEvaluation.Statistics" /> alone.
     /// </summary>
     public UsageWindowReading? Usage { get; init; }
+
+    /// <summary>
+    /// The previous regular sweep's index read's snapshot horizon (<see cref="HealthIndexRow.SnapshotHorizon" />), or <see langword="null" />
+    /// at the process's first sweep of the database: nothing is then flagged as appearing (#181). T05's own; <see cref="UnusedIndexCheck.Select" />
+    /// never reads it.
+    /// </summary>
+    public long? PreviousHorizon { get; init; }
+
+    /// <summary>
+    /// When the advisor first saw each index it is watching, by OID (<see cref="UnusedIndexCheck.WatchSeries" />). T05's own; empty in a unit test
+    /// without a history.
+    /// </summary>
+    public IReadOnlyDictionary<uint, DateTimeOffset> Watched { get; init; } = new Dictionary<uint, DateTimeOffset>();
+
+    /// <summary>The indexes of the tables locked for a schema change, read but not judged: <see cref="UnusedIndexCheck.Sample" /> still sights a new one. T05's own.</summary>
+    public IReadOnlyList<IndexFacts> LockedIndexes { get; init; } = [];
 }
 
 /// <summary>An index <see cref="UnusedIndexCheck" /> reports, with what it was judged on.</summary>
@@ -50,7 +71,11 @@ internal sealed record UnusedIndexFacts(
 /// <param name="Table">Its table's facts.</param>
 /// <param name="Writes">Inserts, updates and deletes the table has taken since the counters began.</param>
 /// <param name="LastScan">When it was last scanned, for one not scanned for a month; <see langword="null" /> for one never scanned.</param>
-internal sealed record UnusedIndexCandidate(IndexFacts Index, TableFacts Table, long Writes, DateTimeOffset? LastScan);
+/// <param name="WatchedSince">
+/// When the advisor first saw it, for one never scanned that it has watched for 7 days or more (#181): nothing records when an index was
+/// created, so it is judged from that sweep; <see langword="null" /> otherwise.
+/// </param>
+internal sealed record UnusedIndexCandidate(IndexFacts Index, TableFacts Table, long Writes, DateTimeOffset? LastScan, DateTimeOffset? WatchedSince = null);
 
 /// <summary>
 /// Which indexes T05 reports: what <see cref="UnusedIndexCheck.Select" /> decides before a finding is worded, and T04 reads to
@@ -60,11 +85,13 @@ internal sealed record UnusedIndexCandidate(IndexFacts Index, TableFacts Table, 
 /// <param name="Withheld">The status text of a withheld verdict (no window measured, or one too short or reset), or <see langword="null" />.</param>
 /// <param name="Reported">The indexes reported, in the order the facts hold them; empty when withheld.</param>
 /// <param name="KeptForKeys">How many unused indexes were kept because a foreign key needs them.</param>
+/// <param name="Watching">How many never-scanned candidates are not judged yet: the advisor first saw each less than 7 days ago (#181).</param>
 internal sealed record UnusedIndexSelection(
     UsageWindow? Usage,
     string? Withheld,
     IReadOnlyList<UnusedIndexCandidate> Reported,
-    int KeptForKeys);
+    int KeptForKeys,
+    int Watching = 0);
 
 /// <summary>Why a server's index scan counters may not hold every scan an index has had.</summary>
 internal enum ScansElsewhere
@@ -137,6 +164,14 @@ internal readonly record struct ServerShape(bool Aurora, bool InRecovery);
 /// <c>idx_scan</c> at 0 until a referenced row is deleted. When removing the index would leave a key less covered
 /// (<see cref="ForeignKeyCoverage.Judge" />) it is not reported, at any table size, and the status row counts how many were kept.
 /// </para>
+/// <para>
+/// <b>An index the advisor saw appear is judged from the sweep that first saw it</b> (#181). A created index's counters begin at its
+/// creation, but T05 judges on the database's window, so an index created two days ago would read "unused in 30 days". Nothing in the
+/// catalog dates an index (its row's <c>xmin</c> is a transaction number; a time needs <c>track_commit_timestamp</c>), so each sweep
+/// records its index read's snapshot horizon (<see cref="HorizonSeries" />), and an index whose row was written at or after the previous
+/// sweep's horizon is sighted (<see cref="WatchSeries" />) and, never scanned, not judged until it has been watched for 7 days. An
+/// index present at the process's first sweep keeps the counters' whole window: the history is in memory.
+/// </para>
 /// </remarks>
 [HealthCheck("T05", HealthArea.Tables, HealthCostTier.Catalog, "Unused index on a write-heavy table")]
 internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
@@ -156,7 +191,100 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         UnusedIndexFacts selection = await GatherSelectionAsync(context).ConfigureAwait(false);
         (ScansElsewhere elsewhere, long? count) = await ReadElsewhereAsync(context).ConfigureAwait(false);
 
-        return selection with { Elsewhere = elsewhere, ElsewhereCount = count };
+        // The index read is the sweep's shared one, so this is no second statement.
+        HealthIndexRead read = await HealthTables.IndexReadAsync(context).ConfigureAwait(false);
+        HealthHistoryView history = HistoryOf(context);
+
+        return selection with
+        {
+            Elsewhere = elsewhere,
+            ElsewhereCount = count,
+            LockedIndexes = read.LockedIndexes,
+            PreviousHorizon = history.Trend(HorizonSeries).Latest is { } horizon ? (long) horizon : null,
+            Watched = WatchedIn(history),
+        };
+    }
+
+    /// <summary>
+    /// The series of the previous sweep's snapshot horizon (<see cref="HealthIndexRow.SnapshotHorizon" />): every index a later read
+    /// sees whose row was written at or after it appeared since (#181).
+    /// </summary>
+    public const string HorizonSeries = "tables.index-horizon";
+
+    /// <summary>
+    /// The family of T05's sightings (<see cref="HealthSamplePart.Remembered" />), followed by an index's OID in invariant decimal: an
+    /// index the advisor saw appear, whose first sighting dates it (#181).
+    /// </summary>
+    public const string WatchSeries = "tables.index-watch:";
+
+    /// <summary>T05's own gate, which the sweep stamps on every series it writes and at which it reads them back.</summary>
+    private static readonly HealthGate OwnGate = typeof(UnusedIndexCheck).GetCustomAttribute<HealthCheckAttribute>()!.Gate;
+
+    /// <summary>
+    /// This database's regular history as it stands before this sweep's append, read at T05's own gate: memory, not a statement.
+    /// Empty without a history (a unit test).
+    /// </summary>
+    private static HealthHistoryView HistoryOf(HealthCheckContext context)
+    {
+        HealthHistory? history = context.Services.GetService<HealthHistory>();
+
+        return history is null
+            ? HealthHistoryView.Empty
+            : history.Read(context.StoreKey, HealthHistory.RingOf(context.DatabaseId, HealthSweepKind.Regular)).VisibleAt(OwnGate);
+    }
+
+    /// <summary>When the history first saw each index T05 is watching, by OID.</summary>
+    internal static IReadOnlyDictionary<uint, DateTimeOffset> WatchedIn(HealthHistoryView history)
+    {
+        ArgumentNullException.ThrowIfNull(history);
+
+        Dictionary<uint, DateTimeOffset> watched = [];
+
+        foreach ((string series, HealthSighting sighting) in history.Sightings)
+        {
+            if (series.StartsWith(WatchSeries, StringComparison.Ordinal)
+                && uint.TryParse(series.AsSpan(WatchSeries.Length), NumberStyles.None, CultureInfo.InvariantCulture, out uint oid))
+            {
+                watched[oid] = sighting.First;
+            }
+        }
+
+        return watched;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The read's snapshot horizon, and a sighting for each index the advisor has just seen appear (its row was written at or after the previous
+    /// sweep's horizon) or is still watching (first seen less than <see cref="UsageGuard.MinimumWindow" /> ago): a judged table's or a locked
+    /// one's. The sighting outlives the ring and is refreshed every sweep for 7 days, then left to lapse (#181).
+    /// </remarks>
+    public override IEnumerable<HealthSamplePart> Sample(UnusedIndexFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+
+        IndexFacts[] all = [.. facts.Indexes, .. facts.LockedIndexes];
+
+        if (all.Length == 0)
+        {
+            yield break;
+        }
+
+        yield return new HealthSamplePart(HorizonSeries, all[0].Row.SnapshotHorizon);
+
+        HashSet<uint> written = [];
+
+        foreach (IndexFacts index in all)
+        {
+            uint oid = index.Row.Oid;
+
+            bool appeared = facts.PreviousHorizon is { } horizon && index.Row.RowXid is { } xid && xid >= horizon;
+            bool watching = facts.Watched.TryGetValue(oid, out DateTimeOffset first) && facts.ReadAt - first < UsageGuard.MinimumWindow;
+
+            if ((appeared || watching) && written.Add(oid))
+            {
+                yield return new HealthSamplePart(WatchSeries + oid.ToString(CultureInfo.InvariantCulture), 1) { Remembered = true };
+            }
+        }
     }
 
     /// <summary>
@@ -374,10 +502,10 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
 
         foreach (UnusedIndexCandidate item in selection.Reported)
         {
-            findings.Add(Finding(item.Index, item.Table, item.Writes, item.LastScan, usage, facts, evaluation.TableRemedies, [.. saved[item.Index.Row].Order(StringComparer.Ordinal)]));
+            findings.Add(Finding(item.Index, item.Table, item.Writes, item.LastScan, item.WatchedSince, usage, facts, evaluation.TableRemedies, [.. saved[item.Index.Row].Order(StringComparer.Ordinal)]));
         }
 
-        string? note = HealthTables.WithLockedNote(KeptNote(selection.KeptForKeys), facts.LockedTables);
+        string? note = HealthTables.WithLockedNote(JoinNotes(KeptNote(selection.KeptForKeys), WatchingNote(selection.Watching)), facts.LockedTables);
 
         return findings.Count == 0 ? HealthVerdict.Quiet(note) : new HealthVerdict(findings, note);
     }
@@ -410,6 +538,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         ILookup<string, IndexFacts> byTable = facts.Indexes.ToLookup(static x => x.Table.Key, StringComparer.Ordinal);
         ILookup<string, HealthForeignKeyRow> keysByTable = facts.Keys.ToLookup(static x => x.TableKey, StringComparer.Ordinal);
         List<UnusedIndexCandidate> reportable = [];
+        int watching = 0;
 
         foreach (IndexFacts index in facts.Indexes)
         {
@@ -430,7 +559,24 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
                 continue;
             }
 
-            reportable.Add(new UnusedIndexCandidate(index, table, writes, lastScan));
+            // An index nothing has scanned that the advisor saw appear is judged from the sweep that first saw it (#181): nothing records
+            // when an index was created, and its counters may be older than it. One last scanned long ago proves it was there. It stays in
+            // its table's working set below, so the foreign-key pass still counts it as a cover. Only the selection facts and the history
+            // are read here: T04 calls this too.
+            DateTimeOffset? watchedSince = null;
+
+            if (lastScan is null && evaluation.History.FirstSeen(WatchSeries + index.Row.Oid.ToString(CultureInfo.InvariantCulture)) is { } first)
+            {
+                if (facts.ReadAt - first < UsageGuard.MinimumWindow)
+                {
+                    watching++;
+                    continue;
+                }
+
+                watchedSince = first;
+            }
+
+            reportable.Add(new UnusedIndexCandidate(index, table, writes, lastScan, watchedSince));
         }
 
         // Judged together, per table: each removal is judged with the ones already reported gone, so two unscanned indexes that
@@ -468,7 +614,8 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             usage,
             null,
             [.. reportable.Where(x => !kept.Contains(x.Index.Row))],
-            kept.Count);
+            kept.Count,
+            watching);
     }
 
     /// <summary>
@@ -505,6 +652,17 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         1 => "1 index nothing has scanned is not reported: a foreign key's lookup reads it when a referenced row is deleted or its key changes.",
         _ => TableText.Count(count) + " indexes nothing has scanned are not reported: a foreign key's lookup reads each when a referenced row is deleted or its key changes.",
     };
+
+    /// <summary>What the status row says of the never-scanned indexes the advisor first saw less than 7 days ago: a count, never a name.</summary>
+    internal static string? WatchingNote(int count) => count switch
+    {
+        0 => null,
+        1 => "1 index nothing has scanned is not judged yet: the advisor first saw it less than 7 days ago, and nothing records when an index was created, so it is judged once it has been watched for 7 days.",
+        _ => TableText.Count(count) + " indexes nothing has scanned are not judged yet: the advisor first saw each less than 7 days ago, and nothing records when an index was created, so each is judged once it has been watched for 7 days.",
+    };
+
+    private static string? JoinNotes(string? first, string? second) =>
+        first is null ? second : second is null ? first : first + " " + second;
 
     /// <summary>
     /// What the caveat says of scans counted elsewhere, which no length of this primary's counters lifts, or
@@ -577,6 +735,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         TableFacts table,
         long writes,
         DateTimeOffset? lastScan,
+        DateTimeOffset? watchedSince,
         UsageWindow usage,
         UnusedIndexFacts facts,
         IHealthTableRemedies? remedies,
@@ -608,6 +767,11 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             + " updates, " + TableText.Count(table.Row.Deletes ?? 0) + " deletes)"));
         evidence.Add(new HealthEvidence("Counters since", usage.SinceText));
 
+        if (watchedSince is { } watched)
+        {
+            evidence.Add(new HealthEvidence("Watched since", TableText.When(watched) + " (the first sweep that saw it)"));
+        }
+
         return new HealthFinding
         {
             Code = "T05",
@@ -623,7 +787,9 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
                 + TableText.Bytes(index.Row.Bytes) + " of disk and buffer cache. "
                 + (lastScan is { } since
                     ? "No query has used it since " + TableText.When(since) + "."
-                    : "No query has used it in " + UsageWindow.Age(usage.Length) + " of statistics.")
+                    : watchedSince is { } seen
+                        ? "No query has used it since " + TableText.When(seen) + ", when the advisor first saw it - nothing records when an index was created."
+                        : "No query has used it in " + UsageWindow.Age(usage.Length) + " of statistics.")
                 + KeepInstead(saved)
                 + (index.Origin == IndexOrigin.Undeclared
                     ? " Nothing declares it, so the next apply drops it anyway (AutoCreate.CreateOrUpdate is not additive)."
@@ -632,6 +798,9 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             Caveat =
                 "Judged over " + UsageWindow.Age(usage.Length) + " of statistics, " + usage.SinceText + ": a usage verdict is never "
                 + "given over less than 7 days or over counters that look reset."
+                + " Nothing records when an index was created: one the advisor saw appear is judged from the sweep that first saw it, "
+                + "but one created before this process first swept the database - an index a deploy added as the application restarted - "
+                + "is judged on the counters' whole window."
                 + (ElsewhereCaveat(facts.Elsewhere, facts.ElsewhereCount) is { } elsewhere ? " " + elsewhere : string.Empty)
                 + " An index used by a monthly job, a failover's replica or a query that has not run yet looks unused too: "
                 + "check before removing it.",

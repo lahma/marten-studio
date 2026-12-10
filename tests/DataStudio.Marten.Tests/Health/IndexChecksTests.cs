@@ -455,13 +455,15 @@ public class IndexChecksTests
     }
 
     [Fact]
-    public void T05_writes_no_history_of_its_own_any_more()
+    public void T05_keeps_no_scan_history_of_its_own_only_the_index_reads_horizon_and_sightings_of_new_indexes()
     {
         MartenTable orders = Document<HealthOrderDoc>();
         IndexFacts unscanned = Index(orders, IndexRow(orders, "by_status", "id") with { Scans = 0 });
         UnusedIndexFacts facts = new(Now, [unscanned], [Table(orders)], new DatabaseStatistics(null, true, 2));
 
-        new UnusedIndexCheck().Sample(facts).Should().BeEmpty("the statistics window is the proof now, not the advisor's own samples");
+        // The statistics window is the proof of how long an index went unused, not the advisor's own samples of its scans (#181 adds
+        // only the snapshot horizon, and a sighting for an index that appeared since the previous sweep, which this first sweep has none of).
+        new UnusedIndexCheck().Sample(facts).Should().ContainSingle().Which.Series.Should().Be(UnusedIndexCheck.HorizonSeries);
     }
 
     [Theory]
