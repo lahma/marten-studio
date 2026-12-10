@@ -493,6 +493,24 @@ internal sealed record HealthIndexRow
     /// <summary><c>reloptions</c> of the index: its storage parameters (<c>fillfactor</c>, <c>deduplicate_items</c>), as <c>name=value</c>.</summary>
     public IReadOnlyList<string> IndexOptions { get; init; } = [];
 
+    /// <summary>
+    /// The unique, primary-key or exclusion constraint the index backs (<c>pg_constraint.conindid</c>), which only
+    /// <c>ALTER TABLE ... DROP CONSTRAINT</c> removes; <see langword="null" /> for a plain index.
+    /// </summary>
+    public string? ConstraintName { get; init; }
+
+    /// <summary>
+    /// The foreign keys whose <c>conindid</c> is this index. Each depends on it, and Postgres refuses to drop the index, or
+    /// its constraint, while one does.
+    /// </summary>
+    public int ReferencingKeys { get; init; }
+
+    /// <summary>
+    /// The table's replica identity (<c>REPLICA IDENTITY USING INDEX</c>, <c>indisreplident</c>). Dropping it succeeds, and
+    /// leaves the table with none.
+    /// </summary>
+    public bool IsReplicaIdentity { get; init; }
+
     /// <summary>The key the findings name this index by: schema, table, index.</summary>
     public string Key => Schema + "." + Table + "." + Name;
 
@@ -1055,7 +1073,7 @@ internal static class HealthTableQueries
                    am.amname,
                    x.indisunique, x.indisprimary, x.indisvalid, x.indnatts, x.indnkeyatts,
                    x.indkey, x.indclass, x.indcollation, x.indoption,
-                   x.indisexclusion, x.indimmediate,
+                   x.indisexclusion, x.indimmediate, x.indisreplident,
                    coalesce((pg_catalog.to_jsonb(x) ->> 'indnullsnotdistinct')::boolean, false) as nulls_not_distinct,
                    x.indpred is not null as partial,
                    case when x.indpred is not null then x.indpred::text end as predicate,
@@ -1065,6 +1083,20 @@ internal static class HealthTableQueries
             join pg_catalog.pg_index x on x.indrelid = l.oid
             join pg_catalog.pg_class ic on ic.oid = x.indexrelid
             join pg_catalog.pg_am am on am.oid = ic.relam
+        ),
+        constraints as (
+            select con.conindid, pg_catalog.min(con.conname::text) as conname
+            from pg_catalog.pg_constraint con
+            where con.contype in ('p', 'u', 'x')
+              and con.conrelid in (select l.oid from listed l)
+            group by con.conindid
+        ),
+        dependents as (
+            select con.conindid, pg_catalog.count(*)::int as keys
+            from pg_catalog.pg_constraint con
+            where con.contype = 'f'
+              and con.confrelid in (select l.oid from listed l)
+            group by con.conindid
         ),
         table_tree (root, relid) as (
             select l.oid, l.oid
@@ -1189,10 +1221,15 @@ internal static class HealthTableQueries
                case when i.relkind = 'I' then r.counters_reset else (pg_catalog.to_jsonb(s) ->> 'stats_reset')::timestamptz end,
                coalesce(i.index_options, '{}'::text[]),
                i.predicate,
-               i.relkind = 'I'
+               i.relkind = 'I',
+               k.conname,
+               coalesce(dp.keys, 0),
+               i.indisreplident
         from indexes i
         left join rolled r on r.root = i.oid
         left join pg_catalog.pg_stat_user_indexes s on s.indexrelid = i.oid
+        left join constraints k on k.conindid = i.oid
+        left join dependents dp on dp.conindid = i.oid
         order by 1, 2, 3
         """;
 
@@ -1889,6 +1926,9 @@ internal static class HealthTableQueries
             IndexOptions = reader.IsDBNull(32) ? [] : reader.GetFieldValue<string[]>(32),
             NotNullColumns = reader.IsDBNull(33) ? null : DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.NotNullColumns(reader.GetString(33)),
             IsPartitioned = !reader.IsDBNull(34) && reader.GetBoolean(34),
+            ConstraintName = reader.IsDBNull(35) ? null : reader.GetString(35),
+            ReferencingKeys = reader.IsDBNull(36) ? 0 : reader.GetInt32(36),
+            IsReplicaIdentity = !reader.IsDBNull(37) && reader.GetBoolean(37),
         };
     }
 
