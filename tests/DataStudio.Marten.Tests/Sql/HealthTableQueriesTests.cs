@@ -205,10 +205,11 @@ public partial class HealthTableQueriesTests
             "pg_constraint is read in the constraints CTE and the dependents CTE only");
 
         string constraints = sql[sql.IndexOf("constraints as (", StringComparison.Ordinal)..sql.IndexOf("dependents as (", StringComparison.Ordinal)];
-        constraints.Should().Contain("con.contype in ('p', 'u', 'x')").And.Contain("group by con.conindid");
+        constraints.Should().Contain("con.contype in ('p', 'u', 'x')").And.Contain("con.conrelid in (select i.table_oid from indexes i)")
+            .And.Contain("group by con.conindid");
 
         string dependents = sql[sql.IndexOf("dependents as (", StringComparison.Ordinal)..sql.IndexOf("table_tree (root, relid) as (", StringComparison.Ordinal)];
-        dependents.Should().Contain("con.contype = 'f'").And.Contain("con.confrelid in (select l.oid from listed l)").And.Contain("group by con.conindid");
+        dependents.Should().Contain("con.contype = 'f'").And.Contain("con.confrelid in (select i.table_oid from indexes i)").And.Contain("group by con.conindid");
 
         sql.Should().Contain("left join constraints k on k.conindid = i.oid").And.Contain("left join dependents dp on dp.conindid = i.oid")
             .And.Contain("x.indisreplident");

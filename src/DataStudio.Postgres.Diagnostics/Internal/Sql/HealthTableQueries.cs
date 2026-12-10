@@ -1109,6 +1109,12 @@ internal static class HealthTableQueries
     /// on the partition (<c>partition_locked</c>), and the judged table it is a row of is then a locked table, left out and counted - a
     /// table whose locked partition has no such index is not. Everything that reads the index's own table keeps <c>table_oid</c>. A row's
     /// key attributes are the partition's own; the last columns carry the mapping to the table's by name, which the reader applies.
+    /// The constraint an index backs (<c>constraints</c>, <c>conrelid</c>) and the foreign keys that depend on it
+    /// (<c>dependents</c>, <c>confrelid</c>) are read against the tables the <c>indexes</c> rows are on (<c>table_oid</c>): the listed
+    /// table for its own rows and the partition for a partition row, so a constraint defined on one partition alone
+    /// (<c>ALTER TABLE p1 ADD CONSTRAINT ... UNIQUE</c>) names its index, and a foreign key that references a partition directly counts for
+    /// that partition's index. The copies Postgres makes on a partition of a table's own key carry the attached index's oid, and an attached
+    /// index is <c>held</c>, so never a row: no count of a table's own row moves.
     /// </para>
     /// <para>
     /// <c>pg_get_indexdef</c> deparses each index, as Weasel's own index read does and as the Schema screen's always
@@ -1238,14 +1244,14 @@ internal static class HealthTableQueries
             select con.conindid, pg_catalog.min(con.conname::text) as conname
             from pg_catalog.pg_constraint con
             where con.contype in ('p', 'u', 'x')
-              and con.conrelid in (select l.oid from listed l)
+              and con.conrelid in (select i.table_oid from indexes i)
             group by con.conindid
         ),
         dependents as (
             select con.conindid, pg_catalog.count(*)::int as keys
             from pg_catalog.pg_constraint con
             where con.contype = 'f'
-              and con.confrelid in (select l.oid from listed l)
+              and con.confrelid in (select i.table_oid from indexes i)
             group by con.conindid
         ),
         table_tree (root, relid) as (

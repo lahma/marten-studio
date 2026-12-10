@@ -238,7 +238,7 @@ immediate unique index when the other is `DEFERRABLE` (`indimmediate`): each of 
 does not, and `ON CONFLICT` can use only an immediate one. An index Marten adds itself (`mt_deleted`,
 `mt_doc_type`, `tenant_id`) or the event store declares is never reported as the redundant one. A redundant index
 costs every write and buys no read; remove its declaration (`.Index(...)`, `.Duplicate(...)`, `.UniqueIndex(...)`),
-and the next apply drops it. One nobody declares is dropped by the next apply anyway. An index built on one partition of a partitioned table, and attached to none of its indexes, is judged against the table's valid indexes and that partition's others - never the other way round - and removed with `DROP INDEX CONCURRENTLY` in the partition's schema.
+and the next apply drops it. One nobody declares is dropped by the next apply anyway. An index built on one partition of a partitioned table, and attached to none of its indexes, is judged against the table's valid indexes and that partition's others - never the other way round - and removed with `DROP INDEX CONCURRENTLY` in the partition's schema. An index built on one partition that backs that partition's own constraint, or that a foreign key into the partition depends on, is judged as the table's own would be: the first is removed with `ALTER TABLE` on the partition, and the second is never reported.
 
 **Of two unique duplicates, the one that can go.** Never one a foreign key depends on (`pg_constraint.conindid` of a foreign key
 made while both existed is the older of the two, since Postgres takes the first matching unique index, and Postgres refuses to
