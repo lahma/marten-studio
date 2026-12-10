@@ -79,6 +79,12 @@ internal sealed record UnusedIndexFacts(
     /// (<see cref="HealthIndexRow.PartitionWrites" />), and counts, with the table's own, in what a foreign key needs.
     /// </summary>
     public IReadOnlyList<IndexFacts> PartitionIndexes { get; init; } = [];
+
+    /// <summary>
+    /// The schemas of the judged tables that sit in the source's own schemas (<see cref="HealthIndexRead.OwnSchemas" />): a partition
+    /// in one of them adds nothing to a finding's gate (<see cref="TableText.GatedSchemas" />).
+    /// </summary>
+    public IReadOnlySet<string> OwnSchemas { get; init; } = HealthIndexRead.Empty.OwnSchemas;
 }
 
 /// <summary>An index <see cref="UnusedIndexCheck" /> reports, with what it was judged on.</summary>
@@ -377,6 +383,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             Usage = usage,
             Keys = keys,
             PartitionIndexes = read.PartitionIndexes,
+            OwnSchemas = read.OwnSchemas,
         };
     }
 
@@ -889,7 +896,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             Severity = facts.Elsewhere != ScansElsewhere.None ? HealthSeverity.Info : HealthSeverity.Warning,
             Subject = index.Key,
             DocumentTypes = index.Table.DocumentTypes,
-            GatedSchemas = TableText.GatedSchemas(index),
+            GatedSchemas = TableText.GatedSchemas(index, facts.OwnSchemas),
             Title = "Index " + index.Row.Name + " on " + TableText.Place(index) + " " + unused + ", while the "
                 + (index.Row.Partition is not null ? "partition" : "table") + " took " + TableText.Count(writes) + " writes",
             WhyItMatters =
