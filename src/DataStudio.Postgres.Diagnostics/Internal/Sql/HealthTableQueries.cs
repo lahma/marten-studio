@@ -476,7 +476,7 @@ internal sealed record HealthIndexRow
     /// <summary>
     /// Each column the index stores, <c>INCLUDE</c> columns too, as its <c>pg_stats.avg_width</c>: a column's from the table's
     /// statistics, an expression's from the index's own (<c>pg_stats</c> under the index's name, which only the table's owner
-    /// may read); for a partitioned index, the average over at most its 32 largest partitions' indexes, weighted by their entries, or else the
+    /// may read); for a partitioned index, the average over at most its 8 largest partitions' indexes, weighted by their entries, or else the
     /// parent's inherited row for a column. <c>-1</c> where none is readable: never analysed, a role without the privilege, or
     /// a partitioned parent nobody analysed whose partitions the role may not read (B0 §8c).
     /// </summary>
@@ -1163,7 +1163,7 @@ internal static class HealthTableQueries
             group by t.root
         ),
         leaves as (
-            select t.root, (pg_catalog.array_agg(d.oid order by d.reltuples desc, d.oid))[1:32] as relids
+            select t.root, (pg_catalog.array_agg(d.oid order by d.reltuples desc, d.oid))[1:8] as relids
             from tree t
             join pg_catalog.pg_class d on d.oid = t.relid and d.relkind = 'i'
             group by t.root
