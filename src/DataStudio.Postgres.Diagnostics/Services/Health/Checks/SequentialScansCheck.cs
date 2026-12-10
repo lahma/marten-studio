@@ -67,6 +67,12 @@ internal sealed class SequentialScansCheck : HealthCheck<SequentialScanFacts>
     /// <summary>The series of a table's <c>seq_tup_read</c>.</summary>
     internal const string RowsReadSeries = "tables.seq-rows-read:";
 
+    /// <summary>
+    /// The series of a table's storage mark (<c>HealthTableRow.StorageMark</c>), or -1 while an index build runs on it:
+    /// a build or a rewrite reads the table sequentially, and T01 judges only the samples after the last change of it (#183).
+    /// </summary>
+    internal const string MarkSeries = "tables.storage-mark:";
+
     /// <inheritdoc />
     public override async Task<SequentialScanFacts> GatherAsync(HealthCheckContext context, CancellationToken cancellationToken)
     {
@@ -109,6 +115,7 @@ internal sealed class SequentialScansCheck : HealthCheck<SequentialScanFacts>
             {
                 yield return new HealthSamplePart(ScansSeries + table.Key, scans);
                 yield return new HealthSamplePart(RowsReadSeries + table.Key, read);
+                yield return new HealthSamplePart(MarkSeries + table.Key, table.Row.TreeBuildPhase is null ? table.Row.StorageMark : -1);
             }
         }
     }
@@ -119,6 +126,7 @@ internal sealed class SequentialScansCheck : HealthCheck<SequentialScanFacts>
         List<HealthFinding> findings = [];
         int large = facts.Tables.Count(IsJudged);
         int watched = 0;
+        int rebuilt = 0;
 
         if (large == 0)
         {
@@ -145,11 +153,19 @@ internal sealed class SequentialScansCheck : HealthCheck<SequentialScanFacts>
                 continue;
             }
 
-            CounterDelta? scans = TableHistory.Delta(evaluation.History.Trend(ScansSeries + table.Key));
-            CounterDelta? read = TableHistory.Delta(evaluation.History.Trend(RowsReadSeries + table.Key));
+            // #183: an index build or a table rewrite reads the table sequentially and counts in the same counters, so the
+            // window starts after the last change of the table's storage the history saw.
+            DateTimeOffset? cut = TableHistory.LastChange(evaluation.History.Trend(MarkSeries + table.Key));
+            CounterDelta? scans = TableHistory.Delta(evaluation.History.Trend(ScansSeries + table.Key), cut);
+            CounterDelta? read = TableHistory.Delta(evaluation.History.Trend(RowsReadSeries + table.Key), cut);
 
             if (scans is null || read is null)
             {
+                if (cut is not null)
+                {
+                    rebuilt++;
+                }
+
                 continue;
             }
 
@@ -167,19 +183,29 @@ internal sealed class SequentialScansCheck : HealthCheck<SequentialScanFacts>
 
             if (wholeTableReads >= MinWholeTableReads && readWholeUnit)
             {
-                findings.Add(Finding(table, scans, read, wholeTableReads, usage, evaluation));
+                findings.Add(Finding(table, scans, read, wholeTableReads, usage, evaluation, cut));
             }
         }
 
-        if (findings.Count > 0)
+        // "Watching" counts the judged tables with no rate and no rebuild; the rebuilt ones have their own sentence.
+        int waiting = large - watched - rebuilt;
+        string? note = null;
+
+        if (watched == 0 && waiting > 0)
         {
-            return new HealthVerdict(findings);
+            note = "Watching " + TableText.Count(waiting) + " large table" + (waiting == 1 ? string.Empty : "s")
+                   + ": a scan rate needs two samples, one interval apart.";
         }
 
-        return HealthVerdict.Quiet(watched == 0
-            ? "Watching " + TableText.Count(large) + " large table" + (large == 1 ? string.Empty : "s")
-              + ": a scan rate needs two samples, one interval apart."
-            : null);
+        if (rebuilt > 0)
+        {
+            string rebuiltNote = rebuilt == 1
+                ? "1 large table had an index built or rebuilt, or was rewritten, in the window: its sequential scans are judged again from the second sample after it, so the build's own reads are never counted."
+                : TableText.Count(rebuilt) + " large tables had an index built or rebuilt, or were rewritten, in the window: their sequential scans are judged again from the second sample after it, so the builds' own reads are never counted.";
+            note = note is null ? rebuiltNote : note + " " + rebuiltNote;
+        }
+
+        return new HealthVerdict(findings, note);
     }
 
     private static HealthFinding Finding(
@@ -188,12 +214,30 @@ internal sealed class SequentialScansCheck : HealthCheck<SequentialScanFacts>
         CounterDelta read,
         double wholeTableReads,
         UsageWindow usage,
-        HealthEvaluation evaluation)
+        HealthEvaluation evaluation,
+        DateTimeOffset? cut)
     {
         StudioTable declared = table.Table;
         TimeSpan window = read.Span;
         string times = Math.Floor(wholeTableReads).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 
+        List<HealthEvidence> evidence =
+        [
+            new("Table", declared.Describe()),
+            new("Live rows", TableText.Rows(table.Rows)),
+            new("Sequential scans in the window", TableText.Count(scans.Change)),
+            new("Rows they read", TableText.Count(read.Change)),
+            new("Whole-table reads", wholeTableReads.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)),
+            new("Window", TableText.Span(window) + ", " + TableText.When(read.From) + " to " + TableText.When(read.To)),
+        ];
+
+        if (cut is not null)
+        {
+            evidence.Add(new(
+                "Left out",
+                "before " + TableText.When(read.From)
+                + ": an index of the table was built or rebuilt, or the table rewritten, which reads it sequentially"));
+        }
 
         return new HealthFinding
         {
@@ -211,18 +255,12 @@ internal sealed class SequentialScansCheck : HealthCheck<SequentialScanFacts>
                 + TableText.Rows(table.Rows) + " rows that is the query's whole cost, it grows with the table, and while it runs it "
                 + "fills the buffer cache with pages nobody else asked for. A query that filters, sorts or joins on a member no "
                 + "index covers does this every time it runs.",
-            Evidence =
-            [
-                new HealthEvidence("Table", declared.Describe()),
-                new HealthEvidence("Live rows", TableText.Rows(table.Rows)),
-                new HealthEvidence("Sequential scans in the window", TableText.Count(scans.Change)),
-                new HealthEvidence("Rows they read", TableText.Count(read.Change)),
-                new HealthEvidence("Whole-table reads", wholeTableReads.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)),
-                new HealthEvidence("Window", TableText.Span(window) + ", " + TableText.When(read.From) + " to " + TableText.When(read.To)),
-            ],
+            Evidence = evidence,
             Caveat =
                 "Counters " + usage.SinceText + "; a usage verdict is never given over less than 7 days of them, or over counters "
-                + "that look reset. A parallel scan counts once per worker. The studio's own exact counts, pg_dump and a one-off report are "
+                + "that look reset. A parallel scan counts once per worker. Building an index (CREATE INDEX, REINDEX) and rewriting "
+                + "the table (VACUUM FULL, CLUSTER, an ALTER TABLE that rewrites it) read it sequentially too: the window starts after "
+                + "the last one the advisor saw change the table's storage. The studio's own exact counts, pg_dump and a one-off report are "
                 + "sequential scans too; which statement it was is T02's to say.",
             Remedy = evaluation.TableRemedies?.IndexTheFilteredMember(declared),
             Link = declared is { Kind: StudioTableKind.DocumentTable, Alias: { } alias }

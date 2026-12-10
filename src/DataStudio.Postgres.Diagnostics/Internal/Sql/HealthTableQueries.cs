@@ -286,6 +286,14 @@ internal sealed record HealthTableRow
     /// </summary>
     public DateTimeOffset? CountersReset { get; init; }
 
+    /// <summary>
+    /// The sum of the <c>relfilenode</c> of the table, its partitions and every index of them, an invalid index's counted twice.
+    /// It changes whenever a build, a REINDEX, a rewrite (<c>VACUUM FULL</c>, <c>CLUSTER</c>, an <c>ALTER TABLE</c> that rewrites)
+    /// or a TRUNCATE gives one of them new storage, or an index becomes valid. A partitioned table's or index's own
+    /// <c>relfilenode</c> is 0, and its partitions carry the mark. T01 samples it, to leave out the reads of a build or a rewrite.
+    /// </summary>
+    public long StorageMark { get; init; }
+
     /// <summary>The key the history and the findings name this table by.</summary>
     public string Key => Schema + "." + Table;
 }
@@ -653,7 +661,7 @@ internal static class HealthTableQueries
     internal const string TablesSql =
         """
         with recursive listed as (
-            select c.oid, n.nspname, c.relname, c.relkind, c.reltuples, c.relpages, c.reltoastrelid, c.reloptions,
+            select c.oid, n.nspname, c.relname, c.relkind, c.reltuples, c.relpages, c.reltoastrelid, c.reloptions, c.relfilenode,
                    case when c.relkind = 'r' then pg_catalog.age(c.relfrozenxid) end as xid_age
             from rows from (pg_catalog.unnest(@schemas), pg_catalog.unnest(@tables)) as m(schema_name, table_name)
             join pg_catalog.pg_namespace n on n.nspname = m.schema_name
@@ -675,6 +683,11 @@ internal static class HealthTableQueries
         ),
         rolled as (
             select t.root,
+                   pg_catalog.sum(d.relfilenode::bigint
+                                  + (select coalesce(pg_catalog.sum(ic.relfilenode::bigint * (case when x.indisvalid then 1 else 2 end)), 0)
+                                     from pg_catalog.pg_index x
+                                     join pg_catalog.pg_class ic on ic.oid = x.indexrelid
+                                     where x.indrelid = d.oid)) as storage_mark,
                    pg_catalog.sum(d.relpages::bigint) as heap_pages,
                    pg_catalog.sum(coalesce(toast.relpages, 0)::bigint) as toast_pages,
                    pg_catalog.sum((select coalesce(pg_catalog.sum(ic.relpages::bigint), 0)
@@ -1002,7 +1015,13 @@ internal static class HealthTableQueries
                     else (pg_catalog.to_jsonb(s) ->> 'total_analyze_time')::float8 + (pg_catalog.to_jsonb(s) ->> 'total_autoanalyze_time')::float8 end,
                st.track_counts,
                st.unseen_vacuums,
-               case when l.relkind = 'p' then r.counters_reset else (pg_catalog.to_jsonb(s) ->> 'stats_reset')::timestamptz end
+               case when l.relkind = 'p' then r.counters_reset else (pg_catalog.to_jsonb(s) ->> 'stats_reset')::timestamptz end,
+               (l.relfilenode::bigint
+                + (select coalesce(pg_catalog.sum(ic.relfilenode::bigint * (case when x.indisvalid then 1 else 2 end)), 0)
+                   from pg_catalog.pg_index x
+                   join pg_catalog.pg_class ic on ic.oid = x.indexrelid
+                   where x.indrelid = l.oid)
+                + coalesce(r.storage_mark, 0))::bigint
         from listed l
         cross join settings st
         left join pg_catalog.pg_class lt on lt.oid = l.reltoastrelid
@@ -1831,6 +1850,7 @@ internal static class HealthTableQueries
             TrackCounts = reader.IsDBNull(56) || reader.GetBoolean(56),
             UnseenVacuums = reader.GetInt32(57),
             CountersReset = NullableTimestamp(reader, 58),
+            StorageMark = reader.IsDBNull(59) ? 0 : reader.GetInt64(59),
         };
     }
 
