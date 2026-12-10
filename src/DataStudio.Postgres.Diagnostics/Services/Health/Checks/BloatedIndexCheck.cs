@@ -12,6 +12,12 @@ internal sealed record BloatedIndexFacts(IReadOnlyList<IndexFacts> Indexes)
 {
     /// <summary>The tables locked for a schema change, which are not judged this sweep (<see cref="HealthIndexRead.LockedTables" />).</summary>
     public IReadOnlySet<string> LockedTables { get; init; } = HealthIndexRead.Empty.LockedTables;
+
+    /// <summary>
+    /// The indexes built on a judged partitioned table's partitions that none of the table's own indexes holds
+    /// (<see cref="HealthIndexRead.PartitionIndexes" />, #178): each is judged as an index of its partition, by its own size, entries and widths.
+    /// </summary>
+    public IReadOnlyList<IndexFacts> PartitionIndexes { get; init; } = [];
 }
 
 /// <summary>How big a b-tree index should be for its entries, and how far past that it is - a lock-free estimate (T25).</summary>
@@ -90,7 +96,7 @@ internal sealed class BloatedIndexCheck : HealthCheck<BloatedIndexFacts>
     public override async Task<BloatedIndexFacts> GatherAsync(HealthCheckContext context, CancellationToken cancellationToken)
     {
         HealthIndexRead read = await HealthTables.IndexReadAsync(context).ConfigureAwait(false);
-        return new BloatedIndexFacts(read.Indexes) { LockedTables = read.LockedTables };
+        return new BloatedIndexFacts(read.Indexes) { LockedTables = read.LockedTables, PartitionIndexes = read.PartitionIndexes };
     }
 
     /// <summary>
@@ -167,7 +173,9 @@ internal sealed class BloatedIndexCheck : HealthCheck<BloatedIndexFacts>
 
         List<HealthFinding> findings = [];
 
-        foreach (IndexFacts index in facts.Indexes)
+        // A table's own index that is not valid (halfway through CREATE INDEX ... ON ONLY, say) is T03's alone, and the copies attached to it
+        // are partition indexes: their pages are counted once, there (#178).
+        foreach (IndexFacts index in facts.Indexes.Concat(facts.PartitionIndexes))
         {
             if (facts.LockedTables.Contains(index.Table.Key) || !index.Row.IsValid || Estimate(index.Row) is not { } estimate || VariantOf(estimate) is not { } variant)
             {
@@ -203,8 +211,8 @@ internal sealed class BloatedIndexCheck : HealthCheck<BloatedIndexFacts>
             Variant = variant,
             Subject = index.Key,
             DocumentTypes = index.Table.DocumentTypes,
-            GatedSchemas = index.Table.GatedSchemas,
-            Title = "Index " + index.Row.Name + " on " + index.Table.Key + " is " + TableText.Bytes(estimate.Bytes) + ", about "
+            GatedSchemas = TableText.GatedSchemas(index),
+            Title = "Index " + index.Row.Name + " on " + TableText.Place(index) + " is " + TableText.Bytes(estimate.Bytes) + ", about "
                 + Times(estimate.KeyWidthRatio) + " what its " + TableText.Count(estimate.Entries) + " entries need",
             WhyItMatters =
                 "A b-tree never gives a page back to the file: after a mass delete or update, VACUUM frees the entries but the "
@@ -220,6 +228,7 @@ internal sealed class BloatedIndexCheck : HealthCheck<BloatedIndexFacts>
             [
                 new HealthEvidence("Index", index.Row.Name),
                 new HealthEvidence("Table", index.Table.Describe()),
+                .. TableText.PartitionEvidence(index),
                 new HealthEvidence("Size", TableText.Bytes(estimate.Bytes) + " (relpages)"),
                 new HealthEvidence("Entries", TableText.Rows((long) estimate.Entries) + " (reltuples)"),
                 new HealthEvidence("Bytes an entry", (estimate.Bytes / Math.Max(estimate.Entries, 1)).ToString("N1", CultureInfo.InvariantCulture)),

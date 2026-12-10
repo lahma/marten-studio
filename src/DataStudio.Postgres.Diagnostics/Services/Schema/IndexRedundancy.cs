@@ -55,6 +55,12 @@ internal sealed record RedundantIndex(HealthIndexRow Index, HealthIndexRow Cover
 /// the safe side (#184).</item>
 /// </list>
 /// <para>
+/// <b>An index built on one partition</b> (<see cref="HealthIndexRow.Partition" />, #178) is compared with the table's own valid indexes -
+/// a valid partitioned index has an attached copy on every partition - and the other indexes built on the same partition, and never the
+/// other way round: a table's own index is never redundant because of one partition's. One attached to a partitioned index of its
+/// partition (<see cref="HealthIndexRow.AttachedElsewhere" />) is never reported, since it cannot be dropped alone.
+/// </para>
+/// <para>
 /// Of two exact duplicates only one is reported: the one <c>keepRank</c> ranks lower (a foreign key's index,
 /// the replica identity, the primary key and Marten's own declarations are kept over a hand-made index, and a
 /// constraint's index over a plain one), and between equals the one whose name sorts last. The check never
@@ -88,7 +94,8 @@ internal static class IndexRedundancy
 
             foreach (HealthIndexRow candidate in onTable)
             {
-                if (!candidate.IsValid || candidate.IsPrimaryKey)
+                // One attached to a partitioned index cannot be dropped alone (#178).
+                if (!candidate.IsValid || candidate.IsPrimaryKey || candidate.AttachedElsewhere)
                 {
                     continue;
                 }
@@ -97,7 +104,7 @@ internal static class IndexRedundancy
 
                 foreach (HealthIndexRow other in onTable)
                 {
-                    if (ReferenceEquals(other, candidate) || !other.IsValid || (mayCover is not null && !mayCover(other)))
+                    if (ReferenceEquals(other, candidate) || !other.IsValid || !SamePlace(candidate, other) || (mayCover is not null && !mayCover(other)))
                     {
                         continue;
                     }
@@ -112,6 +119,7 @@ internal static class IndexRedundancy
                     if (kind == RedundancyKind.Duplicate
                         && Covers(candidate, other) is RedundancyKind.Duplicate
                         && (mayCover is null || mayCover(candidate))
+                        && Reportable(candidate, other)
                         && !Loses(candidate, other, rank))
                     {
                         continue;
@@ -136,6 +144,26 @@ internal static class IndexRedundancy
 
         return found;
     }
+
+    /// <summary>
+    /// Whether <paramref name="other" /> may cover <paramref name="candidate" /> by where each is built (#178): an index of the table
+    /// is compared with the table's others only, and one built on a partition alone with the table's own and that partition's others -
+    /// never the other way round, since an index of one partition covers that partition only.
+    /// </summary>
+    private static bool SamePlace(HealthIndexRow candidate, HealthIndexRow other) =>
+        candidate.Partition is null
+            ? other.Partition is null
+            : other.Partition is null
+              || (string.Equals(other.Partition, candidate.Partition, StringComparison.Ordinal)
+                  && string.Equals(other.PartitionSchema, candidate.PartitionSchema, StringComparison.Ordinal));
+
+    /// <summary>
+    /// Whether, of two exact duplicates, <paramref name="other" /> could be the one reported: an index of the table never is when
+    /// <paramref name="candidate" /> is built on a partition, and one attached to a partitioned index never is (#178). Where it could
+    /// not, the candidate is the one that goes, whatever the ranks say.
+    /// </summary>
+    private static bool Reportable(HealthIndexRow candidate, HealthIndexRow other) =>
+        other.Partition is null ? candidate.Partition is null : !other.AttachedElsewhere;
 
     /// <summary>
     /// Whether <paramref name="cover" /> does all of <paramref name="index" />'s job, and how - or

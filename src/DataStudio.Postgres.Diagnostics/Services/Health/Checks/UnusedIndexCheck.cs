@@ -72,6 +72,13 @@ internal sealed record UnusedIndexFacts(
 
     /// <summary>The indexes of the tables locked for a schema change, read but not judged: <see cref="UnusedIndexCheck.Sample" /> still sights a new one. T05's own.</summary>
     public IReadOnlyList<IndexFacts> LockedIndexes { get; init; } = [];
+
+    /// <summary>
+    /// The indexes built on a judged partitioned table's partitions that none of the table's own indexes holds
+    /// (<see cref="HealthIndexRead.PartitionIndexes" />, #178): each is judged by its own scans against its partition's writes
+    /// (<see cref="HealthIndexRow.PartitionWrites" />), and counts, with the table's own, in what a foreign key needs.
+    /// </summary>
+    public IReadOnlyList<IndexFacts> PartitionIndexes { get; init; } = [];
 }
 
 /// <summary>An index <see cref="UnusedIndexCheck" /> reports, with what it was judged on.</summary>
@@ -295,7 +302,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
     {
         ArgumentNullException.ThrowIfNull(facts);
 
-        IndexFacts[] all = [.. facts.Indexes, .. facts.LockedIndexes];
+        IndexFacts[] all = [.. facts.Indexes, .. facts.PartitionIndexes, .. facts.LockedIndexes];
 
         if (all.Length == 0)
         {
@@ -369,6 +376,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             LockedTables = read.LockedTables,
             Usage = usage,
             Keys = keys,
+            PartitionIndexes = read.PartitionIndexes,
         };
     }
 
@@ -512,10 +520,12 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
 
     /// <summary>
     /// Whether an index is a candidate at all: valid, enforcing nothing, removable, big enough, and on a table whose index
-    /// design is its owner's - a library's table is exempt from the index-design rules (issue #8, G1).
+    /// design is its owner's - a library's table is exempt from the index-design rules (issue #8, G1). Never one built on a
+    /// partition and attached to a partitioned index of it: it cannot be dropped alone (#178). A table's own index that is not
+    /// valid is T03's, and the copies attached to it are partition indexes of this kind, so none is counted twice.
     /// </summary>
     private static bool IsCandidate(IndexFacts index) =>
-        index.Row is { IsValid: true, IsUnique: false, IsPrimaryKey: false, IsExclusion: false }
+        index.Row is { IsValid: true, IsUnique: false, IsPrimaryKey: false, IsExclusion: false, AttachedElsewhere: false }
         && index.Row.Bytes >= MinIndexBytes
         && index.Removable
         && !index.Table.ExemptFromIndexDesign;
@@ -557,7 +567,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         // The indexes another index leads, which T04 would call redundant to a reported one but keeps instead (#192).
         IReadOnlySet<HealthIndexRow> unused = RedundantIndexCheck.RowsOf(selection.Reported);
         ILookup<HealthIndexRow, string> saved = RedundantIndexCheck.KeptForUnused(
-                [.. facts.Indexes.Where(x => !facts.LockedTables.Contains(x.Table.Key))],
+                [.. facts.Indexes.Concat(facts.PartitionIndexes).Where(x => !facts.LockedTables.Contains(x.Table.Key))],
                 unused)
             .ToLookup<RedundantIndex, HealthIndexRow, string>(static x => x.CoveredBy, static x => x.Index.Name, ReferenceEqualityComparer.Instance);
 
@@ -598,12 +608,14 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
 
         // Ordinal, as the set keys its tables: "Orders" and orders are two tables, and ignoring case threw on the second.
         Dictionary<string, TableFacts> tables = facts.Tables.ToDictionary(static x => x.Key, StringComparer.Ordinal);
-        ILookup<string, IndexFacts> byTable = facts.Indexes.ToLookup(static x => x.Table.Key, StringComparer.Ordinal);
+        // The table's own indexes and the ones built on its partitions: what a foreign key's lookup can use, partition by partition (#178).
+        IndexFacts[] everyIndex = [.. facts.Indexes, .. facts.PartitionIndexes];
+        ILookup<string, IndexFacts> byTable = everyIndex.ToLookup(static x => x.Table.Key, StringComparer.Ordinal);
         ILookup<string, HealthForeignKeyRow> keysByTable = facts.Keys.ToLookup(static x => x.TableKey, StringComparer.Ordinal);
         List<UnusedIndexCandidate> reportable = [];
         int watching = 0;
 
-        foreach (IndexFacts index in facts.Indexes)
+        foreach (IndexFacts index in everyIndex)
         {
             if (!IsCandidate(index) || facts.LockedTables.Contains(index.Table.Key) || !tables.TryGetValue(index.Table.Key, out TableFacts? table))
             {
@@ -616,7 +628,10 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
                 continue;
             }
 
-            long writes = (table.Row.Inserts ?? 0) + (table.Row.Updates ?? 0) + (table.Row.Deletes ?? 0);
+            // An index built on one partition costs that partition's writes, never the table's.
+            long writes = index.Row.Partition is not null
+                ? index.Row.PartitionWrites ?? 0
+                : (table.Row.Inserts ?? 0) + (table.Row.Updates ?? 0) + (table.Row.Deletes ?? 0);
             if (writes < MinWrites)
             {
                 continue;
@@ -666,7 +681,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
                 .ThenByDescending(static x => x.Index.Row.Bytes)
                 .ThenBy(static x => x.Index.Row.Name, StringComparer.Ordinal))
             {
-                if (ServesAForeignKey(item.Index, byTable[group.Key], working, keys))
+                if (ServesAForeignKey(item.Index, item.Table, byTable[group.Key], working, keys))
                 {
                     kept.Add(item.Index.Row);
                 }
@@ -692,16 +707,42 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
     /// lookup, which no scan shows until a referenced row is deleted. At any table size - T15's 8 MiB line decides whether
     /// T15 speaks, not whether the index is needed - and for a key into a table the studio may not name, too.
     /// </summary>
-    private static bool ServesAForeignKey(IndexFacts index, IEnumerable<IndexFacts> onTable, IReadOnlyList<IndexFacts> working, IEnumerable<HealthForeignKeyRow> keys)
+    /// <remarks>
+    /// <b>A partitioned table is judged partition by partition</b> (<see cref="ForeignKeyCoverage.JudgeAcrossPartitions" />, #178): one of
+    /// the table's own indexes is removable only if no partition's cover gets weaker without it, counting the indexes built on the
+    /// partitions; one built on a partition alone is judged against that partition's cover - the table's own indexes and that partition's
+    /// others, with and without it.
+    /// </remarks>
+    private static bool ServesAForeignKey(IndexFacts index, TableFacts table, IEnumerable<IndexFacts> onTable, IReadOnlyList<IndexFacts> working, IEnumerable<HealthForeignKeyRow> keys)
     {
-        CoveringIndexCandidate[] all = [.. onTable.Select(static x => ForeignKeyCoverage.Candidate(x.Row))];
-        CoveringIndexCandidate[] without = [.. working.Where(x => !ReferenceEquals(x.Row, index.Row)).Select(static x => ForeignKeyCoverage.Candidate(x.Row))];
+        bool onPartition = index.Row.Partition is not null;
+
+        // For an index built on a partition, the partition's cover: the table's own indexes and that partition's.
+        bool Relevant(IndexFacts other) =>
+            !onPartition
+            || other.Row.Partition is null
+            || (string.Equals(other.Row.Partition, index.Row.Partition, StringComparison.Ordinal)
+                && string.Equals(other.Row.PartitionSchema, index.Row.PartitionSchema, StringComparison.Ordinal));
+
+        CoveringIndexCandidate[] all = [.. onTable.Where(Relevant).Select(static x => ForeignKeyCoverage.Candidate(x.Row))];
+        CoveringIndexCandidate[] without = [.. working.Where(x => Relevant(x) && !ReferenceEquals(x.Row, index.Row)).Select(static x => ForeignKeyCoverage.Candidate(x.Row))];
 
         foreach (HealthForeignKeyRow key in keys)
         {
             short[] trailing = UnindexedForeignKeyCheck.Trailing(key, index.Table);
-            ForeignKeyCover before = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, all, trailing, key.CastAttributes);
-            ForeignKeyCover after = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, without, trailing, key.CastAttributes);
+            ForeignKeyCover before;
+            ForeignKeyCover after;
+
+            if (onPartition)
+            {
+                before = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, all, trailing, key.CastAttributes);
+                after = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, without, trailing, key.CastAttributes);
+            }
+            else
+            {
+                before = ForeignKeyCoverage.JudgeAcrossPartitions(key.Attributes, key.PartitionKey, all, table.Row.PartitionLeaves, trailing, key.CastAttributes).Cover;
+                after = ForeignKeyCoverage.JudgeAcrossPartitions(key.Attributes, key.PartitionKey, without, table.Row.PartitionLeaves, trailing, key.CastAttributes).Cover;
+            }
 
             if (after < before)
             {
@@ -820,6 +861,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         [
             new HealthEvidence("Index", index.Row.Name),
             new HealthEvidence("Table", index.Table.Describe()),
+            .. TableText.PartitionEvidence(index),
             new HealthEvidence("Size", TableText.Bytes(index.Row.Bytes)),
             new HealthEvidence("Index scans", index.Row.Scans is { } scans ? TableText.Count(scans) : "0"),
         ];
@@ -829,9 +871,11 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             evidence.Add(new HealthEvidence("Last scan", lastScan is { } at ? TableText.When(at) : "never, since the counters began"));
         }
 
-        evidence.Add(new HealthEvidence("Writes to the table", TableText.Count(writes)
-            + " (" + TableText.Count(table.Row.Inserts ?? 0) + " inserts, " + TableText.Count(table.Row.Updates ?? 0)
-            + " updates, " + TableText.Count(table.Row.Deletes ?? 0) + " deletes)"));
+        evidence.Add(index.Row.Partition is not null
+            ? new HealthEvidence("Writes to the partition", TableText.Count(writes) + " (inserts, updates and deletes)")
+            : new HealthEvidence("Writes to the table", TableText.Count(writes)
+                + " (" + TableText.Count(table.Row.Inserts ?? 0) + " inserts, " + TableText.Count(table.Row.Updates ?? 0)
+                + " updates, " + TableText.Count(table.Row.Deletes ?? 0) + " deletes)"));
         evidence.Add(new HealthEvidence("Counters since", usage.SinceText));
 
         if (watchedSince is { } watched)
@@ -845,12 +889,13 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             Severity = facts.Elsewhere != ScansElsewhere.None ? HealthSeverity.Info : HealthSeverity.Warning,
             Subject = index.Key,
             DocumentTypes = index.Table.DocumentTypes,
-            GatedSchemas = index.Table.GatedSchemas,
-            Title = "Index " + index.Row.Name + " on " + index.Table.Key + " " + unused + ", while the table took "
-                + TableText.Count(writes) + " writes",
+            GatedSchemas = TableText.GatedSchemas(index),
+            Title = "Index " + index.Row.Name + " on " + TableText.Place(index) + " " + unused + ", while the "
+                + (index.Row.Partition is not null ? "partition" : "table") + " took " + TableText.Count(writes) + " writes",
             WhyItMatters =
-                "Every insert, and every update that is not a HOT update, writes an entry into every index on the table - about "
-                + TableText.Count(maintained) + " entries into this one since the counters began - and the index holds "
+                "Every insert, and every update that is not a HOT update, writes an entry into every index on the "
+                + (index.Row.Partition is not null ? "partition - at most " : "table - about ")
+                + TableText.Count(index.Row.Partition is not null ? writes : maintained) + " entries into this one since the counters began - and the index holds "
                 + TableText.Bytes(index.Row.Bytes) + " of disk and buffer cache. "
                 + (lastScan is { } since
                     ? "No query has used it since " + TableText.When(since) + "."

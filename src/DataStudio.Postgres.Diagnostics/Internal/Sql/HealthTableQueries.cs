@@ -551,7 +551,7 @@ internal sealed record HealthIndexRow
 
     /// <summary>
     /// The schema of the partition this index is built on, or <see langword="null" /> for an index on the judged table itself. A
-    /// row with a partition is one of the indexes on a judged partitioned table's partitions that none of the table's own indexes
+    /// row with a partition is one of the indexes on a judged partitioned table's partitions that none of the table's own valid indexes
     /// holds (#178): <c>Schema</c>, <c>Table</c> and <see cref="Key" /> are still the judged table's.
     /// </summary>
     public string? PartitionSchema { get; init; }
@@ -1095,7 +1095,7 @@ internal static class HealthTableQueries
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>The indexes built on a partition that none of the table's own indexes holds (#178).</b> An index built
+    /// <b>The indexes built on a partition that none of the table's own valid indexes holds (#178).</b> An index built
     /// <c>CONCURRENTLY</c> on each partition and never attached is invisible to the table's own indexes, though Postgres plans
     /// the foreign-key lookup on it. Each judged partitioned table's leaf partitions are walked through <c>pg_inherits</c>
     /// (<c>leaf_tree</c>), and an index on one is returned, as a row of its own, unless it is reached through <c>pg_inherits</c>
