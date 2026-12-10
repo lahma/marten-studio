@@ -318,7 +318,9 @@ and nothing records when an index was created, so it is judged once it has been 
 days it is judged, the finding says "No query has used it since ..., when the advisor first saw it", and its evidence adds
 "Watched since". Those words last while the index stays unscanned: the advisor writes the sighting again at every sweep, so it keeps
 the first time, and stops at the index's first scan or when the counters look reset, after which the sighting lapses. It writes at
-most 256 sightings a sweep, the 256 first seen most recently; past 256 watched indexes the oldest revert to the whole window's words.
+most 256 sightings a sweep, the 256 first seen most recently; past 256 watched indexes the oldest lapse and, once the history has
+forgotten them, are judged on the counters' whole window, not only worded so. A sighting older than the counters' window (they were
+reset since) is not taken either.
 An index last scanned more than 30 days ago (16+) is not subject to this: its last scan proves it was there.
 
 What this catches: an index created, or re-created, while the studio's process watches the database, such as a DBA's
