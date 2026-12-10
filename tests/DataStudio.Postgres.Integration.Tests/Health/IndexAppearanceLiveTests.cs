@@ -181,7 +181,10 @@ public class IndexAppearanceLiveTests(PostgresVersionMatrix matrix)
     public async Task An_index_scanned_before_the_read_has_its_last_scan_and_a_reset_one_its_reset_time(int major)
     {
         const string schema = "ps_health_ix3r";
-        MatrixServer server = await matrix.ServerAsync(major);
+
+        // The class's own server, not the shared one: the test creates and drops a schema, and on 19 resets an index's counters, and
+        // VersionMatrixLiveTests fingerprints the shared server's objects and probes its statistics while it runs.
+        MatrixServer server = await matrix.IsolatedServerAsync(major, "ix3");
         server.SkipIfUnavailable();
 
         await ExecuteAsync(
