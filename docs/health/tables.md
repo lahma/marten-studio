@@ -238,8 +238,8 @@ costs every write and buys no read; remove its declaration (`.Index(...)`, `.Dup
 and the next apply drops it. One nobody declares is dropped by the next apply anyway.
 
 **Of two unique duplicates, the one that can go.** Never one a foreign key depends on (`pg_constraint.conindid` of a foreign key
-made while both existed is usually the constraint's index, and Postgres refuses to drop an index, or its constraint, while a key
-depends on it), and never the table's replica identity (`REPLICA IDENTITY USING INDEX`: dropping it succeeds and leaves an
+made while both existed is the older of the two, since Postgres takes the first matching unique index, and Postgres refuses to
+drop an index, or its constraint, while a key depends on it), and never the table's replica identity (`REPLICA IDENTITY USING INDEX`: dropping it succeeds and leaves an
 `UPDATE` or `DELETE` on a published table failing). Of the rest a constraint's index is kept over a plain one, so the plain one is
 reported; the constraint's index is reported only when the other is held, and then the finding says
 `ALTER TABLE ... DROP CONSTRAINT`, since `DROP INDEX` is refused. When both are held, nothing is reported.
