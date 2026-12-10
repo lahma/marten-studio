@@ -37,6 +37,89 @@ public class UnindexedForeignKeyCheckTests
     }
 
     [Fact]
+    public void An_index_in_another_collation_than_the_columns_leaves_the_key_uncovered_and_is_never_named_as_narrowing_it()
+    {
+        StudioTable child = Host("child");
+        HealthIndexRow inC = IndexRow(child, "child_code_c", 2) with { Collations = [950], KeyColumnCollations = [100] };
+        HealthIndexRow own = IndexRow(child, "child_code_own", 2) with { Collations = [100], KeyColumnCollations = [100] };
+
+        HealthFinding uncovered = new UnindexedForeignKeyCheck().Evaluate(
+                Facts(child, Large, [Key(child, "child_code_fkey", [2], ["code"])], Index(child, inC)),
+                Evaluation())
+            .Findings.Single();
+
+        uncovered.Variant.Should().Be(UnindexedForeignKeyCheck.UncoveredVariant);
+        uncovered.Caveat.Should().Contain("built in each column's own collation (an index in another collation is not used), on columns the lookup compares as they are "
+            + "(one it casts, such as an integer column pointing at numeric, can use no index on the column); on a partitioned table");
+
+        new UnindexedForeignKeyCheck().Evaluate(
+                Facts(child, Large, [Key(child, "child_code_fkey", [2], ["code"])], Index(child, own)),
+                Evaluation())
+            .Findings.Should().BeEmpty();
+
+        // (region, code) with the (code COLLATE "C") index: not named as narrowing; the one in the column's collation is.
+        HealthFinding pair = new UnindexedForeignKeyCheck().Evaluate(
+                Facts(child, Large, [Key(child, "child_pair_fkey", [2, 3], ["code", "region"])], Index(child, inC), Index(child, own with { Name = "child_code_own2" })),
+                Evaluation())
+            .Findings.Single();
+
+        pair.Variant.Should().Be(UnindexedForeignKeyCheck.PartlyCoveredVariant);
+        pair.Evidence.Should().Contain(new HealthEvidence("Narrowed by", "child_code_own2 (c2)"));
+    }
+
+    [Fact]
+    public void A_key_whose_lookup_casts_its_column_says_what_it_compares_has_no_remedy_and_says_what_would_serve_it()
+    {
+        StudioTable child = Host("child");
+        HealthForeignKeyRow key = Key(child, "child_parent_id_fkey", [2], ["parent_id"]) with { CastAttributes = [2], CastTypes = ["numeric"] };
+
+        HealthFinding finding = new UnindexedForeignKeyCheck().Evaluate(
+                Facts(child, Large, [key], Index(child, IndexRow(child, "child_parent_id_idx", 2))),
+                Evaluation())
+            .Findings.Single();
+
+        finding.Variant.Should().Be(UnindexedForeignKeyCheck.UncoveredVariant);
+        finding.Severity.Should().Be(HealthSeverity.Warning);
+        finding.WhyItMatters.Should().Contain(
+                "and the lookup compares parent_id as numeric - the type of the column it references - so no index on parent_id serves it: "
+                + "that lookup reads the whole table, 10.0 MiB of it, once per row deleted. A join from the referenced table on the key reads it whole too.")
+            .And.EndWith(" An index on what the lookup compares serves it - (parent_id::numeric) for each cast column - and so does giving parent_id "
+                + "the referenced column's type, after which an index on the column serves it.");
+        finding.Evidence.Select(static x => x.Label).Should().Equal("Foreign key", "Columns", "Compared as", "References", "Table", "Table size", "Deletes from the referenced table");
+        finding.Evidence.Should().Contain(new HealthEvidence("Compared as", "parent_id as numeric (the lookup casts it to the referenced column's type)"));
+        finding.Remedy.Should().BeNull("an index on the column does not serve the lookup");
+    }
+
+    [Fact]
+    public void Two_cast_columns_are_listed_as_a_sentence_and_the_clause_is_plural()
+    {
+        StudioTable child = Host("child");
+        HealthForeignKeyRow key = Key(child, "child_pair_fkey", [2, 3], ["a", "b"]) with { CastAttributes = [2, 3], CastTypes = ["numeric", "double precision"] };
+
+        HealthFinding finding = new UnindexedForeignKeyCheck().Evaluate(Facts(child, Large, [key]), Evaluation()).Findings.Single();
+
+        finding.WhyItMatters.Should().Contain("and the lookup compares a as numeric and b as double precision - the types of the columns they reference - so no index on those columns serves it: ");
+        finding.Remedy.Should().BeNull();
+    }
+
+    [Fact]
+    public void A_partly_covered_key_with_a_cast_column_adds_the_sentence_and_still_has_no_remedy()
+    {
+        StudioTable child = Host("child");
+        HealthForeignKeyRow key = Key(child, "child_pair_fkey", [2, 3], ["region", "parent_id"]) with { CastAttributes = [3], CastTypes = ["numeric"] };
+
+        HealthFinding finding = new UnindexedForeignKeyCheck().Evaluate(
+                Facts(child, Large, [key], Index(child, IndexRow(child, "child_region_idx", 2, 3))),
+                Evaluation())
+            .Findings.Single();
+
+        finding.Variant.Should().Be(UnindexedForeignKeyCheck.PartlyCoveredVariant);
+        finding.WhyItMatters.Should().Contain("once per row deleted. It compares parent_id as numeric, as the referenced column's type, which no index on the column serves.");
+        finding.Evidence.Should().Contain(new HealthEvidence("Narrowed by", "child_region_idx (c2, c3)"));
+        finding.Remedy.Should().BeNull();
+    }
+
+    [Fact]
     public void A_partial_index_on_IS_NOT_NULL_of_the_key_leaves_it_covered_and_quiet()
     {
         StudioTable child = Host("child");

@@ -239,6 +239,17 @@ public sealed class IndexWhatIfActionTests : IAsyncDisposable
         ForeignKeyLookupQueries.SubjectParameter.Should().Be("subject");
     }
 
+    [Fact]
+    public void The_key_read_says_whether_its_lookup_casts_a_column_and_a_cast_key_is_refused_with_the_sentence()
+    {
+        // #179: the planned statement is x."col" = $1, which no cast spoils; a key whose lookup casts a column is not planned.
+        ForeignKeyLookupQueries.KeySql.Should().Contain("pg_catalog.unnest(k.conpfeqop)").And.Contain("c.castmethod <> 'b'").And.Contain("as casts");
+        new ForeignKeyLookupKey("public", "t", "fk", "r", false, ["a"]).Casts.Should().BeFalse();
+        (new ForeignKeyLookupKey("public", "t", "fk", "r", false, ["a"]) with { Casts = true }).Casts.Should().BeTrue();
+        ForeignKeyWhatIfAction.CastRefusal.Should().Be(
+            "The lookup Postgres runs for this key casts a column to the referenced column's type, which no index on the column serves, so the studio does not plan one for it.");
+    }
+
     // ---- Helpers -----------------------------------------------------------------------------------------------------------
 
     private ForeignKeyWhatIfAction Action15()

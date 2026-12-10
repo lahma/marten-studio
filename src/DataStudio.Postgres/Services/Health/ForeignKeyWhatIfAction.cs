@@ -52,6 +52,11 @@ internal sealed class ForeignKeyWhatIfAction(HypotheticalIndexReader hypothetica
         "Not offered on a partitioned table or a partition: an index there is declared on the partitioned table, and whether hypopg's "
         + "hypothetical index on one serves a partition's scan has not been measured.";
 
+    /// <summary>What a key whose lookup casts a column is told: the statement the what-if plans does not cast it.</summary>
+    internal const string CastRefusal =
+        "The lookup Postgres runs for this key casts a column to the referenced column's type, which no index on the column serves, "
+        + "so the studio does not plan one for it.";
+
     /// <summary>What a lookup whose plan reads a table other than the key's - through a row-level security policy - is told.</summary>
     internal const string OtherTableRefusal = "Not shown: the lookup's plan reads another table, through a row-level security policy.";
 
@@ -140,6 +145,12 @@ internal sealed class ForeignKeyWhatIfAction(HypotheticalIndexReader hypothetica
             if (key.Kind == "p" || key.IsPartition)
             {
                 return HealthActionResult.Refused(PartitionedRefusal, now);
+            }
+
+            // 3b. Nor for a key whose lookup casts a column: the planned statement does not, so it would show an index that helps nothing.
+            if (key.Casts)
+            {
+                return HealthActionResult.Refused(CastRefusal, now);
             }
 
             // 4-5. The index, and the lookup: both written by builders from the catalog's names.
