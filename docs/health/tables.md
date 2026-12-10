@@ -219,6 +219,18 @@ does not, and `ON CONFLICT` can use only an immediate one. An index Marten adds 
 costs every write and buys no read; remove its declaration (`.Index(...)`, `.Duplicate(...)`, `.UniqueIndex(...)`),
 and the next apply drops it. One nobody declares is dropped by the next apply anyway.
 
+**Of two unique duplicates, the one that can go.** Never one a foreign key depends on (`pg_constraint.conindid` of a foreign key
+made while both existed is usually the constraint's index, and Postgres refuses to drop an index, or its constraint, while a key
+depends on it), and never the table's replica identity (`REPLICA IDENTITY USING INDEX`: dropping it succeeds and leaves an
+`UPDATE` or `DELETE` on a published table failing). Of the rest a constraint's index is kept over a plain one, so the plain one is
+reported; the constraint's index is reported only when the other is held, and then the finding says
+`ALTER TABLE ... DROP CONSTRAINT`, since `DROP INDEX` is refused. When both are held, nothing is reported.
+
+A cover that has the same keys and only adds `INCLUDE` columns is named as such, not called an exact duplicate. Two pairs are
+left out on purpose: keys that differ only in direction (`(b DESC)` beside `(b, a)`) and a hash index beside a b-tree on the same
+column. A backward scan, or the b-tree's equality lookup, answers their queries too, but such pairs are rare and often
+deliberate, and a correct rule for mixed directions is fiddly; leaving them unreported errs on the safe side.
+
 On a table the host's own migrations own, the remedy is `DROP INDEX CONCURRENTLY`. **A partitioned index cannot be dropped
 `CONCURRENTLY`** - Postgres refuses ("cannot drop partitioned index ... concurrently") - so its remedy is a plain
 `DROP INDEX`, which takes an `ACCESS EXCLUSIVE` lock on the table and every partition until it commits: the explanation says

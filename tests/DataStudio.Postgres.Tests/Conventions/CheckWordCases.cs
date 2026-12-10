@@ -732,6 +732,28 @@ internal static class CheckWordCases
             ]));
         yield return Case<RedundantIndexCheck>("no redundancy", new RedundantIndexFacts([Index(Orders, IndexRow(Orders, "orders_by_status", "status"))]));
 
+        // T04 (#184) - which unique duplicate goes, and what keeps the other.
+        HealthIndexRow UniqueStatus(string name, string? constraint = null, int keys = 0, bool replica = false) =>
+            IndexRow(Orders, name, "status") with { IsUnique = true, ConstraintName = constraint, ReferencingKeys = keys, IsReplicaIdentity = replica };
+        yield return Case<RedundantIndexCheck>(
+            "a plain unique index beside a constraint's",
+            new RedundantIndexFacts([Index(Orders, UniqueStatus("orders_status_key", "orders_status_key")), Index(Orders, UniqueStatus("orders_status_idx"))]));
+        yield return Case<RedundantIndexCheck>(
+            "a constraint's index, the plain one held by a foreign key",
+            new RedundantIndexFacts([Index(Orders, UniqueStatus("orders_status_key", "orders_status_key")), Index(Orders, UniqueStatus("orders_status_idx", keys: 1))]));
+        yield return Case<RedundantIndexCheck>(
+            "a plain unique index, the other held by a foreign key",
+            new RedundantIndexFacts([Index(Orders, UniqueStatus("a_orders_status", keys: 2)), Index(Orders, UniqueStatus("z_orders_status"))]));
+        yield return Case<RedundantIndexCheck>(
+            "a plain unique index, the other the replica identity",
+            new RedundantIndexFacts([Index(Orders, UniqueStatus("a_orders_status", replica: true)), Index(Orders, UniqueStatus("z_orders_status"))]));
+        yield return Case<RedundantIndexCheck>(
+            "an index whose cover adds one INCLUDE column",
+            new RedundantIndexFacts([Index(Orders, IndexRow(Orders, "orders_by_status", "status")), Index(Orders, IndexRow(Orders, "orders_by_status_with_id", "status", "id") with { KeyColumnCount = 1 })]));
+        yield return Case<RedundantIndexCheck>(
+            "an index whose cover adds several INCLUDE columns",
+            new RedundantIndexFacts([Index(Orders, IndexRow(Orders, "orders_by_status", "status")), Index(Orders, IndexRow(Orders, "orders_by_status_with_more", "status", "id", "total") with { KeyColumnCount = 1 })]));
+
         // T05 - an index never scanned, one not scanned for a month on 16, and a young window.
         TableFacts written = Table(Orders, static row => row with { Inserts = 500_000 });
         UnusedIndexFacts Unused(HealthIndexRow row, bool multiHost = false) => new(At, [Index(Orders, row)], [written], DatabaseStatistics.Unknown, multiHost ? ScansElsewhere.MultiHostSource : ScansElsewhere.None);

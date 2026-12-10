@@ -192,6 +192,29 @@ public partial class HealthTableQueriesTests
     }
 
     /// <summary>
+    /// #184: what keeps a unique index from being dropped is read set-based from <c>pg_constraint</c>, once per CTE and never
+    /// once per index row, with no deparse of a constraint and no lock.
+    /// </summary>
+    [Fact]
+    public void The_index_read_takes_its_constraints_and_foreign_keys_from_two_set_based_ctes_and_deparses_no_constraint()
+    {
+        string sql = HealthTableQueries.IndexesSql;
+
+        sql.Should().NotContain("pg_get_constraintdef").And.NotContain("pg_get_expr");
+        System.Text.RegularExpressions.Regex.Matches(sql, "pg_catalog\\.pg_constraint").Should().HaveCount(2,
+            "pg_constraint is read in the constraints CTE and the dependents CTE only");
+
+        string constraints = sql[sql.IndexOf("constraints as (", StringComparison.Ordinal)..sql.IndexOf("dependents as (", StringComparison.Ordinal)];
+        constraints.Should().Contain("con.contype in ('p', 'u', 'x')").And.Contain("group by con.conindid");
+
+        string dependents = sql[sql.IndexOf("dependents as (", StringComparison.Ordinal)..sql.IndexOf("table_tree (root, relid) as (", StringComparison.Ordinal)];
+        dependents.Should().Contain("con.contype = 'f'").And.Contain("con.confrelid in (select l.oid from listed l)").And.Contain("group by con.conindid");
+
+        sql.Should().Contain("left join constraints k on k.conindid = i.oid").And.Contain("left join dependents dp on dp.conindid = i.oid")
+            .And.Contain("x.indisreplident");
+    }
+
+    /// <summary>
     /// The H4 re-review's case, pinned in the text: a build of another index on the same table - a nightly rolling
     /// REINDEX - is no reason an index is invalid, so the own-build match never matches "any build on the table".
     /// That broad match is read too, but only as the "let it finish first" caveat.
