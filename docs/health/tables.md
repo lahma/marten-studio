@@ -975,8 +975,12 @@ described at all, as the database browser drops it.
 Postgres creates an index for a primary key and a unique constraint, never for a foreign key. So every delete from the
 referenced table - and every update of its key - looks up the rows that point at it, and with no index that lookup reads
 the whole referencing table, once per row deleted; a join from the referenced table on the key does too. The evidence
-names the key, its columns, the referenced table, the size, and how many deletes the referenced table has taken since
-the counters began.
+names the key, its columns, the referenced table, the size, and how many deletes the referenced table has taken over the
+period this database's counters provably cover (the usage guard's window, as T05's), or that they look reset.
+
+A key into a table nothing deletes from - a currency or a status list - stays a Warning (#180): its lookup has not run, and the
+evidence says so and since when, but it runs once per deleted row the first time something deletes from that table, and a purge,
+a yearly retention job or a cascade from further up is exactly when it hurts most.
 
 **Covered** (B0 §9's rule, the same pure function the database browser's Keys tab uses): a valid b-tree - or
 a one-column hash - whose leading key columns are exactly the key's, in any order. An index on `(b, a)` covers a key on

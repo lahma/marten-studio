@@ -60,6 +60,10 @@ public class IndexLintLiveTests(PostgresFixture postgres)
         finding.Finding.GatedSchemas.Should().BeEmpty("both ends are in the browsable schema");
         finding.Finding.Remedy!.Code.Should().Be("CREATE INDEX CONCURRENTLY ON \"ps_lint_t15\".\"child\" (\"parent_id\");");
 
+        // #180: the evidence says over what period the deletes were counted - the guard's age, or that the counters look reset on a fresh server.
+        finding.Evidence.Single(static x => x.Label == "Deletes from the referenced table").Value
+            .Should().MatchRegex(@"since .*(under a minute|\d+ min|\d+ h|\d+ days)|since the counters were reset \(", "never a bare 'since the counters began'");
+
         HealthReportFinding soft = OnTable(await ReportAsync(host), "T15", schema + ".soft_child").Should().ContainSingle().Subject;
         soft.Severity.Should().Be(HealthSeverity.Warning);
         soft.Finding.Variant.Should().Be("uncovered", "WHERE NOT deleted is not an IS NOT NULL of the key: that index does not serve every lookup");
