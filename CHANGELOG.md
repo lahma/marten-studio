@@ -2,6 +2,11 @@
 
 The ninth preview of 3.0.
 
+- **Marten module, Documents:** the search compares a member the store's mapping declares the way Marten writes it: the same JSON
+  operators, the member's own type, and Marten's date functions where an index uses them. A computed index the store declares
+  (`Index(x => x.Email)`) now serves the search, and the index verdict turns green; measured on a million documents, a one-row search went
+  from 2.6 s to under a millisecond. A path Marten has no member for, and a value that is not of the member's type, are compared as before.
+  An enum stored as an integer can now be searched by its name (`status = Shipped`).
 - **Fix, Postgres and Marten modules and the engine:** T25's key-width screen reads an expression key's width from the statistics Postgres
   keeps under the index's own name, where it guessed 32 bytes and called a bloat-free `lower(c)` index over long text 5 times too big; and a
   partitioned index's widths from its largest partitions' statistics (autovacuum never analyses a partitioned parent, so every key was
