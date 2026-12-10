@@ -136,7 +136,7 @@ internal static partial class MartenPlanInsights
     /// </summary>
     internal static IEnumerable<PlanInsightFinding> GinSkipped(QueryPlan plan, PlanFacts? facts, IReadOnlyList<MartenPlanTable>? tables)
     {
-        List<(PlanNode Node, MartenPlanTable Table, JsonUse Use, MartenDeclaredIndex? Gin)> found = [];
+        List<(PlanNode Node, MartenPlanTable Table, JsonUse Use, string? Gin)> found = [];
 
         foreach (PlanNode node in plan.Nodes)
         {
@@ -146,21 +146,27 @@ internal static partial class MartenPlanInsights
             }
 
             bool conjoined = table.Info.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined;
+            IReadOnlyList<JsonIndexCandidate> candidates = Candidates(table);
+            string? conditions = JsonIndexExpression.ConditionsOf(node);
 
             foreach (JsonUse use in JsonUses.Read(filter).Where(static x => x.Kind == JsonUseKind.Containment))
             {
+                JsonIndexCandidate? serving = use.Operand.Length == 0
+                    ? null
+                    : JsonIndexServing.Judge(candidates, use.Operand, JsonIndexUse.Containment, conjoined, conditions).Serving;
+
                 if (use.Path.Count == 0)
                 {
                     // The whole document: the index on data itself, never a member's.
-                    if (table.GinOnData is not null || FactsHaveGin(facts, node))
+                    if (serving is not null || FactsHaveGin(facts, node))
                     {
-                        found.Add((node, table, use, table.GinOnData));
+                        found.Add((node, table, use, serving?.Name));
                         break;
                     }
                 }
-                else if (table.Indexes.FirstOrDefault(x => JsonIndexExpression.Method(x.Definition) == "gin" && Matches(x, use, conjoined)) is { } member)
+                else if (serving is not null)
                 {
-                    found.Add((node, table, use, member));
+                    found.Add((node, table, use, serving.Name));
                     break;
                 }
             }
@@ -179,9 +185,9 @@ internal static partial class MartenPlanInsights
                     x.Node,
                     member
                         ? x.Node.Description + " tests containment (@>) on " + (x.Table.MemberOf(x.Use.Path) ?? string.Join('.', x.Use.Path)) + " in the " + x.Table.TypeName
-                          + " documents' JSON, and the type declares a GIN index on it (" + x.Gin!.Name + "), yet Postgres read the whole table" + expecting + "."
+                          + " documents' JSON, and the type declares a GIN index on it (" + x.Gin + "), yet Postgres read the whole table" + expecting + "."
                         : x.Node.Description + " tests containment (@>) on the " + x.Table.TypeName + " documents' JSON, and the type declares a GIN index on data"
-                          + (x.Gin is { } gin ? " (" + gin.Name + ")" : string.Empty) + ", yet Postgres read the whole table" + expecting + ".",
+                          + (x.Gin is { } gin ? " (" + gin + ")" : string.Empty) + ", yet Postgres read the whole table" + expecting + ".",
                     "The planner chooses a sequential scan when it expects the containment to match a large share of the table, or when the table is "
                     + "small enough that reading it costs less than the index - then nothing is wrong. Otherwise: the index declared as "
                     + (member ? "GinIndexJsonDataMember()" : "GinIndexJsonData()")
@@ -285,6 +291,8 @@ internal static partial class MartenPlanInsights
                     "A key-existence test (?, ?|, ?&) on " + (one.Member ?? string.Join('.', one.Use.Path)) + " is served only by a GIN index with the default "
                     + "jsonb_ops operator class on exactly the expression the filter tests, and GinIndexJsonDataMember() declares a jsonb_path_ops index, "
                     + "which serves @> only: the studio has no line to offer.",
+                _ when one.Verdict is { } verdict && one.Member is not null =>
+                    verdict.Reason + (verdict.Suggestion is { } suggestion ? " " + suggestion : string.Empty),
                 _ => MemberLine(table, one),
             };
 
@@ -320,7 +328,7 @@ internal static partial class MartenPlanInsights
                 + path + ".";
         }
 
-        if (one.Use.Operator != JsonOperator.Pattern && one.Use.Wrapper is { } wrapper
+        if (one.Use.Wrapper is { } wrapper
             && (string.Equals(wrapper, "lower", StringComparison.OrdinalIgnoreCase) || string.Equals(wrapper, "upper", StringComparison.OrdinalIgnoreCase)))
         {
             string casing = string.Equals(wrapper, "lower", StringComparison.OrdinalIgnoreCase) ? "Lower" : "Upper";
@@ -374,69 +382,65 @@ internal static partial class MartenPlanInsights
     {
         /// <summary>A sentence on a declared index that does not serve the use, or <see langword="null" />.</summary>
         public string? Note { get; init; }
+
+        /// <summary>The index advisor's verdict, for a pattern and for a duplicated member read from the JSON - the uses whose remedy it words - or <see langword="null" />.</summary>
+        public IndexVerdict? Verdict { get; init; }
     }
 
     private static List<Unserved> Unserve(MartenPlanTable table, IReadOnlyList<JsonUse> uses, PlanNode node)
     {
         List<Unserved> unserved = [];
         HashSet<string> seen = new(StringComparer.Ordinal);
-        IReadOnlyList<PostgresIndex> indexes = table.AdvisorIndexes;
+        IReadOnlyList<JsonIndexCandidate> candidates = Candidates(table);
         bool conjoined = table.Info.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined;
+        string? conditions = JsonIndexExpression.ConditionsOf(node);
 
         foreach (JsonUse use in uses)
         {
-            if (!seen.Add(use.Kind + "\u001f" + use.Operand))
+            // A use whose operand the studio could not read is not judged, and no index serves a not-equal or NOT LIKE test, so no line helps.
+            if (use.Operand.Length == 0
+                || use.IndexUse is JsonIndexUse.NotEqual or JsonIndexUse.Negated
+                || !seen.Add(use.Kind + "\u001f" + use.Operand + "\u001f" + use.IndexUse))
             {
                 continue;
             }
 
-            bool served = use.Kind switch
-            {
-                JsonUseKind.Containment => table.Indexes.Any(x => Gin(x) && Matches(x, use, conjoined) && Usable(x, node)),
-                JsonUseKind.KeyExists => table.Indexes.Any(x => Gin(x) && Matches(x, use, conjoined) && Usable(x, node)
-                    && !x.Definition.Contains("jsonb_path_ops", StringComparison.OrdinalIgnoreCase)),
-                _ when use.Operator == JsonOperator.Pattern => IndexAdvisor.Evaluate(table.Info, indexes, new DocumentPredicate.FieldLike(use.Path, string.Empty)).Level
-                    != IndexVerdictLevel.Red,
-                _ when table.Info.FindDuplicated(use.Path) is not null => IndexAdvisor.Evaluate(
-                        table.Info,
-                        indexes,
-                        new DocumentPredicate.FieldCompare(use.Path, ComparisonOperator.Equal, new SearchValue.Text(string.Empty))).Level
-                    != IndexVerdictLevel.Red,
-                _ => table.Indexes.Any(x => !Gin(x) && Matches(x, use, conjoined) && Usable(x, node)),
-            };
+            JsonServing judged = JsonIndexServing.Judge(candidates, use.Operand, use.IndexUse, conjoined, conditions);
 
-            if (!served)
+            if (judged.Serving is not null)
             {
-                unserved.Add(new Unserved(use, use.Path.Count > 0 ? table.MemberOf(use.Path) : null) { Note = NoteFor(table, use, node, conjoined) });
+                continue;
             }
+
+            IndexVerdict? verdict = null;
+            bool pattern = use.IndexUse is JsonIndexUse.Prefix or JsonIndexUse.Pattern or JsonIndexUse.UnknownPattern;
+            bool duplicated = use.IndexUse is not (JsonIndexUse.Containment or JsonIndexUse.KeyExists) && use.Path.Count > 0 && table.Info.FindDuplicated(use.Path) is not null;
+            string? member = use.Path.Count > 0 ? table.MemberOf(use.Path) : null;
+
+            if (pattern || duplicated)
+            {
+                verdict = IndexAdvisor.EvaluateOperand(
+                    table.Info,
+                    table.AdvisorIndexes,
+                    new JsonOperand(string.Join('.', use.Path), use.Path, use.OperandText, use.IndexUse, use.Wrapper) { Member = member },
+                    conditions);
+            }
+
+            unserved.Add(new Unserved(use, member) { Note = NoteFor(table, use, judged), Verdict = verdict });
         }
 
         return unserved;
     }
 
-    private static bool Gin(MartenDeclaredIndex index) => JsonIndexExpression.Method(index.Definition) == "gin";
+    private static List<JsonIndexCandidate> Candidates(MartenPlanTable table) =>
+        [.. table.Indexes.Select(static x => new JsonIndexCandidate(x.Name, x.Definition, x.Predicate))];
 
-    /// <summary>Whether the index starts with exactly the expression the use tests (a conjoined type's leading <c>tenant_id</c> passed over).</summary>
-    private static bool Matches(MartenDeclaredIndex index, JsonUse use, bool conjoined) =>
-        use.Operand.Length > 0
-        && JsonIndexExpression.LeadingKey(index, conjoined) is { } key
-        && JsonIndexExpression.Normalize(key) == use.Operand;
-
-    /// <summary>Whether the planner may use the index here: it is not partial, or the scan's conditions include its predicate.</summary>
-    private static bool Usable(MartenDeclaredIndex index, PlanNode node) =>
-        string.IsNullOrWhiteSpace(index.Predicate) || JsonIndexExpression.Implies(node, index.Predicate);
-
-    private static string? NoteFor(MartenPlanTable table, JsonUse use, PlanNode node, bool conjoined)
+    private static string? NoteFor(MartenPlanTable table, JsonUse use, JsonServing judged)
     {
-        bool gin = use.Kind != JsonUseKind.Member;
-
-        foreach (MartenDeclaredIndex index in table.Indexes)
+        if (judged.PartialOnly is { } partial)
         {
-            if (Gin(index) == gin && Matches(index, use, conjoined) && !Usable(index, node))
-            {
-                return "The store declares " + index.Name + " on this expression, partial (WHERE " + index.Predicate
-                    + "), and this scan's conditions do not include that predicate, so it cannot be used here.";
-            }
+            return "The store declares " + partial.Name + " on this expression, partial (WHERE " + partial.Predicate
+                + "), and this scan's conditions do not include that predicate, so it cannot be used here.";
         }
 
         if (use.Path.Count > 0 && table.Indexes.FirstOrDefault(x => JsonIndexExpression.MentionsPath(x.Definition, use.Path)) is { } near)
@@ -638,17 +642,17 @@ internal static partial class MartenPlanInsights
 
     private static string Subjects(IReadOnlyList<Unserved> unserved)
     {
-        string[] names =
+        string[] all =
         [
-            .. unserved.Take(3).Select(static x => x.Use.Kind switch
+            .. unserved.Select(static x => x.Use.Kind switch
             {
                 JsonUseKind.Containment => "a containment test (@>)" + OnMember(x),
                 JsonUseKind.KeyExists => "a key-existence test (?)" + OnMember(x),
                 _ => x.Member ?? string.Join('.', x.Use.Path),
-            }),
+            }).Distinct(StringComparer.Ordinal),
         ];
 
-        return string.Join(", ", names) + (unserved.Count > 3 ? " and " + (unserved.Count - 3).ToString(CultureInfo.InvariantCulture) + " more" : string.Empty);
+        return string.Join(", ", all.Take(3)) + (all.Length > 3 ? " and " + (all.Length - 3).ToString(CultureInfo.InvariantCulture) + " more" : string.Empty);
     }
 
     private static string OnMember(Unserved one) =>
@@ -712,6 +716,12 @@ internal sealed record JsonUse(JsonUseKind Kind, IReadOnlyList<string> Path, Jso
 
     /// <summary>The one function the operand is wrapped in (<c>lower</c>), lower-cased and without its schema; <see langword="null" /> for none or several.</summary>
     public string? Wrapper { get; init; }
+
+    /// <summary>The operand as the condition wrote it (<c>lower((d.data -&gt;&gt; 'Email'::text))</c>), or <c>data</c> for the whole document.</summary>
+    public string OperandText { get; init; } = string.Empty;
+
+    /// <summary>What the filter does with the operand, as the index judge tells uses apart.</summary>
+    public JsonIndexUse IndexUse { get; init; } = JsonIndexUse.Other;
 }
 
 /// <summary>
@@ -773,12 +783,12 @@ internal static partial class JsonUses
 
         foreach (Match match in Containment().Matches(flat))
         {
-            uses.Add((match.Index, new JsonUse(JsonUseKind.Containment, [], JsonOperator.Other) { Operand = WholeDocument }));
+            uses.Add((match.Index, new JsonUse(JsonUseKind.Containment, [], JsonOperator.Other) { Operand = WholeDocument, OperandText = WholeDocument, IndexUse = JsonIndexUse.Containment }));
         }
 
         foreach (Match match in KeyExists().Matches(flat))
         {
-            uses.Add((match.Index, new JsonUse(JsonUseKind.KeyExists, [], JsonOperator.Other) { Operand = WholeDocument }));
+            uses.Add((match.Index, new JsonUse(JsonUseKind.KeyExists, [], JsonOperator.Other) { Operand = WholeDocument, OperandText = WholeDocument, IndexUse = JsonIndexUse.KeyExists }));
         }
 
         return [.. uses.OrderBy(static x => x.Index).Select(static x => x.Use).Take(MaxUses)];
@@ -790,10 +800,73 @@ internal static partial class JsonUses
     private static JsonUse MemberUse(string condition, string flat, Match match, IReadOnlyList<string> path)
     {
         // The parentheses are spaces in flat, never moved: a span of flat is the same span of condition.
-        (string operand, string? wrapper) = JsonIndexExpression.OperandAround(condition, match.Index, match.Index + match.Length);
-        (JsonUseKind kind, JsonOperator op) = Following(flat[(match.Index + match.Length)..]);
+        (string operand, string? wrapper, string text) = JsonIndexExpression.OperandAround(condition, match.Index, match.Index + match.Length);
+        string tail = flat[(match.Index + match.Length)..];
+        (JsonUseKind kind, JsonOperator op) = Following(tail);
 
-        return new JsonUse(kind, path, op) { Operand = operand, Wrapper = wrapper };
+        return new JsonUse(kind, path, op) { Operand = operand, Wrapper = wrapper, OperandText = text, IndexUse = IndexUseOf(tail) };
+    }
+
+    /// <summary>The operators a filter tests a member with, longest first, so that <c>~~*</c> is read before <c>~~</c> and <c>&lt;=</c> before <c>&lt;</c>.</summary>
+    private static readonly string[] Operators =
+    [
+        "!~~*", "!~~", "~~*", "!~*", "~~", "!~", "~*", "<>", "!=", "<=", ">=", "@>", "?|", "?&", "=", "<", ">", "~", "?",
+    ];
+
+    /// <summary>What the text after a member does with it - the operator, and for a pattern the first token after it - in <see cref="JsonIndexUse" />'s terms.</summary>
+    /// <param name="tail">The condition after the member's chain, its parentheses spaces.</param>
+    private static JsonIndexUse IndexUseOf(string tail)
+    {
+        Match casts = Casts().Match(tail);
+        int i = casts.Success ? casts.Length : 0;
+
+        while (i < tail.Length && char.IsWhiteSpace(tail[i]))
+        {
+            i++;
+        }
+
+        string? op = Operators.FirstOrDefault(x => string.CompareOrdinal(tail, i, x, 0, x.Length) == 0);
+
+        if (op is null)
+        {
+            return JsonIndexUse.Other;
+        }
+
+        i += op.Length;
+
+        while (i < tail.Length && (char.IsWhiteSpace(tail[i]) || tail[i] == '('))
+        {
+            i++;
+        }
+
+        bool parameter = i < tail.Length && tail[i] == '$';
+        char? first = null;
+
+        if (i < tail.Length && tail[i] == '\'')
+        {
+            first = i + 1 < tail.Length ? tail[i + 1] : null;
+
+            // An empty literal ('') has no first character.
+            if (first == '\'' && (i + 2 >= tail.Length || tail[i + 2] != '\''))
+            {
+                first = null;
+            }
+        }
+
+        bool literal = i < tail.Length && tail[i] == '\'';
+
+        return op switch
+        {
+            "=" => JsonIndexUse.Equality,
+            "<" or ">" or "<=" or ">=" => JsonIndexUse.Range,
+            "<>" or "!=" => JsonIndexUse.NotEqual,
+            "~~" => parameter ? JsonIndexUse.UnknownPattern : literal && first is not ('%' or '_') ? JsonIndexUse.Prefix : JsonIndexUse.Pattern,
+            "~~*" or "~*" => JsonIndexUse.Pattern,
+            "~" => literal && first == '^' ? JsonIndexUse.Prefix : JsonIndexUse.Pattern,
+            "!~~" or "!~~*" or "!~" or "!~*" => JsonIndexUse.Negated,
+            "@>" => JsonIndexUse.Containment,
+            _ => JsonIndexUse.KeyExists,
+        };
     }
 
     private static (JsonUseKind Kind, JsonOperator Operator) Following(string tail)
@@ -843,6 +916,10 @@ internal static partial class JsonUses
     /// <summary><c>data ?</c>, <c>data ?|</c> and <c>data ?&amp;</c>.</summary>
     [GeneratedRegex(@"(?<![A-Za-z0-9_$])(?:[A-Za-z_][A-Za-z0-9_]*\.)?data\s*\?[|&]?\s*(?=[A-Za-z'$])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex KeyExists();
+
+    /// <summary>The casts after a member, before the operator that tests it.</summary>
+    [GeneratedRegex(@"^\s*(?:::\s*[A-Za-z_][A-Za-z0-9_]*(?:\s+varying)?\s*)*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Casts();
 
     /// <summary>What follows a member: casts, then the operator that tests it.</summary>
     [GeneratedRegex(
