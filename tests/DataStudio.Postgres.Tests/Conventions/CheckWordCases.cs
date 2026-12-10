@@ -836,6 +836,23 @@ internal static class CheckWordCases
         yield return Case<UnusedIndexCheck>("a young window", Unused(IndexRow(Orders, "orders_by_status", "status") with { Scans = 0 }), Words(statistics: Window(TimeSpan.FromDays(3))));
         yield return Case<UnusedIndexCheck>("used", Unused(IndexRow(Orders, "orders_by_status", "status")), Words(statistics: Month));
 
+        // T04 and T05 (#192) - an unused index and the prefix it covers, judged together.
+        IndexFacts[] Together(params HealthIndexRow[] rows) => [.. rows.Select(x => Index(Orders, x))];
+        UnusedIndexFacts UnusedOf(IndexFacts[] indexes) => new(At, indexes, [written], DatabaseStatistics.Unknown);
+        HealthIndexRow ScannedPrefix(string name, params string[] columns) => IndexRow(Orders, name, columns) with { Scans = 50 };
+        HealthIndexRow UnusedWide(string name, params string[] columns) => IndexRow(Orders, name, columns) with { Scans = 0, Bytes = 4 * MiB };
+
+        IndexFacts[] one = Together(ScannedPrefix("orders_by_status", "status"), UnusedWide("orders_by_status_and_id", "status", "id"));
+        yield return Case<UnusedIndexCheck>("an unused index that saves the prefix it covers", UnusedOf(one), Words(statistics: Month));
+        yield return Case<RedundantIndexCheck>("a prefix whose only cover T05 reports", new RedundantIndexFacts(one) { Unused = UnusedOf(one) }, Words(statistics: Month));
+
+        IndexFacts[] two = Together(
+            IndexRow(Orders, "orders_status_with_id", "status", "id") with { KeyColumnCount = 1, Scans = 50 },
+            IndexRow(Orders, "orders_status_with_total", "status", "total") with { KeyColumnCount = 1, Scans = 50 },
+            IndexRow(Orders, "orders_status_with_both", "status", "id", "total") with { KeyColumnCount = 1, Scans = 0, Bytes = 4 * MiB });
+        yield return Case<UnusedIndexCheck>("an unused index that saves two", UnusedOf(two), Words(statistics: Month));
+        yield return Case<RedundantIndexCheck>("two indexes whose only cover T05 reports", new RedundantIndexFacts(two) { Unused = UnusedOf(two) }, Words(statistics: Month));
+
         // T06 - a plain table is never judged; a table named like a Marten document table is, by the Postgres module too.
         HealthHistoryView Updates(StudioTable table) => History(
             (TimeSpan.FromMinutes(20), [(HotUpdateCheck.UpdatesSeries + table.Key, 0), (HotUpdateCheck.HotUpdatesSeries + table.Key, 0)]),

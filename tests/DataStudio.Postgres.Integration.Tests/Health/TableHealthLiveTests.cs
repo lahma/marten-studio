@@ -329,6 +329,45 @@ public class TableHealthLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>
+    /// #192: <c>(customer)</c> scanned and <c>(customer, created)</c> never scanned. T05 reports the wider one and says to keep the
+    /// prefix; T04, which would have called the prefix redundant to it, does not, and counts it.
+    /// </summary>
+    [PostgresFact]
+    [HealthFires("T05")]
+    [HealthQuiet("T04")]
+    public async Task An_unused_wider_index_is_T05_and_the_scanned_prefix_it_covers_is_not_T04()
+    {
+        const string schema = "ps_health_ix2";
+        await using StudioHost host = await HostAsync(schema, new ManualClock(Covering));
+
+        await ExecuteAsync(
+            "create table ps_health_ix2.orders (id int primary key, customer int not null, created int not null)",
+            "insert into ps_health_ix2.orders select g, g % 1000, g from generate_series(1, 120000) g",
+            "create index by_customer on ps_health_ix2.orders (customer)",
+            "analyze ps_health_ix2.orders",
+            "set enable_seqscan = off",
+            "select count(*) from ps_health_ix2.orders where customer = 1",
+            "select count(*) from ps_health_ix2.orders where customer = 2",
+            "select count(*) from ps_health_ix2.orders where customer = 3");
+
+        // Only now, so it is never scanned.
+        await ExecuteAsync(
+            "create index by_customer_created on ps_health_ix2.orders (customer, created)",
+            "create table ps_health_ix2.anchor (id int primary key)",
+            "analyze ps_health_ix2.orders",
+            "analyze ps_health_ix2.anchor");
+
+        HealthReport report = await ReportAsync(host);
+
+        HealthReportFinding unused = OnTable(report, "T05", schema + ".orders").Should().ContainSingle().Subject;
+        unused.Finding.Subject.Should().Be(schema + ".orders.by_customer_created");
+        unused.Finding.WhyItMatters.Should().Contain("Drop this index rather than by_customer, whose keys lead this one's");
+
+        OnTable(report, "T04", schema + ".orders").Should().BeEmpty("its only cover is the index T05 reports");
+        report.Checks.Single(static x => x.Code == "T04").Note.Should().Contain("1 index another covers is not reported");
+    }
+
+    /// <summary>
     /// A partitioned table's redundant prefix index gets a plain <c>DROP INDEX</c> - Postgres refuses the concurrent form for a
     /// partitioned index - and running that remedy's SQL on the server succeeds.
     /// </summary>
