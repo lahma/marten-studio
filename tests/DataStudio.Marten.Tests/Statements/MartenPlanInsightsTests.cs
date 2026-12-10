@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -920,6 +921,79 @@ public class MartenPlanInsightsTests
 
         JsonUses.Read(hostile).Count.Should().BeLessThanOrEqualTo(32);
         JsonUses.Read(new string('(', 100_000)).Should().BeEmpty();
+    }
+
+    private static string Chains(string unit, int characters) => string.Concat(Enumerable.Repeat(unit, characters / unit.Length + 1))[..characters];
+
+    [Fact]
+    public void A_pasted_filter_of_four_megabytes_is_not_judged_and_costs_next_to_nothing()
+    {
+        // The largest plan the studio reads is 4 MiB of JSON, and a node's filter is not bounded inside it: this is the filter a visitor can paste.
+        string filter = Chains("d.data ->> 'a' = 'x' and ", 4_000_000);
+        QueryPlan plan = Plan(Seq("mt_doc_plandoc", filter, analyzed: false));
+        plan.Nodes.Single().Filter!.Length.Should().Be(filter.Length);
+
+        Stopwatch clock = Stopwatch.StartNew();
+        int read = JsonUses.Read(filter).Count;
+        List<PlanInsightFinding> findings = Findings(plan, Table<PlanDoc>());
+        clock.Stop();
+
+        read.Should().BeLessThanOrEqualTo(32);
+        findings.Should().BeEmpty("a condition past the bound is not judged; the plan still draws");
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+    }
+
+    [Theory]
+    [InlineData("d.data ->> 'a' = 'x' and ")]
+    [InlineData("d.data ->> 'a' [ ")]
+    [InlineData("d.data ->> 'a' ::numeric( ")]
+    [InlineData("d.data ->> $1 = 'x' and ")]
+    [InlineData("d.data #>> '{a,b}' ~~ 'x%' and ")]
+    [InlineData("d.data @> '{}' and ")]
+    [InlineData("d.data ? 'a' and ")]
+    public void A_filter_just_under_the_bound_is_read_in_linear_time_whatever_follows_each_use(string unit)
+    {
+        string filter = Chains(unit, JsonUses.MaxConditionCharacters);
+
+        Stopwatch clock = Stopwatch.StartNew();
+        int read = JsonUses.Read(filter).Count;
+        clock.Stop();
+
+        read.Should().BeLessThanOrEqualTo(32);
+
+        // About a second at most when alone, and the whole suite runs beside it; what the copy per use cost was half a minute and more.
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(6));
+    }
+
+    [Fact]
+    public void The_first_uses_of_all_kinds_in_order_of_appearance_are_the_ones_kept()
+    {
+        string members = string.Concat(Enumerable.Range(0, 40).Select(static i => $"d.data ->> 'm{i}' = 'x' and "));
+        string containments = string.Concat(Enumerable.Repeat("d.data @> '{}' and ", 40));
+
+        IReadOnlyList<JsonUse> membersFirst = JsonUses.Read(members + containments);
+        membersFirst.Should().HaveCount(32).And.OnlyContain(static x => x.Kind == JsonUseKind.Member);
+        membersFirst.Select(static x => x.Path.Single()).Should().Equal(Enumerable.Range(0, 32).Select(static i => "m" + i));
+
+        IReadOnlyList<JsonUse> containmentsFirst = JsonUses.Read(containments + members);
+        containmentsFirst.Should().HaveCount(32).And.OnlyContain(static x => x.Kind == JsonUseKind.Containment);
+
+        // Placeholders name nothing and are not counted: the thirty-two uses are the ones after them.
+        string placeholders = string.Concat(Enumerable.Repeat("d.data ->> $1 = 'x' and ", 100));
+        JsonUses.Read(placeholders + members).Select(static x => x.Path.Single()).Should().Equal(Enumerable.Range(0, 32).Select(static i => "m" + i));
+    }
+
+    [Fact]
+    public void The_operator_after_a_member_is_read_through_a_window_and_means_what_it_meant()
+    {
+        JsonUses.Read("((d.data ->> 'Color'::text) = $1)").Single().IndexUse.Should().Be(JsonIndexUse.Equality);
+        JsonUses.Read("((d.data ->> 'Color'::text) ~~ 'ab%'::text)").Single().IndexUse.Should().Be(JsonIndexUse.Prefix);
+        JsonUses.Read("((d.data ->> 'Color'::text) ~~ '%ab'::text)").Single().IndexUse.Should().Be(JsonIndexUse.Pattern);
+        JsonUses.Read("((d.data ->> 'Color'::text) <> 'x'::text)").Single().IndexUse.Should().Be(JsonIndexUse.NotEqual);
+        JsonUses.Read("(d.data ->> 'Color'::text)").Single().IndexUse.Should().Be(JsonIndexUse.Other);
+
+        // The member is the last thing in the text, and the window has nothing after it.
+        JsonUses.Read("d.data ->> 'Color'").Single().Operator.Should().Be(JsonOperator.Other);
     }
 
     [Fact]
