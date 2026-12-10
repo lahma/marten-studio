@@ -38,6 +38,9 @@ public class PlanFactsLiveTests(PlanFactsLiveTests.Fixture database) : IClassFix
         /// <summary>The second database, in which the console's role may not call <c>left()</c>: the values read fails there and nothing else does.</summary>
         public string FailingConnectionString => owned![1];
 
+        /// <summary>The third database, which has <c>standard_conforming_strings = off</c> set on it: a backslash in an ordinary literal is an escape there.</summary>
+        public string NonConformingConnectionString => owned![2];
+
         /// <summary>The role that reads in the second database: a login-less role of this class's own, dropped with it.</summary>
         public const string ReaderRole = "ps_plan_facts_reader";
 
@@ -48,7 +51,18 @@ public class PlanFactsLiveTests(PlanFactsLiveTests.Fixture database) : IClassFix
                 return;
             }
 
-            owned = await OwnedDatabases.CreateAsync(postgres, ["ps_plan_facts", "ps_plan_facts_fail"], CancellationToken.None);
+            owned = await OwnedDatabases.CreateAsync(postgres, ["ps_plan_facts", "ps_plan_facts_fail", "ps_plan_facts_scs"], CancellationToken.None);
+            await OwnedDatabases.ExecuteAsync(postgres.ConnectionString, "alter database ps_plan_facts_scs set standard_conforming_strings = off;", CancellationToken.None);
+            await OwnedDatabases.ExecuteAsync(
+                NonConformingConnectionString,
+                """
+                create table public.items (id int primary key, name text not null, ts timestamp not null);
+                insert into public.items select g, 'n' || g, '2026-01-01'::timestamp + g * interval '1 hour' from pg_catalog.generate_series(1, 1000) g;
+                create index items_lower_name_idx on public.items (lower(name));
+                create index items_day_idx on public.items ((ts::date));
+                analyze public.items;
+                """,
+                CancellationToken.None);
             await OwnedDatabases.ExecuteAsync(postgres.ConnectionString, "drop role if exists " + ReaderRole + "; create role " + ReaderRole + " nologin;", CancellationToken.None);
             await OwnedDatabases.ExecuteAsync(
                 FailingConnectionString,
@@ -277,6 +291,35 @@ public class PlanFactsLiveTests(PlanFactsLiveTests.Fixture database) : IClassFix
 
         (QueryPlan bare, PlanFacts bareFacts) = await FactsOfAsync(circuit, "select * from public.users where email = 'user42@example.com'");
         Codes(circuit, bare, bareFacts).Should().NotContain("P17");
+    }
+
+    [PostgresFact]
+    public async Task The_expression_index_patterns_hold_with_standard_conforming_strings_off()
+    {
+        await using (NpgsqlConnection probe = new(database.NonConformingConnectionString))
+        {
+            await probe.OpenAsync(Token);
+            await using NpgsqlCommand show = new("show standard_conforming_strings", probe);
+            (await show.ExecuteScalarAsync(Token)).Should().Be("off", "the premise: the database sets it, and a fresh connection takes it");
+        }
+
+        await using StudioHost host = StudioHost.Create(
+            services => services.AddSingleton(_ => NpgsqlDataSource.Create(database.NonConformingConnectionString)),
+            RunSqlOnly);
+        await using StudioCircuit circuit = host.Circuit();
+
+        (_, PlanFacts facts) = await FactsOfAsync(circuit, "select * from public.items where lower(name) = 'n5' and ts::date = '2026-01-02'");
+
+        facts.Failure.Should().BeNull("the three patterns are written with no backslash, which an ordinary literal reads as an escape here");
+
+        IReadOnlyList<PlanIndexFact> indexes = facts.Relations.Should().ContainSingle().Subject.Indexes;
+        PlanIndexFact function = indexes.Single(static x => x.Name == "items_lower_name_idx");
+        function.LeadingFunction.Should().Be("lower");
+        function.LeadingExpressionColumn.Should().Be("name");
+
+        PlanIndexFact cast = indexes.Single(static x => x.Name == "items_day_idx");
+        cast.LeadingCast.Should().Be("date");
+        cast.LeadingExpressionColumn.Should().Be("ts");
     }
 
     [PostgresTheory]
