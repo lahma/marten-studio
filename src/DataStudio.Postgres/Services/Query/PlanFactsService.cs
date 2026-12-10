@@ -402,6 +402,7 @@ internal sealed class PlanFactsService : IPlanFactsService
                 columns.Add(new PlanColumnFact(chosen.Column, gate.Redact(chosen.Type) ?? chosen.Type, chosen.HasStatistics, chosen.NullFraction, chosen.Distinct, chosen.Correlation)
                 {
                     Values = stored is null ? null : new PlanColumnValues(stored.MostCommonValues, stored.MostCommonFrequencies, stored.HistogramBounds),
+                    BaseType = gate.Redact(chosen.BaseType) ?? chosen.BaseType,
                 });
             }
 
@@ -428,8 +429,13 @@ internal sealed class PlanFactsService : IPlanFactsService
                 LiveTuples = facts?.LiveTuples,
                 Indexes =
                 [
-                    .. indexRows.Where(x => x.Table == oid).Select(static x => new PlanIndexFact(
-                        x.Name, x.Keys, x.IsPrimary, x.IsUnique, x.IsValid, x.IsPartial, x.HasExpressions, x.AccessMethod, x.SizeBytes, x.Scans, x.LastScan)),
+                    .. indexRows.Where(x => x.Table == oid).Select(x => new PlanIndexFact(
+                        x.Name, x.Keys, x.IsPrimary, x.IsUnique, x.IsValid, x.IsPartial, x.HasExpressions, x.AccessMethod, x.SizeBytes, x.Scans, x.LastScan)
+                    {
+                        LeadingFunction = x.LeadingFunction,
+                        LeadingCast = gate.Redact(x.LeadingCast) ?? x.LeadingCast,
+                        LeadingExpressionColumn = x.LeadingExpressionColumn,
+                    }),
                 ],
                 ExtendedStatistics = [.. extendedRows.Where(x => x.Table == oid).Select(x => ExtendedStatistic(gate, x))],
                 Columns = columns,

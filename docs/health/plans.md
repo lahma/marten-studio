@@ -232,6 +232,11 @@ to a type that is not its own (`(created_at)::date`), and that column leads a va
 on the column, not on a function or a cast of it. A cast between `varchar` and `text` is the same bytes and is no wrapper. An
 `Index Cond` is not read: an index that serves a condition is already being used. **Not judged** without facts.
 
+A cast of a domain column to its base type is no wrapper (`(email)::text` over a column of a domain over `text`: the plain index
+serves it). P17 is quiet when an index of the table leads with the same function or cast of the column, read from the index's stored
+expression without a deparse. P17 judges only a node that reads 100,000 rows or more: under `ANALYZE`, what the filter judged at the
+rounding bounds; on a plain plan, a sequential scan of a table estimated that large, and no residual filter of an index scan.
+
 The condition is found in the text Postgres deparsed (the plan's own `Filter`), by a bounded scan that skips string literals and
 reads quoted names (`PlanConditionText`); it never reads the statement as typed and runs nothing. A column a function takes as its
 second argument is not seen as wrapped: a false negative, never a false finding.
@@ -575,10 +580,11 @@ the names go in as parameters, never into the statement. At most 50 relations ar
 
 - **Per relation:** `reltuples`, `relpages`, `relallvisible`; when it was last analyzed and vacuumed, by hand and by autovacuum,
   rows changed since the last analyze and dead tuples; its indexes with the columns the Schema screens show (keys, access method,
-  size, scans, last scan from PostgreSQL 16); its extended statistics; and, for a partition, its partitioned parent, how many
-  partitions that has and its partition key.
-- **Per column** the plan filters, joins, sorts or groups on (at most 32 for each relation): its type and `n_distinct`, `null_frac`
-  and `correlation` from `pg_stats`. A column with no statistics yet says "not analyzed".
+  size, scans, last scan from PostgreSQL 16); for an index that starts with an expression, the function or cast and the column it is
+  on, read from the stored expression (`pg_index.indexprs`) - a node tree, not a deparse - when it is a function or a cast of one
+  column; its extended statistics; and, for a partition, its partitioned parent, how many partitions that has and its partition key.
+- **Per column** the plan filters, joins, sorts or groups on (at most 32 for each relation): its type (and, for a domain, its base
+  type) and `n_distinct`, `null_frac` and `correlation` from `pg_stats`. A column with no statistics yet says "not analyzed".
 - **Settings:** the plan's own `SETTINGS` list first, then the server's planner settings and any `enable_*` switched off, as the
   Server page reads them.
 
