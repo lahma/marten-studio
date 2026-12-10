@@ -78,7 +78,9 @@ public class ServerFactsLiveTests(PostgresVersionMatrix matrix, PostgresFixture 
         {
             ServerSettingRow row = rows.Single(x => x.Name == name);
             row.State.Should().Be(ServerSettingState.Read);
-            row.Setting!.StudioSet.Should().BeTrue(name + " is set by the studio's read-only transaction");
+            // jit is pinned only where it is on (the health preamble's CASE): PostgreSQL 19 starts with it off, and nothing is set there.
+            bool set = name != "jit" || row.Setting!.BootValue == "on";
+            row.Setting!.StudioSet.Should().Be(set, name + (set ? " is set by the studio's read-only transaction" : " is already off, so nothing is set"));
             row.Setting.Value.Should().Be(row.Setting.BootValue, name + "'s server default, not the studio's own value");
             row.Setting.Source.Should().Be("default");
         }

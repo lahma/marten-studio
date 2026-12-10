@@ -73,12 +73,12 @@ public class HealthJitPinLiveTests(PostgresVersionMatrix matrix)
 
             pinned.Should().NotBeEmpty().And.NotContain(static x => x.TrimStart().StartsWith("JIT:", StringComparison.Ordinal),
                 "the preamble pinned jit off: " + string.Join(" | ", pinned));
-        }
 
-        // Local to the transaction: the pooled connection the runner used is untouched.
-        await using NpgsqlConnection after = await host.Services.GetRequiredService<NpgsqlDataSource>().OpenConnectionAsync(Token);
-        await using NpgsqlCommand show = new("select current_setting('jit')", after);
-        (await show.ExecuteScalarAsync(Token)).Should().Be("on", "the pin does not outlive the health transaction");
+            // Local to the transaction: on the runner's own connection, once its transaction has rolled back, jit is the session's again.
+            NpgsqlConnection own = await health.OpenAsync(Token);
+            await using NpgsqlCommand show = new("select current_setting('jit')", own);
+            (await show.ExecuteScalarAsync(Token)).Should().Be("on", "the pin does not outlive the health transaction");
+        }
     }
 
     [PostgresFact]
@@ -107,8 +107,58 @@ public class HealthJitPinLiveTests(PostgresVersionMatrix matrix)
     }
 
     /// <summary>
-    /// The gain, on the sweep's real index read (<c>HealthTableQueries.Indexes</c>) over a database of one partitioned table with a
-    /// thousand partitions and a hundred and fifty tables of four indexes each, at the server's own default thresholds: the cost
+    /// Where the server's own <c>jit</c> is already <c>off</c> the preamble sets nothing, so the Server page keeps where that came
+    /// from: <c>configuration file</c> after <c>ALTER SYSTEM SET jit = off</c>, not "not known". On a server of this test's own,
+    /// whose setting is reset at the end.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_server_whose_jit_is_off_keeps_its_source_because_the_pin_is_set_only_where_it_is_on()
+    {
+        await using MatrixServer server = await MatrixServer.StartAsync(new MatrixVersion(18, "postgres:18-alpine"), "jit-off");
+        server.SkipIfUnavailable();
+
+        try
+        {
+            // ALTER SYSTEM refuses a transaction block, which two statements in one command would be.
+            await server.ExecuteAsync("alter system set jit = off", MatrixServer.Database, Token);
+            await server.ExecuteAsync("select pg_catalog.pg_reload_conf()", MatrixServer.Database, Token);
+
+            // The reload reaches new sessions a moment later: wait on the condition, over sessions of their own.
+            using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(Token);
+            deadline.CancelAfter(TimeSpan.FromSeconds(30));
+            using PeriodicTimer timer = new(TimeSpan.FromMilliseconds(100));
+
+            do
+            {
+                await using NpgsqlConnection probe = new(new NpgsqlConnectionStringBuilder(server.ConnectionString(MatrixRole.Superuser, MatrixServer.Database)) { Pooling = false }.ConnectionString);
+                await probe.OpenAsync(deadline.Token);
+                await using NpgsqlCommand current = new("select current_setting('jit')", probe);
+
+                if ((string?) await current.ExecuteScalarAsync(deadline.Token) == "off")
+                {
+                    break;
+                }
+            }
+            while (await timer.WaitForNextTickAsync(deadline.Token));
+
+            await using MatrixHost host = await MatrixHost.CreateAsync(server, MatrixRole.App);
+            ServerSettingsFacts facts = await host.Services.GetRequiredService<IServerSettingsFactsReader>().ReadAsync(host.Resolved, Token);
+            ServerSettingValue jit = facts.Settings.Value!.Find("jit")!;
+
+            jit.Value.Should().Be("off");
+            jit.StudioSet.Should().BeFalse("nothing was pinned, so the row is read as any other");
+            jit.Source.Should().Be("configuration file", "ALTER SYSTEM writes postgresql.auto.conf");
+        }
+        finally
+        {
+            await server.ExecuteAsync("alter system reset jit", MatrixServer.Database, Token);
+            await server.ExecuteAsync("select pg_catalog.pg_reload_conf()", MatrixServer.Database, Token);
+        }
+    }
+
+    /// <summary>
+    /// The gain, on the sweep's real index read (<c>HealthTableQueries.Indexes</c>) over a database of one partitioned table with
+    /// 2,000 partitions and 300 tables of four indexes each (three, with the primary key), at the server's own default thresholds: the cost
     /// estimate is far above <c>jit_above_cost</c>, so unpinned the server compiles the statement on every run. The timings are
     /// written to the test output; the assertion is only that the pinned read is the quicker, which is not a close call (the
     /// compile is most of the time).
