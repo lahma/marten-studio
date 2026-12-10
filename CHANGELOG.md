@@ -2,6 +2,12 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Postgres and Marten modules and the engine:** the health sweep's own catalog reads run with JIT off where the server has it on. On a
+  server with JIT available (on by default from PostgreSQL 12 to 18, and the official images ship it) each large read was JIT-compiled on every
+  sweep - about 90% of its time, seconds of the database server's CPU once a minute while a Health or Overview page is open (measured on 18 with
+  2,000 partitions: the index read from about 2 s to 0.19 s). The setting is local to the studio's own read-only transaction and set only where
+  JIT is on; the server's JIT settings, as the Server page and the snapshot report them, and where they come from, are unchanged, and a
+  visitor's own statements in the console and on the Plan page still run with the server's JIT.
 - **Postgres and Marten modules and the engine:** T15's evidence says over what period the referenced table's deletes were counted - since when
   this database's counters provably count, and for how long, or that they look reset - and, for a key into a table nothing has deleted from in
   that time, that its lookup has not run and runs once per deleted row at the first delete. T15 stays a Warning there: a purge or a retention
