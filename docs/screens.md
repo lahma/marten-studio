@@ -66,7 +66,9 @@ duplicated member is compared on its column. Sorting by a member the store's map
 number (`9` before `10`), dates by time, a Guid as a uuid — and a computed index on the member serves an ascending sort. Documents
 without the member come last in either direction, so a descending sort reads the whole collection, as it did before; a path Marten has
 no member for sorts as text, and a duplicated member sorts by its column. If a document holds a value that is not of its member's type,
-the page compares and sorts members as text, as before, and says so beside the search or the sorted column. Each search also has a "Show SQL" disclosure with the
+the page compares and sorts members as text, as before, and says so beside the search or the sorted column. When a comparison meets a stored value it cannot read as its type — a date search over `"abc"` — the page names the term and the type
+and does not show the value, which may be in a document the page does not list. A member Marten stores in a metadata column
+(`[Version]`, `[CreatedAt]`, `[LastModified]`, `[TenantId]`) sorts by that column. Each search also has a "Show SQL" disclosure with the
 statement that ran. The detail view puts the JSON viewer (tree or raw, search, copy, download, "copy as
 C# record") beside a metadata panel of the row's real columns, whose id column says how Marten fills it for a document stored without
 an id (`sequential` for a `Guid` under Marten's default, `v4` under `GuidIdGeneration`, read from `StoreOptions`, never from the rows). With `EditDocuments` you edit the JSON

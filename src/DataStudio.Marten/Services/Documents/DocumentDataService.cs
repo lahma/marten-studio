@@ -570,12 +570,16 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         DocumentColumn requestedSort = DocumentColumnKeys.Resolve(table, request.SortKey) ?? DefaultSort;
         SortDirection direction = request.SortKey is null ? DefaultDirection : request.Direction;
 
-        // A json: sort on a member the store duplicates orders by its column, which an index on the column serves: the select, the cursor, the
-        // keyset, the verdict and the what-if are the duplicated column's. The page still reports the key the visitor asked for.
-        DocumentColumn sort = requestedSort is DocumentColumn.JsonPath requestedPath
-            && table.FindDuplicated(requestedPath.Path) is { IsMetadataAlias: false } sortColumn
-                ? new DocumentColumn.Duplicated(sortColumn.ColumnName)
-                : requestedSort;
+        // A json: sort on a member the store duplicates orders by its column, and one Marten stores in a metadata column ([Version], [CreatedAt],
+        // [LastModified], [TenantId]) by that column, as the search compares it: an index on the column serves it, and the JSON copy is one write
+        // behind. The page still reports the key the visitor asked for.
+        DocumentColumn sort = requestedSort is DocumentColumn.JsonPath requestedPath && table.FindDuplicated(requestedPath.Path) is { } found
+            ? !found.IsMetadataAlias
+                ? new DocumentColumn.Duplicated(found.ColumnName)
+                : table.MetadataColumns.FirstOrDefault(x => string.Equals(x.ColumnName, found.ColumnName, StringComparison.Ordinal)) is { } metadataColumn
+                    ? new DocumentColumn.Metadata(metadataColumn.Column)
+                    : requestedSort
+            : requestedSort;
 
         // The sort column has to be in the select list even when the chooser hides it: the keyset cursor
         // is (sort value, id), and a cursor whose sort half was never read cannot page.
@@ -724,6 +728,10 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
                 // A document holds a value that is not of its member's type, which the typed form cannot read where the text form can. The
                 // failure is Postgres' and quotes the value, so it never reaches the page: the same read runs once as text, and says so.
             }
+            catch (PostgresException unreadable) when (IsTypedValueFailure(unreadable))
+            {
+                return DocumentPage.Failed(UnreadableValueMessage(table, predicates), unreadable.SqlState);
+            }
         }
 
         // A cursor that is not of the member's type fails the typed form, and the fall-back's sentence would blame a document: it is the address's
@@ -742,14 +750,74 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
 
         await using (textCommand)
         {
-            DocumentPage page = await ReadPageAsync(
-                    connection, textCommand, table, context, request, asText, estimate, visible, available,
-                    queryColumns, requestedSort, direction, sortOrdinal, pageSize, cancellationToken)
-                .ConfigureAwait(false);
+            try
+            {
+                DocumentPage page = await ReadPageAsync(
+                        connection, textCommand, table, context, request, asText, estimate, visible, available,
+                        queryColumns, requestedSort, direction, sortOrdinal, pageSize, cancellationToken)
+                    .ConfigureAwait(false);
 
-            return page with { WhatIf = [] };
+                return page with { WhatIf = [] };
+            }
+            catch (PostgresException unreadable) when (IsTypedValueFailure(unreadable))
+            {
+                return DocumentPage.Failed(UnreadableValueMessage(table, predicates), unreadable.SqlState);
+            }
         }
     }
+
+    /// <summary>
+    /// What the page says when a comparison met a stored value it cannot read as its type: the terms that cast, never Postgres' message, which
+    /// quotes the value from whichever document it was reading (another tenant's, a deleted one's).
+    /// </summary>
+    /// <param name="table">The document table.</param>
+    /// <param name="predicates">The search's terms.</param>
+    internal static string UnreadableValueMessage(DocumentTableInfo table, IReadOnlyList<DocumentPredicate> predicates)
+    {
+        IReadOnlyList<DocumentPredicate.FieldCompare> terms = DocumentQueryBuilder.CastingTerms(table, predicates);
+
+        return terms.Count switch
+        {
+            0 => UnreadableValueSentence,
+            1 => UnreadableTermSentence(terms[0]),
+            _ => UnreadableTermsSentence(terms),
+        };
+    }
+
+    /// <summary>The sentence for one term that could not read a stored value.</summary>
+    /// <param name="term">The term.</param>
+    internal static string UnreadableTermSentence(DocumentPredicate.FieldCompare term)
+    {
+        ArgumentNullException.ThrowIfNull(term);
+
+        var member = string.Join('.', term.Path);
+        var kind = term.Value switch
+        {
+            SearchValue.Number => "a number",
+            SearchValue.Timestamp => "a date and time",
+            _ => "true or false",
+        };
+
+        return "A document holds a value of " + member + " that is not " + kind + ", so the term \"" + DescribePredicate(term)
+            + "\" could not compare it and the search did not run. The value is not shown: Postgres may have read it in a document this page does not list. "
+            + "To find such documents, match " + member + " as text (" + member + " ~ …), or leave the term out.";
+    }
+
+    /// <summary>The sentence for several terms, one of which could not read a stored value.</summary>
+    /// <param name="terms">The casting terms.</param>
+    internal static string UnreadableTermsSentence(IReadOnlyList<DocumentPredicate.FieldCompare> terms)
+    {
+        ArgumentNullException.ThrowIfNull(terms);
+
+        return "A document holds a value that one of the terms " + string.Join(", ", terms.Select(static x => "\"" + DescribePredicate(x) + "\""))
+            + " cannot read as the type it compares, so the search did not run. The value is not shown: Postgres may have read it in a document this page does not list. "
+            + "Leave the terms out one at a time to find which one.";
+    }
+
+    /// <summary>The sentence for a stored value no term is known to have read.</summary>
+    internal const string UnreadableValueSentence =
+        "A document holds a value that this read could not convert to the type it compares, so it did not run. "
+        + "The value is not shown: Postgres may have read it in a document this page does not list.";
 
     /// <summary>
     /// What the page says of a keyset cursor whose sort value is not of the typed sort member's type, or <see langword="null" /> when the page
@@ -764,7 +832,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
             : null;
 
     /// <summary>The SQLSTATEs of a value that is not of the type a typed form reads it as: invalid text, out of range, invalid datetime, field out of range.</summary>
-    private static bool IsTypedValueFailure(PostgresException exception) =>
+    internal static bool IsTypedValueFailure(PostgresException exception) =>
         exception.SqlState is "22P02" or "22003" or "22007" or "22008";
 
     /// <summary>The sentence the page says when a typed form met a value that is not of its type.</summary>
@@ -2267,7 +2335,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
         }
     }
 
-    private static DocumentPage FromPostgres(PostgresException exception)
+    internal static DocumentPage FromPostgres(PostgresException exception)
     {
         // 57014 is statement_timeout. It is the one failure the studio can give useful advice about,
         // because it means the filter did exactly what the index verdict warned it would.
@@ -2278,11 +2346,18 @@ internal sealed partial class DocumentDataService : IDocumentDataService, IDocum
                 exception.SqlState);
         }
 
+        // Postgres' text for a value it could not convert quotes that value, from whichever document it was reading: never the page's.
+        if (IsTypedValueFailure(exception))
+        {
+            return DocumentPage.Failed(UnreadableValueSentence, exception.SqlState);
+        }
+
         return DocumentPage.Failed($"{exception.SqlState}: {exception.MessageText}", exception.SqlState);
     }
 
-    private static string Describe(Exception exception) => exception switch
+    internal static string Describe(Exception exception) => exception switch
     {
+        PostgresException postgres when IsTypedValueFailure(postgres) => UnreadableValueSentence,
         PostgresException postgres => $"{postgres.SqlState}: {postgres.MessageText}",
         NpgsqlException => "The database could not be reached: " + exception.Message,
         _ => exception.Message,

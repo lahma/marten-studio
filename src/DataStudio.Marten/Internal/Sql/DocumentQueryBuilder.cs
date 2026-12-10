@@ -1098,6 +1098,32 @@ internal static class DocumentQueryBuilder
         }
     }
 
+    /// <summary>
+    /// The terms whose text form reads a stored value as a type (<c>::numeric</c>, <c>::timestamptz</c>, <c>::boolean</c>), in order: what
+    /// <see cref="Comparison" /> writes with no <c>members</c>, which is the statement a page answers when a stored value does not convert. A term a
+    /// duplicated column or a metadata column answers is not one, as there.
+    /// </summary>
+    /// <param name="table">The document table.</param>
+    /// <param name="predicates">The search's terms.</param>
+    internal static IReadOnlyList<DocumentPredicate.FieldCompare> CastingTerms(DocumentTableInfo table, IReadOnlyList<DocumentPredicate> predicates)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(predicates);
+
+        List<DocumentPredicate.FieldCompare> terms = [];
+
+        foreach (DocumentPredicate predicate in predicates)
+        {
+            if (predicate is DocumentPredicate.FieldCompare { Value: SearchValue.Number or SearchValue.Timestamp or SearchValue.Boolean } compare
+                && !(table.FindDuplicated(compare.Path) is { } column && TryConvert(column.DbType, compare.Value, out _)))
+            {
+                terms.Add(compare);
+            }
+        }
+
+        return terms;
+    }
+
     private static string Comparison(
         DocumentTableInfo table,
         DocumentPredicate.FieldCompare compare,
