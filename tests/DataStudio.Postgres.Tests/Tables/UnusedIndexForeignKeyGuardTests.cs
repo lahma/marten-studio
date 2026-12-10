@@ -38,6 +38,35 @@ public class UnusedIndexForeignKeyGuardTests
     }
 
     [Fact]
+    public void An_unscanned_index_that_serves_a_key_only_in_another_collation_is_not_kept_by_the_guard()
+    {
+        StudioTable child = Host("child");
+
+        // (code COLLATE "C") on a column of the default collation: the lookup cannot use it, so dropping it changes nothing for the key.
+        HealthIndexRow inC = Unscanned(child, "child_code_c", 2) with { Collations = [950], KeyColumnCollations = [100] };
+
+        HealthVerdict verdict = Run(child, [Key(child, [2], ["code"])], inC);
+
+        verdict.Findings.Should().ContainSingle().Which.Subject.Should().Be("app.child.child_code_c");
+        verdict.Note.Should().BeNull();
+
+        HealthIndexRow own = Unscanned(child, "child_code", 2) with { Collations = [100], KeyColumnCollations = [100] };
+        Run(child, [Key(child, [2], ["code"])], own).Findings.Should().BeEmpty("an index in the column's own collation is the key's cover");
+    }
+
+    [Fact]
+    public void An_index_on_a_column_the_lookup_casts_is_not_kept_by_the_guard_but_one_on_another_column_of_the_key_is()
+    {
+        StudioTable child = Host("child");
+        HealthForeignKeyRow cast = Key(child, [2], ["parent_id"]) with { CastAttributes = [2], CastTypes = ["numeric"] };
+
+        Run(child, [cast], Unscanned(child, "child_parent_id_idx", 2)).Findings.Should().ContainSingle("no index on a cast column serves the key, so none is kept for it");
+
+        HealthForeignKeyRow pair = Key(child, [2, 3], ["region", "parent_id"]) with { CastAttributes = [3], CastTypes = ["numeric"] };
+        Run(child, [pair], Unscanned(child, "child_region_idx", 2)).Findings.Should().BeEmpty("it narrows the lookup (Partly), and dropping it would make it None");
+    }
+
+    [Fact]
     public void The_same_index_without_a_key_is_reported()
     {
         StudioTable child = Host("child");

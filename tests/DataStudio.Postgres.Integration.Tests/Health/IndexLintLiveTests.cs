@@ -260,6 +260,93 @@ public class IndexLintLiveTests(PostgresFixture postgres)
         host.Logs.WarningsOrWorse.Should().BeEmpty();
     }
 
+    /// <summary>
+    /// #179: the lookup compares in the referencing column's own collation and casts it to the referenced column's type when
+    /// the two differ, and Postgres itself - a generic plan of its own statement, rolled back - agrees with the rule: an index
+    /// <c>(code COLLATE "C")</c> on a default-collation column and an index on an <c>int</c> column pointing at <c>numeric</c>
+    /// are read as a whole table by the lookup, so T15 reports both and the Keys badge says not covered.
+    /// </summary>
+    [PostgresFact]
+    [HealthFires("T15")]
+    public async Task An_index_in_another_collation_and_an_index_on_a_column_the_lookup_casts_are_T15_and_not_covered()
+    {
+        const string schema = "ps_lint_t15_179";
+        await using StudioHost host = await HostAsync(schema);
+
+        await ExecuteAsync(
+            "create table ps_lint_t15_179.tparent (code text primary key)",
+            "create table ps_lint_t15_179.c_child (id int primary key, code text not null references ps_lint_t15_179.tparent (code), note text not null)",
+            "create index c_child_code_c on ps_lint_t15_179.c_child (code collate \"C\")",
+            "create table ps_lint_t15_179.nparent (id numeric primary key)",
+            "create table ps_lint_t15_179.n_child (id int primary key, parent_id int not null references ps_lint_t15_179.nparent (id), note text not null)",
+            "create index n_child_parent on ps_lint_t15_179.n_child (parent_id)",
+            "insert into ps_lint_t15_179.tparent select 'code ' || g from generate_series(1, 1000) g",
+            "insert into ps_lint_t15_179.nparent select g from generate_series(1, 1000) g",
+            "insert into ps_lint_t15_179.c_child select g, 'code ' || (1 + g % 1000), 'note ' || g from generate_series(1, 250000) g",
+            "insert into ps_lint_t15_179.n_child select g, 1 + g % 1000, 'note ' || g from generate_series(1, 250000) g");
+        await ExecuteAsync("analyze ps_lint_t15_179.tparent", "analyze ps_lint_t15_179.nparent", "analyze ps_lint_t15_179.c_child", "analyze ps_lint_t15_179.n_child");
+
+        HealthReport report = await ReportAsync(host);
+
+        HealthReportFinding collation = OnTable(report, "T15", schema + ".c_child").Should().ContainSingle().Subject;
+        collation.Finding.Variant.Should().Be("uncovered", "the planner uses an index column only in the column's own collation");
+        (await BrowserCoveredAsync(schema, "c_child")).Should().BeFalse("the Keys badge judges it as T15 does");
+        (await GenericLookupPlanAsync(schema + ".c_child", "text", "code")).Should().NotContain("c_child_code_c").And.Contain("Seq Scan");
+
+        HealthReportFinding cast = OnTable(report, "T15", schema + ".n_child").Should().ContainSingle().Subject;
+        cast.Finding.Variant.Should().Be("uncovered");
+        cast.Evidence.Should().Contain(new HealthEvidence("Compared as", "parent_id as numeric (the lookup casts it to the referenced column's type)"));
+        cast.Finding.Remedy.Should().BeNull("an index on the column does not serve a lookup that casts it");
+        (await BrowserCoveredAsync(schema, "n_child")).Should().BeFalse();
+        (await GenericLookupPlanAsync(schema + ".n_child", "numeric")).Should().NotContain("n_child_parent").And.Contain("Seq Scan");
+
+        host.Logs.WarningsOrWorse.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// #179's other side, as Postgres runs it: an index in the column's own collation (<c>COLLATE "default"</c>), an
+    /// <c>int</c> column pointing at <c>bigint</c> and a <c>varchar</c> column pointing at <c>text</c> are served, so T15 is
+    /// quiet and the Keys badge says covered.
+    /// </summary>
+    [PostgresFact]
+    [HealthQuiet("T15")]
+    public async Task An_index_in_the_columns_own_collation_and_a_lookup_that_needs_no_function_cast_are_covered_and_quiet()
+    {
+        const string schema = "ps_lint_t15_179_ok";
+        await using StudioHost host = await HostAsync(schema);
+
+        await ExecuteAsync(
+            "create table ps_lint_t15_179_ok.tparent (code text primary key)",
+            "create table ps_lint_t15_179_ok.c_child (id int primary key, code text not null references ps_lint_t15_179_ok.tparent (code), note text not null)",
+            "create index c_child_code_default on ps_lint_t15_179_ok.c_child (code collate \"default\")",
+            "create table ps_lint_t15_179_ok.bparent (id bigint primary key)",
+            "create table ps_lint_t15_179_ok.b_child (id int primary key, parent_id int not null references ps_lint_t15_179_ok.bparent (id), note text not null)",
+            "create index b_child_parent on ps_lint_t15_179_ok.b_child (parent_id)",
+            "create table ps_lint_t15_179_ok.vchild (id int primary key, code varchar not null references ps_lint_t15_179_ok.tparent (code), note text not null)",
+            "create index vchild_code on ps_lint_t15_179_ok.vchild (code)",
+            "insert into ps_lint_t15_179_ok.tparent select 'code ' || g from generate_series(1, 1000) g",
+            "insert into ps_lint_t15_179_ok.bparent select g from generate_series(1, 1000) g",
+            "insert into ps_lint_t15_179_ok.c_child select g, 'code ' || (1 + g % 1000), 'note ' || g from generate_series(1, 250000) g",
+            "insert into ps_lint_t15_179_ok.b_child select g, 1 + g % 1000, 'note ' || g from generate_series(1, 250000) g",
+            "insert into ps_lint_t15_179_ok.vchild select g, 'code ' || (1 + g % 1000), 'note ' || g from generate_series(1, 250000) g");
+        await ExecuteAsync("analyze ps_lint_t15_179_ok.tparent", "analyze ps_lint_t15_179_ok.bparent", "analyze ps_lint_t15_179_ok.c_child", "analyze ps_lint_t15_179_ok.b_child", "analyze ps_lint_t15_179_ok.vchild");
+        (await ScalarAsync("select c.relpages::bigint * 8192 from pg_catalog.pg_class c where c.oid = 'ps_lint_t15_179_ok.b_child'::pg_catalog.regclass"))
+            .Should().BeGreaterThanOrEqualTo(UnindexedForeignKeyCheck.MinTableBytes, "T15 judges the table");
+
+        HealthReport report = await ReportAsync(host);
+
+        report.Findings.Where(x => x.Code == "T15" && x.Finding.Subject?.StartsWith(schema + ".", StringComparison.Ordinal) == true)
+            .Should().BeEmpty();
+        report.Checks.Single(x => x.Code == "T15").Outcome.Should().Be(HealthCheckOutcome.Checked);
+
+        (await BrowserCoveredAsync(schema, "c_child")).Should().BeTrue();
+        (await GenericLookupPlanAsync(schema + ".c_child", "text", "code")).Should().Contain("c_child_code_default");
+        (await BrowserCoveredAsync(schema, "b_child")).Should().BeTrue("integer to bigint has a cross-type operator: no cast");
+        (await GenericLookupPlanAsync(schema + ".b_child", "bigint")).Should().Contain("b_child_parent");
+        (await BrowserCoveredAsync(schema, "vchild")).Should().BeTrue("varchar to text is a relabel the planner looks through");
+        (await GenericLookupPlanAsync(schema + ".vchild", "text", "code")).Should().Contain("vchild_code");
+    }
+
     /// <summary>A host over the <c>postgres</c> database whose only browsable schema is <paramref name="schema" />, created empty.</summary>
     private async Task<StudioHost> HostAsync(string schema, IHealthStatementObserver? observer = null)
     {
@@ -318,7 +405,7 @@ public class IndexLintLiveTests(PostgresFixture postgres)
     /// The plan of Postgres' own referential lookup (<c>SELECT 1 FROM ONLY child x WHERE $1 OPERATOR(pg_catalog.=) fk FOR KEY SHARE OF x</c>),
     /// generic, as JSON - inside a transaction that is rolled back.
     /// </summary>
-    private async Task<string> GenericLookupPlanAsync(string table, string type)
+    private async Task<string> GenericLookupPlanAsync(string table, string type, string column = "parent_id")
     {
         await using NpgsqlConnection connection = new(postgres.ConnectionString);
         await connection.OpenAsync(Token);
@@ -326,7 +413,7 @@ public class IndexLintLiveTests(PostgresFixture postgres)
 
         foreach (string sql in new[]
         {
-            "prepare fk(" + type + ") as select 1 from only " + table + " x where $1 operator(pg_catalog.=) parent_id for key share of x",
+            "prepare fk(" + type + ") as select 1 from only " + table + " x where $1 operator(pg_catalog.=) " + column + " for key share of x",
             "set local plan_cache_mode = force_generic_plan",
         })
         {

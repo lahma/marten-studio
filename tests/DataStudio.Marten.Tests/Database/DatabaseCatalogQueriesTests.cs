@@ -408,6 +408,9 @@ public partial class DatabaseCatalogQueriesTests
 
         // Common table expressions, named with their columns: tree (root, relid) as (...).
         "tree", "partitioned", "walk", "refs", "named", "descendants", "inherited",
+
+        // ARRAY(subquery) is syntax, not a function: it cannot be schema-qualified (#179's cast columns).
+        "array",
     ];
 
     [GeneratedRegex(@"\b(create|alter|drop|insert|update|delete|truncate|grant|revoke|comment\s+on|set\s+role|vacuum|analyze|refresh|lock)\b", RegexOptions.IgnoreCase)]
