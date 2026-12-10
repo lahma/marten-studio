@@ -40,7 +40,8 @@ internal sealed record IndexBloatEstimate(long Bytes, double Entries, double Ent
 /// a dense <c>int4</c>, <c>int8</c> or <c>(int4, int4)</c> primary key of 200,000 rows measured 22.6 bytes an entry against
 /// 22.2 expected; random <c>uuid</c> keys 43.7 against 31.1, and random 36-character text keys 79.9 against 48.9 (page splits
 /// leave leaves part-full); the 95%-empty <c>int4</c> key 451 against 22.2 - 20 times, where the issue's rule says 7.1. A
-/// variable-width key is taken at its <c>pg_stats.avg_width</c> where the reading role may read it, and at 32 bytes where not.
+/// variable-width key is taken at its <c>pg_stats.avg_width</c> - the table column's, an expression's own under the index's name,
+/// averaged over the partitions for a partitioned index - where the reading role may read it, and at 32 bytes where not.
 /// </para>
 /// <para>
 /// <b>Estimates, both.</b> Sizes and entries are <c>relpages</c> and <c>reltuples</c> as of the last <c>VACUUM</c> or
@@ -79,7 +80,7 @@ internal sealed class BloatedIndexCheck : HealthCheck<BloatedIndexFacts>
     /// <summary>The key-width screen's multiple of the packed size.</summary>
     public const double KeyWidthFactor = 4;
 
-    /// <summary>The width a variable-width key column is taken at when its statistics are not readable.</summary>
+    /// <summary>The width a variable-width key is taken at where no statistics the reading role may see exist for it.</summary>
     public const int VariableWidthGuess = 32;
 
     /// <summary>A b-tree's default leaf fillfactor.</summary>
@@ -192,7 +193,8 @@ internal sealed class BloatedIndexCheck : HealthCheck<BloatedIndexFacts>
                     ? " (" + index.Row.KeyWidths[i].ToString(CultureInfo.InvariantCulture) + " B)"
                     : i < index.Row.KeyAverageWidths.Count && index.Row.KeyAverageWidths[i] > 0
                         ? " (~" + index.Row.KeyAverageWidths[i].ToString(CultureInfo.InvariantCulture) + " B on average)"
-                        : " (variable, taken at " + VariableWidthGuess.ToString(CultureInfo.InvariantCulture) + " B)")));
+                        : " (variable, taken at " + VariableWidthGuess.ToString(CultureInfo.InvariantCulture)
+                            + " B: no statistics the reading role may see)")));
 
         return new HealthFinding
         {

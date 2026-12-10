@@ -54,6 +54,60 @@ public class BloatedIndexCheckTests
             .Should().Be(BloatedIndexCheck.KeyWidthVariant, "counting the key alone, it would read as six times bloated");
     }
 
+    /// <summary>
+    /// #182: <c>lower(c)</c> over text of about 196 bytes, 600,000 entries, dense (about 1.06 times its packed size): with the
+    /// statistics Postgres keeps under the index's own name read (201 bytes) it is quiet, and with none (-1) the 32-byte guess
+    /// calls it five times too big and says why it guessed.
+    /// </summary>
+    [Fact]
+    public void An_expression_key_read_at_its_own_width_is_quiet_and_unread_it_is_guessed_and_says_so()
+    {
+        StudioTable orders = Host("orders");
+        HealthIndexRow expression = IndexRow(orders, "orders_by_lower_c", 0) with
+        {
+            KeyWidths = [-1],
+            KeyTypes = ["text"],
+            KeyAverageWidths = [201],
+            EstimatedTuples = 600_000,
+            Bytes = (long) (600_000 * 220 / 0.9 * 1.06),
+        };
+
+        IndexBloatEstimate read = BloatedIndexCheck.Estimate(expression)!;
+        read.EntryBytes.Should().Be(220, "8 + 201 = 209, aligned to 216, + 4");
+        read.KeyWidthRatio.Should().BeApproximately(1.06, 0.01);
+        BloatedIndexCheck.VariantOf(read).Should().BeNull();
+
+        HealthIndexRow unread = expression with { KeyAverageWidths = [-1] };
+        IndexBloatEstimate guessed = BloatedIndexCheck.Estimate(unread)!;
+        guessed.KeyWidthRatio.Should().BeApproximately(5.3, 0.1, "the 32-byte guess, as before #182");
+        BloatedIndexCheck.VariantOf(guessed).Should().Be(BloatedIndexCheck.KeyWidthVariant);
+
+        HealthFinding finding = new BloatedIndexCheck().Evaluate(new BloatedIndexFacts([Index(orders, unread)]), Evaluation()).Findings.Single();
+        finding.Evidence.Single(static x => x.Label == "Packed, an entry needs").Value
+            .Should().Contain("text (variable, taken at 32 B: no statistics the reading role may see)");
+
+        new BloatedIndexCheck().Evaluate(new BloatedIndexFacts([Index(orders, expression)]), Evaluation()).Findings.Should().BeEmpty();
+    }
+
+    /// <summary>A partitioned index's widths, averaged over its partitions by the read, are used like any other.</summary>
+    [Fact]
+    public void A_partitioned_indexs_widths_are_used_like_any_other()
+    {
+        StudioTable events = Host("events");
+        HealthIndexRow partitioned = IndexRow(events, "events_by_c", 2) with
+        {
+            KeyWidths = [-1],
+            KeyTypes = ["text"],
+            KeyAverageWidths = [100],
+            IsPartitioned = true,
+            EstimatedTuples = 1_000_000,
+            Bytes = 150L * MiB,
+        };
+
+        BloatedIndexCheck.Estimate(partitioned)!.EntryBytes.Should().Be(116, "8 + 100 = 108, aligned to 112, + 4");
+        BloatedIndexCheck.VariantOf(BloatedIndexCheck.Estimate(partitioned)!).Should().BeNull();
+    }
+
     [Fact]
     public void A_dense_int4_key_reads_as_its_calibration_and_is_quiet()
     {
