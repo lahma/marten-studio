@@ -153,8 +153,8 @@ and its tests through the `ProjectReference` with no diagnostic (PS-0), and the 
 combination. Anything but the floor adds `NpgsqlPass`, which `Test` triggers: a separate restore, build and test over
 `data-studio-postgres.slnf`, which holds exactly the projects that set the property and the shell they reference (which has
 no Npgsql to pin), and reaches nothing outside itself (`PostgresSolutionFilterTests`); each test project's TRX is `<project>.npgsql-<version>.trx`, beside the floor
-pass's; the pass also sets `DataStudioExtensionsVersion` to `DataStudioExtensionsLatest` (11.0.0), because Npgsql 11's net10.0 asset asks for that `Microsoft.Extensions.*`. `marten-latest.yml` sets `MARTEN_VERSION: latest` and `NPGSQL_VERSION: latest`, so one workflow runs both
-latest legs. Without Fallout: `dotnet test data-studio-postgres.slnf -p:DataStudioNpgsqlVersion=11.0.0 -p:DataStudioExtensionsVersion=11.0.0` - never the
+pass's; the pass also sets `DataStudioExtensionsVersion` to `DataStudioExtensionsLatest` (11.0.1), because Npgsql 11's net10.0 asset asks for 11.0.0 of that `Microsoft.Extensions.*`, and 11.0.0's `System.Text.Json` has CVE-2026-128145. `marten-latest.yml` sets `MARTEN_VERSION: latest` and `NPGSQL_VERSION: latest`, so one workflow runs both
+latest legs. Without Fallout: `dotnet test data-studio-postgres.slnf -p:DataStudioNpgsqlVersion=11.0.0 -p:DataStudioExtensionsVersion=11.0.1` - never the
 `.slnx`. A project that sets `DataStudioPostgresPinsNpgsql` goes into `data-studio-postgres.slnf` in the same pull request.
 
 **The Kafka module's Confluent.Kafka and Dekaf are `Directory.Packages.props`'s too, and need no pass of their own.**
