@@ -116,7 +116,7 @@ internal sealed record IndexFacts(StudioTable Table, HealthIndexRow Row, IndexOr
 /// <c>orders</c> are two tables) of the judged tables somebody held or awaited <c>ACCESS EXCLUSIVE</c> on when the read
 /// ran: their indexes were not deparsed, so a check that judges a table by its indexes skips them this sweep and says how
 /// many (<see cref="HealthTables.LockedNote" />). Also a partitioned table one of whose partitions was locked so while that
-/// partition carried an index of its own that none of the table's indexes holds (<see cref="HealthIndexRow.Partition" />): its
+/// partition carried an index of its own that none of the table's valid indexes holds (<see cref="HealthIndexRow.Partition" />): its
 /// deparse would have queued behind the lock. A locked partition with only attached indexes does not make the table a locked one.
 /// </param>
 internal sealed record HealthIndexRead(IReadOnlyList<IndexFacts> Indexes, IReadOnlySet<string> LockedTables)
@@ -133,9 +133,8 @@ internal sealed record HealthIndexRead(IReadOnlyList<IndexFacts> Indexes, IReadO
     public IReadOnlyList<IndexFacts> LockedIndexes { get; init; } = [];
 
     /// <summary>
-    /// The indexes built on a judged partitioned table's partitions that none of the table's own indexes holds, each under the
-    /// table (<see cref="HealthIndexRow.Partition" />), judged only by the checks that ask for them (T15 here; T04, T05 and T25
-    /// from FK-5) - every other reader of the index read, the diagnostics snapshot's <c>Indexes</c> section included, sees what it
+    /// The indexes built on a judged partitioned table's partitions that none of the table's own valid indexes holds, each under the
+    /// table (<see cref="HealthIndexRow.Partition" />), judged only by the checks that ask for them (T04, T05, T15 and T25) - every other reader of the index read, the diagnostics snapshot's <c>Indexes</c> section included, sees what it
     /// saw before. Their origin is <see cref="IndexOrigin.Host" />: a source's migration never sees one (Weasel reads only a table's
     /// own indexes). Never a locked table's.
     /// </summary>
@@ -1151,6 +1150,44 @@ internal static class AutovacuumHindrances
 /// <summary>The wording the tables-and-indexes findings share.</summary>
 internal static class TableText
 {
+    /// <summary>
+    /// Where a finding about an index says it is: the table's key, or - for an index built on one partition alone
+    /// (<see cref="HealthIndexRow.Partition" />, #178) - <c>partition schema.name of table</c>.
+    /// </summary>
+    public static string Place(IndexFacts index)
+    {
+        ArgumentNullException.ThrowIfNull(index);
+
+        return index.Row.Partition is { } partition
+            ? "partition " + index.Row.PartitionSchema + "." + partition + " of " + index.Table.Key
+            : index.Table.Key;
+    }
+
+    /// <summary>The evidence a finding about an index built on one partition alone adds after "Table": none for any other index.</summary>
+    public static IReadOnlyList<HealthEvidence> PartitionEvidence(IndexFacts index)
+    {
+        ArgumentNullException.ThrowIfNull(index);
+
+        return index.Row.Partition is { } partition
+            ? [new HealthEvidence("Partition", index.Row.PartitionSchema + "." + partition + " (an index built on this partition alone, not attached to an index of the table)")]
+            : [];
+    }
+
+    /// <summary>
+    /// The schemas a finding about an index is gated on (<see cref="HealthFinding.GatedSchemas" />): its table's, and - when a partition's
+    /// own schema is not the table's - that one too, since the finding names it.
+    /// </summary>
+    public static IReadOnlyList<string> GatedSchemas(IndexFacts index)
+    {
+        ArgumentNullException.ThrowIfNull(index);
+
+        return index.Row.PartitionSchema is { } schema
+               && !string.Equals(schema, index.Table.Schema, StringComparison.Ordinal)
+               && !index.Table.GatedSchemas.Contains(schema, StringComparer.Ordinal)
+            ? [.. index.Table.GatedSchemas, schema]
+            : index.Table.GatedSchemas;
+    }
+
     /// <summary>A count of rows, prefixed <c>~</c> when it is an estimate (D8).</summary>
     public static string Rows(long rows, bool estimate = true) =>
         (estimate ? "~" : string.Empty) + rows.ToString("N0", CultureInfo.InvariantCulture);
