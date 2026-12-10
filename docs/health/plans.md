@@ -90,7 +90,8 @@ select list.
 tenth of them or fewer: the shape an index serves. A plain plan prints the rows a scan keeps, not the rows it reads, so it
 is not judged. `EXPLAIN ANALYZE` prints a node's rows and its discarded rows per loop, rounded, so over many loops their
 products can be far from the truth; P04 judges them at the bounds the rounding allows, and says nothing where the share it
-read and kept could lie either side of the line.
+read and kept could lie either side of the line. With more than one loop the counts in the message are the per-loop counts `EXPLAIN ANALYZE` printed, times the loops, so they read
+"about N" - or "at most N" for a count printed as zero a loop, the most it can be.
 
 **Remedy.** An index whose leading column the filter compares. In the Marten module, for a document table, it is declared in
 the store's options - a computed index, or a duplicated field - because an index made by hand on a Marten table is
@@ -155,7 +156,8 @@ more with its filter, and 10,000 or more - each counted over all its loops. The 
 the table was visited for rows nobody wanted: the filter's column is not in the index. `EXPLAIN ANALYZE` prints the rows and the
 discarded rows per loop, rounded, so over many loops their products can be far from the truth (a node that kept 24,000 of 60,000
 rows prints `rows=0` and `Rows Removed by Filter: 1`); P10 judges them at the bounds the rounding allows, and is silent where
-the true counts could be either side of the line.
+the true counts could be either side of the line. With more than one loop the counts in the message are the per-loop counts `EXPLAIN ANALYZE` printed, times the loops, so they read
+"about N" - or "at most N" for a count printed as zero a loop, the most it can be.
 
 **Remedy.** The same as P04's, with the placement each studio needs: an index whose leading column the filter compares, or the
 filter's column added to the index this node used, or - when every query has the same condition - a partial index. In a Marten
@@ -337,11 +339,15 @@ that match. A sequential scan is sometimes the right plan for a small table; the
 nothing is declared for when it does. **A sequential scan is judged as [P04](#p04-sequential-scan-with-a-selective-filter) judges one, where the plan tells how much it read.**
 Under `ANALYZE` it must have read 100,000 rows or more and kept a tenth or fewer of them; a small or an unselective scan says
 nothing. A plain plan prints no counts, so it is judged by the planner's estimate for the scan against the table's own row estimate
-(`reltuples`) **where that is known** - the Query › Plan page reads it beside a plan it runs - and the scan must be expected to keep a
-tenth or less of a table estimated at 100,000 rows or more (a scan the planner shares among parallel workers is counted for all of them).
-**Where the table's estimate is not known** - a plan Query's Mode A, LINQ mode or the console's Explain made, a Statements or What if?
-plan, a pasted one, or a table never analyzed - the scan is reported as it always was: a sequential scan of a document table whose
-filter no declared index serves. The per-loop counts are rounded, and are judged at the bounds the rounding allows, as in P04 and P10.
+(`reltuples`) **where that is known**, and the scan must be expected to keep a tenth or less of a table estimated at 100,000 rows or
+more (a scan the planner shares among parallel workers is counted for all of them). The estimate is the Query › Plan page's facts for a
+plan it runs. For every other plain plan the studio plans itself on the database in scope (Query's Mode A and LINQ mode, the console's
+Explain, the Statements drill-in, What if?), the Marten module reads `reltuples` of the document tables the scan names: one catalog
+read, which locks nothing. **Where the table's estimate is not known** - a pasted plan, which may come from any server and so reads
+nothing, or a table never analyzed - the scan is reported as it always was: a sequential scan of a document table whose filter no
+declared index serves. Either way the message says what it was judged by: the planner's rows against the table's estimate, or that
+the studio had no estimate. The per-loop counts under `ANALYZE` are rounded, and are judged at the bounds the rounding allows, as in
+P04 and P10; with more than one loop the message's counts read "about N" or "at most N", as in P04.
 
 **Judged against what the store declares, not what the database has.** It reads `StoreOptions` and the document type's mapping and
 touches no connection: a duplicated field with its index, a computed index over the member, or (for containment) a GIN index on
@@ -421,7 +427,8 @@ Planning the statement again after `ANALYZE` on the table shows whether the inde
 P10's share and number of rows (ten times what it kept, and ten thousand or more). Marten adds these predicates to every query on
 such a type; when the index cannot narrow by them, it finds the rows of every tenant, or the deleted ones, and the filter rejects
 them after the table has been visited for each. The other tests in the same filter are in that count too, which the finding says.
-`EXPLAIN ANALYZE` prints the per-loop counts rounded, so P28 judges them at the bounds the rounding allows, as [P10](#p10-filter-discarding-most-rows-after-an-index) does.
+`EXPLAIN ANALYZE` prints the per-loop counts rounded, so P28 judges them at the bounds the rounding allows, as [P10](#p10-filter-discarding-most-rows-after-an-index) does. With more than one loop the counts in the message are the per-loop counts `EXPLAIN ANALYZE` printed, times the loops, so they read
+"about N" - or "at most N" for a count printed as zero a loop, the most it can be.
 
 **Remedy.** Declare an index that includes the predicate; the line depends on the index the plan used:
 

@@ -65,7 +65,7 @@
             @if (!string.IsNullOrWhiteSpace(Plan))
             {
                 @* X1: the plan as a tree, with its insights, and the JSON Postgres printed under it. *@
-                <PlanView Json="@Plan" Caption="@PlanCaption" Label="Query plan" WhatIf="WhatIf" />
+                <PlanView PlannedHere="true" Json="@Plan" Caption="@PlanCaption" Label="Query plan" WhatIf="WhatIf" />
             }
             else
             {

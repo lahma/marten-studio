@@ -71,9 +71,14 @@ or soft-delete predicate filtered after the index - and exist only in the Marten
 shape of the health checks' Marten half, `IPlanInsightContributor` (`IEnumerable<IPlanInsightContributor>`, empty where a host
 registered none), and `PlanView` asks whatever is registered once per plan, set of facts and scope, merging the findings with its own;
 The Marten module registers `MartenPlanInsightContributor` in `AddMarten()`. The Postgres module names nothing Marten (hard rule 16). The
-evaluators (`MartenPlanInsights`) stay pure over (plan, facts, the declared tables) and read no database. The only asynchronous step is
-learning the declarations: the scope on screen goes through `StudioScopeResolver` with `TenantId = null`, authorization first, so a
-store the visitor may not have is simply not judged. What the store declares comes from `AllKnownDocumentTypes()` and the mappings
+evaluators (`MartenPlanInsights`) stay pure over (plan, facts, the declared tables, and the row estimates the contributor read) and read no
+database themselves. The contributor's asynchronous steps are learning the declarations - the scope on screen goes through
+`StudioScopeResolver` with `TenantId = null`, authorization first, so a store the visitor may not have is simply not judged - and one
+read, for a plain plan the studio planned itself only (`PlanInsightContext.PlannedHere`: Query's Mode A and LINQ mode, the console's
+Explain, a plan the Plan page ran, the Statements drill-in, What if?, never a pasted plan): the `reltuples` of the document tables P26's
+sequential scans name, one lock-free catalog statement over `pg_namespace` and `pg_class` on the Documents page's read connection, under
+the store policy already checked, five seconds at most, unaudited as the Collections rail's estimates are, and with no Marten session,
+no LINQ and no storage-ensuring call. A failed read loses only the estimates. What the store declares comes from `AllKnownDocumentTypes()` and the mappings
 - never `AllObjects()`, `AllSchemaNames()`, `ToDatabaseScript()`, `CreateMigrationAsync()` or any storage-ensuring call (hard rule 14).
 A hidden document type gets no table at all, so it is never matched, named or counted; a relation is matched by the schema and name
 the plan printed, so a plan without schemas (a pasted one, or one run without `VERBOSE`), or whose relation the facts withhold, is
