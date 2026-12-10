@@ -48,6 +48,7 @@ internal static class LinqIndexAdvisor
     /// The document type, for X2's what-if: each verdict whose line declares an index on a member offers the one Marten would
     /// create (<see cref="MartenIndexDdl" />). <see langword="null" /> offers none.
     /// </param>
+    /// <param name="tenantSelected">Whether a tenant is selected, so Marten's statement tests <c>tenant_id</c>; with none the studio adds <c>AnyTenant()</c> and it does not.</param>
     public static LinqIndexAdvice Build(
         Expression composed,
         Expression source,
@@ -56,7 +57,8 @@ internal static class LinqIndexAdvisor
         IReadOnlyList<StoreIndex> indexes,
         Func<string, string> jsonName,
         string? planJson,
-        global::Marten.Schema.IDocumentType? mapping = null)
+        global::Marten.Schema.IDocumentType? mapping = null,
+        bool tenantSelected = false)
     {
         ArgumentNullException.ThrowIfNull(composed);
         ArgumentNullException.ThrowIfNull(source);
@@ -66,6 +68,7 @@ internal static class LinqIndexAdvisor
 
         Collector collector = Collect(composed, source, idMember, jsonName);
         bool conjoined = table.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined;
+        bool testsTenantId = conjoined && tenantSelected;
 
         List<LinqIndexVerdict> verdicts = [];
         List<HypotheticalIndex> whatIf = [];
@@ -81,7 +84,7 @@ internal static class LinqIndexAdvisor
 
         foreach ((string subject, DocumentColumn sort, List<MemberInfo>? chain) in collector.Sorts)
         {
-            IndexVerdict verdict = IndexAdvisor.EvaluateSort(table, indexes, sort);
+            IndexVerdict verdict = IndexAdvisor.EvaluateSort(table, indexes, sort, testsTenantId);
             verdicts.Add(new LinqIndexVerdict("order by " + subject, verdict));
             worst = verdict.Level > worst ? verdict.Level : worst;
             Offer("order by " + subject, verdict, chain);
@@ -100,7 +103,7 @@ internal static class LinqIndexAdvisor
 
                 case TermKind.Containment:
                     // Marten writes d.data @> … for a collection's Contains(value): the whole document's GIN index.
-                    return IndexAdvisor.EvaluateOperand(table, indexes, new JsonOperand(term.Subject, [], "data", JsonIndexUse.Containment, null), null);
+                    return IndexAdvisor.EvaluateOperand(table, indexes, new JsonOperand(term.Subject, [], "data", JsonIndexUse.Containment, null), null, testsTenantId);
 
                 case TermKind.Elements:
                     return new IndexVerdict(
@@ -111,7 +114,7 @@ internal static class LinqIndexAdvisor
 
                 default:
                     return Operand(term) is { } operand
-                        ? IndexAdvisor.EvaluateOperand(table, indexes, operand, null)
+                        ? IndexAdvisor.EvaluateOperand(table, indexes, operand, null, testsTenantId)
                         : new IndexVerdict(
                             IndexVerdictLevel.Amber,
                             "The studio cannot tell which expression Marten's statement compares for " + term.Subject

@@ -55,7 +55,8 @@ T18 does.
 declines and says so on the badge), then a list with column chooser, keyset paging and a search
 grammar (`field:value`, `>=`, `is:deleted`, `tenant:…`) that compiles to parameterised SQL against the
 duplicated columns and JSON paths Marten actually created. Each search gets an index verdict —
-green/amber/red with the `StoreOptions` line that would fix it, judged against the expression the search compares: a member the
+green/amber/red with the `StoreOptions` line that would fix it, judged against the expression the search compares (an index that leads with `tenant_id`, as Marten 10 leads a conjoined type's, counts only
+where the search tests it: with a tenant in scope, or a `tenant:` term): a member the
 store does not duplicate is compared as `data #>> '{…}'`, which Marten's computed indexes (`data ->> '…'`) do not serve, so
 duplicating the member is what makes such a search use an index — and a "Show SQL" disclosure with the
 statement that ran. The detail view puts the JSON viewer (tree or raw, search, copy, download, "copy as

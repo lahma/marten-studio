@@ -13,8 +13,8 @@ public class JsonIndexServingTests
     private static JsonIndexCandidate Index(string key, string method = "btree", string? predicate = null, string tail = "") =>
         new("i", "CREATE INDEX i ON public.t USING " + method + " (" + key + tail + ")" + (predicate is null ? string.Empty : " WHERE " + predicate), predicate);
 
-    private static JsonServing Judge(JsonIndexCandidate index, JsonIndexUse use, bool conjoined = false, string? conditions = null, string? operand = null) =>
-        JsonIndexServing.Judge([index], operand ?? Name, use, conjoined, conditions);
+    private static JsonServing Judge(JsonIndexCandidate index, JsonIndexUse use, bool testsTenantId = false, string? conditions = null, string? operand = null) =>
+        JsonIndexServing.Judge([index], operand ?? Name, use, testsTenantId, conditions);
 
     private const string NameKey = "((data ->> 'Name'::text))";
 
@@ -134,14 +134,14 @@ public class JsonIndexServingTests
     }
 
     [Fact]
-    public void A_conjoined_types_leading_tenant_id_is_skipped_and_only_on_a_conjoined_type()
+    public void A_leading_tenant_id_is_skipped_only_for_a_statement_that_tests_it()
     {
         JsonIndexCandidate index = Index("tenant_id, " + NameKey);
 
-        Judge(index, JsonIndexUse.Equality, conjoined: true).Serving.Should().NotBeNull();
-        Judge(index, JsonIndexUse.Equality, conjoined: false).Serving.Should().BeNull();
-        Judge(Index("tenant_id, " + NameKey, tail: " text_pattern_ops"), JsonIndexUse.Prefix, conjoined: true).Serving.Should().NotBeNull("the operator class is the second key's");
-        Judge(Index("tenant_id, " + NameKey, tail: " text_pattern_ops"), JsonIndexUse.Prefix, conjoined: false).Serving.Should().BeNull();
+        Judge(index, JsonIndexUse.Equality, testsTenantId: true).Serving.Should().NotBeNull();
+        Judge(index, JsonIndexUse.Equality, testsTenantId: false).Serving.Should().BeNull();
+        Judge(Index("tenant_id, " + NameKey, tail: " text_pattern_ops"), JsonIndexUse.Prefix, testsTenantId: true).Serving.Should().NotBeNull("the operator class is the second key's");
+        Judge(Index("tenant_id, " + NameKey, tail: " text_pattern_ops"), JsonIndexUse.Prefix, testsTenantId: false).Serving.Should().BeNull();
     }
 
     [Fact]
