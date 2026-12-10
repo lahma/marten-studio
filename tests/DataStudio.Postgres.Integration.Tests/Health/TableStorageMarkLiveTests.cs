@@ -65,6 +65,40 @@ public class TableStorageMarkLiveTests(PostgresFixture postgres)
         (await MarkAsync("parted", Schema + "_part")).Should().NotBe(mark, "REINDEX of one partition's index gives it new storage");
     }
 
+    /// <summary>
+    /// The term that says another role's <c>CREATE INDEX CONCURRENTLY</c> has finished: an invalid index counts twice, so the mark
+    /// moves again when it turns valid. A unique build that meets a duplicate leaves an invalid index behind, deterministically.
+    /// </summary>
+    [PostgresFact]
+    public async Task An_invalid_index_counts_twice_in_the_mark_and_dropping_it_restores_the_mark()
+    {
+        const string schema = Schema + "_invalid";
+        await postgres.CreateSchemaAsync(schema, Token);
+        await ExecuteAsync(
+            "create table ps_storage_mark_invalid.orders (id int primary key, customer int not null)",
+            "insert into ps_storage_mark_invalid.orders select g, g % 10 from generate_series(1, 1000) g");
+
+        long before = await MarkAsync("orders", schema);
+
+        Func<Task> build = () => ExecuteAsync("create unique index concurrently orders_by_customer on ps_storage_mark_invalid.orders (customer)");
+        (await build.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be("23505", "ten customers share a value");
+
+        await using (NpgsqlConnection connection = await postgres.OpenAsync(Token))
+        {
+            await using NpgsqlCommand command = new(
+                "select i.relfilenode::bigint, x.indisvalid from pg_catalog.pg_class i join pg_catalog.pg_index x on x.indexrelid = i.oid where i.oid = 'ps_storage_mark_invalid.orders_by_customer'::regclass",
+                connection);
+            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Token);
+            (await reader.ReadAsync(Token)).Should().BeTrue("the failed build leaves its index behind");
+            reader.GetBoolean(1).Should().BeFalse("it is invalid");
+
+            (await MarkAsync("orders", schema)).Should().Be(before + 2 * reader.GetInt64(0), "an invalid index's relfilenode counts twice");
+        }
+
+        await ExecuteAsync("drop index ps_storage_mark_invalid.orders_by_customer");
+        (await MarkAsync("orders", schema)).Should().Be(before, "dropping the index takes its terms away and rewrites nothing");
+    }
+
     /// <summary>Runs <paramref name="statement" /> and asserts the table's mark is no longer <paramref name="before" />.</summary>
     private async Task<long> ChangesAsync(long before, string statement, string what)
     {
