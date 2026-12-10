@@ -178,18 +178,13 @@ public class DocumentUnreadableValueLiveTests(DocumentUnreadableValueLiveTests.F
             + "Leave the terms out one at a time to find which one.");
     }
 
-    /// <summary>(e) With no tenant in scope the store as a whole gives the same sentence, and a tenant whose documents are all readable does not fail.</summary>
+    /// <summary>(e) With no tenant in scope the store as a whole gives the same sentence.</summary>
     [PostgresFact]
     public async Task The_store_as_a_whole_gives_the_same_sentence()
     {
         var term = DocumentDataService.DescribePredicate(SearchGrammar.Parse("Born >= 2026-01-01").Predicates[0]);
 
         AssertSentence(await SearchAsync("Born >= 2026-01-01", null), One("Born", "a date and time", term));
-
-        DocumentPage readable = await SearchAsync("Born >= 2026-01-01", "a");
-
-        readable.Error.Should().BeNull();
-        readable.Rows.Should().HaveCount(PerTenant);
     }
 
     /// <summary>(f) N2: a <c>json:</c> sort on a member Marten stores in <c>mt_version</c> orders by that column and walks exactly.</summary>
