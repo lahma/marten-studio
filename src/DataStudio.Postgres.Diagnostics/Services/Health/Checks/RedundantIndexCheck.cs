@@ -10,6 +10,12 @@ internal sealed record RedundantIndexFacts(IReadOnlyList<IndexFacts> Indexes)
 {
     /// <summary>The tables locked for a schema change, which are not judged this sweep (<see cref="HealthIndexRead.LockedTables" />).</summary>
     public IReadOnlySet<string> LockedTables { get; init; } = HealthIndexRead.Empty.LockedTables;
+
+    /// <summary>
+    /// What T05 reads, so the two checks judge together (#192): an index T05 reports as unused is not another's cover. <see langword="null" />
+    /// - no joint judgement - in a unit test that states T04's facts alone.
+    /// </summary>
+    public UnusedIndexFacts? Unused { get; init; }
 }
 
 /// <summary>
@@ -29,6 +35,12 @@ internal sealed record RedundantIndexFacts(IReadOnlyList<IndexFacts> Indexes)
 /// <c>ALTER TABLE ... DROP CONSTRAINT</c>, since Postgres refuses <c>DROP INDEX</c> on it (#184).
 /// </para>
 /// <para>
+/// <b>Judged with T05</b> (#192). With <c>(a)</c> scanned and <c>(a, b)</c> never scanned, T04 would call <c>(a)</c> redundant to
+/// <c>(a, b)</c> while T05 calls <c>(a, b)</c> unused, and following both leaves no index on <c>a</c>. So an index T05 reports is
+/// never another's cover here, and an index whose only cover is one T05 reports is not reported by T04 - the row counts how many.
+/// Both checks run <see cref="Redundant" /> and <see cref="UnusedIndexCheck.Select" /> over the same reads, in one sweep, at one gate.
+/// </para>
+/// <para>
 /// <b>Only what a line can remove.</b> An index Marten adds by itself (<c>mt_deleted</c>, <c>mt_doc_type</c>,
 /// <c>tenant_id</c>) or the event store declares is Marten's design, not the host's, and is never reported as
 /// the redundant one - though it can be the one that covers another.
@@ -41,7 +53,19 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
     public override async Task<RedundantIndexFacts> GatherAsync(HealthCheckContext context, CancellationToken cancellationToken)
     {
         HealthIndexRead read = await HealthTables.IndexReadAsync(context).ConfigureAwait(false);
-        return new RedundantIndexFacts(read.Indexes) { LockedTables = read.LockedTables };
+
+        // T05's reads, from the sweep's shared ones. A read the role may not make, or that is unavailable, leaves T04 judging alone,
+        // as before: the cautious failures T05 itself takes (#192).
+        UnusedIndexFacts? unused = null;
+        try
+        {
+            unused = await UnusedIndexCheck.GatherSelectionAsync(context).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (UnusedIndexCheck.IsCautiousFailure(exception))
+        {
+        }
+
+        return new RedundantIndexFacts(read.Indexes) { LockedTables = read.LockedTables, Unused = unused };
     }
 
     /// <inheritdoc />
@@ -49,22 +73,45 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
     {
         IndexFacts[] judged = [.. facts.Indexes.Where(x => !facts.LockedTables.Contains(x.Table.Key))];
 
-        Dictionary<HealthIndexRow, IndexFacts> byRow = new(ReferenceEqualityComparer.Instance);
-        foreach (IndexFacts index in judged)
+        Dictionary<HealthIndexRow, IndexFacts> byRow = ByRow(judged);
+        IReadOnlySet<HealthIndexRow> unused = facts.Unused is { } selected
+            ? RowsOf(UnusedIndexCheck.Select(selected, evaluation).Reported)
+            : NoRows;
+
+        List<HealthFinding> findings = [];
+
+        foreach (RedundantIndex found in Redundant(judged, unused))
         {
-            byRow[index.Row] = index;
+            findings.Add(Finding(byRow[found.Index], byRow[found.CoveredBy], found.Kind, evaluation.TableRemedies));
         }
+
+        string? note = HealthTables.WithLockedNote(KeptNote(KeptForUnused(judged, unused).Count), facts.LockedTables);
+        return findings.Count == 0 ? HealthVerdict.Quiet(note) : new HealthVerdict(findings, note);
+    }
+
+    /// <summary>The indexes T04 reports: every one another index covers, but one that cannot be dropped or is not the host's to drop.</summary>
+    /// <param name="judged">The indexes of the tables judged this sweep.</param>
+    /// <param name="unused">
+    /// The indexes T05 reports, which are no one's cover (<see cref="IndexRedundancy.Find" />'s <c>mayCover</c>); compared by
+    /// reference, since the rows are the sweep's shared read (<see cref="RowsOf" />).
+    /// </param>
+    internal static IReadOnlyList<RedundantIndex> Redundant(IReadOnlyList<IndexFacts> judged, IReadOnlySet<HealthIndexRow> unused)
+    {
+        ArgumentNullException.ThrowIfNull(judged);
+        ArgumentNullException.ThrowIfNull(unused);
+
+        Dictionary<HealthIndexRow, IndexFacts> byRow = ByRow(judged);
 
         IReadOnlyList<RedundantIndex> redundant = IndexRedundancy.Find(
             [.. judged.Select(static x => x.Row)],
-            row => KeepRank(byRow[row]));
+            row => KeepRank(byRow[row]),
+            unused.Count == 0 ? null : row => !unused.Contains(row));
 
-        List<HealthFinding> findings = [];
+        List<RedundantIndex> reported = [];
 
         foreach (RedundantIndex found in redundant)
         {
             IndexFacts index = byRow[found.Index];
-            IndexFacts cover = byRow[found.CoveredBy];
 
             // A library's table is exempt from the index-design rules (issue #8, G1): its indexes are the library's design.
             if (index.Origin is IndexOrigin.PrimaryKey or IndexOrigin.Structural or IndexOrigin.EventStore || index.Table.ExemptFromIndexDesign)
@@ -78,11 +125,58 @@ internal sealed class RedundantIndexCheck : HealthCheck<RedundantIndexFacts>
                 continue;
             }
 
-            findings.Add(Finding(index, cover, found.Kind, evaluation.TableRemedies));
+            reported.Add(found);
         }
 
-        string? note = HealthTables.LockedNote(facts.LockedTables);
-        return findings.Count == 0 ? HealthVerdict.Quiet(note) : new HealthVerdict(findings, note);
+        return reported;
+    }
+
+    /// <summary>
+    /// The pairs T04 does not report because the index that covers one is one T05 reports: each is a pair
+    /// <see cref="Redundant" /> would give with no index excluded, whose cover is in <paramref name="unused" />, whose index is
+    /// not, and which <see cref="Redundant" /> does not report once <paramref name="unused" /> covers no one (#192).
+    /// </summary>
+    internal static IReadOnlyList<RedundantIndex> KeptForUnused(IReadOnlyList<IndexFacts> judged, IReadOnlySet<HealthIndexRow> unused)
+    {
+        ArgumentNullException.ThrowIfNull(judged);
+        ArgumentNullException.ThrowIfNull(unused);
+
+        if (unused.Count == 0)
+        {
+            return [];
+        }
+
+        HashSet<HealthIndexRow> reported = new(Redundant(judged, unused).Select(static x => x.Index), ReferenceEqualityComparer.Instance);
+
+        return [.. Redundant(judged, NoRows).Where(x => unused.Contains(x.CoveredBy) && !unused.Contains(x.Index) && !reported.Contains(x.Index))];
+    }
+
+    /// <summary>The rows of the indexes T05 reports, as the set <see cref="Redundant" /> takes: compared by reference.</summary>
+    internal static IReadOnlySet<HealthIndexRow> RowsOf(IEnumerable<UnusedIndexCandidate> reported)
+    {
+        ArgumentNullException.ThrowIfNull(reported);
+        return new HashSet<HealthIndexRow>(reported.Select(static x => x.Index.Row), ReferenceEqualityComparer.Instance);
+    }
+
+    /// <summary>What the status row says of the indexes another covers that are not reported: a count, never a name.</summary>
+    internal static string? KeptNote(int count) => count switch
+    {
+        0 => null,
+        1 => "1 index another covers is not reported: the one that covers it is unused, and T05 reports that one instead - drop one of the two, never both.",
+        _ => TableText.Count(count) + " indexes another covers are not reported: the one that covers each is unused, and T05 reports that one instead - drop one of each pair, never both.",
+    };
+
+    private static readonly IReadOnlySet<HealthIndexRow> NoRows = new HashSet<HealthIndexRow>(ReferenceEqualityComparer.Instance);
+
+    private static Dictionary<HealthIndexRow, IndexFacts> ByRow(IEnumerable<IndexFacts> judged)
+    {
+        Dictionary<HealthIndexRow, IndexFacts> byRow = new(ReferenceEqualityComparer.Instance);
+        foreach (IndexFacts index in judged)
+        {
+            byRow[index.Row] = index;
+        }
+
+        return byRow;
     }
 
     /// <summary>

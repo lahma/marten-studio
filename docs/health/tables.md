@@ -244,6 +244,13 @@ drop an index, or its constraint, while a key depends on it), and never the tabl
 reported; the constraint's index is reported only when the other is held, and then the finding says
 `ALTER TABLE ... DROP CONSTRAINT`, since `DROP INDEX` is refused. When both are held, nothing is reported.
 
+**Judged with T05.** T04 and [T05](#t05-unused-index-on-a-write-heavy-table) judge apart on their own, and following both could
+drop both of two indexes that lead with the same columns: with `(a)` scanned and `(a, b)` never scanned, T04 would call `(a)`
+redundant to `(a, b)` while T05 calls `(a, b)` unused, and no index on `a` would be left (a foreign key on `a` would then be
+reported by T15). So an index that T05 reports is never another's cover here: an index whose only cover is one T05 reports is not
+T04's, and the row counts them, never names them - "1 index another covers is not reported: the one that covers it is unused, and
+T05 reports that one instead - drop one of the two, never both." An index another, kept index also covers is still reported.
+
 A cover that has the same keys and only adds `INCLUDE` columns is named as such, not called an exact duplicate. Two pairs are
 left out on purpose: keys that differ only in direction (`(b DESC)` beside `(b, a)`) and a hash index beside a b-tree on the same
 column. A backward scan, or the b-tree's equality lookup, answers their queries too, but such pairs are rare and often
@@ -290,6 +297,12 @@ first (then largest, then by name), each is judged with the ones already reporte
 covered than it is with every index is kept. So two unscanned indexes that each cover a key - `(parent_id)` and
 `(parent_id, created_at)` - report the narrower, the one T04 calls redundant, and keep the wider; dropping both would make T15
 ask for the index again. An index a *scanned* index also covers the key with is reported as before.
+
+**Which narrower index to keep.** When an index T05 reports leads with the keys of another that T04 would call redundant to it
+(a scanned `(a)` beside the unused `(a, b)`), the finding says so: "Drop this index rather than `by_customer`, whose keys lead
+this one's: T04 would call it redundant to this index, so it does not report it while this one is reported here - dropping both
+would leave neither for the lookups they share." Several are named in name order. T04 and T05 read the same catalogue reads in the
+same sweep, so they agree.
 
 **Where another server may serve reads, the finding is Info always**, and says why. Each server counts its own index scans,
 and nothing read on this one says anything about another's: a data source naming several hosts (its reads may go to a
