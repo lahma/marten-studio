@@ -2,6 +2,12 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Postgres and Marten modules and the engine:** T05 no longer advises dropping an index created while the studio watches the
+  database because nothing has scanned it in the counters' whole window (#181, every release since 0.4). An index the advisor sees appear
+  is judged from the sweep that first saw it, once it has been watched for 7 days; the check's row counts those not judged yet, and the
+  finding says since when it has been watched for as long as the index stays unscanned. Postgres records nothing that dates an index, and
+  the advisor's history is kept in memory, so an index created before the process first swept the database, such as one a deploy added as
+  the application restarted, is still judged on the counters' whole window, and the finding says so.
 - **Fix, Marten module, Documents:** a search whose comparison meets a stored value it cannot read as its type (a date search over `"abc"`,
   a number search over `"n/a"`) no longer shows Postgres' message, which quoted that value from whichever document Postgres was reading,
   another tenant's or a deleted one included. The page names the term and the type instead, and suggests a text match (every release since
