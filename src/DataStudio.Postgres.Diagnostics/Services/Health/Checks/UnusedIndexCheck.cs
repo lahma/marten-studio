@@ -52,7 +52,8 @@ internal sealed record UnusedIndexFacts(
     public UsageWindowReading? Usage { get; init; }
 
     /// <summary>
-    /// The previous regular sweep's index read's snapshot horizon (<see cref="HealthIndexRow.SnapshotHorizon" />), or <see langword="null" />
+    /// The previous regular sweep's recorded horizon (<see cref="UnusedIndexCheck.HorizonSeries" />: that read's snapshot horizon, raised past the
+    /// newest index row it saw), or <see langword="null" />
     /// at the process's first sweep of the database: nothing is then flagged as appearing (#181). T05's own; <see cref="UnusedIndexCheck.Select" />
     /// never reads it.
     /// </summary>
@@ -170,7 +171,7 @@ internal readonly record struct ServerShape(bool Aurora, bool InRecovery);
 /// <b>An index the advisor saw appear is judged from the sweep that first saw it</b> (#181). A created index's counters begin at its
 /// creation, but T05 judges on the database's window, so an index created two days ago would read "unused in 30 days". Nothing in the
 /// catalog dates an index (its row's <c>xmin</c> is a transaction number; a time needs <c>track_commit_timestamp</c>), so each sweep
-/// records its index read's snapshot horizon (<see cref="HorizonSeries" />), and an index whose row was written at or after the previous
+/// records its index read's snapshot horizon, raised past the newest index row it saw (<see cref="HorizonSeries" />), and an index whose row was written at or after the previous
 /// sweep's horizon is sighted (<see cref="WatchSeries" />) and, never scanned, not judged until it has been watched for 7 days. An
 /// index present at the process's first sweep keeps the counters' whole window: the history is in memory.
 /// </para>
@@ -208,8 +209,10 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
     }
 
     /// <summary>
-    /// The series of the previous sweep's snapshot horizon (<see cref="HealthIndexRow.SnapshotHorizon" />): every index a later read
-    /// sees whose row was written at or after it appeared since (#181).
+    /// The series of a sweep's horizon: the index read's snapshot horizon (<see cref="HealthIndexRow.SnapshotHorizon" />), raised past the newest
+    /// index row the read saw. Every index a later read sees whose row was written at or after it appeared since (#181). It is raised because a
+    /// transaction older than an index, still running, holds the snapshot's horizon back, and an index a sweep saw must never read as having
+    /// appeared since that sweep.
     /// </summary>
     public const string HorizonSeries = "tables.index-horizon";
 
@@ -256,7 +259,7 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
 
     /// <inheritdoc />
     /// <remarks>
-    /// The read's snapshot horizon, and a sighting for each index the advisor has just seen appear (its row was written at or after the previous
+    /// The read's snapshot horizon, raised past the newest index row it saw (<see cref="HorizonSeries" />), and a sighting for each index the advisor has just seen appear (its row was written at or after the previous
     /// sweep's horizon) or is still watching (first seen less than <see cref="UsageGuard.MinimumWindow" /> ago): a judged table's or a locked
     /// one's. The sighting outlives the ring and is refreshed every sweep for 7 days, then left to lapse (#181).
     /// </remarks>
@@ -271,7 +274,19 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             yield break;
         }
 
-        yield return new HealthSamplePart(HorizonSeries, all[0].Row.SnapshotHorizon);
+        // Raised past every index row this read saw: a transaction older than an index, still running, holds the snapshot's horizon
+        // back, and an index this sweep saw must never read as having appeared since it.
+        long next = all[0].Row.SnapshotHorizon;
+
+        foreach (IndexFacts index in all)
+        {
+            if (index.Row.RowXid is { } seen && seen >= next)
+            {
+                next = seen + 1;
+            }
+        }
+
+        yield return new HealthSamplePart(HorizonSeries, next);
 
         HashSet<uint> written = [];
 
