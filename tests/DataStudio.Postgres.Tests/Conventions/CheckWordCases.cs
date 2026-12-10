@@ -683,6 +683,29 @@ internal static class CheckWordCases
         yield return Case<SequentialScansCheck>("no large table", new SequentialScanFacts(At, [Table(Orders)], DatabaseStatistics.Unknown), Words(statistics: Month));
         yield return Case<SequentialScansCheck>("one sample", new SequentialScanFacts(At, [large], DatabaseStatistics.Unknown), Words(statistics: Month));
 
+        // T01 - #183: a table whose storage changed in the window (one, and two), and one read whole after the change.
+        TableFacts largeEvents = Table(Events, static row => row with { LiveRows = 500_000, EstimatedRows = 500_000, HeapBytes = 64 * MiB });
+        HealthHistoryView rebuiltOne = History(
+            (TimeSpan.FromMinutes(40), [(SequentialScansCheck.ScansSeries + Orders.Key, 0), (SequentialScansCheck.RowsReadSeries + Orders.Key, 0), (SequentialScansCheck.MarkSeries + Orders.Key, 100)]),
+            (TimeSpan.FromMinutes(20), [(SequentialScansCheck.ScansSeries + Orders.Key, 4), (SequentialScansCheck.RowsReadSeries + Orders.Key, 2_000_000), (SequentialScansCheck.MarkSeries + Orders.Key, 200)]),
+            (TimeSpan.Zero, [(SequentialScansCheck.ScansSeries + Orders.Key, 4), (SequentialScansCheck.RowsReadSeries + Orders.Key, 2_000_000), (SequentialScansCheck.MarkSeries + Orders.Key, 200)]));
+        HealthHistoryView rebuiltTwo = History(
+            (TimeSpan.FromMinutes(40), [(SequentialScansCheck.ScansSeries + Orders.Key, 0), (SequentialScansCheck.RowsReadSeries + Orders.Key, 0), (SequentialScansCheck.MarkSeries + Orders.Key, 100),
+                (SequentialScansCheck.ScansSeries + Events.Key, 0), (SequentialScansCheck.RowsReadSeries + Events.Key, 0), (SequentialScansCheck.MarkSeries + Events.Key, 300)]),
+            (TimeSpan.FromMinutes(20), [(SequentialScansCheck.ScansSeries + Orders.Key, 4), (SequentialScansCheck.RowsReadSeries + Orders.Key, 2_000_000), (SequentialScansCheck.MarkSeries + Orders.Key, 200),
+                (SequentialScansCheck.ScansSeries + Events.Key, 4), (SequentialScansCheck.RowsReadSeries + Events.Key, 2_000_000), (SequentialScansCheck.MarkSeries + Events.Key, -1)]),
+            (TimeSpan.Zero, [(SequentialScansCheck.ScansSeries + Orders.Key, 4), (SequentialScansCheck.RowsReadSeries + Orders.Key, 2_000_000), (SequentialScansCheck.MarkSeries + Orders.Key, 200),
+                (SequentialScansCheck.ScansSeries + Events.Key, 4), (SequentialScansCheck.RowsReadSeries + Events.Key, 2_000_000), (SequentialScansCheck.MarkSeries + Events.Key, 400)]));
+        HealthHistoryView readAfterChange = History(
+            (TimeSpan.FromMinutes(60), [(SequentialScansCheck.ScansSeries + Orders.Key, 0), (SequentialScansCheck.RowsReadSeries + Orders.Key, 0), (SequentialScansCheck.MarkSeries + Orders.Key, 100)]),
+            (TimeSpan.FromMinutes(40), [(SequentialScansCheck.ScansSeries + Orders.Key, 4), (SequentialScansCheck.RowsReadSeries + Orders.Key, 2_000_000), (SequentialScansCheck.MarkSeries + Orders.Key, 200)]),
+            (TimeSpan.FromMinutes(20), [(SequentialScansCheck.ScansSeries + Orders.Key, 4), (SequentialScansCheck.RowsReadSeries + Orders.Key, 2_000_000), (SequentialScansCheck.MarkSeries + Orders.Key, 200)]),
+            (TimeSpan.Zero, [(SequentialScansCheck.ScansSeries + Orders.Key, 14), (SequentialScansCheck.RowsReadSeries + Orders.Key, 7_000_000), (SequentialScansCheck.MarkSeries + Orders.Key, 200)]));
+
+        yield return Case<SequentialScansCheck>("one table had an index built", new SequentialScanFacts(At, [large], DatabaseStatistics.Unknown), Words(rebuiltOne, Month));
+        yield return Case<SequentialScansCheck>("two tables had an index built", new SequentialScanFacts(At, [large, largeEvents], DatabaseStatistics.Unknown), Words(rebuiltTwo, Month));
+        yield return Case<SequentialScansCheck>("a table read whole after an index build", new SequentialScanFacts(At, [large], DatabaseStatistics.Unknown), Words(readAfterChange, Month));
+
         // T03 - an invalid host index, an invalid primary key, invalid indexes on partitions, a build in progress.
         TableFacts events = Table(Events, static row => row with { Kind = "p", InvalidPartitionIndexes = 2, PartitionLeaves = 4 });
         HealthIndexRow invalid = IndexRow(Orders, "orders_by_status", "status") with { IsValid = false };

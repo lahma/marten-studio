@@ -230,7 +230,7 @@ public class SequentialScansCheckTests
     }
 
     [Fact]
-    public void Sampling_writes_both_counters_of_every_large_table_and_nothing_for_a_small_one()
+    public void Sampling_writes_both_counters_and_the_storage_mark_of_every_large_table_and_nothing_for_a_small_one()
     {
         MartenTable orders = Document<HealthOrderDoc>();
         MartenTable events = EventTable();
@@ -238,7 +238,7 @@ public class SequentialScansCheckTests
         SequentialScanFacts facts = new(
             Now,
             [
-                Table(orders, row => row with { LiveRows = 500_000, SequentialScans = 7, SequentialRowsRead = 70 }),
+                Table(orders, row => row with { LiveRows = 500_000, SequentialScans = 7, SequentialRowsRead = 70, StorageMark = 4_242 }),
                 Table(events, row => row with { LiveRows = 10, SequentialScans = 3, SequentialRowsRead = 30 }),
             ],
             DatabaseStatistics.Unknown);
@@ -247,6 +247,7 @@ public class SequentialScansCheckTests
         [
             new HealthSamplePart(SequentialScansCheck.ScansSeries + orders.Key, 7),
             new HealthSamplePart(SequentialScansCheck.RowsReadSeries + orders.Key, 70),
+            new HealthSamplePart(SequentialScansCheck.MarkSeries + orders.Key, 4_242),
         ]);
     }
 
