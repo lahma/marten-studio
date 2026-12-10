@@ -191,13 +191,15 @@ public sealed class RedundantIndexConstraintTests
     {
         int plain = RedundantIndexCheck.KeepRank(LintBuilders.Index(Parent, Email("p"), IndexOrigin.Host));
         int constraint = RedundantIndexCheck.KeepRank(LintBuilders.Index(Parent, Email("c", constraint: "c"), IndexOrigin.Host));
-        int origin = RedundantIndexCheck.KeepRank(LintBuilders.Index(Parent, Email("o"), IndexOrigin.Declared));
+        int structural = RedundantIndexCheck.KeepRank(LintBuilders.Index(Parent, Email("s"), IndexOrigin.Structural));
+        int eventStore = RedundantIndexCheck.KeepRank(LintBuilders.Index(Parent, Email("e"), IndexOrigin.EventStore));
         int replica = RedundantIndexCheck.KeepRank(LintBuilders.Index(Parent, Email("r", replica: true), IndexOrigin.Undeclared));
         int held = RedundantIndexCheck.KeepRank(LintBuilders.Index(Parent, Email("h", keys: 1), IndexOrigin.Undeclared));
 
-        constraint.Should().BeGreaterThan(plain);
-        origin.Should().BeGreaterThanOrEqualTo(plain);
-        replica.Should().BeGreaterThan(origin);
-        held.Should().BeGreaterThan(replica);
+        constraint.Should().BeGreaterThan(plain, "among equal origins a constraint's index outranks a plain one");
+        structural.Should().BeGreaterThan(constraint, "the origin outranks a constraint");
+        eventStore.Should().BeGreaterThan(constraint, "the origin outranks a constraint");
+        replica.Should().BeGreaterThan(structural, "the replica identity outranks any origin");
+        held.Should().BeGreaterThan(replica, "a key outranks the replica identity");
     }
 }
