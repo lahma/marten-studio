@@ -431,6 +431,10 @@ internal sealed record CatalogConstraint(string Name, DatabaseConstraintKind Kin
 /// For a partial index, the columns its predicate tests and nothing else does, each only for IS NOT NULL, alone or joined with AND, spelled as the catalog
 /// spells the columns; null without a predicate, for any other predicate, and where it was not read.
 /// </param>
+/// <param name="KeyInColumnCollation">
+/// For each key column, aligned with <see cref="KeyColumns" />, whether it is indexed in the column's own collation - the one a comparison or a sort on the column uses; <see langword="true" />
+/// for an expression and for a type without a collation; <see langword="null" /> where it was not read, which is judged as <see langword="true" /> throughout.
+/// </param>
 internal sealed record CatalogIndex(
     string Name,
     string Definition,
@@ -451,7 +455,8 @@ internal sealed record CatalogIndex(
     long? TuplesRead = null,
     long? TuplesFetched = null,
     bool IsReady = true,
-    IReadOnlyList<string>? NotNullColumns = null);
+    IReadOnlyList<string>? NotNullColumns = null,
+    IReadOnlyList<bool>? KeyInColumnCollation = null);
 
 /// <summary>Everything the detail view reads about one relation, in one transaction.</summary>
 /// <param name="Relation">The relation's own row.</param>

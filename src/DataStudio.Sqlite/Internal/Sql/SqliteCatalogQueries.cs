@@ -2,6 +2,8 @@ using System.Globalization;
 
 using Microsoft.Data.Sqlite;
 
+using SQLitePCL;
+
 namespace DataStudio.Sqlite.Internal.Sql;
 
 /// <summary>One relation row of <c>pragma_table_list</c>, joined to its <c>sqlite_master</c> text.</summary>
@@ -265,6 +267,47 @@ internal static class SqliteCatalogQueries
                 reader.IsDBNull(4) ? null : reader.GetString(4),
                 (int) reader.GetInt64(5),
                 (int) reader.GetInt64(6)));
+
+    /// <summary>
+    /// The collation a column of <paramref name="table" /> is declared with (<c>BINARY</c> when it declares none), as <c>sqlite3_table_column_metadata</c> says it - the one a comparison or a sort on
+    /// the column uses, since a bound value has none of its own. <see langword="null" /> when it is unknown: no such column, a view's or virtual table's column the call cannot answer, or a host
+    /// library built without <c>SQLITE_ENABLE_COLUMN_METADATA</c>.
+    /// </summary>
+    /// <param name="connection">The runner's connection.</param>
+    /// <param name="table">The table.</param>
+    /// <param name="column">The column.</param>
+    internal static string? ReadColumnCollation(SqliteConnection connection, string table, string column)
+    {
+        try
+        {
+            int rc = raw.sqlite3_table_column_metadata(connection.Handle, "main", table, column, out _, out string? collation, out _, out _, out _);
+
+            return rc == raw.SQLITE_OK && !string.IsNullOrEmpty(collation) ? collation : null;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The declared collation of each of <paramref name="columns" /> of <paramref name="table" /> whose collation is known (<see cref="ReadColumnCollation" />), keyed ignoring ASCII case.</summary>
+    /// <param name="connection">The runner's connection.</param>
+    /// <param name="table">The table.</param>
+    /// <param name="columns">The columns, each read once.</param>
+    internal static Dictionary<string, string> ReadColumnCollations(SqliteConnection connection, string table, IEnumerable<string> columns)
+    {
+        Dictionary<string, string> collations = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string column in columns)
+        {
+            if (!collations.ContainsKey(column) && ReadColumnCollation(connection, table, column) is { } collation)
+            {
+                collations[column] = collation;
+            }
+        }
+
+        return collations;
+    }
 
     /// <summary>One table's indexes with their key columns and, when <paramref name="withText" />, for one a person wrote, its text.</summary>
     /// <param name="connection">The runner's connection.</param>

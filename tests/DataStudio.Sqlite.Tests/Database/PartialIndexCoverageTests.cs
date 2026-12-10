@@ -168,6 +168,21 @@ public sealed class CollationIndexCoverageTests : IDisposable
         TestDatabase.Execute(connection, "CREATE INDEX ix_rowid_plain ON rowid_plain (parent_id)");
         TestDatabase.Execute(connection, "CREATE TABLE rowid_none (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES p_rowid (id))");
 
+        // FK-6: a key into the row id compares in the child column's own declared collation - a plain index on a NOCASE column is sought, an index COLLATE NOCASE on a BINARY column is not.
+        TestDatabase.Execute(connection, "CREATE TABLE rowid_nocase_plain (id INTEGER PRIMARY KEY, parent_id TEXT COLLATE NOCASE REFERENCES p_rowid (id))");
+        TestDatabase.Execute(connection, "CREATE INDEX ix_rowid_nocase_plain ON rowid_nocase_plain (parent_id)");
+        TestDatabase.Execute(connection, "CREATE TABLE rowid_binary_nocase_index (id INTEGER PRIMARY KEY, parent_id TEXT REFERENCES p_rowid (id))");
+        TestDatabase.Execute(connection, "CREATE INDEX ix_rowid_binary_nocase_index ON rowid_binary_nocase_index (parent_id COLLATE NOCASE)");
+
+        // REVIEW-FK-1 N1: REFERENCES parent with no column list resolves through the parent's primary key.
+        TestDatabase.Execute(connection, "CREATE TABLE implicit_plain (id INTEGER PRIMARY KEY, code TEXT REFERENCES p_binary)");
+        TestDatabase.Execute(connection, "CREATE INDEX ix_implicit_plain ON implicit_plain (code)");
+        TestDatabase.Execute(connection, "CREATE TABLE implicit_none (id INTEGER PRIMARY KEY, code TEXT REFERENCES p_binary)");
+        TestDatabase.Execute(connection, "CREATE TABLE implicit_nocase (id INTEGER PRIMARY KEY, code TEXT COLLATE NOCASE REFERENCES p_binary)");
+        TestDatabase.Execute(connection, "CREATE INDEX ix_implicit_nocase ON implicit_nocase (code)");
+        TestDatabase.Execute(connection, "CREATE TABLE implicit_rowid (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES p_rowid)");
+        TestDatabase.Execute(connection, "CREATE INDEX ix_implicit_rowid ON implicit_rowid (parent_id)");
+
         // A two-column key with only one column in another collation.
         TestDatabase.Execute(connection, "CREATE TABLE pair_mixed (id INTEGER PRIMARY KEY, a TEXT, b TEXT, FOREIGN KEY (a, b) REFERENCES p_pair (a, b))");
         TestDatabase.Execute(connection, "CREATE INDEX ix_pair_mixed ON pair_mixed (a, b)");
@@ -197,6 +212,12 @@ public sealed class CollationIndexCoverageTests : IDisposable
     [InlineData("same_plain", true)]
     [InlineData("rowid_plain", true)]
     [InlineData("rowid_none", false)]
+    [InlineData("rowid_nocase_plain", true)]
+    [InlineData("rowid_binary_nocase_index", false)]
+    [InlineData("implicit_plain", true)]
+    [InlineData("implicit_none", false)]
+    [InlineData("implicit_nocase", false)]
+    [InlineData("implicit_rowid", true)]
     [InlineData("pair_mixed", false)]
     [InlineData("pair_right", true)]
     public async Task An_index_counts_only_in_the_referenced_keys_collation(string table, bool covered) =>

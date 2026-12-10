@@ -443,7 +443,7 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
 
         List<ForeignKeyShape> keys = Group(connection, rows, tables);
         Dictionary<string, ChildIndexes> covering = new(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, IReadOnlyList<SqliteIndexRow>> parents = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, ParentFacts> parents = new(StringComparer.OrdinalIgnoreCase);
 
         return
         [
@@ -461,7 +461,7 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
             {
                 Covered = ForeignKeyNameCoverage.IsServed(
                     key.Columns,
-                    CoveringIndexes(connection, key.Table, covering, key.Columns, ReferencedCollations(connection, key.LinkedTable, key.LinkedColumns, parents))),
+                    CoveringIndexes(connection, key.Table, covering, key.Columns, ReferencedCollations(connection, key.Table, key.Columns, key.LinkedTable, key.LinkedColumns, parents))),
             }),
         ];
     }
@@ -469,36 +469,47 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
     /// <summary>One table's raw indexes, and the column that is its row id, kept per table so each key masks them for itself.</summary>
     private sealed record ChildIndexes(IReadOnlyList<SqliteIndexRow> Rows, string? RowIdAlias);
 
+    /// <summary>What one parent table gives every key into it, read once per parent: whether it has a row id, the column that is the row id, and - when a key needs them - its indexes.</summary>
+    private sealed class ParentFacts(string? rowIdAlias)
+    {
+        public string? RowIdAlias { get; } = rowIdAlias;
+
+        public IReadOnlyList<SqliteIndexRow>? Indexes { get; set; }
+    }
+
     /// <summary>
     /// The collation SQLite compares each referenced column in for a key's child lookup: the <c>coll</c> of the column in the parent's unique, non-partial index whose key columns
-    /// are exactly the key's referenced columns (a set, ASCII case ignored). Several such indexes that agree on every column's collation give it; indexes that disagree, none found
-    /// and a key into the parent's row-id alias give <see langword="null" />, and the key is judged without a collation test (#179).
+    /// are exactly the key's referenced columns (a set, ASCII case ignored). Several such indexes that agree on every column's collation give it; indexes that disagree and none found
+    /// give <see langword="null" />, and the key is judged without a collation test (#179). A key into the parent's row-id alias has no index to read: the lookup compares in the pointing
+    /// column's own declared collation, which that column gives (<see langword="null" /> when it is unknown).
     /// </summary>
     private static IReadOnlyList<string>? ReferencedCollations(
         SqliteConnection connection,
+        string childTable,
+        IReadOnlyList<string> childColumns,
         string parent,
         IReadOnlyList<string> linkedColumns,
-        Dictionary<string, IReadOnlyList<SqliteIndexRow>> cache)
+        Dictionary<string, ParentFacts> cache)
     {
         if (linkedColumns.Count == 0)
         {
             return null;
         }
 
-        // A key into the row id (INTEGER PRIMARY KEY) has no index to read: SQLite then compares in the child column's own collation, which no pragma reports.
-        bool parentWithoutRowId = SqliteCatalogQueries.ReadTables(connection, string.Empty, parent, 1).FirstOrDefault()?.WithoutRowId ?? false;
-
-        if (linkedColumns.Count == 1 && !parentWithoutRowId
-            && RowIdAlias(SqliteCatalogQueries.ReadColumns(connection, parent)) is { } rowId && Same(rowId, linkedColumns[0]))
+        if (!cache.TryGetValue(parent, out ParentFacts? facts))
         {
-            return null;
+            bool parentWithoutRowId = SqliteCatalogQueries.ReadTables(connection, string.Empty, parent, 1).FirstOrDefault()?.WithoutRowId ?? false;
+
+            facts = new ParentFacts(!parentWithoutRowId ? RowIdAlias(SqliteCatalogQueries.ReadColumns(connection, parent)) : null);
+            cache[parent] = facts;
         }
 
-        if (!cache.TryGetValue(parent, out IReadOnlyList<SqliteIndexRow>? indexes))
+        if (linkedColumns.Count == 1 && facts.RowIdAlias is { } rowId && Same(rowId, linkedColumns[0]))
         {
-            indexes = SqliteCatalogQueries.ReadIndexes(connection, parent, withText: false);
-            cache[parent] = indexes;
+            return childColumns.Count == 1 && SqliteCatalogQueries.ReadColumnCollation(connection, childTable, childColumns[0]) is { } own ? [own] : null;
         }
+
+        IReadOnlyList<SqliteIndexRow> indexes = facts.Indexes ??= SqliteCatalogQueries.ReadIndexes(connection, parent, withText: false);
 
         IReadOnlyList<string>? agreed = null;
 
@@ -658,7 +669,13 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
         List<CatalogColumn> columns = [.. columnRows.Where(static x => x.Hidden != 1).Select(x => Column(x, withoutRowId, alias, autoincrement, affinityNote))];
         List<SqliteIndexRow> indexRows = relation.Kind == DatabaseObjectKind.View ? [] : SqliteCatalogQueries.ReadIndexes(connection, name, withText: true);
 
-        List<CatalogIndex> indexes = [.. indexRows.Select(x => Index(x, columnRows))];
+        // Each key column's declared collation, read once per column: a comparison or a sort on the column uses it, so an index in another one serves neither.
+        Dictionary<string, string> columnCollations = SqliteCatalogQueries.ReadColumnCollations(
+            connection,
+            name,
+            indexRows.SelectMany(static x => x.KeyColumns).OfType<string>());
+
+        List<CatalogIndex> indexes = [.. indexRows.Select(x => Index(x, columnRows, columnCollations))];
         List<CatalogConstraint> constraints = [];
         List<string> primary = [.. columnRows.Where(static x => x.PrimaryKeyPosition > 0).OrderBy(static x => x.PrimaryKeyPosition).Select(static x => x.Name)];
 
@@ -730,7 +747,14 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
         };
     }
 
-    internal static CatalogIndex Index(SqliteIndexRow row, IReadOnlyList<SqliteColumnRow> columnRows)
+    /// <summary>One index of a table as the browser's catalog model carries it.</summary>
+    /// <param name="row">The index as the pragmas report it.</param>
+    /// <param name="columnRows">The table's columns.</param>
+    /// <param name="columnCollations">
+    /// The declared collation of the table's columns that are known (<see cref="SqliteCatalogQueries.ReadColumnCollations" />), keyed ignoring ASCII case; a column it has no entry for is
+    /// judged as indexed in its own collation. <see langword="null" /> for none.
+    /// </param>
+    internal static CatalogIndex Index(SqliteIndexRow row, IReadOnlyList<SqliteColumnRow> columnRows, IReadOnlyDictionary<string, string>? columnCollations = null)
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(columnRows);
@@ -746,7 +770,28 @@ internal sealed class SqliteCatalogSource : IDatabaseCatalogSource
             HasPredicate: row.Partial,
             HasExpressions: row.KeyColumns.Any(static x => x is null),
             row.KeyColumns,
-            NotNullColumns: CatalogSpelling(row.NotNullColumns, columnRows));
+            NotNullColumns: CatalogSpelling(row.NotNullColumns, columnRows),
+            KeyInColumnCollation: InColumnCollation(row, columnCollations));
+    }
+
+    /// <summary>
+    /// Per key column, whether the index holds it in the column's own collation: <see langword="true" /> for an expression, for a column whose declared collation is unknown and where the
+    /// index's collations were not read, otherwise whether the two are the same name, ignoring ASCII case.
+    /// </summary>
+    private static bool[] InColumnCollation(SqliteIndexRow row, IReadOnlyDictionary<string, string>? columnCollations)
+    {
+        bool[] inOwn = new bool[row.KeyColumns.Count];
+
+        for (int j = 0; j < inOwn.Length; j++)
+        {
+            inOwn[j] = row.KeyColumns[j] is not { } column
+                || columnCollations is null
+                || row.KeyCollations.Count != row.KeyColumns.Count
+                || !columnCollations.TryGetValue(column, out string? declared)
+                || string.Equals(row.KeyCollations[j], declared, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return inOwn;
     }
 
     /// <summary>
