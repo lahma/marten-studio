@@ -120,15 +120,15 @@ internal static class IndexAdvisor
             DocumentPredicate.Tenant => EvaluateTenant(table, indexes),
             DocumentPredicate.IsDeleted => EvaluateDeleted(table, indexes),
             DocumentPredicate.SubclassIs => EvaluateSubclass(table, indexes),
-            DocumentPredicate.Contains => EvaluateContainment(table, indexes),
+            DocumentPredicate.Contains contains => EvaluateContainment(table, indexes, contains),
 
             DocumentPredicate.FreeText => new IndexVerdict(
                 IndexVerdictLevel.Red,
                 "Free text reads every document's JSON as text; no index can serve a leading-wildcard match.",
                 null),
 
-            DocumentPredicate.FieldLike like => EvaluateLike(table, indexes, like.Path),
-            DocumentPredicate.FieldCompare compare => EvaluateCompare(table, indexes, compare.Path),
+            DocumentPredicate.FieldLike like => EvaluateLike(table, indexes, like),
+            DocumentPredicate.FieldCompare compare => EvaluateCompare(table, indexes, compare),
 
             _ => new IndexVerdict(IndexVerdictLevel.Amber, "The studio has no verdict for this filter.", null),
         };
@@ -205,7 +205,7 @@ internal static class IndexAdvisor
         switch (use)
         {
             case JsonIndexUse.Equality or JsonIndexUse.Range or JsonIndexUse.Other:
-                if (operand.Column is not null && duplicated is not null)
+                if (operand.Column is not null && operand.Wrapper is null && duplicated is not null)
                 {
                     return DuplicatedColumn(table, indexes, duplicated, path, conjoined);
                 }
@@ -480,47 +480,44 @@ internal static class IndexAdvisor
                 StoreOptionsLine(table, "SoftDeletedWithIndex()"));
     }
 
-    private static IndexVerdict EvaluateContainment(DocumentTableInfo table, IReadOnlyList<StoreIndex> indexes)
+    /// <summary>Containment (<c>@&gt;</c>) on the document: green for a GIN index on <c>data</c> that serves it, amber for one that is partial, red otherwise.</summary>
+    private static IndexVerdict EvaluateContainment(DocumentTableInfo table, IReadOnlyList<StoreIndex> indexes, DocumentPredicate.Contains contains)
     {
-        foreach (var index in indexes)
-        {
-            var definition = index.Definition.ToLowerInvariant();
+        JsonOperand operand = DocumentQueryBuilder.SearchOperand(table, contains)!;
+        IndexVerdict verdict = EvaluateOperand(table, indexes, operand, null);
 
-            if (definition.Contains("using gin", StringComparison.Ordinal) &&
-                MentionsColumn(definition, DocumentTableInfo.DataColumn))
-            {
-                return new IndexVerdict(
-                    IndexVerdictLevel.Green, $"Containment is served by the GIN index {index.Name}.", null);
-            }
-        }
-
-        return new IndexVerdict(
-            IndexVerdictLevel.Red,
-            "Containment without a GIN index on data reads every document.",
-            StoreOptionsLine(table, "GinIndexJsonData()"));
+        return verdict.Level == IndexVerdictLevel.Green
+            ? new IndexVerdict(IndexVerdictLevel.Green, "Containment is served by the GIN index " + JudgedName(indexes, operand, table) + ".", null)
+            : verdict;
     }
+
+    /// <summary>The name of the index the judge finds serving <paramref name="operand" />, for a verdict that has already been found green.</summary>
+    private static string JudgedName(IReadOnlyList<StoreIndex> indexes, JsonOperand operand, DocumentTableInfo table) =>
+        JsonIndexServing.Judge(
+            [.. indexes.Select(static x => new JsonIndexCandidate(x.Name, x.Definition, JsonIndexExpression.Predicate(x.Definition)))],
+            JsonIndexExpression.Normalize(operand.Expression),
+            operand.Use,
+            Conjoined(table),
+            null).Serving?.Name ?? string.Empty;
 
     private static IndexVerdict EvaluateLike(
         DocumentTableInfo table,
         IReadOnlyList<StoreIndex> indexes,
-        IReadOnlyList<string> path)
+        DocumentPredicate.FieldLike like)
     {
+        var path = like.Path;
         var duplicated = table.FindDuplicated(path);
         var column = duplicated?.ColumnName;
+        JsonOperand operand = DocumentQueryBuilder.SearchOperand(table, like)!;
+
+        // The search matches case-insensitively with a leading wildcard, so only a trigram index on exactly the expression it compares serves it.
+        if (EvaluateOperand(table, indexes, operand, null) is { Level: IndexVerdictLevel.Green } served)
+        {
+            return new IndexVerdict(IndexVerdictLevel.Green, $"A trigram index ({JudgedName(indexes, operand, table)}) serves this match.", null);
+        }
 
         if (column is not null)
         {
-            foreach (var index in indexes)
-            {
-                var definition = index.Definition.ToLowerInvariant();
-
-                if (definition.Contains("trgm", StringComparison.Ordinal) && MentionsColumn(definition, column))
-                {
-                    return new IndexVerdict(
-                        IndexVerdictLevel.Green, $"A trigram index ({index.Name}) serves this match.", null);
-                }
-            }
-
             return new IndexVerdict(
                 IndexVerdictLevel.Amber,
                 $"A contains-match on {column} still reads every row, but only that column rather than the JSON. " +
@@ -537,33 +534,33 @@ internal static class IndexAdvisor
     private static IndexVerdict EvaluateCompare(
         DocumentTableInfo table,
         IReadOnlyList<StoreIndex> indexes,
-        IReadOnlyList<string> path)
+        DocumentPredicate.FieldCompare compare)
     {
-        var duplicated = table.FindDuplicated(path);
+        JsonOperand operand = DocumentQueryBuilder.SearchOperand(table, compare)!;
 
-        if (duplicated is not null)
+        // A duplicated column the search compares itself: the column's index serves it, as far as its leading key goes. A not-equal test reads every row.
+        if (operand.Column is not null && table.FindDuplicated(compare.Path) is { } duplicated && operand.Use != JsonIndexUse.NotEqual)
         {
-            return DuplicatedColumn(table, indexes, duplicated, path, table.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined);
+            return DuplicatedColumn(table, indexes, duplicated, compare.Path, Conjoined(table));
         }
 
-        foreach (var index in indexes)
-        {
-            if (JsonIndexExpression.MentionsPath(index.Definition, path))
-            {
-                return new IndexVerdict(
-                    IndexVerdictLevel.Green, $"The computed index {index.Name} matches this JSON path.", null);
-            }
-        }
+        return EvaluateOperand(table, indexes, operand, null);
+    }
 
-        var gin = HasGinOnData(indexes);
+    /// <summary>
+    /// The verdict on a duplicated column asked about by name, with no value to convert: a statement's filter read as that column, or LINQ's
+    /// member. Green when an index leads with it, amber when one merely names it.
+    /// </summary>
+    /// <param name="table">The document table.</param>
+    /// <param name="indexes">The table's indexes.</param>
+    /// <param name="column">The duplicated column.</param>
+    public static IndexVerdict EvaluateDuplicatedColumn(DocumentTableInfo table, IReadOnlyList<StoreIndex> indexes, DuplicatedColumnInfo column)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(indexes);
+        ArgumentNullException.ThrowIfNull(column);
 
-        return new IndexVerdict(
-            IndexVerdictLevel.Red,
-            gin
-                ? $"{Join(path)} is only in the JSON. The GIN index on data serves containment (@>), not " +
-                  "comparisons through #>>, so every document is read."
-                : $"{Join(path)} is only in the JSON, so every document is read.",
-            Duplicate(table, path));
+        return DuplicatedColumn(table, indexes, column, [.. column.MemberPath.Split('.')], Conjoined(table));
     }
 
     /// <summary>The verdict on a comparison of a duplicated column: green when an index leads with it, amber when one merely names it.</summary>

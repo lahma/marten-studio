@@ -17,7 +17,9 @@ The same tab also queries the event log: see [Events](#events).
 
 The page shows the rows, the statement Marten built, its plan (`EXPLAIN`, never `ANALYZE`), and index advice: the
 member each condition reads, whether an index can serve it, and the `StoreOptions` line that would declare one,
-such as `options.Schema.For<Order>().Duplicate(x => x.Customer.Name);`.
+such as `options.Schema.For<Order>().Duplicate(x => x.Customer.Name);`. The advice judges the expression Marten's statement compares
+(`lower(...)` for `ToLower()`, the cast for a number, the column for a duplicated member), because an index serves a filter on exactly the
+expression it starts with; a test on a collection's elements is left to the plan.
 
 ## Turning it on
 

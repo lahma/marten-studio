@@ -46,7 +46,9 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
             // A use of the JSON is judged by the expression the filter compares; a duplicated column by its name, as the Query page does.
             IndexVerdict verdict = read.Operands[i] is { } operand
                 ? IndexAdvisor.EvaluateOperand(info, onTable, operand, filter)
-                : IndexAdvisor.Evaluate(info, onTable, predicate);
+                : predicate is DocumentPredicate.FieldCompare byName && info.FindDuplicated(byName.Path) is { } column
+                    ? IndexAdvisor.EvaluateDuplicatedColumn(info, onTable, column)
+                    : IndexAdvisor.Evaluate(info, onTable, predicate);
 
             if (verdict.Level != IndexVerdictLevel.Green && verdict.Suggestion is { } suggestion)
             {

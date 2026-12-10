@@ -64,7 +64,7 @@ public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
             cancellation: Token);
 
     [PostgresFact]
-    public async Task P26_fires_on_a_real_JSON_filter_and_goes_quiet_once_the_store_declares_Duplicate()
+    public async Task P26_fires_on_a_real_JSON_filter_and_goes_quiet_once_the_store_declares_the_index_it_needs()
     {
         if (!DockerAvailability.IsAvailable)
         {
@@ -85,13 +85,15 @@ public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
         }
 
         await using QueryHarness declared = await QueryHarness.CreateAsync(
-            fixture, "planinsightsdeclared", configureStore: static options => options.Schema.For<QueryTag>().Duplicate(x => x.Label));
+            fixture, "planinsightsdeclared", configureStore: static options => options.Schema.For<QueryTag>().Index(x => x.Label));
 
         await SeedLargeTableAsync(declared);
 
         (_, PlanContribution quiet) = await ExplainAsync(declared, PlanMode.Analyze);
 
-        quiet.Findings.Should().NotContain(static x => x.Insight.Code == "P26", "the store now declares a duplicated field with its index for the member");
+        // PL-4: the statement reads data ->> 'Label', so the index that serves it is the computed one over exactly that; a duplicated Label's
+        // index is on the column, which this statement does not read (P26 would then say to compare the column).
+        quiet.Findings.Should().NotContain(static x => x.Insight.Code == "P26", "the store now declares a computed index on the member the statement reads");
     }
 
     [PostgresFact]
