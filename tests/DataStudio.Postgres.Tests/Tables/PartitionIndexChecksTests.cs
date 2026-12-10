@@ -77,6 +77,33 @@ public class PartitionIndexChecksTests
         findings.Should().ContainSingle("the parent is T03's, and its pages are counted on the partitions").Which.Subject.Should().Be("app.events.events_p1_by_c");
     }
 
+    [Fact]
+    public void A_partition_in_another_schema_the_source_owns_is_not_gated_and_one_outside_them_is()
+    {
+        IndexFacts inParts = PartIndex(OnPartition("events_p1", "events_p1_a", 1));
+        IReadOnlySet<string> own = new HashSet<string>(["app", "parts"], StringComparer.Ordinal);
+
+        TableText.GatedSchemas(inParts, own).Should().BeEmpty("the visitor may already see the schema the source owns");
+        TableText.GatedSchemas(inParts, new HashSet<string>(["app"], StringComparer.Ordinal)).Should().Equal("parts");
+        TableText.GatedSchemas(PartIndex(OnPartition("events_p1", "events_p1_a", 1) with { PartitionSchema = "app" }), new HashSet<string>(StringComparer.Ordinal))
+            .Should().BeEmpty("the table's own schema is never added");
+
+        // Through the checks: the read's own schemas decide.
+        HealthIndexRow bloated = OnPartition("events_p1", "events_p1_by_c", 1) with { Bytes = 100 * MiB, EstimatedTuples = 1_000 };
+        new BloatedIndexCheck().Evaluate(new BloatedIndexFacts([]) { PartitionIndexes = [PartIndex(bloated)], OwnSchemas = own }, Evaluation())
+            .Findings.Single().GatedSchemas.Should().BeEmpty();
+        new UnusedIndexCheck().Evaluate(Unused([], [PartIndex(OnPartition("events_p1", "events_p1_by_c", 1))]) with { OwnSchemas = own }, Covered())
+            .Findings.Single().GatedSchemas.Should().BeEmpty();
+        new RedundantIndexCheck().Evaluate(
+                new RedundantIndexFacts([Index(Events, IndexRow(Events, "events_a_b", 1, 2), IndexOrigin.Declared)])
+                {
+                    PartitionIndexes = [PartIndex(OnPartition("events_p1", "events_p1_a", 1))],
+                    OwnSchemas = own,
+                },
+                Evaluation())
+            .Findings.Single().GatedSchemas.Should().BeEmpty();
+    }
+
     // ---- T05 ---------------------------------------------------------------------------------------------------------------
 
     [Fact]

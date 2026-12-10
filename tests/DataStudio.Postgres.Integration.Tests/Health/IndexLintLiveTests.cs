@@ -488,7 +488,6 @@ public class IndexLintLiveTests(PostgresFixture postgres)
     [PostgresFact]
     [HealthFires("T04")]
     [HealthFires("T05")]
-    [HealthFires("T25")]
     public async Task An_index_built_on_one_partition_alone_is_T04_and_T05_by_its_own_partition_and_an_attached_one_is_neither()
     {
         const string schema = "ps_lint_178_idx";
