@@ -53,6 +53,9 @@ were wrong, among them the ones issues #179 to #186, #189, #190 and #192 report.
   characters, and P27 counts a partial GIN index only where the scan's conditions include its predicate. A Documents search on a member that is
   not duplicated now asks for Run anyway, on a collection of any size and even beside a computed index on the member: it reads every
   document, as the search always did, since a computed index never served it and a duplicated field does.
+- **Fix, Marten module, Documents:** sorting the list by a duplicated member's JSON column (`json:Number`) orders by the member's column: by
+  value (`9` before `10`) and through the column's index. Measured on a million documents, a first page went from about 0.25 s to 2 ms. It
+  sorted the JSON text, which no index serves, while its index verdict called the sort indexed (every release since 0.1).
 - **Fix, Postgres and Marten modules and the engine:** T15, the database browser's Keys badge and T05's guard for an index a foreign key
   needs no longer count an index whose column has another collation than the table's column - the lookup compares in the column's own
   collation and Postgres uses no other, not even the database's own named explicitly - and a key whose lookup casts its column, such as an
