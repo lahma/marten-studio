@@ -928,9 +928,11 @@ internal static class DocumentQueryBuilder
         var sortIsId = query.Sort is DocumentColumn.Id;
         var sortExpression = sortIsId ? IdRef : SortExpression(table, query.Sort, builder);
 
+        var nullsFirst = SortsNullsFirst(table, query.Sort, query.Direction);
+
         if (query.Cursor is { } cursor)
         {
-            sql.Append("  and ").Append(Keyset(table, query, cursor, sortExpression, sortIsId, descending, builder))
+            sql.Append("  and ").Append(Keyset(table, query, cursor, sortExpression, sortIsId, descending, nullsFirst, builder))
                 .Append('\n');
         }
 
@@ -943,7 +945,9 @@ internal static class DocumentQueryBuilder
 
         if (!sortIsId)
         {
-            sql.Append(" nulls last, ").Append(IdRef);
+            // A descending order that puts a NULL first is the one a default b-tree index (ASC NULLS LAST) serves read backwards;
+            // `desc nulls last` is served by no index Marten declares (REVIEW-PL-7 F1).
+            sql.Append(nullsFirst ? ", " : " nulls last, ").Append(IdRef);
         }
 
         sql.Append('\n');
@@ -963,6 +967,7 @@ internal static class DocumentQueryBuilder
         string sortExpression,
         bool sortIsId,
         bool descending,
+        bool nullsFirst,
         ParameterBuilder builder)
     {
         var lastId = ParseId(table.IdColumnType, cursor.LastId);
@@ -986,7 +991,10 @@ internal static class DocumentQueryBuilder
         // goes. So the comparison is written out, in the one form that matches the order it pages through.
         if (cursor.SortValue is null)
         {
-            return "(" + sortExpression + " is null and " + IdRef + " > " + idParameter + ")";
+            // Under `nullsFirst` the NULL group comes first, by id, and every value follows it.
+            return nullsFirst
+                ? "((" + sortExpression + " is null and " + IdRef + " > " + idParameter + ") or " + sortExpression + " is not null)"
+                : "(" + sortExpression + " is null and " + IdRef + " > " + idParameter + ")";
         }
 
         var sortParameter = builder.Add(
@@ -994,9 +1002,63 @@ internal static class DocumentQueryBuilder
             ConvertCursorValue(table, query.Sort, cursor.SortValue),
             "k");
 
+        if (nullsFirst)
+        {
+            // The NULL group is already behind the cursor, and the values are walked descending, `id` ascending on ties.
+            return "(" + sortExpression + " < " + sortParameter +
+                   " or (" + sortExpression + " = " + sortParameter + " and " + IdRef + " > " + idParameter + "))";
+        }
+
         return "(" + sortExpression + " " + after + " " + sortParameter +
                " or " + sortExpression + " is null" +
                " or (" + sortExpression + " = " + sortParameter + " and " + IdRef + " > " + idParameter + "))";
+    }
+
+    /// <summary>
+    /// Whether a descending sort by <paramref name="sort" /> is written with the NULLs first (<c>order by col desc, id</c>), the order a
+    /// default b-tree index (<c>ASC NULLS LAST</c>) serves read backwards (REVIEW-PL-7 F1). That is so where the column never holds a NULL
+    /// - the catalog says <c>NOT NULL</c> - or holds one only in a row Marten did not write: <c>mt_last_modified</c> and <c>mt_created_at</c>,
+    /// which Marten fills on every write. Any other column, the id and every JSON member keep <c>nulls last</c>. Ascending is never.
+    /// </summary>
+    /// <param name="table">The collection.</param>
+    /// <param name="sort">The column sorted by.</param>
+    /// <param name="direction">The sort's direction.</param>
+    internal static bool SortsNullsFirst(DocumentTableInfo table, DocumentColumn sort, SortDirection direction)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+
+        if (direction != SortDirection.Descending)
+        {
+            return false;
+        }
+
+        switch (sort)
+        {
+            case DocumentColumn.Metadata { Column: DocumentMetadataColumn.LastModified or DocumentMetadataColumn.CreatedAt }:
+                return true;
+            case DocumentColumn.Metadata metadata:
+                foreach (var column in table.MetadataColumns)
+                {
+                    if (column.Column == metadata.Column)
+                    {
+                        return column.NotNull;
+                    }
+                }
+
+                return false;
+            case DocumentColumn.Duplicated duplicated:
+                foreach (var column in table.DuplicatedColumns)
+                {
+                    if (string.Equals(column.ColumnName, duplicated.ColumnName, StringComparison.Ordinal))
+                    {
+                        return column.NotNull;
+                    }
+                }
+
+                return false;
+            default:
+                return false;
+        }
     }
 
     private static string Predicate(DocumentTableInfo table, DocumentPredicate predicate, ParameterBuilder builder)

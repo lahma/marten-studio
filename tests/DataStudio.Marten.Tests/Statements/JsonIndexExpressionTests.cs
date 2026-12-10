@@ -186,8 +186,37 @@ public class JsonIndexExpressionTests
     [InlineData("CREATE INDEX i ON public.t USING btree (((data ->> 'Name'::text)) COLLATE pg_catalog.\"C\" text_pattern_ops DESC)", "((data ->> 'Name'::text))", "text_pattern_ops", "C")]
     public void KeyParts_read_the_expression_the_operator_class_and_the_collation_of_a_deparsed_key(string definition, string expression, string? operatorClass, string? collation)
     {
-        JsonIndexExpression.KeyParts(definition).Should().ContainSingle().Which.Should().Be(new IndexKeyPart(expression, operatorClass, collation));
+        IndexKeyPart key = JsonIndexExpression.KeyParts(definition).Should().ContainSingle().Which;
+
+        (key.Expression, key.OperatorClass, key.Collation).Should().Be((expression, operatorClass, collation));
         JsonIndexExpression.Keys(definition).Should().Equal(expression);
+    }
+
+    /// <summary>REVIEW-PL-7 F1: a key's sort order is read, and a key with no <c>NULLS</c> clause places its NULLs as Postgres does for its direction.</summary>
+    [Theory]
+    [InlineData("CREATE INDEX i ON public.t USING btree (mt_last_modified)", false, false)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (mt_last_modified ASC)", false, false)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (mt_last_modified DESC)", true, true)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (mt_last_modified DESC NULLS LAST)", true, false)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (mt_last_modified NULLS FIRST)", false, true)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (mt_last_modified ASC NULLS LAST)", false, false)]
+    [InlineData("CREATE INDEX i ON public.t USING btree (((data ->> 'Name'::text)) COLLATE pg_catalog.\"C\" text_pattern_ops DESC)", true, true)]
+    public void KeyParts_read_the_sort_order_of_a_key(string definition, bool descending, bool nullsFirst)
+    {
+        IndexKeyPart key = JsonIndexExpression.KeyParts(definition).Should().ContainSingle().Which;
+
+        key.Descending.Should().Be(descending);
+        key.NullsFirst.Should().Be(nullsFirst);
+    }
+
+    [Fact]
+    public void KeyParts_read_the_order_of_each_key_of_a_composite_index()
+    {
+        IReadOnlyList<IndexKeyPart> keys = JsonIndexExpression.KeyParts("CREATE INDEX i ON public.t USING btree (tenant_id, number DESC)");
+
+        keys[0].Descending.Should().BeFalse();
+        keys[1].Descending.Should().BeTrue();
+        keys[1].NullsFirst.Should().BeTrue();
     }
 
     [Fact]

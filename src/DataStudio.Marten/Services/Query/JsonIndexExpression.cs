@@ -471,7 +471,7 @@ internal static partial class JsonIndexExpression
 
     /// <summary>
     /// The keys of the index's column list: each one's expression as written, the operator class after it (lower-cased, without a schema
-    /// or a parameter list) and its collation (unquoted, case kept); a sort order is read and dropped.
+    /// or a parameter list), its collation (unquoted, case kept) and its sort order.
     /// </summary>
     /// <param name="definition">The index's DDL.</param>
     public static IReadOnlyList<IndexKeyPart> KeyParts(string definition)
@@ -519,6 +519,9 @@ internal static partial class JsonIndexExpression
         string rest = part[expression.Length..];
         string? operatorClass = null;
         string? collation = null;
+        bool descending = false;
+        bool? nullsFirst = null;
+        string previous = string.Empty;
         int i = 0;
 
         while (i < rest.Length)
@@ -539,6 +542,7 @@ internal static partial class JsonIndexExpression
                 if (word.Length == 0)
                 {
                     i++;
+                    previous = string.Empty;
                 }
                 else if (string.Equals(word, "collate", StringComparison.OrdinalIgnoreCase))
                 {
@@ -548,15 +552,45 @@ internal static partial class JsonIndexExpression
                     }
 
                     collation ??= ReadName(rest, ref i);
+                    previous = string.Empty;
                 }
-                else if (!(word.Length <= 5 && word.ToLowerInvariant() is "asc" or "desc" or "nulls" or "first" or "last"))
+                else if (word.Length <= 5 && word.ToLowerInvariant() is "asc" or "desc" or "nulls" or "first" or "last")
+                {
+                    // The sort order is read, not dropped (REVIEW-PL-7 F1): `desc` and `nulls first | last`, the placement
+                    // Postgres gives a key with no NULLS clause being the one that goes with its direction.
+                    string lower = word.ToLowerInvariant();
+
+                    switch (lower)
+                    {
+                        case "asc":
+                            descending = false;
+                            break;
+                        case "desc":
+                            descending = true;
+                            break;
+                        case "first" when previous == "nulls":
+                            nullsFirst = true;
+                            break;
+                        case "last" when previous == "nulls":
+                            nullsFirst = false;
+                            break;
+                    }
+
+                    previous = lower;
+                }
+                else
                 {
                     operatorClass ??= word.ToLowerInvariant();
+                    previous = string.Empty;
                 }
             }
         }
 
-        return new IndexKeyPart(expression, operatorClass, collation);
+        return new IndexKeyPart(expression, operatorClass, collation)
+        {
+            Descending = descending,
+            NullsFirst = nullsFirst ?? descending,
+        };
     }
 
     /// <summary>One name read from <paramref name="at" />: a word or a double-quoted identifier, the schema before a dot dropped and the quotes removed.</summary>
@@ -1295,4 +1329,11 @@ internal static partial class JsonIndexExpression
 /// <param name="Expression">The key's expression as written: a column, a function call or a parenthesised expression.</param>
 /// <param name="OperatorClass">Its operator class, lower-cased and without a schema or a parameter list, or <see langword="null" />.</param>
 /// <param name="Collation">Its collation, unquoted and with its case kept, or <see langword="null" />.</param>
-internal sealed record IndexKeyPart(string Expression, string? OperatorClass, string? Collation);
+internal sealed record IndexKeyPart(string Expression, string? OperatorClass, string? Collation)
+{
+    /// <summary>Whether the key was written <c>DESC</c>.</summary>
+    public bool Descending { get; init; }
+
+    /// <summary>The key's effective NULL placement: <c>NULLS FIRST</c> written, or <c>DESC</c> with no <c>NULLS</c> clause, as Postgres reads a key.</summary>
+    public bool NullsFirst { get; init; }
+}

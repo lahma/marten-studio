@@ -61,7 +61,10 @@ store does not duplicate is compared as `data #>> '{…}'`, which Marten's compu
 duplicating the member is what makes such a search use an index — and a "Show SQL" disclosure with the
 statement that ran. Sorting by a duplicated member, by its own column or by its JSON column, orders by the column, which the member's index serves. When a comparison meets a stored value it cannot read as its type — a date search over `"abc"` — the page names the term and the type
 and does not show the value, which may be in a document the page does not list. A member Marten stores in a metadata column
-(`[Version]`, `[CreatedAt]`, `[LastModified]`, `[TenantId]`) sorts by that column. The detail view puts the JSON viewer (tree or raw, search, copy, download, "copy as
+(`[Version]`, `[CreatedAt]`, `[LastModified]`, `[TenantId]`) sorts by that column. A descending sort by a column Marten creates `NOT NULL` — the tenant under conjoined tenancy, the version, a duplicated field declared
+`notNull` — or by `mt_last_modified` or `mt_created_at`, which Marten always fills, is read backwards through the column's index, with a
+row that has no value first, as in Postgres' and Marten's own descending order. On any other column such rows stay last in either
+direction, so a descending sort reads the whole collection, and the sort's verdict says so. The detail view puts the JSON viewer (tree or raw, search, copy, download, "copy as
 C# record") beside a metadata panel of the row's real columns. With `EditDocuments` you edit the JSON
 in place and see a **round-trip diff** before saving: Marten has no untyped write path, so the edit is
 deserialized into the CLR type and serialized back, and any property the type does not have is *gone* —
