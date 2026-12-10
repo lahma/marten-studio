@@ -3,9 +3,12 @@
 The ninth preview of 3.0.
 
 - **Fix, Postgres and Marten modules and the engine:** the health sweep and the database browser read the indexes built on a partitioned
-  table's partitions that no index of the table holds, such as indexes built `CONCURRENTLY` on each partition and never attached. T15 and
-  the Keys badge count a key covered when every partition has an index that serves its lookup, matching a partition's columns to the
-  table's by name, and a finding counts the partitions that have none (#178, every release since 0.5).
+  table's partitions that no valid index of the table holds, such as indexes built `CONCURRENTLY` on each partition and never attached.
+  T15 and the Keys badge count a key covered when every partition has an index that serves its lookup, matching a partition's columns to
+  the table's by name, and a finding counts the partitions that have none. T04, T05 and T25 judge each such index as an index of its
+  partition - its own scans against the partition's writes, its own size and statistics - and remove or rebuild it in the partition's
+  schema; one attached to a partitioned index (a sub-partition's own, or the table's while `CREATE INDEX ... ON ONLY` is half done),
+  which cannot be dropped alone, is not offered for removal (#178, every release since 0.5).
 - **Fix, Marten module, Documents:** a descending sort is served by the column's index where the column allows it. Newest-first by
   `mt_last_modified` with `IndexLastModified()` went from about 0.5 s to 2 ms on a million documents, and its next page from 0.5 s to
   under a millisecond. A column Marten creates `NOT NULL` (the tenant under conjoined tenancy, the version, a duplicated field declared
