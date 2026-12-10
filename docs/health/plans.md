@@ -363,7 +363,8 @@ configuration does not declare - `AutoCreate.CreateOrUpdate` is not additive - s
 the same member, the same `lower()` or `upper()`, the same cast. `Index(x => x.Email, i => i.Casing = Lower)` declares
 `lower(data ->> 'Email')`, which a plain `data ->> 'Email' = …` does not use (the planner reads the whole table beside it), and neither
 does a composite index with the member second; the finding then names the index that nearly fits. A conjoined type's leading `tenant_id`
-is passed over, because Marten adds a `tenant_id` test to every query on such a type. **A partial index serves only when the scan's
+is passed over only for a scan whose conditions test `tenant_id`, which Marten's own statements do when a tenant is in scope: before
+Postgres 18's skip scan an index that leads with `tenant_id` is not used by a statement that leaves it out. **A partial index serves only when the scan's
 conditions include its predicate**: `Index(x => x.Color, i => i.Predicate = "mt_deleted = false")` serves a query that also tests
 `NOT mt_deleted` (which is what Marten adds to a soft-deleted type's queries), and not one that does not. A pattern that starts with
 fixed text (`LIKE 'red%'`, or an anchored regular expression) is served by a b-tree with `text_pattern_ops` or the C collation, or by a

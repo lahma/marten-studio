@@ -68,22 +68,30 @@ internal sealed record JsonOperand(string Subject, IReadOnlyList<string> Path, s
 internal static class IndexAdvisor
 {
     /// <summary>Evaluates every predicate, and the sort key when one is given.</summary>
+    /// <param name="table">The collection.</param>
+    /// <param name="indexes">The table's indexes.</param>
+    /// <param name="predicates">The search's terms.</param>
+    /// <param name="sort">The sort key, or <see langword="null" />.</param>
+    /// <param name="tenantInScope">Whether a tenant is in scope, so the statement carries a <c>tenant_id</c> test; a <c>tenant:</c> term in the search is one too.</param>
     public static IndexAdvice Evaluate(
         DocumentTableInfo table,
         IReadOnlyList<PostgresIndex> indexes,
         IReadOnlyList<DocumentPredicate> predicates,
-        DocumentColumn? sort = null)
+        DocumentColumn? sort = null,
+        bool tenantInScope = false)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(indexes);
         ArgumentNullException.ThrowIfNull(predicates);
+
+        bool testsTenantId = Conjoined(table) && (tenantInScope || predicates.Any(static x => x is DocumentPredicate.Tenant));
 
         List<PredicateVerdict> verdicts = [];
         var worst = IndexVerdictLevel.Green;
 
         foreach (var predicate in predicates)
         {
-            var verdict = Evaluate(table, indexes, predicate);
+            var verdict = Evaluate(table, indexes, predicate, testsTenantId);
 
             verdicts.Add(new PredicateVerdict(predicate, verdict));
 
@@ -97,7 +105,7 @@ internal static class IndexAdvisor
 
         if (sort is not null)
         {
-            sortVerdict = EvaluateSort(table, indexes, sort);
+            sortVerdict = EvaluateSort(table, indexes, sort, testsTenantId);
 
             if (sortVerdict.Level > worst)
             {
@@ -109,10 +117,15 @@ internal static class IndexAdvisor
     }
 
     /// <summary>Evaluates one predicate.</summary>
+    /// <param name="table">The collection.</param>
+    /// <param name="indexes">The table's indexes.</param>
+    /// <param name="predicate">The term.</param>
+    /// <param name="testsTenantId">Whether the statement tests <c>tenant_id</c>, so an index that leads with it serves a test on the next key.</param>
     public static IndexVerdict Evaluate(
         DocumentTableInfo table,
         IReadOnlyList<PostgresIndex> indexes,
-        DocumentPredicate predicate)
+        DocumentPredicate predicate,
+        bool testsTenantId = false)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(indexes);
@@ -123,17 +136,17 @@ internal static class IndexAdvisor
                 IndexVerdictLevel.Green, "id is the primary key.", null),
 
             DocumentPredicate.Tenant => EvaluateTenant(table, indexes),
-            DocumentPredicate.IsDeleted => EvaluateDeleted(table, indexes),
-            DocumentPredicate.SubclassIs => EvaluateSubclass(table, indexes),
-            DocumentPredicate.Contains contains => EvaluateContainment(table, indexes, contains),
+            DocumentPredicate.IsDeleted => EvaluateDeleted(table, indexes, testsTenantId),
+            DocumentPredicate.SubclassIs => EvaluateSubclass(table, indexes, testsTenantId),
+            DocumentPredicate.Contains contains => EvaluateContainment(table, indexes, contains, testsTenantId),
 
             DocumentPredicate.FreeText => new IndexVerdict(
                 IndexVerdictLevel.Red,
                 "Free text reads every document's JSON as text; no index can serve a leading-wildcard match.",
                 null),
 
-            DocumentPredicate.FieldLike like => EvaluateLike(table, indexes, like),
-            DocumentPredicate.FieldCompare compare => EvaluateCompare(table, indexes, compare),
+            DocumentPredicate.FieldLike like => EvaluateLike(table, indexes, like, testsTenantId),
+            DocumentPredicate.FieldCompare compare => EvaluateCompare(table, indexes, compare, testsTenantId),
 
             _ => new IndexVerdict(IndexVerdictLevel.Amber, "The studio has no verdict for this filter.", null),
         };
@@ -147,11 +160,13 @@ internal static class IndexAdvisor
     /// <param name="indexes">The table's indexes.</param>
     /// <param name="operand">What the statement compares.</param>
     /// <param name="conditions">The scan's conditions, which a partial index's predicate must be among, or <see langword="null" />.</param>
+    /// <param name="testsTenantId">Whether the statement tests <c>tenant_id</c>: only then does an index that leads with it serve a test on the key after it.</param>
     public static IndexVerdict EvaluateOperand(
         DocumentTableInfo table,
         IReadOnlyList<PostgresIndex> indexes,
         JsonOperand operand,
-        string? conditions)
+        string? conditions,
+        bool testsTenantId = false)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(indexes);
@@ -161,7 +176,7 @@ internal static class IndexAdvisor
         string p = string.Join('.', path);
         string m = operand.Member ?? MemberPath(path);
         JsonIndexUse use = operand.Use;
-        bool conjoined = table.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined;
+        bool tenantTested = testsTenantId && Conjoined(table);
         string what = use switch
         {
             JsonIndexUse.Prefix or JsonIndexUse.Pattern or JsonIndexUse.UnknownPattern => "pattern",
@@ -177,7 +192,7 @@ internal static class IndexAdvisor
 
         List<JsonIndexCandidate> candidates =
             [.. indexes.Select(static x => new JsonIndexCandidate(x.Name, x.Definition, JsonIndexExpression.Predicate(x.Definition)))];
-        JsonServing judged = JsonIndexServing.Judge(candidates, JsonIndexExpression.Normalize(operand.Expression), use, conjoined, conditions);
+        JsonServing judged = JsonIndexServing.Judge(candidates, JsonIndexExpression.Normalize(operand.Expression), use, tenantTested, conditions);
 
         if (judged.Serving is { } serving)
         {
@@ -212,7 +227,7 @@ internal static class IndexAdvisor
             case JsonIndexUse.Equality or JsonIndexUse.Range or JsonIndexUse.Other:
                 if (operand.Column is not null && operand.Wrapper is null && duplicated is not null)
                 {
-                    return DuplicatedColumn(table, indexes, duplicated, path, conjoined);
+                    return DuplicatedColumn(table, indexes, duplicated, path, tenantTested);
                 }
 
                 if (operand.Wrapper is { } wrapper)
@@ -311,10 +326,12 @@ internal static class IndexAdvisor
     /// <param name="table">The collection.</param>
     /// <param name="indexes">The indexes the database actually has.</param>
     /// <param name="sort">The column being sorted on.</param>
+    /// <param name="testsTenantId">Whether the statement tests <c>tenant_id</c>, so an index that leads with it serves the sort too.</param>
     public static IndexVerdict EvaluateSort(
         DocumentTableInfo table,
         IReadOnlyList<PostgresIndex> indexes,
-        DocumentColumn sort)
+        DocumentColumn sort,
+        bool testsTenantId = false)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(indexes);
@@ -339,7 +356,7 @@ internal static class IndexAdvisor
                         IndexVerdictLevel.Red, $"{metadata.Column} is not enabled on this collection.", null);
                 }
 
-                var byColumn = ForColumn(indexes, column, Conjoined(table));
+                var byColumn = ForColumn(indexes, column, testsTenantId && Conjoined(table));
 
                 if (byColumn.Level == IndexVerdictLevel.Green)
                 {
@@ -371,7 +388,7 @@ internal static class IndexAdvisor
 
             case DocumentColumn.Duplicated duplicated:
             {
-                var byColumn = ForColumn(indexes, duplicated.ColumnName, Conjoined(table));
+                var byColumn = ForColumn(indexes, duplicated.ColumnName, testsTenantId && Conjoined(table));
 
                 return byColumn.Level == IndexVerdictLevel.Green
                     ? byColumn with { Reason = $"Sorted by {duplicated.ColumnName}, which an index leads with." }
@@ -390,7 +407,7 @@ internal static class IndexAdvisor
                         IndexVerdictLevel.Red,
                         $"Sorting by {Join(path.Path)} reads that property out of every document's JSON.",
                         Duplicate(table, path.Path))
-                    : ForColumn(indexes, duplicatedColumn.ColumnName, Conjoined(table));
+                    : ForColumn(indexes, duplicatedColumn.ColumnName, testsTenantId && Conjoined(table));
             }
 
             default:
@@ -440,7 +457,7 @@ internal static class IndexAdvisor
     /// index was dropped by hand.
     /// </para>
     /// </remarks>
-    private static IndexVerdict EvaluateSubclass(DocumentTableInfo table, IReadOnlyList<PostgresIndex> indexes)
+    private static IndexVerdict EvaluateSubclass(DocumentTableInfo table, IReadOnlyList<PostgresIndex> indexes, bool testsTenantId)
     {
         var column = table.MetadataColumnName(DocumentMetadataColumn.DocumentType);
 
@@ -452,7 +469,7 @@ internal static class IndexAdvisor
                 null);
         }
 
-        var verdict = ForColumn(indexes, column, Conjoined(table));
+        var verdict = ForColumn(indexes, column, testsTenantId && Conjoined(table));
 
         return verdict.Level == IndexVerdictLevel.Green
             ? verdict with { Reason = $"{column} leads an index." }
@@ -464,7 +481,7 @@ internal static class IndexAdvisor
                 null);
     }
 
-    private static IndexVerdict EvaluateDeleted(DocumentTableInfo table, IReadOnlyList<PostgresIndex> indexes)
+    private static IndexVerdict EvaluateDeleted(DocumentTableInfo table, IReadOnlyList<PostgresIndex> indexes, bool testsTenantId)
     {
         if (!table.SoftDeleteEnabled)
         {
@@ -475,7 +492,7 @@ internal static class IndexAdvisor
         }
 
         var column = table.MetadataColumnName(DocumentMetadataColumn.IsSoftDeleted) ?? "mt_deleted";
-        var verdict = ForColumn(indexes, column, Conjoined(table));
+        var verdict = ForColumn(indexes, column, testsTenantId && Conjoined(table));
 
         return verdict.Level == IndexVerdictLevel.Green
             ? verdict with { Reason = $"{column} leads an index." }
@@ -486,29 +503,30 @@ internal static class IndexAdvisor
     }
 
     /// <summary>Containment (<c>@&gt;</c>) on the document: green for a GIN index on <c>data</c> that serves it, amber for one that is partial, red otherwise.</summary>
-    private static IndexVerdict EvaluateContainment(DocumentTableInfo table, IReadOnlyList<PostgresIndex> indexes, DocumentPredicate.Contains contains)
+    private static IndexVerdict EvaluateContainment(DocumentTableInfo table, IReadOnlyList<PostgresIndex> indexes, DocumentPredicate.Contains contains, bool testsTenantId)
     {
         JsonOperand operand = DocumentQueryBuilder.SearchOperand(table, contains)!;
-        IndexVerdict verdict = EvaluateOperand(table, indexes, operand, null);
+        IndexVerdict verdict = EvaluateOperand(table, indexes, operand, null, testsTenantId);
 
         return verdict.Level == IndexVerdictLevel.Green
-            ? new IndexVerdict(IndexVerdictLevel.Green, "Containment is served by the GIN index " + JudgedName(indexes, operand, table) + ".", null)
+            ? new IndexVerdict(IndexVerdictLevel.Green, "Containment is served by the GIN index " + JudgedName(indexes, operand, table, testsTenantId) + ".", null)
             : verdict;
     }
 
     /// <summary>The name of the index the judge finds serving <paramref name="operand" />, for a verdict that has already been found green.</summary>
-    private static string JudgedName(IReadOnlyList<PostgresIndex> indexes, JsonOperand operand, DocumentTableInfo table) =>
+    private static string JudgedName(IReadOnlyList<PostgresIndex> indexes, JsonOperand operand, DocumentTableInfo table, bool testsTenantId) =>
         JsonIndexServing.Judge(
             [.. indexes.Select(static x => new JsonIndexCandidate(x.Name, x.Definition, JsonIndexExpression.Predicate(x.Definition)))],
             JsonIndexExpression.Normalize(operand.Expression),
             operand.Use,
-            Conjoined(table),
+            testsTenantId && Conjoined(table),
             null).Serving?.Name ?? string.Empty;
 
     private static IndexVerdict EvaluateLike(
         DocumentTableInfo table,
         IReadOnlyList<PostgresIndex> indexes,
-        DocumentPredicate.FieldLike like)
+        DocumentPredicate.FieldLike like,
+        bool testsTenantId)
     {
         var path = like.Path;
         var duplicated = table.FindDuplicated(path);
@@ -516,9 +534,9 @@ internal static class IndexAdvisor
         JsonOperand operand = DocumentQueryBuilder.SearchOperand(table, like)!;
 
         // The search matches case-insensitively with a leading wildcard, so only a trigram index on exactly the expression it compares serves it.
-        if (EvaluateOperand(table, indexes, operand, null) is { Level: IndexVerdictLevel.Green } served)
+        if (EvaluateOperand(table, indexes, operand, null, testsTenantId) is { Level: IndexVerdictLevel.Green } served)
         {
-            return new IndexVerdict(IndexVerdictLevel.Green, $"A trigram index ({JudgedName(indexes, operand, table)}) serves this match.", null);
+            return new IndexVerdict(IndexVerdictLevel.Green, $"A trigram index ({JudgedName(indexes, operand, table, testsTenantId)}) serves this match.", null);
         }
 
         if (column is not null)
@@ -539,17 +557,18 @@ internal static class IndexAdvisor
     private static IndexVerdict EvaluateCompare(
         DocumentTableInfo table,
         IReadOnlyList<PostgresIndex> indexes,
-        DocumentPredicate.FieldCompare compare)
+        DocumentPredicate.FieldCompare compare,
+        bool testsTenantId)
     {
         JsonOperand operand = DocumentQueryBuilder.SearchOperand(table, compare)!;
 
         // A duplicated column the search compares itself: the column's index serves it, as far as its leading key goes. A not-equal test reads every row.
         if (operand.Column is not null && table.FindDuplicated(compare.Path) is { } duplicated && operand.Use != JsonIndexUse.NotEqual)
         {
-            return DuplicatedColumn(table, indexes, duplicated, compare.Path, Conjoined(table));
+            return DuplicatedColumn(table, indexes, duplicated, compare.Path, testsTenantId && Conjoined(table));
         }
 
-        return EvaluateOperand(table, indexes, operand, null);
+        return EvaluateOperand(table, indexes, operand, null, testsTenantId);
     }
 
     /// <summary>
@@ -559,13 +578,14 @@ internal static class IndexAdvisor
     /// <param name="table">The document table.</param>
     /// <param name="indexes">The table's indexes.</param>
     /// <param name="column">The duplicated column.</param>
-    public static IndexVerdict EvaluateDuplicatedColumn(DocumentTableInfo table, IReadOnlyList<PostgresIndex> indexes, DuplicatedColumnInfo column)
+    /// <param name="testsTenantId">Whether the statement tests <c>tenant_id</c>, so an index that leads with it serves the column after it.</param>
+    public static IndexVerdict EvaluateDuplicatedColumn(DocumentTableInfo table, IReadOnlyList<PostgresIndex> indexes, DuplicatedColumnInfo column, bool testsTenantId = false)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(indexes);
         ArgumentNullException.ThrowIfNull(column);
 
-        return DuplicatedColumn(table, indexes, column, [.. column.MemberPath.Split('.')], Conjoined(table));
+        return DuplicatedColumn(table, indexes, column, [.. column.MemberPath.Split('.')], testsTenantId && Conjoined(table));
     }
 
     /// <summary>The verdict on a comparison of a duplicated column: green when an index leads with it, amber when one merely names it.</summary>
@@ -574,9 +594,9 @@ internal static class IndexAdvisor
         IReadOnlyList<PostgresIndex> indexes,
         DuplicatedColumnInfo duplicated,
         IReadOnlyList<string> path,
-        bool conjoined)
+        bool testsTenantId)
     {
-        var verdict = ForColumn(indexes, duplicated.ColumnName, conjoined);
+        var verdict = ForColumn(indexes, duplicated.ColumnName, testsTenantId);
 
         // "a duplicated field" is only true of half of these. The other half is a metadata column the
         // member is stored in, and telling somebody to Duplicate(x => x.Version) would be advice
@@ -601,10 +621,11 @@ internal static class IndexAdvisor
 
     /// <summary>
     /// The verdict for a plain column: green when an index leads with it, amber when an index merely names
-    /// it, red when nothing does. On a conjoined type a column that is the second key of an index whose first key is
-    /// <c>tenant_id</c> is green too: Marten 10 leads such a type's indexes with <c>tenant_id</c>, and adds a <c>tenant_id</c> test to its queries.
+    /// it, red when nothing does. Where the statement tests <c>tenant_id</c>, a column that is the second key of an index whose first key is
+    /// <c>tenant_id</c> is green too: Marten 10 leads a conjoined type's indexes with <c>tenant_id</c>. Without that test Postgres before 18 does not use such an
+    /// index (measured: a sequential scan), so the column only counts as named.
     /// </summary>
-    private static IndexVerdict ForColumn(IReadOnlyList<PostgresIndex> indexes, string column, bool conjoined = false)
+    private static IndexVerdict ForColumn(IReadOnlyList<PostgresIndex> indexes, string column, bool testsTenantId = false)
     {
         var mentioned = false;
 
@@ -614,7 +635,7 @@ internal static class IndexAdvisor
             var lowered = column.ToLowerInvariant();
 
             if (string.Equals(LeadingColumn(definition), lowered, StringComparison.Ordinal)
-                || (conjoined && LeadingKey(index.Definition, conjoined) is { } key && string.Equals(JsonIndexExpression.Normalize(key), lowered, StringComparison.Ordinal)))
+                || (testsTenantId && LeadingKey(index.Definition, testsTenantId) is { } key && string.Equals(JsonIndexExpression.Normalize(key), lowered, StringComparison.Ordinal)))
             {
                 return new IndexVerdict(IndexVerdictLevel.Green, $"{column} leads the index {index.Name}.", null);
             }
@@ -627,7 +648,7 @@ internal static class IndexAdvisor
             : new IndexVerdict(IndexVerdictLevel.Red, $"No index covers {column}.", null);
     }
 
-    private static string? LeadingKey(string definition, bool conjoined) => JsonIndexExpression.LeadingKey(definition, conjoined);
+    private static string? LeadingKey(string definition, bool skipTenantId) => JsonIndexExpression.LeadingKey(definition, skipTenantId);
 
     /// <summary>Whether an index is a GIN index on <c>data</c> itself: its leading key is the whole document.</summary>
     private static bool HasGinOnData(IReadOnlyList<PostgresIndex> indexes) =>

@@ -721,21 +721,21 @@ internal static partial class JsonIndexExpression
     }
 
     /// <summary>
-    /// The key a filter's expression must equal for the index to serve it: the first, or - on a conjoined type, whose queries Marten gives a
-    /// <c>tenant_id</c> test - the second when the first is <c>tenant_id</c>. <see langword="null" /> when the index has no keys.
+    /// The key a filter's expression must equal for the index to serve it: the first, or - where the statement tests <c>tenant_id</c> - the second
+    /// when the first is <c>tenant_id</c>. <see langword="null" /> when the index has no keys.
     /// </summary>
     /// <param name="index">The declared index.</param>
-    /// <param name="conjoined">Whether the type is conjoined-tenant.</param>
-    public static string? LeadingKey(MartenDeclaredIndex index, bool conjoined)
+    /// <param name="skipTenantId">Whether to step over a leading <c>tenant_id</c>: the statement tests it.</param>
+    public static string? LeadingKey(MartenDeclaredIndex index, bool skipTenantId)
     {
         ArgumentNullException.ThrowIfNull(index);
-        return LeadingKey(index.Definition, conjoined);
+        return LeadingKey(index.Definition, skipTenantId);
     }
 
     /// <summary>The key a filter's expression must equal for the index whose DDL is <paramref name="definition" /> to serve it: <see cref="LeadingKey(MartenDeclaredIndex, bool)" />'s rule.</summary>
     /// <param name="definition">The index's DDL.</param>
-    /// <param name="conjoined">Whether the type is conjoined-tenant.</param>
-    public static string? LeadingKey(string definition, bool conjoined)
+    /// <param name="skipTenantId">Whether to step over a leading <c>tenant_id</c>: the statement tests it.</param>
+    public static string? LeadingKey(string definition, bool skipTenantId)
     {
         IReadOnlyList<string> keys = Keys(definition);
 
@@ -744,7 +744,7 @@ internal static partial class JsonIndexExpression
             return null;
         }
 
-        return conjoined && keys.Count > 1 && Normalize(keys[0]) == "tenant_id" ? keys[1] : keys[0];
+        return skipTenantId && keys.Count > 1 && Normalize(keys[0]) == "tenant_id" ? keys[1] : keys[0];
     }
 
     /// <summary>
@@ -920,6 +920,46 @@ internal static partial class JsonIndexExpression
         ArgumentNullException.ThrowIfNull(node);
 
         return Implies(ConditionsOf(node), predicate);
+    }
+
+    /// <summary>
+    /// Whether one of the <see cref="Conjuncts" /> of a scan's or a statement's conditions compares <c>tenant_id</c> (<c>tenant_id = $1</c>,
+    /// <c>(tenant_id)::text = ANY (…)</c>): the test a tenant-led index needs to be used before Postgres 18's skip scan. Read from the conjuncts,
+    /// which are capped at <see cref="PlanConditionText.MaxCharacters" /> characters and read without a regular expression, so a pasted plan's
+    /// filter of any length costs nothing here (past the cap there are none, and the answer is no). A conjunct that is itself an <c>OR</c> is read
+    /// as its first comparison: Marten writes no such test.
+    /// </summary>
+    /// <param name="conditions">The conditions, or <see langword="null" />.</param>
+    public static bool TestsTenantId(string? conditions)
+    {
+        const string column = "tenant_id";
+
+        foreach (string conjunct in Conjuncts(conditions))
+        {
+            if (!conjunct.StartsWith(column, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            int at = column.Length;
+
+            if (conjunct.AsSpan(at).StartsWith("::", StringComparison.Ordinal))
+            {
+                at += 2;
+
+                while (at < conjunct.Length && char.IsAsciiLetterOrDigit(conjunct[at]))
+                {
+                    at++;
+                }
+            }
+
+            if (at < conjunct.Length && conjunct[at] == '=')
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The node's filter, index condition and recheck condition, the non-empty ones joined by <c>and</c>; <see langword="null" /> for none.</summary>

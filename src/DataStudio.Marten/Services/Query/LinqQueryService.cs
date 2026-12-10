@@ -820,7 +820,7 @@ internal sealed class LinqQueryService : ILinqQueryService
 
             if (eventScope is null)
             {
-                advice = await AdviseAsync(target!, table!, connection, composed, plan?.PlanJson, cancellationToken).ConfigureAwait(false);
+                advice = await AdviseAsync(target!, table!, connection, composed, plan?.PlanJson, resolved.TenantId is { Length: > 0 }, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -1251,6 +1251,7 @@ internal sealed class LinqQueryService : ILinqQueryService
         NpgsqlConnection connection,
         ComposedLinqQuery composed,
         string? planJson,
+        bool tenantSelected,
         CancellationToken cancellationToken)
     {
         if (composed.Composed is null || composed.Source is null)
@@ -1280,7 +1281,8 @@ internal sealed class LinqQueryService : ILinqQueryService
                 indexes,
                 name => naming?.ConvertName(name) ?? name,
                 planJson,
-                target.Root);
+                target.Root,
+                tenantSelected);
         }
         catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException))
         {

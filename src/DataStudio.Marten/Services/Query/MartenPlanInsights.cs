@@ -145,15 +145,15 @@ internal static partial class MartenPlanInsights
                 continue;
             }
 
-            bool conjoined = table.Info.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined;
             IReadOnlyList<JsonIndexCandidate> candidates = Candidates(table);
             string? conditions = JsonIndexExpression.ConditionsOf(node);
+            bool testsTenantId = table.Info.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined && JsonIndexExpression.TestsTenantId(conditions);
 
             foreach (JsonUse use in JsonUses.Read(filter).Where(static x => x.Kind == JsonUseKind.Containment))
             {
                 JsonIndexCandidate? serving = use.Operand.Length == 0
                     ? null
-                    : JsonIndexServing.Judge(candidates, use.Operand, JsonIndexUse.Containment, conjoined, conditions).Serving;
+                    : JsonIndexServing.Judge(candidates, use.Operand, JsonIndexUse.Containment, testsTenantId, conditions).Serving;
 
                 if (use.Path.Count == 0)
                 {
@@ -392,8 +392,8 @@ internal static partial class MartenPlanInsights
         List<Unserved> unserved = [];
         HashSet<string> seen = new(StringComparer.Ordinal);
         IReadOnlyList<JsonIndexCandidate> candidates = Candidates(table);
-        bool conjoined = table.Info.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined;
         string? conditions = JsonIndexExpression.ConditionsOf(node);
+        bool testsTenantId = table.Info.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined && JsonIndexExpression.TestsTenantId(conditions);
 
         foreach (JsonUse use in uses)
         {
@@ -405,7 +405,7 @@ internal static partial class MartenPlanInsights
                 continue;
             }
 
-            JsonServing judged = JsonIndexServing.Judge(candidates, use.Operand, use.IndexUse, conjoined, conditions);
+            JsonServing judged = JsonIndexServing.Judge(candidates, use.Operand, use.IndexUse, testsTenantId, conditions);
 
             if (judged.Serving is not null)
             {
@@ -423,7 +423,8 @@ internal static partial class MartenPlanInsights
                     table.Info,
                     table.AdvisorIndexes,
                     new JsonOperand(string.Join('.', use.Path), use.Path, use.OperandText, use.IndexUse, use.Wrapper) { Member = member },
-                    conditions);
+                    conditions,
+                    testsTenantId);
             }
 
             unserved.Add(new Unserved(use, member) { Note = NoteFor(table, use, judged), Verdict = verdict });
