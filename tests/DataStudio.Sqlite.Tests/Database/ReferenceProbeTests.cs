@@ -26,12 +26,12 @@ public sealed class ReferenceProbeTests : IDisposable
     private static DatabaseForeignKeyInfo Key(string table) =>
         new("fk_" + table, "main", table, ["o"], "main", "parent", ["id"], true, null, true, "no action", "no action");
 
-    private static CatalogRelationDetail Child(string table, long? estimate = null, bool indexed = false) =>
+    private static CatalogRelationDetail Child(string table, long? estimate = null, bool indexed = false, IReadOnlyList<string>? partialNotNull = null, bool partial = false) =>
         new(
             new CatalogRelation(null, "main", table, DatabaseObjectKind.Table, estimate, 0, false, true, false, true, 0, null, null, true),
             [],
             [],
-            indexed ? [new CatalogIndex("ix_" + table, "CREATE INDEX", false, false, true, false, false, ["o"])] : [],
+            indexed || partial ? [new CatalogIndex("ix_" + table, "CREATE INDEX", false, false, true, partial, false, ["o"], NotNullColumns: partialNotNull)] : [],
             [],
             CatalogList<CatalogForeignKey>.Empty,
             CatalogList<CatalogViewDependency>.Empty);
@@ -133,6 +133,11 @@ public sealed class ReferenceProbeTests : IDisposable
         service.SettleSize(key, null!, Child("child", estimate: above)).State.Should().Be(RowInboundState.NotChecked);
         service.SettleSize(key, null!, Child("child", estimate: above, indexed: true)).State.Should().Be(RowInboundState.Counted);
         service.SettleSize(key, null!, Child("child", estimate: 5)).Should().Match<TableRowService.InboundCheck>(static x => x.State == RowInboundState.Counted && x.Pending == null);
+
+        // A partial index that leaves out only NULL keys finds the pointing rows (an = never matches a NULL); any other partial index does not (#190).
+        service.SettleSize(key, null!, Child("child", estimate: above, partial: true, partialNotNull: ["o"])).State.Should().Be(RowInboundState.Counted);
+        service.SettleSize(key, null!, Child("child", estimate: above, partial: true)).State.Should().Be(RowInboundState.NotChecked);
+        service.SettleSize(key, null!, Child("child", estimate: above, partial: true, partialNotNull: ["x"])).State.Should().Be(RowInboundState.NotChecked);
 
         // An engine that sizes from the catalog says Large or Small, and is never asked to probe.
         rows.Judgement = RowSizeJudgement.Large;

@@ -1,5 +1,7 @@
 using DataStudio.Database.Services.Database;
 
+using DataStudio.Postgres.Services.Schema;
+
 using Npgsql;
 
 using NpgsqlTypes;
@@ -1074,6 +1076,7 @@ internal static class DatabaseCatalogQueries
     /// and queues behind somebody's <c>ACCESS EXCLUSIVE</c> lock on it, where the read-only session's
     /// <c>lock_timeout</c> ends the wait (<c>PgVectorLiveTests</c> measures it); nothing is still held once a call returns.
     /// This is a by-oid read of one relation, which may lock that relation briefly (see the class remarks), never a list.
+    /// A partial index's predicate is read as <c>indpred::text</c>, the stored node tree - no deparse and no lock - which <c>ForeignKeyCoverage.NotNullColumns</c> decodes.
     /// The size is <c>relpages</c> times the block size, an estimate as of the last VACUUM, ANALYZE or build, because a size function would open the index; the counters are <c>pg_stat_all_indexes</c>', whose <c>last_idx_scan</c> is read through <c>to_jsonb</c> as it exists only from PostgreSQL 16.
     /// </remarks>
     internal const string IndexesSql =
@@ -1115,7 +1118,8 @@ internal static class DatabaseCatalogQueries
                (pg_catalog.to_jsonb(s) ->> 'last_idx_scan')::timestamptz,
                s.idx_tup_read,
                s.idx_tup_fetch,
-               i.indisready
+               i.indisready,
+               case when i.indpred is not null then i.indpred::pg_catalog.text end
         from pg_catalog.pg_index i
         join pg_catalog.pg_class ic on ic.oid = i.indexrelid
         join pg_catalog.pg_am am on am.oid = ic.relam
@@ -1746,12 +1750,12 @@ internal static class DatabaseCatalogQueries
                 cancellationToken)
             .ConfigureAwait(false);
 
-        List<CatalogIndex> indexes = await ReadByOidAsync(
+        List<(CatalogIndex Index, IReadOnlyList<short>? NotNullNumbers)> indexRows = await ReadByOidAsync(
                 connection,
                 transaction,
                 IndexesSql,
                 relation.Oid!.Value,
-                static reader => new CatalogIndex(
+                static reader => (new CatalogIndex(
                     reader.GetString(0),
                     reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
                     reader.GetBoolean(2),
@@ -1771,9 +1775,18 @@ internal static class DatabaseCatalogQueries
                     reader.IsDBNull(16) ? null : reader.GetInt64(16),
                     reader.IsDBNull(17) ? null : reader.GetInt64(17),
                     reader.IsDBNull(18) || reader.GetBoolean(18)),
+                    reader.IsDBNull(19) ? null : ForeignKeyCoverage.NotNullColumns(reader.GetString(19))),
                 commandTimeoutSeconds,
                 cancellationToken)
             .ConfigureAwait(false);
+
+        // The predicate's attribute numbers become the catalog's own spelling of the columns; a number no column answers to (a dropped one) leaves the list unknown.
+        List<CatalogIndex> indexes =
+        [
+            .. indexRows.Select(row => row.NotNullNumbers is { } numbers && NotNullNames(numbers, columns) is { } names
+                ? row.Index with { NotNullColumns = names }
+                : row.Index),
+        ];
 
         CatalogList<CatalogTrigger> triggers = await ReadTriggersAsync(
                 connection, transaction, schemas, null, null, name, MaxPerRelation, commandTimeoutSeconds,
@@ -1803,6 +1816,29 @@ internal static class DatabaseCatalogQueries
         {
             References = references,
         };
+    }
+
+    /// <summary>
+    /// A partial index's tested attribute numbers (<see cref="ForeignKeyCoverage.NotNullColumns" />) as the names of <paramref name="columns" />, in the numbers' order;
+    /// <see langword="null" /> when any number has no column.
+    /// </summary>
+    internal static IReadOnlyList<string>? NotNullNames(IReadOnlyList<short> numbers, IReadOnlyList<CatalogColumn> columns)
+    {
+        List<string> names = [];
+
+        foreach (short number in numbers)
+        {
+            CatalogColumn? column = columns.FirstOrDefault(x => x.Position == number);
+
+            if (column is null)
+            {
+                return null;
+            }
+
+            names.Add(column.Name);
+        }
+
+        return names;
     }
 
     /// <summary>How many triggers, keys or dependencies one relation's detail reads before it stops.</summary>
