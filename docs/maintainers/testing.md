@@ -117,9 +117,8 @@ the shell's, the SQLite module's, the Fisher module's and the Kafka module's own
    release whose defaults the studio quotes; an image that cannot be pulled skips the class locally, naming the
    `docker pull` command, and fails on CI (D19's rule). `PostgresVersionMatrix`
    (`tests/DataStudio.Postgres.Integration.Tests/Versions/`, an assembly fixture) starts one never-reused server per major on
-   first use, `postgres:15.19-alpine` to `18.6-alpine` and `19rc2-alpine` (19 is a supported leg that fails a run; `MatrixVersion`
-   says outright whether a leg is a `Preview`, one that reports and never fails - none is today - and a later patch swaps
-   19's tag for its GA image; 14 is no longer in the matrix, its code paths untested, and below the supported floor since 3.0.0-preview.9), with
+   first use, `postgres:15.19-alpine` to `18.6-alpine` and `19.0-alpine` (19 is a supported leg that fails a run; `MatrixVersion`
+   says outright whether a leg is a `Preview`, one that reports and never fails - none is today; 14 is no longer in the matrix, its code paths untested, and below the supported floor since 3.0.0-preview.9), with
    `pg_stat_statements` and B0's `app`/`probe`/`stats`/`mon` roles; `VersionMatrixLiveTests` runs the Postgres module's
    checks, every `MatrixReads` read, the held-lock read and the gate table on each (cost: decision-notes.md, *Testing*).
    A W5 packet appends its facts reads to `MatrixReads`. A test that creates, grants or alters a role on the matrix

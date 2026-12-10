@@ -52,7 +52,7 @@ public enum MatrixRole
 
 /// <summary>One leg of the matrix: a PostgreSQL major and the exact image it runs.</summary>
 /// <param name="Major">The major: 15 to 19.</param>
-/// <param name="Image">The image, pinned to the minor B0 measured (2026-10-20) - or 19's release candidate.</param>
+/// <param name="Image">The image, pinned to the minor B0 measured (2026-10-20) - or 19's first release.</param>
 /// <param name="Preview">
 /// Whether the leg is a preview: it runs and reports, and never fails a run. Said outright, never read off the tag, so that
 /// swapping 19's image for its general-availability one, or adding a 20 on its beta, is one line in
@@ -68,7 +68,7 @@ public sealed record MatrixVersion(int Major, string Image, bool Preview = false
 }
 
 /// <summary>
-/// PostgreSQL 15 to 19 - 19 on its release candidate until its general-availability image replaces it - one server per major,
+/// PostgreSQL 15 to 19 - one server per major,
 /// started on first use and shared by every class of the run: the fixture every W5 packet's live tests run their version legs on.
 /// </summary>
 /// <remarks>
@@ -113,8 +113,8 @@ public sealed record MatrixVersion(int Major, string Image, bool Preview = false
 public sealed class PostgresVersionMatrix : IAsyncLifetime
 {
     /// <summary>
-    /// Every leg, oldest first. 15.19 to 18.6 are B0's pins. 19 runs its release candidate, as a supported leg that fails a
-    /// run (<see cref="MatrixVersion.Preview" /> is false); a later patch swaps the tag for 19's general-availability image.
+    /// Every leg, oldest first. 15.19 to 18.6 are B0's pins. 19 runs its released image, 19.0, as a supported leg that fails a
+    /// run (<see cref="MatrixVersion.Preview" /> is false).
     /// 14 left the matrix in 1.1, the month of its end of life: the studio still reads it and keeps its code paths, and nothing
     /// tests them. A future major's beta or release candidate goes in here with <c>Preview: true</c>.
     /// </summary>
@@ -124,7 +124,7 @@ public sealed class PostgresVersionMatrix : IAsyncLifetime
         new(16, "postgres:16.15-alpine"),
         new(17, "postgres:17.11-alpine"),
         new(18, "postgres:18.6-alpine"),
-        new(19, "postgres:19rc2-alpine"),
+        new(19, "postgres:19.0-alpine"),
     ];
 
     /// <summary>The supported majors, 15 to 19 - every leg that is not a preview - for a theory.</summary>

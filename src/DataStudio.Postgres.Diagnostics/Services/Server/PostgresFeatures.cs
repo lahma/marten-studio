@@ -12,7 +12,7 @@ namespace DataStudio.Postgres.Services.Server;
 /// <c>postgres:18.6-alpine</c> by the B0 spike (<c>B0-findings.md</c> §6 and its catalog diff, <c>matrix.sql</c> /
 /// <c>diff_matrix.py</c>, 2026-10-20) unless a member says otherwise; the 19 members are from the PostgreSQL 19 release
 /// notes (<see href="https://www.postgresql.org/docs/19/release-19.html" />, "as of 2026-10-09", read 2026-10-26),
-/// and the matrix runs 19's release candidate against them (<c>VersionMatrixLiveTests</c>).
+/// and the matrix runs 19's released image against them (<c>VersionMatrixLiveTests</c>).
 /// </para>
 /// <para>
 /// <b>Append-only.</b> A later packet adds a member through its brief, at the end of its version's block; a member is
@@ -256,7 +256,7 @@ internal enum PostgresFeature
     /// </summary>
     StatementsParallelWorkers,
 
-    // ---- 19 (release notes as of 2026-10-09; the matrix runs its release candidate) --------------------------------
+    // ---- 19 (release notes as of 2026-10-09; the matrix runs its released image) --------------------------------
 
     /// <summary>
     /// <c>stats_reset</c> in <c>pg_stat_all_tables</c>, <c>pg_stat_all_indexes</c> and <c>pg_statio_all_sequences</c>:

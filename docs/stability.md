@@ -61,13 +61,11 @@ These are about safety, not about compatibility, and no release trades them away
 | Dekaf (`DataStudio.Kafka.Dekaf`) | 1.x from 1.31.0; `UseDekaf()` refuses an older one and another major. A Wolverine 7 host keeps the Dekaf `WolverineFx.Kafka` brings (1.32.1 for 7.0.0-rc.9) | 1.31.0 on every build, and 1.33.0 in a pass of its own |
 | Apache Kafka | 3.9 and 4.x | `apache/kafka` 3.9.2 and 4.4.0, the classic consumer protocol on both and Kafka 4's own on 4.4.0 |
 | WolverineFx.Kafka (`DataStudio.Kafka.Wolverine`) | 7.x from 7.0.0-rc.9 (Wolverine 6 needs Data Studio 2); a Wolverine 7 listener needs Kafka 4.0 or later | 7.0.0-rc.9 |
-| PostgreSQL | 15 to 19; 14 and older are below the floor | every major from 15 to 19, 19 on its release candidate until its general availability |
+| PostgreSQL | 15 to 19; 14 and older are below the floor | every major from 15 to 19 |
 
 PostgreSQL 14 reached its upstream end of life on 2026-11-12, and the supported floor is 15 since 3.0.0-preview.9 and 2.0.7. 14 is out
 of the test matrix: every read the studio makes on 14 is still there, and health check S01 and the Overview say it is below the
-floor, but no release is tested against it, and a minor release may stop supporting it outright. PostgreSQL 19 is supported on its release
-candidate, and the matrix moves to its general-availability image in a later patch.
-
+floor, but no release is tested against it, and a minor release may stop supporting it outright.
 [docs/postgres-versions.md](postgres-versions.md) says what each version adds.
 
 Any release may raise the Marten and Npgsql floors (they are Marten 10.0.0-rc.6 and Npgsql 9.0.4 today): a host that is

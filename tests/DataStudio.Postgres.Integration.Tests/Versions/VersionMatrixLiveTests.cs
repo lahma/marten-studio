@@ -13,7 +13,7 @@ using DataStudio.Postgres.Services.Server;
 namespace DataStudio.Postgres.Integration.Tests.Versions;
 
 /// <summary>
-/// The studio's core reads on PostgreSQL 15 to 19 (19 on its release candidate until its general-availability image): every one of the shared
+/// The studio's core reads on PostgreSQL 15 to 19 (19 on its released image, 19.0): every one of the shared
 /// studio's health checks - the regular and the statement checks; it has no deeper ones, and the Marten module's checks are not
 /// in the matrix - ends read, not applicable or not checked, never failed, never on an unknown column, function, relation
 /// or syntax, as the application's role and as a role with no grant at all, and C01 judges the host's pool; every
@@ -25,7 +25,7 @@ namespace DataStudio.Postgres.Integration.Tests.Versions;
 /// <para>
 /// <b>A preview leg reports, and never fails.</b> A finding on a leg whose <see cref="MatrixVersion.Preview" /> is set is
 /// written to the test's output and the row is skipped with it as the reason, so a run on CI stays green while the report
-/// says what that major broke. 19 is not one since 1.1: its release candidate is a supported leg and its findings fail the
+/// says what that major broke. 19 is not one since 1.1: it is a supported leg and its findings fail the
 /// run. The mechanism stays for the next major's beta.
 /// </para>
 /// <para>
@@ -238,18 +238,18 @@ public class VersionMatrixLiveTests(PostgresVersionMatrix matrix)
     }
 
     /// <summary>
-    /// 1.1: 19 is a supported leg on its release candidate (it fails a run), 14 has left, and a leg is a preview only when it
-    /// says so - never because of what its tag looks like.
+    /// 1.1: 19 is a supported leg (it fails a run), 14 has left, and a leg is a preview only when it says so - never because
+    /// of what its tag looks like. 19 runs its released image, 19.0, since 3.0.0-preview.9.
     /// </summary>
     [Fact]
     public void The_matrix_is_15_to_19_and_only_a_leg_that_says_so_is_a_preview()
     {
         PostgresVersionMatrix.Versions.Select(static x => x.Major).Should().Equal(15, 16, 17, 18, 19);
-        PostgresVersionMatrix.Versions.Should().OnlyContain(static x => !x.Preview, "19's release candidate is a supported leg, not a preview");
-        PostgresVersionMatrix.Versions.Single(static x => x.Major == 19).Tag.Should().Be("19rc2-alpine");
+        PostgresVersionMatrix.Versions.Should().OnlyContain(static x => !x.Preview, "19 is a supported leg, not a preview");
+        PostgresVersionMatrix.Versions.Single(static x => x.Major == 19).Tag.Should().Be("19.0-alpine");
 
-        new MatrixVersion(19, "postgres:19rc2-alpine").Preview.Should().BeFalse("a release candidate's tag does not make a leg a preview");
-        new MatrixVersion(19, "postgres:19rc2-alpine", Preview: true).Preview.Should().BeTrue("a leg says so itself");
+        new MatrixVersion(19, "postgres:19rc3-alpine").Preview.Should().BeFalse("a release candidate's tag does not make a leg a preview");
+        new MatrixVersion(19, "postgres:19rc3-alpine", Preview: true).Preview.Should().BeTrue("a leg says so itself");
     }
 
     /// <summary>
