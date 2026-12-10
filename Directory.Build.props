@@ -31,7 +31,7 @@
        builds with, and so the tag its health docs links point at - and VersionFallbackTests holds it to CHANGELOG.md's top
        version. -->
   <PropertyGroup>
-    <VersionPrefix>2.0.6</VersionPrefix>
+    <VersionPrefix>2.0.7</VersionPrefix>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -50,7 +50,7 @@
     <PackageReleaseNotes>What changed in each release: https://github.com/lahma/marten-studio/blob/main/CHANGELOG.md</PackageReleaseNotes>
     <!-- Package validation compares each shipped package with the last release on nuget.org (EnablePackageValidation is on in each shipped
          project). The pull request that lands a release's CHANGELOG section moves it to the release before that one. -->
-    <PackageValidationBaselineVersion>2.0.5</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>2.0.6</PackageValidationBaselineVersion>
   </PropertyGroup>
 
 </Project>
