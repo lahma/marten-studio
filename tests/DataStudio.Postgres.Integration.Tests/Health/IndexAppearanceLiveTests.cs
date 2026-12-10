@@ -42,7 +42,7 @@ public class IndexAppearanceLiveTests(PostgresVersionMatrix matrix)
     public async Task An_index_created_while_the_advisor_watches_is_judged_from_the_sweep_that_saw_it(int major)
     {
         const string schema = "ps_health_ix3";
-        MatrixServer server = await matrix.IsolatedServerAsync(major, "ix3-appears");
+        MatrixServer server = await matrix.IsolatedServerAsync(major, "ix3");
         server.SkipIfUnavailable();
 
         ManualClock clock = new(Covering);
@@ -107,7 +107,7 @@ public class IndexAppearanceLiveTests(PostgresVersionMatrix matrix)
     {
         const string schema = "ps_health_ix3s";
         const string role = "ps_health_ix3s_reader";
-        MatrixServer server = await matrix.IsolatedServerAsync(major, "ix3-statement");
+        MatrixServer server = await matrix.IsolatedServerAsync(major, "ix3");
         server.SkipIfUnavailable();
 
         await ExecuteAsync(
