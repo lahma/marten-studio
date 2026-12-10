@@ -115,6 +115,63 @@ public sealed class UnusedIndexWatchTests
         Sampled(facts).Where(static x => x.Remembered).Select(static x => x.Series).Should().Equal("tables.index-watch:16385");
     }
 
+    [Fact]
+    public void The_horizon_is_raised_past_the_newest_row_the_read_saw()
+    {
+        // A transaction older than the index, still running, holds the snapshot's horizon at 5,000 while the index's row is 5,100.
+        UnusedIndexFacts facts = FactsOf([Unscanned("held", 16_385, 5_100), Unscanned("below", 16_386, 4_000)]);
+
+        Sampled(facts).Single(static x => x.Series == UnusedIndexCheck.HorizonSeries).Value.Should().Be(5_101);
+    }
+
+    [Fact]
+    public void A_horizon_above_every_row_is_the_snapshots_own()
+    {
+        UnusedIndexFacts facts = FactsOf([Unscanned("a", 16_385, 4_999), Unscanned("frozen", 16_386, null)]);
+
+        Sampled(facts).Single(static x => x.Series == UnusedIndexCheck.HorizonSeries).Value.Should().Be(5_000);
+    }
+
+    [Fact]
+    public void A_locked_tables_row_raises_the_horizon_too()
+    {
+        UnusedIndexFacts facts = FactsOf([Unscanned("a", 16_385, 4_000)]) with { LockedIndexes = [Index(Orders, Unscanned("locked", 16_390, 5_300))] };
+
+        Sampled(facts).Single(static x => x.Series == UnusedIndexCheck.HorizonSeries).Value.Should().Be(5_301);
+    }
+
+    [Fact]
+    public void An_index_a_sweep_saw_behind_an_older_running_transaction_is_not_sighted_by_the_next_sweep_and_a_later_one_is()
+    {
+        HealthHistory history = new();
+
+        // Sweep 1: the snapshot's horizon is 5,000, held back by a transaction that began before old_idx (row 5,100) was created.
+        UnusedIndexFacts first = FactsOf([Unscanned("old_idx", 16_385, 5_100)]);
+        Sweep(history, At(first, TimeSpan.Zero, history));
+
+        // Sweep 2, with that transaction still running: old_idx is not "appeared", new_idx (row 5,200) is.
+        UnusedIndexFacts second = At(FactsOf([Unscanned("old_idx", 16_385, 5_100), Unscanned("new_idx", 16_386, 5_200)]), TimeSpan.FromMinutes(2), history);
+
+        second.PreviousHorizon.Should().Be(5_101);
+        Sampled(second).Where(static x => x.Remembered).Select(static x => x.Series).Should().Equal("tables.index-watch:16386");
+    }
+
+    [Fact]
+    public void A_CREATE_INDEX_still_running_behind_a_committed_newer_index_reads_as_present_an_accepted_limit()
+    {
+        // The accepted limit: idx_slow's CREATE INDEX (row 5,300) was still running at sweep 1 while idx_quick (5,400) had committed,
+        // so sweep 1's horizon is 5,401 and idx_slow reads as present before it.
+        UnusedIndexFacts first = FactsOf([Unscanned("idx_quick", 16_385, 5_400)]);
+        Sampled(first).Single(static x => x.Series == UnusedIndexCheck.HorizonSeries).Value.Should().Be(5_401);
+
+        UnusedIndexFacts second = FactsOf([Unscanned("idx_quick", 16_385, 5_400), Unscanned("idx_slow", 16_386, 5_300), Unscanned("idx_concurrent", 16_387, 5_402)]) with
+        {
+            PreviousHorizon = 5_401,
+        };
+
+        Sampled(second).Where(static x => x.Remembered).Select(static x => x.Series).Should().Equal("tables.index-watch:16387");
+    }
+
     // ---- Evaluate, through a real history ----
 
     /// <summary>Records <paramref name="facts" />' sample in <paramref name="history" /> as the sweep does, and returns the evaluation of the sweep.</summary>

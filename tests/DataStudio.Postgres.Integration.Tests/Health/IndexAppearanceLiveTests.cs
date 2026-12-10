@@ -15,8 +15,8 @@ namespace DataStudio.Postgres.Integration.Tests.Health;
 /// </summary>
 /// <remarks>
 /// <b>A server of its own.</b> An index is dated against the oldest transaction running anywhere on the server, so a transaction
-/// another class holds open - the shared container runs several at once - would make an old index look new. That is the rule's
-/// caution, and a test cannot assert "not new" on a server it shares.
+/// another class holds open - the shared container runs several at once - would make a test's own transaction ids unpredictable, and a
+/// test cannot assert "new" or "not new" on a server it shares. The class holds one transaction open itself, to prove the rule survives it.
 /// </remarks>
 public class IndexAppearanceLiveTests(PostgresVersionMatrix matrix)
 {
@@ -30,6 +30,11 @@ public class IndexAppearanceLiveTests(PostgresVersionMatrix matrix)
     /// Sweep 1 sees <c>old_idx</c>, which keeps today's rule. <c>new_idx</c> is created and nothing scans it; sweep 2, two minutes on,
     /// sees it appear and does not judge it, and says so. Eight days on, sweep 3 judges it from the sweep that first saw it.
     /// </summary>
+    /// <remarks>
+    /// <b>The regression step</b> (REVIEW-IX-3 B1): an idle-in-transaction session that holds a transaction id, opened before <c>old_idx</c> is
+    /// created, is held across all three sweeps. It holds the snapshot's horizon below <c>old_idx</c>'s row, which once made sweep 2 read
+    /// <c>old_idx</c> as appeared and withhold it for 7 days.
+    /// </remarks>
     [PostgresTheory]
     [InlineData(15)]
     [InlineData(18)]
@@ -43,6 +48,14 @@ public class IndexAppearanceLiveTests(PostgresVersionMatrix matrix)
         ManualClock clock = new(Covering);
         await server.ExecuteAsync("create schema if not exists " + schema, cancellationToken: Token);
         await using StudioHost host = Host(server, schema, clock);
+
+        // An idle-in-transaction session holding a transaction id from before old_idx exists, held across every sweep below.
+        await using NpgsqlConnection holder = await server.OpenAsync(cancellationToken: Token);
+        await using NpgsqlTransaction held = await holder.BeginTransactionAsync(Token);
+        await using (NpgsqlCommand assign = new("select pg_catalog.pg_current_xact_id()::text", holder, held))
+        {
+            await assign.ExecuteScalarAsync(Token);
+        }
 
         await ExecuteAsync(
             server,
@@ -63,7 +76,7 @@ public class IndexAppearanceLiveTests(PostgresVersionMatrix matrix)
 
         HealthReport second = await ReportAsync(host);
         OnTable(second, "T05", schema + ".orders").Should().ContainSingle().Which.Finding.Subject.Should().Be(schema + ".orders.old_idx",
-            "new_idx appeared since the previous sweep, and old_idx did not");
+            "new_idx appeared since the previous sweep, and old_idx did not - though the held transaction is older than old_idx");
         second.Checks.Single(static x => x.Code == "T05").Note.Should().Contain("1 index nothing has scanned is not judged yet");
 
         // 3. Watched for more than 7 days: judged, from the sweep that first saw it.

@@ -310,8 +310,9 @@ read "No query has used it in 30 days of statistics", though it has had two days
 index: its `pg_class` row's `xmin` is a transaction number, not a time, and turning it into one needs `track_commit_timestamp`,
 which is off by default. A `REINDEX CONCURRENTLY` swaps in a new OID and copies the counters, and a plain `REINDEX` keeps both,
 so only a created or re-created index has a short window. So the advisor dates an index by its own history: each sweep records
-the oldest transaction still running when it read the indexes, and an index whose row was written at or after the previous
-sweep's record appeared since. An index nothing has scanned that the advisor first saw less than 7 days ago is not reported,
+the oldest transaction still running when it read the indexes, raised past the newest index it saw, and an index whose row was
+written at or after the previous sweep's record appeared since. (Raised, because a transaction older than an index that is still
+running holds that record back, and an index a sweep saw must never read as having appeared since it.) An index nothing has scanned that the advisor first saw less than 7 days ago is not reported,
 and the row counts them: "1 index nothing has scanned is not judged yet: the advisor first saw it less than 7 days ago, and
 nothing records when an index was created, so it is judged once it has been watched for 7 days." Once it has been watched for 7
 days it is judged, the finding says "No query has used it since ..., when the advisor first saw it", and its evidence adds
@@ -323,7 +324,8 @@ first swept the database - the commonest case, an index a deploy adds as the app
 memory and is gone with a restart - nor one created while the database's history was gone (a restart, or past the 64 databases
 the advisor remembers). Such an index is judged on the counters' whole window, and every T05 finding says so. The rule is
 cautious where an index's row was written again (a plain `REINDEX`, `REINDEX CONCURRENTLY`, a rename, `ALTER INDEX ... SET`),
-which are each watched afresh for 7 days, and where an hours-long transaction holds the horizon back. [T04](#t04-redundant-index)
+which are each watched afresh for 7 days. An index whose `CREATE INDEX` was still running at a sweep, behind an index with a higher id
+that had already committed, is not seen to appear and is judged on the counters' whole window; `CREATE INDEX CONCURRENTLY` is still caught. [T04](#t04-redundant-index)
 may still call a scanned `(a)` redundant to a young `(a, b)` T05 does not judge yet; once `(a)` is dropped, `(a, b)` takes its
 queries and is scanned.
 
