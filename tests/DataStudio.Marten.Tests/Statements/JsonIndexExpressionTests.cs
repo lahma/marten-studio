@@ -115,8 +115,8 @@ public class JsonIndexExpressionTests
         MartenDeclaredIndex index = table.Indexes.Single(static x => x.Computed);
 
         JsonIndexExpression.Keys(index.Definition).Should().HaveCount(2);
-        JsonIndexExpression.Normalize(JsonIndexExpression.LeadingKey(index, conjoined: false)!).Should().Be("tenant_id");
-        JsonIndexExpression.Normalize(JsonIndexExpression.LeadingKey(index, conjoined: true)!).Should().Be("data->>'Color'");
+        JsonIndexExpression.Normalize(JsonIndexExpression.LeadingKey(index, skipTenantId: false)!).Should().Be("tenant_id");
+        JsonIndexExpression.Normalize(JsonIndexExpression.LeadingKey(index, skipTenantId: true)!).Should().Be("data->>'Color'");
         table.Info.TenancyStyle.Should().Be(JasperFx.MultiTenancy.TenancyStyle.Conjoined);
 
         JsonIndexExpression.LeadingKey(new MartenDeclaredIndex("x", "x", false), true).Should().BeNull();
@@ -213,14 +213,37 @@ public class JsonIndexExpressionTests
         JsonIndexExpression.Predicate(definition).Should().Be(expected);
     }
 
+    [Theory]
+    [InlineData("(((d.tenant_id)::text = $1) AND ((d.data ->> 'Name'::text) = $2))", true)]
+    [InlineData("(\"tenant_id\" = ANY ($1))", true)]
+    [InlineData("((d.data ->> 'Name'::text) = $1)", false)]
+    [InlineData("((d.data ->> 'Name'::text) = 'tenant_id')", false)]
+    [InlineData("((d.data ->> 'tenant_id'::text) = $1)", false)]
+    [InlineData("((d.tenant_id)::text <> $1)", false)]
+    [InlineData("((d.tenant_id)::text IS NOT NULL)", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void TestsTenantId_reads_a_comparison_of_the_column_among_the_conjuncts(string? conditions, bool expected) =>
+        JsonIndexExpression.TestsTenantId(conditions).Should().Be(expected);
+
+    [Fact]
+    public void TestsTenantId_reads_a_filter_of_any_length_without_scanning_it()
+    {
+        string huge = "((d.tenant_id)::text = $1) AND " + string.Join(" AND ", Enumerable.Repeat("((d.data ->> 'a'::text) = $2)", 1_000_000 / 30));
+
+        huge.Length.Should().BeGreaterThan(900_000);
+        JsonIndexExpression.TestsTenantId(huge).Should().BeFalse("past the cap there are no conjuncts, so the scan is not judged to test it");
+        JsonIndexExpression.TestsTenantId("((d.tenant_id)::text = $1) AND ((d.data ->> 'a'::text) = $2)").Should().BeTrue();
+    }
+
     [Fact]
     public void LeadingKey_and_Implies_have_string_overloads()
     {
         const string tenant = "CREATE INDEX i ON public.t USING btree (tenant_id, ((data ->> 'Name'::text)))";
 
-        JsonIndexExpression.LeadingKey(tenant, conjoined: true).Should().Be("((data ->> 'Name'::text))");
-        JsonIndexExpression.LeadingKey(tenant, conjoined: false).Should().Be("tenant_id");
-        JsonIndexExpression.LeadingKey("nothing", conjoined: true).Should().BeNull();
+        JsonIndexExpression.LeadingKey(tenant, skipTenantId: true).Should().Be("((data ->> 'Name'::text))");
+        JsonIndexExpression.LeadingKey(tenant, skipTenantId: false).Should().Be("tenant_id");
+        JsonIndexExpression.LeadingKey("nothing", skipTenantId: true).Should().BeNull();
 
         JsonIndexExpression.Implies("((NOT d.mt_deleted) AND (x = 1))", "mt_deleted = false").Should().BeTrue();
         JsonIndexExpression.Implies("(x = 1)", "mt_deleted = false").Should().BeFalse();

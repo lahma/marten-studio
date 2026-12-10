@@ -37,6 +37,7 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
         Filter read = FilterOf(filter, info);
 
         IReadOnlyList<StoreIndex> onTable = [.. indexesOnTable.Select(static x => new StoreIndex(x.Row.Name, x.Row.Definition))];
+        bool testsTenantId = info.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined && JsonIndexExpression.TestsTenantId(filter);
         List<HealthIndexVerdict> verdicts = [];
 
         for (int i = 0; i < read.Members.Count; i++)
@@ -45,10 +46,10 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
 
             // A use of the JSON is judged by the expression the filter compares; a duplicated column by its name, as the Query page does.
             IndexVerdict verdict = read.Operands[i] is { } operand
-                ? IndexAdvisor.EvaluateOperand(info, onTable, operand, filter)
+                ? IndexAdvisor.EvaluateOperand(info, onTable, operand, filter, testsTenantId)
                 : predicate is DocumentPredicate.FieldCompare byName && info.FindDuplicated(byName.Path) is { } column
-                    ? IndexAdvisor.EvaluateDuplicatedColumn(info, onTable, column)
-                    : IndexAdvisor.Evaluate(info, onTable, predicate);
+                    ? IndexAdvisor.EvaluateDuplicatedColumn(info, onTable, column, testsTenantId)
+                    : IndexAdvisor.Evaluate(info, onTable, predicate, testsTenantId);
 
             if (verdict.Level != IndexVerdictLevel.Green && verdict.Suggestion is { } suggestion)
             {
@@ -66,7 +67,7 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
     {
         /// <summary>
         /// What each of <see cref="Members" /> compares, in the same order: the expression the filter wrote around a use of the JSON, or
-        /// <see langword="null" /> for a duplicated column found by its name, which is judged by <see cref="IndexAdvisor.Evaluate(DocumentTableInfo, IReadOnlyList{StoreIndex}, DocumentPredicate)" />.
+        /// <see langword="null" /> for a duplicated column found by its name, which is judged by <see cref="IndexAdvisor.Evaluate(DocumentTableInfo, IReadOnlyList{StoreIndex}, DocumentPredicate, bool)" />.
         /// </summary>
         public IReadOnlyList<JsonOperand?> Operands { get; init; } = [];
     }

@@ -51,6 +51,17 @@ public class MartenStatementPlanAdvisorTests
         Advise(table, "((d.data #>> '{Color}'::text[]) = $1)", Index(table, "((data #>> '{Color}'::text[]))")).Verdicts.Should().BeEmpty();
     }
 
+    /// <summary>REVIEW-PL-4 F1: T02 counts a tenant-led index only for a scan whose filter tests <c>tenant_id</c>.</summary>
+    [Fact]
+    public void A_tenant_led_index_serves_a_conjoined_types_scan_only_when_its_filter_tests_tenant_id()
+    {
+        StudioTable table = Table(static o => o.Schema.For<PlanDoc>().MultiTenanted());
+        IndexFacts led = Index(table, "tenant_id, ((data ->> 'Color'::text))");
+
+        Advise(table, "(((d.tenant_id)::text = $1) AND ((d.data ->> 'Color'::text) = $2))", led).Verdicts.Should().BeEmpty();
+        Advise(table, "((d.data ->> 'Color'::text) = $1)", led).Verdicts.Should().ContainSingle();
+    }
+
     [Fact]
     public void A_duplicated_member_read_from_the_JSON_gives_no_verdict_and_names_that_subject()
     {

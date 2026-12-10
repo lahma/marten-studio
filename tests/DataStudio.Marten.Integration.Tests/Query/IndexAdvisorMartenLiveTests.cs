@@ -337,6 +337,49 @@ public class IndexAdvisorMartenLiveTests(MartenAdvisorServer server, PostgresFix
         DataStudio.Marten.Services.Query.IndexAdvisor.Evaluate(table, await IndexesAsync(schema), predicate).Level.Should().Be(IndexVerdictLevel.Green);
     }
 
+    /// <summary>
+    /// REVIEW-PL-4 F1: Marten 10 leads a conjoined type's indexes with <c>tenant_id</c>, and the Documents search across all tenants adds no
+    /// <c>tenant_id</c> test. Before Postgres 18's skip scan such a search cannot use the index, so its verdict is not green; with a tenant in
+    /// scope it is.
+    /// </summary>
+    [PostgresFact]
+    public async Task A_tenant_led_index_is_green_for_the_Documents_search_only_with_a_tenant_in_scope()
+    {
+        if (!DockerAvailability.IsAvailable)
+        {
+            return;
+        }
+
+        const string schema = "adv_pl4_tenant";
+
+        await using ServiceProvider provider = await HostAsync(schema, static o => o.Schema.For<AdviceLiveDoc>().MultiTenanted().Duplicate(x => x.Name));
+
+        IDocumentStore store = provider.GetRequiredService<IDocumentStore>();
+        DocumentTableInfo table = DocumentTableInfo.FromDocumentType(store.Options.FindOrResolveDocumentType(typeof(AdviceLiveDoc)));
+        DocumentPredicate predicate = new DocumentPredicate.FieldCompare(["Name"], ComparisonOperator.Equal, new SearchValue.Text("n5"));
+
+        // What Marten 10 does for an index it leads with tenant_id (a computed index under StartIndexesByTenantId), on the duplicated column, made by hand.
+        await using (NpgsqlConnection create = await fixture.OpenAsync(Token))
+        {
+            await using NpgsqlCommand ddl = new(
+                "drop index " + schema + ".mt_doc_advicelivedoc_idx_name; create index ix_pl4_tenant_name on " + TableOf(schema) + " (tenant_id, name); analyze " + TableOf(schema), create);
+            await ddl.ExecuteNonQueryAsync(Token);
+        }
+
+        IReadOnlyList<StoreIndex> indexes = await IndexesAsync(schema);
+
+        indexes.Should().Contain(static x => x.Definition.Contains("(tenant_id, name)", StringComparison.Ordinal));
+
+        DataStudio.Marten.Services.Query.IndexAdvisor.Evaluate(table, indexes, [predicate]).Worst.Should().NotBe(IndexVerdictLevel.Green, "no tenant is in scope");
+        DataStudio.Marten.Services.Query.IndexAdvisor.Evaluate(table, indexes, [predicate], tenantInScope: true).Worst.Should().Be(IndexVerdictLevel.Green);
+
+        // With the tenant the index is the plan's choice. Without it the planner may still walk the whole index on a small table, which is
+        // why the verdict above is a rule about what the index is for, not a promise about this plan.
+        string withTenant = await ExplainAsync(DocumentQueryBuilder.BuildList(table, new DocumentListQuery { Predicates = [predicate], PageSize = 50, TenantId = "*DEFAULT*" }));
+
+        withTenant.Should().Contain("ix_pl4_tenant_name");
+    }
+
     [PostgresFact]
     public async Task A_LIKE_prefix_mask_is_applied_without_a_rebuild_and_is_used_by_a_prefix()
     {
