@@ -2,6 +2,16 @@
 
 The ninth preview of 3.0.
 
+- **Marten module, Documents:** sorting by a member the store's mapping declares orders by its value, as Marten's own `OrderBy` does:
+  numbers by number (`9` before `10`), dates by time, a Guid as a uuid. A computed index the store declares on the member
+  (`Index(x => x.Number)`) serves an ascending sort, and the sort's verdict turns green: measured on a million documents, a first page went
+  from about 0.6 s to 5 ms, the next page by its cursor from 0.7 s to 4 ms, and a page at offset 10,000 from 1 s to 30 ms. Documents without
+  the member stay last in either direction, so a descending sort still reads and sorts the whole collection, at about the cost it had, and
+  its verdict says so. A path Marten has no member for sorts as text, as before. If a document holds a value that is not of its member's
+  type, the page compares and sorts as text, as before, and says so.
+- **Fix, Marten module, Documents:** a sort by a duplicated member's JSON column (`json:Number`) orders by the member's column, by value and
+  through the column's index; it sorted the JSON text (`10` before `9`), which no index serves, under a verdict that called the sort
+  indexed (every release since 0.1).
 - **Marten module, Documents:** the search compares a member the store's mapping declares the way Marten writes it: the same JSON
   operators, the member's own type, and Marten's date functions where an index uses them. A computed index the store declares
   (`Index(x => x.Email)`) now serves the search, and the index verdict turns green; measured on a million documents, a one-row search went
