@@ -827,6 +827,117 @@ public class TableRowLiveTests(TableRowLiveTests.Fixture fixture) : IClassFixtur
         }
     }
 
+    /// <summary>
+    /// FK-6: a text column whose only index is <c>(code COLLATE "C")</c> is read in the column's own collation, which that index is not in - so the search is red and withheld, and the
+    /// row read's statement, planned generically, is a sequential scan; rebuilt in the column's own collation it is green. A <c>!=</c> search on an indexed column is red and withheld too.
+    /// </summary>
+    [PostgresFact]
+    public async Task An_index_in_another_collation_than_the_columns_serves_no_search_and_a_not_equal_search_is_withheld()
+    {
+        await fixture.ExecuteAsync(
+            """
+            drop table if exists legacy.coll_probe;
+            create table legacy.coll_probe (id int primary key, code text, parent_id int);
+            insert into legacy.coll_probe select g, 'k' || g, g % 100 from generate_series(1, 20000) g;
+            create index coll_probe_code on legacy.coll_probe (code collate "C");
+            create index coll_probe_parent on legacy.coll_probe (parent_id);
+            analyze legacy.coll_probe;
+            """);
+
+        try
+        {
+            await using RowsHost host = fixture.Host(static options => options.ExactCountThreshold = 10);
+
+            (await ReadIndexAsync("coll_probe_code")).KeyInColumnCollation.Should().Equal(false);
+            (await ReadIndexAsync("coll_probe_parent")).KeyInColumnCollation.Should().Equal(true);
+
+            TableRowPage withheld = await host.RowsAsync(x => x.ListRowsAsync(
+                RowsHost.Scope, "legacy", "coll_probe", new TableRowRequest { Filter = "code = k7" }, Token));
+
+            withheld.State.Should().Be(TableRowPageState.Withheld, withheld.Error?.Sentence ?? withheld.Reason);
+            withheld.Verdict.FilterLevel.Should().Be(IndexVerdictLevel.Red);
+            withheld.Verdict.Chips[0].Reason.Should().Contain("in another collation than the column's own");
+            withheld.Columns.Single(static x => x.Name == "code").Index.Should().Be(IndexVerdictLevel.Red);
+            (await ExplainGenericAsync(withheld, "100", "'k7'", "51")).Should().Contain("Seq Scan").And.NotContain("coll_probe_code");
+
+            (await host.RowsAsync(x => x.ListRowsAsync(RowsHost.Scope, "legacy", "coll_probe", new TableRowRequest { SortColumn = "code" }, Token)))
+                .State.Should().Be(TableRowPageState.Withheld, "an ORDER BY sorts in the column's collation too");
+
+            await fixture.ExecuteAsync("drop index legacy.coll_probe_code; create index coll_probe_code on legacy.coll_probe (code); analyze legacy.coll_probe;");
+
+            (await ReadIndexAsync("coll_probe_code")).KeyInColumnCollation.Should().Equal(true);
+
+            // The catalog read is cached for a host's life: the rebuilt index is seen by a host of its own.
+            await using RowsHost after = fixture.Host(static options => options.ExactCountThreshold = 10);
+
+            TableRowPage served = await after.RowsAsync(x => x.ListRowsAsync(
+                RowsHost.Scope, "legacy", "coll_probe", new TableRowRequest { Filter = "code = k7" }, Token));
+
+            served.State.Should().Be(TableRowPageState.Loaded, served.Error?.Sentence ?? served.Reason);
+            served.Verdict.FilterLevel.Should().Be(IndexVerdictLevel.Green);
+            (await ExplainGenericAsync(served, "100", "'k7'", "51")).Should().Contain("coll_probe_code");
+
+            TableRowPage notEqual = await after.RowsAsync(x => x.ListRowsAsync(
+                RowsHost.Scope, "legacy", "coll_probe", new TableRowRequest { Filter = "parent_id != 7" }, Token));
+
+            notEqual.State.Should().Be(TableRowPageState.Withheld, notEqual.Error?.Sentence ?? notEqual.Reason);
+            notEqual.Verdict.FilterLevel.Should().Be(IndexVerdictLevel.Red);
+            notEqual.Verdict.Chips[0].Reason.Should().Be("A not-equal comparison matches all but one value; no index serves it, so it reads every row.");
+        }
+        finally
+        {
+            await fixture.ExecuteAsync("drop table if exists legacy.coll_probe");
+        }
+
+        async Task<CatalogIndex> ReadIndexAsync(string name)
+        {
+            await using NpgsqlConnection connection = await fixture.OpenAsync();
+            await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(Token);
+
+            CatalogRelationDetail detail = (await DatabaseCatalogQueries.ReadRelationDetailAsync(connection, transaction, "legacy", "coll_probe", 30, Token))!;
+
+            return detail.Indexes.Single(x => x.Name == name);
+        }
+
+        async Task<string> ExplainGenericAsync(TableRowPage page, params string[] values)
+        {
+            string sql = page.Sql;
+
+            for (int i = 0; i < page.ParameterNames.Count; i++)
+            {
+                sql = sql.Replace(page.ParameterNames[i], "$" + (i + 1).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            }
+
+            await using NpgsqlConnection connection = await fixture.OpenAsync();
+            await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(Token);
+
+            await using (NpgsqlCommand setup = new("set local plan_cache_mode = force_generic_plan", connection, transaction))
+            {
+                await setup.ExecuteNonQueryAsync(Token);
+            }
+
+            await using (NpgsqlCommand prepare = new("prepare coll_probe_read as " + sql, connection, transaction))
+            {
+                await prepare.ExecuteNonQueryAsync(Token);
+            }
+
+            List<string> plan = [];
+
+            await using (NpgsqlCommand explain = new("explain execute coll_probe_read(" + string.Join(", ", values) + ")", connection, transaction))
+            await using (NpgsqlDataReader reader = await explain.ExecuteReaderAsync(Token))
+            {
+                while (await reader.ReadAsync(Token))
+                {
+                    plan.Add(reader.GetString(0));
+                }
+            }
+
+            await transaction.RollbackAsync(Token);
+
+            return string.Join('\n', plan);
+        }
+    }
+
     private static int Ordinal(TableRowPage page, string column) =>
         page.Columns.Select(static (x, i) => (x.Name, i)).Single(x => x.Name == column).i;
 }

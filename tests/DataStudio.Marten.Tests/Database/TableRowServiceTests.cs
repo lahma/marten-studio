@@ -531,15 +531,8 @@ public class TableRowServiceTests
     private static (IndexVerdictLevel Level, string Reason) Verdict(string filter, string? sortColumn, params CatalogIndex[] indexes)
     {
         CatalogRelationDetail detail = TableRowTestData.Detail(TableRowTestData.Relation(), indexes);
-        IReadOnlyList<DatabaseColumnInfo> columns =
-        [
-            TableRowTestData.Column("id", "bigint", 1, nullable: false),
-            TableRowTestData.Column("a", "bigint", 2),
-            TableRowTestData.Column("b", "bigint", 3),
-            TableRowTestData.Column("parent_id", "bigint", 4),
-        ];
 
-        RowFilterParse parse = RowFilterGrammar.Parse(filter, columns);
+        RowFilterParse parse = RowFilterGrammar.Parse(filter, Columns);
         RowFilterVerdict verdict = TableRowService.BuildVerdict(detail, null, parse, sortColumn, TableRowPagingMode.Offset);
 
         SearchChip chip = sortColumn is null ? verdict.Chips[0] : verdict.Chips[^1];
@@ -553,10 +546,155 @@ public class TableRowServiceTests
     [InlineData("parent_id = 7")]
     [InlineData("parent_id >= 7")]
     [InlineData("parent_id < 7")]
-    [InlineData("parent_id != 7")]
     [InlineData("parent_id is:notnull")]
     public void A_search_that_compares_the_column_is_green_through_a_partial_index_that_leaves_out_only_NULLs(string filter) =>
         Verdict(filter, null, Partial("child_parent_id", "parent_id", ["parent_id"])).Should().Be((IndexVerdictLevel.Green, OneColumnGreen));
+
+    private const string NotEqualRed = "A not-equal comparison matches all but one value; no index serves it, so it reads every row.";
+
+    /// <summary>FK-6 decision 6 moves FK-2's former <c>parent_id != 7</c> case here on purpose: a b-tree cannot answer <c>&lt;&gt;</c>, so the term is red whichever index leads (not a loosened assertion).</summary>
+    [Theory]
+    [InlineData("parent_id != 7")]
+    [InlineData("parent_id <> 7")]
+    public void A_not_equal_search_is_red_whichever_index_leads_with_the_column(string filter)
+    {
+        Verdict(filter, null, Partial("child_parent_id", "parent_id", ["parent_id"])).Should().Be((IndexVerdictLevel.Red, NotEqualRed));
+        Verdict(filter, null, Plain("child_parent_id", "parent_id")).Should().Be((IndexVerdictLevel.Red, NotEqualRed));
+        Verdict(filter, null).Should().Be((IndexVerdictLevel.Red, NotEqualRed), "with no index at all it says the same");
+    }
+
+    [Fact]
+    public void A_not_equal_term_still_lets_the_partial_index_serve_a_term_that_compares_the_column()
+    {
+        CatalogRelationDetail detail = TableRowTestData.Detail(TableRowTestData.Relation(), Partial("child_parent_id", "parent_id", ["parent_id"]));
+        RowFilterParse parse = RowFilterGrammar.Parse("parent_id != 7 parent_id >= 3", Columns);
+
+        RowFilterVerdict verdict = TableRowService.BuildVerdict(detail, null, parse, null, TableRowPagingMode.Offset);
+
+        verdict.Chips[0].Level.Should().Be(IndexVerdictLevel.Red);
+        verdict.Chips[0].Reason.Should().Be(NotEqualRed);
+        verdict.Chips[1].Should().Match<SearchChip>(x => x.Level == IndexVerdictLevel.Green && x.Reason == OneColumnGreen, "the != term compares the column too, and never matches a NULL");
+        verdict.FilterLevel.Should().Be(IndexVerdictLevel.Red, "the filter is as red as its worst term");
+    }
+
+    [Fact]
+    public void A_not_equal_search_on_a_large_relation_waits_for_Run_anyway()
+    {
+        CatalogRelationDetail detail = TableRowTestData.Detail(TableRowTestData.Relation(estimatedRows: 5_000_000), Plain("child_parent_id", "parent_id"));
+        RowFilterParse parse = RowFilterGrammar.Parse("parent_id != 7", Columns);
+        RowFilterVerdict verdict = TableRowService.BuildVerdict(detail, null, parse, null, TableRowPagingMode.Offset);
+
+        TableRowService.ShouldWithhold(detail.Relation, verdict, 100_000, DataStudio.Marten.Services.MartenText.Instance).Should().Contain("Run anyway");
+        TableRowService.ShouldWithhold(
+                TableRowTestData.Relation(estimatedRows: 50),
+                verdict,
+                100_000,
+                DataStudio.Marten.Services.MartenText.Instance)
+            .Should().BeNull("a small relation is read whatever the verdict");
+    }
+
+    // ---------------------------------------------------------------------------------------------------
+    // FK-6: an index counts only in the column's own collation
+    // ---------------------------------------------------------------------------------------------------
+
+    private static readonly IReadOnlyList<DatabaseColumnInfo> Columns =
+    [
+        TableRowTestData.Column("id", "bigint", 1, nullable: false),
+        TableRowTestData.Column("a", "bigint", 2),
+        TableRowTestData.Column("b", "bigint", 3),
+        TableRowTestData.Column("parent_id", "bigint", 4),
+        TableRowTestData.Column("code", "text", 5),
+    ];
+
+    private static CatalogIndex Plain(string name, string key, IReadOnlyList<bool>? inColumnCollation = null) =>
+        new(name, "create index " + name, false, false, true, false, false, [key], KeyInColumnCollation: inColumnCollation);
+
+    private const string OtherCollationRed =
+        "code leads the index code_c, but in another collation than the column's own, which a comparison or a sort on code does not use; filtering or sorting on it reads every row.";
+
+    [Fact]
+    public void An_index_in_another_collation_than_the_columns_own_serves_neither_a_term_nor_a_sort_nor_the_header()
+    {
+        CatalogIndex other = Plain("code_c", "code", [false]);
+
+        Verdict("code = x", null, other).Should().Be((IndexVerdictLevel.Red, OtherCollationRed));
+        Verdict("", "code", other).Should().Be((IndexVerdictLevel.Red, OtherCollationRed));
+
+        CatalogRelationDetail detail = TableRowTestData.Detail(TableRowTestData.Relation(), other);
+
+        TableRowService.IndexVerdict(detail, "code").Should().Be((IndexVerdictLevel.Red, OtherCollationRed), "the column header's verdict is the same call");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(null)]
+    public void An_index_in_the_columns_own_collation_or_one_that_was_not_read_is_judged_as_before(bool? inOwn)
+    {
+        CatalogIndex index = Plain("code_c", "code", inOwn is { } own ? [own] : null);
+
+        Verdict("code = x", null, index).Should().Be((IndexVerdictLevel.Green, "code leads the index code_c."));
+        Verdict("", "code", index).Should().Be((IndexVerdictLevel.Green, "code leads the index code_c."));
+    }
+
+    [Fact]
+    public void A_partial_index_in_another_collation_is_not_amber_or_green_for_the_column()
+    {
+        CatalogIndex partial = Partial("code_c", "code", ["code"]) with { KeyInColumnCollation = [false] };
+
+        Verdict("code = x", null, partial).Level.Should().Be(IndexVerdictLevel.Red);
+        Verdict("code is:null", null, partial).Level.Should().Be(IndexVerdictLevel.Red);
+    }
+
+    [Fact]
+    public void A_column_in_another_collation_at_a_non_leading_position_is_not_in_the_index()
+    {
+        CatalogIndex index = new("a_code", "create index a_code", false, false, true, false, false, ["a", "code"], KeyInColumnCollation: [true, false]);
+        CatalogIndex own = new("a_code_own", "create index a_code_own", false, false, true, false, false, ["a", "code"], KeyInColumnCollation: [true, true]);
+
+        Verdict("code = x", null, index).Level.Should().Be(IndexVerdictLevel.Red, "it is in no collation a comparison uses");
+        Verdict("code = x", null, own).Should().Be((IndexVerdictLevel.Amber, "code is in the index a_code_own, but does not lead it."));
+    }
+
+    [Fact]
+    public void A_pointing_table_with_only_an_index_in_another_collation_is_not_counted()
+    {
+        CatalogRelationDetail child = TableRowTestData.Detail(
+            TableRowTestData.Relation(estimatedRows: 5_000_000, schema: "legacy", name: "child"),
+            Plain("child_code", "code", [false]));
+
+        TableRowService.UnindexedInboundCount(child, ["code"], 100_000, DataStudio.Marten.Services.MartenText.Instance)
+            .Should().StartWith("Not counted:").And.Contain("no index leads with code");
+
+        foreach (bool? inOwn in new bool?[] { true, null })
+        {
+            CatalogRelationDetail ok = TableRowTestData.Detail(
+                TableRowTestData.Relation(estimatedRows: 5_000_000, schema: "legacy", name: "child"),
+                Plain("child_code", "code", inOwn is { } own ? [own] : null));
+
+            TableRowService.UnindexedInboundCount(ok, ["code"], 100_000, DataStudio.Marten.Services.MartenText.Instance).Should().BeNull();
+        }
+    }
+
+    [Fact]
+    public void A_two_column_key_is_counted_when_one_index_leads_with_a_column_in_its_own_collation()
+    {
+        CatalogRelationDetail child = TableRowTestData.Detail(
+            TableRowTestData.Relation(estimatedRows: 5_000_000, schema: "legacy", name: "child"),
+            Plain("child_a", "a", [false]),
+            Plain("child_b", "b", [true]));
+
+        TableRowService.UnindexedInboundCount(child, ["a", "b"], 100_000, DataStudio.Marten.Services.MartenText.Instance).Should().BeNull();
+    }
+
+    [Fact]
+    public void A_column_header_does_not_call_a_NULL_excluding_partial_index_a_sort_index()
+    {
+        CatalogRelationDetail detail = TableRowTestData.Detail(TableRowTestData.Relation(), Partial("child_parent_id", "parent_id", ["parent_id"]));
+
+        TableRowService.IndexVerdict(detail, "parent_id").Should().Be(
+            (IndexVerdictLevel.Amber, "parent_id leads the partial index child_parent_id, which serves only the rows its predicate matches."),
+            "an ORDER BY with no comparison cannot use an index that leaves out the NULL rows");
+    }
 
     [Fact]
     public void A_search_for_NULL_or_with_no_comparison_stays_amber_through_that_index()
