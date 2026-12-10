@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Marten;
 using Marten.Schema;
 
+using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Query;
 using DataStudio.Marten.Tests.Conventions;
 using DataStudio.Marten.Tests.Sql;
@@ -136,6 +137,75 @@ public class MartenPlanInsightsTests
     {
         MartenPlanInsights.Evaluate(Plan(Seq("mt_doc_plandoc", "((d.data ->> 'Color'::text) = $1)", analyzed: false)), Estimated(1_000_000), [Table<PlanDoc>()])
             .Findings.Should().ContainSingle(static x => x.Insight.Code == "P26");
+    }
+
+    private static List<MartenTableEstimate> Rows(double? rows, string table = "mt_doc_plandoc") => [new MartenTableEstimate(Schema, table, rows)];
+
+    [Fact]
+    public void P26_on_a_plain_plan_judges_by_the_estimates_the_contributor_read_and_says_so()
+    {
+        MartenPlanTable table = Table<PlanDoc>();
+
+        List<PlanInsightFinding> Judge(IReadOnlyList<MartenTableEstimate>? estimates, PlanFacts? facts = null) =>
+            [.. MartenPlanInsights.Evaluate(Plan(Seq("mt_doc_plandoc", ColorFilter, analyzed: false)), facts, [table], estimates).Findings];
+
+        Judge(Rows(1_000_000)).Should().ContainSingle(static x => x.Insight.Code == "P26").Which.Message
+            .Should().Contain("(the planner expects 500 of the table's ~1,000,000 rows to match)");
+        Judge(Rows(50)).Should().BeEmpty("a table of fifty documents is read whole by any plan: the issue's case");
+        Judge(Rows(null)).Should().ContainSingle(static x => x.Insight.Code == "P26").Which.Message
+            .Should().Contain("(the studio has no row estimate for this table here, so it cannot tell whether the table is small enough that reading it whole is the right plan)");
+        Judge(null).Should().ContainSingle(static x => x.Insight.Code == "P26").Which.Message
+            .Should().Contain("the studio has no row estimate for this table here");
+        Judge(Rows(1_000_000, "mt_doc_other")).Should().ContainSingle().Which.Message.Should().Contain("the studio has no row estimate");
+
+        // The facts win where they cover the scan: the contributor's estimate is not consulted.
+        Judge(Rows(50), Estimated(1_000_000)).Should().ContainSingle().Which.Message.Should().Contain("~1,000,000 rows to match");
+        Judge(Rows(1_000_000), Estimated(50)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void P26_under_ANALYZE_says_what_it_read_and_kept_and_over_loops_says_about()
+    {
+        MartenPlanTable table = Table<PlanDoc>();
+
+        Findings(Plan(Seq("mt_doc_plandoc", ColorFilter)), table).Single().Message
+            .Should().Contain("(it read 100,000 rows to keep 480)").And.Contain("100,000").And.Contain("480");
+
+        string looped = Analyzed(
+            "{\"Node Type\": \"Seq Scan\", \"Schema\": \"" + Schema + "\", \"Relation Name\": \"mt_doc_plandoc\", \"Alias\": \"d\", \"Filter\": \""
+            + ColorFilter + "\", \"Actual Rows\": 0, \"Actual Loops\": 1000, \"Rows Removed by Filter\": 1000}");
+
+        Findings(Plan(looped), table).Single().Message.Should().Contain("(it read about 1,000,000 rows to keep at most 500)");
+    }
+
+    [Fact]
+    public void P28_over_more_than_one_loop_says_about_and_at_most()
+    {
+        PlanInsightFinding finding = Findings(
+                Plan(IndexLoops("(d.tenant_id = 'a'::text)", "0", 100, 500).Replace("mt_doc_plandoc", "mt_doc_tenantplandoc", StringComparison.Ordinal)),
+                Table<TenantPlanDoc>(Tenanted))
+            .Single(static x => x.Insight.Code == "P28");
+
+        finding.Message.Should().Contain("returned at most 50 rows and threw away about 50,000 more with its filter, which tests");
+
+        Findings(Plan(P28("mt_doc_tenantplandoc", "mt_doc_tenantplandoc_pkey", "(d.tenant_id = 'acme'::text)")), Table<TenantPlanDoc>(Tenanted))
+            .Single().Message.Should().NotContain("about").And.NotContain("at most");
+    }
+
+    [Fact]
+    public void EstimatesWanted_lists_the_tables_of_unserved_plain_scans_the_facts_do_not_cover()
+    {
+        MartenPlanTable table = Table<PlanDoc>();
+        QueryPlan plain = Plan(Seq("mt_doc_plandoc", ColorFilter, analyzed: false));
+
+        MartenPlanInsights.EstimatesWanted(plain, null, [table]).Should().ContainSingle().Which.Should().BeSameAs(table);
+        MartenPlanInsights.EstimatesWanted(Plan(Seq("mt_doc_plandoc", ColorFilter)), null, [table]).Should().BeEmpty("an analyzed plan is judged by what it read");
+        MartenPlanInsights.EstimatesWanted(plain, Estimated(1_000_000), [table]).Should().BeEmpty("the facts cover the scan");
+        MartenPlanInsights.EstimatesWanted(plain, null, null).Should().BeEmpty("no declarations learned");
+        MartenPlanInsights.EstimatesWanted(plain, null, []).Should().BeEmpty("an undeclared table");
+        MartenPlanInsights.EstimatesWanted(Plan(Seq("mt_doc_plandoc", "((d.data ->> 'Color'::text) = $1)", analyzed: false)), null, [Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().Duplicate(x => x.Color))])
+            .Should().BeEmpty("a served filter");
+        MartenPlanInsights.EstimatesWanted(Plan(Seq("mt_doc_plandoc", "(d.id IS NOT NULL)", analyzed: false)), null, [table]).Should().BeEmpty("a filter that reads no JSON");
     }
 
     /// <summary>The facts the Plan page reads beside a plan: <c>reltuples</c> of <paramref name="table" />, or none when it is <see langword="null" />.</summary>

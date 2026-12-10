@@ -197,6 +197,43 @@ public class PlanInsightsTests
     }
 
     [Fact]
+    public void P04_over_many_loops_says_about_and_at_most()
+    {
+        // 18 prints the rows to two decimals: 0.00 a loop over a million loops can be up to 5,000 kept.
+        Evaluate(Analyzed("""{"Node Type": "Seq Scan", "Filter": "(a = 1)", "Actual Rows": 0.00, "Rows Removed by Filter": 3, "Actual Loops": 1000000}"""))
+            .Single(static x => x.Insight.Code == "P04").Message
+            .Should().Contain("read about 3,000,000 rows to keep at most 5,000 (at most 0.2%)");
+
+        Evaluate(Analyzed("""{"Node Type": "Seq Scan", "Filter": "(a = 1)", "Actual Rows": 100, "Rows Removed by Filter": 40000, "Actual Loops": 3}"""))
+            .Single(static x => x.Insight.Code == "P04").Message
+            .Should().Contain("read about 120,300 rows to keep about 300 (about 0.2%)");
+
+        // One loop is exact, as it always was.
+        Evaluate(Analyzed("""{"Node Type": "Seq Scan", "Filter": "(a = 1)", "Actual Rows": 5, "Rows Removed by Filter": 199995, "Actual Loops": 1}"""))
+            .Single(static x => x.Insight.Code == "P04").Message
+            .Should().Contain("read 200,000 rows to keep 5 (0.0%)").And.NotContain("about").And.NotContain("at most");
+    }
+
+    [Fact]
+    public void P10_over_many_loops_says_about_and_at_most()
+    {
+        string message = Evaluate(Analyzed("""{"Node Type": "Index Scan", "Filter": "(a = 1)", "Actual Rows": 0.00, "Rows Removed by Filter": 1, "Actual Loops": 60000}"""))
+            .Single(static x => x.Insight.Code == "P10").Message;
+
+        message.Should().Contain("returned at most 300 rows and threw away about 60,000 more with its filter").And.NotContain("times as many");
+
+        Evaluate(Analyzed("""{"Node Type": "Index Scan", "Filter": "(a = 1)", "Actual Rows": 1.00, "Rows Removed by Filter": 12, "Actual Loops": 50000}"""))
+            .Single(static x => x.Insight.Code == "P10").Message
+            .Should().Contain("returned about 50,000 rows and threw away about 600,000 more")
+            .And.Contain(": about 12 times as many as it kept");
+
+        // One loop: unchanged.
+        Evaluate(Analyzed("""{"Node Type": "Index Scan", "Filter": "(a = 1)", "Actual Rows": 5, "Rows Removed by Filter": 50000, "Actual Loops": 1}"""))
+            .Single(static x => x.Insight.Code == "P10").Message
+            .Should().Contain("returned 5 rows and threw away 50,000 more").And.NotContain("about").And.NotContain("at most");
+    }
+
+    [Fact]
     public void P04s_remedy_is_the_modules_own()
     {
         string json = Analyzed("""{"Node Type": "Seq Scan", "Filter": "(a = 1)", "Actual Rows": 1, "Rows Removed by Filter": 200000, "Actual Loops": 1}""");

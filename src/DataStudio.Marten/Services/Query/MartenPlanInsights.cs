@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
+using DataStudio.Marten.Internal.Sql;
 using DataStudio.Postgres.Services.Health;
 using DataStudio.Postgres.Services.Query;
 using DataStudio.Database.Services.Query;
@@ -9,8 +10,9 @@ namespace DataStudio.Marten.Services.Query;
 
 /// <summary>
 /// 1.0-P3C (issue #28 phase 3): Data Studio's plan insights P26 to P28 - what a plan says about a document table that only a
-/// studio that knows the store's configuration can say - pure evaluators over the plan, the facts beside it and the tables the
-/// store declares (<see cref="MartenPlanTable" />). They read no database and run no Marten LINQ terminal: what the store declares comes
+/// studio that knows the store's configuration can say - pure evaluators over the plan, the facts beside it, the tables the
+/// store declares (<see cref="MartenPlanTable" />) and, for a plain plan the studio planned itself, their row estimates the contributor
+/// read (<see cref="MartenTableEstimate" />). They read no database and run no Marten LINQ terminal: what the store declares comes
 /// from <c>StoreOptions</c> alone (hard rule 14), and a remedy is a <c>StoreOptions</c> line, never DDL and never run.
 /// </summary>
 /// <remarks>
@@ -59,7 +61,8 @@ internal static partial class MartenPlanInsights
     /// <param name="plan">The plan.</param>
     /// <param name="facts">What the Plan page read beside it, or <see langword="null" />.</param>
     /// <param name="tables">The store's visible document tables, or <see langword="null" /> when they could not be learned.</param>
-    public static PlanContribution Evaluate(QueryPlan plan, PlanFacts? facts, IReadOnlyList<MartenPlanTable>? tables)
+    /// <param name="estimates">The row estimates of <see cref="EstimatesWanted" />'s tables the contributor read, or <see langword="null" /> for none.</param>
+    public static PlanContribution Evaluate(QueryPlan plan, PlanFacts? facts, IReadOnlyList<MartenPlanTable>? tables, IReadOnlyList<MartenTableEstimate>? estimates = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
 
@@ -70,7 +73,7 @@ internal static partial class MartenPlanInsights
 
         List<PlanInsightFinding> findings =
         [
-            .. JsonFilters(plan, facts, tables),
+            .. JsonFilters(plan, facts, tables, estimates),
             .. GinSkipped(plan, facts, tables),
             .. FilteredAfterIndexes(plan, facts, tables),
         ];
@@ -86,18 +89,24 @@ internal static partial class MartenPlanInsights
     }
 
     /// <summary>
-    /// P26: a sequential scan P04 would judge selective (on a plain plan with the table's row estimate: the planner expects it to keep a
-    /// tenth or less of a table it estimates at P04's large table or more; on one without, any such scan), or an indexed scan P10 would judge to discard most of what it read, of a document
+    /// P26: a sequential scan P04 would judge selective (on a plain plan with the table's row estimate - the facts' or the contributor's
+    /// <paramref name="estimates" />: the planner expects it to keep a tenth or less of a table it estimates at P04's large table or
+    /// more; on one without, any such scan), or an indexed scan P10 would judge to discard most of what it read, of a document
     /// table, filtering on a member of the JSON that no index the store declares serves. The remedy is the <c>StoreOptions</c> line
     /// that declares one.
     /// </summary>
-    internal static IEnumerable<PlanInsightFinding> JsonFilters(QueryPlan plan, PlanFacts? facts, IReadOnlyList<MartenPlanTable>? tables)
+    internal static IEnumerable<PlanInsightFinding> JsonFilters(
+        QueryPlan plan,
+        PlanFacts? facts,
+        IReadOnlyList<MartenPlanTable>? tables,
+        IReadOnlyList<MartenTableEstimate>? estimates = null)
     {
-        List<(PlanNode Node, MartenPlanTable Table, IReadOnlyList<Unserved> Unserved, double Weight)> found = [];
+        List<(PlanNode Node, MartenPlanTable Table, IReadOnlyList<Unserved> Unserved, double Weight, double? PerScan, double? Estimated)> found = [];
 
         foreach (PlanNode node in plan.Nodes)
         {
-            if (TableOf(node, facts, tables) is not { } table || node.Filter is not { Length: > 0 } filter || !ReadsMuch(plan, node, facts, out double weight))
+            if (TableOf(node, facts, tables) is not { } table || node.Filter is not { Length: > 0 } filter
+                || !ReadsMuch(plan, node, facts, table, estimates, out double weight, out double? perScan, out double? estimated))
             {
                 continue;
             }
@@ -106,7 +115,7 @@ internal static partial class MartenPlanInsights
 
             if (unserved.Count > 0)
             {
-                found.Add((node, table, unserved, weight));
+                found.Add((node, table, unserved, weight, perScan, estimated));
             }
         }
 
@@ -118,7 +127,7 @@ internal static partial class MartenPlanInsights
                 JsonFilterWithoutIndex,
                 x.Node,
                 x.Node.Description + " filters the " + x.Table.TypeName + " documents on " + Subjects(x.Unserved) + " in the JSON"
-                + Read(plan, x.Node) + ", and no index or duplicated field the store declares serves it, so every document is read and parsed.",
+                + Read(plan, x.Node, x.PerScan, x.Estimated) + ", and no index or duplicated field the store declares serves it, so every document is read and parsed.",
                 RemedyFor(x.Table, x.Unserved)));
     }
 
@@ -196,7 +205,7 @@ internal static partial class MartenPlanInsights
             return [];
         }
 
-        List<(PlanNode Node, MartenPlanTable Table, bool Tenant, bool Deleted, double Removed, double Kept)> found = [];
+        List<(PlanNode Node, MartenPlanTable Table, bool Tenant, bool Deleted, double Removed, double Kept, PlanInsights.PlanFilterCounts Counts)> found = [];
 
         foreach (PlanNode node in plan.Nodes)
         {
@@ -217,7 +226,7 @@ internal static partial class MartenPlanInsights
 
             if (tenant || deleted)
             {
-                found.Add((node, table, tenant, deleted, removed, kept));
+                found.Add((node, table, tenant, deleted, removed, kept, counts));
             }
         }
 
@@ -243,7 +252,7 @@ internal static partial class MartenPlanInsights
                 return Finding(
                     FilteredAfterIndex,
                     x.Node,
-                    x.Node.Description + " returned " + Rows(x.Kept) + " rows and threw away " + Rows(x.Removed) + " more with its filter, which tests "
+                    x.Node.Description + " returned " + PlanInsights.KeptText(x.Counts, x.Node) + " rows and threw away " + PlanInsights.RemovedText(x.Counts, x.Node) + " more with its filter, which tests "
                     + what + " - the " + (x.Tenant && x.Deleted ? "predicates" : "predicate") + " Marten adds to every query on the " + x.Table.TypeName
                     + " documents. The index found rows the filter then rejected (the filter's other tests, if it has any, are in that count too).",
                     DeclareNote + " " + string.Join(" ", lines));
@@ -466,17 +475,65 @@ internal static partial class MartenPlanInsights
             && string.Equals(x.LeadingColumn, "data", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
+    /// The document tables whose row estimate P26 would use and nothing else supplies: the distinct tables of a plain plan's sequential
+    /// scans that filter on JSON no declared index serves and that the facts do not cover - at most
+    /// <see cref="PlanTableEstimateQueries.MaxTables" />, in plan order. Empty for an analyzed plan, which judges by what it read, and
+    /// where <paramref name="tables" /> is <see langword="null" />.
+    /// </summary>
+    internal static IReadOnlyList<MartenPlanTable> EstimatesWanted(QueryPlan plan, PlanFacts? facts, IReadOnlyList<MartenPlanTable>? tables)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+
+        if (plan.Analyzed || tables is null)
+        {
+            return [];
+        }
+
+        List<MartenPlanTable> wanted = [];
+
+        foreach (PlanNode node in plan.Nodes)
+        {
+            if (wanted.Count >= PlanTableEstimateQueries.MaxTables)
+            {
+                break;
+            }
+
+            if (node.NodeType == "Seq Scan"
+                && TableOf(node, facts, tables) is { } table
+                && node.Filter is { Length: > 0 } filter
+                && facts?.Of(node) is null
+                && !wanted.Contains(table)
+                && Unserve(table, JsonUses.Read(filter), node).Count > 0)
+            {
+                wanted.Add(table);
+            }
+        }
+
+        return wanted;
+    }
+
+    /// <summary>
     /// Whether a scan of a document table is one to judge, and how much it read and threw away. A sequential scan is judged as P04
     /// judges one: under <c>ANALYZE</c>, by what it read and kept (the per-loop counts at the bounds their rounding allows). On a
-    /// plain plan it is judged by the planner's estimate for the scan against the table's own (<c>reltuples</c>, which only the Query ›
-    /// Plan page's facts hold) where that is known: a small table, or a scan expected to keep most of it, is not reported. Where
-    /// it is not known - the plan came without facts (Query's Mode A, LINQ mode, the console's Explain, Statements, What if?, a pasted
-    /// plan) or the table was never analyzed - the scan is reported as it always was, so no surface loses its advice. An index scan
+    /// plain plan it is judged by the planner's estimate for the scan against the table's own (<c>reltuples</c>: the Query › Plan page's
+    /// facts hold it, and for the other plans the studio planned itself the contributor reads it, <paramref name="estimates" />) where that
+    /// is known: a small table, or a scan expected to keep most of it, is not reported. Where it is not known - a pasted plan, or the table
+    /// was never analyzed - the scan is reported as it always was, so no surface loses its advice, and the message says it had no estimate. An index scan
     /// is judged, under <c>ANALYZE</c>, as P10 judges one.
     /// </summary>
-    private static bool ReadsMuch(QueryPlan plan, PlanNode node, PlanFacts? facts, out double weight)
+    private static bool ReadsMuch(
+        QueryPlan plan,
+        PlanNode node,
+        PlanFacts? facts,
+        MartenPlanTable table,
+        IReadOnlyList<MartenTableEstimate>? estimates,
+        out double weight,
+        out double? perScan,
+        out double? estimated)
     {
         weight = 0;
+        perScan = null;
+        estimated = null;
 
         if (node.NodeType == "Seq Scan")
         {
@@ -491,20 +548,29 @@ internal static partial class MartenPlanInsights
                 return true;
             }
 
-            if (facts?.Of(node) is { EstimatedRows: { } estimated } && node.PlanRows is { } expected)
+            // The estimate: the Plan page's facts where they cover the scan, and only where they do not, the one the contributor read.
+            estimated = facts?.Of(node) is { } covered
+                ? covered.EstimatedRows
+                : estimates?.FirstOrDefault(x => string.Equals(x.Schema, table.Schema, StringComparison.Ordinal)
+                    && string.Equals(x.Table, table.Table, StringComparison.Ordinal))?.Rows;
+
+            if (estimated is { } known && node.PlanRows is { } expected)
             {
                 // A parallel-aware scan's rows are per process (cost_seqscan divides them by the parallel divisor, at most the workers
                 // and the leader): scale them by the processes the nearest Gather plans, an upper bound on that divisor.
-                double perScan = node.ParallelAware ? expected * ProcessesAbove(plan, node) : expected;
+                double scaled = node.ParallelAware ? expected * ProcessesAbove(plan, node) : expected;
+                perScan = scaled;
 
-                if (estimated < PlanInsights.LargeScanRows || perScan > estimated * PlanInsights.SelectiveShare)
+                if (known < PlanInsights.LargeScanRows || scaled > known * PlanInsights.SelectiveShare)
                 {
                     return false;
                 }
 
-                weight = estimated - perScan;
+                weight = known - scaled;
                 return true;
             }
+
+            estimated = null;
 
             weight = node.RowsRemovedByFilter is { } removed ? removed * (node.ActualLoops ?? 1) : node.PlanRows ?? 0;
             return true;
@@ -548,14 +614,27 @@ internal static partial class MartenPlanInsights
         }
     }
 
-    private static string Read(QueryPlan plan, PlanNode node)
+    /// <summary>
+    /// P26's parenthesis: under <c>ANALYZE</c> what the scan read and kept; on a plain plan what it was judged by - the planner's rows
+    /// against the table's estimate - or that there was no estimate to judge it by.
+    /// </summary>
+    private static string Read(QueryPlan plan, PlanNode node, double? perScan, double? estimated)
     {
-        if (!plan.Analyzed || PlanInsights.FilterCountsOf(node) is not { } counts)
+        if (plan.Analyzed)
+        {
+            return PlanInsights.FilterCountsOf(node) is { } counts
+                ? " (it read " + PlanInsights.ReadText(counts, node) + " rows to keep " + PlanInsights.KeptText(counts, node) + ")"
+                : string.Empty;
+        }
+
+        if (node.NodeType != "Seq Scan")
         {
             return string.Empty;
         }
 
-        return " (it read " + Rows(counts.Removed + counts.Kept) + " rows to keep " + Rows(counts.Kept) + ")";
+        return perScan is { } expected && estimated is { } rows
+            ? " (the planner expects " + Rows(expected) + " of the table's ~" + Rows(rows) + " rows to match)"
+            : " (the studio has no row estimate for this table here, so it cannot tell whether the table is small enough that reading it whole is the right plan)";
     }
 
     private static string Subjects(IReadOnlyList<Unserved> unserved)
