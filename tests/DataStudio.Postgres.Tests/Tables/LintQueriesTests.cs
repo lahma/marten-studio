@@ -139,14 +139,21 @@ public partial class LintQueriesTests
         string added = HealthTableQueries.IndexesSql[HealthTableQueries.IndexesSql.IndexOf("i.table_oid in (select lk.oid from locked lk),", StringComparison.Ordinal)..];
         added.Should().NotContain("pg_get_indexdef").And.Contain("last_idx_scan");
 
-        // #182: the widths are read in CTEs ahead of the select list, from pg_stats under the table's name and the index's own, with two
-        // separate joins to it (an OR in one join measured 2.1 s against 120 ms over 2,000 partitions) and no deparse.
-        HealthTableQueries.IndexesSql.Should().Contain("avg_width").And.Contain("own_widths").And.Contain("leaf_widths").And.Contain("parent_widths");
-        HealthTableQueries.IndexesSql.Should().NotContain("\\", "no backslash in a SQL literal: standard_conforming_strings = off reads it as an escape");
+        // #182 and REVIEW-FK-3 B1: the widths are one scalar lookup per key column, as before, because the planner turns each into index
+        // lookups on pg_class, pg_attribute and pg_statistic; a set-based join to pg_stats inside the correlated subplan loads the whole
+        // view and rescans it for every key (18.6, 1,202 indexes and 9,924 statistics rows: the read went from about 1.4 s to 3.8 s). Only the
+        // partitions' average is set-based, once, as a materialized CTE that column 28 reads for a partitioned index alone. No deparse.
+        string sql = HealthTableQueries.IndexesSql;
+        sql.Should().Contain("leaf_widths as materialized (").And.NotContain("own_widths").And.NotContain("parent_widths");
+        Regex.Count(sql, @"st\.avg_width").Should().Be(3, "an own column, an own expression and the parent's inherited row: three scalar lookups");
+        sql.Should().Contain("from leaf_widths lw where lw.oid = i.oid and lw.ord = w.ord", "the CTE is read by a scalar lookup keyed on the index and the position");
+        Regex.IsMatch(sql, @"pg_stats\s+\w+\s+on\s+(?:(?!\bjoin\b|\bwhere\b|\bgroup\b)[\s\S])*?\bor\b", RegexOptions.None, TimeSpan.FromSeconds(2))
+            .Should().BeFalse("an OR in a pg_stats join measured 2.1 s against 120 ms over 2,000 partitions");
+        sql.Should().NotContain("\\", "no backslash in a SQL literal: standard_conforming_strings = off reads it as an escape");
 
         // T25's widths are every stored column's, INCLUDE ones too; the coverage keys stay the key columns (W5-B1 review F6).
-        added.Should().Contain("a.attnum between 1 and i.indnatts").And.Contain("generate_series(1, i.indnatts::int)").And.Contain("::pg_catalog.int2[])[1:i.indnkeyatts],");
-        HealthTableQueries.IndexesSql.Should().Contain("[1:i.indnatts]");
+        added.Should().Contain("a.attnum between 1 and i.indnatts").And.Contain("::pg_catalog.int2[])[1:i.indnkeyatts],");
+        sql.Should().Contain("[1:i.indnatts]");
         IndexLintQueries.IntegerKeysSql.Should().Contain("q.seqmax < 9223372036854775807", "a bigint sequence capped by its own MAXVALUE is judged (F8)");
         PartitionQueries.PartitionsSql.Should().Contain("pg_catalog.current_setting('TimeZone')", "months are looked for in the session's zone (F10)");
     }

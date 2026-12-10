@@ -1162,22 +1162,7 @@ internal static class HealthTableQueries
             left join pg_catalog.pg_stat_user_indexes s on s.indexrelid = d.oid
             group by t.root
         ),
-        own_widths as (
-            select i.oid, k.ord, coalesce(sc.avg_width, se.avg_width) as width
-            from indexes i
-            cross join lateral pg_catalog.unnest((pg_catalog.string_to_array(i.indkey::text, ' ')::pg_catalog.int2[])[1:i.indnatts])
-                 with ordinality as k(attnum, ord)
-            left join pg_catalog.pg_attribute ta on ta.attrelid = i.table_oid and ta.attnum = k.attnum and k.attnum > 0
-            left join pg_catalog.pg_attribute ia on ia.attrelid = i.oid and ia.attnum = k.ord
-            left join pg_catalog.pg_stats sc
-                   on k.attnum > 0 and sc.schemaname = i.nspname and sc.tablename = i.table_name
-                  and sc.attname = ta.attname and not sc.inherited
-            left join pg_catalog.pg_stats se
-                   on k.attnum = 0 and se.schemaname = i.nspname and se.tablename = i.index_name
-                  and se.attname = ia.attname and not se.inherited
-            where i.relkind = 'i'
-        ),
-        leaf_widths as (
+        leaf_widths as materialized (
             select t.root as oid, k.ord,
                    pg_catalog.sum(greatest(d.reltuples, 1)::float8 * coalesce(sc.avg_width, se.avg_width))
                        / nullif(pg_catalog.sum(greatest(d.reltuples, 1)::float8)
@@ -1198,16 +1183,6 @@ internal static class HealthTableQueries
                    on k.attnum = 0 and se.schemaname = ln.nspname and se.tablename = d.relname
                   and se.attname = ia.attname and not se.inherited
             group by t.root, k.ord
-        ),
-        parent_widths as (
-            select i.oid, k.ord, sc.avg_width as width
-            from indexes i
-            cross join lateral pg_catalog.unnest((pg_catalog.string_to_array(i.indkey::text, ' ')::pg_catalog.int2[])[1:i.indnatts])
-                 with ordinality as k(attnum, ord)
-            join pg_catalog.pg_attribute ta on ta.attrelid = i.table_oid and ta.attnum = k.attnum and k.attnum > 0
-            join pg_catalog.pg_stats sc
-              on sc.schemaname = i.nspname and sc.tablename = i.table_name and sc.attname = ta.attname and sc.inherited
-            where i.relkind = 'I'
         )
         select i.nspname::text,
                i.table_name::text,
@@ -1280,12 +1255,34 @@ internal static class HealthTableQueries
                      from pg_catalog.pg_attribute a
                      where a.attrelid = i.oid and a.attnum between 1 and i.indnatts
                      order by a.attnum),
-               array(select coalesce(ow.width, pg_catalog.round(lw.width)::int, pw.width, -1)
-                     from pg_catalog.generate_series(1, i.indnatts::int) as n(ord)
-                     left join own_widths ow on ow.oid = i.oid and ow.ord = n.ord
-                     left join leaf_widths lw on lw.oid = i.oid and lw.ord = n.ord
-                     left join parent_widths pw on pw.oid = i.oid and pw.ord = n.ord
-                     order by n.ord),
+               array(select coalesce(
+                               case when i.relkind = 'i' and w.attnum > 0 then
+                                   (select st.avg_width
+                                    from pg_catalog.pg_attribute ta
+                                    join pg_catalog.pg_stats st
+                                      on st.schemaname = i.nspname and st.tablename = i.table_name
+                                     and st.attname = ta.attname and not st.inherited
+                                    where ta.attrelid = i.table_oid and ta.attnum = w.attnum)
+                                    when i.relkind = 'i' then
+                                   (select st.avg_width
+                                    from pg_catalog.pg_attribute ia
+                                    join pg_catalog.pg_stats st
+                                      on st.schemaname = i.nspname and st.tablename = i.index_name
+                                     and st.attname = ia.attname and not st.inherited
+                                    where ia.attrelid = i.oid and ia.attnum = w.ord) end,
+                               case when i.relkind = 'I' then
+                                   (select pg_catalog.round(lw.width)::int from leaf_widths lw where lw.oid = i.oid and lw.ord = w.ord) end,
+                               case when i.relkind = 'I' and w.attnum > 0 then
+                                   (select st.avg_width
+                                    from pg_catalog.pg_attribute ta
+                                    join pg_catalog.pg_stats st
+                                      on st.schemaname = i.nspname and st.tablename = i.table_name
+                                     and st.attname = ta.attname and st.inherited
+                                    where ta.attrelid = i.table_oid and ta.attnum = w.attnum) end,
+                               -1)
+                     from pg_catalog.unnest((pg_catalog.string_to_array(i.indkey::text, ' ')::pg_catalog.int2[])[1:i.indnatts])
+                          with ordinality as w(attnum, ord)
+                     order by w.ord),
                case when i.relkind = 'I' then r.tuples
                     when i.reltuples < 0 then null
                     else i.reltuples::float8 end,
