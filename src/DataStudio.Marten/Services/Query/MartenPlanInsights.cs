@@ -734,62 +734,112 @@ internal static partial class JsonUses
     /// <summary>The most uses read from one condition.</summary>
     private const int MaxUses = 32;
 
+    /// <summary>
+    /// The longest condition read at all: a plan's JSON is bounded, a node's filter inside it is not, and any visitor may paste a plan. A
+    /// condition past it is not judged (its plan still draws).
+    /// </summary>
+    internal const int MaxConditionCharacters = 1_000_000;
+
+    /// <summary>How much text after a member is read to tell what tests it: casts, then an operator and the first token after it.</summary>
+    private const int OperatorWindow = 256;
+
     /// <summary>The uses in <paramref name="condition" />, in order of appearance.</summary>
     public static IReadOnlyList<JsonUse> Read(string condition)
     {
         ArgumentNullException.ThrowIfNull(condition);
 
+        if (condition.Length > MaxConditionCharacters)
+        {
+            return [];
+        }
+
         // Postgres parenthesises every operator it deparses; none of the shapes below needs them.
         string flat = condition.Replace('(', ' ').Replace(')', ' ');
         List<(int Index, JsonUse Use)> uses = [];
 
-        foreach (Match match in Chain().Matches(flat))
+        try
         {
-            List<string> path = [];
-            bool placeholder = false;
+            // Each loop stops at MaxUses of its own kind, as they are read: the first MaxUses of all four, in order of appearance, are among them.
+            int read = 0;
 
-            foreach (Match step in Step().Matches(match.Groups["chain"].Value))
+            foreach (Match match in Chain().Matches(flat))
             {
-                string key = step.Groups["key"].Value;
+                List<string> path = [];
+                bool placeholder = false;
 
-                if (key.StartsWith('$'))
+                foreach (Match step in Step().Matches(match.Groups["chain"].Value))
                 {
-                    placeholder = true;
-                    break;
+                    string key = step.Groups["key"].Value;
+
+                    if (key.StartsWith('$'))
+                    {
+                        placeholder = true;
+                        break;
+                    }
+
+                    path.Add(key[1..^1].Replace("''", "'", StringComparison.Ordinal));
                 }
 
-                path.Add(key[1..^1].Replace("''", "'", StringComparison.Ordinal));
+                if (!placeholder && path.Count > 0)
+                {
+                    uses.Add((match.Index, MemberUse(condition, flat, match, path)));
+
+                    if (++read >= MaxUses)
+                    {
+                        break;
+                    }
+                }
             }
 
-            if (!placeholder && path.Count > 0)
+            read = 0;
+
+            foreach (Match match in PathOperator().Matches(flat))
             {
-                uses.Add((match.Index, MemberUse(condition, flat, match, path)));
+                if (!match.Groups["path"].Success)
+                {
+                    continue;
+                }
+
+                string[] path = match.Groups["path"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+                if (path.Length > 0)
+                {
+                    uses.Add((match.Index, MemberUse(condition, flat, match, path)));
+
+                    if (++read >= MaxUses)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            read = 0;
+
+            foreach (Match match in Containment().Matches(flat))
+            {
+                uses.Add((match.Index, new JsonUse(JsonUseKind.Containment, [], JsonOperator.Other) { Operand = WholeDocument, OperandText = WholeDocument, IndexUse = JsonIndexUse.Containment }));
+
+                if (++read >= MaxUses)
+                {
+                    break;
+                }
+            }
+
+            read = 0;
+
+            foreach (Match match in KeyExists().Matches(flat))
+            {
+                uses.Add((match.Index, new JsonUse(JsonUseKind.KeyExists, [], JsonOperator.Other) { Operand = WholeDocument, OperandText = WholeDocument, IndexUse = JsonIndexUse.KeyExists }));
+
+                if (++read >= MaxUses)
+                {
+                    break;
+                }
             }
         }
-
-        foreach (Match match in PathOperator().Matches(flat))
+        catch (RegexMatchTimeoutException)
         {
-            if (!match.Groups["path"].Success)
-            {
-                continue;
-            }
-
-            string[] path = match.Groups["path"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-
-            if (path.Length > 0)
-            {
-                uses.Add((match.Index, MemberUse(condition, flat, match, path)));
-            }
-        }
-
-        foreach (Match match in Containment().Matches(flat))
-        {
-            uses.Add((match.Index, new JsonUse(JsonUseKind.Containment, [], JsonOperator.Other) { Operand = WholeDocument, OperandText = WholeDocument, IndexUse = JsonIndexUse.Containment }));
-        }
-
-        foreach (Match match in KeyExists().Matches(flat))
-        {
-            uses.Add((match.Index, new JsonUse(JsonUseKind.KeyExists, [], JsonOperator.Other) { Operand = WholeDocument, OperandText = WholeDocument, IndexUse = JsonIndexUse.KeyExists }));
+            // A condition no pattern could be read through in its time (a busy server, or a hostile one) is judged by the uses read before it: what is not read is left out.
         }
 
         return [.. uses.OrderBy(static x => x.Index).Select(static x => x.Use).Take(MaxUses)];
@@ -802,10 +852,12 @@ internal static partial class JsonUses
     {
         // The parentheses are spaces in flat, never moved: a span of flat is the same span of condition.
         (string operand, string? wrapper, string text) = JsonIndexExpression.OperandAround(condition, match.Index, match.Index + match.Length);
-        string tail = flat[(match.Index + match.Length)..];
-        (JsonUseKind kind, JsonOperator op) = Following(tail);
+        // What tests the member is read through a window after it, never a copy of the rest of the condition: a copy per match is quadratic.
+        int after = match.Index + match.Length;
+        int length = Math.Min(OperatorWindow, flat.Length - after);
+        (JsonUseKind kind, JsonOperator op) = Following(flat, after, length);
 
-        return new JsonUse(kind, path, op) { Operand = operand, Wrapper = wrapper, OperandText = text, IndexUse = IndexUseOf(tail) };
+        return new JsonUse(kind, path, op) { Operand = operand, Wrapper = wrapper, OperandText = text, IndexUse = IndexUseOf(flat.AsSpan(after, length)) };
     }
 
     /// <summary>The operators a filter tests a member with, longest first, so that <c>~~*</c> is read before <c>~~</c> and <c>&lt;=</c> before <c>&lt;</c>.</summary>
@@ -815,18 +867,32 @@ internal static partial class JsonUses
     ];
 
     /// <summary>What the text after a member does with it - the operator, and for a pattern the first token after it - in <see cref="JsonIndexUse" />'s terms.</summary>
-    /// <param name="tail">The condition after the member's chain, its parentheses spaces.</param>
-    private static JsonIndexUse IndexUseOf(string tail)
+    /// <param name="tail">The window of the condition after the member's chain, its parentheses spaces.</param>
+    private static JsonIndexUse IndexUseOf(ReadOnlySpan<char> tail)
     {
-        Match casts = Casts().Match(tail);
-        int i = casts.Success ? casts.Length : 0;
+        int i = 0;
+
+        foreach (ValueMatch casts in Casts().EnumerateMatches(tail))
+        {
+            i = casts.Length;
+            break;
+        }
 
         while (i < tail.Length && char.IsWhiteSpace(tail[i]))
         {
             i++;
         }
 
-        string? op = Operators.FirstOrDefault(x => string.CompareOrdinal(tail, i, x, 0, x.Length) == 0);
+        string? op = null;
+
+        foreach (string candidate in Operators)
+        {
+            if (tail[i..].StartsWith(candidate, StringComparison.Ordinal))
+            {
+                op = candidate;
+                break;
+            }
+        }
 
         if (op is null)
         {
@@ -870,9 +936,10 @@ internal static partial class JsonUses
         };
     }
 
-    private static (JsonUseKind Kind, JsonOperator Operator) Following(string tail)
+    private static (JsonUseKind Kind, JsonOperator Operator) Following(string text, int start, int length)
     {
-        Match match = FollowingTest().Match(tail);
+        // The window is the whole input as far as ^ goes.
+        Match match = FollowingTest().Match(text, start, length);
 
         if (!match.Success)
         {
