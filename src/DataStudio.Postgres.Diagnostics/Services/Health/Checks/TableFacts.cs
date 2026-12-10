@@ -574,11 +574,21 @@ internal static class TableHistory
     /// samples of it exist. A value lower than the one before it is a reset - <c>pg_stat_reset()</c>, a crash,
     /// a table recreated - and the run starts again there rather than reporting a negative rate.
     /// </summary>
-    public static CounterDelta? Delta(HealthTrend trend)
+    public static CounterDelta? Delta(HealthTrend trend) => Delta(trend, null);
+
+    /// <summary>
+    /// <see cref="Delta(HealthTrend)" /> over only the samples strictly after <paramref name="after" /> (all of them when
+    /// <see langword="null" />), with the same reset handling.
+    /// </summary>
+    /// <param name="trend">The counter's samples.</param>
+    /// <param name="after">Samples at or before this moment are left out.</param>
+    public static CounterDelta? Delta(HealthTrend trend, DateTimeOffset? after)
     {
         ArgumentNullException.ThrowIfNull(trend);
 
-        IReadOnlyList<(DateTimeOffset At, double Value)> points = trend.Points;
+        IReadOnlyList<(DateTimeOffset At, double Value)> points = after is { } cut
+            ? [.. trend.Points.Where(point => point.At > cut)]
+            : trend.Points;
         if (points.Count < 2)
         {
             return null;
@@ -596,6 +606,30 @@ internal static class TableHistory
         return start == points.Count - 1 || last.At <= first.At
             ? null
             : new CounterDelta(last.Value - first.Value, first.At, last.At);
+    }
+
+    /// <summary>
+    /// The time of the latest sample of a storage mark (<see cref="SequentialScansCheck.MarkSeries" />) that is negative - an
+    /// index build was running - or differs from the sample before it, or <see langword="null" /> when none does (also for
+    /// fewer than two samples with no negative one).
+    /// </summary>
+    /// <param name="marks">The table's storage-mark samples, oldest first.</param>
+    public static DateTimeOffset? LastChange(HealthTrend marks)
+    {
+        ArgumentNullException.ThrowIfNull(marks);
+
+        IReadOnlyList<(DateTimeOffset At, double Value)> points = marks.Points;
+        DateTimeOffset? last = null;
+
+        for (int i = 0; i < points.Count; i++)
+        {
+            if (points[i].Value < 0 || (i > 0 && points[i].Value != points[i - 1].Value))
+            {
+                last = points[i].At;
+            }
+        }
+
+        return last;
     }
 
     /// <summary>

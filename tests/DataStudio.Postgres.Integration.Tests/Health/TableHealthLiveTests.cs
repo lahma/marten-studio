@@ -85,6 +85,72 @@ public class TableHealthLiveTests(PostgresFixture postgres)
         host.Logs.WarningsOrWorse.Should().BeEmpty();
     }
 
+    /// <summary>
+    /// #183: a <c>REINDEX TABLE</c>, a <c>CREATE INDEX CONCURRENTLY</c> and a <c>VACUUM FULL</c> read a 120,000-row table
+    /// sequentially several times over, and the counters say so; T01 leaves that window out, judges the table again from the
+    /// second sample after the change, and then names what it left out.
+    /// </summary>
+    [PostgresFact]
+    [HealthFires("T01")]
+    public async Task An_index_build_and_a_rewrite_are_left_out_of_T01_until_the_reads_that_follow_them()
+    {
+        const string schema = "ps_health_t01_build";
+        ManualClock clock = new(Covering);
+        await using StudioHost host = await HostAsync(schema, clock);
+
+        await ExecuteAsync(
+            "create table ps_health_t01_build.orders (id int primary key, customer int not null, note text)",
+            "insert into ps_health_t01_build.orders select g, g % 1000, 'n' || g from generate_series(1, 120000) g");
+        await ExecuteAsync("create table ps_health_t01_build.anchor (id int primary key)", "analyze ps_health_t01_build.anchor");
+
+        // 1. One sample.
+        OnTable(await ReportAsync(host), "T01", schema + ".orders").Should().BeEmpty("one sample is not a rate");
+        long before = await RowsReadAsync("ps_health_t01_build.orders");
+
+        // 2. Three operations that read the table sequentially, and the check that follows them.
+        await ExecuteAsync(
+            "reindex table ps_health_t01_build.orders",
+            "create index concurrently orders_by_customer on ps_health_t01_build.orders (customer)",
+            "vacuum full ps_health_t01_build.orders");
+        (await RowsReadAsync("ps_health_t01_build.orders") - before).Should().BeGreaterThanOrEqualTo(3 * 120_000, "the operations alone read the table more than three times");
+
+        clock.Advance(TimeSpan.FromMinutes(2));
+        HealthReport rebuilt = await ReportAsync(host);
+        OnTable(rebuilt, "T01", schema + ".orders").Should().BeEmpty("the reads were the builds' own");
+        rebuilt.Checks.Single(x => x.Code == "T01").Note.Should().Contain("1 large table had an index built or rebuilt");
+
+        // 3. The second sample after the change.
+        clock.Advance(TimeSpan.FromMinutes(2));
+        await ReportAsync(host);
+
+        // 4. Four whole reads that are queries.
+        await ExecuteAsync(
+            "set enable_indexscan = off",
+            "set enable_indexonlyscan = off",
+            "set enable_bitmapscan = off",
+            "set max_parallel_workers_per_gather = 0",
+            "select pg_catalog.count(*) from ps_health_t01_build.orders where note = 'n1'",
+            "select pg_catalog.count(*) from ps_health_t01_build.orders where note = 'n2'",
+            "select pg_catalog.count(*) from ps_health_t01_build.orders where note = 'n3'",
+            "select pg_catalog.count(*) from ps_health_t01_build.orders where note = 'n4'");
+
+        clock.Advance(TimeSpan.FromMinutes(2));
+
+        HealthReportFinding finding = OnTable(await ReportAsync(host), "T01", schema + ".orders").Should().ContainSingle().Subject;
+        finding.Finding.Evidence.Should().Contain(x => x.Label == "Left out" && x.Value.StartsWith("before ", StringComparison.Ordinal));
+        host.Logs.WarningsOrWorse.Should().BeEmpty();
+    }
+
+    /// <summary>The table's <c>seq_tup_read</c>, from the statistics a forced flush has just published.</summary>
+    private async Task<long> RowsReadAsync(string table)
+    {
+        await using NpgsqlConnection connection = await postgres.OpenAsync(Token);
+        await using NpgsqlCommand command = new("select seq_tup_read from pg_catalog.pg_stat_user_tables where relid = @table::regclass", connection);
+        command.Parameters.AddWithValue("table", table);
+
+        return Convert.ToInt64(await command.ExecuteScalarAsync(Token), CultureInfo.InvariantCulture);
+    }
+
     /// <summary>The quoting half: a schema, table and index whose names need quotes, in the remedy as Postgres needs them.</summary>
     [PostgresFact]
     [HealthFires("T03")]
