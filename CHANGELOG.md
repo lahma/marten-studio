@@ -85,9 +85,12 @@ were wrong, among them the ones issues #178, #179, #180, #181, #182, #183, #184,
   that time, that its lookup has not run and runs once per deleted row at the first delete. T15 stays a Warning there: a purge or a retention
   job is when the missing index hurts most, and no counter sees one coming (#180).
 - **Fix, Postgres and Marten modules and the engine:** the health sweep and the database browser read the indexes built on a partitioned
-  table's partitions that no index of the table holds, such as indexes built `CONCURRENTLY` on each partition and never attached. T15 and
-  the Keys badge count a key covered when every partition has an index that serves its lookup, matching a partition's columns to the
-  table's by name, and a finding counts the partitions that have none (#178, every release since 0.5).
+  table's partitions that no valid index of the table holds, such as indexes built `CONCURRENTLY` on each partition and never attached.
+  T15 and the Keys badge count a key covered when every partition has an index that serves its lookup, matching a partition's columns to
+  the table's by name, and a finding counts the partitions that have none. T04, T05 and T25 judge each such index as an index of its
+  partition - its own scans against the partition's writes, its own size and statistics - and remove or rebuild it in the partition's
+  schema; one attached to a partitioned index (a sub-partition's own, or the table's while `CREATE INDEX ... ON ONLY` is half done),
+  which cannot be dropped alone, is not offered for removal (#178, every release since 0.5).
 - **Fix, Postgres and Marten modules and the engine:** the health sweep's own catalog reads, and the database browser's, run with JIT off
   where the server has it on. On a server with JIT available (on by default from PostgreSQL 12 to 18, and the official images ship it) each large read was JIT-compiled on every
   sweep - about 90% of its time, seconds of the database server's CPU once a minute while a Health or Overview page is open (measured on 18 with
