@@ -1104,7 +1104,8 @@ internal static class HealthTableQueries
     /// (<c>xmin</c>, widened against the statement's snapshot) and the snapshot's own horizon (<c>pg_snapshot_xmin</c>). The
     /// snapshot is read once, with <c>pg_current_snapshot()</c>, which assigns no transaction id. A transaction number is not a
     /// time, and turning it into one needs <c>track_commit_timestamp</c>, so the advisor compares it with the previous sweep's
-    /// horizon instead.
+    /// horizon instead. The snapshot's column is called <c>snapshot</c>, never <c>s</c>: <c>to_jsonb(s)</c> binds a name to a column before a relation,
+    /// so a column called like the statistics row's alias would turn every by-name read of it into null (REVIEW-FK-4 R1).
     /// </para>
     /// </remarks>
     internal const string IndexesSql =
@@ -1196,7 +1197,7 @@ internal static class HealthTableQueries
             group by t.root
         ),
         snap as (
-            select pg_catalog.pg_current_snapshot() as s
+            select pg_catalog.pg_current_snapshot() as snapshot
         )
         select i.nspname::text,
                i.table_name::text,
@@ -1333,9 +1334,9 @@ internal static class HealthTableQueries
                      order by kc.ord),
                i.oid::pg_catalog.oid,
                case when i.row_xmin::text::bigint < 3 then null
-                    else pg_catalog.pg_snapshot_xmax(sn.s)::text::bigint
-                         - (((pg_catalog.pg_snapshot_xmax(sn.s)::text::bigint % 4294967296) - i.row_xmin::text::bigint + 4294967296) % 4294967296) end,
-               pg_catalog.pg_snapshot_xmin(sn.s)::text::bigint
+                    else pg_catalog.pg_snapshot_xmax(sn.snapshot)::text::bigint
+                         - (((pg_catalog.pg_snapshot_xmax(sn.snapshot)::text::bigint % 4294967296) - i.row_xmin::text::bigint + 4294967296) % 4294967296) end,
+               pg_catalog.pg_snapshot_xmin(sn.snapshot)::text::bigint
         from indexes i
         cross join snap sn
         left join rolled r on r.root = i.oid
