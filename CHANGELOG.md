@@ -1,6 +1,6 @@
 # 2.0.7
 
-2.0.7 moves the supported PostgreSQL floor to 15 and fixes health checks, index advice, plan insights and database-browser verdicts that
+2.0.7 moves the supported PostgreSQL floor to 15 and fixes health checks, index advice, plan insights and database-browser verdicts and the Documents list's sorts and error text that
 were wrong, among them the ones issues #178, #179, #180, #181, #182, #183, #184, #185, #186, #189, #190 and #192 report. No public type or member moves; the seven packages are at 2.0.7.
 
 - **Postgres and Marten modules and the engine:** the supported PostgreSQL floor is 15: 14 reached its end of life on 2026-11-12. The
