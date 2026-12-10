@@ -589,8 +589,15 @@ internal sealed partial class DocumentDataService : IDocumentDataService
         IReadOnlyList<DocumentColumnHeader> available = AvailableColumns(table, context.IsRegistered);
         List<DocumentColumnHeader> visible = SelectColumns(table, request.ColumnKeys, available, context);
 
-        DocumentColumn sort = DocumentColumnKeys.Resolve(table, request.SortKey) ?? DefaultSort;
+        DocumentColumn requestedSort = DocumentColumnKeys.Resolve(table, request.SortKey) ?? DefaultSort;
         SortDirection direction = request.SortKey is null ? DefaultDirection : request.Direction;
+
+        // A json: sort on a member the store duplicates orders by its column, which an index on the column serves: the select, the cursor, the
+        // keyset, the verdict and the what-if are the duplicated column's. The page still reports the key the visitor asked for.
+        DocumentColumn sort = requestedSort is DocumentColumn.JsonPath requestedPath
+            && table.FindDuplicated(requestedPath.Path) is { IsMetadataAlias: false } sortColumn
+                ? new DocumentColumn.Duplicated(sortColumn.ColumnName)
+                : requestedSort;
 
         // The sort column has to be in the select list even when the chooser hides it: the keyset cursor
         // is (sort value, id), and a cursor whose sort half was never read cannot page.
@@ -694,7 +701,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService
                 Verdict = refused,
                 DocumentClrType = context.ClrType,
                 NamingPolicy = context.NamingPolicy,
-                SortKey = DocumentColumnKeys.KeyFor(sort),
+                SortKey = DocumentColumnKeys.KeyFor(requestedSort),
                 Direction = direction,
                 State = DocumentListState.BlockedByVerdict,
                 Suggestion = refused.Suggestion,
@@ -711,7 +718,7 @@ internal sealed partial class DocumentDataService : IDocumentDataService
 
             DocumentPage page = await ReadPageAsync(
                     connection, command, table, context, request, verdict, estimate, visible, available,
-                    queryColumns, sort, direction, sortOrdinal, pageSize, cancellationToken)
+                    queryColumns, requestedSort, direction, sortOrdinal, pageSize, cancellationToken)
                 .ConfigureAwait(false);
 
             return page with { WhatIf = whatIf };

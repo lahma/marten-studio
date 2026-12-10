@@ -59,7 +59,7 @@ green/amber/red with the `StoreOptions` line that would fix it, judged against t
 where the search tests it: with a tenant in scope, or a `tenant:` term): a member the
 store does not duplicate is compared as `data #>> '{…}'`, which Marten's computed indexes (`data ->> '…'`) do not serve, so
 duplicating the member is what makes such a search use an index — and a "Show SQL" disclosure with the
-statement that ran. The detail view puts the JSON viewer (tree or raw, search, copy, download, "copy as
+statement that ran. Sorting by a duplicated member, by its own column or by its JSON column, orders by the column, which the member's index serves. The detail view puts the JSON viewer (tree or raw, search, copy, download, "copy as
 C# record") beside a metadata panel of the row's real columns. With `EditDocuments` you edit the JSON
 in place and see a **round-trip diff** before saving: Marten has no untyped write path, so the edit is
 deserialized into the CLR type and serialized back, and any property the type does not have is *gone* —
