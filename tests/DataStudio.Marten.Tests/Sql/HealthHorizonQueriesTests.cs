@@ -74,6 +74,22 @@ public partial class HealthHorizonQueriesTests
         AssignsATransactionId().IsMatch("select txid_current ()").Should().BeTrue();
     }
 
+    /// <summary>
+    /// #181: the index read dates an index by its row's xmin and the statement's snapshot, which must not spend a transaction id
+    /// and is read once.
+    /// </summary>
+    [Fact]
+    public void The_index_read_assigns_no_transaction_id_and_reads_the_snapshot_once()
+    {
+        string sql = HealthTableQueries.IndexesSql;
+
+        AssignsATransactionId().IsMatch(sql).Should().BeFalse();
+        WritesOrHides().IsMatch(sql).Should().BeFalse();
+        Regex.Count(sql, Regex.Escape("pg_catalog.pg_current_snapshot()")).Should().Be(1, "one snapshot, joined to every row");
+        sql.Should().Contain("pg_catalog.pg_snapshot_xmin(sn.s)").And.Contain("pg_catalog.pg_snapshot_xmax(sn.s)").And.Contain("ic.xmin as row_xmin");
+        sql.Should().NotContain("\\", "no backslash in SQL text: standard_conforming_strings may be off");
+    }
+
     [Fact]
     public void The_counter_is_the_snapshots_xmax_which_assigns_nothing()
     {

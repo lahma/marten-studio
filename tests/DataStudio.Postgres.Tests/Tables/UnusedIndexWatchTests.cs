@@ -1,0 +1,331 @@
+using DataStudio.Database.Services.Health;
+using DataStudio.Postgres.Internal.Sql;
+using DataStudio.Postgres.Services.Health;
+using DataStudio.Postgres.Services.Health.Checks;
+using DataStudio.Postgres.Services.Sources;
+using static DataStudio.Postgres.Tests.Tables.LintBuilders;
+
+namespace DataStudio.Postgres.Tests.Tables;
+
+/// <summary>
+/// #181: T05 judges an index the advisor saw appear from the sweep that first saw it, because nothing in the catalog dates an
+/// index and the counters of the database may be older than it.
+/// </summary>
+public sealed class UnusedIndexWatchTests
+{
+    private const string Store = "store";
+    private const string Database = "db";
+
+    private const string OneYoung =
+        "1 index nothing has scanned is not judged yet: the advisor first saw it less than 7 days ago, and nothing records when an index was created, so it is judged once it has been watched for 7 days.";
+
+    private const string TwoYoung =
+        "2 indexes nothing has scanned are not judged yet: the advisor first saw each less than 7 days ago, and nothing records when an index was created, so each is judged once it has been watched for 7 days.";
+
+    private const string Caveat =
+        " Nothing records when an index was created: one the advisor saw appear is judged from the sweep that first saw it, but one created before this process first swept the database - an index a deploy added as the application restarted - is judged on the counters' whole window.";
+
+    private static readonly StudioTable Orders = Host("orders");
+
+    private static HealthIndexRow Unscanned(string name, uint oid, long? rowXid, params short[] keys) =>
+        IndexRow(Orders, name, keys.Length == 0 ? new short[] { 2 } : keys) with { Scans = 0, Bytes = 4 * 1024 * 1024, Oid = oid, RowXid = rowXid, SnapshotHorizon = 5_000 };
+
+    private static UnusedIndexFacts FactsOf(IReadOnlyList<HealthIndexRow> rows, IReadOnlyList<HealthForeignKeyRow>? keys = null) =>
+        new(
+            Now,
+            [.. rows.Select(x => Index(Orders, x))],
+            [Table(Orders, 100_000, row => row with { Inserts = 1_000_000 })],
+            new DatabaseStatistics(Now.AddDays(-30), true, 2))
+        {
+            Keys = keys ?? [],
+        };
+
+    private static HealthSamplePart[] Sampled(UnusedIndexFacts facts) => [.. new UnusedIndexCheck().Sample(facts)];
+
+    // ---- Sample ----
+
+    [Fact]
+    public void The_first_sweep_writes_the_horizon_and_no_sighting()
+    {
+        HealthSamplePart[] parts = Sampled(FactsOf([Unscanned("a", 16_385, 4_990)]));
+
+        parts.Should().ContainSingle().Which.Should().Be(new HealthSamplePart(UnusedIndexCheck.HorizonSeries, 5_000));
+        parts[0].Remembered.Should().BeFalse();
+        UnusedIndexCheck.HorizonSeries.Should().Be("tables.index-horizon");
+    }
+
+    [Fact]
+    public void A_sweep_that_read_no_index_writes_nothing()
+    {
+        Sampled(FactsOf([])).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_row_written_at_or_after_the_previous_horizon_is_sighted_and_one_below_it_is_not()
+    {
+        UnusedIndexFacts facts = FactsOf(
+        [
+            Unscanned("at", 16_385, 4_000),
+            Unscanned("after", 16_386, 4_500),
+            Unscanned("before", 16_387, 3_999),
+        ]) with
+        {
+            PreviousHorizon = 4_000,
+        };
+
+        HealthSamplePart[] sightings = [.. Sampled(facts).Where(static x => x.Remembered)];
+
+        sightings.Select(static x => x.Series).Should().Equal("tables.index-watch:16385", "tables.index-watch:16386");
+        sightings.Should().OnlyContain(static x => x.Value == 1);
+        UnusedIndexCheck.WatchSeries.Should().Be("tables.index-watch:");
+    }
+
+    [Fact]
+    public void A_row_with_no_xid_is_never_sighted()
+    {
+        UnusedIndexFacts facts = FactsOf([Unscanned("frozen", 16_385, null)]) with { PreviousHorizon = 0 };
+
+        Sampled(facts).Should().OnlyContain(static x => !x.Remembered);
+    }
+
+    [Fact]
+    public void A_new_index_on_a_locked_table_is_sighted()
+    {
+        UnusedIndexFacts facts = FactsOf([]) with
+        {
+            LockedIndexes = [Index(Orders, Unscanned("locked", 16_390, 4_800))],
+            PreviousHorizon = 4_000,
+        };
+
+        HealthSamplePart[] parts = Sampled(facts);
+
+        parts.Should().Contain(static x => x.Series == UnusedIndexCheck.HorizonSeries && x.Value == 5_000);
+        parts.Should().ContainSingle(static x => x.Remembered).Which.Series.Should().Be("tables.index-watch:16390");
+    }
+
+    [Fact]
+    public void An_index_watched_for_3_days_is_refreshed_and_one_watched_for_8_days_is_left_to_lapse()
+    {
+        UnusedIndexFacts facts = FactsOf([Unscanned("young", 16_385, 100), Unscanned("old", 16_386, 100)]) with
+        {
+            PreviousHorizon = 4_000,
+            Watched = new Dictionary<uint, DateTimeOffset> { [16_385] = Now.AddDays(-3), [16_386] = Now.AddDays(-8) },
+        };
+
+        Sampled(facts).Where(static x => x.Remembered).Select(static x => x.Series).Should().Equal("tables.index-watch:16385");
+    }
+
+    // ---- Evaluate, through a real history ----
+
+    /// <summary>Records <paramref name="facts" />' sample in <paramref name="history" /> as the sweep does, and returns the evaluation of the sweep.</summary>
+    private static HealthEvaluation Sweep(HealthHistory history, UnusedIndexFacts facts)
+    {
+        HealthSamplePart[] parts = Sampled(facts);
+        Dictionary<string, double> values = parts.Where(static x => !x.Remembered).ToDictionary(static x => x.Series, static x => x.Value, StringComparer.Ordinal);
+        Dictionary<string, HealthGate> gates = values.Keys.ToDictionary(static x => x, static _ => HealthGate.Database, StringComparer.Ordinal);
+        Dictionary<string, HealthGate> remembered = parts.Where(static x => x.Remembered).ToDictionary(static x => x.Series, static _ => HealthGate.Database, StringComparer.Ordinal);
+
+        history.Append(Store, Database, new HealthSample(facts.ReadAt, values) { Gates = gates }, TimeSpan.Zero, remembered);
+
+        return Covered(history.Read(Store, Database).VisibleAt(HealthGate.Database));
+    }
+
+    private static UnusedIndexFacts At(UnusedIndexFacts facts, TimeSpan after, HealthHistory history) =>
+        facts with
+        {
+            ReadAt = Now + after,
+            PreviousHorizon = history.Read(Store, Database).Trend(UnusedIndexCheck.HorizonSeries).Latest is { } horizon ? (long) horizon : null,
+            Watched = UnusedIndexCheck.WatchedIn(history.Read(Store, Database)),
+        };
+
+    /// <summary>
+    /// Sweeps an index that appears after the first sweep, and returns the sweep that is <paramref name="after" /> past its first sighting.
+    /// </summary>
+    private static (HealthVerdict T05, UnusedIndexFacts Facts, HealthEvaluation Evaluation) Appeared(TimeSpan after, params HealthIndexRow[] appeared)
+    {
+        HealthHistory history = new();
+        UnusedIndexFacts first = FactsOf([Unscanned("existing", 16_380, 100, 3)]);
+        Sweep(history, At(first, TimeSpan.Zero, history));
+
+        // The second sweep sees the new indexes: their rows (5,100) were written at or after the first sweep's horizon (5,000).
+        UnusedIndexFacts second = At(FactsOf([.. appeared.Prepend(Unscanned("existing", 16_380, 100, 3))]), TimeSpan.FromMinutes(2), history);
+        HealthEvaluation seen = Sweep(history, second);
+
+        UnusedIndexFacts later = At(second, after, history);
+        HealthEvaluation evaluation = after == TimeSpan.FromMinutes(2) ? seen : Sweep(history, later);
+
+        return (new UnusedIndexCheck().Evaluate(later, evaluation), later, evaluation);
+    }
+
+    private static HealthIndexRow NewIndex(string name, uint oid, short key = 2) => Unscanned(name, oid, 5_100, key) with { SnapshotHorizon = 5_200 };
+
+    [Fact]
+    public void An_index_that_appeared_and_nothing_has_scanned_is_not_reported_and_the_row_says_so()
+    {
+        (HealthVerdict verdict, _, HealthEvaluation evaluation) = Appeared(TimeSpan.FromMinutes(2), NewIndex("new_idx", 16_400, 3));
+
+        evaluation.History.FirstSeen("tables.index-watch:16400").Should().NotBeNull("the second sweep saw it appear");
+        evaluation.History.FirstSeen("tables.index-watch:16380").Should().BeNull("the first sweep has no horizon, so every index there keeps today's rule");
+
+        verdict.Findings.Select(static x => x.Subject).Should().Equal("app.orders.existing");
+        verdict.Note.Should().Be(OneYoung);
+    }
+
+    [Fact]
+    public void Two_young_indexes_are_counted_in_the_plural_note()
+    {
+        (HealthVerdict verdict, _, _) = Appeared(TimeSpan.FromMinutes(2), NewIndex("new_a", 16_400, 3), NewIndex("new_b", 16_401, 4));
+
+        verdict.Findings.Select(static x => x.Subject).Should().Equal("app.orders.existing");
+        verdict.Note.Should().Be(TwoYoung);
+    }
+
+    [Fact]
+    public void An_index_watched_for_8_days_is_reported_with_the_words_of_its_own()
+    {
+        (HealthVerdict verdict, UnusedIndexFacts facts, HealthEvaluation evaluation) = Appeared(TimeSpan.FromDays(8), NewIndex("new_idx", 16_400, 3));
+
+        verdict.Findings.Should().HaveCount(2);
+        HealthFinding finding = verdict.Findings.Single(static x => x.Subject == "app.orders.new_idx");
+        finding.WhyItMatters.Should().Contain(", when the advisor first saw it - nothing records when an index was created.")
+            .And.NotContain("of statistics.");
+        finding.WhyItMatters.Should().Contain("No query has used it since " + TableText.When(Now.AddMinutes(2)) + ", when the advisor first saw it");
+        finding.Evidence.Should().Contain(x => x.Label == "Watched since"
+            && x.Value == TableText.When(Now.AddMinutes(2)) + " (the first sweep that saw it)");
+        finding.Evidence.Select(static x => x.Label).Should().ContainInOrder("Counters since", "Watched since");
+        verdict.Note.Should().BeNull();
+        facts.ReadAt.Should().Be(Now + TimeSpan.FromDays(8));
+        evaluation.History.FirstSeen("tables.index-watch:16400").Should().NotBeNull();
+    }
+
+    [Fact]
+    public void An_index_with_no_sighting_is_judged_as_before()
+    {
+        UnusedIndexFacts facts = FactsOf([Unscanned("plain", 16_385, 100)]);
+
+        HealthVerdict verdict = new UnusedIndexCheck().Evaluate(facts, Covered());
+
+        HealthFinding finding = verdict.Findings.Should().ContainSingle().Subject;
+        finding.WhyItMatters.Should().Contain("No query has used it in 30 days of statistics.").And.NotContain("advisor first saw");
+        finding.Evidence.Select(static x => x.Label).Should().NotContain("Watched since");
+        verdict.Note.Should().BeNull();
+    }
+
+    [Fact]
+    public void An_index_last_scanned_40_days_ago_is_not_subject_to_the_rule()
+    {
+        HealthIndexRow row = Unscanned("old_use", 16_385, 100) with { Scans = 5, LastScan = Now.AddDays(-40), ServerVersion = 170_000 };
+        UnusedIndexFacts facts = FactsOf([row]);
+        HealthHistoryView seen = new([]) { Sightings = new Dictionary<string, HealthSighting> { ["tables.index-watch:16385"] = new(Now.AddDays(-1), Now, HealthGate.Database) } };
+
+        HealthVerdict verdict = new UnusedIndexCheck().Evaluate(facts, Covered(seen));
+
+        verdict.Findings.Should().ContainSingle().Which.Evidence.Select(static x => x.Label).Should().NotContain("Watched since");
+        verdict.Note.Should().BeNull();
+    }
+
+    [Fact]
+    public void Every_finding_carries_the_caveat_in_its_place()
+    {
+        HealthFinding finding = new UnusedIndexCheck().Evaluate(FactsOf([Unscanned("plain", 16_385, 100)]), Covered()).Findings.Should().ContainSingle().Subject;
+
+        finding.Caveat.Should().Contain("or over counters that look reset." + Caveat + " An index used by a monthly job");
+    }
+
+    [Fact]
+    public void The_caveat_sits_before_the_sentence_about_scans_counted_elsewhere()
+    {
+        UnusedIndexFacts facts = FactsOf([Unscanned("plain", 16_385, 100)]) with
+        {
+            Elsewhere = ScansElsewhere.MultiHostSource,
+        };
+
+        string caveat = new UnusedIndexCheck().Evaluate(facts, Covered()).Findings.Single().Caveat!;
+
+        caveat.IndexOf(Caveat, StringComparison.Ordinal).Should().BeGreaterThan(0).And.BeLessThan(caveat.IndexOf("multi-host", StringComparison.Ordinal));
+    }
+
+    // ---- The seam: Select reads only the selection facts and the history ----
+
+    private static HealthForeignKeyRow Key(short[] attributes, string[] columns) =>
+        new(Orders.Schema, Orders.Table, "orders_" + string.Join("_", columns) + "_fkey", attributes, columns, "app", "parent", ["id"], [], 0, true);
+
+    private static HealthHistoryView Seen(uint oid, TimeSpan ago) =>
+        new([]) { Sightings = new Dictionary<string, HealthSighting> { [UnusedIndexCheck.WatchSeries + oid] = new(Now - ago, Now, HealthGate.Database) } };
+
+    [Fact]
+    public void A_young_index_that_covers_a_key_stays_in_the_working_set_so_another_unscanned_cover_is_reported()
+    {
+        HealthIndexRow young = Unscanned("by_parent_young", 16_385, 100, 2);
+        HealthIndexRow other = Unscanned("by_parent_other", 16_386, 100, 2);
+        UnusedIndexFacts facts = FactsOf([young, other], [Key([2], ["parent_id"])]);
+
+        HealthVerdict verdict = new UnusedIndexCheck().Evaluate(facts, Covered(Seen(16_385, TimeSpan.FromDays(1))));
+
+        verdict.Findings.Should().ContainSingle("the young index is the key's cover while it is not judged").Which.Subject.Should().Be("app.orders.by_parent_other");
+        verdict.Note.Should().Be(OneYoung);
+    }
+
+    [Fact]
+    public void Without_the_sighting_two_unscanned_covers_of_a_key_keep_one()
+    {
+        UnusedIndexFacts facts = FactsOf([Unscanned("a_first", 16_385, 100, 2), Unscanned("b_second", 16_386, 100, 2)], [Key([2], ["parent_id"])]);
+
+        HealthVerdict verdict = new UnusedIndexCheck().Evaluate(facts, Covered());
+
+        verdict.Findings.Should().ContainSingle();
+        verdict.Note.Should().StartWith("1 index nothing has scanned is not reported: a foreign key");
+    }
+
+    [Fact]
+    public void Both_notes_are_composed_with_a_space_and_kept_beside_findings()
+    {
+        UnusedIndexFacts facts = FactsOf(
+            [Unscanned("a_first", 16_385, 100, 2), Unscanned("b_second", 16_386, 100, 2), Unscanned("c_young", 16_387, 100, 3), Unscanned("d_other", 16_388, 100, 4)],
+            [Key([2], ["parent_id"])]);
+
+        HealthVerdict verdict = new UnusedIndexCheck().Evaluate(facts, Covered(Seen(16_387, TimeSpan.FromDays(1))));
+
+        verdict.Findings.Select(static x => x.Subject).Should().Equal("app.orders.a_first", "app.orders.d_other");
+        verdict.Note.Should().Be(
+            "1 index nothing has scanned is not reported: a foreign key's lookup reads it when a referenced row is deleted or its key changes. " + OneYoung);
+    }
+
+    [Fact]
+    public void T04_may_still_call_a_scanned_prefix_redundant_to_a_young_index_an_accepted_gap()
+    {
+        HealthIndexRow prefix = IndexRow(Orders, "orders_a", 2) with { Scans = 50, Bytes = 4 * 1024 * 1024, Oid = 16_385 };
+        HealthIndexRow wide = Unscanned("orders_a_b", 16_386, 100, 2, 3);
+        IndexFacts[] indexes = [Index(Orders, prefix), Index(Orders, wide)];
+        UnusedIndexFacts unused = FactsOf([prefix, wide]);
+        HealthEvaluation young = Covered(Seen(16_386, TimeSpan.FromDays(1)));
+
+        HealthVerdict t04 = new RedundantIndexCheck().Evaluate(new RedundantIndexFacts(indexes) { Unused = unused }, young);
+        HealthVerdict t05 = new UnusedIndexCheck().Evaluate(unused, young);
+
+        t05.Findings.Should().BeEmpty("the wide index is not judged yet");
+        t05.Note.Should().Be(OneYoung);
+        t04.Findings.Should().ContainSingle().Which.Subject.Should().EndWith(".orders_a", "a young index is no one's reported index, so T04 treats it as a cover");
+
+        // Judged (watched for 8 days), T05 reports the wide index and T04 keeps the prefix (#192).
+        HealthEvaluation watched = Covered(Seen(16_386, TimeSpan.FromDays(8)));
+        new UnusedIndexCheck().Evaluate(unused, watched).Findings.Should().ContainSingle().Which.Subject.Should().EndWith(".orders_a_b");
+        new RedundantIndexCheck().Evaluate(new RedundantIndexFacts(indexes) { Unused = unused }, watched).Findings.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Select_does_not_read_a_fact_only_T05_gathers()
+    {
+        // Select is called by T04 on its own facts, with the history facts at their defaults.
+        UnusedIndexFacts facts = FactsOf([Unscanned("plain", 16_385, 100)]);
+
+        facts.PreviousHorizon.Should().BeNull();
+        facts.Watched.Should().BeEmpty();
+        facts.LockedIndexes.Should().BeEmpty();
+
+        UnusedIndexSelection selection = UnusedIndexCheck.Select(facts, Covered(Seen(16_385, TimeSpan.FromDays(1))));
+
+        selection.Reported.Should().BeEmpty();
+        selection.Watching.Should().Be(1);
+    }
+}
