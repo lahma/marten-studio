@@ -10,7 +10,6 @@ using NpgsqlTypes;
 using DataStudio.Postgres.Internal.Sql;
 using DataStudio.Postgres.Services;
 using DataStudio.Postgres.Services.Query;
-using DataStudio.Marten.Services.Query;
 
 namespace DataStudio.Marten.Internal.Sql;
 

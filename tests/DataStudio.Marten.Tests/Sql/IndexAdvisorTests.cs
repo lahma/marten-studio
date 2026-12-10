@@ -66,7 +66,7 @@ public class IndexAdvisorTests
 
         IndexAdvice withTenantTerm = IndexAdvisor.Evaluate(
             SqlTestTables.FullyFeatured(),
-            [new StoreIndex("index_0", tenantLed)],
+            [new PostgresIndex("index_0", tenantLed)],
             SearchGrammar.Parse("tenant:acme email = bob@example.com").Predicates);
 
         withTenantTerm.Predicates.Single(static x => x.Predicate is DocumentPredicate.FieldCompare).Verdict.Level.ToString().Should().Be("Green", "a tenant: term is a tenant_id test");
@@ -79,7 +79,7 @@ public class IndexAdvisorTests
             "CREATE INDEX mt_doc_sqltestcustomer_idx_email ON studio_sql.mt_doc_sqltestcustomer USING btree (tenant_id, email)";
         const string deletedLed =
             "CREATE INDEX mt_doc_sqltestcustomer_idx_mt_deleted ON studio_sql.mt_doc_sqltestcustomer USING btree (tenant_id, mt_deleted)";
-        StoreIndex[] indexes = [new StoreIndex("a", tenantLed), new StoreIndex("b", deletedLed)];
+        PostgresIndex[] indexes = [new PostgresIndex("a", tenantLed), new PostgresIndex("b", deletedLed)];
         DocumentTableInfo table = SqlTestTables.FullyFeatured();
         DocumentColumn sort = new DocumentColumn.Duplicated("email");
 
@@ -223,7 +223,7 @@ public class IndexAdvisorTests
     public void A_not_equal_test_on_a_duplicated_column_is_red_whatever_the_index()
     {
         var table = SqlTestTables.FullyFeatured();
-        StoreIndex[] indexes = [new StoreIndex("e", EmailIndex)];
+        PostgresIndex[] indexes = [new PostgresIndex("e", EmailIndex)];
 
         var verdict = IndexAdvisor.Evaluate(table, indexes, new DocumentPredicate.FieldCompare(["email"], ComparisonOperator.NotEqual, new SearchValue.Text("x")));
 

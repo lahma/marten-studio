@@ -15,6 +15,7 @@ using DataStudio.Marten.Services;
 using DataStudio.Marten.Services.Query;
 
 using DataStudio.Postgres.Services;
+using DataStudio.Postgres.Services.Query;
 using DataStudio.Postgres.Services.Statements;
 
 using Testcontainers.PostgreSql;
@@ -280,7 +281,7 @@ public class IndexAdvisorMartenLiveTests(MartenAdvisorServer server, PostgresFix
         return string.Join('\n', lines);
     }
 
-    private async Task<IReadOnlyList<StoreIndex>> IndexesAsync(string schema)
+    private async Task<IReadOnlyList<PostgresIndex>> IndexesAsync(string schema)
     {
         await using NpgsqlConnection connection = await fixture.OpenAsync(Token);
         await using NpgsqlCommand command = new("select indexname, indexdef from pg_indexes where schemaname = @s and tablename = @t", connection);
@@ -288,12 +289,12 @@ public class IndexAdvisorMartenLiveTests(MartenAdvisorServer server, PostgresFix
         command.Parameters.AddWithValue("s", schema);
         command.Parameters.AddWithValue("t", "mt_doc_" + nameof(AdviceLiveDoc).ToLowerInvariant());
 
-        List<StoreIndex> indexes = [];
+        List<PostgresIndex> indexes = [];
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Token);
 
         while (await reader.ReadAsync(Token))
         {
-            indexes.Add(new StoreIndex(reader.GetString(0), reader.GetString(1)));
+            indexes.Add(new PostgresIndex(reader.GetString(0), reader.GetString(1)));
         }
 
         return indexes;
@@ -370,7 +371,7 @@ public class IndexAdvisorMartenLiveTests(MartenAdvisorServer server, PostgresFix
             await ddl.ExecuteNonQueryAsync(Token);
         }
 
-        IReadOnlyList<StoreIndex> indexes = await IndexesAsync(schema);
+        IReadOnlyList<PostgresIndex> indexes = await IndexesAsync(schema);
 
         indexes.Should().Contain(static x => x.Definition.Contains("(tenant_id, name)", StringComparison.Ordinal));
 
@@ -406,7 +407,7 @@ public class IndexAdvisorMartenLiveTests(MartenAdvisorServer server, PostgresFix
 
         migration.Difference.Should().Be(Weasel.Core.SchemaPatchDifference.None, "the text_pattern_ops line must not make Marten rebuild the index on every apply");
 
-        IReadOnlyList<StoreIndex> indexes = await IndexesAsync(schema);
+        IReadOnlyList<PostgresIndex> indexes = await IndexesAsync(schema);
 
         indexes.Should().Contain(static x => x.Definition.Contains("text_pattern_ops", StringComparison.Ordinal));
 
