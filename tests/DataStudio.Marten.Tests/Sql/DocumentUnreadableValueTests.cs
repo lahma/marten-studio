@@ -2,6 +2,8 @@ using DataStudio.Marten.Internal.Sql;
 using DataStudio.Marten.Services.Documents;
 using DataStudio.Marten.Services.Query;
 
+using JasperFx;
+
 using Marten.Schema;
 
 using Npgsql;
@@ -27,6 +29,14 @@ internal class UnreadableValueDoc
     public bool Flag { get; set; }
 }
 
+/// <summary>An <see cref="IRevisioned" /> document: its <c>Version</c> member lives in an <c>integer</c> <c>mt_version</c>.</summary>
+internal class UnreadableRevisionedDoc : IRevisioned
+{
+    public Guid Id { get; set; }
+
+    public int Version { get; set; }
+}
+
 /// <summary>
 /// REVIEW-PL-7 F2: a comparison that meets a stored value it cannot read as its type is answered with a sentence naming the term and the type, never
 /// with Postgres' message, which quotes the value from whichever document it was reading.
@@ -38,6 +48,21 @@ public class DocumentUnreadableValueTests
             .DocumentType<UnreadableValueDoc>(options =>
                 options.Schema.For<UnreadableValueDoc>().Duplicate(x => x.Number).SoftDeleted().MultiTenanted())
             .WithLinqSearchAliasFor("mt_version", nameof(UnreadableValueDoc.Version)));
+
+    private static readonly DocumentTableInfo Revisioned = DocumentTableInfo.FromDocumentType(
+        SqlTestStore
+            .DocumentType<UnreadableRevisionedDoc>()
+            .WithLinqSearchAliasFor("mt_version", nameof(UnreadableRevisionedDoc.Version)));
+
+    /// <summary>
+    /// REVIEW-PL-8 N2: the metadata alias is excluded from the casting terms because its column converts the value, not because a Guid reads as text:
+    /// <c>Version &gt; 5</c> fits the integer column, <c>Version &gt; 5.5</c> does not and casts the JSON.
+    /// </summary>
+    [Theory]
+    [InlineData("Version > 5", false)]
+    [InlineData("Version > 5.5", true)]
+    public void An_alias_for_an_integer_column_casts_only_a_value_the_column_cannot_take(string search, bool casts) =>
+        (DocumentQueryBuilder.CastingTerms(Revisioned, Parse(search)).Count > 0).Should().Be(casts);
 
     private static IReadOnlyList<DocumentPredicate> Parse(string search) => SearchGrammar.Parse(search).Predicates;
 
