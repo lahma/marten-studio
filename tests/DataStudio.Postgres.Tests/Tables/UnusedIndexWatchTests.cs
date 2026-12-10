@@ -104,18 +104,6 @@ public sealed class UnusedIndexWatchTests
     }
 
     [Fact]
-    public void An_index_watched_for_3_days_is_refreshed_and_one_watched_for_8_days_is_left_to_lapse()
-    {
-        UnusedIndexFacts facts = FactsOf([Unscanned("young", 16_385, 100), Unscanned("old", 16_386, 100)]) with
-        {
-            PreviousHorizon = 4_000,
-            Watched = new Dictionary<uint, DateTimeOffset> { [16_385] = Now.AddDays(-3), [16_386] = Now.AddDays(-8) },
-        };
-
-        Sampled(facts).Where(static x => x.Remembered).Select(static x => x.Series).Should().Equal("tables.index-watch:16385");
-    }
-
-    [Fact]
     public void The_horizon_is_raised_past_the_newest_row_the_read_saw()
     {
         // A transaction older than the index, still running, holds the snapshot's horizon at 5,000 while the index's row is 5,100.
@@ -170,6 +158,143 @@ public sealed class UnusedIndexWatchTests
         };
 
         Sampled(second).Where(static x => x.Remembered).Select(static x => x.Series).Should().Equal("tables.index-watch:16387");
+    }
+
+    // ---- The sighting lasts while the index stays unscanned ----
+
+    private static UnusedIndexFacts Watching(params (HealthIndexRow Row, DateTimeOffset First)[] watched) =>
+        FactsOf([.. watched.Select(static x => x.Row)]) with
+        {
+            PreviousHorizon = 4_000,
+            Watched = watched.ToDictionary(static x => x.Row.Oid, static x => x.First),
+        };
+
+    private static string[] SightedOids(UnusedIndexFacts facts) => [.. Sampled(facts).Where(static x => x.Remembered).Select(static x => x.Series)];
+
+    [Fact]
+    public void A_sighting_is_refreshed_while_the_index_stays_unscanned_however_long_it_has_been_watched()
+    {
+        UnusedIndexFacts facts = Watching((Unscanned("young", 16_385, 100), Now.AddDays(-3)), (Unscanned("old", 16_386, 100), Now.AddDays(-45)));
+
+        SightedOids(facts).Should().BeEquivalentTo("tables.index-watch:16385", "tables.index-watch:16386");
+    }
+
+    [Fact]
+    public void A_refresh_keeps_the_first_time_in_the_history_and_the_finding_says_since_when()
+    {
+        HealthHistory history = new();
+        Sweep(history, At(FactsOf([Unscanned("existing", 16_380, 100, 3)]), TimeSpan.Zero, history));
+
+        UnusedIndexFacts seen = At(FactsOf([Unscanned("existing", 16_380, 100, 3), NewIndex("new_idx", 16_400, 4)]), TimeSpan.FromMinutes(2), history);
+        Sweep(history, seen);
+
+        // A sweep every day for 40 days: far past the ring's 60 samples would not be, but past the 7 days the old rule refreshed for.
+        HealthEvaluation evaluation = null!;
+        UnusedIndexFacts latest = seen;
+
+        for (int day = 1; day <= 40; day++)
+        {
+            latest = At(seen, TimeSpan.FromDays(day), history);
+            evaluation = Sweep(history, latest);
+        }
+
+        HealthSighting sighting = evaluation.History.Sightings["tables.index-watch:16400"];
+
+        sighting.First.Should().Be(Now.AddMinutes(2));
+        sighting.Last.Should().Be(Now + TimeSpan.FromDays(40));
+
+        HealthFinding finding = new UnusedIndexCheck().Evaluate(latest, evaluation).Findings.Single(static x => x.Subject == "app.orders.new_idx");
+        finding.WhyItMatters.Should().Contain("No query has used it since " + TableText.When(Now.AddMinutes(2)) + ", when the advisor first saw it");
+    }
+
+    [Fact]
+    public void A_sighting_stops_being_refreshed_at_the_first_scan_and_then_lapses_for_good()
+    {
+        HealthHistory history = new();
+        Sweep(history, At(FactsOf([Unscanned("existing", 16_380, 100, 3)]), TimeSpan.Zero, history));
+        UnusedIndexFacts seen = At(FactsOf([Unscanned("existing", 16_380, 100, 3), NewIndex("new_idx", 16_400, 4)]), TimeSpan.FromMinutes(2), history);
+        Sweep(history, seen);
+
+        HealthIndexRow scanned = NewIndex("new_idx", 16_400, 4) with { Scans = 12 };
+        UnusedIndexFacts scannedSweep = At(FactsOf([Unscanned("existing", 16_380, 100, 3), scanned]), TimeSpan.FromHours(1), history);
+
+        SightedOids(scannedSweep).Should().BeEmpty("a scanned index needs no date");
+        Sweep(history, scannedSweep);
+
+        // Unscanned again (a reset, a restore): the sighting was not written by the previous sweep, so it is never taken up again.
+        UnusedIndexFacts again = At(FactsOf([Unscanned("existing", 16_380, 100, 3), NewIndex("new_idx", 16_400, 4)]), TimeSpan.FromHours(2), history);
+
+        again.Watched.Should().BeEmpty();
+        SightedOids(again).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_sighting_stops_being_refreshed_when_the_counters_were_reset()
+    {
+        UnusedIndexFacts facts = Watching((Unscanned("kept", 16_385, 100), Now.AddDays(-3)), (Unscanned("other", 16_386, 100), Now.AddDays(-9))) with { CountersReset = true };
+
+        SightedOids(facts).Should().BeEmpty();
+        Sampled(facts).Should().ContainSingle(static x => x.Series == UnusedIndexCheck.HorizonSeries);
+    }
+
+    [Fact]
+    public void An_index_that_appeared_this_sweep_is_still_sighted_when_the_counters_were_reset()
+    {
+        UnusedIndexFacts facts = FactsOf([Unscanned("appeared", 16_385, 4_500)]) with { PreviousHorizon = 4_000, CountersReset = true };
+
+        SightedOids(facts).Should().Equal("tables.index-watch:16385");
+    }
+
+    [Fact]
+    public void T05_refreshes_the_256_sightings_first_seen_most_recently_and_the_others_lapse()
+    {
+        (HealthIndexRow Row, DateTimeOffset First)[] watched =
+        [
+            .. Enumerable.Range(0, 300).Select(static i => (Unscanned("ix_" + i, 20_000u + (uint) i, 100, (short) (i + 2)), Now.AddHours(-i - 1))),
+        ];
+
+        UnusedIndexFacts facts = Watching(watched);
+        string[] sighted = SightedOids(facts);
+
+        sighted.Should().HaveCount(UnusedIndexCheck.WatchedCapacity).And.HaveCount(256);
+
+        // The newest first-seen time is index 0 (an hour ago); the 44 oldest (indexes 256 to 299) lapse.
+        sighted.Should().Contain("tables.index-watch:20000").And.Contain("tables.index-watch:20255")
+            .And.NotContain("tables.index-watch:20256").And.NotContain("tables.index-watch:20299");
+    }
+
+    [Fact]
+    public void An_index_that_appeared_this_sweep_takes_a_place_before_any_watched_one()
+    {
+        (HealthIndexRow Row, DateTimeOffset First)[] watched =
+        [
+            .. Enumerable.Range(0, 256).Select(static i => (Unscanned("ix_" + i, 20_000u + (uint) i, 100, (short) (i + 2)), Now.AddDays(-1).AddMinutes(-i))),
+        ];
+
+        UnusedIndexFacts facts = FactsOf([.. watched.Select(static x => x.Row), Unscanned("fresh", 30_000, 4_500, 2)]) with
+        {
+            PreviousHorizon = 4_000,
+            Watched = watched.ToDictionary(static x => x.Row.Oid, static x => x.First),
+        };
+
+        string[] sighted = SightedOids(facts);
+
+        sighted.Should().HaveCount(256).And.Contain("tables.index-watch:30000").And.NotContain("tables.index-watch:20255");
+    }
+
+    [Fact]
+    public void Only_a_sighting_the_previous_sweep_wrote_is_watched()
+    {
+        HealthHistory history = new();
+        Sweep(history, At(FactsOf([Unscanned("existing", 16_380, 100, 3)]), TimeSpan.Zero, history));
+        Sweep(history, At(FactsOf([Unscanned("existing", 16_380, 100, 3), NewIndex("kept", 16_400, 4), NewIndex("dropped", 16_401, 5)]), TimeSpan.FromMinutes(2), history));
+
+        // The next sweep refreshes one of them only.
+        UnusedIndexFacts next = At(FactsOf([Unscanned("existing", 16_380, 100, 3), NewIndex("kept", 16_400, 4), NewIndex("dropped", 16_401, 5) with { Scans = 1 }]), TimeSpan.FromHours(1), history);
+        next.Watched.Keys.Should().BeEquivalentTo([16_400u, 16_401u]);
+        Sweep(history, next);
+
+        UnusedIndexCheck.WatchedIn(history.Read(Store, Database)).Keys.Should().BeEquivalentTo([16_400u], "the other was not refreshed");
     }
 
     // ---- Evaluate, through a real history ----
