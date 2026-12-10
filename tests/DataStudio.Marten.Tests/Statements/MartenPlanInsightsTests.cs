@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using Marten;
+using Marten.Schema;
 
 using DataStudio.Marten.Services.Query;
 using DataStudio.Marten.Tests.Conventions;
@@ -23,6 +24,14 @@ public sealed class PlanDoc
     public PlanAddress Address { get; set; } = new();
 
     public List<string> Tags { get; set; } = [];
+
+    public List<PlanChild> Children { get; set; } = [];
+}
+
+/// <summary>An element of <see cref="PlanDoc.Children" />.</summary>
+public sealed class PlanChild
+{
+    public string Name { get; set; } = string.Empty;
 }
 
 /// <summary>A nested member of <see cref="PlanDoc" />.</summary>
@@ -458,6 +467,165 @@ public class MartenPlanInsightsTests
         Findings(Plan(Seq("mt_doc_gindoc", "((d.data ->> 'Color'::text) = $1)")), table).Select(static x => x.Insight.Code).Should().Equal("P26");
         Findings(Plan(Analyzed("{\"Node Type\": \"Bitmap Heap Scan\", \"Schema\": \"" + Schema + "\", \"Relation Name\": \"mt_doc_gindoc\", \"Recheck Cond\": \"(d.data @> $1)\", \"Actual Rows\": 5, \"Actual Loops\": 1}")), table)
             .Should().BeEmpty();
+    }
+
+    // -----------------------------------------------------------------------------------------------
+    // #186: an index counts only when it starts with exactly the expression the filter tests
+    // -----------------------------------------------------------------------------------------------
+
+    private static void LowerColor(StoreOptions o) => o.Schema.For<PlanDoc>().Index(x => x.Color, i => i.Casing = ComputedIndex.Casings.Lower);
+
+    private static PlanInsightFinding? P26Of(string filter, MartenPlanTable table, string relation = "mt_doc_plandoc") =>
+        Findings(Plan(Seq(relation, filter)), table).SingleOrDefault(static x => x.Insight.Code == "P26");
+
+    [Fact]
+    public void P26_fires_for_a_plain_comparison_beside_a_lower_index_and_says_why()
+    {
+        PlanInsightFinding finding = P26Of(ColorFilter, Table<PlanDoc>(LowerColor)).Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+
+        finding.Remedy.Should().Contain("Duplicate(x => x.Color)");
+        finding.Remedy.Should().Contain("The store declares mt_doc_plandoc_idx_color (")
+            .And.Contain("which does not serve this filter: an index serves a filter on exactly the expression it starts with.");
+    }
+
+    [Fact]
+    public void P26_is_quiet_for_the_lower_comparison_beside_that_index_and_offers_the_casing_line_beside_none()
+    {
+        const string lower = "(lower((d.data ->> 'Color'::text)) = $1)";
+
+        P26Of(lower, Table<PlanDoc>(LowerColor)).Should().BeNull();
+
+        PlanInsightFinding finding = P26Of(lower, Table<PlanDoc>()).Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+        finding.Message.Should().Contain("Color");
+        finding.Remedy.Should().Contain("A computed index on lower(Color) serves this comparison:")
+            .And.Contain("Index(x => x.Color, i => i.Casing = ComputedIndex.Casings.Lower);");
+    }
+
+    [Fact]
+    public void P26_offers_the_upper_casing_and_not_for_a_pattern()
+    {
+        P26Of("(upper((d.data ->> 'Color'::text)) = $1)", Table<PlanDoc>())!.Remedy.Should().Contain("ComputedIndex.Casings.Upper);");
+        P26Of("(lower((d.data ->> 'Color'::text)) ~~ $1)", Table<PlanDoc>())!.Remedy.Should().NotContain("Casings");
+    }
+
+    [Fact]
+    public void P26_does_not_count_a_composite_index_that_leads_with_another_member()
+    {
+        MartenPlanTable table = Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().Index([x => x.Number, x => x.Color]));
+
+        PlanInsightFinding finding = P26Of(ColorFilter, table).Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+        finding.Remedy.Should().Contain("The store declares mt_doc_plandoc_idx_numbercolor (").And.Contain("Duplicate(x => x.Color)");
+
+        P26Of("(((d.data ->> 'Number'::text))::integer = $1)", table).Should().BeNull("the composite index starts with Number, cast as Marten declares it");
+    }
+
+    private static void SoftPartial(StoreOptions o) =>
+        o.Schema.For<SoftPlanDoc>().SoftDeleted().Index(x => x.Color, i => i.Predicate = "mt_deleted = false");
+
+    [Fact]
+    public void P26_counts_a_partial_index_only_when_the_scans_conditions_include_its_predicate()
+    {
+        MartenPlanTable table = Table<SoftPlanDoc>(SoftPartial);
+
+        P26Of("((NOT d.mt_deleted) AND ((d.data ->> 'Color'::text) = $1))", table, "mt_doc_softplandoc").Should().BeNull();
+
+        PlanInsightFinding finding = P26Of(ColorFilter, table, "mt_doc_softplandoc").Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+        finding.Remedy.Should().Contain("The store declares mt_doc_softplandoc_idx_color on this expression, partial (WHERE mt_deleted = false), "
+            + "and this scan's conditions do not include that predicate, so it cannot be used here.");
+    }
+
+    [Fact]
+    public void P26_looks_past_the_leading_tenant_id_of_a_conjoined_types_index()
+    {
+        MartenPlanTable table = Table<TenantPlanDoc>(static o => o.Schema.For<TenantPlanDoc>().MultiTenanted().Index(x => x.Color).StartIndexesByTenantId());
+
+        P26Of("(((d.tenant_id)::text = $1) AND ((d.data ->> 'Color'::text) = $2))", table, "mt_doc_tenantplandoc").Should().BeNull();
+        P26Of("((d.data ->> 'Color'::text) = $1)", Table<TenantPlanDoc>(static o => o.Schema.For<TenantPlanDoc>().MultiTenanted()), "mt_doc_tenantplandoc").Should().NotBeNull();
+    }
+
+    private const string ChildrenFilter = "((d.data -> 'Children'::text) @> $1)";
+
+    [Fact]
+    public void P26_reads_containment_on_a_member_and_asks_for_a_member_GIN_index()
+    {
+        PlanInsightFinding finding = P26Of(ChildrenFilter, Table<PlanDoc>()).Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+
+        finding.Message.Should().Contain("a containment test (@>) on Children");
+        finding.Remedy.Should().Contain("For the containment test on Children, a GIN index on that member serves @>: "
+            + "options.Schema.For<PlanDoc>().GinIndexJsonDataMember(x => x.Children);");
+
+        P26Of(ChildrenFilter, Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().GinIndexJsonDataMember(x => x.Children))).Should().BeNull();
+
+        PlanInsightFinding whole = P26Of(ChildrenFilter, Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().GinIndexJsonData())).Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+        whole.Remedy.Should().Contain("GinIndexJsonDataMember(x => x.Children);");
+    }
+
+    [Fact]
+    public void A_members_GIN_index_does_not_serve_containment_on_the_whole_document()
+    {
+        MartenPlanTable table = Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().GinIndexJsonDataMember(x => x.Children));
+        QueryPlan plan = Plan(Seq("mt_doc_plandoc", "(d.data @> $1)"));
+
+        Findings(plan, table).Select(static x => x.Insight.Code).Should().Equal("P26");
+        Findings(plan, table).Single().Remedy.Should().Contain("options.Schema.For<PlanDoc>().GinIndexJsonData();");
+        table.GinOnData.Should().BeNull();
+    }
+
+    [Fact]
+    public void P26_says_why_no_line_serves_a_key_existence_test_on_a_member()
+    {
+        const string isOneOf = "(((d.data ->> 'Tags'::text))::jsonb ?| $1)";
+
+        PlanInsightFinding finding = P26Of(isOneOf, Table<PlanDoc>()).Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+
+        finding.Message.Should().Contain("a key-existence test (?) on Tags");
+        finding.Remedy.Should().Contain("A key-existence test (?, ?|, ?&) on Tags is served only by a GIN index with the default jsonb_ops operator class "
+            + "on exactly the expression the filter tests, and GinIndexJsonDataMember() declares a jsonb_path_ops index, which serves @> only: the studio has no line to offer.");
+        finding.Remedy.Should().NotContain("Index(x => x.Tags)").And.NotContain("GinIndexJsonDataMember(x => x.Tags)");
+
+        P26Of(isOneOf, Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().GinIndexJsonDataMember(x => x.Tags))).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void P26_names_the_json_path_when_a_containment_member_is_not_one_member()
+    {
+        PlanInsightFinding finding = P26Of("((d.data -> 'Nope'::text) @> $1)", Table<PlanDoc>()).Should().NotBeNull().And.Subject.As<PlanInsightFinding>();
+
+        finding.Remedy.Should().Contain("The containment test is on the JSON path Nope, which is not exactly one member of PlanDoc");
+    }
+
+    [Fact]
+    public void P27_reports_a_members_GIN_index_that_a_containment_test_on_that_member_did_not_use()
+    {
+        MartenPlanTable table = Table<PlanDoc>(static o => o.Schema.For<PlanDoc>().GinIndexJsonDataMember(x => x.Children));
+
+        PlanInsightFinding finding = Findings(Plan(Seq("mt_doc_plandoc", ChildrenFilter, kept: 480, removed: 99_520)), table).Single(static x => x.Insight.Code == "P27");
+
+        finding.Message.Should().Contain("tests containment (@>) on Children in the PlanDoc documents' JSON, and the type declares a GIN index on it (mt_doc_plandoc_idx_children_gin), "
+            + "yet Postgres read the whole table");
+        finding.Remedy.Should().Contain("GinIndexJsonDataMember()");
+
+        Findings(Plan(Seq("mt_doc_plandoc", "(d.data @> $1)")), table).Select(static x => x.Insight.Code).Should().NotContain("P27");
+    }
+
+    [Fact]
+    public void The_scan_of_JSON_reads_the_operand_a_filter_tests_and_the_one_function_around_it()
+    {
+        static (string Operand, string? Wrapper) Of(string condition) => JsonUses.Read(condition).Select(static x => (x.Operand, x.Wrapper)).First();
+
+        Of("(lower((d.data ->> 'Email'::text)) = $1)").Should().Be(("lowerdata->>'Email'", "lower"));
+        Of("(((d.data ->> 'Number'::text))::integer = 5)").Should().Be(("data->>'Number'::integer", null));
+        Of("(coalesce((d.data ->> 'A'::text), 'x'::text) = $1)").Should().Be(("data->>'A'", null));
+        Of("((d.data ->> 'Color'::text) = $1)").Should().Be(("data->>'Color'", null));
+        Of("(((d.data -> 'Address'::text) ->> 'City'::text) = $1)").Should().Be(("data->'Address'->>'City'", null));
+        Of("(public.lower((d.data ->> 'E'::text)) = $1)").Should().Be(("lowerdata->>'E'", "lower"));
+        Of("((d.data #>> '{A,B}'::text[]) = $1)").Should().Be(("data#>>'{A,B}'", null));
+        Of("(d.data @> $1)").Should().Be(("data", null));
+
+        JsonUses.Read("((d.data -> 'Children'::text) @> $1)").Should().ContainSingle()
+            .Which.Should().Match<JsonUse>(static x => x.Kind == JsonUseKind.Containment && x.Path.Count == 1 && x.Path[0] == "Children" && x.Operand == "data->'Children'");
+        JsonUses.Read("(((d.data ->> 'Tags'::text))::jsonb ?| $1)").Should().ContainSingle()
+            .Which.Should().Match<JsonUse>(static x => x.Kind == JsonUseKind.KeyExists && x.Path[0] == "Tags" && x.Operand == "data->>'Tags'::jsonb");
     }
 
     // -----------------------------------------------------------------------------------------------
