@@ -477,6 +477,17 @@ public class ForeignKeyCoverageTests
     }
 
     [Fact]
+    public void A_partition_attached_between_the_two_reads_never_makes_the_groups_outnumber_the_partitions()
+    {
+        PartitionedCover cover = ForeignKeyCoverage.JudgeAcrossPartitions([2], [], [OnPartition("a", 1), OnPartition("b", 1), OnPartition("c", 2)], 2);
+
+        cover.Partitions.Should().Be(3, "the table read counted two, the index read found three with indexes of their own");
+        cover.AtCover.Should().Be(2);
+        cover.WithOwnIndexes.Should().Be(3);
+        ForeignKeyCoverage.JudgeAcrossPartitions([2], [], [BTree(1)], 0).Partitions.Should().Be(0, "no groups: the count stands");
+    }
+
+    [Fact]
     public void An_index_of_the_table_that_covers_covers_every_partition_whatever_the_groups_hold()
     {
         PartitionedCover cover = ForeignKeyCoverage.JudgeAcrossPartitions([2], [], [BTree(2), OnPartition("a", 1), OnPartition("b", 7)], 5);
