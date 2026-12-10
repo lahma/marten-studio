@@ -46,14 +46,16 @@ public partial class LintQueriesTests
     }
 
     /// <summary>
-    /// JIT-1: the same preamble pins <c>jit</c> to <c>off</c>, local to the transaction (the third argument), because compiling
+    /// JIT-1: the same preamble pins <c>jit</c> to <c>off</c> where it is <c>on</c>, local to the transaction (the third argument), because compiling
     /// the big catalog statements was about 90% of their time; and what it pins is a setting the Server page reports, so the
     /// settings read takes <c>reset_val</c> for it, as for the three timeouts the read-only transaction sets.
     /// </summary>
     [Fact]
     public void The_health_runner_pins_jit_off_for_its_transaction_only_and_the_settings_read_takes_its_reset_value()
     {
-        HealthSessionQueries.PinSessionSql.Should().Contain("pg_catalog.set_config('jit', 'off', true)", "local to the transaction")
+        HealthSessionQueries.PinSessionSql.Should().Contain(
+                "case when pg_catalog.current_setting('jit') = 'on' then pg_catalog.set_config('jit', 'off', true) end",
+                "pinned only where it is on, so a server's own off keeps its source, and local to the transaction")
             .And.NotContain("false)", "no pin outlives the transaction on the pooled connection")
             .And.NotContain("\\", "no backslash in SQL text (standard_conforming_strings = off)");
 
