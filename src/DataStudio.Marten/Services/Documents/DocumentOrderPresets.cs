@@ -18,12 +18,14 @@ internal sealed record DocumentOrderPreset(string Value, string Label, string So
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>No Marten call.</b> Marten 9.52's metadata ordering (<c>DocumentQueryOptions.OrderByMetadata</c>, read at
-/// v9.52.0 and v9.54.2) is <c>order by mt_last_modified|mt_created_at|mt_version desc nulls last, id</c> in a
-/// diagnostics read that runs an exact <c>count(*)</c> for every page and pages by offset. The studio's own list has
-/// ordered by those columns from the floor, the same way - <c>desc nulls last</c>, then the id - keyset-paged, with the
-/// index verdict beside it (<c>DocumentQueryBuilder</c>). What was missing was a way to ask for it without first adding
-/// the column to the grid; these presets are that, and nothing more.
+/// <b>No Marten call.</b> Marten's metadata ordering (<c>DocumentQueryOptions.OrderByMetadata</c>, read at v9.52.0,
+/// v9.54.2 and v9.57.0) is <c>order by mt_last_modified|mt_created_at|mt_version desc nulls last, id</c> in a
+/// diagnostics read that runs an exact <c>count(*)</c> for every page and pages by offset. The studio's own list orders by
+/// those columns keyset-paged, with the index verdict beside it (<c>DocumentQueryBuilder</c>), and since 2.0.7 writes
+/// newest-first as <c>desc, id</c> (REVIEW-PL-7 F1): Marten fills <c>mt_last_modified</c> and <c>mt_created_at</c> on every
+/// write and creates <c>mt_version</c> <c>NOT NULL</c>, so only a row Marten did not write orders differently from Marten's
+/// diagnostics read (it comes first), and a default ascending index serves the order read backwards. What was missing was a
+/// way to ask for it without first adding the column to the grid; these presets are that, and nothing more.
 /// </para>
 /// <para>
 /// <b>Only what the table has, and only what has an order.</b> A preset is offered when the collection's table has the
