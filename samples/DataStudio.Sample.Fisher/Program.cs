@@ -24,9 +24,27 @@ try
 
     // No silent fallback to somebody's files: either something configured a folder, or the sample writes its own stores into a throwaway folder (D18's spirit).
     string? configured = builder.Configuration["FisherSample:Folder"];
+    string? snapshot = builder.Configuration[SampleStore.SnapshotKey];
     string folderPath;
 
-    if (string.IsNullOrWhiteSpace(configured))
+    if (!string.IsNullOrWhiteSpace(snapshot) && !string.IsNullOrWhiteSpace(configured))
+    {
+        throw new InvalidOperationException("Set " + SampleStore.SnapshotKey + " or FisherSample:Folder, not both: the first opens one copy of a Fisher file, the second the sample's own two stores.");
+    }
+
+    if (!string.IsNullOrWhiteSpace(snapshot))
+    {
+        // A snapshot is one Fisher file that something else wrote (docs/device-databases.md): it is opened, never created, so a path that is not a file stops the host rather than making one.
+        folderPath = Path.GetFullPath(snapshot);
+
+        if (!File.Exists(folderPath))
+        {
+            throw new FileNotFoundException(SampleStore.SnapshotKey + " names a file that does not exist, and the sample never creates one.", folderPath);
+        }
+
+        Console.WriteLine("Data Studio Fisher sample: reading the Fisher file " + SampleStore.SnapshotKey + " names (" + folderPath + "), as it is. No seeding, no schema, no daemon; the studio is read-only.");
+    }
+    else if (string.IsNullOrWhiteSpace(configured))
     {
         folder = SampleFolder.Create();
 
@@ -45,6 +63,7 @@ try
     }
 
     bool ownFolder = folder is not null;
+    bool snapshotMode = !string.IsNullOrWhiteSpace(snapshot);
 
     builder.Services
         .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -59,7 +78,18 @@ try
 
     #region readme_register
     // The application's own stores: what a host registers anyway. Data Studio finds them by itself and renders what they are configured with.
-    FisherConfigurationExpression primary = builder.Services.AddFisher(options => SampleStore.Configure(options, folderPath, createSchema: ownFolder));
+    // In snapshot mode the store configuration is the demo's, untouched - that is the point: in an application it comes from code the app and this host share - and only the file differs.
+    FisherConfigurationExpression primary = builder.Services.AddFisher(options =>
+    {
+        if (snapshotMode)
+        {
+            SampleStore.ConfigureSnapshot(options, folderPath);
+        }
+        else
+        {
+            SampleStore.Configure(options, folderPath, createSchema: ownFolder);
+        }
+    });
 
     // The async daemon of the primary store alone, so the secondary one shows that no daemon is registered for it. A folder somebody configured gets no daemon: it would write.
     if (ownFolder)
@@ -67,7 +97,11 @@ try
         primary.AddAsyncDaemon(DaemonMode.Solo);
     }
 
-    builder.Services.AddFisherStore<IAuditStore>(options => SampleStore.ConfigureAudit(options, folderPath, createSchema: ownFolder));
+    // A snapshot is one file, so the secondary store, a folder of files, is not registered over it.
+    if (!snapshotMode)
+    {
+        builder.Services.AddFisherStore<IAuditStore>(options => SampleStore.ConfigureAudit(options, folderPath, createSchema: ownFolder));
+    }
 
     builder.Services
         .AddDataStudio(studio =>
@@ -123,7 +157,9 @@ try
             : "Not signed in.";
 
         AntiforgeryTokenSet tokens = antiforgery.GetAndStoreTokens(context);
-        string stores = ownFolder
+        string stores = snapshotMode
+            ? "the Fisher file <code>" + SampleStore.SnapshotKey + "</code> names, as it is: the sample writes nothing to it"
+            : ownFolder
             ? "the primary store (<code>orders.db</code>: conjoined tenants <code>acme</code> and <code>globex</code>) and the <code>Audit</code> store, a file for each of the tenants <code>north</code> and <code>south</code> and none for <code>west</code>"
             : "the stores under <code>FisherSample:Folder</code>, as they are: the sample writes nothing there";
 

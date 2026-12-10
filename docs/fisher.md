@@ -48,6 +48,9 @@ A mapping that says nothing about authorization refuses to start, before the hos
 Postgres engine alone counts as a database module ([diagnostics.md](diagnostics.md#without-the-ui)). The studio's `AddFisher` may come before or after
 the application's own Fisher registration, because the stores are found when a page asks and not when the studio is registered.
 
+A host needs the application's store configuration, because what the pages show comes from `StoreOptions`. For an app on a phone or tablet, which the studio reads on the desktop over a copy of its file,
+[device-databases.md](device-databases.md) says how to take the copy and how to share the configuration.
+
 The packages are released together at one version and each depends on exactly its own version of the ones below it, so a central `PackageVersion` for
 any of them must equal this package's, or be removed. `AddFisher()` checks the packages beneath it at startup and throws an `InvalidOperationException`
 that says which version to pin.

@@ -67,6 +67,21 @@ if (folder is not null)
     builder.Services.AddSingleton<SampleMemoryDatabase>();
 }
 
+// A folder of database copies, listed by the host on every listing: what a support engineer collects from phones and tablets (docs/device-databases.md). The key unset, nothing changes.
+string? snapshotFolder = builder.Configuration[SampleSnapshotFolder.ConfigurationKey];
+snapshotFolder = string.IsNullOrWhiteSpace(snapshotFolder) ? null : Path.GetFullPath(snapshotFolder);
+
+if (snapshotFolder is not null)
+{
+    if (!Directory.Exists(snapshotFolder))
+    {
+        throw new DirectoryNotFoundException(SampleSnapshotFolder.ConfigurationKey + " names a folder that does not exist, and the sample never creates one: " + snapshotFolder);
+    }
+
+    Console.WriteLine("Data Studio SQLite sample: also listing the *.db and *.sqlite files of " + snapshotFolder + " as the source 'snapshots'. The sample writes nothing there.");
+    builder.Services.AddSingleton(_ => new SampleSnapshotFolder(snapshotFolder));
+}
+
 builder.Services
     .AddDataStudio(studio =>
     {
@@ -86,6 +101,11 @@ builder.Services
         {
             options.AddDatabaseSource("tenants", static services => services.GetRequiredService<SampleTenantDatabases>());
             options.AddDataSource("cache", static services => services.GetRequiredService<SampleMemoryDatabase>().DataSource);
+        }
+
+        if (snapshotFolder is not null)
+        {
+            options.AddDatabaseSource("snapshots", static services => services.GetRequiredService<SampleSnapshotFolder>());
         }
     });
 #endregion

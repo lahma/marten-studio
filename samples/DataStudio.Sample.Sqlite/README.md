@@ -17,6 +17,19 @@ With no `ConnectionStrings:Sqlite` configured it writes the demo files into a ne
 (only if the folder still carries the sample's own marker file; it deletes nothing it did not create). With `ConnectionStrings:Sqlite` configured, that database is the source `default` and **the
 sample never writes to it**: no seeding, no schema, no pragma that writes. The studio is shown over it as it is, and the tenants and the memory database are not registered.
 
+## A folder of snapshots
+
+`DataStudioSqliteSample:SnapshotFolder` names a folder of database copies, taken as [docs/device-databases.md](../../docs/device-databases.md) says (the app's own `VACUUM INTO` export is the best one). The
+sample then lists every `*.db` and `*.sqlite` file directly in that folder, one database per file, as the source `snapshots`: the database's name is the file's name, `support-1234.db` say (a file whose name is
+not a database name of the module, `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`, is left out). The module opens each one as it opens every source, read-only, so **the sample writes nothing to the folder**. The folder is
+listed again on each listing (at most once a minute, and on a refresh), so a copy you drop in appears without a restart. The folder must exist; the sample never creates it. With the key unset, nothing changes.
+
+```powershell
+dotnet run --project samples/DataStudio.Sample.Sqlite --urls http://localhost:5213 --DataStudioSqliteSample:SnapshotFolder=C:\snapshots
+```
+
+It is a sample, not a package: a host that wants this copies `SampleSnapshotFolder.cs` (an `ISqliteDatabaseSource`; the key is the host's own).
+
 Sign in at `/login` as `admin`, `ops` or `viewer` - the password is the user name.
 
 | User | May open the studio | `BrowseDatabase` | `RunSql` |

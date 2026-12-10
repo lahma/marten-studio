@@ -184,6 +184,7 @@ back to `localhost`. `samples/DataStudio.Sample.Kafka` runs Marten and Kafka sid
 | [Postgres module](https://github.com/lahma/marten-studio/blob/main/docs/postgres.md), [health advisor](https://github.com/lahma/marten-studio/blob/main/docs/health.md), [finding codes](https://github.com/lahma/marten-studio/blob/main/docs/health/codes.md) | The database pages, the checks and their stable codes |
 | [SQLite module](https://github.com/lahma/marten-studio/blob/main/docs/sqlite.md) | Sources, capabilities, the read guard, the SQL console and its version refusal, sizes |
 | [Fisher module](https://github.com/lahma/marten-studio/blob/main/docs/fisher.md) | Stores and tenancy, capabilities, a read never provisions, documents, events, projections, schema |
+| [Databases from a phone or tablet](https://github.com/lahma/marten-studio/blob/main/docs/device-databases.md) | Taking a consistent copy of an app's SQLite or Fisher file, and reading it on the desktop |
 | [Kafka module](https://github.com/lahma/marten-studio/blob/main/docs/kafka.md) | Clusters, topics, search, redaction, export, live tail, limits |
 | [Diagnostics API](https://github.com/lahma/marten-studio/blob/main/docs/diagnostics.md) | The findings in your own code, with or without the UI |
 | [Security model](https://github.com/lahma/marten-studio/blob/main/docs/security.md), [limits](https://github.com/lahma/marten-studio/blob/main/docs/limits.md) | The threat model, and what Data Studio does not do yet |
