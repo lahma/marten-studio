@@ -143,13 +143,13 @@ public partial class LintQueriesTests
         // lookups on pg_class, pg_attribute and pg_statistic; a set-based join to pg_stats inside the correlated subplan loads the whole
         // view and rescans it for every key (18.6, 1,202 indexes and 9,924 statistics rows: the read went from about 1.4 s to 3.8 s). Only the
         // partitions' average is no set-based CTE either (REVIEW-FK-3 B2: a join hashed the whole view, 110 ms on a 140 ms read, growing with the
-        // database's statistics): it is the same per-key lookups, run for a partitioned index's 32 largest partitions alone. Those 32 are
+        // database's statistics): it is the same per-key lookups, run for a partitioned index's 8 largest partitions alone (tenant and time partitions of one table have near-identical key widths, and the lookups per key position are the remaining cost). Those 8 are
         // picked once per partitioned index, by a narrow `leaves` CTE (B3: a pick that scanned the whole partition tree for every partitioned
         // index was quadratic in the schema, 165 to 962 ms over 100 partitioned tables of 50 partitions), and `offset 0` keeps the planner
         // from flattening the lateral, which would run each lookup once per use of the width. No deparse.
         string sql = HealthTableQueries.IndexesSql;
         sql.Should().NotContain("leaf_widths").And.NotContain("own_widths").And.NotContain("parent_widths").And.NotContain("materialized");
-        sql.Should().Contain("leaves as (").And.Contain("[1:32] as relids").And.Contain("order by d.reltuples desc, d.oid")
+        sql.Should().Contain("leaves as (").And.Contain("[1:8] as relids").And.Contain("order by d.reltuples desc, d.oid")
             .And.Contain("left join leaves lv on lv.root = i.oid").And.Contain("pg_catalog.unnest(lv.relids) as t(relid)");
         sql.Should().NotContain("from tree t0").And.NotContain("limit 32");
         Regex.Count(sql, @"\boffset 0\b").Should().Be(1, "the lateral is not flattened");
