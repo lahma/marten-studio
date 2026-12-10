@@ -1,14 +1,14 @@
 # PostgreSQL versions
 
 Data Studio is **tested on PostgreSQL 15 to 19**, and every release is tested on each of them -
-19 on its release candidate until its general availability. **14 works but reaches its end of life on 2026-11-12 and is
-untested:** the studio keeps every read it makes on 14, and warns about its end of life, but no release is run against it any
-more. The studio reads every server it is pointed at; the floor is what it promises, not what it refuses.
+19 on its release candidate until its general availability. **14 reached its end of life on 2026-11-12 and is below the
+floor** since 3.0.0-preview.9 and 2.0.7: the studio still reads it, read by read, and health check S01 and the Overview say it is
+below the floor, but no release is tested against it and nothing is promised. The studio reads every server it is pointed at; the
+floor is what it promises, not what it refuses.
 
 | Major | Status | Community end of life |
 |---|---|---|
-| 13 and older | **Below the floor.** The studio still runs, read by read, with no promise | 13: 2025-11-13 (passed) |
-| 14 | **Works, untested.** The studio's reads still run on it, and health check S01 says it is out of support from 2026-11-12. Plan the move to 15 | 2026-11-12 |
+| 14 and older | **Below the floor.** The studio still runs, read by read, with no promise; health check S01 and the Overview say so. Plan the move to 15 or later | 14: 2026-11-12 (passed); 13: 2025-11-13 (passed) |
 | 15 | Supported | 2027-11-11 |
 | 16 | Supported | 2028-11-09 |
 | 17 | Supported; the default of the live test suite | 2029-11-08 |
@@ -49,13 +49,14 @@ The studio reads a column or a view that only some versions have by name, so one
 it gates what it shows on the version that has it. Below a gate, a screen or a check shows a row that says what it
 needs - "needs PostgreSQL 16" - never an error.
 
-**From 14, the floor**, the studio relies on: `pg_stat_statements_info` and `pg_stat_statements.toplevel`;
+**From 14**, which is below the floor, the studio relies on: `pg_stat_statements_info` and `pg_stat_statements.toplevel`;
 `pg_stat_activity.query_id`; the `pg_stat_wal` and `pg_stat_replication_slots` views;
 `pg_get_wal_replay_pause_state()`; `pg_locks.waitstart`; the session counters of `pg_stat_database`;
 `vacuum_failsafe_age`; the `pg_database_owner` and `pg_read_all_data` roles; and `reltuples = -1` for a table never
-analysed. 13 has none of them, which is why 14 is the floor.
+analysed. 13 has none of them. The gates stay for a 14 server, which is read read by read, and the floor is 15 because 14 is out of
+support.
 
-**On 15 you also get** `pg_stat_statements`' JIT columns, `pg_stat_force_next_flush()`, and statistics kept in shared
+**On 15, the floor, you also get** `pg_stat_statements`' JIT columns, `pg_stat_force_next_flush()`, and statistics kept in shared
 memory - written out at a clean shutdown and dropped after a crash, which from 15 leaves
 `pg_stat_database.stats_reset` empty, so the studio tells a crash by the shared views' `stats_reset`, the server's
 start time and a counter that went down.

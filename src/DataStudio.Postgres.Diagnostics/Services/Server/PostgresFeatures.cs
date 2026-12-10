@@ -324,20 +324,20 @@ internal sealed record PostgresFeatureGate(PostgresFeature Feature, int Since)
 /// <b>The floor is a promise, not a refusal.</b> <see cref="MinimumSupported" /> is the oldest release the matrix runs
 /// and the studio is tested on. A server below it is still read, read by read, and whatever fails there fails as it
 /// would anywhere - a "could not check" row - with S01 and the Overview saying the server is below the floor
-/// (<see cref="BelowFloor" />). PostgreSQL 14 reaches the community's end of life on 2026-11-12; the floor moves to 15
-/// in a later release, never silently.
+/// (<see cref="BelowFloor" />). PostgreSQL 14 reached the community's end of life on 2026-11-12, and the floor moved to
+/// 15 in 3.0.0-preview.9 and 2.0.7.
 /// </para>
 /// </remarks>
 internal static class PostgresFeatures
 {
-    /// <summary>The oldest <c>server_version_num</c> the studio supports and the matrix runs: PostgreSQL 14.</summary>
-    public const int MinimumSupported = 140000;
+    /// <summary>The oldest <c>server_version_num</c> the studio supports and the matrix runs: PostgreSQL 15.</summary>
+    public const int MinimumSupported = 150000;
 
     /// <summary>The supported floor's major, as Postgres names it.</summary>
     public const int MinimumSupportedMajor = MinimumSupported / 10_000;
 
     /// <summary>What the Overview and S01 say of a server below the floor.</summary>
-    public const string BelowFloor = "below the supported floor (14)";
+    public const string BelowFloor = "below the supported floor (15)";
 
     /// <summary>Every gate, oldest first and in declaration order within a release.</summary>
     public static IReadOnlyList<PostgresFeatureGate> Gates { get; } =

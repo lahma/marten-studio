@@ -111,16 +111,18 @@ public class PostgresFeaturesTests
     }
 
     [Fact]
-    public void The_floor_is_14()
+    public void The_floor_is_15()
     {
-        PostgresFeatures.MinimumSupported.Should().Be(140000);
-        PostgresFeatures.MinimumSupportedMajor.Should().Be(14);
-        PostgresFeatures.BelowFloor.Should().Be("below the supported floor (14)");
+        PostgresFeatures.MinimumSupported.Should().Be(150000);
+        PostgresFeatures.MinimumSupportedMajor.Should().Be(15);
+        PostgresFeatures.BelowFloor.Should().Be("below the supported floor (15)");
 
         PostgresFeatures.IsBelowFloor(130023).Should().BeTrue();
-        PostgresFeatures.IsBelowFloor(140000).Should().BeFalse();
+        PostgresFeatures.IsBelowFloor(140024).Should().BeTrue("14 reached its end of life on 2026-11-12 and is below the floor");
+        PostgresFeatures.IsBelowFloor(150000).Should().BeFalse();
         PostgresFeatures.IsBelowFloor(new Version(13, 23)).Should().BeTrue();
-        PostgresFeatures.IsBelowFloor(new Version(14, 24)).Should().BeFalse();
+        PostgresFeatures.IsBelowFloor(new Version(14, 24)).Should().BeTrue();
+        PostgresFeatures.IsBelowFloor(new Version(15, 19)).Should().BeFalse();
         PostgresFeatures.IsBelowFloor((Version?) null).Should().BeFalse("a version that could not be read says nothing about the floor");
     }
 

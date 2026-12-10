@@ -121,19 +121,29 @@ public class ServerChecksTests
             + "from it: until 2031-11-13, which https://www.postgresql.org/support/versioning/ publishes once it ships.");
     }
 
-    /// <summary>W5-VERS: a server below the supported floor says so in S01's finding, which 13's end of life raises anyway.</summary>
-    [Fact]
-    public void PostgreSQL_13_s_finding_names_the_supported_floor()
+    /// <summary>W5-VERS: a server below the supported floor says so in S01's finding, which 13's and 14's end of life raise anyway.</summary>
+    [Theory]
+    [InlineData(130023)]
+    [InlineData(140019)]
+    public void A_server_below_the_floor_has_a_finding_that_names_the_supported_floor(int versionNumber)
     {
-        HealthFinding finding = EndOfLife(130023, Today).Findings.Should().ContainSingle().Subject;
+        HealthFinding finding = EndOfLife(versionNumber, Today).Findings.Should().ContainSingle().Subject;
 
         finding.WhyItMatters.Should().EndWith(
-            " It is also below the supported floor (14): the studio still reads it, read by read, but is tested only on 14 and "
+            " It is also below the supported floor (15): the studio still reads it, read by read, but is tested only on 15 and "
             + "later, so a check here may not check.");
-        finding.Evidence.Should().Contain(new HealthEvidence("Studio's supported floor", "PostgreSQL 14"));
+        finding.Evidence.Should().Contain(new HealthEvidence("Studio's supported floor", "PostgreSQL 15"));
+    }
 
-        EndOfLife(140019, Today).Findings.Single().Evidence.Should().NotContain(static x => x.Label == "Studio's supported floor",
-            "14 is the floor itself");
+    [Fact]
+    public void PostgreSQL_15_is_the_floor_itself_and_does_not_name_it()
+    {
+        DateTimeOffset withinAYearOfItsEnd = new(2027, 6, 1, 9, 0, 0, TimeSpan.Zero);
+
+        HealthFinding finding = EndOfLife(150019, withinAYearOfItsEnd).Findings.Should().ContainSingle().Subject;
+
+        finding.Evidence.Should().NotContain(static x => x.Label == "Studio's supported floor", "15 is the floor itself");
+        finding.WhyItMatters.Should().NotContain("below the supported floor");
     }
 
     [Fact]
