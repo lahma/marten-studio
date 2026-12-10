@@ -1031,4 +1031,42 @@ public class DocumentQueryBuilderTests
 
         Where(typed).Should().Contain("(d.\"data\" #>> @p0)::numeric = @p1").And.NotContain("CAST(");
     }
+
+    [Theory]
+    [InlineData("Number", "abc", true)]
+    [InlineData("Number", "3.5", true)]
+    [InlineData("Number", "9", false)]
+    [InlineData("Date", "not a date", true)]
+    [InlineData("Date", "2026-03-01T00:00:00", false)]
+    [InlineData("Email", "anything", false)]
+    public void A_cursor_not_of_the_members_type_is_an_unusable_cursor_not_a_bad_document(string member, string value, bool unusable)
+    {
+        global::Marten.Schema.IDocumentType mapping = SqlTestStore.DocumentType<LocatorDoc>();
+        var context = new DocumentDataService.CollectionContext(MemberTable, mapping, typeof(LocatorDoc), null, true, null);
+        SortMember sortMember = DocumentDataService.ResolveSortMember(context, [], [], new DocumentColumn.JsonPath([member]), SortDirection.Ascending)!;
+        var request = new DocumentListRequest { Cursor = new DocumentKeysetCursor(value, Guid.NewGuid().ToString("D")) };
+
+        string? message = DocumentDataService.UnusableCursor(request, sortMember);
+
+        (message is not null).Should().Be(unusable);
+
+        if (unusable)
+        {
+            message.Should().Be("The page cursor's sort value '" + value + "' does not fit the column it orders by.");
+        }
+    }
+
+    [Fact]
+    public void A_cursor_is_not_judged_without_a_typed_sort_a_keyset_cursor_or_a_value()
+    {
+        global::Marten.Schema.IDocumentType mapping = SqlTestStore.DocumentType<LocatorDoc>();
+        var context = new DocumentDataService.CollectionContext(MemberTable, mapping, typeof(LocatorDoc), null, true, null);
+        SortMember sortMember = DocumentDataService.ResolveSortMember(context, [], [], new DocumentColumn.JsonPath(["Number"]), SortDirection.Ascending)!;
+        var bad = new DocumentKeysetCursor("abc", Guid.NewGuid().ToString("D"));
+
+        DocumentDataService.UnusableCursor(new DocumentListRequest { Cursor = bad }, null).Should().BeNull("no typed sort has no typed form to fail");
+        DocumentDataService.UnusableCursor(new DocumentListRequest { Cursor = bad, UseOffsetPaging = true }, sortMember).Should().BeNull("offset paging reads no cursor");
+        DocumentDataService.UnusableCursor(new DocumentListRequest { Cursor = new DocumentKeysetCursor(null, Guid.NewGuid().ToString("D")) }, sortMember).Should().BeNull();
+        DocumentDataService.UnusableCursor(new DocumentListRequest(), sortMember).Should().BeNull();
+    }
 }

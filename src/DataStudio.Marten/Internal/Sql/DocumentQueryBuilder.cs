@@ -1323,10 +1323,13 @@ internal static class DocumentQueryBuilder
             return converted!;
         }
 
-        // The cursor is the address's (?cursor=), so its value goes in escaped and bounded (H1).
-        throw new DocumentQueryRefusedException(
-            $"The page cursor's sort value '{StudioLogValue.Cap(value)}' does not fit the column it orders by.", isFilter: false);
+        throw new DocumentQueryRefusedException(CursorValueRefusal(value), isFilter: false);
     }
+
+    /// <summary>What the page says of a cursor whose sort value is not of the type it orders by. The cursor is the address's (<c>?cursor=</c>), so its value goes in escaped and bounded (H1).</summary>
+    /// <param name="value">The cursor's sort value.</param>
+    internal static string CursorValueRefusal(string value) =>
+        $"The page cursor's sort value '{StudioLogValue.Cap(value)}' does not fit the column it orders by.";
 
     private static string MetadataColumnName(DocumentTableInfo table, DocumentMetadataColumn column) =>
         table.MetadataColumnName(column)
