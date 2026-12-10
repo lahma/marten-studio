@@ -203,6 +203,21 @@ public partial class LintQueriesTests
             "appended after the last column the sweep's other readers know");
     }
 
+    /// <summary>
+    /// V2ST: the constraint an index backs and the foreign keys that depend on it are read against the table each row is on, so a
+    /// partition row gets its own: a constraint defined on one partition alone, a foreign key into a partition.
+    /// </summary>
+    [Fact]
+    public void The_constraints_and_dependents_ctes_read_the_tables_the_index_rows_are_on_not_only_the_listed_ones()
+    {
+        string sql = HealthTableQueries.IndexesSql;
+        string constraints = sql[sql.IndexOf("constraints as (", StringComparison.Ordinal)..sql.IndexOf("dependents as (", StringComparison.Ordinal)];
+        string dependents = sql[sql.IndexOf("dependents as (", StringComparison.Ordinal)..sql.IndexOf("table_tree (root, relid) as (", StringComparison.Ordinal)];
+
+        constraints.Should().Contain("con.conrelid in (select i.table_oid from indexes i)").And.NotContain("from listed l");
+        dependents.Should().Contain("con.confrelid in (select i.table_oid from indexes i)").And.NotContain("from listed l");
+    }
+
     [Fact]
     public void The_counters_age_read_names_the_last_scan_columns_only_from_16()
     {

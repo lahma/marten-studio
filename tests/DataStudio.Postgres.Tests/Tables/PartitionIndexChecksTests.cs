@@ -240,6 +240,38 @@ public class PartitionIndexChecksTests
         finding.Remedy!.Code.Should().Be("-- \"events_a_b\" already does this index's whole job:\nDROP INDEX CONCURRENTLY \"parts\".\"events_p1_a\";");
     }
 
+    /// <summary>V2ST: the read gives a partition row its own constraint, and T04 words it as the partition's, with no statement to run.</summary>
+    [Fact]
+    public void T04_words_a_partition_indexs_constraint_as_the_partitions_own_with_no_remedy_sql()
+    {
+        IndexFacts own = Index(Events, IndexRow(Events, "events_k_pk_key", 1, 2) with { IsUnique = true, ConstraintName = "events_k_pk_key" }, IndexOrigin.Declared);
+        IndexFacts onPartition = PartIndex(OnPartition("events_p1", "p1_local", 1, 2) with { IsUnique = true, ConstraintName = "p1_local" });
+
+        HealthFinding finding = new RedundantIndexCheck().Evaluate(new RedundantIndexFacts([own]) { PartitionIndexes = [onPartition] }, Evaluation())
+            .Findings.Should().ContainSingle().Subject;
+
+        finding.Subject.Should().Be("app.events.p1_local");
+        finding.WhyItMatters.Should().Contain(" It backs the constraint p1_local, so Postgres refuses DROP INDEX: ALTER TABLE parts.events_p1 DROP CONSTRAINT p1_local removes the constraint and its index, ");
+        finding.Remedy.Should().BeNull("a constraint's index is never offered a DROP INDEX statement");
+    }
+
+    /// <summary>V2ST: a foreign key that references the partition directly counts on the partition's index, and T04 never reports such an index.</summary>
+    [Fact]
+    public void T04_never_reports_a_partition_index_a_foreign_key_into_the_partition_depends_on()
+    {
+        IndexFacts own = Index(Events, IndexRow(Events, "events_k_pk_key", 1, 2) with { IsUnique = true }, IndexOrigin.Declared);
+
+        new RedundantIndexCheck().Evaluate(
+                new RedundantIndexFacts([own]) { PartitionIndexes = [PartIndex(OnPartition("events_p1", "p1_k", 1, 2) with { IsUnique = true, ReferencingKeys = 1 })] },
+                Evaluation())
+            .Findings.Should().BeEmpty("a foreign key depends on it");
+
+        new RedundantIndexCheck().Evaluate(
+                new RedundantIndexFacts([own]) { PartitionIndexes = [PartIndex(OnPartition("events_p1", "p1_k", 1, 2) with { IsUnique = true })] },
+                Evaluation())
+            .Findings.Should().ContainSingle("the same index with no key depending on it is reported");
+    }
+
     [Fact]
     public void T04_never_reports_a_table_index_because_of_a_partitions_which_covers_one_partition_only()
     {

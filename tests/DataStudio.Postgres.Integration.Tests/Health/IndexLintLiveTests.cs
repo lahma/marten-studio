@@ -546,6 +546,60 @@ public class IndexLintLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>
+    /// V2ST: the index read gives an index built on one partition its own constraint and its own foreign keys. <c>p1_local</c> is a unique
+    /// constraint of the partition alone, a duplicate of the table's own: T04 words its removal as <c>ALTER TABLE</c> on the partition, with
+    /// no statement of its own, and the statement runs. <c>p2_k</c> is the unique index a foreign key into <c>p2</c> depends on, beside a
+    /// twin of it that sorts first: T04 keeps the one the key depends on and reports the twin (before, the name decided: it reported
+    /// <c>p2_k</c>, which Postgres would refuse to drop).
+    /// </summary>
+    [PostgresFact]
+    [HealthFires("T04")]
+    public async Task A_constraint_of_one_partition_and_a_foreign_key_into_one_are_read_for_that_partitions_index_and_T04_judges_them()
+    {
+        const string schema = "ps_lint_v2st";
+        await postgres.CreateSchemaAsync(schema, Token);
+        await using StudioHost host = Host(postgres.ConnectionString, schema);
+
+        await ExecuteAsync(
+            "create table ps_lint_v2st.pt (k int not null, pk int not null, unique (k, pk)) partition by list (pk)",
+            "create table ps_lint_v2st.p1 partition of ps_lint_v2st.pt for values in (1)",
+            "create table ps_lint_v2st.p2 partition of ps_lint_v2st.pt for values in (2)",
+            "alter table ps_lint_v2st.p1 add constraint p1_local unique (k, pk)",
+            "create unique index p2_k on ps_lint_v2st.p2 (k)",
+            "create unique index p2_a_twin on ps_lint_v2st.p2 (k)",
+            "create table ps_lint_v2st.referrer (x int references ps_lint_v2st.p2 (k))");
+
+        IReadOnlyList<DataStudio.Postgres.Internal.Sql.HealthIndexRow> rows = await ReadIndexRowsAsync(schema, "pt");
+        rows.Single(static x => x.Name == "pt_k_pk_key").ConstraintName.Should().Be("pt_k_pk_key");
+        DataStudio.Postgres.Internal.Sql.HealthIndexRow local = rows.Single(static x => x.Name == "p1_local");
+        local.Partition.Should().Be("p1");
+        local.AttachedElsewhere.Should().BeFalse();
+        local.ConstraintName.Should().Be("p1_local", "a constraint defined on the partition alone is that partition's index's");
+        DataStudio.Postgres.Internal.Sql.HealthIndexRow depended = rows.Single(static x => x.Name == "p2_k");
+        depended.Partition.Should().Be("p2");
+        depended.ReferencingKeys.Should().Be(1, "the foreign key references p2 directly");
+        rows.Single(static x => x.Name == "p2_a_twin").ReferencingKeys.Should().Be(0);
+        rows.Where(static x => x.Partition is null).Select(static x => x.ReferencingKeys).Should().OnlyContain(static x => x == 0, "no key references the table");
+        rows.Where(static x => x.Name is not ("p1_local" or "p2_k" or "p2_a_twin")).Select(static x => x.ConstraintName).Should().BeEquivalentTo(["pt_k_pk_key"]);
+
+        HealthReport report = await ReportAsync(host);
+        IReadOnlyList<HealthReportFinding> redundant = OnTable(report, "T04", schema + ".pt");
+
+        HealthReportFinding constrained = redundant.Single(static x => x.Finding.Subject == schema + ".pt.p1_local");
+        constrained.Finding.Remedy.Should().BeNull("a constraint's index is never offered a DROP INDEX");
+        System.Text.RegularExpressions.Match removal = System.Text.RegularExpressions.Regex.Match(
+            constrained.Finding.WhyItMatters, "ALTER TABLE ps_lint_v2st[.]p1 DROP CONSTRAINT p1_local");
+        removal.Success.Should().BeTrue("the words name the partition's own constraint: " + constrained.Finding.WhyItMatters);
+
+        redundant.Select(static x => x.Finding.Subject).Should().Contain(schema + ".pt.p2_a_twin").And.NotContain(schema + ".pt.p2_k");
+
+        await ExecuteAsync(removal.Value);
+        (await ReadIndexRowsAsync(schema, "pt")).Select(static x => x.Name).Should().NotContain("p1_local");
+
+        host.Logs.WarningsOrWorse.Should().BeEmpty();
+    }
+
+    /// <summary>
     /// #178: a lock on one partition that carries an index of its own, which no index of the table holds, makes the table a locked
     /// one (<c>partition_locked</c> in the index read), so the table is left out and counted, and that index is not deparsed behind
     /// the lock: the sweep does not wait. (The sweep's lock read lists the relations as they are locked; nothing rolls a partition's
