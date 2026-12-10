@@ -65,7 +65,8 @@ transaction; a plan reading a withheld schema is not shown. The facts Query › 
 pass each relation's schema and every ancestor's, then the row gate for values, which are never a Marten table's. The Marten
 module's own insights (P26 to P28) come through an internal seam, `IPlanInsightContributor`, that the Postgres module runs
 and the Marten module registers: pure evaluators over (plan, facts, the tables the store declares from `StoreOptions`, never a
-storage-ensuring call), for visible document types only, whose remedies are `StoreOptions` lines. Full text:
+storage-ensuring call, and, for a plain plan the studio planned itself only and never a pasted one, the tables' `reltuples` the contributor
+read: one lock-free catalog statement under the store policy already checked, unaudited), for visible document types only, whose remedies are `StoreOptions` lines. Full text:
 [plan-analyzer.md](../../docs/maintainers/plan-analyzer.md).
 
 **D33 — The Connection page shows a data source's settings one by one, never its connection string.** A catalogue of the
