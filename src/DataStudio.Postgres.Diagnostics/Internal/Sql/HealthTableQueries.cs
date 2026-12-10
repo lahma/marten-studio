@@ -1113,8 +1113,9 @@ internal static class HealthTableQueries
     /// (<c>dependents</c>, <c>confrelid</c>) are read against the tables the <c>indexes</c> rows are on (<c>table_oid</c>): the listed
     /// table for its own rows and the partition for a partition row, so a constraint defined on one partition alone
     /// (<c>ALTER TABLE p1 ADD CONSTRAINT ... UNIQUE</c>) names its index, and a foreign key that references a partition directly counts for
-    /// that partition's index. The copies Postgres makes on a partition of a table's own key carry the attached index's oid, and an attached
-    /// index is <c>held</c>, so never a row: no count of a table's own row moves.
+    /// that partition's index. A constraint's index is on its own table (<c>conrelid</c>, or <c>confrelid</c> for a foreign key), so the
+    /// partitions add no fact to a table's own row. A copy on a partition attached elsewhere - a sub-partition's own key, or the table's
+    /// while <c>ON ONLY</c> is half done - is a partition row and gets its copy's name and keys, which T04 and T05 never act on.
     /// </para>
     /// <para>
     /// <c>pg_get_indexdef</c> deparses each index, as Weasel's own index read does and as the Schema screen's always
