@@ -44,7 +44,10 @@ public static class KafkaDekafExtensions
     /// <param name="options">The Kafka module's options.</param>
     /// <param name="key">The cluster's key: lower-case letters, digits and hyphens, at most 63 characters. It travels in the address.</param>
     /// <param name="connection">How to reach the cluster: servers, client id, TLS, and PLAIN or SCRAM; copied now. It has no SASL mechanism when the authentication sets one.</param>
-    /// <param name="authentication">Dekaf's own authentication settings for the cluster; its references are taken now.</param>
+    /// <param name="authentication">
+    /// Dekaf's own authentication settings for the cluster; its references are taken now. A variable that is <see langword="null" /> throws; a literal
+    /// <see langword="null" /> binds to the engine's <c>AddCluster(key, connection, configure)</c> instead, which adds the cluster with no authentication and chooses no driver.
+    /// </param>
     /// <param name="configure">Describes the cluster and its topics.</param>
     /// <returns>These options.</returns>
     /// <exception cref="ArgumentException">The authentication sets nothing, sets two SASL mechanisms, sets one beside a SASL mechanism of the connection, or holds a <c>GssapiConfig</c> with a <c>KeytabPath</c>.</exception>

@@ -138,8 +138,8 @@ The rules that hold in every directory are whole here. The others are in their a
    connection history's four (`AddPostgresConnectionHistory`, its options, `IPostgresConnectionHistoryStore` and
    `PostgresConnectionSample`). `DataStudio.Kafka.Core`'s is its own (its registration types, its extension points, and D50's
    `IKafkaDiagnostics` with its read model, which is extend-only like D31's), `DataStudio.Kafka.Confluent`'s is one static class and one class
-   (`KafkaConfluentExtensions`: `UseConfluent`, `AddCluster`, `OAuthBearerTokenRefresh`; `KafkaConfluentOptions`), `DataStudio.Kafka.Dekaf`'s is one static class and one class
-   (`KafkaDekafExtensions`: `UseDekaf`; `KafkaDekafOptions`), and `DataStudio.Kafka.Wolverine`'s is one static class
+   (`KafkaConfluentExtensions`: `UseConfluent`, `AddCluster`, `OAuthBearerTokenRefresh`; `KafkaConfluentOptions`), `DataStudio.Kafka.Dekaf`'s is one static class and two classes
+   (`KafkaDekafExtensions`: `UseDekaf`, `AddCluster`; `KafkaDekafOptions`, `KafkaDekafAuthentication`), and `DataStudio.Kafka.Wolverine`'s is one static class
    and one class (`UseWolverineKafka`, `KafkaWolverineOptions`). `DataStudio.Database.Core` and `DataStudio.Database` have no public
    API at all, which `PublicApiTest` in `DataStudio.Postgres.Tests` asserts as empty text, and neither has the store kit `DataStudio.JasperFx`, which `PublicApiTest` in `DataStudio.Marten.Tests` asserts the same way.
    Anything else that appears in any baseline is a mistake, not a feature.

@@ -109,7 +109,9 @@ This is the full text of hard rules 1 to 17. The root `AGENTS.md` and the area f
      `Kafka…` names, and no Kafka client type. **`DataStudio.Kafka.Confluent`**'s (`tests/DataStudio.Kafka.Tests`,
      `PublicApiTest_DataStudioKafkaConfluent.verified.txt`) is one static class and one class, `KafkaConfluentExtensions`
      (`UseConfluent`, both `AddCluster` overloads and `OAuthBearerTokenRefresh`, as extension methods in namespace `DataStudio.Kafka`) and
-     `KafkaConfluentOptions` (`GroupIdPrefix`). **`DataStudio.Kafka.Wolverine`**'s (`tests/DataStudio.Kafka.Wolverine.Tests`) is one static class and
+     `KafkaConfluentOptions` (`GroupIdPrefix`). **`DataStudio.Kafka.Dekaf`**'s (`PublicApiTest_DataStudioKafkaDekaf.verified.txt`) is one static class and two
+     classes, `KafkaDekafExtensions` (`UseDekaf`, and the `AddCluster` overload that takes a `KafkaDekafAuthentication`, as extension methods in namespace
+     `DataStudio.Kafka`), `KafkaDekafOptions` (no public setting) and `KafkaDekafAuthentication` (five init-only properties, #187). **`DataStudio.Kafka.Wolverine`**'s (`tests/DataStudio.Kafka.Wolverine.Tests`) is one static class and
      one class, `KafkaWolverineExtensions` (`UseWolverineKafka`) and `KafkaWolverineOptions`.
    - **`DataStudio.Database.Core`**, **`DataStudio.Database`** and **`DataStudio.JasperFx`**, the core, the database kit (D51) and the store kit (D53), publish **nothing**: no public type, which
      `PublicApiTest` in `DataStudio.Postgres.Tests` asserts as empty text (`The_database_core_public_api_is_empty`,
