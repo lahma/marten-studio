@@ -67,7 +67,7 @@ internal sealed partial class MartenStatementPlanAdvisor : IHealthPlanAdvisor
     {
         /// <summary>
         /// What each of <see cref="Members" /> compares, in the same order: the expression the filter wrote around a use of the JSON, or
-        /// <see langword="null" /> for a duplicated column found by its name, which is judged by <see cref="IndexAdvisor.Evaluate(DocumentTableInfo, IReadOnlyList{StoreIndex}, DocumentPredicate, bool)" />.
+        /// <see langword="null" /> for a duplicated column found by its name, which is judged by <see cref="IndexAdvisor.Evaluate(DocumentTableInfo, IReadOnlyList{StoreIndex}, DocumentPredicate, bool, IReadOnlyDictionary{string, SearchMember})" />.
         /// </summary>
         public IReadOnlyList<JsonOperand?> Operands { get; init; } = [];
     }

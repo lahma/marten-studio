@@ -196,7 +196,14 @@ internal static class MartenJsonMembers
     /// <param name="root">The document type.</param>
     /// <param name="jsonPath">The keys, outermost first.</param>
     /// <param name="naming">The serializer's naming policy, or <see langword="null" /> to write a member's own name.</param>
-    public static string? Resolve(Type root, IReadOnlyList<string> jsonPath, JsonNamingPolicy? naming)
+    public static string? Resolve(Type root, IReadOnlyList<string> jsonPath, JsonNamingPolicy? naming) =>
+        ResolveMembers(root, jsonPath, naming) is { } members ? string.Join('.', members.Select(static x => x.Name)) : null;
+
+    /// <summary>The members (<c>Address</c>, then <c>City</c>) <paramref name="jsonPath" /> names on <paramref name="root" />, or <see langword="null" />.</summary>
+    /// <param name="root">The document type.</param>
+    /// <param name="jsonPath">The keys, outermost first.</param>
+    /// <param name="naming">The serializer's naming policy, or <see langword="null" /> to write a member's own name.</param>
+    public static IReadOnlyList<MemberInfo>? ResolveMembers(Type root, IReadOnlyList<string> jsonPath, JsonNamingPolicy? naming)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(jsonPath);
@@ -207,7 +214,7 @@ internal static class MartenJsonMembers
         }
 
         Type current = root;
-        List<string> members = [];
+        List<MemberInfo> members = [];
 
         foreach (string key in jsonPath)
         {
@@ -219,13 +226,13 @@ internal static class MartenJsonMembers
                 return null;
             }
 
-            List<(string Name, Type Type)> matches = [];
+            List<MemberInfo> matches = [];
 
             foreach (MemberInfo member in Members(current))
             {
                 if (JsonNameOf(member, naming) is { } written && string.Equals(written, key, StringComparison.Ordinal))
                 {
-                    matches.Add((member.Name, member is PropertyInfo property ? property.PropertyType : ((FieldInfo) member).FieldType));
+                    matches.Add(member);
                 }
             }
 
@@ -234,11 +241,11 @@ internal static class MartenJsonMembers
                 return null;
             }
 
-            members.Add(matches[0].Name);
-            current = matches[0].Type;
+            members.Add(matches[0]);
+            current = matches[0] is PropertyInfo property ? property.PropertyType : ((FieldInfo) matches[0]).FieldType;
         }
 
-        return string.Join('.', members);
+        return members;
     }
 
     private static Type Unwrap(Type type) => Nullable.GetUnderlyingType(type) ?? type;

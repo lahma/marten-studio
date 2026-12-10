@@ -68,12 +68,14 @@ internal static class IndexAdvisor
     /// <param name="predicates">The search's terms.</param>
     /// <param name="sort">The sort key, or <see langword="null" />.</param>
     /// <param name="tenantInScope">Whether a tenant is in scope, so the statement carries a <c>tenant_id</c> test; a <c>tenant:</c> term in the search is one too.</param>
+    /// <param name="members">The search's members the store's mapping declares, which it compares as Marten does (<see cref="DocumentQueryBuilder.SearchOperand" />); or <see langword="null" />.</param>
     public static IndexAdvice Evaluate(
         DocumentTableInfo table,
         IReadOnlyList<StoreIndex> indexes,
         IReadOnlyList<DocumentPredicate> predicates,
         DocumentColumn? sort = null,
-        bool tenantInScope = false)
+        bool tenantInScope = false,
+        IReadOnlyDictionary<string, SearchMember>? members = null)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(indexes);
@@ -86,7 +88,7 @@ internal static class IndexAdvisor
 
         foreach (var predicate in predicates)
         {
-            var verdict = Evaluate(table, indexes, predicate, testsTenantId);
+            var verdict = Evaluate(table, indexes, predicate, testsTenantId, members);
 
             verdicts.Add(new PredicateVerdict(predicate, verdict));
 
@@ -116,11 +118,13 @@ internal static class IndexAdvisor
     /// <param name="indexes">The table's indexes.</param>
     /// <param name="predicate">The term.</param>
     /// <param name="testsTenantId">Whether the statement tests <c>tenant_id</c>, so an index that leads with it serves a test on the next key.</param>
+    /// <param name="members">The search's members the store's mapping declares, or <see langword="null" />.</param>
     public static IndexVerdict Evaluate(
         DocumentTableInfo table,
         IReadOnlyList<StoreIndex> indexes,
         DocumentPredicate predicate,
-        bool testsTenantId = false)
+        bool testsTenantId = false,
+        IReadOnlyDictionary<string, SearchMember>? members = null)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(indexes);
@@ -140,8 +144,8 @@ internal static class IndexAdvisor
                 "Free text reads every document's JSON as text; no index can serve a leading-wildcard match.",
                 null),
 
-            DocumentPredicate.FieldLike like => EvaluateLike(table, indexes, like, testsTenantId),
-            DocumentPredicate.FieldCompare compare => EvaluateCompare(table, indexes, compare, testsTenantId),
+            DocumentPredicate.FieldLike like => EvaluateLike(table, indexes, like, testsTenantId, members),
+            DocumentPredicate.FieldCompare compare => EvaluateCompare(table, indexes, compare, testsTenantId, members),
 
             _ => new IndexVerdict(IndexVerdictLevel.Amber, "The studio has no verdict for this filter.", null),
         };
@@ -521,12 +525,13 @@ internal static class IndexAdvisor
         DocumentTableInfo table,
         IReadOnlyList<StoreIndex> indexes,
         DocumentPredicate.FieldLike like,
-        bool testsTenantId)
+        bool testsTenantId,
+        IReadOnlyDictionary<string, SearchMember>? members)
     {
         var path = like.Path;
         var duplicated = table.FindDuplicated(path);
         var column = duplicated?.ColumnName;
-        JsonOperand operand = DocumentQueryBuilder.SearchOperand(table, like)!;
+        JsonOperand operand = DocumentQueryBuilder.SearchOperand(table, like, members)!;
 
         // The search matches case-insensitively with a leading wildcard, so only a trigram index on exactly the expression it compares serves it.
         if (EvaluateOperand(table, indexes, operand, null, testsTenantId) is { Level: IndexVerdictLevel.Green } served)
@@ -553,9 +558,10 @@ internal static class IndexAdvisor
         DocumentTableInfo table,
         IReadOnlyList<StoreIndex> indexes,
         DocumentPredicate.FieldCompare compare,
-        bool testsTenantId)
+        bool testsTenantId,
+        IReadOnlyDictionary<string, SearchMember>? members)
     {
-        JsonOperand operand = DocumentQueryBuilder.SearchOperand(table, compare)!;
+        JsonOperand operand = DocumentQueryBuilder.SearchOperand(table, compare, members)!;
 
         // A duplicated column the search compares itself: the column's index serves it, as far as its leading key goes. A not-equal test reads every row.
         if (operand.Column is not null && table.FindDuplicated(compare.Path) is { } duplicated && operand.Use != JsonIndexUse.NotEqual)
