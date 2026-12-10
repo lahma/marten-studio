@@ -149,7 +149,7 @@ internal static class IndexAdvisor
     /// <param name="conditions">The scan's conditions, which a partial index's predicate must be among, or <see langword="null" />.</param>
     public static IndexVerdict EvaluateOperand(
         DocumentTableInfo table,
-        IReadOnlyList<StoreIndex> indexes,
+        IReadOnlyList<PostgresIndex> indexes,
         JsonOperand operand,
         string? conditions)
     {
@@ -339,7 +339,7 @@ internal static class IndexAdvisor
                         IndexVerdictLevel.Red, $"{metadata.Column} is not enabled on this collection.", null);
                 }
 
-                var byColumn = ForColumn(indexes, column);
+                var byColumn = ForColumn(indexes, column, Conjoined(table));
 
                 if (byColumn.Level == IndexVerdictLevel.Green)
                 {
@@ -371,7 +371,7 @@ internal static class IndexAdvisor
 
             case DocumentColumn.Duplicated duplicated:
             {
-                var byColumn = ForColumn(indexes, duplicated.ColumnName);
+                var byColumn = ForColumn(indexes, duplicated.ColumnName, Conjoined(table));
 
                 return byColumn.Level == IndexVerdictLevel.Green
                     ? byColumn with { Reason = $"Sorted by {duplicated.ColumnName}, which an index leads with." }
@@ -390,7 +390,7 @@ internal static class IndexAdvisor
                         IndexVerdictLevel.Red,
                         $"Sorting by {Join(path.Path)} reads that property out of every document's JSON.",
                         Duplicate(table, path.Path))
-                    : ForColumn(indexes, duplicatedColumn.ColumnName);
+                    : ForColumn(indexes, duplicatedColumn.ColumnName, Conjoined(table));
             }
 
             default:
@@ -452,7 +452,7 @@ internal static class IndexAdvisor
                 null);
         }
 
-        var verdict = ForColumn(indexes, column);
+        var verdict = ForColumn(indexes, column, Conjoined(table));
 
         return verdict.Level == IndexVerdictLevel.Green
             ? verdict with { Reason = $"{column} leads an index." }
@@ -475,7 +475,7 @@ internal static class IndexAdvisor
         }
 
         var column = table.MetadataColumnName(DocumentMetadataColumn.IsSoftDeleted) ?? "mt_deleted";
-        var verdict = ForColumn(indexes, column);
+        var verdict = ForColumn(indexes, column, Conjoined(table));
 
         return verdict.Level == IndexVerdictLevel.Green
             ? verdict with { Reason = $"{column} leads an index." }
@@ -548,7 +548,7 @@ internal static class IndexAdvisor
 
         if (duplicated is not null)
         {
-            return DuplicatedColumn(table, indexes, duplicated, path, false);
+            return DuplicatedColumn(table, indexes, duplicated, path, table.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined);
         }
 
         foreach (var index in indexes)
@@ -574,14 +574,12 @@ internal static class IndexAdvisor
     /// <summary>The verdict on a comparison of a duplicated column: green when an index leads with it, amber when one merely names it.</summary>
     private static IndexVerdict DuplicatedColumn(
         DocumentTableInfo table,
-        IReadOnlyList<StoreIndex> indexes,
+        IReadOnlyList<PostgresIndex> indexes,
         DuplicatedColumnInfo duplicated,
         IReadOnlyList<string> path,
         bool conjoined)
     {
-        _ = conjoined;
-
-        var verdict = ForColumn(indexes, duplicated.ColumnName);
+        var verdict = ForColumn(indexes, duplicated.ColumnName, conjoined);
 
         // "a duplicated field" is only true of half of these. The other half is a metadata column the
         // member is stored in, and telling somebody to Duplicate(x => x.Version) would be advice
@@ -606,9 +604,10 @@ internal static class IndexAdvisor
 
     /// <summary>
     /// The verdict for a plain column: green when an index leads with it, amber when an index merely names
-    /// it, red when nothing does.
+    /// it, red when nothing does. On a conjoined type a column that is the second key of an index whose first key is
+    /// <c>tenant_id</c> is green too: Marten 10 leads such a type's indexes with <c>tenant_id</c>, and adds a <c>tenant_id</c> test to its queries.
     /// </summary>
-    private static IndexVerdict ForColumn(IReadOnlyList<PostgresIndex> indexes, string column)
+    private static IndexVerdict ForColumn(IReadOnlyList<PostgresIndex> indexes, string column, bool conjoined = false)
     {
         var mentioned = false;
 
@@ -617,7 +616,8 @@ internal static class IndexAdvisor
             var definition = index.Definition.ToLowerInvariant();
             var lowered = column.ToLowerInvariant();
 
-            if (string.Equals(LeadingColumn(definition), lowered, StringComparison.Ordinal))
+            if (string.Equals(LeadingColumn(definition), lowered, StringComparison.Ordinal)
+                || (conjoined && LeadingKey(index.Definition, conjoined) is { } key && string.Equals(JsonIndexExpression.Normalize(key), lowered, StringComparison.Ordinal)))
             {
                 return new IndexVerdict(IndexVerdictLevel.Green, $"{column} leads the index {index.Name}.", null);
             }
@@ -630,21 +630,13 @@ internal static class IndexAdvisor
             : new IndexVerdict(IndexVerdictLevel.Red, $"No index covers {column}.", null);
     }
 
-    private static bool HasGinOnData(IReadOnlyList<PostgresIndex> indexes)
-    {
-        foreach (var index in indexes)
-        {
-            var definition = index.Definition.ToLowerInvariant();
+    private static string? LeadingKey(string definition, bool conjoined) => JsonIndexExpression.LeadingKey(definition, conjoined);
 
-            if (definition.Contains("using gin", StringComparison.Ordinal) &&
-                MentionsColumn(definition, DocumentTableInfo.DataColumn))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    /// <summary>Whether an index is a GIN index on <c>data</c> itself: its leading key is the whole document.</summary>
+    private static bool HasGinOnData(IReadOnlyList<PostgresIndex> indexes) =>
+        indexes.Any(static x => JsonIndexExpression.Method(x.Definition) == "gin"
+            && JsonIndexExpression.LeadingKey(x.Definition, false) is { } key
+            && JsonIndexExpression.Normalize(key) == DocumentTableInfo.DataColumn);
 
     /// <summary>The first column or expression inside the index's column list, lower-cased.</summary>
     internal static string? LeadingColumn(string definition)
@@ -719,6 +711,8 @@ internal static class IndexAdvisor
     }
 
     private static bool IsIdentifierChar(char c) => char.IsLetterOrDigit(c) || c == '_';
+
+    private static bool Conjoined(DocumentTableInfo table) => table.TenancyStyle == JasperFx.MultiTenancy.TenancyStyle.Conjoined;
 
     private static string Duplicate(DocumentTableInfo table, IReadOnlyList<string> path) =>
         StoreOptionsLine(table, $"Duplicate(x => x.{MemberPath(path)})");

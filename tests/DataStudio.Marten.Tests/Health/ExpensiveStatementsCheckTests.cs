@@ -370,11 +370,12 @@ public class ExpensiveStatementsCheckTests
     }
 
     [Theory]
-    [InlineData("((data ->> 'Color'::text) = $1)", "Color", false)]
+    // PL-4: Color is a duplicated field of this document, so reading it from the JSON is named as that.
+    [InlineData("((data ->> 'Color'::text) = $1)", "Color (from the JSON, not its duplicated column color)", false)]
     [InlineData("(((data -> 'Inner'::text) ->> 'Name'::text) = $3)", "Inner.Name", false)]
     [InlineData("(((data ->> 'Number'::text))::integer > $2)", "Number", false)]
     [InlineData("(d.data #>> '{Inner,Name}'::text[]) = $1", "Inner.Name", false)]
-    [InlineData("((data ->> 'Color'::text) ~~* $1)", "Color", false)]
+    [InlineData("((data ->> 'Color'::text) ~~* $1)", "Color (from the JSON, not its duplicated column color)", false)]
     [InlineData("((data ->> $2) = $1)", null, true)]
     [InlineData("(((data ->> $8))::integer > $2)", null, true)]
     [InlineData("(id = $1)", null, false)]
@@ -402,6 +403,6 @@ public class ExpensiveStatementsCheckTests
         MartenStatementPlanAdvisor.FilterOf("((data ->> 'Number'::text) ~~ $1)", info).Members.Single().Predicate
             .Should().BeOfType<DocumentPredicate.FieldLike>();
         MartenStatementPlanAdvisor.FilterOf("((data ->> 'color'::text) = $1)", info).Members
-            .Should().ContainSingle().Which.Subject.Should().Be("color", "a key in a literal is a JSON member, not the column");
+            .Should().ContainSingle().Which.Subject.Should().Be("color (from the JSON, not its duplicated column color)", "a key in a literal is a JSON member read from the JSON, never the column");
     }
 }
