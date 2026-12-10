@@ -25,9 +25,10 @@ namespace DataStudio.Postgres.Internal.Sql;
 /// <para>
 /// <b>The studio's own transaction is not the store's.</b> Every health read runs in <c>ReadOnlySqlSession</c>'s
 /// transaction, which sets <c>statement_timeout</c>, <c>lock_timeout</c> and <c>idle_in_transaction_session_timeout</c>
-/// with <c>SET LOCAL</c>, and whose preamble pins <c>jit</c> to <c>off</c> (<c>HealthSessionQueries.PinSessionSql</c>;
-/// <see cref="StudioSetSettings" />) - so <c>pg_settings.setting</c> for those four is the studio's
-/// value, and its <c>source</c> is <c>session</c>. For them the read takes <c>reset_val</c> instead, the value every new
+/// with <c>SET LOCAL</c>, and whose preamble pins <c>jit</c> to <c>off</c> where it is <c>on</c>
+/// (<c>HealthSessionQueries.PinSessionSql</c>; <see cref="StudioSetSettings" />) - so <c>pg_settings.setting</c> for those four is
+/// the studio's value, and its <c>source</c> is <c>session</c>. Where <c>jit</c> is already <c>off</c> the preamble sets nothing, its
+/// <c>source</c> is the real one and the row is read as any other (<c>studio_set</c> needs <c>source = 'session'</c>). For them the read takes <c>reset_val</c> instead, the value every new
 /// session of the data source starts with, and the role-and-database, role, database or global entry in
 /// <c>pg_db_role_setting</c> for the session's login (<c>session_user</c>, which <c>SET ROLE</c> does not change) that
 /// Postgres would apply, with that entry's own value. Whose value <c>reset_val</c> is, is then the caller's to decide

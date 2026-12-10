@@ -142,7 +142,10 @@ tabs cost one sweep per interval, not ten. There is no hosted service and no tim
 studio nobody has open checks nothing. The navigation badge reads the last sweep and never starts one.
 
 Every statement runs in the studio's read-only transaction under `statement_timeout` and `lock_timeout`, and
-never runs DDL. A regular sweep takes only the `AccessShareLock` a plain read takes, and only on the catalog,
+never runs DDL. Where the server has JIT on, the transaction turns it off for itself (`jit` is local to it and
+changes no result): the big catalog reads cost far more than `jit_above_cost`, and compiling them was most of their time.
+The server's own `jit`, as the Server page and the snapshot report it, is unchanged, and so is a statement you run
+in the SQL console. A regular sweep takes only the `AccessShareLock` a plain read takes, and only on the catalog,
 the statistics views and Marten's own bookkeeping: `mt_event_progression`, `mt_high_water_skips`, `mt_high_water_late_events`, the
 dead-letter table, the newest rows of `mt_events` read through its primary key, and `mt_hilo`. It never reads
 a table your documents are stored in. **Run deeper checks** does, under the same lock: a `TABLESAMPLE` of up

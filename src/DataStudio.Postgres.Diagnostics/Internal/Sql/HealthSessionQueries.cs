@@ -27,12 +27,16 @@ namespace DataStudio.Postgres.Internal.Sql;
 /// official image and the PGDG packages ship <c>llvmjit</c> - compiled them to machine code on every sweep: measured on 18.7
 /// with 2,000 partitions and 300 tables, the index read took 1.6 to 3.9 s with JIT and 0.17 to 0.3 s without, the table read 3.9
 /// to 7.4 s against 0.3 to 0.9 s, about 90% of it LLVM compilation. It changes no result, only how the server executes the
-/// studio's own reads. Where JIT is not available the setting is harmless. A read that reports <c>jit</c> to a visitor must not
-/// read it inside this transaction: <c>setting</c> and <c>current_setting</c> answer <c>off</c> here, so such a read takes
-/// <c>reset_val</c> (<see cref="ServerPostureQueries.StudioSetSettings" />).
+/// studio's own reads. Where JIT is not available the setting is harmless. <b>The pin is conditional</b> (REVIEW-JIT-1): it is
+/// set only where the session's <c>jit</c> is <c>on</c>, because a <c>set_config</c> that changes nothing would still turn
+/// <c>pg_settings.source</c> to <c>session</c> and hide where a server's <c>off</c> came from - <c>configuration file</c> after
+/// <c>ALTER SYSTEM SET jit = off</c>, say - from the Server page. Where it is already <c>off</c> nothing is set, and a read of
+/// the setting is the real one. Where it is set, a read that reports <c>jit</c> to a visitor must not read it inside this
+/// transaction: <c>setting</c> and <c>current_setting</c> answer <c>off</c> there, so such a read takes <c>reset_val</c>
+/// (<see cref="ServerPostureQueries.StudioSetSettings" />, which tells the two cases apart by <c>source = 'session'</c>).
 /// </para>
 /// <para>
-/// All three are local to the transaction, which the read-only session always rolls back, so nothing outlives the statement on the
+/// All of them are local to the transaction, which the read-only session always rolls back, so nothing outlives the statement on the
 /// pooled connection. The SQL console and the Plan page, which run a visitor's own statement, never run this preamble: their
 /// <c>EXPLAIN</c> shows the server's real JIT behaviour.
 /// </para>
@@ -40,14 +44,14 @@ namespace DataStudio.Postgres.Internal.Sql;
 internal static class HealthSessionQueries
 {
     /// <summary>
-    /// Pins <c>search_path</c> to <c>pg_catalog</c>, <c>DateStyle</c> to ISO and <c>jit</c> to <c>off</c> for the rest of the
-    /// transaction. A constant.
+    /// Pins <c>search_path</c> to <c>pg_catalog</c>, <c>DateStyle</c> to ISO and, where it is <c>on</c>, <c>jit</c> to <c>off</c> for the
+    /// rest of the transaction. A constant.
     /// </summary>
     internal const string PinSessionSql =
         """
         select pg_catalog.set_config('search_path', 'pg_catalog', true),
                pg_catalog.set_config('datestyle', 'ISO', true),
-               pg_catalog.set_config('jit', 'off', true)
+               case when pg_catalog.current_setting('jit') = 'on' then pg_catalog.set_config('jit', 'off', true) end
         """;
 
     /// <summary>Runs <see cref="PinSessionSql" />. Run first in every health statement's transaction.</summary>
