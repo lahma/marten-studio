@@ -50,9 +50,9 @@ were wrong, among them the ones issues #179 to #186, #189, #190 and #192 report.
   `x.Name` and leaves a collection's element tests to the plan; a `LIKE` prefix is said to need `text_pattern_ops`, the C collation or a
   trigram index, with the line for the first, and any other pattern a trigram index; a duplicated member read from the JSON is told to compare
   its column; a not-equal or `NOT LIKE` test is no longer given a line that cannot help; P26 no longer misjudges a filter longer than 8,000
-  characters, and P27 counts a partial GIN index only where the scan's conditions include its predicate. On a large collection, a Documents
-  search on a member that is not duplicated now asks for Run anyway, which reads every document, as the search always did: a computed index
-  never served it, and a duplicated field does.
+  characters, and P27 counts a partial GIN index only where the scan's conditions include its predicate. A Documents search on a member that is
+  not duplicated now asks for Run anyway, on a collection of any size and even beside a computed index on the member: it reads every
+  document, as the search always did, since a computed index never served it and a duplicated field does.
 - **Fix, Postgres and Marten modules and the engine:** T15, the database browser's Keys badge and T05's guard for an index a foreign key
   needs no longer count an index whose column has another collation than the table's column - the lookup compares in the column's own
   collation and Postgres uses no other, not even the database's own named explicitly - and a key whose lookup casts its column, such as an
