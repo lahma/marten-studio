@@ -93,7 +93,7 @@ internal sealed partial class DocumentDataService
         }
         catch (PostgresException postgres)
         {
-            return DocumentDetailResult.Missing($"{postgres.SqlState}: {postgres.MessageText}");
+            return DocumentDetailResult.Missing(IsTypedValueFailure(postgres) ? UnreadableValueSentence : $"{postgres.SqlState}: {postgres.MessageText}");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
