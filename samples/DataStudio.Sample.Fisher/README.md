@@ -21,6 +21,20 @@ of its own), prints a banner naming the folder, and removes it when it stops (on
 `FisherSample:Folder` configured it opens `orders.db` and `audit/` in that folder **as they are**: no seeding, no schema (`AutoCreate.None`), no daemon, and the studio is read-only
 (`FisherOptions.ReadOnly`).
 
+## A snapshot of an application's file
+
+`DataStudioFisherSample:Snapshot` names **one Fisher file**, a copy of an application's database taken as [docs/device-databases.md](../../docs/device-databases.md) says (the app's own `VACUUM INTO` export). The host then
+opens that file instead of creating and seeding its demo files: no seeding, no schema (`AutoCreate.None`), no projection daemon hosted, the studio read-only, and only the primary store registered, since a snapshot is one
+file. **The store configuration is the demo's own** (`SampleStore`), unchanged: that is the point, because in an application it is code both the app and a studio host call. So the copy must come from an app with the
+same store configuration as this sample's; with any other, the Schema page's check compares the sample's options with the file and reports every difference. The file must exist; the
+sample never creates one, and it refuses `DataStudioFisherSample:Snapshot` together with `FisherSample:Folder`. With the key unset, nothing changes.
+
+```powershell
+dotnet run --project samples/DataStudio.Sample.Fisher --urls http://localhost:5214 --DataStudioFisherSample:Snapshot=C:\snapshots\orders.db
+```
+
+To try it without an application, run the sample once with its own folder, copy `orders.db` out of the folder it names (while it runs) with `VACUUM INTO`, and start it again over the copy.
+
 Sign in at `/login` as `admin`, `ops` or `viewer` - the password is the user name.
 
 | User | May open the studio | `BrowseDatabase` | `RunSql` | Change documents and streams | Steer the daemon and the schema |

@@ -312,6 +312,8 @@ failed or was refused. A value a visitor could shape reaches the log only escape
 - **No health advisor, sessions or statements pages.** SQLite is a library in your process: there is no server, no sessions, no
   statistics collector and no `pg_stat_statements` to read, so those pages are the Postgres module's alone.
 - **A database a host does not register is not shown**; the studio never opens a file by path.
+- **Copies of an app's database from a phone or tablet** are read from the desktop, over a snapshot taken so that it is consistent:
+  [device-databases.md](device-databases.md) says how to take it, and the sample lists a folder of such copies as a source.
 
 ## The sample
 

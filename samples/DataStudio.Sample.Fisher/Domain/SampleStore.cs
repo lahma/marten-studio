@@ -36,8 +36,26 @@ public static class SampleStore
     /// <summary>The folder of the secondary store's tenant files, inside the sample's folder.</summary>
     public const string AuditFolder = "audit";
 
+    /// <summary>The configuration key that names one Fisher file for the sample to open as it is, instead of creating and seeding its own (docs/device-databases.md).</summary>
+    public const string SnapshotKey = "DataStudioFisherSample:Snapshot";
+
     /// <summary>The primary store's connection string for <paramref name="folder" />.</summary>
     public static string PrimaryConnection(string folder) => "Data Source=" + Path.Combine(folder, PrimaryFile);
+
+    /// <summary>
+    /// Configures the primary store over one existing file, a copy of a Fisher file taken as docs/device-databases.md says: the demo's own configuration, never allowed to create or change
+    /// anything (<see cref="AutoCreate.None" />), over <paramref name="file" /> instead of the sample's <see cref="PrimaryFile" />.
+    /// </summary>
+    /// <param name="options">The store's options.</param>
+    /// <param name="file">The path of the copy.</param>
+    public static void ConfigureSnapshot(StoreOptions options, string file)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentException.ThrowIfNullOrWhiteSpace(file);
+
+        Configure(options, Path.GetDirectoryName(file) ?? ".", createSchema: false);
+        options.Connection("Data Source=" + file);
+    }
 
     /// <summary>
     /// Configures the primary store: its document types and the features that make each of them interesting to look at in the studio, its events and its projections.
