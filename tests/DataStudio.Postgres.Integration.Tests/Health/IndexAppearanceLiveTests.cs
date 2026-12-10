@@ -167,6 +167,83 @@ public class IndexAppearanceLiveTests(PostgresVersionMatrix matrix)
         }
     }
 
+    /// <summary>
+    /// REVIEW-FK-4 R1 (#181): the index read still reads the statistics row's columns by name - <c>last_idx_scan</c> from 16, <c>stats_reset</c> from 19 -
+    /// beside the columns this packet added. A column of the read's own named like the statistics row's alias once turned every one of them into null,
+    /// on every version, with no error: T05's "last scanned long ago" rule never fired and the diagnostics API's index list never had a last scan.
+    /// </summary>
+    [PostgresTheory]
+    [InlineData(15)]
+    [InlineData(16)]
+    [InlineData(17)]
+    [InlineData(18)]
+    [InlineData(19)]
+    public async Task An_index_scanned_before_the_read_has_its_last_scan_and_a_reset_one_its_reset_time(int major)
+    {
+        const string schema = "ps_health_ix3r";
+        MatrixServer server = await matrix.ServerAsync(major);
+        server.SkipIfUnavailable();
+
+        await ExecuteAsync(
+            server,
+            "drop schema if exists ps_health_ix3r cascade",
+            "create schema ps_health_ix3r",
+            "create table ps_health_ix3r.scanned (id int primary key, v int not null, w int not null)",
+            "insert into ps_health_ix3r.scanned select g, g, g from generate_series(1, 5000) g",
+            "create index scanned_v on ps_health_ix3r.scanned (v)",
+            "create index scanned_w on ps_health_ix3r.scanned (w)",
+            "analyze ps_health_ix3r.scanned");
+
+        try
+        {
+            DateTimeOffset before = DateTimeOffset.UtcNow.AddMinutes(-1);
+
+            await ExecuteAsync(
+                server,
+                "set enable_seqscan = off",
+                "select count(*) from ps_health_ix3r.scanned where v = 1",
+                "select count(*) from ps_health_ix3r.scanned where v = 2");
+
+            if (major >= 19)
+            {
+                // stats_reset is the index's own reset time, null until somebody resets it: reset scanned_w, then scan it again.
+                await ExecuteAsync(
+                    server,
+                    "select pg_catalog.pg_stat_reset_single_table_counters('ps_health_ix3r.scanned_w'::regclass)",
+                    "set enable_seqscan = off",
+                    "select count(*) from ps_health_ix3r.scanned where w = 3");
+            }
+
+            IReadOnlyDictionary<string, HealthIndexRow> read = await ReadIndexesAsync(server, schema, "scanned");
+            HealthIndexRow scanned = read["scanned_v"];
+
+            scanned.Scans.Should().BeGreaterThan(0);
+
+            if (major >= 16)
+            {
+                scanned.LastScan.Should().NotBeNull("last_idx_scan is read by name through to_jsonb, on 16 and later").And.BeOnOrAfter(before);
+            }
+            else
+            {
+                scanned.LastScan.Should().BeNull("15 has no last_idx_scan");
+            }
+
+            if (major >= 19)
+            {
+                read["scanned_w"].CountersReset.Should().NotBeNull("stats_reset is the index's own on 19").And.BeOnOrAfter(before);
+                scanned.CountersReset.Should().BeNull("nobody reset scanned_v");
+            }
+            else
+            {
+                read.Values.Should().OnlyContain(static x => x.CountersReset == null, "PostgreSQL before 19 keeps no reset time per index");
+            }
+        }
+        finally
+        {
+            await ExecuteAsync(server, "drop schema if exists ps_health_ix3r cascade");
+        }
+    }
+
     /// <summary>Runs the sweep's index read on <paramref name="table" /> in a transaction of its own, optionally as <paramref name="role" />.</summary>
     private static async Task<IReadOnlyDictionary<string, HealthIndexRow>> ReadIndexesAsync(MatrixServer server, string schema, string table, string? role = null)
     {
