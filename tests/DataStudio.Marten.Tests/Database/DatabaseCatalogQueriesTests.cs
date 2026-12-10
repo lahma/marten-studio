@@ -408,7 +408,7 @@ public partial class DatabaseCatalogQueriesTests
         "or", "not", "when", "then", "else", "is", "on", "as", "filter", "from",
 
         // Common table expressions, named with their columns: tree (root, relid) as (...).
-        "tree", "partitioned", "walk", "refs", "named", "descendants", "inherited",
+        "tree", "partitioned", "walk", "refs", "named", "descendants", "inherited", "leaf_tree", "held",
 
         // ARRAY(subquery) is syntax, not a function: it cannot be schema-qualified (#179's cast columns).
         "array",

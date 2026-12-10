@@ -15,12 +15,31 @@ namespace DataStudio.Postgres.Services.Schema;
 /// joined with <c>AND</c> (<see cref="ForeignKeyCoverage.NotNullColumns" />); <see langword="null" /> without a predicate, or
 /// when the predicate says anything else or was not read.
 /// </param>
+/// <param name="Partition">
+/// For an index built on one partition of a partitioned table that none of the table's own indexes holds (#178), which partition:
+/// <c>schema.name</c> in the sweep, the partition's oid as text in the browser's read - only ever compared, and grouped by;
+/// <see langword="null" /> for an index on the table itself. Its <paramref name="KeyAttributes" /> and
+/// <paramref name="NotNullColumns" /> are the table's attribute numbers, matched to the partition's columns by name
+/// (<see cref="ForeignKeyCoverage.MapAttributes" />).
+/// </param>
 internal sealed record CoveringIndexCandidate(
     IReadOnlyList<short> KeyAttributes,
     bool IsValid,
     bool IsPartial,
     string AccessMethod,
-    IReadOnlyList<short>? NotNullColumns = null);
+    IReadOnlyList<short>? NotNullColumns = null,
+    string? Partition = null);
+
+/// <summary>What <see cref="ForeignKeyCoverage.JudgeAcrossPartitions" /> found: the weakest partition's cover, and how many are at it.</summary>
+/// <param name="Cover">The weakest cover of any partition.</param>
+/// <param name="Partitions">How many leaf partitions the table has.</param>
+/// <param name="AtCover">How many partitions are at <paramref name="Cover" />.</param>
+/// <param name="WithOwnIndexes">How many partitions have an index of their own that no index of the table holds.</param>
+/// <param name="WeakestPartition">
+/// The first partition (ordinal) with an index of its own that is at <paramref name="Cover" />, or <see langword="null" /> when
+/// only partitions with none of their own are.
+/// </param>
+internal sealed record PartitionedCover(ForeignKeyCover Cover, int Partitions, int AtCover, int WithOwnIndexes, string? WeakestPartition);
 
 /// <summary>
 /// Whether an index lets Postgres find the rows that point at a referenced row without reading the whole referencing table -
@@ -81,7 +100,30 @@ internal static class ForeignKeyCoverage
             row.IsValid,
             row.IsPartial,
             row.AccessMethod,
-            row.NotNullColumns);
+            row.NotNullColumns,
+            row.Partition is null ? null : row.PartitionSchema + "." + row.Partition);
+    }
+
+    /// <summary>
+    /// A partition's attribute numbers as the table's, by column name: attribute <c>n</c> becomes <c>map[n - 1]</c>, where the
+    /// mapping is indexed by the partition's attribute number and holds <c>0</c> for a column the table has no live namesake of
+    /// (a dropped one). A zero (an expression), and a number out of range, stay <c>0</c> (#178).
+    /// </summary>
+    /// <param name="own">The partition's attribute numbers.</param>
+    /// <param name="map">The table's attribute number of each of the partition's, in the partition's attribute order.</param>
+    internal static short[] MapAttributes(IReadOnlyList<short> own, IReadOnlyList<short> map)
+    {
+        ArgumentNullException.ThrowIfNull(own);
+        ArgumentNullException.ThrowIfNull(map);
+
+        short[] mapped = new short[own.Count];
+
+        for (int i = 0; i < mapped.Length; i++)
+        {
+            mapped[i] = own[i] >= 1 && own[i] <= map.Count ? map[own[i] - 1] : (short) 0;
+        }
+
+        return mapped;
     }
 
     /// <summary>
@@ -147,7 +189,10 @@ internal static class ForeignKeyCoverage
     /// The indexes the foreign-key read aggregates as <c>jsonb</c>: <c>k</c> keys, <c>v</c> valid, <c>p</c> partial,
     /// <c>q</c> the predicate's stored node tree (<c>indpred::text</c>, null without one), <c>m</c> method, <c>c</c> the
     /// index's key collations (<c>indcollation</c>) and <c>t</c> the table column's collation for each key column
-    /// (<c>attcollation</c>, <c>0</c> for an expression); a key's columns are then judged by <see cref="LookupKeys" />.
+    /// (<c>attcollation</c>, <c>0</c> for an expression); a key's columns are then judged by <see cref="LookupKeys" />. An index
+    /// built on a partition has <c>l</c>, the partition's oid, and <c>a</c>, the mapping of the partition's attribute numbers to the
+    /// table's (<see cref="MapAttributes" />), which <c>k</c> and the predicate's columns pass through; a predicate that tests a column
+    /// the table has no namesake of is not readable.
     /// </summary>
     /// <param name="json">The aggregate.</param>
     internal static IReadOnlyList<CoveringIndexCandidate> ParseIndexes(string json)
@@ -169,14 +214,33 @@ internal static class ForeignKeyCoverage
                 }
             }
 
+            IReadOnlyList<short>? notNull = index.TryGetProperty("q", out System.Text.Json.JsonElement predicate) && predicate.ValueKind == System.Text.Json.JsonValueKind.String
+                ? NotNullColumns(predicate.GetString())
+                : null;
+
+            string? partition = null;
+
+            if (index.TryGetProperty("l", out System.Text.Json.JsonElement leaf) && leaf.ValueKind != System.Text.Json.JsonValueKind.Null)
+            {
+                partition = leaf.ValueKind == System.Text.Json.JsonValueKind.String ? leaf.GetString() : leaf.GetRawText();
+
+                short[] map = [.. Unsigned(index, "a").Select(static x => (short) x)];
+                keys = [.. MapAttributes(keys, map)];
+
+                if (notNull is not null)
+                {
+                    short[] mapped = MapAttributes(notNull, map);
+                    notNull = mapped.Contains((short) 0) ? null : mapped;
+                }
+            }
+
             indexes.Add(new CoveringIndexCandidate(
                 LookupKeys(keys, Unsigned(index, "c"), Unsigned(index, "t")),
                 index.TryGetProperty("v", out System.Text.Json.JsonElement valid) && valid.ValueKind == System.Text.Json.JsonValueKind.True,
                 !index.TryGetProperty("p", out System.Text.Json.JsonElement partial) || partial.ValueKind != System.Text.Json.JsonValueKind.False,
                 index.TryGetProperty("m", out System.Text.Json.JsonElement method) ? method.GetString() ?? string.Empty : string.Empty,
-                index.TryGetProperty("q", out System.Text.Json.JsonElement predicate) && predicate.ValueKind == System.Text.Json.JsonValueKind.String
-                    ? NotNullColumns(predicate.GetString())
-                    : null));
+                notNull,
+                partition));
         }
 
         return indexes;
@@ -274,6 +338,67 @@ internal static class ForeignKeyCoverage
         return candidates.Any(x => Usable(x, key) && x.KeyAttributes.Count > 0 && key.Contains(x.KeyAttributes[0]))
             ? ForeignKeyCover.Partly
             : ForeignKeyCover.None;
+    }
+
+    /// <summary>
+    /// <see cref="Judge" /> for a partitioned table, partition by partition (#178): an index built on one partition serves the
+    /// lookup on that partition only, so each partition is judged against the table's own indexes (<see cref="CoveringIndexCandidate.Partition" />
+    /// <see langword="null" />) and the ones built on it, and the table is as covered as its weakest partition. T15 and the database
+    /// browser's Keys badge share it.
+    /// </summary>
+    /// <remarks>
+    /// A partition with no index of its own is judged by the table's alone, and counted once per such partition
+    /// (<paramref name="partitions" /> less the partitions that have one). With no index on any partition it is exactly
+    /// <see cref="Judge" /> over the table's own, with every partition at its cover.
+    /// </remarks>
+    /// <param name="keyAttributes">The foreign key's columns (<c>conkey</c>).</param>
+    /// <param name="partitionKey">The table's partition key columns, as <see cref="Judge" /> takes them.</param>
+    /// <param name="indexes">The table's own indexes and the indexes built on its partitions.</param>
+    /// <param name="partitions">How many leaf partitions the table has.</param>
+    /// <param name="trailing">As <see cref="Judge" />.</param>
+    /// <param name="cast">As <see cref="Judge" />.</param>
+    public static PartitionedCover JudgeAcrossPartitions(
+        IReadOnlyList<short> keyAttributes,
+        IReadOnlyList<short> partitionKey,
+        IReadOnlyList<CoveringIndexCandidate> indexes,
+        int partitions,
+        IReadOnlyCollection<short>? trailing = null,
+        IReadOnlyCollection<short>? cast = null)
+    {
+        ArgumentNullException.ThrowIfNull(keyAttributes);
+        ArgumentNullException.ThrowIfNull(partitionKey);
+        ArgumentNullException.ThrowIfNull(indexes);
+
+        CoveringIndexCandidate[] own = [.. indexes.Where(static x => x.Partition is null)];
+        ForeignKeyCover ownCover = Judge(keyAttributes, partitionKey, own, trailing, cast);
+
+        (string Partition, ForeignKeyCover Cover)[] groups =
+        [
+            .. indexes
+                .Where(static x => x.Partition is not null)
+                .GroupBy(static x => x.Partition!, StringComparer.Ordinal)
+                .OrderBy(static x => x.Key, StringComparer.Ordinal)
+                .Select(x => (x.Key, Judge(keyAttributes, partitionKey, [.. own, .. x], trailing, cast))),
+        ];
+
+        int ungrouped = Math.Max(0, partitions - groups.Length);
+
+        if (groups.Length == 0)
+        {
+            return new PartitionedCover(ownCover, partitions, partitions, 0, null);
+        }
+
+        ForeignKeyCover weakest = groups.Min(static x => x.Cover);
+
+        if (ungrouped > 0 && ownCover < weakest)
+        {
+            weakest = ownCover;
+        }
+
+        int atCover = groups.Count(x => x.Cover == weakest) + (ungrouped > 0 && ownCover == weakest ? ungrouped : 0);
+        string? first = groups.Where(x => x.Cover == weakest).Select(static x => x.Partition).FirstOrDefault();
+
+        return new PartitionedCover(weakest, partitions, atCover, groups.Length, first);
     }
 
     /// <summary>Whether <paramref name="indexes" /> holds one that covers a foreign key on <paramref name="keyAttributes" />.</summary>

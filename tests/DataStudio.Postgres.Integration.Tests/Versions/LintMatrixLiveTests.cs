@@ -183,6 +183,109 @@ public class LintMatrixLiveTests(PostgresVersionMatrix matrix)
     }
 
     /// <summary>
+    /// #178 on every release: the indexes built on a partitioned table's partitions and never attached - one on a partition built
+    /// apart with another column order and a dropped column, one on each partition of a sub-partitioned partition whose own
+    /// partitioned index nothing of the table holds - are read as the table's, matched by name, and cover its key: T15 is quiet
+    /// and the browser's Keys read says covered, and a partition without one is counted.
+    /// </summary>
+    [PostgresTheory]
+    [InlineData(15)]
+    [InlineData(16)]
+    [InlineData(17)]
+    [InlineData(18)]
+    [InlineData(19)]
+    public async Task Indexes_built_on_each_partition_and_never_attached_cover_the_key_on_every_release(int major)
+    {
+        MatrixServer server = await matrix.ServerAsync(major);
+        server.SkipIfUnavailable();
+
+        string database = await server.CreateDatabaseAsync("b178_partition_indexes", Token);
+        await server.ExecuteAsync(
+            "create table public.parent (id int primary key); "
+            + "create table public.pchild (id int not null, parent_id int not null, note text not null, grp int not null) partition by list (grp); "
+            + "create table public.pchild_1 partition of public.pchild for values in (1); "
+            + "create table public.pchild_2 (junk int, id int not null, note text not null, parent_id int not null, grp int not null); "
+            + "alter table public.pchild_2 drop column junk; "
+            + "alter table public.pchild attach partition public.pchild_2 for values in (2); "
+            + "create table public.pchild_3 partition of public.pchild for values in (3) partition by range (id); "
+            + "create table public.pchild_3a partition of public.pchild_3 for values from (0) to (500000); "
+            + "create table public.pchild_3b partition of public.pchild_3 for values from (500000) to (1000000); "
+            + "alter table public.pchild add primary key (grp, id); "
+            + "alter table public.pchild add constraint pchild_parent_fkey foreign key (parent_id) references public.parent (id); "
+            + "insert into public.parent select g from pg_catalog.generate_series(1, 1000) g; "
+            + "insert into public.pchild (id, parent_id, note, grp) select g, 1 + g % 1000, 'note ' || g, 1 + g % 3 from pg_catalog.generate_series(1, 250000) g;",
+            database,
+            Token);
+
+        // CREATE INDEX CONCURRENTLY cannot share a multi-statement text: one command each.
+        foreach (string statement in new[]
+        {
+            "create index concurrently pchild_1_parent_id_idx on public.pchild_1 (parent_id)",
+            "create index concurrently pchild_2_parent_id_idx on public.pchild_2 (parent_id)",
+            "create index pchild_3_pid on only public.pchild_3 (parent_id)",
+            "create index concurrently pchild_3a_parent_id_idx on public.pchild_3a (parent_id)",
+            "create index concurrently pchild_3b_parent_id_idx on public.pchild_3b (parent_id)",
+            "alter index public.pchild_3_pid attach partition public.pchild_3a_parent_id_idx",
+            "alter index public.pchild_3_pid attach partition public.pchild_3b_parent_id_idx",
+            "analyze public.pchild",
+        })
+        {
+            await server.ExecuteAsync(statement, database, Token);
+        }
+
+        await using (NpgsqlConnection connection = await server.OpenAsync(MatrixRole.Superuser, database, Token))
+        await using (NpgsqlTransaction transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Token))
+        {
+            HealthQuery query = HealthTableQueries.Indexes([new("public", "pchild")], []);
+            await using NpgsqlCommand command = new(query.Sql, connection, transaction);
+            command.Parameters.AddRange(query.Parameters.Select(static p => p.Clone()).ToArray());
+            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Token);
+
+            List<HealthIndexRow> rows = [];
+
+            while (await reader.ReadAsync(Token))
+            {
+                rows.Add(HealthTableQueries.ReadIndex(reader));
+            }
+
+            rows.Where(static x => x.Partition is null).Select(static x => x.Name).Should().Equal("pchild_pkey");
+            rows.Where(static x => x.Partition is not null).Select(static x => x.Partition).Should().BeEquivalentTo(["pchild_1", "pchild_2", "pchild_3a", "pchild_3b"]);
+            rows.Where(static x => x.Partition is not null).Should().OnlyContain(static x => x.KeyAttributes.Count == 1 && x.KeyAttributes[0] == 2, "matched by name: pchild_2's parent_id is its attribute 4");
+            rows.Where(static x => x.AttachedElsewhere).Select(static x => x.Partition).Should().BeEquivalentTo(["pchild_3a", "pchild_3b"]);
+        }
+
+        HealthCheckResult quiet;
+
+        await using (MatrixHost host = await MatrixHost.CreateAsync(server, MatrixRole.App, database))
+        {
+            quiet = (await host.SweepAsync(HealthSweepKind.Regular)).Results.Single(static x => x.Check.Code == "T15");
+        }
+
+        quiet.Outcome.Should().Be(HealthCheckOutcome.Checked, quiet.Problem?.Reason);
+        quiet.Findings.Should().NotContain(static x => x.Subject!.StartsWith("public.pchild.", StringComparison.Ordinal));
+        (await BrowserCoveredAsync(server, database, "pchild")).Should().BeTrue();
+
+        await server.ExecuteAsync("drop index concurrently public.pchild_2_parent_id_idx", database, Token);
+
+        await using MatrixHost second = await MatrixHost.CreateAsync(server, MatrixRole.App, database);
+        HealthCheckResult counted = (await second.SweepAsync(HealthSweepKind.Regular)).Results.Single(static x => x.Check.Code == "T15");
+        counted.Findings.Should().ContainSingle(static x => x.Subject == "public.pchild.pchild_parent_fkey")
+            .Which.WhyItMatters.Should().Contain("on 1 of its 4 partitions no index leads with any of (parent_id)");
+        (await BrowserCoveredAsync(server, database, "pchild")).Should().BeFalse();
+    }
+
+    private static async Task<bool?> BrowserCoveredAsync(MatrixServer server, string database, string table)
+    {
+        await using NpgsqlConnection connection = await server.OpenAsync(MatrixRole.Superuser, database, Token);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Token);
+
+        var keys = await DatabaseCatalogQueries.ReadForeignKeysAsync(
+            connection, transaction, ["public"], null, null, DataStudio.Database.Services.Database.DatabaseCatalog.ListCap, 30, Token);
+
+        return keys.Items.Single(k => k.Table == table).Covered;
+    }
+
+    /// <summary>
     /// #179 on every release: an index <c>(code COLLATE "C")</c> on a column of the database's collation does not cover its key
     /// (the browser's Keys read and the sweep's index and foreign-key reads agree), an <c>int</c> column pointing at
     /// <c>numeric</c> is read as cast by the foreign-key read and covered by no index on the column, and <c>COLLATE "default"</c>
