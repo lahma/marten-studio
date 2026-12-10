@@ -288,6 +288,14 @@ public class ForeignKeyCoverageTests
         }.Covered.Should().BeFalse("the browser's Keys badge reads the cast columns too");
     }
 
+    private static bool? PartitionedCovered(short[] attributes, IReadOnlyList<CoveringIndexCandidate> indexes, int? partitions) =>
+        new CatalogForeignKey("app", "child", ["parent_id"], "app", "parent", ["id"], "child_parent_fk", true, "a", "a")
+        {
+            Attributes = attributes,
+            Indexes = indexes,
+            Partitions = partitions,
+        }.Covered;
+
     private static bool? Covered(short[] attributes, CoveringIndexCandidate index) =>
         new CatalogForeignKey("app", "child", ["parent_id"], "app", "parent", ["id"], "child_parent_fk", true, "a", "a")
         {
@@ -393,5 +401,116 @@ public class ForeignKeyCoverageTests
 
         ForeignKeyCoverage.NotNullColumns(future).Should().Equal(2);
         ForeignKeyCoverage.NotNullColumns(Pg19NotNull.Replace(":varno 1 :varattno 2", ":varattno 2 :varno 1", StringComparison.Ordinal)).Should().Equal(2);
+    }
+
+    // ---- #178: the indexes built on a partition that none of the table's own indexes holds ----
+
+    private static CoveringIndexCandidate OnPartition(string partition, params short[] keys) => BTree(keys) with { Partition = partition };
+
+    [Fact]
+    public void A_partitions_attributes_are_mapped_to_the_tables_by_name_and_a_dropped_or_missing_one_is_zero()
+    {
+        // pchild_2 was built apart: parent_id is its attribute 4 and the parent's 2; its attribute 2 is a dropped column.
+        short[] map = [1, 0, 3, 2];
+
+        ForeignKeyCoverage.MapAttributes([4], map).Should().Equal(2);
+        ForeignKeyCoverage.MapAttributes([4, 1], map).Should().Equal(2, 1);
+        ForeignKeyCoverage.MapAttributes([2], map).Should().Equal(0);
+        ForeignKeyCoverage.MapAttributes([9, 0, -1], map).Should().Equal(0, 0, 0);
+        ForeignKeyCoverage.MapAttributes([2], []).Should().Equal(0);
+    }
+
+    [Fact]
+    public void The_browsers_index_list_maps_an_index_on_a_partition_through_a_and_names_its_partition_through_l()
+    {
+        string predicate = System.Text.Json.JsonSerializer.Serialize(Pg15NotNull);
+        string testsAttribute3 = System.Text.Json.JsonSerializer.Serialize(Pg15NotNull.Replace(":varattno 2", ":varattno 3", StringComparison.Ordinal));
+
+        IReadOnlyList<CoveringIndexCandidate> parsed = CatalogForeignKey.ParseIndexes(
+            "[{\"k\": [2], \"m\": \"btree\", \"p\": false, \"v\": true},"
+            + " {\"l\": \"16500\", \"a\": [1, 0, 3, 2], \"k\": [4, 1], \"m\": \"btree\", \"p\": false, \"v\": true},"
+            + " {\"l\": 16501, \"a\": [1, 0, 3, 2], \"k\": [4], \"m\": \"btree\", \"p\": true, \"v\": true, \"q\": " + predicate + "},"
+            + " {\"l\": 16502, \"a\": [1, 0, 3, 2], \"k\": [4], \"m\": \"btree\", \"p\": true, \"v\": true, \"q\": " + testsAttribute3 + "},"
+            + " {\"l\": null, \"k\": [2], \"m\": \"btree\", \"p\": false, \"v\": true}]");
+
+        parsed[0].Partition.Should().BeNull();
+        parsed[0].KeyAttributes.Should().Equal(2);
+        parsed[1].Partition.Should().Be("16500");
+        parsed[1].KeyAttributes.Should().Equal(2, 1);
+        parsed[2].Partition.Should().Be("16501", "an oid as a number or as the string jsonb prints is one partition");
+        parsed[2].NotNullColumns.Should().BeNull("the predicate tests the partition's attribute 2, a column the table has no live namesake of");
+        parsed[3].NotNullColumns.Should().Equal(3);
+        parsed[3].KeyAttributes.Should().Equal(2);
+        parsed[4].Partition.Should().BeNull("a null l is an index on the table");
+    }
+
+    [Fact]
+    public void Every_partition_with_a_covering_index_of_its_own_covers_the_key_and_one_without_is_the_weakest()
+    {
+        CoveringIndexCandidate[] all = [OnPartition("a", 2), OnPartition("b", 2), OnPartition("c", 2)];
+
+        PartitionedCover covered = ForeignKeyCoverage.JudgeAcrossPartitions([2], [], all, 3);
+        covered.Cover.Should().Be(ForeignKeyCover.Covered);
+        covered.AtCover.Should().Be(3);
+        covered.WithOwnIndexes.Should().Be(3);
+
+        PartitionedCover one = ForeignKeyCoverage.JudgeAcrossPartitions([2], [], [OnPartition("a", 2), OnPartition("b", 1), OnPartition("c", 2)], 3);
+        one.Cover.Should().Be(ForeignKeyCover.None);
+        one.AtCover.Should().Be(1);
+        one.WeakestPartition.Should().Be("b");
+        one.WithOwnIndexes.Should().Be(3);
+    }
+
+    [Fact]
+    public void Partitions_with_no_index_of_their_own_are_judged_by_the_tables_alone_and_counted()
+    {
+        PartitionedCover cover = ForeignKeyCoverage.JudgeAcrossPartitions([2], [], [BTree(1), OnPartition("a", 2)], 4);
+
+        cover.Cover.Should().Be(ForeignKeyCover.None);
+        cover.AtCover.Should().Be(3, "four partitions, one of which has an index of its own");
+        cover.WithOwnIndexes.Should().Be(1);
+        cover.WeakestPartition.Should().BeNull("only partitions with no index of their own are at the weakest cover");
+
+        PartitionedCover both = ForeignKeyCoverage.JudgeAcrossPartitions([2], [], [BTree(1), OnPartition("a", 1), OnPartition("b", 2)], 3);
+        both.AtCover.Should().Be(2, "partition a has an index that does not lead with the key's column, and c has none");
+        both.WeakestPartition.Should().Be("a");
+    }
+
+    [Fact]
+    public void An_index_of_the_table_that_covers_covers_every_partition_whatever_the_groups_hold()
+    {
+        PartitionedCover cover = ForeignKeyCoverage.JudgeAcrossPartitions([2], [], [BTree(2), OnPartition("a", 1), OnPartition("b", 7)], 5);
+
+        cover.Cover.Should().Be(ForeignKeyCover.Covered);
+        cover.AtCover.Should().Be(5);
+    }
+
+    [Fact]
+    public void With_no_index_on_any_partition_it_is_exactly_the_plain_judgement()
+    {
+        foreach (CoveringIndexCandidate[] own in new[] { Array.Empty<CoveringIndexCandidate>(), [BTree(1)], [BTree(2)], [BTree(2, 3)], [BTree(3)] })
+        {
+            PartitionedCover across = ForeignKeyCoverage.JudgeAcrossPartitions([2, 3], [], own, 7);
+
+            across.Cover.Should().Be(ForeignKeyCoverage.Judge([2, 3], [], own));
+            across.AtCover.Should().Be(7);
+            across.WithOwnIndexes.Should().Be(0);
+            across.WeakestPartition.Should().BeNull();
+        }
+    }
+
+    [Fact]
+    public void The_badge_judges_partition_by_partition_only_when_the_table_has_partitions_and_an_index_on_one()
+    {
+        // The reproduction: parent_id on four partitions, each indexed on its own.
+        IReadOnlyList<CoveringIndexCandidate> parsed = CatalogForeignKey.ParseIndexes(
+            "[{\"l\": \"1\", \"a\": [1, 2], \"k\": [2], \"m\": \"btree\", \"p\": false, \"v\": true},"
+            + " {\"l\": \"2\", \"a\": [1, 0, 3, 2], \"k\": [4], \"m\": \"btree\", \"p\": false, \"v\": true}]");
+
+        PartitionedCovered([2], parsed, partitions: 2).Should().BeTrue();
+        PartitionedCovered([2], parsed, partitions: 3).Should().BeFalse("a third partition has no index of its own");
+        PartitionedCovered([2], parsed, partitions: null).Should().BeTrue("an unpartitioned table is judged as before: any usable index");
+        PartitionedCovered([2], [BTree(1)], partitions: 3).Should().BeFalse();
+        PartitionedCovered([2], [BTree(2)], partitions: 3).Should().BeTrue();
     }
 }

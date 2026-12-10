@@ -128,6 +128,15 @@ internal sealed record HealthIndexRead(IReadOnlyList<IndexFacts> Indexes, IReadO
     /// </summary>
     public IReadOnlyList<IndexFacts> LockedIndexes { get; init; } = [];
 
+    /// <summary>
+    /// The indexes built on a judged partitioned table's partitions that none of the table's own indexes holds, each under the
+    /// table (<see cref="HealthIndexRow.Partition" />), judged only by the checks that ask for them (T15 here; T04, T05 and T25
+    /// from FK-5) - every other reader of the index read, the diagnostics snapshot's <c>Indexes</c> section included, sees what it
+    /// saw before. Their origin is <see cref="IndexOrigin.Host" />: a source's migration never sees one (Weasel reads only a table's
+    /// own indexes). Never a locked table's.
+    /// </summary>
+    public IReadOnlyList<IndexFacts> PartitionIndexes { get; init; } = [];
+
     /// <summary>Whether the table of <paramref name="tableKey" /> was locked and its indexes left out.</summary>
     public bool IsLocked(string tableKey) => LockedTables.Contains(tableKey);
 }
@@ -467,11 +476,28 @@ internal static class HealthTables
         HashSet<string> locked = new(StringComparer.Ordinal);
         List<IndexFacts> facts = new(rows.Count);
         List<IndexFacts> undeparsed = [];
+        List<IndexFacts> partitionIndexes = [];
 
         foreach (HealthIndexRow row in rows)
         {
             if (set.Find(row.Schema, row.Table) is not { } table)
             {
+                continue;
+            }
+
+            if (row.Partition is not null)
+            {
+                // Judged by the checks that ask for them alone, and as the host's own: no source's migration reads a partition's index.
+                // A locked table's are dropped, and the table is counted locked even where none of its own indexes says so.
+                if (row.TableLocked)
+                {
+                    locked.Add(table.Key);
+                }
+                else
+                {
+                    partitionIndexes.Add(new IndexFacts(table, row, IndexOrigin.Host));
+                }
+
                 continue;
             }
 
@@ -488,7 +514,7 @@ internal static class HealthTables
             facts.Add(index);
         }
 
-        return new HealthIndexRead(facts, locked) { LockedIndexes = undeparsed };
+        return new HealthIndexRead(facts, locked) { LockedIndexes = undeparsed, PartitionIndexes = partitionIndexes };
     }
 
     /// <summary>
