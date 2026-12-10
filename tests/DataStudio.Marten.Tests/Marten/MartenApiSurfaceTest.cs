@@ -179,28 +179,6 @@ public class MartenApiSurfaceTest
     }
 
     /// <summary>
-    /// <b>Not every <c>DuplicatedField</c> is a column</b>, which is the correction issue #1 bought.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Marten registers a duplicated field for every metadata column a Marten attribute named a member
-    /// for — <c>[Version]</c>, <c>[CreatedAt]</c>, <c>[TenantId]</c> and the rest — so that a LINQ
-    /// comparison against the member reads the column rather than the JSON. The field carries the
-    /// <em>metadata</em> column's name (<c>mt_version</c>) and is marked <c>OnlyForSearching</c>;
-    /// <c>Marten.Storage.DocumentTable</c> builds its columns from
-    /// <c>DuplicatedFields.Where(x =&gt; !x.OnlyForSearching)</c> and creates none for it.
-    /// </para>
-    /// <para>
-    /// The registration is <c>MetadataColumn.RegisterForLinqSearching</c>, called from the
-    /// <c>DocumentSchema</c> constructor — which <c>DocumentMapping</c> holds behind a
-    /// <c>Lazy&lt;T&gt;</c>. That is why the studio shipped without noticing: a mapping resolved out of a
-    /// store that has never built its schema reports no such field, and one out of a store that has
-    /// served a single query reports them all. So the assertion below builds the field the way Marten
-    /// does rather than waiting for the lazy; the live proof that Marten really does this is
-    /// <c>DocumentDetailVersionedLiveTests</c> in the integration suite.
-    /// </para>
-    /// </remarks>
-    /// <summary>
     /// CT-3, verified at <c>V10.0.0-rc.6</c>: a document type says how its id is filled (<c>IDocumentType.IdStrategy</c>) and of what type it is
     /// (<c>IdType</c>). <c>StoreOptions.DetermineIdStrategy</c> gives a settable <c>Guid</c> id <see cref="SequentialGuidIdGeneration" />, a
     /// non-settable one <see cref="NoOpIdGeneration" />, and <c>IdStrategy(new GuidIdGeneration())</c> overrides it.
@@ -231,6 +209,28 @@ public class MartenApiSurfaceTest
             .Should().BeOfType<NoOpIdGeneration>();
     }
 
+    /// <summary>
+    /// <b>Not every <c>DuplicatedField</c> is a column</b>, which is the correction issue #1 bought.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Marten registers a duplicated field for every metadata column a Marten attribute named a member
+    /// for — <c>[Version]</c>, <c>[CreatedAt]</c>, <c>[TenantId]</c> and the rest — so that a LINQ
+    /// comparison against the member reads the column rather than the JSON. The field carries the
+    /// <em>metadata</em> column's name (<c>mt_version</c>) and is marked <c>OnlyForSearching</c>;
+    /// <c>Marten.Storage.DocumentTable</c> builds its columns from
+    /// <c>DuplicatedFields.Where(x =&gt; !x.OnlyForSearching)</c> and creates none for it.
+    /// </para>
+    /// <para>
+    /// The registration is <c>MetadataColumn.RegisterForLinqSearching</c>, called from the
+    /// <c>DocumentSchema</c> constructor — which <c>DocumentMapping</c> holds behind a
+    /// <c>Lazy&lt;T&gt;</c>. That is why the studio shipped without noticing: a mapping resolved out of a
+    /// store that has never built its schema reports no such field, and one out of a store that has
+    /// served a single query reports them all. So the assertion below builds the field the way Marten
+    /// does rather than waiting for the lazy; the live proof that Marten really does this is
+    /// <c>DocumentDetailVersionedLiveTests</c> in the integration suite.
+    /// </para>
+    /// </remarks>
     [Fact]
     public void A_DuplicatedField_says_whether_it_is_a_real_column_or_only_a_LINQ_alias()
     {

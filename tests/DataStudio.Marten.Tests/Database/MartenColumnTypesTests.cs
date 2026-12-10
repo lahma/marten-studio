@@ -110,6 +110,17 @@ public class MartenColumnTypesTests
     public void A_declared_size_or_any_other_type_has_no_note(string? pgType) =>
         MartenColumnTypes.DeclaredTypeNote(pgType).Should().BeNull();
 
+    /// <summary>The metadata panel spells an id column's type as the catalog does, for every type the studio binds an id for.</summary>
+    [Theory]
+    [InlineData("Uuid", "uuid")]
+    [InlineData("Int4", "integer")]
+    [InlineData("Int8", "bigint")]
+    [InlineData("Text", "text")]
+    [InlineData("Varchar", "character varying")]
+    [InlineData("Unknown", null)]
+    public void An_id_columns_type_is_spelled_as_the_catalog_spells_it(string type, string? spelling) =>
+        DocumentIdColumnTypes.Spelling(Enum.Parse<DocumentIdColumnType>(type)).Should().Be(spelling);
+
     [Fact]
     public void The_declarations_carry_the_id_note_of_each_visible_document_table_and_none_for_a_hidden_one()
     {
