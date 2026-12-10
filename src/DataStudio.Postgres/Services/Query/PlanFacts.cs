@@ -61,6 +61,21 @@ internal sealed record PlanIndexFact(
 {
     /// <summary>The first key column, or <see langword="null" /> when it is an expression (or there is none).</summary>
     public string? LeadingColumn => KeyColumns.Count > 0 ? KeyColumns[0] : null;
+
+    /// <summary>
+    /// When the first key is an expression that calls a function whose first argument is one column (directly, or through one relabel
+    /// or I/O cast), the function's name (<c>lower</c>); otherwise <see langword="null" />. Read from the stored expression, no deparse.
+    /// </summary>
+    public string? LeadingFunction { get; init; }
+
+    /// <summary>
+    /// When the first key is an expression that casts one column, the type it casts to, as <c>format_type</c> writes it (<c>date</c>);
+    /// otherwise <see langword="null" />. Read from the stored expression, no deparse.
+    /// </summary>
+    public string? LeadingCast { get; init; }
+
+    /// <summary>The column <see cref="LeadingFunction" /> or <see cref="LeadingCast" /> is applied to, or <see langword="null" />.</summary>
+    public string? LeadingExpressionColumn { get; init; }
 }
 
 /// <summary>An extended statistics object (<c>CREATE STATISTICS</c>) on the relation.</summary>
@@ -95,6 +110,9 @@ internal sealed record PlanColumnFact(string Column, string? Type, bool HasStati
 {
     /// <summary>The values, when the row gate let them be read.</summary>
     public PlanColumnValues? Values { get; init; }
+
+    /// <summary>The base type of a domain column, as <c>format_type</c> writes it, or <see langword="null" /> when the column is not a domain.</summary>
+    public string? BaseType { get; init; }
 }
 
 /// <summary>The partition a relation is, and the table it belongs to.</summary>

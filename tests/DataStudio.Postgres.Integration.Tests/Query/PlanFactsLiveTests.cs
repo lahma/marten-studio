@@ -71,9 +71,23 @@ public class PlanFactsLiveTests(PlanFactsLiveTests.Fixture database) : IClassFix
                 analyze public.orders;
 
                 create table public.users (id int primary key, email text not null);
-                insert into public.users select g, 'user' || g || '@example.com' from pg_catalog.generate_series(1, 20000) g;
+                insert into public.users select g, 'user' || g || '@example.com' from pg_catalog.generate_series(1, 200000) g;
                 create index users_email_idx on public.users (email);
                 analyze public.users;
+
+                -- P17's quiet cases (#185): a matching expression index, a one-row lookup, and a domain cast to its base type.
+                create table public.people (id int primary key, name text not null, email text not null);
+                insert into public.people select g, case when g % 2 = 0 then 'same' else 'n' || g end, 'p' || g || '@x' from pg_catalog.generate_series(1, 200000) g;
+                create index people_name_idx on public.people (name);
+                create index people_lower_name_idx on public.people (lower(name));
+                create index people_email_idx on public.people (email);
+                analyze public.people;
+
+                create domain public.email_t as text;
+                create table public.contacts (id int primary key, email public.email_t not null);
+                insert into public.contacts select g, case when g % 2 = 0 then 'same@x' else 'c' || g || '@x' end from pg_catalog.generate_series(1, 200000) g;
+                create index contacts_email_idx on public.contacts (email);
+                analyze public.contacts;
 
                 -- Never analyzed, and told never to be: Postgres has no row estimate for it.
                 create table public.never_analyzed (id int, status text) with (autovacuum_enabled = false);
@@ -263,6 +277,81 @@ public class PlanFactsLiveTests(PlanFactsLiveTests.Fixture database) : IClassFix
 
         (QueryPlan bare, PlanFacts bareFacts) = await FactsOfAsync(circuit, "select * from public.users where email = 'user42@example.com'");
         Codes(circuit, bare, bareFacts).Should().NotContain("P17");
+    }
+
+    [PostgresTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task P17_is_quiet_beside_an_index_on_the_same_function_of_the_column(bool analyze)
+    {
+        await using StudioHost host = Host(RunSqlOnly);
+        await using StudioCircuit circuit = host.Circuit();
+
+        (QueryPlan plan, PlanFacts facts) = await FactsOfAsync(circuit, "select * from public.people where lower(name) = 'same'", analyze);
+
+        plan.Nodes.Single(static x => x.RelationName == "people").NodeType.Should().Be("Seq Scan", "half the rows are 'same': the planner does not use an index");
+
+        PlanIndexFact expression = facts.Relations.Single().Indexes.Single(static x => x.Name == "people_lower_name_idx");
+        expression.LeadingFunction.Should().Be("lower");
+        expression.LeadingExpressionColumn.Should().Be("name");
+        expression.LeadingCast.Should().BeNull();
+        facts.Relations.Single().Indexes.Single(static x => x.Name == "people_name_idx").LeadingExpressionColumn.Should().BeNull("its first key is a column");
+
+        Codes(circuit, plan, facts).Should().NotContain("P17");
+    }
+
+    [PostgresTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task P17_is_quiet_for_a_one_row_lookups_residual_filter(bool analyze)
+    {
+        await using StudioHost host = Host(RunSqlOnly);
+        await using StudioCircuit circuit = host.Circuit();
+
+        (QueryPlan plan, PlanFacts facts) = await FactsOfAsync(circuit, "select * from public.people where id = 5 and lower(email) = 'x'", analyze);
+
+        PlanNode scan = plan.Nodes.Single(static x => x.RelationName == "people");
+        scan.NodeType.Should().Be("Index Scan");
+        scan.IndexName.Should().Be("people_pkey");
+        scan.Filter.Should().Contain("lower(");
+
+        Codes(circuit, plan, facts).Should().NotContain("P17");
+    }
+
+    [PostgresTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task P17_is_quiet_for_a_domain_column_cast_to_its_base_type(bool analyze)
+    {
+        await using StudioHost host = Host(RunSqlOnly);
+        await using StudioCircuit circuit = host.Circuit();
+
+        (QueryPlan plan, PlanFacts facts) = await FactsOfAsync(circuit, "select * from public.contacts where email = 'same@x'", analyze);
+
+        PlanNode scan = plan.Nodes.Single(static x => x.RelationName == "contacts");
+        scan.NodeType.Should().Be("Seq Scan", "half the rows match");
+        scan.Filter.Should().Contain("::text", "Postgres compares a domain over text as text");
+
+        PlanColumnFact email = facts.Relations.Single().FindColumn("email")!;
+        email.Type.Should().Be("public.email_t");
+        email.BaseType.Should().Be("text");
+        facts.Relations.Single().FindColumn("id").Should().BeNull("the plan does not use it");
+
+        Codes(circuit, plan, facts).Should().NotContain("P17");
+    }
+
+    [PostgresTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task P17_still_fires_for_a_cast_to_text_of_an_integer_key_that_no_index_serves(bool analyze)
+    {
+        await using StudioHost host = Host(RunSqlOnly);
+        await using StudioCircuit circuit = host.Circuit();
+
+        (QueryPlan plan, PlanFacts facts) = await FactsOfAsync(circuit, "select * from public.people where id::text = '5'", analyze);
+
+        PlanInsights.Evaluate(plan, circuit.Get<IStudioSettings>().Text, facts).Single(static x => x.Insight.Code == "P17").Message
+            .Should().Contain("a cast to text").And.Contain("public.people.id");
     }
 
     [PostgresFact]
