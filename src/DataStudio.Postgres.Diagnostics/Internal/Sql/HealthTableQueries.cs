@@ -474,9 +474,11 @@ internal sealed record HealthIndexRow
     public IReadOnlyList<string> KeyTypes { get; init; } = [];
 
     /// <summary>
-    /// Each column the index stores, <c>INCLUDE</c> columns too, as its <c>pg_stats.avg_width</c> - the table column's, for a
-    /// plain column the reading role may read the statistics of - or <c>-1</c> where there is none: an expression, a column
-    /// never analysed, or a role without column <c>SELECT</c> (B0 §8c).
+    /// Each column the index stores, <c>INCLUDE</c> columns too, as its <c>pg_stats.avg_width</c>: a column's from the table's
+    /// statistics, an expression's from the index's own (<c>pg_stats</c> under the index's name, which only the table's owner
+    /// may read); for a partitioned index, the average over its partitions' indexes, weighted by their entries, or else the
+    /// parent's inherited row for a column. <c>-1</c> where none is readable: never analysed, a role without the privilege, or
+    /// a partitioned parent nobody analysed whose partitions the role may not read (B0 §8c).
     /// </summary>
     public IReadOnlyList<int> KeyAverageWidths { get; init; } = [];
 
@@ -1159,6 +1161,53 @@ internal static class HealthTableQueries
             join pg_catalog.pg_class d on d.oid = t.relid
             left join pg_catalog.pg_stat_user_indexes s on s.indexrelid = d.oid
             group by t.root
+        ),
+        own_widths as (
+            select i.oid, k.ord, coalesce(sc.avg_width, se.avg_width) as width
+            from indexes i
+            cross join lateral pg_catalog.unnest((pg_catalog.string_to_array(i.indkey::text, ' ')::pg_catalog.int2[])[1:i.indnatts])
+                 with ordinality as k(attnum, ord)
+            left join pg_catalog.pg_attribute ta on ta.attrelid = i.table_oid and ta.attnum = k.attnum and k.attnum > 0
+            left join pg_catalog.pg_attribute ia on ia.attrelid = i.oid and ia.attnum = k.ord
+            left join pg_catalog.pg_stats sc
+                   on k.attnum > 0 and sc.schemaname = i.nspname and sc.tablename = i.table_name
+                  and sc.attname = ta.attname and not sc.inherited
+            left join pg_catalog.pg_stats se
+                   on k.attnum = 0 and se.schemaname = i.nspname and se.tablename = i.index_name
+                  and se.attname = ia.attname and not se.inherited
+            where i.relkind = 'i'
+        ),
+        leaf_widths as (
+            select t.root as oid, k.ord,
+                   pg_catalog.sum(greatest(d.reltuples, 1)::float8 * coalesce(sc.avg_width, se.avg_width))
+                       / nullif(pg_catalog.sum(greatest(d.reltuples, 1)::float8)
+                                    filter (where coalesce(sc.avg_width, se.avg_width) is not null), 0) as width
+            from tree t
+            join pg_catalog.pg_class d on d.oid = t.relid and d.relkind = 'i'
+            join pg_catalog.pg_index lx on lx.indexrelid = d.oid
+            join pg_catalog.pg_class lt on lt.oid = lx.indrelid
+            join pg_catalog.pg_namespace ln on ln.oid = lt.relnamespace
+            cross join lateral pg_catalog.unnest((pg_catalog.string_to_array(lx.indkey::text, ' ')::pg_catalog.int2[])[1:lx.indnatts])
+                 with ordinality as k(attnum, ord)
+            left join pg_catalog.pg_attribute ta on ta.attrelid = lt.oid and ta.attnum = k.attnum and k.attnum > 0
+            left join pg_catalog.pg_attribute ia on ia.attrelid = d.oid and ia.attnum = k.ord
+            left join pg_catalog.pg_stats sc
+                   on k.attnum > 0 and sc.schemaname = ln.nspname and sc.tablename = lt.relname
+                  and sc.attname = ta.attname and not sc.inherited
+            left join pg_catalog.pg_stats se
+                   on k.attnum = 0 and se.schemaname = ln.nspname and se.tablename = d.relname
+                  and se.attname = ia.attname and not se.inherited
+            group by t.root, k.ord
+        ),
+        parent_widths as (
+            select i.oid, k.ord, sc.avg_width as width
+            from indexes i
+            cross join lateral pg_catalog.unnest((pg_catalog.string_to_array(i.indkey::text, ' ')::pg_catalog.int2[])[1:i.indnatts])
+                 with ordinality as k(attnum, ord)
+            join pg_catalog.pg_attribute ta on ta.attrelid = i.table_oid and ta.attnum = k.attnum and k.attnum > 0
+            join pg_catalog.pg_stats sc
+              on sc.schemaname = i.nspname and sc.tablename = i.table_name and sc.attname = ta.attname and sc.inherited
+            where i.relkind = 'I'
         )
         select i.nspname::text,
                i.table_name::text,
@@ -1231,15 +1280,12 @@ internal static class HealthTableQueries
                      from pg_catalog.pg_attribute a
                      where a.attrelid = i.oid and a.attnum between 1 and i.indnatts
                      order by a.attnum),
-               array(select coalesce((select st.avg_width
-                                      from pg_catalog.pg_attribute ta
-                                      join pg_catalog.pg_stats st
-                                        on st.schemaname = i.nspname and st.tablename = i.table_name
-                                       and st.attname = ta.attname and not st.inherited
-                                      where ta.attrelid = i.table_oid and ta.attnum = k.attnum and k.attnum > 0), -1)
-                     from pg_catalog.unnest((pg_catalog.string_to_array(i.indkey::text, ' ')::pg_catalog.int2[])[1:i.indnatts])
-                          with ordinality as k(attnum, ord)
-                     order by k.ord),
+               array(select coalesce(ow.width, pg_catalog.round(lw.width)::int, pw.width, -1)
+                     from pg_catalog.generate_series(1, i.indnatts::int) as n(ord)
+                     left join own_widths ow on ow.oid = i.oid and ow.ord = n.ord
+                     left join leaf_widths lw on lw.oid = i.oid and lw.ord = n.ord
+                     left join parent_widths pw on pw.oid = i.oid and pw.ord = n.ord
+                     order by n.ord),
                case when i.relkind = 'I' then r.tuples
                     when i.reltuples < 0 then null
                     else i.reltuples::float8 end,

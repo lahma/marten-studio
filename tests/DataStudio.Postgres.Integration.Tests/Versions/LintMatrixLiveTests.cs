@@ -478,6 +478,145 @@ public class LintMatrixLiveTests(PostgresVersionMatrix matrix)
         valueStatistics.Single(static x => x.Table == "shared" && x.Value == "zed").Tuples.Should().Be(0);
     }
 
+    /// <summary>
+    /// #182, on every release the matrix runs: T25's index read (<see cref="HealthIndexRow.KeyAverageWidths" />) takes an
+    /// expression key's width from the statistics Postgres keeps under the <b>index's</b> name - which only the table's owner may
+    /// read - and a partitioned index's from its partitions (a role needs <c>SELECT</c> on each) or else the parent's inherited
+    /// row for a column; where none is readable it is <c>-1</c>.
+    /// </summary>
+    /// <remarks>A role is created, so the server is an isolated one (<c>tests/AGENTS.md</c>).</remarks>
+    [PostgresTheory]
+    [InlineData(15)]
+    [InlineData(16)]
+    [InlineData(17)]
+    [InlineData(18)]
+    [InlineData(19)]
+    public async Task T25_reads_an_expression_keys_width_from_the_indexs_own_statistics_and_a_partitioned_indexs_from_its_partitions(int major)
+    {
+        MatrixServer server = await matrix.IsolatedServerAsync(major, "t25-widths");
+        server.SkipIfUnavailable();
+
+        string database = await server.CreateDatabaseAsync("fk3_widths", Token);
+        await server.ExecuteAsync(
+            "set role app; "
+            + "create table public.e_lower (id bigint primary key, c text not null); "
+            + "insert into public.e_lower select g, pg_catalog.repeat('C', 190) || pg_catalog.lpad(g::text, 6, '0') from pg_catalog.generate_series(1, 5000) g; "
+            + "create index e_lower_idx on public.e_lower (lower(c)); "
+            + "create table public.e_mix (id bigint primary key, j jsonb not null, c text not null); "
+            + "insert into public.e_mix select g, pg_catalog.jsonb_build_object('X', 'v' || (g % 1000)), pg_catalog.repeat('C', 190) || pg_catalog.lpad(g::text, 6, '0') "
+            + "from pg_catalog.generate_series(1, 5000) g; "
+            + "create index e_mix_idx on public.e_mix (id, (j ->> 'X')) include (c); "
+            + "create table public.pt (id bigint not null, c text not null) partition by range (id); "
+            + "create table public.pt_1 partition of public.pt for values from (0) to (3000); "
+            + "create table public.pt_2 partition of public.pt for values from (3000) to (6000); "
+            + "insert into public.pt select g, pg_catalog.repeat('s', 40) || pg_catalog.lpad(g::text, 6, '0') from pg_catalog.generate_series(0, 2999) g; "
+            + "insert into public.pt select g, pg_catalog.repeat('l', 140) || pg_catalog.lpad(g::text, 6, '0') from pg_catalog.generate_series(3000, 5999) g; "
+            + "create index pt_c_idx on public.pt (c); "
+            + "create index pt_lower_idx on public.pt (lower(c)); "
+            + "analyze public.e_lower; analyze public.e_mix; analyze public.pt_1; analyze public.pt_2; "
+            + "grant select on public.e_lower, public.e_mix, public.pt to probe;",
+            database,
+            Token);
+
+        // The partitioned table and its indexes have no statistics of their own: only the partitions were analysed.
+        (await ScalarAsync(server, database, "select pg_catalog.count(*) from pg_catalog.pg_stats where tablename in ('pt', 'pt_c_idx', 'pt_lower_idx')"))
+            .Should().Be(0, "autovacuum never analyses a partitioned parent, and a partitioned index has none, ever");
+
+        double lowerOwn = await StatsWidthAsync(server, database, "e_lower_idx", null);
+        double mixExpressionOwn = await StatsWidthAsync(server, database, "e_mix_idx", null);
+        double mixPayloadOwn = await StatsWidthAsync(server, database, "e_mix", "c");
+        double smallPartition = await StatsWidthAsync(server, database, "pt_1", "c");
+        double largePartition = await StatsWidthAsync(server, database, "pt_2", "c");
+        double partitionsAverage = (smallPartition + largePartition) / 2;
+
+        lowerOwn.Should().BeGreaterThan(150, "the index's own statistics are of the expression's value");
+
+        // The table's owner reads every statistic.
+        Dictionary<string, HealthIndexRow> owner = await IndexesAsync(server, MatrixRole.App, database, "e_lower", "e_mix", "pt");
+
+        owner["e_lower_idx"].KeyAverageWidths.Should().HaveCount(1);
+        ((double) owner["e_lower_idx"].KeyAverageWidths[0]).Should().BeApproximately(lowerOwn, lowerOwn * 0.1, "lower(c) is read from pg_stats under the index");
+
+        owner["e_mix_idx"].KeyAverageWidths.Should().HaveCount(3, "(id, expression) include (c)");
+        owner["e_mix_idx"].KeyAverageWidths[0].Should().Be(8, "a bigint column");
+        ((double) owner["e_mix_idx"].KeyAverageWidths[1]).Should().BeApproximately(mixExpressionOwn, Math.Max(1, mixExpressionOwn * 0.1));
+        ((double) owner["e_mix_idx"].KeyAverageWidths[2]).Should().BeApproximately(mixPayloadOwn, mixPayloadOwn * 0.1, "an INCLUDE column is the table column's");
+
+        foreach (string name in new[] { "pt_c_idx", "pt_lower_idx" })
+        {
+            owner[name].KeyAverageWidths.Should().HaveCount(1);
+            ((double) owner[name].KeyAverageWidths[0]).Should().BeApproximately(partitionsAverage, partitionsAverage * 0.1,
+                name + " is the average over its two partitions' indexes, the partitions' statistics being the owner's to read");
+        }
+
+        // A role with SELECT on the tables alone: a column's statistics are the table's and readable, an expression's are not.
+        Dictionary<string, HealthIndexRow> reader = await IndexesAsync(server, MatrixRole.Probe, database, "e_lower", "e_mix", "pt");
+
+        reader["e_lower_idx"].KeyAverageWidths.Should().Equal([-1], "an expression's statistics are shown only to the table's owner");
+        reader["e_mix_idx"].KeyAverageWidths[0].Should().Be(8);
+        reader["e_mix_idx"].KeyAverageWidths[1].Should().Be(-1);
+        ((double) reader["e_mix_idx"].KeyAverageWidths[2]).Should().BeApproximately(mixPayloadOwn, mixPayloadOwn * 0.1);
+        reader["pt_c_idx"].KeyAverageWidths.Should().Equal([-1], "nobody analysed the parent, and the partitions' statistics need SELECT on each");
+        reader["pt_lower_idx"].KeyAverageWidths.Should().Equal([-1]);
+
+        // After ANALYZE of the parent, the same role reads the parent's inherited row for a column - and still nothing for an expression.
+        await server.ExecuteAsync("analyze public.pt", database, Token);
+        double inherited = await StatsWidthAsync(server, database, "pt", "c", inherited: true);
+        Dictionary<string, HealthIndexRow> afterParent = await IndexesAsync(server, MatrixRole.Probe, database, "pt");
+
+        ((double) afterParent["pt_c_idx"].KeyAverageWidths[0]).Should().BeApproximately(inherited, inherited * 0.1, "the parent's own inherited row");
+        afterParent["pt_lower_idx"].KeyAverageWidths.Should().Equal([-1], "a partitioned index has no expression statistics, and the partitions' are not the role's to read");
+    }
+
+    private static async Task<Dictionary<string, HealthIndexRow>> IndexesAsync(MatrixServer server, MatrixRole role, string database, params string[] tables)
+    {
+        await using NpgsqlConnection connection = await server.OpenAsync(role, database, Token);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Token);
+
+        HealthQuery query = HealthTableQueries.Indexes([.. tables.Select(static x => new HealthTableTarget("public", x))], []);
+        await using NpgsqlCommand command = new(query.Sql, connection, transaction);
+        command.Parameters.AddRange(query.Parameters.Select(static p => p.Clone()).ToArray());
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Token);
+
+        Dictionary<string, HealthIndexRow> rows = [];
+
+        while (await reader.ReadAsync(Token))
+        {
+            HealthIndexRow row = HealthTableQueries.ReadIndex(reader);
+            rows[row.Name] = row;
+        }
+
+        return rows;
+    }
+
+    private static async Task<long> ScalarAsync(MatrixServer server, string database, string sql)
+    {
+        await using NpgsqlConnection connection = await server.OpenAsync(MatrixRole.Superuser, database, Token);
+        await using NpgsqlCommand command = new(sql, connection);
+        return Convert.ToInt64(await command.ExecuteScalarAsync(Token), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>One <c>pg_stats.avg_width</c>, as the superuser: of <paramref name="attribute" /> in <paramref name="relation" />, or of the one attribute an index has statistics for.</summary>
+    private static async Task<double> StatsWidthAsync(MatrixServer server, string database, string relation, string? attribute, bool inherited = false)
+    {
+        await using NpgsqlConnection connection = await server.OpenAsync(MatrixRole.Superuser, database, Token);
+        await using NpgsqlCommand command = new(
+            "select s.avg_width from pg_catalog.pg_stats s where s.schemaname = 'public' and s.tablename = @relation and s.inherited = @inherited"
+            + (attribute is null ? string.Empty : " and s.attname = @attribute"),
+            connection);
+        command.Parameters.AddWithValue("relation", relation);
+        command.Parameters.AddWithValue("inherited", inherited);
+
+        if (attribute is not null)
+        {
+            command.Parameters.AddWithValue("attribute", attribute);
+        }
+
+        object? width = await command.ExecuteScalarAsync(Token);
+        width.Should().NotBeNull(relation + " has the statistics the test reads");
+        return Convert.ToDouble(width, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     /// <summary>A matrix read that runs <paramref name="query" /> and keeps every row it maps.</summary>
     private static MatrixRead Read<T>(HealthQuery query, Func<NpgsqlDataReader, T> map, List<T> into) => new(query.Sql, true, async (x, t) =>
     {
