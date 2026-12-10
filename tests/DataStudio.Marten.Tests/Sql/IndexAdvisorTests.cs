@@ -44,6 +44,20 @@ public class IndexAdvisorTests
         verdict.Reason.Should().Contain("email");
     }
 
+    /// <summary>PL-4: Marten 10 leads a conjoined type's indexes with <c>tenant_id</c>, and adds a <c>tenant_id</c> test to every query.</summary>
+    [Fact]
+    public void A_duplicated_column_that_follows_tenant_id_in_a_conjoined_types_index_is_green()
+    {
+        const string tenantLed =
+            "CREATE INDEX mt_doc_sqltestcustomer_idx_email ON studio_sql.mt_doc_sqltestcustomer USING btree (tenant_id, email)";
+
+        var verdict = Evaluate("email = bob@example.com", [tenantLed]);
+
+        verdict.Level.ToString().Should().Be("Green");
+        verdict.Reason.Should().Contain("email");
+        Evaluate("ordercount = 3", [tenantLed]).Level.ToString().Should().Be("Red", "the second key is email, not order_count");
+    }
+
     [Fact]
     public void A_duplicated_column_that_only_trails_an_index_is_amber()
     {
