@@ -238,4 +238,24 @@ public class MartenLintRemediesTests
         new OrphanedDocumentTablesCheck().Evaluate(new OrphanedDocumentTablesFacts(0, 0, 0), Evaluation()).Note
             .Should().Be("The store declares no schema to read.");
     }
+
+    // ---- #178: an index built on one partition alone ----------------------------------------------------------------------
+
+    [Fact]
+    public void An_index_built_on_one_partition_of_a_declared_table_gets_the_migration_line_never_a_store_line()
+    {
+        MartenTable orders = Document<HealthOrderDoc>();
+        HealthIndexRow alone = IndexRow(orders, "orders_p1_status", "status") with { PartitionSchema = "parts", Partition = "orders_p1" };
+        HealthIndexRow cover = IndexRow(orders, "orders_status_id", "status", "id");
+
+        Marten.RemoveUnusedIndex(orders, alone, IndexOrigin.Host)!.Code.Should().Be("DROP INDEX CONCURRENTLY \"parts\".\"orders_p1_status\";");
+        Marten.RemoveRedundantIndex(orders, alone, IndexOrigin.Host, cover)!.Code
+            .Should().Be("-- \"orders_status_id\" already does this index's whole job:\nDROP INDEX CONCURRENTLY \"parts\".\"orders_p1_status\";");
+        Marten.RebuildBloatedIndex(orders, alone, IndexOrigin.Host)!.Code.Should().Be("REINDEX INDEX CONCURRENTLY \"parts\".\"orders_p1_status\";");
+
+        // The table's own index of the same name has a store line, or none: a REINDEX is not a line of configuration.
+        HealthIndexRow own = alone with { PartitionSchema = null, Partition = null };
+        Marten.RebuildBloatedIndex(orders, own, IndexOrigin.Declared).Should().BeNull();
+        Marten.RemoveUnusedIndex(orders, own, IndexOrigin.Declared)!.Code.Should().NotContain("DROP INDEX");
+    }
 }

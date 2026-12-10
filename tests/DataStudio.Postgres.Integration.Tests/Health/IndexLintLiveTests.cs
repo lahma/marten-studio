@@ -479,6 +479,74 @@ public class IndexLintLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>
+    /// #178, FK-5: indexes built on one partition and attached to none of the table's own are judged as indexes of that partition.
+    /// <c>ev_1_a_alone</c> duplicates a prefix of the table's valid <c>(a, b)</c> index (T04); <c>ev_2_b_alone</c> is never scanned on a
+    /// partition with writes past <c>MinWrites</c> (T05); <c>ev_3_a</c> is attached to the sub-partitioned <c>ev_3</c>'s own index, which
+    /// no index of <c>ev</c> holds, and cannot be dropped alone (neither). Each remedy runs on the server. T25's size gate (64 MiB) is too
+    /// heavy for a live table, so T25 is proven by the fast tests and by this read: the partition index's own entries and widths.
+    /// </summary>
+    [PostgresFact]
+    [HealthFires("T04")]
+    [HealthFires("T05")]
+    [HealthFires("T25")]
+    public async Task An_index_built_on_one_partition_alone_is_T04_and_T05_by_its_own_partition_and_an_attached_one_is_neither()
+    {
+        const string schema = "ps_lint_178_idx";
+        await postgres.CreateSchemaAsync(schema, Token);
+        await using StudioHost host = Host(postgres.ConnectionString, schema, at: DateTimeOffset.UtcNow.AddDays(8));
+
+        await ExecuteAsync(
+            "create table ps_lint_178_idx.ev (id int not null, grp int not null, a int not null, b int not null) partition by list (grp)",
+            "create table ps_lint_178_idx.ev_1 partition of ps_lint_178_idx.ev for values in (1)",
+            "create table ps_lint_178_idx.ev_2 partition of ps_lint_178_idx.ev for values in (2)",
+            "create table ps_lint_178_idx.ev_3 partition of ps_lint_178_idx.ev for values in (3) partition by range (id)",
+            "create table ps_lint_178_idx.ev_3a partition of ps_lint_178_idx.ev_3 for values from (0) to (1000000)",
+            "create index ev_a_b on ps_lint_178_idx.ev (a, b)",
+            "insert into ps_lint_178_idx.ev select g, 1 + g % 3, g, g from generate_series(1, 360000) g");
+        await ExecuteAsync("analyze ps_lint_178_idx.ev");
+
+        // The table's own (a, b) is scanned on every partition - before the other indexes exist, so none of them is the planner's
+        // choice - so it is no unused index and stays T04's cover.
+        await ExecuteAsync("set enable_seqscan = off", "select pg_catalog.count(*) from ps_lint_178_idx.ev where a = 1 and b = 1");
+        await ExecuteAsync(
+            "create index ev_3_a on ps_lint_178_idx.ev_3 (a)",
+            "create index concurrently ev_1_a_alone on ps_lint_178_idx.ev_1 (a)",
+            "create index concurrently ev_2_b_alone on ps_lint_178_idx.ev_2 (b)");
+        await ExecuteAsync("analyze ps_lint_178_idx.ev");
+
+        IReadOnlyList<DataStudio.Postgres.Internal.Sql.HealthIndexRow> rows = await ReadIndexRowsAsync(schema, "ev");
+        rows.Where(static x => x.Partition is null).Select(static x => x.Name).Should().BeEquivalentTo(["ev_a_b"]);
+        DataStudio.Postgres.Internal.Sql.HealthIndexRow alone = rows.Single(static x => x.Name == "ev_2_b_alone");
+        alone.Partition.Should().Be("ev_2");
+        alone.PartitionWrites.Should().BeGreaterThanOrEqualTo(UnusedIndexCheck.MinWrites);
+        alone.EstimatedTuples.Should().BeInRange(100_000, 140_000, "its own entries, which T25 judges it by");
+        alone.KeyWidths.Should().Equal([(short) 4]);
+        alone.Bytes.Should().BeGreaterThan(UnusedIndexCheck.MinIndexBytes);
+        rows.Single(static x => x.Name == "ev_3a_a_idx").AttachedElsewhere.Should().BeTrue("attached to ev_3_a, which no index of ev holds");
+
+        HealthReport report = await ReportAsync(host);
+
+        HealthReportFinding redundant = OnTable(report, "T04", schema + ".ev").Should().ContainSingle().Subject;
+        redundant.Finding.Subject.Should().Be(schema + ".ev.ev_1_a_alone");
+        redundant.Finding.Title.Should().Contain("on partition ps_lint_178_idx.ev_1 of ps_lint_178_idx.ev");
+        redundant.Finding.Remedy!.Code.Should().Be("-- \"ev_a_b\" already does this index's whole job:\nDROP INDEX CONCURRENTLY \"ps_lint_178_idx\".\"ev_1_a_alone\";");
+
+        IReadOnlyList<HealthReportFinding> unused = OnTable(report, "T05", schema + ".ev");
+        unused.Select(static x => x.Finding.Subject).Should().Contain(schema + ".ev.ev_2_b_alone").And.NotContain(schema + ".ev.ev_3a_a_idx");
+        HealthReportFinding unscanned = unused.Single(static x => x.Finding.Subject == schema + ".ev.ev_2_b_alone");
+        unscanned.Evidence.Should().Contain(static x => x.Label == "Writes to the partition");
+        unscanned.Finding.Remedy!.Code.Should().Be("DROP INDEX CONCURRENTLY \"ps_lint_178_idx\".\"ev_2_b_alone\";");
+
+        // Neither check, nor the sweep as a whole, names the attached one or counts a partition twice.
+        report.Findings.Where(static x => x.Finding.Subject == schema + ".ev.ev_3a_a_idx").Should().BeEmpty();
+
+        await ExecuteAsync(redundant.Finding.Remedy.Code, unscanned.Finding.Remedy.Code);
+        (await ReadIndexRowsAsync(schema, "ev")).Where(static x => x.Partition is not null).Select(static x => x.Name).Should().BeEquivalentTo(["ev_3a_a_idx"]);
+
+        host.Logs.WarningsOrWorse.Should().BeEmpty();
+    }
+
+    /// <summary>
     /// #178: a lock on one partition that carries an index of its own, which no index of the table holds, makes the table a locked
     /// one (<c>partition_locked</c> in the index read), so the table is left out and counted, and that index is not deparsed behind
     /// the lock: the sweep does not wait. (The sweep's lock read lists the relations as they are locked; nothing rolls a partition's
@@ -556,12 +624,12 @@ public class IndexLintLiveTests(PostgresFixture postgres)
     }
 
     /// <summary>A host over the database <paramref name="connectionString" /> names, whose only browsable schema is <paramref name="schema" />.</summary>
-    private static StudioHost Host(string connectionString, string schema, IHealthStatementObserver? observer = null) =>
+    private static StudioHost Host(string connectionString, string schema, IHealthStatementObserver? observer = null, DateTimeOffset? at = null) =>
         StudioHost.Create(
             services =>
             {
                 services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
-                services.AddSingleton<TimeProvider>(new ManualClock(Start));
+                services.AddSingleton<TimeProvider>(new ManualClock(at ?? Start));
 
                 if (observer is not null)
                 {

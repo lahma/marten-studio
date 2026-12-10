@@ -269,7 +269,8 @@ internal sealed class MartenHealthRemedyProvider : IHealthTableRemedies
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(coveredBy);
 
-        if (!table.IsDeclaredByStore)
+        // An index built on one partition is invisible to the store: no registration line removes it, whatever the table declares (#178).
+        if (!table.IsDeclaredByStore || index.Partition is not null)
         {
             return Design(table, () => Migration.RemoveRedundantIndex(table, index, origin, coveredBy));
         }
@@ -308,7 +309,8 @@ internal sealed class MartenHealthRemedyProvider : IHealthTableRemedies
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(index);
 
-        if (!table.IsDeclaredByStore)
+        // An index built on one partition is invisible to the store: no registration line removes it, whatever the table declares (#178).
+        if (!table.IsDeclaredByStore || index.Partition is not null)
         {
             return Design(table, () => Migration.RemoveUnusedIndex(table, index, origin));
         }
@@ -537,7 +539,8 @@ internal sealed class MartenHealthRemedyProvider : IHealthTableRemedies
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(index);
 
-        return !table.IsDeclaredByStore ? Upkeep(table, Migration.RebuildBloatedIndex(table, index, origin)) : null;
+        // An index built on one partition is the host's own whatever the table declares: a rebuild is a migration line (#178).
+        return !table.IsDeclaredByStore || index.Partition is not null ? Upkeep(table, Migration.RebuildBloatedIndex(table, index, origin)) : null;
     }
 
     /// <inheritdoc />
