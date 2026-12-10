@@ -137,6 +137,73 @@ public class TableHealthLiveTests(PostgresFixture postgres)
         OnTable(report, "T04", schema + ".qrtz_triggers").Should().BeEmpty("a library's table is exempt from the index-design rules");
     }
 
+    /// <summary>
+    /// #184: of two unique duplicates T04 reports the one that can go. A foreign key made while both existed depends on the
+    /// constraint's index, which Postgres refuses to drop, so the plain index is reported; a key made on the plain index leaves
+    /// the constraint's index to go, by <c>ALTER TABLE ... DROP CONSTRAINT</c>; the replica identity is never reported; an
+    /// INCLUDE cover is named as one; and a descending or hash twin is not reported at all.
+    /// </summary>
+    [PostgresFact]
+    [HealthFires("T04")]
+    public async Task T04_reports_the_unique_duplicate_that_can_be_dropped_and_says_how_a_constraint_s_index_goes()
+    {
+        const string schema = "ps_health_t04u";
+        await using StudioHost host = await HostAsync(schema, new ManualClock(Start));
+
+        await ExecuteAsync(
+            // The foreign key is made while both indexes exist: it depends on the constraint's.
+            "create table ps_health_t04u.parent (id int primary key, email text not null, constraint parent_email_key unique (email))",
+            "create unique index parent_email_idx on ps_health_t04u.parent (email)",
+            "create table ps_health_t04u.child (id int primary key, email text references ps_health_t04u.parent (email))",
+            // The foreign key is made on the plain index, and the constraint added after.
+            "create table ps_health_t04u.p2 (id int primary key, email text not null)",
+            "create unique index p2_email_idx on ps_health_t04u.p2 (email)",
+            "create table ps_health_t04u.c2 (id int primary key, email text references ps_health_t04u.p2 (email))",
+            "alter table ps_health_t04u.p2 add constraint p2_email_key unique (email)",
+            // The replica identity sorts last, so by name it would be the one reported.
+            "create table ps_health_t04u.r (id int primary key, email text not null)",
+            "create unique index r_a on ps_health_t04u.r (email)",
+            "create unique index r_z on ps_health_t04u.r (email)",
+            "alter table ps_health_t04u.r replica identity using index r_z",
+            "create table ps_health_t04u.i (id int primary key, a int not null, c int not null)",
+            "create index i_a on ps_health_t04u.i (a)",
+            "create index i_a_c on ps_health_t04u.i (a) include (c)",
+            "create table ps_health_t04u.d (id int primary key, a int not null, b int not null)",
+            "create index d_b_desc on ps_health_t04u.d (b desc)",
+            "create index d_b_a on ps_health_t04u.d (b, a)",
+            "create table ps_health_t04u.h (id int primary key, b int not null)",
+            "create index h_hash on ps_health_t04u.h using hash (b)",
+            "create index h_btree on ps_health_t04u.h (b)");
+
+        HealthReport report = await ReportAsync(host);
+
+        HealthReportFinding plain = OnTable(report, "T04", schema + ".parent").Should().ContainSingle().Subject;
+        plain.Finding.Subject.Should().Be(schema + ".parent.parent_email_idx");
+        plain.Finding.WhyItMatters.Should().Contain(" Keep parent_email_key: a foreign key depends on it, and Postgres refuses to drop an index a foreign key depends on."
+            + " This one is a plain unique index, which DROP INDEX removes while parent_email_key goes on refusing the same duplicates.");
+
+        Func<Task> refused = () => ExecuteAsync("drop index ps_health_t04u.parent_email_key");
+        await refused.Should().ThrowAsync<PostgresException>("Postgres refuses to drop a constraint's index");
+        await ExecuteAsync("drop index ps_health_t04u.parent_email_idx");
+
+        HealthReportFinding constraint = OnTable(report, "T04", schema + ".p2").Should().ContainSingle().Subject;
+        constraint.Finding.Subject.Should().Be(schema + ".p2.p2_email_key");
+        constraint.Finding.WhyItMatters.Should().Contain(" It backs the constraint p2_email_key, so Postgres refuses DROP INDEX: ALTER TABLE "
+            + schema + ".p2 DROP CONSTRAINT p2_email_key removes the constraint and its index, and p2_email_idx goes on refusing the same duplicates.");
+        constraint.Finding.Remedy.Should().BeNull("a unique index is never offered a drop statement");
+        await ExecuteAsync("alter table ps_health_t04u.p2 drop constraint p2_email_key");
+
+        OnTable(report, "T04", schema + ".r").Should().ContainSingle().Which.Finding.Subject.Should().Be(schema + ".r.r_a");
+
+        HealthReportFinding include = OnTable(report, "T04", schema + ".i").Should().ContainSingle().Subject;
+        include.Finding.Subject.Should().Be(schema + ".i.i_a");
+        include.Finding.WhyItMatters.Should().StartWith("The index has the same keys as i_a_c, which carries c besides as an INCLUDE column, ");
+        include.Evidence.Should().Contain(static x => x.Label == "How" && x.Value == "the same keys, and the other carries INCLUDE (c) besides");
+
+        OnTable(report, "T04", schema + ".d").Should().BeEmpty("a backward scan answers a descending twin, but such pairs are left unreported on purpose");
+        OnTable(report, "T04", schema + ".h").Should().BeEmpty("a hash index beside a b-tree is left unreported on purpose");
+    }
+
     [PostgresFact]
     [HealthFires("T05")]
     public async Task An_index_nothing_scans_on_a_table_of_a_hundred_thousand_inserts_is_T05_on_the_hosts_table_only()
