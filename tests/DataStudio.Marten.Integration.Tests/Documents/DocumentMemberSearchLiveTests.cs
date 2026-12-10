@@ -183,6 +183,9 @@ public class DocumentMemberSearchLiveTests(DocumentMemberSearchLiveTests.Fixture
 
     public static TheoryData<int> SearchIndexes => [.. Enumerable.Range(0, 11)];
 
+    /// <summary>Only the searches an index serves, so a case that has nothing to assert is not reported as a pass.</summary>
+    public static TheoryData<int> IndexedSearchIndexes => [.. Searches().Select(static (x, i) => (x.Index, i)).Where(static x => x.Index is not null).Select(static x => x.i)];
+
     /// <summary>(a) Results: the ids the studio lists are the ids Marten's own LINQ finds, in the same order and limit.</summary>
     [PostgresTheory]
     [MemberData(nameof(SearchIndexes))]
@@ -207,15 +210,12 @@ public class DocumentMemberSearchLiveTests(DocumentMemberSearchLiveTests.Fixture
 
     /// <summary>(b) and (c): the plan of the statement the studio runs uses the declared index, and the verdict says so.</summary>
     [PostgresTheory]
-    [MemberData(nameof(SearchIndexes))]
+    [MemberData(nameof(IndexedSearchIndexes))]
     public async Task A_selective_search_uses_the_declared_index_and_the_verdict_is_green(int index)
     {
         (string search, _, string? expectedIndex) = Searches().ElementAt(index);
 
-        if (expectedIndex is null)
-        {
-            return;
-        }
+        expectedIndex.Should().NotBeNull();
 
         using var documents = Documents();
 

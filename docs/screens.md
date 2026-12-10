@@ -62,7 +62,11 @@ functions where an index starts with them — so a computed index declared on it
 `DateTime` member is compared as the time its JSON holds (Marten's `timestamp without time zone`), a `DateTimeOffset` as an instant,
 and an enum Marten stores as an integer can be searched by its name. A path Marten has no member for (through a collection, or not
 a member) is compared as `data #>> '{…}'`, which no Marten index serves, and so is a value that is not of the member's type. A
-duplicated member is compared on its column. Each search also has a "Show SQL" disclosure with the
+duplicated member is compared on its column. Sorting by a member the store's mapping declares orders by its value — numbers by
+number (`9` before `10`), dates by time, a Guid as a uuid — and a computed index on the member serves an ascending sort. Documents
+without the member come last in either direction, so a descending sort reads the whole collection, as it did before; a path Marten has
+no member for sorts as text, and a duplicated member sorts by its column. If a document holds a value that is not of its member's type,
+the page compares and sorts members as text, as before, and says so on the strip. Each search also has a "Show SQL" disclosure with the
 statement that ran. The detail view puts the JSON viewer (tree or raw, search, copy, download, "copy as
 C# record") beside a metadata panel of the row's real columns, whose id column says how Marten fills it for a document stored without
 an id (`sequential` for a `Guid` under Marten's default, `v4` under `GuidIdGeneration`, read from `StoreOptions`, never from the rows). With `EditDocuments` you edit the JSON

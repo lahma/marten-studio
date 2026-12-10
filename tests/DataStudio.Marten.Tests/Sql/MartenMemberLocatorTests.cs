@@ -61,6 +61,9 @@ public sealed class LocatorDoc
     public LocatorStatus Status { get; set; }
 
     public LocatorAddress Address { get; set; } = new();
+
+    [Newtonsoft.Json.JsonProperty("renamed_by_newtonsoft")]
+    public int Mapped { get; set; }
 }
 
 /// <summary>
@@ -153,6 +156,34 @@ public class MartenMemberLocatorTests
         Of("Stamp").Sql(true).Should().Be(schema + ".\"mt_immutable_timestamptz\"((d.\"data\" ->> 'Stamp'))");
         Of("Day").Sql(false).Should().Be("CAST((d.\"data\" ->> 'Day') AS date)");
         Of("Clock").Sql(false).Should().Be("CAST((d.\"data\" ->> 'Clock') AS time without time zone)");
+    }
+
+    [Fact]
+    public void Apply_writes_the_members_typed_expression_of_any_text_and_Sql_is_Apply_of_the_chain()
+    {
+        string schema = "\"" + SqlTestStore.Schema.ToLowerInvariant() + "\"";
+
+        Of("Email").Apply("@k", true).Should().Be("@k", "a string member compares as the text itself");
+        Of("Number").Apply("@k", false).Should().Be("CAST(@k AS integer)");
+        Of("Number").Apply("@k", true).Should().Be("CAST(@k AS integer)", "a plain cast has no function to write");
+        Of("Ref").Apply("@k", false).Should().Be("CAST(@k AS uuid)");
+        Of("Date").Apply("@k", true).Should().Be(schema + ".\"mt_immutable_timestamp\"(@k)");
+        Of("Date").Apply("@k", false).Should().Be("CAST(@k AS timestamp without time zone)");
+        Of("Stamp").Apply("@k", true).Should().Be(schema + ".\"mt_immutable_timestamptz\"(@k)");
+        Of("Day").Apply("@k", true).Should().Be(schema + ".\"mt_immutable_date\"(@k)");
+        Of("Day").Apply("@k", false).Should().Be("CAST(@k AS date)");
+
+        foreach (string member in new[] { "Email", "Number", "Date", "Stamp", "Day", "Flag", "Ref", "Maybe" })
+        {
+            MartenMemberLocator locator = Of(member);
+
+            foreach (bool useFunction in new[] { true, false })
+            {
+                locator.Sql(useFunction).Should().Be(locator.Apply(locator.Chain(), useFunction), member);
+            }
+        }
+
+        Of("Address", "City").Sql(false).Should().Be(Of("Address", "City").Apply(Of("Address", "City").Chain(), false));
     }
 
     /// <summary>

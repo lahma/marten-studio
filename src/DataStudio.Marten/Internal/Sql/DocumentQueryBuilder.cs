@@ -147,16 +147,18 @@ internal static class DocumentQueryBuilder
     /// <param name="command">The read, when it could be built.</param>
     /// <param name="refusal">Why it could not, and where the page should say so.</param>
     /// <param name="members">The members of the search the store's mapping declares, as Marten compares them, keyed by <see cref="MemberKey"/>; or <see langword="null"/>.</param>
+    /// <param name="sortMember">The member a JSON-path sort orders by, as Marten compares it, or <see langword="null"/> for the JSON text.</param>
     public static bool TryBuildList(
         DocumentTableInfo table,
         DocumentListQuery query,
         [NotNullWhen(true)] out NpgsqlCommand? command,
         out DocumentQueryRefusal refusal,
-        IReadOnlyDictionary<string, SearchMember>? members = null)
+        IReadOnlyDictionary<string, SearchMember>? members = null,
+        SortMember? sortMember = null)
     {
         try
         {
-            command = BuildList(table, query, members);
+            command = BuildList(table, query, members, sortMember);
             refusal = default;
             return true;
         }
@@ -172,7 +174,11 @@ internal static class DocumentQueryBuilder
     /// <exception cref="DocumentQueryRefusedException">
     /// The request does not fit the collection. Prefer <see cref="TryBuildList"/> on a read path.
     /// </exception>
-    public static NpgsqlCommand BuildList(DocumentTableInfo table, DocumentListQuery query, IReadOnlyDictionary<string, SearchMember>? members = null)
+    public static NpgsqlCommand BuildList(
+        DocumentTableInfo table,
+        DocumentListQuery query,
+        IReadOnlyDictionary<string, SearchMember>? members = null,
+        SortMember? sortMember = null)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(query);
@@ -202,7 +208,7 @@ internal static class DocumentQueryBuilder
             sql.Append("from ").Append(table.QualifiedName).Append(AsAlias).Append('\n');
 
             AppendWhere(sql, table, query, builder, members);
-            AppendOrderAndPaging(sql, table, query, builder);
+            AppendOrderAndPaging(sql, table, query, builder, sortMember);
 
             command.CommandText = sql.ToString();
             return command;
@@ -927,15 +933,19 @@ internal static class DocumentQueryBuilder
         StringBuilder sql,
         DocumentTableInfo table,
         DocumentListQuery query,
-        ParameterBuilder builder)
+        ParameterBuilder builder,
+        SortMember? sortMember)
     {
         var descending = query.Direction == SortDirection.Descending;
         var sortIsId = query.Sort is DocumentColumn.Id;
-        var sortExpression = sortIsId ? IdRef : SortExpression(table, query.Sort, builder);
+        var typed = sortMember is not null && query.Sort is DocumentColumn.JsonPath ? sortMember : null;
+        var sortExpression = sortIsId
+            ? IdRef
+            : typed is not null ? typed.Locator.Sql(typed.UseFunction) : SortExpression(table, query.Sort, builder);
 
         if (query.Cursor is { } cursor)
         {
-            sql.Append("  and ").Append(Keyset(table, query, cursor, sortExpression, sortIsId, descending, builder))
+            sql.Append("  and ").Append(Keyset(table, query, cursor, sortExpression, sortIsId, descending, builder, typed))
                 .Append('\n');
         }
 
@@ -968,7 +978,8 @@ internal static class DocumentQueryBuilder
         string sortExpression,
         bool sortIsId,
         bool descending,
-        ParameterBuilder builder)
+        ParameterBuilder builder,
+        SortMember? typed)
     {
         var lastId = ParseId(table.IdColumnType, cursor.LastId);
 
@@ -999,9 +1010,13 @@ internal static class DocumentQueryBuilder
             ConvertCursorValue(table, query.Sort, cursor.SortValue),
             "k");
 
-        return "(" + sortExpression + " " + after + " " + sortParameter +
+        // A typed sort compares with the cursor's JSON text read the way the sort expression reads the member: the same function on both sides, so the
+        // keyset agrees with the order bit for bit.
+        var bound = typed is null ? sortParameter : typed.Locator.Apply(sortParameter, typed.UseFunction);
+
+        return "(" + sortExpression + " " + after + " " + bound +
                " or " + sortExpression + " is null" +
-               " or (" + sortExpression + " = " + sortParameter + " and " + IdRef + " > " + idParameter + "))";
+               " or (" + sortExpression + " = " + bound + " and " + IdRef + " > " + idParameter + "))";
     }
 
     private static string Predicate(DocumentTableInfo table, DocumentPredicate predicate, ParameterBuilder builder, IReadOnlyDictionary<string, SearchMember>? members)

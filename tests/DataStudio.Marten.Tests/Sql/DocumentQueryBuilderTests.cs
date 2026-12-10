@@ -910,4 +910,125 @@ public class DocumentQueryBuilderTests
     }
 
     private static NpgsqlParameter Parameter(NpgsqlCommand command, string name) => command.Parameters[name];
+
+    // ------------------------------------------------------------------------------------------------
+    // zc9x: a JSON-path sort on a member the store's mapping declares orders by the member's typed value.
+    // ------------------------------------------------------------------------------------------------
+
+    private const string DateFunctionIndex = "CREATE INDEX i ON t USING btree (studio_sql.mt_immutable_timestamp((data ->> 'Date'::text)))";
+
+    private static NpgsqlCommand BuildSort(string member, SortDirection direction, DocumentKeysetCursor? cursor = null, bool typed = true, params string[] indexes)
+    {
+        global::Marten.Schema.IDocumentType mapping = SqlTestStore.DocumentType<LocatorDoc>();
+        var context = new DocumentDataService.CollectionContext(MemberTable, mapping, typeof(LocatorDoc), null, true, null);
+        var sort = new DocumentColumn.JsonPath(member.Split('.'));
+        SortMember? sortMember = typed
+            ? DocumentDataService.ResolveSortMember(context, [.. indexes.Select(static (x, i) => new StoreIndex("index_" + i, x))], [], sort, direction)
+            : null;
+
+        return DocumentQueryBuilder.BuildList(
+            MemberTable, new DocumentListQuery { Sort = sort, Direction = direction, Cursor = cursor, Columns = [sort] }, null, sortMember);
+    }
+
+    private static string Order(NpgsqlCommand command) =>
+        command.CommandText[command.CommandText.IndexOf("order by", StringComparison.Ordinal)..command.CommandText.IndexOf("limit", StringComparison.Ordinal)].TrimEnd();
+
+    [Theory]
+    [InlineData("Number", false, "order by CAST((d.\"data\" ->> 'Number') AS integer) nulls last, d.\"id\"")]
+    [InlineData("Number", true, "order by CAST((d.\"data\" ->> 'Number') AS integer) desc nulls last, d.\"id\"")]
+    [InlineData("Email", false, "order by (d.\"data\" ->> 'Email') nulls last, d.\"id\"")]
+    [InlineData("Address.City", true, "order by (d.\"data\" -> 'Address' ->> 'City') desc nulls last, d.\"id\"")]
+    [InlineData("Date", false, "order by CAST((d.\"data\" ->> 'Date') AS timestamp without time zone) nulls last, d.\"id\"")]
+    public void A_mapped_member_sorts_by_its_typed_value_and_keeps_the_documents_without_it_last(string member, bool descending, string expected)
+    {
+        using NpgsqlCommand command = BuildSort(member, descending ? SortDirection.Descending : SortDirection.Ascending);
+
+        Order(command).Should().Be(expected);
+        command.CommandText.Should().NotContain("\\");
+    }
+
+    [Fact]
+    public void A_date_sort_writes_the_function_only_ascending_and_beside_an_index_that_starts_with_it()
+    {
+        string function = "\"" + SqlTestStore.Schema.ToLowerInvariant() + "\".\"mt_immutable_timestamp\"((d.\"data\" ->> 'Date'))";
+
+        using NpgsqlCommand ascending = BuildSort("Date", SortDirection.Ascending, indexes: [DateFunctionIndex.Replace("studio_sql", SqlTestStore.Schema, StringComparison.Ordinal)]);
+        using NpgsqlCommand descending = BuildSort("Date", SortDirection.Descending, indexes: [DateFunctionIndex.Replace("studio_sql", SqlTestStore.Schema, StringComparison.Ordinal)]);
+        using NpgsqlCommand unindexed = BuildSort("Date", SortDirection.Ascending);
+
+        Order(ascending).Should().Be("order by " + function + " nulls last, d.\"id\"");
+        Order(descending).Should().Be("order by CAST((d.\"data\" ->> 'Date') AS timestamp without time zone) desc nulls last, d.\"id\"", "the function costs five times the cast where no index serves the direction");
+        Order(unindexed).Should().Contain("CAST(").And.NotContain("mt_immutable_");
+    }
+
+    [Fact]
+    public void The_keyset_compares_the_cursors_text_read_the_way_the_sort_reads_the_member()
+    {
+        var id = Guid.NewGuid().ToString("D");
+        string function = SqlTestStore.Schema.ToLowerInvariant();
+        string index = DateFunctionIndex.Replace("studio_sql", SqlTestStore.Schema, StringComparison.Ordinal);
+
+        using NpgsqlCommand number = BuildSort("Number", SortDirection.Ascending, new DocumentKeysetCursor("9", id));
+        using NpgsqlCommand numberDescending = BuildSort("Number", SortDirection.Descending, new DocumentKeysetCursor("9", id));
+        using NpgsqlCommand date = BuildSort("Date", SortDirection.Ascending, new DocumentKeysetCursor("2026-03-01T00:00:00", id), indexes: [index]);
+        using NpgsqlCommand name = BuildSort("Email", SortDirection.Ascending, new DocumentKeysetCursor("abc", id));
+
+        const string n = "CAST((d.\"data\" ->> 'Number') AS integer)";
+
+        number.CommandText.Should().Contain("(" + n + " > CAST(@k AS integer) or " + n + " is null or (" + n + " = CAST(@k AS integer) and d.\"id\" > @i))");
+        numberDescending.CommandText.Should().Contain("(" + n + " < CAST(@k AS integer) or " + n + " is null or (" + n + " = CAST(@k AS integer) and d.\"id\" > @i))");
+
+        string d = "\"" + function + "\".\"mt_immutable_timestamp\"((d.\"data\" ->> 'Date'))";
+        date.CommandText.Should().Contain("(" + d + " > \"" + function + "\".\"mt_immutable_timestamp\"(@k) or " + d + " is null or (" + d + " = \"" + function + "\".\"mt_immutable_timestamp\"(@k) and d.\"id\" > @i))");
+
+        const string t = "(d.\"data\" ->> 'Email')";
+        name.CommandText.Should().Contain("(" + t + " > @k or " + t + " is null or (" + t + " = @k and d.\"id\" > @i))");
+
+        number.Parameters["k"].NpgsqlDbType.Should().Be(NpgsqlDbType.Text, "the cursor keeps the JSON text; Postgres makes both sides with one cast");
+    }
+
+    [Fact]
+    public void The_null_cursors_branch_is_unchanged()
+    {
+        using NpgsqlCommand command = BuildSort("Number", SortDirection.Ascending, new DocumentKeysetCursor(null, Guid.NewGuid().ToString("D")));
+
+        command.CommandText.Should().Contain("(CAST((d.\"data\" ->> 'Number') AS integer) is null and d.\"id\" > @i)");
+    }
+
+    [Theory]
+    [InlineData("Number", false)]
+    [InlineData("Number", true)]
+    [InlineData("Email", false)]
+    public void A_JSON_path_sort_with_no_sort_member_is_byte_for_byte_the_text_form(string member, bool descending)
+    {
+        SortDirection direction = descending ? SortDirection.Descending : SortDirection.Ascending;
+        var cursor = new DocumentKeysetCursor("9", Guid.NewGuid().ToString("D"));
+
+        using NpgsqlCommand none = BuildSort(member, direction, cursor, typed: false);
+        using NpgsqlCommand viaNull = DocumentQueryBuilder.BuildList(
+            MemberTable, new DocumentListQuery { Sort = new DocumentColumn.JsonPath(member.Split('.')), Direction = direction, Cursor = cursor, Columns = [new DocumentColumn.JsonPath(member.Split('.'))] }, null);
+
+        none.CommandText.Should().Be(viaNull.CommandText);
+        Order(none).Should().Contain("#>>").And.NotContain("CAST(");
+        none.CommandText.Should().Contain("(d.\"data\" #>> @p1) " + (descending ? "<" : ">") + " @k");
+    }
+
+    [Fact]
+    public void A_path_with_no_member_the_mapping_declares_has_no_sort_member()
+    {
+        global::Marten.Schema.IDocumentType mapping = SqlTestStore.DocumentType<LocatorDoc>();
+        var context = new DocumentDataService.CollectionContext(MemberTable, mapping, typeof(LocatorDoc), null, true, null);
+
+        DocumentDataService.ResolveSortMember(context, [], [], new DocumentColumn.JsonPath(["Nope"]), SortDirection.Ascending).Should().BeNull();
+        DocumentDataService.ResolveSortMember(context, [], [], new DocumentColumn.JsonPath(["renamed_by_newtonsoft"]), SortDirection.Ascending).Should().BeNull();
+    }
+
+    [Fact]
+    public void A_member_whose_key_Marten_writes_differently_from_the_key_typed_keeps_the_JSON_path_form()
+    {
+        // The Newtonsoft attribute names the key "renamed_by_newtonsoft", which the studio reads by name; Marten under System.Text.Json writes the member's own name.
+        using NpgsqlCommand typed = BuildMemberSearch("renamed_by_newtonsoft = 5");
+
+        Where(typed).Should().Contain("(d.\"data\" #>> @p0)::numeric = @p1").And.NotContain("CAST(");
+    }
 }

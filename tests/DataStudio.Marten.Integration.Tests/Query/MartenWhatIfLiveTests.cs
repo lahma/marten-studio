@@ -24,6 +24,8 @@ public sealed class WhatIfPaint
     public string Color { get; set; } = string.Empty;
 
     public int Litres { get; set; }
+
+    public DateTime Born { get; set; }
 }
 
 /// <summary>
@@ -171,7 +173,7 @@ public class MartenWhatIfLiveTests(MartenHypopgServer server) : IClassFixture<Ma
         IDocumentStore store = provider.GetRequiredService<IDocumentStore>();
 
         List<WhatIfPaint> paints = [.. Enumerable.Range(1, 20_000).Select(static i =>
-            new WhatIfPaint { Id = Guid.NewGuid(), Color = "colour" + (i % 100).ToString(CultureInfo.InvariantCulture), Litres = i % 50 })];
+            new WhatIfPaint { Id = Guid.NewGuid(), Color = "colour" + (i % 100).ToString(CultureInfo.InvariantCulture), Litres = i % 50, Born = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(i * 7 % 100_000) })];
         await store.BulkInsertAsync(paints, cancellation: Token);
 
         await using NpgsqlConnection connection = new(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
@@ -275,6 +277,41 @@ public class MartenWhatIfLiveTests(MartenHypopgServer server) : IClassFixture<Ma
         (await RelationsAsync(connectionString)).Should().BeEquivalentTo(before, "nothing was created: no relation, no pg_class row");
         provider.GetRequiredService<StudioActionLogService>().GetLatest().Where(static x => x.Action == DocumentDataService.WhatIfAction)
             .Should().HaveCount(2).And.OnlyContain(static x => x.Succeeded && x.Capability == nameof(StudioCapability.RunLinqQueries));
+    }
+
+    /// <summary>
+    /// zc9x: a date member's sort what-if imagines Marten's function index and plans the statement the page would run beside it - the function
+    /// form - so Postgres reports the index used; descending, which no index Marten declares serves, offers none.
+    /// </summary>
+    [PostgresFact]
+    public async Task The_Documents_list_sorted_by_a_date_member_imagines_Martens_function_index_and_reports_it_used()
+    {
+        (ServiceProvider owned, string connectionString) = await HostAsync("zc9x_documents");
+        await using ServiceProvider provider = owned;
+        await using AsyncServiceScope circuit = provider.CreateAsyncScope();
+        IDocumentDataService documents = circuit.ServiceProvider.GetRequiredService<IDocumentDataService>();
+        IDocumentWhatIfService whatIf = circuit.ServiceProvider.GetRequiredService<IDocumentWhatIfService>();
+
+        IDocumentStore store = provider.GetRequiredService<IDocumentStore>();
+        string alias = store.Options.FindOrResolveDocumentType(typeof(WhatIfPaint)).Alias;
+        DocumentListRequest oldestFirst = new() { SortKey = DocumentColumnKeys.KeyFor(new DocumentColumn.JsonPath(["Born"])), Direction = SortDirection.Ascending };
+
+        DocumentPage page = await documents.ListAsync(Scope, alias, oldestFirst, Token);
+        HypotheticalIndex index = DocumentWhatIfExtensions.WhatIfIndexesOf(page).Should().ContainSingle().Subject;
+
+        index.Definition.Should().Contain("mt_immutable_timestamp", "the index Marten's Index(x => x.Born) creates is on its function");
+
+        IReadOnlySet<string> before = await RelationsAsync(connectionString);
+
+        WhatIfResult result = await whatIf.WhatIfAsync(Scope, alias, oldestFirst, index, Token);
+
+        result.Reason.Should().BeNull();
+        result.Used.Should().BeTrue("the statement the what-if plans sorts by Marten's function, the expression the imagined index starts with");
+        (await RelationsAsync(connectionString)).Should().BeEquivalentTo(before, "nothing was created: no relation, no pg_class row");
+
+        DocumentPage descending = await documents.ListAsync(Scope, alias, oldestFirst with { Direction = SortDirection.Descending }, Token);
+
+        DocumentWhatIfExtensions.WhatIfIndexesOf(descending).Should().BeEmpty("no index Marten declares serves a descending sort that keeps the documents without the member last");
     }
 
     private sealed class SignedIn : AuthenticationStateProvider

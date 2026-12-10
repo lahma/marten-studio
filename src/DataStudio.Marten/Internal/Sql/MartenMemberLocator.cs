@@ -150,19 +150,26 @@ internal sealed record MartenMemberLocator(IReadOnlyList<string> Keys, MartenMem
 
     /// <summary>The member as the statement compares it.</summary>
     /// <param name="useFunction">Whether to write Marten's date function, which is what an index on the member starts with; a plain cast is cheaper where none does.</param>
-    public string Sql(bool useFunction)
+    public string Sql(bool useFunction) => Apply(Chain(), useFunction);
+
+    /// <summary>The member's typed expression of any text expression: the member's own type applied to <paramref name="text" />.</summary>
+    /// <param name="text">The SQL text expression: the member's own <see cref="Chain" />, or a bound parameter holding the member's JSON text (a keyset cursor's value).</param>
+    /// <param name="useFunction">Whether to write Marten's date function, which is what an index on the member starts with; a plain cast is cheaper where none does.</param>
+    public string Apply(string text, bool useFunction)
     {
+        ArgumentNullException.ThrowIfNull(text);
+
         if (Cast == MartenMemberCast.Text)
         {
-            return Chain();
+            return text;
         }
 
         if (useFunction && FunctionName is not null && FunctionSchema is not null)
         {
-            return SqlIdentifier.Quote(FunctionSchema) + "." + SqlIdentifier.Quote(FunctionName) + "(" + Chain() + ")";
+            return SqlIdentifier.Quote(FunctionSchema) + "." + SqlIdentifier.Quote(FunctionName) + "(" + text + ")";
         }
 
-        return "CAST(" + Chain() + " AS " + TypeName(Cast) + ")";
+        return "CAST(" + text + " AS " + TypeName(Cast) + ")";
     }
 
     /// <summary>Reads Marten's locator text for a member, or <see langword="null" /> for anything that is not exactly one of the shapes it writes.</summary>
@@ -388,3 +395,9 @@ internal sealed record MartenMemberLocator(IReadOnlyList<string> Keys, MartenMem
 /// <param name="UseFunction">Whether an index of the table starts with the member's date function, so the statement writes it; elsewhere an inline cast is cheaper and answers the same.</param>
 /// <param name="MemberType">The member's type, with <see cref="Nullable{T}" /> unwrapped.</param>
 internal sealed record SearchMember(MartenMemberLocator Locator, bool UseFunction, Type MemberType);
+
+/// <summary>A member the Documents list sorts by its typed value, as Marten compares it, and whether to write Marten's date function for it.</summary>
+/// <param name="Locator">Marten's expression for the member.</param>
+/// <param name="UseFunction">Whether the statement writes Marten's date function: only for an ascending sort an index of the table starts with it; elsewhere an inline cast costs a fifth.</param>
+/// <param name="Members">The CLR members, outermost first, which name the index the studio would offer (<c>Index(x =&gt; x.A.B)</c>).</param>
+internal sealed record SortMember(MartenMemberLocator Locator, bool UseFunction, IReadOnlyList<System.Reflection.MemberInfo> Members);

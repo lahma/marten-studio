@@ -193,4 +193,63 @@ public class SearchVerdictTests
         refused.Chips.Should().HaveCount(green.Chips.Count + 1, "the terms that did parse are still shown");
         refused.Chips[^1].Kind.Should().Be(SearchChipKind.Error);
     }
+
+    // ------------------------------------------------------------------------------------------------
+    // zc9x: a typed form met a value that is not of its type, and the page read the text forms instead.
+    // ------------------------------------------------------------------------------------------------
+
+    private static SearchVerdict Typed(string search, IndexVerdictLevel sortLevel)
+    {
+        var table = SqlTestTables.FullyFeatured();
+        var parse = SearchGrammar.Parse(search);
+        var advice = IndexAdvisor.Evaluate(table, [EmailIndex], parse.Predicates);
+        var withSort = new IndexAdvice(advice.Worst, advice.Predicates, new IndexVerdict(sortLevel, "typed sort", null));
+
+        return DocumentDataService.BuildVerdict(parse, withSort, parse.Predicates);
+    }
+
+    [Fact]
+    public void A_search_that_fell_back_gains_an_amber_as_text_chip_before_the_sort_chip_and_keeps_the_strip_last_sorted()
+    {
+        SearchVerdict typed = Typed("Email = a@b.c", IndexVerdictLevel.Green);
+
+        SearchVerdict fallback = DocumentDataService.WithTextFallback(typed, search: true, sortPath: null);
+
+        fallback.Chips.Select(static x => x.Kind).Should().Equal(SearchChipKind.Predicate, SearchChipKind.Predicate, SearchChipKind.Sort);
+        SearchChip chip = fallback.Chips[1];
+        chip.Text.Should().Be("as text");
+        chip.Level.Should().Be(IndexVerdictLevel.Amber);
+        chip.Reason.Should().Be(DocumentDataService.TextFallbackSentence);
+        fallback.Chips[^1].Reason.Should().Be("typed sort", "a search-only fall-back leaves the sort chip alone");
+        fallback.Level.Should().Be(IndexVerdictLevel.Amber);
+        fallback.FilterLevel.Should().Be(IndexVerdictLevel.Amber);
+        fallback.Suggestion.Should().Be(typed.Suggestion);
+    }
+
+    [Fact]
+    public void A_sort_that_fell_back_replaces_the_sort_chip_with_a_red_one_and_adds_no_predicate_chip()
+    {
+        SearchVerdict typed = Typed(string.Empty, IndexVerdictLevel.Green);
+
+        SearchVerdict fallback = DocumentDataService.WithTextFallback(typed, search: false, sortPath: ["Address", "City"]);
+
+        fallback.Chips.Should().ContainSingle().Which.Kind.Should().Be(SearchChipKind.Sort);
+        SearchChip chip = fallback.Chips[0];
+        chip.Level.Should().Be(IndexVerdictLevel.Red);
+        chip.Reason.Should().Be(DocumentDataService.TextFallbackSentence + " Sorting by Address.City as text reads and sorts the whole collection.");
+        fallback.Level.Should().Be(IndexVerdictLevel.Red);
+        fallback.FilterLevel.Should().Be(IndexVerdictLevel.Green, "the sort alone is red; the filter strip still says no filter");
+    }
+
+    [Fact]
+    public void A_fall_back_of_both_keeps_the_sort_chip_last_and_never_withholds_a_read_on_amber()
+    {
+        SearchVerdict fallback = DocumentDataService.WithTextFallback(Typed("Email = a@b.c", IndexVerdictLevel.Green), search: true, sortPath: ["Number"]);
+
+        fallback.Chips.Select(static x => x.Kind).Should().Equal(SearchChipKind.Predicate, SearchChipKind.Predicate, SearchChipKind.Sort);
+        fallback.Chips[1].Text.Should().Be("as text");
+        fallback.Chips[^1].Level.Should().Be(IndexVerdictLevel.Red);
+        fallback.FilterLevel.Should().Be(IndexVerdictLevel.Amber);
+        fallback.Level.Should().Be(IndexVerdictLevel.Red);
+    }
 }
