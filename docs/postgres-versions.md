@@ -12,10 +12,10 @@ floor is what it promises, not what it refuses.
 | 16 | Supported | 2028-11-09 |
 | 17 | Supported; the default of the live test suite | 2029-11-08 |
 | 18 | Supported | 2030-11-14 |
-| 19 | Supported; tested on its released image (`19.0`) | 2031-11-13 (planned) |
+| 19 | Supported; tested on its released image (`19.0`) | 2031-11-19 |
 
 The dates are the community's ([versioning policy](https://www.postgresql.org/support/versioning/), read
-2026-10-26): five years from a major's first release. Health check S01 raises the end of life of the server it is
+2026-12-10): five years from a major's first release. Health check S01 raises the end of life of the server it is
 pointed at a year ahead (Info), 90 days ahead (Warning) and from the day itself (Critical); on a managed platform it
 says the provider's own schedule may differ ([S01](health/server.md#s01-postgresql-version-end-of-life)).
 

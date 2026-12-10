@@ -109,16 +109,14 @@ public class ServerChecksTests
         verdict.Note.Should().Contain("PostgreSQL 20 is newer than").And.Contain("ends at 19");
     }
 
-    /// <summary>W5-VERS: 19 is in the table, planned - its release candidate is quiet and says the dates are the plan's.</summary>
+    /// <summary>19 is in the table with the versioning page's released dates: it is quiet and says until when.</summary>
     [Fact]
-    public void PostgreSQL_19_before_its_release_is_quiet_and_says_its_dates_are_planned()
+    public void PostgreSQL_19_is_quiet_and_says_until_when()
     {
         HealthVerdict verdict = EndOfLife(190000, Today);
 
         verdict.Findings.Should().BeEmpty();
-        verdict.Note.Should().Be(
-            "PostgreSQL 19's first release is planned for 2026-11-19, and the community's policy supports a major for five years "
-            + "from it: until 2031-11-13, which https://www.postgresql.org/support/versioning/ publishes once it ships.");
+        verdict.Note.Should().Be("PostgreSQL 19 has community support until 2031-11-19.");
     }
 
     /// <summary>W5-VERS: a server below the supported floor says so in S01's finding, which 13's and 14's end of life raise anyway.</summary>
