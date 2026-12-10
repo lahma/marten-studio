@@ -163,7 +163,7 @@ Every page keeps one address below `/studio/sqlite`.
 | Page | What it shows |
 |---|---|
 | **Overview** (`/sqlite`) | The database's name, the file and its size, the write-ahead log's, the SQLite version, the page size, the page count and free pages, the journal mode, auto-vacuum and the user version. Behind the source policy alone: no capability is asked. |
-| **Tables** (`/sqlite/database`) | Tables, views, indexes and triggers by kind. A relation's page has its columns, keys, indexes, definition and rows; SQLite's own tables (`sqlite_`), a virtual table's shadow tables, `STRICT` and `WITHOUT ROWID` tables carry a badge that says what that changes. A SQLite trigger has no function, so its grid has neither a Function nor a State column. |
+| **Tables** (`/sqlite/database`) | Tables, views, indexes and triggers by kind. A relation's page has its columns, keys, indexes, definition and rows; SQLite's own tables (`sqlite_`), a virtual table's shadow tables, `STRICT` and `WITHOUT ROWID` tables carry a badge that says what that changes. A column whose declared type does not name its affinity carries a badge with it. A SQLite trigger has no function, so its grid has neither a Function nor a State column. |
 | **Rows** | A table's rows, paged, sorted and filtered by the grid's filter grammar, a row's detail and what references it. Needs `BrowseDatabase`. |
 | **Relationships** (`/sqlite/relationships`) | The foreign keys as a diagram. |
 | **Query** (`/sqlite/query`) | The SQL console. Needs `RunSql`. |
@@ -175,7 +175,7 @@ Find, in the header, searches the objects of the database in scope.
 ### Keys in addresses
 
 SQLite types a *value*, not a column: a column with no declared type, `BLOB` or `STRICT ANY` can hold the text `'5'` and the integer
-`5` side by side, and a nullable `TEXT PRIMARY KEY` in a rowid table can hold NULL. So every row key, cursor and locator the
+`5` side by side, and a nullable `TEXT PRIMARY KEY` in a rowid table can hold NULL. The declared type decides only an affinity, which the Columns tab badges where the declared type does not name it, and no declared length is enforced. So every row key, cursor and locator the
 browser puts in an address carries its storage class (`i:` integer, `r:` real, `t:` text, `b:` blob in hex, `n:` null), is bound back
 by that class and never by how it looks, and is shown without it; a key or cursor of any other form is refused. A primary key is the
 row key only where it cannot be NULL (a `WITHOUT ROWID` table, every key column `NOT NULL`, or the `rowid` alias); any other rowid
