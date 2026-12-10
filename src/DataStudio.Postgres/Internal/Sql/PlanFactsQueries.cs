@@ -128,7 +128,9 @@ internal sealed record PlanFactsValuesRow(uint Table, string Column, bool Inheri
 /// is an expression, is read from the stored node tree (<c>indexprs::text</c>: a cast to text of the stored tree, no deparse, nothing
 /// opened and nothing locked), and only for the one shape plan insight P17 asks about: a function whose first argument is one column,
 /// or a cast of one column. The text is bounded with <c>substring</c>, not <c>left</c>: <see cref="ValuesSql" /> is the one read that
-/// needs <c>left</c>, and a role that may not call it must still get the structure.
+/// needs <c>left</c>, and a role that may not call it must still get the structure. The patterns hold no backslash, in this or any
+/// statement here: in an ordinary string literal it is an escape when <c>standard_conforming_strings</c> is off, so each is written
+/// with bracket expressions (<c>[(]</c>, <c>[{]</c>, <c>[0-9]</c>).
 /// </para>
 /// <para>
 /// <b>Names are parameters.</b> A schema, relation or column name goes in as an array element, never into the statement's text. The
@@ -285,9 +287,9 @@ internal static class PlanFactsQueries
                       from pg_catalog.pg_attribute a
                       where a.attrelid = i.indrelid and a.attnum = v.m[1]::pg_catalog.int2 and not a.attisdropped) as column_name
             from (select case when i.indkey[0] = 0 then pg_catalog.substring(i.indexprs::pg_catalog.text, 1, 4000) end as tree) t
-            cross join lateral (select pg_catalog.regexp_match(t.tree, '^\(\{FUNCEXPR :funcid (\d+) :funcresulttype (\d+) :funcretset \w+ :funcvariadic \w+ :funcformat (\d+) ') as m) f
-            cross join lateral (select pg_catalog.regexp_match(t.tree, '^\(\{(?:COERCEVIAIO|RELABELTYPE) :arg \{VAR [^{}]*\} :resulttype (\d+) ') as m) c
-            cross join lateral (select pg_catalog.regexp_match(t.tree, '^\(\{(?:FUNCEXPR [^{]*:args \(|COERCEVIAIO :arg |RELABELTYPE :arg )\{(?:(?:RELABELTYPE|COERCEVIAIO) :arg \{)?VAR :varno 1 :varattno (\d+) ') as m) v
+            cross join lateral (select pg_catalog.regexp_match(t.tree, '^[(][{]FUNCEXPR :funcid ([0-9]+) :funcresulttype ([0-9]+) :funcretset [A-Za-z0-9_]+ :funcvariadic [A-Za-z0-9_]+ :funcformat ([0-9]+) ') as m) f
+            cross join lateral (select pg_catalog.regexp_match(t.tree, '^[(][{](?:COERCEVIAIO|RELABELTYPE) :arg [{]VAR [^{}]*[}] :resulttype ([0-9]+) ') as m) c
+            cross join lateral (select pg_catalog.regexp_match(t.tree, '^[(][{](?:FUNCEXPR [^{]*:args [(]|COERCEVIAIO :arg |RELABELTYPE :arg )[{](?:(?:RELABELTYPE|COERCEVIAIO) :arg [{])?VAR :varno 1 :varattno ([0-9]+) ') as m) v
         ) lead on true
         where i.indrelid = any(@oids)
         order by i.indrelid, i.indisprimary desc, ic.relname
