@@ -19,7 +19,7 @@ namespace DataStudio.Kafka.Dekaf;
 
 /// <summary>
 /// The Dekaf driver (AGENTS.md D36): the wire over Dekaf, its admin pool, the engine's client logger and the settings reader, made from the engine's options on first use and
-/// owned, as one disposable object, by the container that holds the factory. It reads the neutral connection only.
+/// owned, as one disposable object, by the container that holds the factory. It reads the neutral connection and the authentication given to its <c>AddCluster</c>.
 /// </summary>
 internal sealed class DekafDriver : IKafkaDriver
 {
@@ -93,7 +93,11 @@ internal sealed class DekafDriver : IKafkaDriver
             refusal = exception.Refusal;
         }
 
-        if (refusal is not null)
+        if (refusal is { Kind: DekafRefusalKind.Threw or DekafRefusalKind.BuildRefused } && DekafAuthentication.Of(side.ClientCallback) is not null)
+        {
+            problems.Add(KafkaDekafText.AuthenticationRefused(label, scan ? KafkaDekafText.ConsumerClient : KafkaDekafText.AdminClient, refusal.Detail));
+        }
+        else if (refusal is not null)
         {
             problems.Add(KafkaDekafText.CallbackRefused(label, scan ? KafkaDekafText.ConsumerClient : KafkaDekafText.AdminClient, refusal.Kind, refusal.Detail, LoadedDekafVersion()));
         }

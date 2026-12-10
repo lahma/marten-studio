@@ -65,7 +65,7 @@ internal sealed class LiveScanEngine : IAsyncDisposable
         }
         else
         {
-            EngineHarness.AddLiveCluster(options, fixture.Client(user), fixture.Connection(user), driver, fixture.DekafTrust);
+            EngineHarness.AddLiveCluster(options, fixture.Client(user), fixture.Connection(user), driver, fixture.DekafTrust, fixture.DekafAuthentication(user));
         }
 
         configure?.Invoke(options);

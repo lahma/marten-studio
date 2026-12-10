@@ -129,15 +129,7 @@ public class KafkaEngineOptions
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(connection);
 
-        KafkaNeutralEndpoint endpoint = new(
-            connection.BootstrapServers,
-            connection.ClientId,
-            connection.UseTls,
-            connection.SaslMechanism,
-            connection.SaslMechanism == KafkaSaslMechanism.None ? null : connection.SaslUsername,
-            connection.SaslMechanism == KafkaSaslMechanism.None ? null : connection.SaslPassword);
-
-        return AddRegistration(key, new KafkaNeutralConnection(endpoint), configure);
+        return AddRegistration(key, new KafkaNeutralConnection(KafkaNeutralEndpoint.From(connection)), configure);
     }
 
     /// <summary>Declares a descriptor for a topic name on every registered cluster.</summary>

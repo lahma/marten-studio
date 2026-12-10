@@ -130,7 +130,7 @@ public class KafkaDekafVersionGuardTests
         MethodBase[] methods = [.. entries, .. GuardMethods()];
 
         entries.Select(static x => x.Name).Should().BeEquivalentTo(
-            [nameof(KafkaDekafExtensions.UseDekaf)],
+            [nameof(KafkaDekafExtensions.UseDekaf), nameof(KafkaDekafExtensions.AddCluster)],
             "every public method is scanned");
         methods.Should().HaveCountGreaterThan(2, "the public method, the guard's checks and its loader are all scanned");
         methods.SelectMany(ForbiddenMembersIn).Should().BeEmpty(
@@ -143,19 +143,22 @@ public class KafkaDekafVersionGuardTests
     public void The_scan_finds_the_internal_members_where_they_are_meant_to_be()
     {
         MethodInfo choose = typeof(KafkaDekafExtensions).GetMethod("Choose", Declared)!;
+        MethodInfo add = typeof(KafkaDekafExtensions).GetMethod("Add", Declared)!;
 
         choose.Should().NotBeNull();
         ForbiddenMembersIn(choose).Should().Contain(static x => x.Contains("UseDriver", StringComparison.Ordinal));
+        ForbiddenMembersIn(add).Should().Contain(static x => x.Contains("AddRegistration", StringComparison.Ordinal), "AddCluster's body that names the engine's internals is Add, beside Choose");
     }
 
     [Fact]
     public void What_names_the_internal_members_is_never_inlined_into_what_runs_before_the_guard()
     {
         MethodInfo choose = typeof(KafkaDekafExtensions).GetMethod("Choose", Declared)!;
+        MethodInfo add = typeof(KafkaDekafExtensions).GetMethod("Add", Declared)!;
         MethodInfo ensure = typeof(KafkaDekafVersionGuard).GetMethod(nameof(KafkaDekafVersionGuard.Ensure), Type.EmptyTypes)!;
         MethodInfo load = typeof(KafkaDekafVersionGuard).GetMethod("LoadEngine", Declared)!;
 
-        foreach (MethodInfo method in new[] { choose, ensure, load })
+        foreach (MethodInfo method in new[] { choose, add, ensure, load })
         {
             method.MethodImplementationFlags.HasFlag(MethodImplAttributes.NoInlining).Should().BeTrue(
                 $"{method.Name} must be compiled on its own: inlined, its tokens would be resolved with its caller's");

@@ -112,10 +112,12 @@ public class DekafClientGuardTests
         DekafClientGuard.ReleaseVersion(text).Should().BeNull();
     }
 
-    [Fact]
-    public void The_guard_runs_before_the_body_that_names_the_engines_internals_and_after_the_engines_own_build_is_checked()
+    [Theory]
+    [InlineData(nameof(KafkaDekafExtensions.UseDekaf))]
+    [InlineData(nameof(KafkaDekafExtensions.AddCluster))]
+    public void The_guard_runs_before_the_body_that_names_the_engines_internals_and_after_the_engines_own_build_is_checked(string entryPoint)
     {
-        MethodInfo entry = typeof(KafkaDekafExtensions).GetMethod(nameof(KafkaDekafExtensions.UseDekaf))!;
+        MethodInfo entry = typeof(KafkaDekafExtensions).GetMethod(entryPoint)!;
         List<MethodBase> calls = Calls(entry);
         int version = calls.FindIndex(static x => x.DeclaringType == typeof(KafkaDekafVersionGuard) && x.Name == nameof(KafkaDekafVersionGuard.Ensure));
         int client = calls.FindIndex(static x => x.DeclaringType == typeof(DekafClientGuard) && x.Name == nameof(DekafClientGuard.Ensure));

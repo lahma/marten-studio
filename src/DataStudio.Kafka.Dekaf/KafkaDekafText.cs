@@ -57,6 +57,12 @@ internal static class KafkaDekafText
     /// <summary>The Settings page's value of a cluster whose builder callback the driver runs.</summary>
     public const string CallbackRunsChecked = "a builder callback, run first and checked";
 
+    /// <summary>The Settings page's value of a side whose builder callback is the authentication given to <c>AddCluster</c>.</summary>
+    public const string AuthenticationSet = "the authentication given to AddCluster (what it holds is never shown)";
+
+    /// <summary>The Settings page's value of a cluster whose authentication was given to <c>AddCluster</c> and is applied by the driver.</summary>
+    public const string AuthenticationRunsChecked = "the authentication given to AddCluster, applied first and checked";
+
     /// <summary>Why the engine pins four of the scan consumer's tuning settings.</summary>
     public const string DefaultsPinned = "Dekaf's defaults, set last so that a builder callback cannot raise what a scan holds in memory";
 
@@ -105,6 +111,34 @@ internal static class KafkaDekafText
     /// <param name="mechanism">The mechanism's name.</param>
     public static string MechanismNeedsCallback(string label, string mechanism) =>
         $"{label}: it authenticates with {mechanism}, which only a builder callback completes, and none of this cluster's reached the Dekaf driver, so it was not listed.";
+
+    /// <summary>The startup problem of a cluster whose authentication (given to <c>AddCluster</c>) Dekaf refused to build: the exception's type, never its message, which can hold a secret.</summary>
+    /// <param name="label">The cluster as a message labels it.</param>
+    /// <param name="client">The client the authentication is for: <c>consumer</c> or <c>admin client</c>.</param>
+    /// <param name="detail">The exception's type name.</param>
+    public static string AuthenticationRefused(string label, string client, string? detail) =>
+        $"{label}: Dekaf refused the authentication given to AddCluster for its {client} ({detail}), so it was not listed.";
+
+    /// <summary>The refusal of a <c>KafkaDekafAuthentication</c> that sets nothing.</summary>
+    public const string AuthenticationEmpty =
+        "The KafkaDekafAuthentication given to AddCluster sets nothing: set Tls, OAuthBearer, OAuthBearerTokenProvider, AwsMskIam or Gssapi, or add the cluster with AddCluster(key, connection).";
+
+    /// <summary>The refusal of a <c>KafkaDekafAuthentication</c> that sets two SASL mechanisms.</summary>
+    /// <param name="first">The first property set.</param>
+    /// <param name="second">The second property set.</param>
+    public static string AuthenticationTwoWays(string first, string second) =>
+        $"The KafkaDekafAuthentication given to AddCluster sets both {first} and {second}: set one, because a client authenticates one way.";
+
+    /// <summary>The refusal of a <c>KafkaDekafAuthentication</c> with a SASL mechanism beside a connection that has one.</summary>
+    /// <param name="connectionMechanism">The connection's mechanism.</param>
+    /// <param name="authentication">The authentication's property that is set.</param>
+    public static string AuthenticationBesideConnectionSasl(string connectionMechanism, string authentication) =>
+        $"The connection given to AddCluster authenticates with {connectionMechanism} and its KafkaDekafAuthentication with {authentication}: a client authenticates one way, so set the connection's SaslMechanism to None.";
+
+    /// <summary>The refusal of a <c>GssapiConfig</c> that names a keytab: Dekaf would set an environment variable of the whole process from it.</summary>
+    public const string GssapiKeytabRefused =
+        "The Dekaf driver takes a GssapiConfig without KeytabPath: Dekaf would set KRB5_CLIENT_KTNAME for the whole process from it, which changes the Kerberos of the application's own code. " +
+        "Set KRB5_CLIENT_KTNAME in the application's environment, or use its credential cache, and Data Studio's clients use it as the application's do.";
 
     /// <summary>The refusal of a Dekaf outside the range the driver reads: the version found and the range accepted.</summary>
     /// <param name="loaded">The loaded Dekaf version.</param>

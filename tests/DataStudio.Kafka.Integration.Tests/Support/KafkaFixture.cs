@@ -171,6 +171,13 @@ public abstract class KafkaFixture : IAsyncLifetime
     /// </summary>
     public virtual System.Security.Cryptography.X509Certificates.X509Certificate2Collection? DekafTrust => null;
 
+    /// <summary>
+    /// The Dekaf driver's own authentication for <paramref name="user" />, given to its <c>AddCluster(key, connection, authentication)</c> (#187): <see langword="null" /> for a broker the neutral connection reaches, which is every fixture but
+    /// the OAuth and client-certificate ones.
+    /// </summary>
+    /// <param name="user">The principal.</param>
+    public virtual KafkaDekafAuthentication? DekafAuthentication(string user) => null;
+
     /// <summary>What a fixture does once its broker answers SASL/PLAIN and the ACLs exist (a user of another mechanism, created with the broker's own tools).</summary>
     /// <param name="running">The running container.</param>
     protected virtual Task OnStartedAsync(KafkaContainer running) => Task.CompletedTask;
@@ -458,6 +465,146 @@ public sealed class ScramKafka4Fixture : KafkaFixture
 }
 
 /// <summary>
+/// Kafka 4.4 whose one SASL listener speaks PLAIN and OAUTHBEARER (#187), the latter with Kafka's own unsecured JWS validator and no token endpoint: a client presents a token (<see cref="UnsecuredToken" />), and the token's <c>sub</c> is the
+/// principal, so the plain broker's ACLs (<c>reader</c> READ on <c>ks.</c>) apply to a client that authenticated with a token. Measured on 4.4.0: <c>sub=nobody</c> authenticates and lists no topic. The fixture's own clients stay PLAIN. Never reused:
+/// its listener is not the plain 4.4 broker's, which shares its reuse label.
+/// </summary>
+public sealed class OAuthKafka4Fixture : KafkaFixture
+{
+    private int providerCalls;
+
+    /// <summary>Names the 4.4 image.</summary>
+    public OAuthKafka4Fixture()
+        : base(Image4)
+    {
+    }
+
+    /// <summary>How many times a provider this fixture handed out was asked for a token.</summary>
+    public int ProviderCalls => Volatile.Read(ref providerCalls);
+
+    /// <inheritdoc />
+    protected override bool Reuse => false;
+
+    /// <inheritdoc />
+    protected override KafkaBuilder Customize(KafkaBuilder builder) =>
+        builder
+            .WithEnvironment("KAFKA_SASL_ENABLED_MECHANISMS", "PLAIN,OAUTHBEARER")
+            .WithEnvironment("KAFKA_LISTENER_NAME_PLAINTEXT_SASL_ENABLED_MECHANISMS", "PLAIN,OAUTHBEARER")
+            .WithEnvironment("KAFKA_LISTENER_NAME_PLAINTEXT_OAUTHBEARER_SASL_JAAS_CONFIG", "org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginModule required unsecuredLoginStringClaim_sub=\"admin\";")
+            .WithEnvironment(
+                "KAFKA_LISTENER_NAME_PLAINTEXT_OAUTHBEARER_SASL_SERVER_CALLBACK_HANDLER_CLASS",
+                "org.apache.kafka.common.security.oauthbearer.internals.unsecured.OAuthBearerUnsecuredValidatorCallbackHandler");
+
+    /// <summary>An unsecured JWS (<c>alg: none</c>, an empty signature) for <paramref name="subject" />, valid for an hour: what the broker's unsecured validator accepts, with <c>sub</c> as the principal.</summary>
+    /// <param name="subject">The principal.</param>
+    public static global::Dekaf.Security.Sasl.OAuthBearerToken UnsecuredToken(string subject)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateTimeOffset expiration = now.AddHours(1);
+        string header = Base64Url("{\"alg\":\"none\"}");
+        string payload = Base64Url($"{{\"sub\":\"{subject}\",\"iat\":{now.ToUnixTimeSeconds()},\"exp\":{expiration.ToUnixTimeSeconds()}}}");
+
+        return new global::Dekaf.Security.Sasl.OAuthBearerToken { TokenValue = header + "." + payload + ".", Expiration = expiration, PrincipalName = subject };
+    }
+
+    /// <summary>The connection names the servers and no SASL mechanism: the authentication is the token provider's (a client authenticates one way).</summary>
+    /// <param name="user">The principal; the token carries it.</param>
+    public override KafkaConnection Connection(string user) => new() { BootstrapServers = Bootstrap };
+
+    /// <inheritdoc />
+    public override KafkaDekafAuthentication? DekafAuthentication(string user) => new()
+    {
+        OAuthBearerTokenProvider = _ =>
+        {
+            Interlocked.Increment(ref providerCalls);
+            return ValueTask.FromResult(UnsecuredToken(user));
+        },
+    };
+
+    private static string Base64Url(string text) =>
+        Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+}
+
+/// <summary>
+/// Kafka 4.4 with an SSL listener that requires a client certificate (#187): the broker's certificate and the clients' are signed by a CA the fixture generates in this process (<c>TlsTestCertificates</c>), the broker reads its keystore and its
+/// truststore as PEM, and a certificate's common name is the principal (<c>ssl.principal.mapping.rules</c>), so the plain broker's principals and ACLs apply: <c>admin</c> is a super user, <c>reader</c> reads <c>ks.</c>. The base fixture's
+/// own readiness and ACL calls run as <c>admin</c> with its certificate. Measured on 4.4.0: <c>CN=nobody</c> authenticates and lists no topic; with the CA and no client certificate nothing answers. Never reused.
+/// </summary>
+public sealed class MutualTlsKafka4Fixture : KafkaFixture
+{
+    private const string KeystorePath = "/tmp/data-studio-mtls/broker.pem";
+    private const string TruststorePath = "/tmp/data-studio-mtls/ca.pem";
+
+    private static readonly string[] Principals = ["admin", "reader"];
+
+    private readonly TlsTestCertificates certificates;
+    private readonly Dictionary<string, ClientCertificate> clients = [];
+
+    /// <summary>Makes the CA, the broker's certificate and a client certificate for each principal the live tests use.</summary>
+    public MutualTlsKafka4Fixture()
+        : base(Image4)
+    {
+        certificates = TlsTestCertificates.Create(["localhost", "127.0.0.1", "::1", "host.docker.internal", System.Net.Dns.GetHostName()]);
+
+        foreach (string principal in Principals)
+        {
+            clients[principal] = certificates.CreateClient(principal);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override bool Reuse => false;
+
+    /// <inheritdoc />
+    public override ClientConfig Client(string user) => new()
+    {
+        BootstrapServers = Bootstrap,
+        SecurityProtocol = SecurityProtocol.Ssl,
+        SslCaLocation = certificates.CaFile,
+        SslCertificatePem = clients[user].CertificatePem,
+        SslKeyPem = clients[user].KeyPem,
+    };
+
+    /// <inheritdoc />
+    public override KafkaConnection Connection(string user) => new() { BootstrapServers = Bootstrap, UseTls = true };
+
+    /// <inheritdoc />
+    public override System.Security.Cryptography.X509Certificates.X509Certificate2Collection? DekafTrust => certificates.Roots;
+
+    /// <inheritdoc />
+    public override KafkaDekafAuthentication? DekafAuthentication(string user) => new()
+    {
+        Tls = new global::Dekaf.Security.TlsConfig { CaCertificateCollection = certificates.Roots, ClientCertificate = clients[user].Certificate },
+    };
+
+    /// <inheritdoc />
+    protected override KafkaBuilder Customize(KafkaBuilder builder) =>
+        builder
+            .WithEnvironment("KAFKA_LISTENER_SECURITY_PROTOCOL_MAP", "BROKER:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT:SSL,TC-0:PLAINTEXT")
+            .WithEnvironment("KAFKA_SSL_KEYSTORE_TYPE", "PEM")
+            .WithEnvironment("KAFKA_SSL_KEYSTORE_LOCATION", KeystorePath)
+            .WithEnvironment("KAFKA_SSL_TRUSTSTORE_TYPE", "PEM")
+            .WithEnvironment("KAFKA_SSL_TRUSTSTORE_LOCATION", TruststorePath)
+            .WithEnvironment("KAFKA_SSL_CLIENT_AUTH", "required")
+            .WithEnvironment("KAFKA_SSL_PRINCIPAL_MAPPING_RULES", "RULE:^CN=([a-zA-Z0-9.-]+)$/$1/,DEFAULT")
+            .WithResourceMapping(certificates.BrokerKeystore, KeystorePath, 0b110_100_100)
+            .WithResourceMapping(certificates.CaPem, TruststorePath, 0b110_100_100);
+
+    /// <inheritdoc />
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+
+        foreach (ClientCertificate client in clients.Values)
+        {
+            client.Certificate.Dispose();
+        }
+
+        certificates.Dispose();
+    }
+}
+
+/// <summary>
 /// A broker of its own, never reused and never warmed up: the first group request it sees is the test's, which is how a pristine cluster
 /// behaves (<c>FreshBrokerLagReadLiveTests</c>).
 /// </summary>
@@ -524,6 +671,12 @@ public static class KafkaCollections
     /// <summary>Kafka 4.x whose listener also speaks SCRAM-SHA-256, a broker of its own (<c>ScramKafka4Fixture</c>).</summary>
     public const string V4Scram = "kafka-4-scram";
 
+    /// <summary>Kafka 4.x whose listener also speaks OAUTHBEARER, a broker of its own (<c>OAuthKafka4Fixture</c>).</summary>
+    public const string V4OAuth = "kafka-4-oauth";
+
+    /// <summary>Kafka 4.x with an SSL listener that requires a client certificate, a broker of its own (<c>MutualTlsKafka4Fixture</c>).</summary>
+    public const string V4MutualTls = "kafka-4-mtls";
+
     /// <summary>
     /// A collection that runs alone and has no fixture: a class in it starts, stops and restarts a broker of its own, and measures how long a
     /// read takes to recover, which another class's load would blur (<c>BrokerRestartGroupReadLiveTests</c>).
@@ -550,6 +703,14 @@ public sealed class Kafka4TlsGroup : ICollectionFixture<TlsKafka4Fixture>;
 /// <summary>Kafka 4.x with SASL/PLAIN and SCRAM-SHA-256 on one listener: one broker for every class in the collection.</summary>
 [CollectionDefinition(KafkaCollections.V4Scram)]
 public sealed class Kafka4ScramGroup : ICollectionFixture<ScramKafka4Fixture>;
+
+/// <summary>Kafka 4.x with SASL/PLAIN and OAUTHBEARER on one listener: one broker for every class in the collection.</summary>
+[CollectionDefinition(KafkaCollections.V4OAuth)]
+public sealed class Kafka4OAuthGroup : ICollectionFixture<OAuthKafka4Fixture>;
+
+/// <summary>Kafka 4.x behind TLS that requires a client certificate: one broker for every class in the collection.</summary>
+[CollectionDefinition(KafkaCollections.V4MutualTls)]
+public sealed class Kafka4MutualTlsGroup : ICollectionFixture<MutualTlsKafka4Fixture>;
 
 /// <summary>Kafka 4.x, with nothing else of the run executing beside it: for the tests that measure the process's own memory.</summary>
 [CollectionDefinition(KafkaCollections.V4Alone, DisableParallelization = true)]

@@ -1,6 +1,15 @@
 [AdminClient]
 admin client
 
+[AuthenticationEmpty]
+The KafkaDekafAuthentication given to AddCluster sets nothing: set Tls, OAuthBearer, OAuthBearerTokenProvider, AwsMskIam or Gssapi, or add the cluster with AddCluster(key, connection).
+
+[AuthenticationRunsChecked]
+the authentication given to AddCluster, applied first and checked
+
+[AuthenticationSet]
+the authentication given to AddCluster (what it holds is never shown)
+
 [CallbackRunsChecked]
 a builder callback, run first and checked
 
@@ -24,6 +33,9 @@ Dekaf's defaults, set last so that a builder callback cannot raise what a scan h
 
 [ExplicitNeverInherited]
 explicit, never inherited
+
+[GssapiKeytabRefused]
+The Dekaf driver takes a GssapiConfig without KeytabPath: Dekaf would set KRB5_CLIENT_KTNAME for the whole process from it, which changes the Kerberos of the application's own code. Set KRB5_CLIENT_KTNAME in the application's environment, or use its credential cache, and Data Studio's clients use it as the application's do.
 
 [HostCodeNeverRuns]
 a cluster's builder callback runs first and the studio's settings last, behind a read-only check; no interceptor or handler of the host's runs
@@ -54,6 +66,15 @@ the engine must know a partition ran out
 
 [PrefetchSize]
 the clients' defaults prefetch 143 MiB per consumer
+
+[AuthenticationBesideConnectionSasl("<connectionMechanism>", "<authentication>")]
+The connection given to AddCluster authenticates with <connectionMechanism> and its KafkaDekafAuthentication with <authentication>: a client authenticates one way, so set the connection's SaslMechanism to None.
+
+[AuthenticationRefused("<label>", "<client>", "<detail>")]
+<label>: Dekaf refused the authentication given to AddCluster for its <client> (<detail>), so it was not listed.
+
+[AuthenticationTwoWays("<first>", "<second>")]
+The KafkaDekafAuthentication given to AddCluster sets both <first> and <second>: set one, because a client authenticates one way.
 
 [CallbackRefused("<label>", "<client>", Group, "<detail>", "<dekafVersion>")]
 <label>: a builder callback of its <client> sets a consumer group id, which Data Studio's read-only clients never carry, so it was not listed.

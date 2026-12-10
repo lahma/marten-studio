@@ -45,6 +45,21 @@ internal sealed record KafkaNeutralEndpoint(
     /// </summary>
     internal string? MechanismInCallbacks { get; init; }
 
+    /// <summary>The neutral side a host's <see cref="KafkaConnection" /> describes: servers, client id, TLS and the mechanism, with the user name and password only when there is a mechanism.</summary>
+    /// <param name="connection">The host's connection.</param>
+    internal static KafkaNeutralEndpoint From(KafkaConnection connection)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+
+        return new KafkaNeutralEndpoint(
+            connection.BootstrapServers,
+            connection.ClientId,
+            connection.UseTls,
+            connection.SaslMechanism,
+            connection.SaslMechanism == KafkaSaslMechanism.None ? null : connection.SaslUsername,
+            connection.SaslMechanism == KafkaSaslMechanism.None ? null : connection.SaslPassword);
+    }
+
     /// <summary>
     /// Prints the members the compiler would, except the password, which shows as <c>set</c> or not at all: the raw configuration never leaves the reader
     /// (spec B.6.2), and a log line or an exception that stringifies the record must not carry a secret. The callback shows as <c>set</c>, never as a value.
