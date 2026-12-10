@@ -88,7 +88,7 @@ nothing that touches a database. Your application's Npgsql stays the one Marten 
 module's floor; the Marten module is tested at Marten 9.57.0, the floor, and not on Npgsql 10, which no tested Marten
 brings.
 
-**PostgreSQL 15 to 19** are tested (19 on its release candidate until it is generally available, planned 2026-11-19). 14
+**PostgreSQL 15 to 19** are tested. 14
 reached its end of life on 2026-11-12 and is below the supported floor. On 14 and older the studio still reads the server, read by
 read, with no promise. A health check that needs more privilege than the reading role has says "not checked", which grant it needs
 and who can give it on your platform. See [`postgres-versions.md`](postgres-versions.md), and, for Amazon
