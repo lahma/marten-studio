@@ -10,6 +10,9 @@ internal enum RedundancyKind
 
     /// <summary>Its keys are a leading prefix of a b-tree index's, which answers every lookup it answers.</summary>
     Prefix,
+
+    /// <summary>The same keys, and the other also carries <c>INCLUDE</c> columns this one does not.</summary>
+    Include,
 }
 
 /// <summary>An index another index on the same table already covers.</summary>
@@ -34,7 +37,9 @@ internal sealed record RedundantIndex(HealthIndexRow Index, HealthIndexRow Cover
 /// <c>pg_get_indexdef(oid, k, true)</c> prints it), operator class, collation, and sort order;</item>
 /// <item>fewer keys only for a b-tree, where a leading prefix is what a lookup uses - a GIN or GiST index's
 /// columns are not searched left to right in the same way, so for those only an exact duplicate counts;</item>
-/// <item>its <c>INCLUDE</c> columns all among the other's columns, so an index-only scan it allows still is;</item>
+/// <item>its <c>INCLUDE</c> columns all among the other's columns, so an index-only scan it allows still is; the
+/// same keys with a cover that only adds <c>INCLUDE</c> columns are <see cref="RedundancyKind.Include" />, never
+/// an exact duplicate;</item>
 /// <item>never a primary key, and never a unique index unless the other is unique on exactly the same keys -
 /// a unique index on <c>(a)</c> enforces more than one on <c>(a, b)</c>, and nothing non-unique covers a
 /// uniqueness constraint (an exclusion constraint's index is not unique, so it covers none either);</item>
@@ -43,12 +48,17 @@ internal sealed record RedundantIndex(HealthIndexRow Index, HealthIndexRow Cover
 /// <c>NULLS NOT DISTINCT</c> index covers it; and an immediate one (<c>indimmediate</c>) checks at every
 /// statement and is the only kind <c>ON CONFLICT</c> can use, so a <c>DEFERRABLE</c> one does not cover it;</item>
 /// <item>never an exclusion constraint's index (<c>indisexclusion</c>): it enforces its constraint whatever
-/// else answers its queries.</item>
+/// else answers its queries;</item>
+/// <item>never an index whose keys differ only in direction (<c>(b DESC)</c> beside <c>(b, a)</c>) or in access
+/// method (a hash index beside a b-tree on the same column): a backward scan, or a b-tree's equality lookup,
+/// answers its queries too, but such pairs are rare and often deliberate, and leaving them unreported errs on
+/// the safe side (#184).</item>
 /// </list>
 /// <para>
-/// Of two exact duplicates only one is reported: the one <c>keepRank</c> ranks lower (the primary key and
-/// Marten's own declarations are kept over a hand-made index), and between equals the one whose name sorts
-/// last.
+/// Of two exact duplicates only one is reported: the one <c>keepRank</c> ranks lower (a foreign key's index,
+/// the replica identity, the primary key and Marten's own declarations are kept over a hand-made index, and a
+/// constraint's index over a plain one), and between equals the one whose name sorts last. The check never
+/// reports an index a foreign key depends on or the replica identity, whatever the rank says (#184).
 /// </para>
 /// </remarks>
 internal static class IndexRedundancy
@@ -96,7 +106,11 @@ internal static class IndexRedundancy
                         continue;
                     }
 
-                    if (best is null || other.KeyColumnCount < best.CoveredBy.KeyColumnCount)
+                    // The best cover: the fewest keys, then the fewest columns (an exact duplicate over a wider INCLUDE
+                    // cover), then the first in name order.
+                    if (best is null
+                        || other.KeyColumnCount < best.CoveredBy.KeyColumnCount
+                        || (other.KeyColumnCount == best.CoveredBy.KeyColumnCount && other.Columns.Count < best.CoveredBy.Columns.Count))
                     {
                         best = new RedundantIndex(candidate, other, kind);
                     }
@@ -175,7 +189,35 @@ internal static class IndexRedundancy
             }
         }
 
-        return sameKeys ? RedundancyKind.Duplicate : RedundancyKind.Prefix;
+        if (!sameKeys)
+        {
+            return RedundancyKind.Prefix;
+        }
+
+        return IncludedBeyond(index, cover).Count == 0 ? RedundancyKind.Duplicate : RedundancyKind.Include;
+    }
+
+    /// <summary>
+    /// The cover's non-key (<c>INCLUDE</c>) columns that are not among <paramref name="index" />'s columns, in the
+    /// cover's order.
+    /// </summary>
+    internal static IReadOnlyList<string> IncludedBeyond(HealthIndexRow index, HealthIndexRow cover)
+    {
+        ArgumentNullException.ThrowIfNull(index);
+        ArgumentNullException.ThrowIfNull(cover);
+
+        HashSet<string> own = new(index.Columns, StringComparer.Ordinal);
+        List<string> beyond = [];
+
+        for (int i = cover.KeyColumnCount; i < cover.Columns.Count; i++)
+        {
+            if (!own.Contains(cover.Columns[i]))
+            {
+                beyond.Add(cover.Columns[i]);
+            }
+        }
+
+        return beyond;
     }
 
     /// <summary>
