@@ -2,6 +2,10 @@
 
 The ninth preview of 3.0.
 
+- **SQLite module:** a column of an ordinary (not `STRICT`) table whose declared type is not one of SQLite's own names (`INT`, `INTEGER`,
+  `TEXT`, `REAL`, `BLOB`, `NUMERIC`) is badged with the affinity SQLite gives it by its rules for a declared type: `VARCHAR(40)` is TEXT,
+  `UUID`, `DATETIME` and `BOOLEAN` are NUMERIC, and a column with no type is BLOB. The badge's title says what that affinity stores and that
+  a length or precision in the declaration is not enforced (#200). The declared type was, and is, shown as written.
 - **Fix, Postgres and Marten modules and the engine:** T01 no longer reports sequential scans that were an index build or a table rewrite
   (#183, every release since 0.4). `CREATE INDEX [CONCURRENTLY]`, `REINDEX`, `VACUUM FULL`, `CLUSTER` and a rewriting `ALTER TABLE` read the
   table sequentially and count in `seq_scan`, so a migration's builds, or T25's `REINDEX` remedy, could pass T01's line on their own: a
