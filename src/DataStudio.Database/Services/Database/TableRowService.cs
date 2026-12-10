@@ -1581,7 +1581,10 @@ internal sealed class TableRowService : ITableRowService
                 level,
                 reason,
                 column.Comment,
-                column.Vector));
+                column.Vector)
+            {
+                TypeNote = column.TypeNote,
+            });
         }
 
         return columns;

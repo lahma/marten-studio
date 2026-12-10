@@ -677,3 +677,86 @@ PostgresDiagnosticsOptions.ReadOnly is true, which turns PostgresDiagnosticsOpti
 
 [StatementsReadOnlyDenial("DataStudioOptions.ReadOnly")]
 DataStudioOptions.ReadOnly is true, which turns PostgresDiagnosticsOptions.Capabilities.ViewDatabaseActivity off with every other capability.
+
+# PostgresTypeWords (what the database browser says of a column's type)
+
+[AnyBitLengthElementsTitle]
+No length is declared: each element accepts a bit string of any length.
+
+[AnyBitLengthTitle]
+No length is declared: it accepts a bit string of any length.
+
+[AnyLengthElementsTitle]
+No length is declared: each element accepts a string of any length.
+
+[AnyLengthLabel]
+any length
+
+[AnyLengthTitle]
+No length is declared: it accepts a string of any length.
+
+[AnyPrecisionElementsTitle]
+No precision or scale is declared: each element keeps every digit it is given, up to 131072 before the decimal point and 16383 after.
+
+[AnyPrecisionLabel]
+any precision
+
+[AnyPrecisionTitle]
+No precision or scale is declared: it keeps every digit it is given, up to 131072 before the decimal point and 16383 after.
+
+[UuidDefaultTail]
+ A row written with a uuid of its own keeps it: this says what the default makes, read from the catalog, not from the rows.
+
+[UuidLabel(GenRandomUuid)]
+v4
+
+[UuidLabel(UuidV4)]
+v4
+
+[UuidLabel(UuidV7)]
+v7
+
+[UuidLabel(UuidV7Shifted)]
+v7
+
+[UuidLabel(PgcryptoGenRandomUuid)]
+v4
+
+[UuidLabel(OsspV1)]
+v1
+
+[UuidLabel(OsspV1Mc)]
+v1
+
+[UuidLabel(OsspV4)]
+v4
+
+[UuidLabel(PgUuidv7)]
+v7
+
+[UuidTitle(GenRandomUuid)]
+Version 4, random: the column's default is gen_random_uuid(). A row written with a uuid of its own keeps it: this says what the default makes, read from the catalog, not from the rows.
+
+[UuidTitle(UuidV4)]
+Version 4, random: the column's default is uuidv4(). A row written with a uuid of its own keeps it: this says what the default makes, read from the catalog, not from the rows.
+
+[UuidTitle(UuidV7)]
+Version 7, time-ordered (a timestamp, then random bits): the column's default is uuidv7(). A row written with a uuid of its own keeps it: this says what the default makes, read from the catalog, not from the rows.
+
+[UuidTitle(UuidV7Shifted)]
+Version 7, time-ordered (a timestamp, then random bits), its timestamp shifted by the interval the default passes: the column's default is uuidv7(interval). A row written with a uuid of its own keeps it: this says what the default makes, read from the catalog, not from the rows.
+
+[UuidTitle(PgcryptoGenRandomUuid)]
+Version 4, random: the column's default is gen_random_uuid() from the pgcrypto extension. A row written with a uuid of its own keeps it: this says what the default makes, read from the catalog, not from the rows.
+
+[UuidTitle(OsspV1)]
+Version 1, time-based with the server's MAC address: the column's default is uuid_generate_v1() from the uuid-ossp extension. A row written with a uuid of its own keeps it: this says what the default makes, read from the catalog, not from the rows.
+
+[UuidTitle(OsspV1Mc)]
+Version 1, time-based with a random multicast address in place of the MAC address: the column's default is uuid_generate_v1mc() from the uuid-ossp extension. A row written with a uuid of its own keeps it: this says what the default makes, read from the catalog, not from the rows.
+
+[UuidTitle(OsspV4)]
+Version 4, random: the column's default is uuid_generate_v4() from the uuid-ossp extension. A row written with a uuid of its own keeps it: this says what the default makes, read from the catalog, not from the rows.
+
+[UuidTitle(PgUuidv7)]
+Version 7, time-ordered: the column's default is uuid_generate_v7() from the pg_uuidv7 extension. A row written with a uuid of its own keeps it: this says what the default makes, read from the catalog, not from the rows.

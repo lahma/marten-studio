@@ -82,6 +82,48 @@ public partial class PgVectorCatalogSqlTests
         DatabaseCatalogQueries.ColumnsSql.Should().Contain("e.extname::text", "the browser reads the owning extension for every column");
     }
 
+    /// <summary>
+    /// CT-1: the two columns after the type modifier say how the column's default makes its values - the functions it records in
+    /// <c>pg_depend</c> and the extension that owns them - and add no deparse and no read of a value.
+    /// </summary>
+    [Fact]
+    public void The_column_read_ends_with_the_defaults_function_count_and_extension_and_deparses_once()
+    {
+        string sql = DatabaseCatalogQueries.ColumnsSql;
+
+        const string count =
+            """
+            (select pg_catalog.count(*)::int
+                              from pg_catalog.pg_depend d
+                              where d.classid = 'pg_catalog.pg_attrdef'::pg_catalog.regclass
+                                and d.objid = ad.oid
+                                and d.refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass),
+            """;
+
+        const string owner =
+            """
+            (select pg_catalog.min(e.extname::text)
+                              from pg_catalog.pg_depend d
+                              join pg_catalog.pg_depend de
+                                on de.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+                               and de.objid = d.refobjid
+                               and de.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+                               and de.deptype = 'e'
+                              join pg_catalog.pg_extension e on e.oid = de.refobjid
+                              where d.classid = 'pg_catalog.pg_attrdef'::pg_catalog.regclass
+                                and d.objid = ad.oid
+                                and d.refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass)
+            """;
+
+        string flat = Regex.Replace(sql, @"\s+", " ");
+        string modifier = "case when t.typtype = 'd' then t.typtypmod else a.atttypmod end, ";
+
+        flat.Should().Contain(modifier + Regex.Replace(count, @"\s+", " ") + " " + Regex.Replace(owner, @"\s+", " ") + " from pg_catalog.pg_attribute a",
+            "columns 12 and 13 follow the type modifier, in that order, and end the select list");
+        Regex.Matches(sql, "pg_get_expr").Should().HaveCount(1, "the default is deparsed once, as it always was");
+        sql.Should().NotContain("information_schema");
+    }
+
     [Fact]
     public void An_index_read_names_its_access_method_and_whether_pgvector_owns_it()
     {

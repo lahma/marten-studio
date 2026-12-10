@@ -380,7 +380,19 @@ internal sealed record CatalogColumn(
     string? Comment,
     string? TypeExtension = null,
     string? BaseTypeName = null,
-    int TypeModifier = -1);
+    int TypeModifier = -1)
+{
+    /// <summary>What the studio knows of the column's type beyond its spelling, or <see langword="null" /> when it knows nothing more.</summary>
+    public ColumnTypeNote? TypeNote { get; init; }
+}
+
+/// <summary>
+/// What the studio knows about a column's type beyond its spelling - how its values are made, or that it declares no size -
+/// learnt without reading a value.
+/// </summary>
+/// <param name="Label">The badge's text (<c>v7</c>, <c>any length</c>).</param>
+/// <param name="Title">The sentence behind it.</param>
+internal sealed record ColumnTypeNote(string Label, string Title);
 
 /// <summary>One constraint that is not a foreign key.</summary>
 /// <param name="Name">The constraint name.</param>

@@ -969,6 +969,13 @@ internal static class DatabaseCatalogQueries
     /// domain's own, since a column of a domain has none - which is pgvector's dimensions
     /// (<see cref="DataStudio.Database.Services.Database.PgVector.Column" />).
     /// </para>
+    /// <para>
+    /// The two after them say how a column's default makes its values, without reading a value: the number of functions the default
+    /// records in <c>pg_depend</c> - a pinned built-in such as <c>gen_random_uuid()</c> is never recorded, so 0 means only built-ins
+    /// are called - and the extension that owns that one function, from its own <c>deptype 'e'</c> row
+    /// (<see cref="PostgresColumnTypes.UuidDefault" />). The default is deparsed by the same single <c>pg_get_expr</c> as before:
+    /// no new deparse is added.
+    /// </para>
     /// </remarks>
     internal const string ColumnsSql =
         """
@@ -1006,7 +1013,23 @@ internal static class DatabaseCatalogQueries
                     and d.deptype = 'e'
                   limit 1),
                bt.typname::text,
-               case when t.typtype = 'd' then t.typtypmod else a.atttypmod end
+               case when t.typtype = 'd' then t.typtypmod else a.atttypmod end,
+               (select pg_catalog.count(*)::int
+                  from pg_catalog.pg_depend d
+                  where d.classid = 'pg_catalog.pg_attrdef'::pg_catalog.regclass
+                    and d.objid = ad.oid
+                    and d.refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass),
+               (select pg_catalog.min(e.extname::text)
+                  from pg_catalog.pg_depend d
+                  join pg_catalog.pg_depend de
+                    on de.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+                   and de.objid = d.refobjid
+                   and de.refclassid = 'pg_catalog.pg_extension'::pg_catalog.regclass
+                   and de.deptype = 'e'
+                  join pg_catalog.pg_extension e on e.oid = de.refobjid
+                  where d.classid = 'pg_catalog.pg_attrdef'::pg_catalog.regclass
+                    and d.objid = ad.oid
+                    and d.refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass)
         from pg_catalog.pg_attribute a
         join pg_catalog.pg_type t on t.oid = a.atttypid
         join pg_catalog.pg_type bt on bt.oid = case when t.typtype = 'd' then t.typbasetype else t.oid end
@@ -1697,7 +1720,14 @@ internal static class DatabaseCatalogQueries
                     NullableString(reader, 8),
                     NullableString(reader, 9),
                     NullableString(reader, 10),
-                    reader.IsDBNull(11) ? -1 : reader.GetInt32(11)),
+                    reader.IsDBNull(11) ? -1 : reader.GetInt32(11))
+                {
+                    TypeNote = PostgresColumnTypes.Note(
+                        reader.GetString(2),
+                        NullableString(reader, 4),
+                        reader.GetInt32(12),
+                        NullableString(reader, 13)),
+                },
                 commandTimeoutSeconds,
                 cancellationToken)
             .ConfigureAwait(false);

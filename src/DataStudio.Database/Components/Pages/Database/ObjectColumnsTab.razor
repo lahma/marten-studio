@@ -11,7 +11,9 @@
     part of a foreign key links to the table it points at - so the Columns tab answers "what is this column
     and where does it go" without a trip to Keys. A pgvector column (vector, halfvec, sparsevec, or a domain over
     one) carries a badge with its dimensions, from its type modifier - the type is the vector extension's by
-    pg_depend, so no value is read and a type of somebody else's called "vector" is not one.
+    pg_depend, so no value is read and a type of somebody else's called "vector" is not one. A column's type note
+    (the engine's, when the catalog knows more than the type's spelling) is a badge after the type too: a uuid's version
+    from its default, or "any length" / "any precision" for a type that accepts a size and declares none.
 *@
 
 @if (DetailModel is { } detail)
@@ -69,6 +71,10 @@
                             @if (column.Vector is { } vector)
                             {
                                 <span class="ms-db-badge ms-vector-badge" title="@vector.Description">pgvector · @DimensionsText(vector)</span>
+                            }
+                            @if (column.TypeNote is { } note)
+                            {
+                                <span class="ms-db-badge" title="@note.Title">@note.Label</span>
                             }
                         </td>
                         <td class="ms-db-cell-null">
