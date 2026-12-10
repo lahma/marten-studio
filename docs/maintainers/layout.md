@@ -402,7 +402,7 @@ src/DataStudio.Postgres.Diagnostics/Services/Server/  The server facts every W5 
                                          sentences (PostgresGrants), and server-setting remedies
 src/DataStudio.Postgres/Services/Server/       The Server page's per-visitor service
 tests/DataStudio.Postgres.Tests/Server/        The gate table, the grant sentence per platform and grant, the remedy kinds
-tests/DataStudio.Postgres.Integration.Tests/Versions/  The version matrix (PostgreSQL 15-19, 19 on its RC),
+tests/DataStudio.Postgres.Integration.Tests/Versions/  The version matrix (PostgreSQL 15-19, 19 released),
                                          the Aurora shim, MatrixReads and VersionMatrixLiveTests: one never-reused
                                          server per major, started on first use (an assembly fixture)
 src/DataStudio.Postgres.Diagnostics/Services/Maintenance/  The Maintenance page's facts (the regular sweep's own reads) and the page's route
