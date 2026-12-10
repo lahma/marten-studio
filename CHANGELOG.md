@@ -2,6 +2,12 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Marten module, index advice:** the Documents search, LINQ mode, T02's statement advisor and P26 judge the expression each statement
+  compares, by the index's access method, operator class, collation and partial predicate (#186). LINQ mode tells `x.Name.ToLower()` from
+  `x.Name` and leaves a collection's element tests to the plan; a `LIKE` prefix is said to need `text_pattern_ops`, the C collation or a
+  trigram index, with the line for the first, and any other pattern a trigram index; a duplicated member read from the JSON is told to compare
+  its column; a not-equal or `NOT LIKE` test is no longer given a line that cannot help; P26 no longer misjudges a filter longer than 8,000
+  characters, and P27 counts a partial GIN index only where the scan's conditions include its predicate.
 - **Marten module:** a document table's `id` column says how Marten fills it for a document stored without one: `sequential` for a `Guid` id
   under Marten's default (`SequentialGuidIdGeneration`: JasperFx's `SequentialGuid`, time-ordered and carrying no RFC 9562 version, so neither
   v4 nor v7) and `v4` under `GuidIdGeneration` (`Guid.NewGuid()`), on the database browser's Columns tab and beside the id column in a
