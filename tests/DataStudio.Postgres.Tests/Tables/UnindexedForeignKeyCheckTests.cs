@@ -213,6 +213,92 @@ public class UnindexedForeignKeyCheckTests
         finding.GatedSchemas.Should().BeEmpty("both ends are in the source's own schema");
     }
 
+    private const string DeletesLabel = "Deletes from the referenced table";
+
+    private static HealthFinding Deletes(long? deletes, HealthEvaluation evaluation, UsageWindowReading? usage = null)
+    {
+        StudioTable child = Host("child");
+        UnindexedForeignKeyFacts facts = Facts(child, Large, [Key(child, "child_parent_id_fkey", [2], ["parent_id"], deletes: deletes)], Index(child, IndexRow(child, "child_pkey", 1)))
+            with { Usage = usage };
+
+        return new UnindexedForeignKeyCheck().Evaluate(facts, evaluation).Findings.Single();
+    }
+
+    private static string DeletesEvidence(HealthFinding finding) => finding.Evidence.Single(static x => x.Label == DeletesLabel).Value;
+
+    [Fact]
+    public void The_deletes_evidence_without_a_window_is_the_old_text()
+    {
+        DeletesEvidence(Deletes(1_234, Evaluation())).Should().Be("1,234 since the counters began - each one ran this lookup");
+    }
+
+    [Fact]
+    public void The_deletes_evidence_of_a_proven_window_says_since_when_and_for_how_long()
+    {
+        HealthFinding finding = Deletes(3, Evaluation(Window(TimeSpan.FromDays(35))));
+
+        DeletesEvidence(finding).Should().Be("3 since 2026-09-21 09:00:00 UTC (pg_stat_checkpointer.stats_reset), 35 days - each one ran this lookup");
+        finding.Severity.Should().Be(HealthSeverity.Warning);
+    }
+
+    [Fact]
+    public void The_deletes_evidence_of_a_window_narrowed_by_the_oldest_record_says_so()
+    {
+        UsageWindowReading usage = new(
+            new StatisticsReading
+            {
+                ReadAt = Now,
+                ServerVersion = 170_000,
+                DatabaseReset = null,
+                SharedReset = Now.AddDays(-40),
+                ArchiverReset = Now.AddDays(-40),
+                ServerStartedAt = Now.AddDays(-41),
+            },
+            Now.AddHours(-5));
+
+        DeletesEvidence(Deletes(3, Evaluation(), usage)).Should().Be(
+            "3 since 2026-10-26 04:00:00 UTC (the oldest moment this database's statistics record), 5 h - each one ran this lookup");
+    }
+
+    [Fact]
+    public void The_deletes_evidence_of_a_window_that_looks_reset_says_it_is_too_soon_to_say()
+    {
+        HealthFinding finding = Deletes(
+            3,
+            Evaluation(Window(TimeSpan.FromDays(400), looksReset: true, StatisticsResetReason.Failover, "the timeline went from 2 to 3 on a server that was already running at the last check")));
+
+        DeletesEvidence(finding).Should().Be(
+            "3 since the counters were reset (the timeline went from 2 to 3 on a server that was already running at the last check) - too recently to say how often app.parent deletes");
+    }
+
+    [Fact]
+    public void No_deletes_in_a_proven_window_say_the_lookup_has_not_run_and_stay_a_warning()
+    {
+        HealthFinding finding = Deletes(0, Evaluation(Window(TimeSpan.FromDays(35))));
+
+        DeletesEvidence(finding).Should().Be(
+            "none since 2026-09-21 09:00:00 UTC (pg_stat_checkpointer.stats_reset), 35 days: the lookup has not run in that time. "
+            + "It runs once for every row deleted, the first time something deletes from app.parent or changes its key - a purge, a retention job, a cascade.");
+        finding.Severity.Should().Be(HealthSeverity.Warning, "#180: the cost lands at the first purge, which no counter sees coming");
+        finding.Variant.Should().Be(UnindexedForeignKeyCheck.UncoveredVariant);
+    }
+
+    [Fact]
+    public void Deletes_the_collector_has_nothing_for_stay_not_counted_whatever_the_window()
+    {
+        DeletesEvidence(Deletes(null, Evaluation())).Should().Be("not counted: the statistics collector has nothing for it");
+        DeletesEvidence(Deletes(null, Evaluation(Window(TimeSpan.FromDays(35))))).Should().Be("not counted: the statistics collector has nothing for it");
+        DeletesEvidence(Deletes(null, Evaluation(Window(TimeSpan.FromDays(1), looksReset: true)))).Should().Be("not counted: the statistics collector has nothing for it");
+    }
+
+    [Fact]
+    public void The_caveat_says_over_what_period_deletes_are_counted_and_what_they_miss()
+    {
+        Deletes(1, Evaluation()).Caveat.Should().EndWith(
+            "Deletes are counted over the period the evidence names: a reset of one table's counters alone (pg_stat_reset_single_table_counters) "
+            + "does not show in it, and key updates are not counted apart from other updates.");
+    }
+
     [Fact]
     public void Below_8_MiB_a_covered_key_and_a_librarys_table_say_nothing()
     {
