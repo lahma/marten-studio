@@ -40,7 +40,7 @@ internal sealed record IndexBloatEstimate(long Bytes, double Entries, double Ent
 /// 22.2 expected; random <c>uuid</c> keys 43.7 against 31.1, and random 36-character text keys 79.9 against 48.9 (page splits
 /// leave leaves part-full); the 95%-empty <c>int4</c> key 451 against 22.2 - 20 times, where the issue's rule says 7.1. A
 /// variable-width key is taken at its <c>pg_stats.avg_width</c> - the table column's, an expression's own under the index's name,
-/// averaged over at most its 32 largest partitions for a partitioned index - where the reading role may read it, and at 32 bytes where not.
+/// averaged over at most its 8 largest partitions for a partitioned index - where the reading role may read it, and at 32 bytes where not.
 /// </para>
 /// <para>
 /// <b>Estimates, both.</b> Sizes and entries are <c>relpages</c> and <c>reltuples</c> as of the last <c>VACUUM</c> or
