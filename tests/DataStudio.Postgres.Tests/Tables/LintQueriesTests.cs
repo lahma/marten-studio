@@ -137,10 +137,16 @@ public partial class LintQueriesTests
 
         // The columns W5-B1 adds to the shared index read are catalog values: the deparse stays behind the pg_locks guard.
         string added = HealthTableQueries.IndexesSql[HealthTableQueries.IndexesSql.IndexOf("i.table_oid in (select lk.oid from locked lk),", StringComparison.Ordinal)..];
-        added.Should().NotContain("pg_get_indexdef").And.Contain("last_idx_scan").And.Contain("avg_width");
+        added.Should().NotContain("pg_get_indexdef").And.Contain("last_idx_scan");
+
+        // #182: the widths are read in CTEs ahead of the select list, from pg_stats under the table's name and the index's own, with two
+        // separate joins to it (an OR in one join measured 2.1 s against 120 ms over 2,000 partitions) and no deparse.
+        HealthTableQueries.IndexesSql.Should().Contain("avg_width").And.Contain("own_widths").And.Contain("leaf_widths").And.Contain("parent_widths");
+        HealthTableQueries.IndexesSql.Should().NotContain("\\", "no backslash in a SQL literal: standard_conforming_strings = off reads it as an escape");
 
         // T25's widths are every stored column's, INCLUDE ones too; the coverage keys stay the key columns (W5-B1 review F6).
-        added.Should().Contain("a.attnum between 1 and i.indnatts").And.Contain("[1:i.indnatts]").And.Contain("::pg_catalog.int2[])[1:i.indnkeyatts],");
+        added.Should().Contain("a.attnum between 1 and i.indnatts").And.Contain("generate_series(1, i.indnatts::int)").And.Contain("::pg_catalog.int2[])[1:i.indnkeyatts],");
+        HealthTableQueries.IndexesSql.Should().Contain("[1:i.indnatts]");
         IndexLintQueries.IntegerKeysSql.Should().Contain("q.seqmax < 9223372036854775807", "a bigint sequence capped by its own MAXVALUE is judged (F8)");
         PartitionQueries.PartitionsSql.Should().Contain("pg_catalog.current_setting('TimeZone')", "months are looked for in the session's zone (F10)");
     }
