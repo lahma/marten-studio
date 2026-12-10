@@ -22,6 +22,14 @@ namespace DataStudio.Postgres.Internal.Sql;
 /// check - or <see langword="null" /> when the statistics collector has nothing for it.
 /// </param>
 /// <param name="Validated"><c>convalidated</c>; a <c>NOT VALID</c> key is checked on every delete all the same.</param>
+/// <remarks>
+/// <see cref="CastAttributes" /> and <see cref="CastTypes" /> are the foreign key's columns the lookup compares through a cast
+/// (#179): <c>conpfeqop</c> is the <c>PK = FK</c> operator, and Postgres casts the referencing column to its right operand's
+/// type when the two differ, so a plain index on the column is not used for an <c>integer</c> column pointing at
+/// <c>numeric</c> or <c>double precision</c> (a function cast, <c>pg_cast.castmethod</c> <c>f</c>), where a binary-coercible
+/// one (<c>varchar</c> to <c>text</c>, a domain to its base type) or a cross-type operator (<c>integer</c> to
+/// <c>bigint</c>) leaves it served. A column is reported only when a <c>pg_cast</c> row proves a non-binary cast.
+/// </remarks>
 internal sealed record HealthForeignKeyRow(
     string Schema,
     string Table,
@@ -35,6 +43,15 @@ internal sealed record HealthForeignKeyRow(
     long? ReferencedDeletes,
     bool Validated)
 {
+    /// <summary>
+    /// The key's columns, as attribute numbers of the referencing table, that the lookup compares through a cast to the
+    /// referenced column's type, which no plain index on the column serves; empty when it casts none.
+    /// </summary>
+    public IReadOnlyList<short> CastAttributes { get; init; } = [];
+
+    /// <summary>The type each <see cref="CastAttributes" /> column is cast to (<c>format_type</c> of the operator's right operand), aligned with it.</summary>
+    public IReadOnlyList<string> CastTypes { get; init; } = [];
+
     /// <summary>The referencing table's key.</summary>
     public string TableKey => Schema + "." + Table;
 
@@ -144,7 +161,7 @@ internal static class IndexLintQueries
             where c.relkind in ('r', 'p')
         ),
         keys as (
-            select l.nspname, l.relname, l.relkind, k.conname, k.conrelid, k.confrelid, k.conkey, k.confkey, k.convalidated
+            select l.nspname, l.relname, l.relkind, k.conname, k.conrelid, k.confrelid, k.conkey, k.confkey, k.conpfeqop, k.convalidated
             from listed l
             join pg_catalog.pg_constraint k on k.conrelid = l.oid
             where k.contype = 'f'
@@ -183,7 +200,31 @@ internal static class IndexLintQueries
                           from pg_catalog.pg_partitioned_table p
                           where p.partrelid = k.conrelid) end,
                case when d.counted > 0 then d.deletes::bigint end,
-               k.convalidated
+               k.convalidated,
+               array(select u.attnum
+                     from rows from (pg_catalog.unnest(k.conkey), pg_catalog.unnest(k.conpfeqop)) with ordinality as u(attnum, op, ord)
+                     join pg_catalog.pg_attribute a on a.attrelid = k.conrelid and a.attnum = u.attnum
+                     join pg_catalog.pg_type t on t.oid = a.atttypid
+                     join pg_catalog.pg_operator o on o.oid = u.op
+                     where o.oprright <> case when t.typtype = 'd' then t.typbasetype else t.oid end
+                       and exists (select 1
+                                   from pg_catalog.pg_cast c
+                                   where c.castsource = case when t.typtype = 'd' then t.typbasetype else t.oid end
+                                     and c.casttarget = o.oprright
+                                     and c.castmethod <> 'b')
+                     order by u.ord),
+               array(select pg_catalog.format_type(o.oprright, null)
+                     from rows from (pg_catalog.unnest(k.conkey), pg_catalog.unnest(k.conpfeqop)) with ordinality as u(attnum, op, ord)
+                     join pg_catalog.pg_attribute a on a.attrelid = k.conrelid and a.attnum = u.attnum
+                     join pg_catalog.pg_type t on t.oid = a.atttypid
+                     join pg_catalog.pg_operator o on o.oid = u.op
+                     where o.oprright <> case when t.typtype = 'd' then t.typbasetype else t.oid end
+                       and exists (select 1
+                                   from pg_catalog.pg_cast c
+                                   where c.castsource = case when t.typtype = 'd' then t.typbasetype else t.oid end
+                                     and c.casttarget = o.oprright
+                                     and c.castmethod <> 'b')
+                     order by u.ord)
         from keys k
         join pg_catalog.pg_class fc on fc.oid = k.confrelid
         join pg_catalog.pg_namespace fn on fn.oid = fc.relnamespace
@@ -381,7 +422,11 @@ internal static class IndexLintQueries
             reader.IsDBNull(7) ? [] : reader.GetFieldValue<string[]>(7),
             reader.IsDBNull(8) ? [] : reader.GetFieldValue<short[]>(8),
             reader.IsDBNull(9) ? null : reader.GetInt64(9),
-            reader.GetBoolean(10));
+            reader.GetBoolean(10))
+        {
+            CastAttributes = reader.IsDBNull(11) ? [] : reader.GetFieldValue<short[]>(11),
+            CastTypes = reader.IsDBNull(12) ? [] : reader.GetFieldValue<string[]>(12),
+        };
     }
 
     /// <summary>Maps the one row of <see cref="CountersAge" />: the oldest moment, or <see langword="null" /> for none.</summary>

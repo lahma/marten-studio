@@ -487,8 +487,8 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
         foreach (HealthForeignKeyRow key in keys)
         {
             short[] trailing = UnindexedForeignKeyCheck.Trailing(key, index.Table);
-            ForeignKeyCover before = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, all, trailing);
-            ForeignKeyCover after = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, without, trailing);
+            ForeignKeyCover before = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, all, trailing, key.CastAttributes);
+            ForeignKeyCover after = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, without, trailing, key.CastAttributes);
 
             if (after < before)
             {

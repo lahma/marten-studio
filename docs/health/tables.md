@@ -978,7 +978,7 @@ a one-column hash - whose leading key columns are exactly the key's, in any orde
 predicate only tests the key's own columns for `IS NOT NULL`, alone or joined with `AND`, such as `WHERE parent_id IS NOT
 NULL` for a mostly-NULL key: the lookup's `=` never matches a NULL, so the planner proves the predicate - a generic plan
 included - and uses the index. Any other predicate is not counted, because it may leave out rows the lookup must find (as `WHERE NOT deleted`
-does). A partitioned table's key is judged on the table itself (never a partition's clone, `conparentid = 0`) against its
+does). An index's column counts only in the column's own collation: the lookup compares in it, and the planner uses an index column whose collation is that one and no other - `(code COLLATE "C")` on a column of the database's collation is not used, nor is the database's own collation named explicitly. A key whose lookup casts its column - an `integer` column pointing at `numeric` or `double precision`, where no cross-type `=` exists - can use no index on the column, and is reported with no remedy: an index on the cast expression, or the referenced column's type, serves it. (`bigint`, a domain, `varchar` to `text` and `timestamp` to `timestamptz` are served.) A partitioned table's key is judged on the table itself (never a partition's clone, `conparentid = 0`) against its
 partitioned indexes, and where every partition-key column is one of the key's, those are left to partition pruning: the
 key needs an index only on the rest.
 
@@ -1006,7 +1006,7 @@ the row-lock privilege, so a `SqlConsoleRole` that may only `SELECT` would be re
 changing the access path being compared. The gate is the finding's own, `Database` - what it shows is a node type, an estimated
 cost and row count and the child table's own index names, which the finding and Storage show already - and it declares no
 capability. It is planned, never run; one audit entry; and not offered on a partitioned table or a partition (hypopg's
-support for those is unmeasured), nor when hypopg is absent or the role may not use it, where the answer is the sentence.
+support for those is unmeasured), nor for a key whose lookup casts a column, nor when hypopg is absent or the role may not use it, where the answer is the sentence.
 When either plan reads a table other than the key's own (a row-level-security policy's subquery), nothing is drawn: "Not
 shown: the lookup's plan reads another table, through a row-level security policy." From hypopg 1.4.6, hypopg itself refuses a
 table whose row-level security applies to the role, and the what-if says so before any plan is read.

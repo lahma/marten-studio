@@ -13,7 +13,15 @@ namespace DataStudio.Postgres.Internal.Sql;
 /// <param name="Kind"><c>relkind</c> of the referencing table.</param>
 /// <param name="IsPartition">Whether the referencing table is a partition.</param>
 /// <param name="Columns">The key's columns in key order.</param>
-internal sealed record ForeignKeyLookupKey(string Schema, string Table, string Constraint, string Kind, bool IsPartition, IReadOnlyList<string> Columns);
+internal sealed record ForeignKeyLookupKey(string Schema, string Table, string Constraint, string Kind, bool IsPartition, IReadOnlyList<string> Columns)
+{
+    /// <summary>
+    /// Whether the lookup Postgres runs casts any key column to the referenced column's type (<c>conpfeqop</c>'s right operand,
+    /// through a function cast), which no index on the column serves: the what-if plans <c>x."col" = $1</c>, which no cast
+    /// spoils, so it would show an index helping a lookup it does not help (#179).
+    /// </summary>
+    public bool Casts { get; init; }
+}
 
 /// <summary>
 /// 1.2-INDEX-B: T15's "What if it had an index?" - the foreign key read again from the catalog, and the lookup Postgres runs for it,
@@ -40,7 +48,8 @@ internal static class ForeignKeyLookupQueries
 
     /// <summary>
     /// The one foreign key a finding's subject names: its table, constraint, kind and columns in key order. Only the non-inherited
-    /// constraint of a partitioned table (<c>conparentid = 0</c>), and nothing but <c>pg_catalog</c>.
+    /// constraint of a partitioned table (<c>conparentid = 0</c>), and nothing but <c>pg_catalog</c>. Its last column says whether
+    /// the key's lookup casts a column (<see cref="ForeignKeyLookupKey.Casts" />).
     /// </summary>
     internal const string KeySql =
         """
@@ -48,7 +57,18 @@ internal static class ForeignKeyLookupQueries
                array(select a.attname::pg_catalog.text
                      from pg_catalog.unnest(k.conkey) with ordinality as u(attnum, ord)
                      join pg_catalog.pg_attribute a on a.attrelid = k.conrelid and a.attnum = u.attnum
-                     order by u.ord) as columns
+                     order by u.ord) as columns,
+               exists (select 1
+                       from rows from (pg_catalog.unnest(k.conkey), pg_catalog.unnest(k.conpfeqop)) with ordinality as u(attnum, op, ord)
+                       join pg_catalog.pg_attribute a on a.attrelid = k.conrelid and a.attnum = u.attnum
+                       join pg_catalog.pg_type t on t.oid = a.atttypid
+                       join pg_catalog.pg_operator o on o.oid = u.op
+                       where o.oprright <> case when t.typtype = 'd' then t.typbasetype else t.oid end
+                         and exists (select 1
+                                     from pg_catalog.pg_cast c
+                                     where c.castsource = case when t.typtype = 'd' then t.typbasetype else t.oid end
+                                       and c.casttarget = o.oprright
+                                       and c.castmethod <> 'b')) as casts
         from pg_catalog.pg_constraint k
         join pg_catalog.pg_class c on c.oid = k.conrelid
         join pg_catalog.pg_namespace n on n.oid = c.relnamespace
@@ -115,7 +135,10 @@ internal static class ForeignKeyLookupQueries
                 reader.GetString(2),
                 reader.GetString(3),
                 reader.GetBoolean(4),
-                reader.GetFieldValue<string[]>(5)));
+                reader.GetFieldValue<string[]>(5))
+            {
+                Casts = !reader.IsDBNull(6) && reader.GetBoolean(6),
+            });
         }
 
         return keys;

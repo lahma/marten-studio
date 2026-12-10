@@ -88,9 +88,10 @@ public class CatalogSeamTests
     [Fact]
     public void A_keys_cover_is_judged_where_the_catalog_is_read_and_a_key_with_no_columns_says_nothing()
     {
-        CatalogDecoders.Covered([], [], []).Should().BeNull();
-        CatalogDecoders.Covered([2], [], []).Should().BeFalse();
-        CatalogDecoders.Covered([2], [], [new CoveringIndexCandidate([2], true, false, "btree")]).Should().BeTrue();
+        CatalogDecoders.Covered([], [], [], []).Should().BeNull();
+        CatalogDecoders.Covered([2], [], [], []).Should().BeFalse();
+        CatalogDecoders.Covered([2], [], [new CoveringIndexCandidate([2], true, false, "btree")], []).Should().BeTrue();
+        CatalogDecoders.Covered([2], [], [new CoveringIndexCandidate([2], true, false, "btree")], [2]).Should().BeFalse("the lookup casts the column, so no index on it serves it");
     }
 
     [Fact]

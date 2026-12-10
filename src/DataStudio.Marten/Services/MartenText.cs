@@ -78,10 +78,11 @@ internal static class MartenText
             "Its definition names a table whose document type the host hides from the studio " +
             "(MartenOptions.IsDocumentTypeVisible), so it is not shown.",
         ForeignKeyUncoveredTitle =
-            "No valid index on the pointing table - unconditional, or partial only on IS NOT NULL of the key's columns - leads with "
-            + "the key's columns, so every delete from the table it references - and every update of that table's key - reads the "
-            + "whole pointing table to find the rows that point at it. Postgres indexes a primary key and a unique constraint by "
-            + "itself, never a foreign key. Health's T15 says so once the table is 8 MiB.",
+            "No valid index on the pointing table - unconditional, or partial only on IS NOT NULL of the key's columns, and in each "
+            + "column's own collation - leads with the key's columns, so every delete from the table it references - and every "
+            + "update of that table's key - reads the whole pointing table to find the rows that point at it. A key whose lookup "
+            + "casts its column, such as an integer column pointing at numeric, can use no index on that column. Postgres indexes a "
+            + "primary key and a unique constraint by itself, never a foreign key. Health's T15 says so once the table is 8 MiB.",
         OutboundStoreDocumentReason = "A Marten document: open it in Documents, where tenancy and soft delete apply.",
         InboundStoreDocumentReason = "A Marten document table: its rows are browsed in Documents, where tenancy and soft delete apply.",
         RowNamedByUnvalidatedKeyMissing =

@@ -161,11 +161,16 @@ internal static class CatalogDecoders
     /// Whether an index serves a foreign key's lookup at all (<see cref="ForeignKeyCoverage.Judge" />, T15's rule): <see langword="false" /> only when no usable
     /// index leads with any of its columns; <see langword="null" /> when its columns were not read, so nothing is said either way.
     /// </summary>
+    /// <param name="attributes">The key's columns (<c>conkey</c>).</param>
+    /// <param name="partitionKey">The pointing table's partition key columns.</param>
+    /// <param name="indexes">The indexes on the pointing table.</param>
+    /// <param name="cast">The key's columns the lookup compares through a cast (<see cref="ForeignKeyCoverage.Judge" />).</param>
     public static bool? Covered(
         IReadOnlyList<short> attributes,
         IReadOnlyList<short> partitionKey,
-        IReadOnlyList<CoveringIndexCandidate> indexes) =>
+        IReadOnlyList<CoveringIndexCandidate> indexes,
+        IReadOnlyList<short> cast) =>
         attributes.Count == 0
             ? null
-            : ForeignKeyCoverage.Judge(attributes, partitionKey, indexes) != ForeignKeyCover.None;
+            : ForeignKeyCoverage.Judge(attributes, partitionKey, indexes, cast: cast) != ForeignKeyCover.None;
 }

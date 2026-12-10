@@ -183,6 +183,104 @@ public class LintMatrixLiveTests(PostgresVersionMatrix matrix)
     }
 
     /// <summary>
+    /// #179 on every release: an index <c>(code COLLATE "C")</c> on a column of the database's collation does not cover its key
+    /// (the browser's Keys read and the sweep's index and foreign-key reads agree), an <c>int</c> column pointing at
+    /// <c>numeric</c> is read as cast by the foreign-key read and covered by no index on the column, and <c>COLLATE "default"</c>
+    /// and <c>int</c> to <c>bigint</c> are served.
+    /// </summary>
+    [PostgresTheory]
+    [InlineData(15)]
+    [InlineData(16)]
+    [InlineData(17)]
+    [InlineData(18)]
+    [InlineData(19)]
+    public async Task A_collation_the_lookup_does_not_compare_in_and_a_cast_column_leave_the_key_uncovered_on_every_release(int major)
+    {
+        MatrixServer server = await matrix.ServerAsync(major);
+        server.SkipIfUnavailable();
+
+        string database = await server.CreateDatabaseAsync("b179_collation_cast", Token);
+        await server.ExecuteAsync(
+            "create table public.tparent (code text primary key); "
+            + "create table public.c_child (id int primary key, code text references public.tparent (code)); "
+            + "create index c_child_code on public.c_child (code collate \"C\"); "
+            + "create table public.d_child (id int primary key, code text references public.tparent (code)); "
+            + "create index d_child_code on public.d_child (code collate \"default\"); "
+            + "create table public.nparent (id numeric primary key); "
+            + "create table public.n_child (id int primary key, parent_id int references public.nparent (id)); "
+            + "create index n_child_parent on public.n_child (parent_id); "
+            + "create table public.bparent (id bigint primary key); "
+            + "create table public.b_child (id int primary key, parent_id int references public.bparent (id)); "
+            + "create index b_child_parent on public.b_child (parent_id);",
+            database,
+            Token);
+
+        await using NpgsqlConnection connection = await server.OpenAsync(MatrixRole.Superuser, database, Token);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, Token);
+
+        var keys = await DatabaseCatalogQueries.ReadForeignKeysAsync(
+            connection, transaction, ["public"], null, null, DataStudio.Database.Services.Database.DatabaseCatalog.ListCap, 30, Token);
+
+        static bool Covered(DataStudio.Database.Services.Database.CatalogList<DataStudio.Database.Services.Database.CatalogForeignKey> keys, string table) =>
+            keys.Items.Single(k => k.Table == table).Covered == true;
+
+        Covered(keys, "c_child").Should().BeFalse("an index in another collation than the column's is not used");
+        Covered(keys, "d_child").Should().BeTrue("COLLATE \"default\" is the column's own");
+        Covered(keys, "n_child").Should().BeFalse("the lookup casts parent_id to numeric");
+        Covered(keys, "b_child").Should().BeTrue("integer to bigint is a cross-type operator, no cast");
+
+        HealthTableTarget[] tables = [new("public", "c_child"), new("public", "d_child"), new("public", "n_child"), new("public", "b_child")];
+
+        HealthQuery indexQuery = HealthTableQueries.Indexes(tables, []);
+        List<HealthIndexRow> indexes = [];
+        await using (NpgsqlCommand command = new(indexQuery.Sql, connection, transaction))
+        {
+            command.Parameters.AddRange(indexQuery.Parameters.Select(static p => p.Clone()).ToArray());
+            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Token);
+
+            while (await reader.ReadAsync(Token))
+            {
+                indexes.Add(HealthTableQueries.ReadIndex(reader));
+            }
+        }
+
+        HealthIndexRow inC = indexes.Single(static x => x.Name == "c_child_code");
+        inC.KeyColumnCollations.Should().HaveCount(1).And.NotContain(0u);
+        inC.Collations.Should().NotEqual(inC.KeyColumnCollations);
+        DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.Candidate(inC).KeyAttributes.Should().Equal([(short) 0]);
+
+        HealthIndexRow own = indexes.Single(static x => x.Name == "d_child_code");
+        own.Collations.Should().Equal(own.KeyColumnCollations);
+        DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.Candidate(own).KeyAttributes.Should().Equal([(short) 2]);
+
+        HealthQuery keyQuery = IndexLintQueries.ForeignKeys(tables);
+        List<HealthForeignKeyRow> read = [];
+        await using (NpgsqlCommand command = new(keyQuery.Sql, connection, transaction))
+        {
+            command.Parameters.AddRange(keyQuery.Parameters.Select(static p => p.Clone()).ToArray());
+            await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Token);
+
+            while (await reader.ReadAsync(Token))
+            {
+                read.Add(IndexLintQueries.ReadForeignKey(reader));
+            }
+        }
+
+        HealthForeignKeyRow numeric = read.Single(static x => x.Table == "n_child");
+        numeric.CastAttributes.Should().Equal([(short) 2]);
+        numeric.CastTypes.Should().Equal("numeric");
+        read.Single(static x => x.Table == "b_child").CastAttributes.Should().BeEmpty();
+        read.Single(static x => x.Table == "c_child").CastAttributes.Should().BeEmpty();
+
+        DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.Judge(
+                numeric.Attributes, numeric.PartitionKey, indexes.Where(static x => x.Table == "n_child").Select(DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.Candidate), null, numeric.CastAttributes)
+            .Should().Be(DataStudio.Postgres.Services.Schema.ForeignKeyCover.None);
+        DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.Judge(
+                [2], [], [DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.Candidate(inC)])
+            .Should().Be(DataStudio.Postgres.Services.Schema.ForeignKeyCover.None);
+    }
+
+    /// <summary>
     /// The lint reads return behind somebody's <c>ACCESS EXCLUSIVE</c> on a partitioned table and its partitions, under a
     /// 300 ms <c>lock_timeout</c> - and the two deparses D27 names do not: <c>pg_get_partkeydef</c> and
     /// <c>pg_get_expr(relpartbound, &lt;relid&gt;)</c> open the relation and queue, <c>pg_get_expr(relpartbound, 0)</c> does not.
