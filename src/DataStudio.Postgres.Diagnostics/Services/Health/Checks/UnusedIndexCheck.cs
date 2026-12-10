@@ -247,7 +247,8 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
 
     /// <summary>
     /// When the history first saw each index T05 is still watching, by OID: the sightings the previous sweep wrote too. One it did not write -
-    /// this sweep did not refresh it, because the index had been scanned or the counters reset - has lapsed, and is never taken up again.
+    /// this sweep did not refresh it, because the index had been scanned, the counters reset or <see cref="WatchedCapacity" /> newer sightings
+    /// crowded it out - has lapsed, and is never taken up again.
     /// </summary>
     internal static IReadOnlyDictionary<uint, DateTimeOffset> WatchedIn(HealthHistoryView history)
     {
@@ -330,8 +331,9 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
 
             if (facts.Watched.TryGetValue(oid, out DateTimeOffset first))
             {
-                // Refreshed while it is still never scanned and the counters have not been reset: the sighting keeps its first time.
-                if (index.Row.Scans == 0 && !facts.CountersReset)
+                // Refreshed while it is still never scanned (a partitioned index with no partitions yet has no count at all) and the counters
+                // have not been reset: the sighting keeps its first time.
+                if (index.Row.Scans is null or 0 && !facts.CountersReset)
                 {
                     sighted[oid] = first;
                 }
@@ -626,7 +628,11 @@ internal sealed class UnusedIndexCheck : HealthCheck<UnusedIndexFacts>
             // are read here: T04 calls this too.
             DateTimeOffset? watchedSince = null;
 
-            if (lastScan is null && evaluation.History.FirstSeen(WatchSeries + index.Row.Oid.ToString(CultureInfo.InvariantCulture)) is { } first)
+            // A sighting older than the counters' window is not taken: the counters were reset since, so they say nothing about the index before
+            // that, and the whole window's words are the true ones.
+            if (lastScan is null
+                && evaluation.History.FirstSeen(WatchSeries + index.Row.Oid.ToString(CultureInfo.InvariantCulture)) is { } first
+                && first >= usage.Since)
             {
                 if (facts.ReadAt - first < UsageGuard.MinimumWindow)
                 {

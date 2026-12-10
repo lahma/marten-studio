@@ -180,7 +180,7 @@ public sealed class UnusedIndexWatchTests
     }
 
     [Fact]
-    public void A_refresh_keeps_the_first_time_in_the_history_and_the_finding_says_since_when()
+    public void A_refresh_keeps_the_first_time_past_the_rings_60_samples_and_the_finding_says_since_when()
     {
         HealthHistory history = new();
         Sweep(history, At(FactsOf([Unscanned("existing", 16_380, 100, 3)]), TimeSpan.Zero, history));
@@ -188,23 +188,67 @@ public sealed class UnusedIndexWatchTests
         UnusedIndexFacts seen = At(FactsOf([Unscanned("existing", 16_380, 100, 3), NewIndex("new_idx", 16_400, 4)]), TimeSpan.FromMinutes(2), history);
         Sweep(history, seen);
 
-        // A sweep every day for 40 days: far past the ring's 60 samples would not be, but past the 7 days the old rule refreshed for.
+        // A sweep every day for 70 days: more than the ring's 60 samples, so the first ones are gone, and past the 7 days the old rule refreshed for.
         HealthEvaluation evaluation = null!;
         UnusedIndexFacts latest = seen;
 
-        for (int day = 1; day <= 40; day++)
+        for (int day = 1; day <= 70; day++)
         {
             latest = At(seen, TimeSpan.FromDays(day), history);
             evaluation = Sweep(history, latest);
         }
 
+        evaluation.History.Samples.Should().HaveCount(HealthHistory.Capacity, "the ring has dropped its oldest samples");
+        evaluation.History.Samples[0].At.Should().BeAfter(Now.AddMinutes(2), "the sample of the first sighting is gone");
+
         HealthSighting sighting = evaluation.History.Sightings["tables.index-watch:16400"];
 
-        sighting.First.Should().Be(Now.AddMinutes(2));
-        sighting.Last.Should().Be(Now + TimeSpan.FromDays(40));
+        sighting.First.Should().Be(Now.AddMinutes(2), "a refresh keeps the first time");
+        sighting.Last.Should().Be(Now + TimeSpan.FromDays(70), "and was written again at every sweep, so the ring's forgetting never reached it");
 
         HealthFinding finding = new UnusedIndexCheck().Evaluate(latest, evaluation).Findings.Single(static x => x.Subject == "app.orders.new_idx");
         finding.WhyItMatters.Should().Contain("No query has used it since " + TableText.When(Now.AddMinutes(2)) + ", when the advisor first saw it");
+    }
+
+    [Fact]
+    public void A_sighting_older_than_the_counters_is_not_taken_after_a_reset()
+    {
+        HealthHistory history = new();
+        Sweep(history, At(FactsOf([Unscanned("existing", 16_380, 100, 3)]), TimeSpan.Zero, history));
+
+        // Sweep 2 (2 minutes): new_idx appears. Sweep 3 (day 1): the counters are reset. Sweep 4 (day 9): they have counted for 8 days.
+        UnusedIndexFacts seen = At(FactsOf([Unscanned("existing", 16_380, 100, 3), NewIndex("new_idx", 16_400, 4)]), TimeSpan.FromMinutes(2), history);
+        Sweep(history, seen);
+        Sweep(history, At(seen, TimeSpan.FromDays(1), history) with { CountersReset = true });
+
+        UnusedIndexFacts ninth = At(seen, TimeSpan.FromDays(9), history);
+        HealthEvaluation evaluation = Evaluation(
+            Window(TimeSpan.FromDays(8)) with { MeasuredAt = Now + TimeSpan.FromDays(9), Since = Now + TimeSpan.FromDays(1) },
+            history.Read(Store, Database).VisibleAt(HealthGate.Database));
+
+        evaluation.History.FirstSeen("tables.index-watch:16400").Should().Be(Now.AddMinutes(2), "the sighting is still in the history");
+
+        UnusedIndexSelection selection = UnusedIndexCheck.Select(ninth, evaluation);
+
+        selection.Watching.Should().Be(0);
+        selection.Reported.Select(static x => x.Index.Row.Name).Should().BeEquivalentTo(["existing", "new_idx"]);
+        selection.Reported.Should().OnlyContain(static x => x.WatchedSince == null, "the counters began after the sighting");
+
+        HealthFinding finding = new UnusedIndexCheck().Evaluate(ninth, evaluation).Findings.Single(static x => x.Subject == "app.orders.new_idx");
+
+        finding.WhyItMatters.Should().NotContain("advisor first saw").And.NotContain(TableText.When(Now.AddMinutes(2)));
+        finding.WhyItMatters.Should().Contain("8 days of statistics");
+        finding.Evidence.Select(static x => x.Label).Should().NotContain("Watched since");
+        finding.Evidence.Should().Contain(x => x.Label == "Counters since" && x.Value.Contains(TableText.When(Now.AddDays(1)), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_partitioned_index_with_no_partitions_yet_keeps_its_watch()
+    {
+        HealthIndexRow noCount = Unscanned("partitioned", 16_385, 100) with { Scans = null };
+        UnusedIndexFacts facts = Watching((noCount, Now.AddDays(-3)));
+
+        SightedOids(facts).Should().Equal("tables.index-watch:16385");
     }
 
     [Fact]
