@@ -2,6 +2,11 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Postgres and Marten modules and the engine:** T25's key-width screen reads an expression key's width from the statistics Postgres
+  keeps under the index's own name, where it guessed 32 bytes and called a bloat-free `lower(c)` index over long text 5 times too big; and a
+  partitioned index's widths from its largest partitions' statistics (autovacuum never analyses a partitioned parent, so every key was
+  guessed). Where the reading role may not see those statistics - an expression's are the table owner's, a partition's need `SELECT` on it -
+  the guess stays, and the evidence now says so (#182, every release since 0.5).
 - **Fix, Postgres, Marten and SQLite modules:** the database browser's row view counts an index only in the column's own collation, the one
   its comparison and its sort use: an index in another collation (`COLLATE "C"` on a column of the database's collation; on SQLite,
   `COLLATE BINARY` on a `NOCASE` column) no longer gives a search a green verdict, or an inbound count a table it would read whole. A `!=`
