@@ -2,6 +2,13 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Postgres and Marten modules and the engine:** of two unique indexes on the same keys, T04 now reports the one that can be dropped
+  (#184, every release since 0.4). It never reports one a foreign key depends on, or the table's replica identity (dropping that index
+  succeeds, and leaves every `UPDATE` and `DELETE` on a published table failing); it reports a constraint's index only when the other is
+  held, and then says `ALTER TABLE ... DROP CONSTRAINT`, since Postgres refuses `DROP INDEX` on it. It used to report the name that sorted
+  last, which was usually the constraint's index: `DROP INDEX` cannot remove it, and a foreign key may depend on it. An index whose cover only
+  adds `INCLUDE` columns is no longer called an exact duplicate. An index whose keys run the other way, and a hash index beside a b-tree, are
+  still not reported, on purpose.
 - **Fix, Marten module, plan insights P26 and P27:** an index counts as serving a JSON filter only when it starts with exactly the expression
   the filter tests (#186). `Index(x => x.Email, i => i.Casing = Lower)` no longer silences P26 on a plain `data ->> 'Email' = ...`, nor does a
   composite index with the member second; a partial index counts only when the scan's conditions include its predicate, and a conjoined
