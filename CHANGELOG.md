@@ -2,6 +2,13 @@
 
 The ninth preview of 3.0.
 
+- **Fix, Marten module, Documents:** a search whose comparison meets a stored value it cannot read as its type (a date search over `"abc"`,
+  a number search over `"n/a"`) no longer shows Postgres' message, which quoted that value from whichever document Postgres was reading,
+  another tenant's or a deleted one included. The page names the term and the type instead, and suggests a text match (every release since
+  0.1).
+- **Fix, Marten module, Documents:** a sort by a member Marten stores in a metadata column (`[Version]`, `[CreatedAt]`, `[LastModified]`,
+  `[TenantId]`) orders by that column, as the search compares it; it sorted the JSON copy, which Marten leaves one write behind, under the
+  column index's verdict (every release since 0.1).
 - **Marten module, Documents:** sorting by a member the store's mapping declares orders by its value, as Marten's own `OrderBy` does:
   numbers by number (`9` before `10`), dates by time, a Guid as a uuid. A computed index the store declares on the member
   (`Index(x => x.Number)`) serves an ascending sort, and the sort's verdict turns green: measured on a million documents, a first page went
