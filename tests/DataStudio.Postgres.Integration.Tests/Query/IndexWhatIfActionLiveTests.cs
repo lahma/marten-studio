@@ -218,6 +218,26 @@ public class IndexWhatIfActionLiveTests(HypopgServer server) : IClassFixture<Hyp
     }
 
     [PostgresFact]
+    public async Task A_key_whose_lookup_casts_a_column_is_refused_and_hypopg_is_never_asked()
+    {
+        (string database, string app) = await SeedAsync("idx_b_t15_cast");
+        await StatementsLive.ExecuteAsync(
+            app,
+            "create table public.numeric_parent (id numeric primary key); "
+            + "create table public.numeric_child (id int primary key, parent_id int not null); "
+            + "alter table public.numeric_child add constraint numeric_child_parent_fk foreign key (parent_id) references public.numeric_parent (id)");
+        AdvisorRecorder recorder = new();
+        await using StudioHost host = Host(database, recorder);
+        await using StudioCircuit circuit = host.Circuit();
+
+        HealthActionResult result = await PressAsync(circuit, "T15", "public.numeric_child.numeric_child_parent_fk", ForeignKeyWhatIfAction.ActionId);
+
+        result.Outcome.Should().Be(HealthActionOutcome.Refused);
+        result.Reason.Should().Be(ForeignKeyWhatIfAction.CastRefusal);
+        recorder.Made.Should().BeEmpty();
+    }
+
+    [PostgresFact]
     public async Task A_subject_the_catalog_does_not_know_is_refused_and_without_hypopg_the_sentence_is_the_answer()
     {
         (string database, _) = await SeedAsync("idx_b_t15_absent");

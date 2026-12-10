@@ -70,13 +70,60 @@ internal enum ForeignKeyCover
 
 internal static class ForeignKeyCoverage
 {
-    /// <summary>The one way a health index row becomes a candidate: its key columns, validity, predicate and method.</summary>
+    /// <summary>The one way a health index row becomes a candidate: its key columns (<see cref="LookupKeys" />), validity, predicate and method.</summary>
     /// <param name="row">The row of the sweep's index read (<see cref="HealthTableQueries.IndexesSql" />).</param>
     internal static CoveringIndexCandidate Candidate(HealthIndexRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        return new CoveringIndexCandidate(row.KeyAttributes, row.IsValid, row.IsPartial, row.AccessMethod, row.NotNullColumns);
+        return new CoveringIndexCandidate(
+            LookupKeys(row.KeyAttributes, row.Collations, row.KeyColumnCollations),
+            row.IsValid,
+            row.IsPartial,
+            row.AccessMethod,
+            row.NotNullColumns);
+    }
+
+    /// <summary>
+    /// The key columns of an index as the referential lookup can use them: each column whose index collation is not the table
+    /// column's own is set to <c>0</c>, an expression, which no key column matches.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The lookup <c>$1 OPERATOR(pg_catalog.=) "code"</c> compares in the referencing column's own collation
+    /// (<c>attcollation</c>), and the planner uses an index column only when its <c>indcollation</c> is that same one: an index
+    /// <c>(code COLLATE "C")</c> on a column of the database's collation is not used, nor is the database's own collation
+    /// named explicitly, while <c>COLLATE "default"</c>, an operator class such as <c>text_pattern_ops</c> and a plain index on a
+    /// column declared <c>COLLATE "C"</c> are.
+    /// </para>
+    /// <para>
+    /// When either list is shorter than <paramref name="keyAttributes" /> (it was not read), the missing positions stay as
+    /// they are: the judgement without a collation test.
+    /// </para>
+    /// </remarks>
+    /// <param name="keyAttributes">The index's key columns as attribute numbers, in index order (<c>indkey</c>).</param>
+    /// <param name="indexCollations">The index's own collation per key column (<c>indcollation</c>).</param>
+    /// <param name="columnCollations">The table column's collation per key column (<c>attcollation</c>), <c>0</c> for an expression.</param>
+    internal static short[] LookupKeys(
+        IReadOnlyList<short> keyAttributes,
+        IReadOnlyList<uint> indexCollations,
+        IReadOnlyList<uint> columnCollations)
+    {
+        ArgumentNullException.ThrowIfNull(keyAttributes);
+        ArgumentNullException.ThrowIfNull(indexCollations);
+        ArgumentNullException.ThrowIfNull(columnCollations);
+
+        short[] keys = [.. keyAttributes];
+
+        for (int i = 0; i < keys.Length; i++)
+        {
+            if (keys[i] > 0 && i < indexCollations.Count && i < columnCollations.Count && indexCollations[i] != columnCollations[i])
+            {
+                keys[i] = 0;
+            }
+        }
+
+        return keys;
     }
 
     /// <summary>
@@ -109,11 +156,19 @@ internal static class ForeignKeyCoverage
     /// the member's column (<c>MartenRegistry.ForeignKey</c>: <c>AddIndex(ColumnNames[0])</c>, <c>TenancyScope.Global</c> by
     /// default). An index on the rest covers the key: one tenant's share of a member value's rows is what it filters.
     /// </param>
+    /// <param name="cast">
+    /// The key's columns the lookup compares through a cast to the referenced column's type, which no plain index on the column
+    /// serves (<c>IndexLintQueries.ForeignKeysSql</c>); <see langword="null" /> or empty when it casts none. A key with any is
+    /// never <see cref="ForeignKeyCover.Covered" />, whatever the indexes: the lookup filters a cast column row by row. It is
+    /// <see cref="ForeignKeyCover.Partly" /> when a usable index leads with one of the key's columns that is not cast, else
+    /// <see cref="ForeignKeyCover.None" />; pruning and the trailing columns are not consulted.
+    /// </param>
     public static ForeignKeyCover Judge(
         IReadOnlyList<short> keyAttributes,
         IReadOnlyList<short> partitionKey,
         IEnumerable<CoveringIndexCandidate> indexes,
-        IReadOnlyCollection<short>? trailing = null)
+        IReadOnlyCollection<short>? trailing = null,
+        IReadOnlyCollection<short>? cast = null)
     {
         ArgumentNullException.ThrowIfNull(keyAttributes);
         ArgumentNullException.ThrowIfNull(partitionKey);
@@ -121,6 +176,13 @@ internal static class ForeignKeyCoverage
 
         IReadOnlyList<CoveringIndexCandidate> candidates = [.. indexes];
         HashSet<short> key = [.. keyAttributes];
+
+        if (cast is { Count: > 0 })
+        {
+            return candidates.Any(x => Usable(x, key) && x.KeyAttributes.Count > 0 && key.Contains(x.KeyAttributes[0]) && !cast.Contains(x.KeyAttributes[0]))
+                ? ForeignKeyCover.Partly
+                : ForeignKeyCover.None;
+        }
 
         if (IsCoveredOn(keyAttributes, partitionKey, key, candidates))
         {

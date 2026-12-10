@@ -165,6 +165,9 @@ public partial class LintQueriesTests
         "when", "then", "else", "is", "on", "as", "filter", "from", "extract", "rows", "lateral", "union", "where", "join",
         "listed", "tree", "keys", "referenced", "leaves", "fed", "members", "keyed", "bounds", "valued", "read_back", "settings",
         "judged", "sized", "candidates", "h", "x", "d", "b", "n", "m", "v", "w", "sampled", "plain", "partitioned",
+
+        // ARRAY(subquery) is syntax, not a function: it cannot be schema-qualified (#179's cast columns).
+        "array",
     ];
 
     [GeneratedRegex(@"pg_(?:total_)?relation_size|pg_indexes_size|pg_table_size|pg_database_size|pg_partition_(?:tree|ancestors|root)|pg_sequence_last_value", RegexOptions.IgnoreCase)]

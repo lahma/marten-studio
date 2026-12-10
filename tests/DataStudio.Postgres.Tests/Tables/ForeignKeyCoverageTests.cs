@@ -206,6 +206,88 @@ public class ForeignKeyCoverageTests
         Covered([2], parsed[1]).Should().BeFalse();
     }
 
+    // ---- #179: the column's own collation, and a lookup that casts the column ----
+
+    [Fact]
+    public void An_index_column_in_another_collation_than_the_tables_is_not_one_the_lookup_can_use()
+    {
+        // 950 is "C"; 100 is "default". The lookup compares in the column's own collation (attcollation).
+        ForeignKeyCoverage.LookupKeys([2], [950], [100]).Should().Equal(0);
+        ForeignKeyCoverage.LookupKeys([2], [100], [100]).Should().Equal([(short) 2], "COLLATE \"default\", or a plain index, is the column's own");
+        ForeignKeyCoverage.LookupKeys([2], [12604], [100]).Should().Equal([(short) 0], "the database's own collation named explicitly is another OID");
+        ForeignKeyCoverage.LookupKeys([2], [950], [950]).Should().Equal([(short) 2], "a plain index on a column declared COLLATE \"C\"");
+        ForeignKeyCoverage.LookupKeys([2], [0], [0]).Should().Equal([(short) 2], "a type without a collation has none on either side");
+        ForeignKeyCoverage.LookupKeys([2, 3], [100, 950], [100, 100]).Should().Equal(2, 0);
+    }
+
+    [Fact]
+    public void An_expression_stays_an_expression_and_lists_that_were_not_read_keep_todays_keys()
+    {
+        ForeignKeyCoverage.LookupKeys([0, 3], [100, 950], [0, 100]).Should().Equal(0, 0);
+        ForeignKeyCoverage.LookupKeys([2, 3], [], []).Should().Equal(2, 3);
+        ForeignKeyCoverage.LookupKeys([2, 3], [950], [100]).Should().Equal([(short) 0, (short) 3], "the missing position stays as it is");
+        ForeignKeyCoverage.LookupKeys([2, 3], [100, 950], [100]).Should().Equal(2, 3);
+    }
+
+    [Fact]
+    public void A_candidate_masks_a_column_whose_collation_the_lookup_does_not_compare_in()
+    {
+        HealthIndexRow row = new()
+        {
+            Schema = "s", Table = "t", Name = "i", KeyAttributes = [2], IsValid = true, AccessMethod = "btree",
+            Collations = [950], KeyColumnCollations = [100],
+        };
+
+        ForeignKeyCoverage.Candidate(row).KeyAttributes.Should().Equal(0);
+        ForeignKeyCoverage.IsCovered([2], [], [ForeignKeyCoverage.Candidate(row)]).Should().BeFalse();
+        ForeignKeyCoverage.IsCovered([2], [], [ForeignKeyCoverage.Candidate(row with { Collations = [100] })]).Should().BeTrue();
+        ForeignKeyCoverage.IsCovered([2], [], [ForeignKeyCoverage.Candidate(row with { Collations = [], KeyColumnCollations = [] })]).Should().BeTrue("a read without collations is judged as before");
+    }
+
+    [Fact]
+    public void The_browsers_index_list_reads_the_collations_c_and_t_and_without_them_keeps_the_keys()
+    {
+        IReadOnlyList<CoveringIndexCandidate> parsed = CatalogForeignKey.ParseIndexes(
+            "[{\"k\": [2], \"m\": \"btree\", \"p\": false, \"v\": true, \"c\": [950], \"t\": [100]},"
+            + " {\"k\": [2], \"m\": \"btree\", \"p\": false, \"v\": true, \"c\": [100], \"t\": [100]},"
+            + " {\"k\": [2], \"m\": \"btree\", \"p\": false, \"v\": true},"
+            + " {\"k\": [2], \"m\": \"btree\", \"p\": false, \"v\": true, \"c\": null, \"t\": \"x\"},"
+            + " {\"k\": [2], \"m\": \"btree\", \"p\": false, \"v\": true, \"c\": [4294967295], \"t\": [4294967295]},"
+            + " {\"k\": [2], \"m\": \"btree\", \"p\": false, \"v\": true, \"c\": [\"950\"], \"t\": [\"100\"]},"
+            + " {\"k\": [2], \"m\": \"btree\", \"p\": false, \"v\": true, \"c\": [\"100\"], \"t\": [\"100\"]}]");
+
+        parsed[0].KeyAttributes.Should().Equal(0);
+        parsed[1].KeyAttributes.Should().Equal(2);
+        parsed[2].KeyAttributes.Should().Equal(2);
+        parsed[3].KeyAttributes.Should().Equal([(short) 2], "a value that is not an array is an empty list");
+        parsed[4].KeyAttributes.Should().Equal([(short) 2], "an OID is unsigned");
+        parsed[5].KeyAttributes.Should().Equal([(short) 0], "jsonb prints an oid as a string");
+        parsed[6].KeyAttributes.Should().Equal([(short) 2]);
+
+        Covered([2], parsed[0]).Should().BeFalse();
+        Covered([2], parsed[1]).Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_key_whose_lookup_casts_a_column_is_never_covered_and_is_partly_only_by_an_index_on_a_column_it_does_not_cast()
+    {
+        ForeignKeyCoverage.Judge([2], [], [BTree(2)], cast: [2]).Should().Be(ForeignKeyCover.None, "a one-column key with an index on the cast column");
+        ForeignKeyCoverage.Judge([2, 3], [], [BTree(2, 3)], cast: [3]).Should().Be(ForeignKeyCover.Partly, "(a, b) with b cast, an index (a, b)");
+        ForeignKeyCoverage.Judge([2, 3], [], [BTree(2)], cast: [2]).Should().Be(ForeignKeyCover.None, "(a, b) with a cast, an index on (a)");
+        ForeignKeyCoverage.Judge([2, 3], [], [BTree(3)], cast: [2]).Should().Be(ForeignKeyCover.Partly);
+        ForeignKeyCoverage.Judge([2, 3], [3], [BTree(2)], cast: [3]).Should().Be(ForeignKeyCover.Partly, "pruning is not consulted");
+        ForeignKeyCoverage.Judge([3, 4], [], [BTree(3)], trailing: [4], cast: [3]).Should().Be(ForeignKeyCover.None, "nor the trailing columns");
+        ForeignKeyCoverage.Judge([2], [], [BTree(2)], cast: []).Should().Be(ForeignKeyCover.Covered, "an empty cast is as before");
+        ForeignKeyCoverage.Judge([2], [], [BTree(2)], cast: null).Should().Be(ForeignKeyCover.Covered);
+
+        new CatalogForeignKey("app", "child", ["parent_id"], "app", "parent", ["id"], "child_parent_fk", true, "a", "a")
+        {
+            Attributes = [2],
+            Indexes = [BTree(2)],
+            Cast = [2],
+        }.Covered.Should().BeFalse("the browser's Keys badge reads the cast columns too");
+    }
+
     private static bool? Covered(short[] attributes, CoveringIndexCandidate index) =>
         new CatalogForeignKey("app", "child", ["parent_id"], "app", "parent", ["id"], "child_parent_fk", true, "a", "a")
         {

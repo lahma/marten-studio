@@ -218,6 +218,12 @@ internal sealed record CatalogForeignKey(
     public IReadOnlyList<DataStudio.Postgres.Services.Schema.CoveringIndexCandidate> Indexes { get; init; } = [];
 
     /// <summary>
+    /// The key's columns, as attribute numbers, that the lookup compares through a cast to the referenced column's type (<c>conpfeqop</c> against
+    /// <c>pg_cast</c>): no plain index on such a column serves the lookup (<c>ForeignKeyCoverage.Judge</c>).
+    /// </summary>
+    public IReadOnlyList<short> Cast { get; init; } = [];
+
+    /// <summary>
     /// Whether an index serves its lookup at all (<c>ForeignKeyCoverage.Judge</c>, T15's rule): <see langword="false" /> only
     /// when no usable index leads with any of its columns, so the lookup reads the whole table - one that leads with some of
     /// them narrows it, and the badge's "no index covers" would not be true of it (W5-B1 review F1). <see langword="null" />
@@ -225,11 +231,13 @@ internal sealed record CatalogForeignKey(
     /// </summary>
     public bool? Covered => Attributes.Count == 0
         ? null
-        : DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.Judge(Attributes, PartitionKey, Indexes) != DataStudio.Postgres.Services.Schema.ForeignKeyCover.None;
+        : DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.Judge(Attributes, PartitionKey, Indexes, cast: Cast) != DataStudio.Postgres.Services.Schema.ForeignKeyCover.None;
 
     /// <summary>
     /// The indexes <see cref="DatabaseCatalogQueries.ForeignKeysSql" /> aggregates as <c>jsonb</c>: <c>k</c> keys, <c>v</c> valid,
-    /// <c>p</c> partial, <c>q</c> the predicate's stored node tree (<c>indpred::text</c>, null without one), <c>m</c> method.
+    /// <c>p</c> partial, <c>q</c> the predicate's stored node tree (<c>indpred::text</c>, null without one), <c>m</c> method, <c>c</c> the
+    /// index's key collations (<c>indcollation</c>) and <c>t</c> the table column's collation for each key column
+    /// (<c>attcollation</c>, <c>0</c> for an expression); a key's columns are then judged by <c>ForeignKeyCoverage.LookupKeys</c>.
     /// </summary>
     internal static IReadOnlyList<DataStudio.Postgres.Services.Schema.CoveringIndexCandidate> ParseIndexes(string json)
     {
@@ -251,7 +259,7 @@ internal sealed record CatalogForeignKey(
             }
 
             indexes.Add(new DataStudio.Postgres.Services.Schema.CoveringIndexCandidate(
-                keys,
+                DataStudio.Postgres.Services.Schema.ForeignKeyCoverage.LookupKeys(keys, Unsigned(index, "c"), Unsigned(index, "t")),
                 index.TryGetProperty("v", out System.Text.Json.JsonElement valid) && valid.ValueKind == System.Text.Json.JsonValueKind.True,
                 !index.TryGetProperty("p", out System.Text.Json.JsonElement partial) || partial.ValueKind != System.Text.Json.JsonValueKind.False,
                 index.TryGetProperty("m", out System.Text.Json.JsonElement method) ? method.GetString() ?? string.Empty : string.Empty,
@@ -261,6 +269,39 @@ internal sealed record CatalogForeignKey(
         }
 
         return indexes;
+    }
+
+    /// <summary>An array of unsigned numbers (as JSON numbers or the strings <c>jsonb</c> prints an <c>oid</c> as) under <paramref name="name" />; empty when the key is missing or is not an array of them.</summary>
+    private static List<uint> Unsigned(System.Text.Json.JsonElement index, string name)
+    {
+        List<uint> values = [];
+
+        if (!index.TryGetProperty(name, out System.Text.Json.JsonElement array) || array.ValueKind != System.Text.Json.JsonValueKind.Array)
+        {
+            return values;
+        }
+
+        foreach (System.Text.Json.JsonElement item in array.EnumerateArray())
+        {
+            // jsonb prints an oid as a string ("950"), and an int as a number: both are read.
+            uint value = 0;
+
+            bool read = item.ValueKind switch
+            {
+                System.Text.Json.JsonValueKind.Number => item.TryGetUInt32(out value),
+                System.Text.Json.JsonValueKind.String => uint.TryParse(item.GetString(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out value),
+                _ => false,
+            };
+
+            if (!read)
+            {
+                return [];
+            }
+
+            values.Add(value);
+        }
+
+        return values;
     }
 }
 
@@ -983,7 +1024,11 @@ internal static class DatabaseCatalogQueries
     /// partition key, and every index on the pointing table as attribute numbers (<c>k</c>), validity (<c>v</c>), whether it
     /// is partial (<c>p</c>), its predicate as the stored node tree (<c>q</c>, <c>indpred::text</c>: read as text, never
     /// deparsed) and access method (<c>m</c>) - all from the catalog, so the list still locks nothing it lists.
-    /// <c>ForeignKeyCoverage.Judge</c>, T15's own rule, judges them.
+    /// <c>ForeignKeyCoverage.Judge</c>, T15's own rule, judges them. Each index also carries its key collations (<c>c</c>,
+    /// <c>indcollation</c>) and the table column's collation for each key column (<c>t</c>, <c>attcollation</c>, 0 for an
+    /// expression), since the lookup uses an index column only in the column's own collation; and the key's columns the lookup
+    /// compares through a cast (<c>conpfeqop</c> against the column's type and <c>pg_cast</c>) come last, as attribute numbers
+    /// (#179).
     /// </para>
     /// </remarks>
     internal const string ForeignKeysSql =
@@ -1012,12 +1057,30 @@ internal static class DatabaseCatalogQueries
                            'v', x.indisvalid,
                            'p', x.indpred is not null,
                            'q', x.indpred::text,
-                           'm', am.amname))
+                           'm', am.amname,
+                           'c', pg_catalog.string_to_array(x.indcollation::text, ' ')::pg_catalog.oid[],
+                           't', array(select coalesce(a.attcollation, 0)
+                                      from pg_catalog.unnest((pg_catalog.string_to_array(x.indkey::text, ' ')::pg_catalog.int2[])[1:x.indnkeyatts])
+                                           with ordinality as u(attnum, ord)
+                                      left join pg_catalog.pg_attribute a on a.attrelid = x.indrelid and a.attnum = u.attnum and u.attnum > 0
+                                      order by u.ord)))
                   from pg_catalog.pg_index x
                   join pg_catalog.pg_class ix on ix.oid = x.indexrelid
                   join pg_catalog.pg_am am on am.oid = ix.relam
                   where x.indrelid = con.conrelid)::text,
-               coalesce((pg_catalog.to_jsonb(con) ->> 'conperiod')::bool, false)
+               coalesce((pg_catalog.to_jsonb(con) ->> 'conperiod')::bool, false),
+               array(select u.attnum
+                     from rows from (pg_catalog.unnest(con.conkey), pg_catalog.unnest(con.conpfeqop)) with ordinality as u(attnum, op, ord)
+                     join pg_catalog.pg_attribute a on a.attrelid = con.conrelid and a.attnum = u.attnum
+                     join pg_catalog.pg_type t on t.oid = a.atttypid
+                     join pg_catalog.pg_operator o on o.oid = u.op
+                     where o.oprright <> case when t.typtype = 'd' then t.typbasetype else t.oid end
+                       and exists (select 1
+                                   from pg_catalog.pg_cast c
+                                   where c.castsource = case when t.typtype = 'd' then t.typbasetype else t.oid end
+                                     and c.casttarget = o.oprright
+                                     and c.castmethod <> 'b')
+                     order by u.ord)
         from pg_catalog.pg_constraint con
         join pg_catalog.pg_class cl on cl.oid = con.conrelid
         join pg_catalog.pg_namespace ns on ns.oid = cl.relnamespace
@@ -2054,6 +2117,7 @@ internal static class DatabaseCatalogQueries
                 Attributes = reader.IsDBNull(10) ? [] : reader.GetFieldValue<short[]>(10),
                 PartitionKey = reader.IsDBNull(11) ? [] : reader.GetFieldValue<short[]>(11),
                 Indexes = reader.IsDBNull(12) ? [] : CatalogForeignKey.ParseIndexes(reader.GetString(12)),
+                Cast = reader.IsDBNull(14) ? [] : reader.GetFieldValue<short[]>(14),
                 Period = !reader.IsDBNull(13) && reader.GetBoolean(13),
             },
             schemas,

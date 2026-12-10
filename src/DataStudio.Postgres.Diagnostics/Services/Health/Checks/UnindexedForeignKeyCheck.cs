@@ -28,8 +28,11 @@ internal sealed record UnindexedForeignKeyFacts(
 /// <b>B0 §9's rule</b>, shared with the database browser's Keys badge as one pure function
 /// (<see cref="ForeignKeyCoverage.Judge" />): a valid b-tree (or one-column hash) whose leading columns are exactly the key's,
 /// in any order, and which is not partial - unless its predicate only tests the key's own columns for <c>IS NOT NULL</c>,
-/// which the lookup's strict <c>=</c> implies (#177); on a partitioned table, the columns the partition key prunes on are left
-/// to pruning.
+/// which the lookup's strict <c>=</c> implies (#177), and which is built in each column's own collation, since the lookup
+/// compares in it and the planner uses no other (#179); on a partitioned table, the columns the partition key prunes on are left
+/// to pruning. A key whose lookup casts a column to the referenced column's type (an <c>integer</c> column pointing at
+/// <c>numeric</c>) is never covered by an index on the column, and is reported with no remedy: an index on the cast expression,
+/// or the referenced column's type, serves it (#179).
 /// A partitioned table's foreign key is judged on the table, against its partitioned indexes - never on a partition's clone.
 /// A column the table's source names trailing (<see cref="StudioTable.TrailingKeyColumns" />: a conjoined Marten table's
 /// <c>tenant_id</c>) need not lead. A key an index leads with only some of the columns of is <b>Info</b>
@@ -118,7 +121,7 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
             IReadOnlyList<IndexFacts> onTable = [.. indexes[key.TableKey]];
             IEnumerable<CoveringIndexCandidate> candidates = onTable.Select(static x => ForeignKeyCoverage.Candidate(x.Row));
 
-            ForeignKeyCover cover = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, candidates, Trailing(key, table.Table));
+            ForeignKeyCover cover = ForeignKeyCoverage.Judge(key.Attributes, key.PartitionKey, candidates, Trailing(key, table.Table), key.CastAttributes);
 
             if (cover == ForeignKeyCover.Covered)
             {
@@ -200,10 +203,64 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
     {
         HashSet<short> whole = [.. key.Attributes];
 
-        return indexes.FirstOrDefault(x => ForeignKeyCoverage.Usable(ForeignKeyCoverage.Candidate(x.Row), whole)
-            && x.Row.KeyAttributes.Count > 0
-            && whole.Contains(x.Row.KeyAttributes[0]));
+        // The candidate's keys are the ones the rule counted: a column in another collation than the table's is not one.
+        return indexes
+            .Select(static x => (Index: x, Candidate: ForeignKeyCoverage.Candidate(x.Row)))
+            .FirstOrDefault(x => ForeignKeyCoverage.Usable(x.Candidate, whole)
+                && x.Candidate.KeyAttributes.Count > 0
+                && whole.Contains(x.Candidate.KeyAttributes[0])
+                && !key.CastAttributes.Contains(x.Candidate.KeyAttributes[0])).Index;
     }
+
+    /// <summary>
+    /// The key's columns its lookup casts, each as <c>column as type</c>, joined as a sentence lists them ("a", "a and b",
+    /// "a, b and c"); empty when it casts none.
+    /// </summary>
+    private static string Casts(HealthForeignKeyRow key) => Sentence(CastParts(key, static (column, type) => column + " as " + type));
+
+    /// <summary>One string per cast column of <paramref name="key" />, in key order.</summary>
+    private static List<string> CastParts(HealthForeignKeyRow key, Func<string, string, string> part)
+    {
+        List<string> parts = [];
+
+        for (int i = 0; i < key.CastAttributes.Count; i++)
+        {
+            int at = -1;
+
+            for (int j = 0; j < key.Attributes.Count; j++)
+            {
+                if (key.Attributes[j] == key.CastAttributes[i])
+                {
+                    at = j;
+                    break;
+                }
+            }
+
+            if (at >= 0 && at < key.Columns.Count)
+            {
+                parts.Add(part(key.Columns[at], i < key.CastTypes.Count ? key.CastTypes[i] : string.Empty));
+            }
+        }
+
+        return parts;
+    }
+
+    /// <summary>What serves a cast key: an index on the expression the lookup compares, or the referenced column's type for the column.</summary>
+    private static string CastRemedyWords(HealthForeignKeyRow key)
+    {
+        List<string> expressions = CastParts(key, static (column, type) => "(" + column + "::" + type + ")");
+        List<string> columns = CastParts(key, static (column, _) => column);
+
+        return " An index on what the lookup compares serves it - " + string.Join(", ", expressions) + " for each cast column - and so does giving "
+            + Sentence(columns) + " the referenced column's type, after which an index on the column serves it.";
+    }
+
+    private static string Sentence(List<string> parts) => parts.Count switch
+    {
+        0 => string.Empty,
+        1 => parts[0],
+        _ => string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1],
+    };
 
     private static HealthFinding Finding(
         HealthForeignKeyRow key,
@@ -217,25 +274,43 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
         string target = referenced.Name + " (" + string.Join(", ", key.ReferencedColumns) + ")";
         bool partly = narrowing is not null;
 
-        HealthRemedy? remedy = evaluation.TableRemedies?.IndexTheForeignKey(referencing, key.Columns, table.Row.IsPartitioned);
-        string? note = remedy is null ? evaluation.TableRemedies?.ForeignKeyIndexNote(referencing, key.Columns) : null;
+        // A key whose lookup casts a column is served by no index on the column, so no source's remedy (a Marten line declares
+        // exactly such an index) is offered, nor its note.
+        bool casts = key.CastAttributes.Count > 0;
+        HealthRemedy? remedy = casts ? null : evaluation.TableRemedies?.IndexTheForeignKey(referencing, key.Columns, table.Row.IsPartitioned);
+        string? note = remedy is null && !casts ? evaluation.TableRemedies?.ForeignKeyIndexNote(referencing, key.Columns) : null;
+        string castList = Casts(key);
 
         string lookup = partly
             ? "and the index " + narrowing!.Row.Name + " leads with only some of (" + columns + "), so that lookup reads every "
               + "row of " + referencing.Key + " that matches those and filters it on the rest - narrower than the whole table, "
               + "wider than an index on all of the key's columns, once per row deleted."
-            : "and with no index leading with any of (" + columns + ") that lookup reads the whole table, "
-              + TableText.Bytes(table.Row.HeapBytes) + " of it, once per row deleted. A join from the referenced table on the key "
-              + "reads it whole too.";
+              + (casts ? " It compares " + castList + ", as the referenced column's type, which no index on the column serves." : string.Empty)
+            : casts
+                ? "and the lookup compares " + castList + " - "
+                  + (key.CastAttributes.Count == 1 ? "the type of the column it references" : "the types of the columns they reference")
+                  + " - so no index on " + (key.CastAttributes.Count == 1 ? CastParts(key, static (column, _) => column)[0] : "those columns")
+                  + " serves it: that lookup reads the whole table, "
+                  + TableText.Bytes(table.Row.HeapBytes) + " of it, once per row deleted. A join from the referenced table on the key "
+                  + "reads it whole too."
+                : "and with no index leading with any of (" + columns + ") that lookup reads the whole table, "
+                  + TableText.Bytes(table.Row.HeapBytes) + " of it, once per row deleted. A join from the referenced table on the key "
+                  + "reads it whole too.";
 
         List<HealthEvidence> evidence =
         [
             new HealthEvidence("Foreign key", key.Name + (key.Validated ? string.Empty : " (NOT VALID: still checked on every delete)")),
             new HealthEvidence("Columns", columns),
-            new HealthEvidence("References", target),
-            new HealthEvidence("Table", referencing.Describe()),
-            new HealthEvidence("Table size", TableText.Bytes(table.Row.HeapBytes) + " (heap, from relpages)"),
         ];
+
+        if (casts)
+        {
+            evidence.Add(new HealthEvidence("Compared as", castList + " (the lookup casts it to the referenced column's type)"));
+        }
+
+        evidence.Add(new HealthEvidence("References", target));
+        evidence.Add(new HealthEvidence("Table", referencing.Describe()));
+        evidence.Add(new HealthEvidence("Table size", TableText.Bytes(table.Row.HeapBytes) + " (heap, from relpages)"));
 
         if (partly)
         {
@@ -262,12 +337,15 @@ internal sealed class UnindexedForeignKeyCheck : HealthCheck<UnindexedForeignKey
                 "Postgres indexes a primary key and a unique constraint by itself, never a foreign key. So every delete from "
                 + referenced.Name + ", and every update of its key, looks up the rows of " + referencing.Key + " that point at "
                 + "the row - " + lookup
-                + (note is { Length: > 0 } words ? " " + words : string.Empty),
+                + (note is { Length: > 0 } words ? " " + words : string.Empty)
+                + (casts ? CastRemedyWords(key) : string.Empty),
             Evidence = evidence,
             Caveat =
                 "Covered means an index - valid, a b-tree or a one-column hash, and not partial unless its predicate only tests the "
                 + "key's own columns for IS NOT NULL, which the lookup's equality implies - whose leading columns are exactly the "
-                + "key's, in any order; on a partitioned table the columns its partition key prunes on are left to pruning"
+                + "key's, in any order, built in each column's own collation (an index in another collation is not used), on columns "
+                + "the lookup compares as they are (one it casts, such as an integer column pointing at numeric, can use no index on "
+                + "the column); on a partitioned table the columns its partition key prunes on are left to pruning"
                 + evaluation.Text.ConfiguredKeyColumnClause + ". "
                 + "An index that leads with some of them narrows the lookup, and is Info. The size is relpages', as of the last "
                 + "VACUUM or ANALYZE.",

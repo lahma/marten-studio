@@ -519,6 +519,13 @@ internal sealed record HealthIndexRow
     /// </summary>
     public bool IsReplicaIdentity { get; init; }
 
+    /// <summary>
+    /// Each key column's table column collation (<c>attcollation</c>), aligned with <see cref="KeyAttributes" />; <c>0</c> for
+    /// an expression or a type without a collation. The referential lookup compares in this collation, and the planner uses
+    /// an index column only when its own collation (<see cref="Collations" />) is the same one (#179).
+    /// </summary>
+    public IReadOnlyList<uint> KeyColumnCollations { get; init; } = [];
+
     /// <summary>The key the findings name this index by: schema, table, index.</summary>
     public string Key => Schema + "." + Table + "." + Name;
 
@@ -1243,7 +1250,12 @@ internal static class HealthTableQueries
                i.relkind = 'I',
                k.conname,
                coalesce(dp.keys, 0),
-               i.indisreplident
+               i.indisreplident,
+               array(select coalesce(a.attcollation, 0)
+                     from pg_catalog.unnest((pg_catalog.string_to_array(i.indkey::text, ' ')::pg_catalog.int2[])[1:i.indnkeyatts])
+                          with ordinality as kc(attnum, ord)
+                     left join pg_catalog.pg_attribute a on a.attrelid = i.table_oid and a.attnum = kc.attnum and kc.attnum > 0
+                     order by kc.ord)
         from indexes i
         left join rolled r on r.root = i.oid
         left join pg_catalog.pg_stat_user_indexes s on s.indexrelid = i.oid
@@ -1949,6 +1961,7 @@ internal static class HealthTableQueries
             ConstraintName = reader.IsDBNull(35) ? null : reader.GetString(35),
             ReferencingKeys = reader.IsDBNull(36) ? 0 : reader.GetInt32(36),
             IsReplicaIdentity = !reader.IsDBNull(37) && reader.GetBoolean(37),
+            KeyColumnCollations = reader.IsDBNull(38) ? [] : reader.GetFieldValue<uint[]>(38),
         };
     }
 
