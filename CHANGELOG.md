@@ -1,3 +1,13 @@
+# 3.0.0-preview.10
+
+The tenth preview of 3.0.
+
+- **Fix, Postgres and Marten modules and the engine:** T04 reads the constraint and the foreign keys of an index built on one partition of
+  a partitioned table. A unique or primary-key constraint added to that partition alone is named, and the finding says
+  `ALTER TABLE <partition> DROP CONSTRAINT`, where it said `DROP INDEX` removes the index, which Postgres refuses. An index that a foreign
+  key referencing the partition directly depends on is never reported: of two unique duplicates on the partition, T04 could name that one,
+  which Postgres refuses to drop (#178, since 3.0.0-preview.9 and 2.0.7).
+
 # 3.0.0-preview.9
 
 The ninth preview of 3.0.
