@@ -444,6 +444,54 @@ internal static partial class PlanInsights
         public bool Selective => ReadAtLeast >= LargeScanRows && KeptAtMost <= ReadAtLeast * SelectiveShare;
     }
 
+    private static bool MoreThanOneLoop(PlanNode node) => node.ActualLoops > 1;
+
+    /// <summary>
+    /// The rows <paramref name="node" /> kept, for a message: exact with one loop; over more, "about N", or "at most N" where the per-loop
+    /// count was printed as zero (the rounding allows up to <see cref="PlanFilterCounts.KeptAtMost" />).
+    /// </summary>
+    internal static string KeptText(PlanFilterCounts counts, PlanNode node)
+    {
+        if (!MoreThanOneLoop(node))
+        {
+            return Rows(counts.Kept);
+        }
+
+        return counts.Kept == 0
+            ? "at most " + Rows(Math.Floor(counts.KeptAtMost + 1e-9))
+            : "about " + Rows(counts.Kept);
+    }
+
+    /// <summary>The rows <paramref name="node" />'s filter discarded, for a message; see <see cref="KeptText" />.</summary>
+    internal static string RemovedText(PlanFilterCounts counts, PlanNode node)
+    {
+        if (!MoreThanOneLoop(node))
+        {
+            return Rows(counts.Removed);
+        }
+
+        return counts.Removed == 0
+            ? "at most " + Rows(Math.Floor(((node.RowsRemovedFractional ? 0.005 : 0.5) * (node.ActualLoops ?? 1)) + 1e-9))
+            : "about " + Rows(counts.Removed);
+    }
+
+    /// <summary>The rows <paramref name="node" /> read, for a message; see <see cref="KeptText" />.</summary>
+    internal static string ReadText(PlanFilterCounts counts, PlanNode node) =>
+        (MoreThanOneLoop(node) ? "about " : string.Empty) + Rows(counts.Removed + counts.Kept);
+
+    /// <summary>The share of what <paramref name="node" /> read that it kept, for a message; see <see cref="KeptText" />.</summary>
+    internal static string ShareText(PlanFilterCounts counts, PlanNode node)
+    {
+        if (!MoreThanOneLoop(node))
+        {
+            return TableText.Percent(counts.Kept / (counts.Removed + counts.Kept));
+        }
+
+        return counts.Kept == 0
+            ? "at most " + TableText.Percent(counts.KeptAtMost / (counts.KeptAtMost + counts.RemovedAtLeast))
+            : "about " + TableText.Percent(counts.Kept / (counts.Removed + counts.Kept));
+    }
+
     /// <summary>
     /// <paramref name="node" />'s filter counts as bounds, or <see langword="null" /> where it printed no actual rows or never ran.
     /// With one loop the counts are exact. With more, each per-loop count is rounded to what it was printed with: half a unit for a
@@ -502,8 +550,8 @@ internal static partial class PlanInsights
             .Select(x => Finding(
                 SelectiveScan,
                 x.Node,
-                x.Node.Description + " read " + Rows(x.Counts.Removed + x.Counts.Kept) + " rows to keep " + Rows(x.Counts.Kept) + " ("
-                + TableText.Percent(x.Counts.Kept / (x.Counts.Removed + x.Counts.Kept))
+                x.Node.Description + " read " + ReadText(x.Counts, x.Node) + " rows to keep " + KeptText(x.Counts, x.Node) + " ("
+                + ShareText(x.Counts, x.Node)
                 + "): its filter, " + x.Node.Filter + ", discards almost everything it reads.",
                 text.PlanIndexRemedy));
     }
@@ -706,9 +754,9 @@ internal static partial class PlanInsights
             .Select(x => Finding(
                 DiscardingFilter,
                 x.Node,
-                x.Node.Description + " returned " + Rows(x.Counts.Kept) + " rows and threw away " + Rows(x.Counts.Removed) + " more with its filter"
+                x.Node.Description + " returned " + KeptText(x.Counts, x.Node) + " rows and threw away " + RemovedText(x.Counts, x.Node) + " more with its filter"
                 + (x.Node.Filter is { } filter ? ", " + filter : string.Empty)
-                + (x.Counts.Kept > 0 ? ": " + Times(x.Counts.Removed / x.Counts.Kept) + " as many as it kept" : string.Empty)
+                + (x.Counts.Kept > 0 ? ": " + (MoreThanOneLoop(x.Node) ? "about " : string.Empty) + Times(x.Counts.Removed / x.Counts.Kept) + " as many as it kept" : string.Empty)
                 + ". The index found rows the filter then rejected, so the table was visited for rows nobody wanted.",
                 text.PlanIndexRemedy + " A column the index lacks can instead be added to it, or the condition made a partial index when "
                 + "every query has it."));

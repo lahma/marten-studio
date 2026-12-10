@@ -39,7 +39,7 @@ public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static async Task<(QueryPlan Plan, PlanContribution Contribution)> ExplainAsync(QueryHarness harness, PlanMode mode)
+    private static async Task<(QueryPlan Plan, PlanContribution Contribution)> ExplainAsync(QueryHarness harness, PlanMode mode, bool plannedHere = false)
     {
         IReadOnlyList<QueryDocumentTypeInfo> types = await harness.Queries.ListDocumentTypesAsync(harness.Scope, Token);
         string table = types.Single(static x => x.TypeName == nameof(QueryTag)).QualifiedTableName;
@@ -54,7 +54,7 @@ public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
         QueryPlan plan = QueryPlanReader.Read(result.PlanJson).Plan!;
         IPlanInsightContributor contributor = harness.Services.GetServices<IPlanInsightContributor>().Single();
 
-        return (plan, await contributor.ContributeAsync(plan, new PlanInsightContext(harness.Scope, null), Token));
+        return (plan, await contributor.ContributeAsync(plan, new PlanInsightContext(harness.Scope, null) { PlannedHere = plannedHere }, Token));
     }
 
     /// <summary>Documents to read whole: P04's large table and then some, so the scan of it that keeps one is a selective one.</summary>
@@ -141,6 +141,127 @@ public class MartenPlanInsightsLiveTests(PostgresFixture fixture)
 
         contribution.Findings.Should().BeEmpty();
         string.Join(" ", contribution.NotJudged.Select(static x => x.Title)).Should().NotContain("QueryTag");
+    }
+
+    // -----------------------------------------------------------------------------------------------
+    // #189: a plain plan the studio planned itself is judged by the table's row estimate, which the contributor reads
+    // -----------------------------------------------------------------------------------------------
+
+    private const string EstimateSentence = "of the table's ~";
+
+    private const string NoEstimateSentence = "the studio has no row estimate for this table here";
+
+    [PostgresFact]
+    public async Task A_plain_plan_the_studio_planned_is_judged_by_the_tables_estimate_the_contributor_reads()
+    {
+        if (!DockerAvailability.IsAvailable)
+        {
+            return;
+        }
+
+        await using QueryHarness harness = await QueryHarness.CreateAsync(fixture, "planinsightsestimate");
+
+        await SeedLargeTableAsync(harness);
+        await AnalyzeAndReadEstimateAsync(harness.Schema, "mt_doc_querytag");
+
+        // Mode A's shape: a plain plan, no facts, planned here.
+        (_, PlanContribution here) = await ExplainAsync(harness, PlanMode.Plan, plannedHere: true);
+
+        PlanInsightFinding finding = here.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26").Subject;
+        finding.Message.Should().Contain(EstimateSentence).And.NotContain(NoEstimateSentence);
+
+        // The same plan pasted: nothing is read, and it is judged as it always was, saying so.
+        (_, PlanContribution pasted) = await ExplainAsync(harness, PlanMode.Plan);
+
+        pasted.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26").Which.Message.Should().Contain(NoEstimateSentence);
+    }
+
+    [PostgresFact]
+    public async Task A_small_collection_planned_here_gets_no_warning_and_a_pasted_plan_of_it_is_judged_as_before()
+    {
+        if (!DockerAvailability.IsAvailable)
+        {
+            return;
+        }
+
+        await using QueryHarness harness = await QueryHarness.CreateAsync(fixture, "planinsightssmall");
+
+        await harness.Store.BulkInsertAsync(
+            Enumerable.Range(0, 50).Select(static i => new QueryTag { Id = "small-" + i, Label = "Other" + i }).ToList(),
+            cancellation: Token);
+        await AnalyzeAndReadEstimateAsync(harness.Schema, "mt_doc_querytag");
+
+        (QueryPlan plan, PlanContribution here) = await ExplainAsync(harness, PlanMode.Plan, plannedHere: true);
+
+        plan.Nodes.Should().Contain(static x => x.NodeType == "Seq Scan" && x.RelationName == "mt_doc_querytag");
+        here.Findings.Should().NotContain(static x => x.Insight.Code == "P26", "fifty documents are read whole by any plan: the issue's case");
+
+        (_, PlanContribution pasted) = await ExplainAsync(harness, PlanMode.Plan);
+
+        pasted.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26").Which.Message.Should().Contain(NoEstimateSentence);
+    }
+
+    [PostgresFact]
+    public async Task The_estimate_is_read_without_waiting_for_a_lock_on_the_table()
+    {
+        if (!DockerAvailability.IsAvailable)
+        {
+            return;
+        }
+
+        await using QueryHarness harness = await QueryHarness.CreateAsync(fixture, "planinsightslockfree");
+
+        await SeedLargeTableAsync(harness);
+        await AnalyzeAndReadEstimateAsync(harness.Schema, "mt_doc_querytag");
+
+        // Plan first: planning takes its own locks.
+        (QueryPlan plan, _) = await ExplainAsync(harness, PlanMode.Plan, plannedHere: true);
+
+        await using NpgsqlConnection holder = new(fixture.ConnectionString);
+        await holder.OpenAsync(Token);
+        await using NpgsqlTransaction transaction = await holder.BeginTransactionAsync(Token);
+
+        try
+        {
+            await using (NpgsqlCommand hold = new("lock table \"" + harness.Schema + "\".\"mt_doc_querytag\" in access exclusive mode", holder, transaction))
+            {
+                await hold.ExecuteNonQueryAsync(Token);
+            }
+
+            using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+            limit.CancelAfter(TimeSpan.FromSeconds(5));
+
+            IPlanInsightContributor contributor = harness.Services.GetServices<IPlanInsightContributor>().Single();
+            PlanContribution contribution = await contributor.ContributeAsync(plan, new PlanInsightContext(harness.Scope, null) { PlannedHere = true }, limit.Token);
+
+            contribution.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26").Which.Message.Should().Contain(EstimateSentence, "the catalog read does not wait behind the table's lock");
+        }
+        finally
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+        }
+    }
+
+    [PostgresFact]
+    public async Task An_analyzed_plan_reads_nothing_and_is_judged_by_what_it_read()
+    {
+        if (!DockerAvailability.IsAvailable)
+        {
+            return;
+        }
+
+        await using QueryHarness harness = await QueryHarness.CreateAsync(fixture, "planinsightsanalyzedhere");
+
+        await SeedLargeTableAsync(harness);
+        await AnalyzeAndReadEstimateAsync(harness.Schema, "mt_doc_querytag");
+
+        (_, PlanContribution here) = await ExplainAsync(harness, PlanMode.Analyze, plannedHere: true);
+        (_, PlanContribution elsewhere) = await ExplainAsync(harness, PlanMode.Analyze);
+
+        string message = here.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26").Subject.Message;
+
+        message.Should().Contain("it read").And.NotContain(EstimateSentence).And.NotContain(NoEstimateSentence);
+        elsewhere.Findings.Should().ContainSingle(static x => x.Insight.Code == "P26").Which.Message.Should().Contain("it read");
     }
 
     // -----------------------------------------------------------------------------------------------

@@ -23,16 +23,22 @@ public class PlanViewContributorTests
     {
         public int Calls { get; private set; }
 
+        public PlanInsightContext? Last { get; private set; }
+
         public IReadOnlyList<PlanInsightInfo> Insights { get; } = [Mine, Other];
 
         public ValueTask<PlanContribution> ContributeAsync(QueryPlan plan, PlanInsightContext context, CancellationToken cancellationToken)
         {
             Calls++;
+            Last = context;
             return ValueTask.FromResult(contribute(plan));
         }
     }
 
-    private static async Task<(PostgresComponentContext Context, IRenderedComponent<PlanView> View)> RenderAsync(IPlanInsightContributor? contributor, string fixture = "14-nestloop-plain")
+    private static async Task<(PostgresComponentContext Context, IRenderedComponent<PlanView> View)> RenderAsync(
+        IPlanInsightContributor? contributor,
+        string fixture = "14-nestloop-plain",
+        Action<Bunit.ComponentParameterCollectionBuilder<PlanView>>? configure = null)
     {
         PostgresComponentContext context = await new PostgresComponentContext(services =>
         {
@@ -42,7 +48,11 @@ public class PlanViewContributorTests
             }
         }).ReadyAsync();
 
-        IRenderedComponent<PlanView> view = context.Render<PlanView>(parameters => parameters.Add(x => x.Json, ExplainFixtures.Get(fixture)));
+        IRenderedComponent<PlanView> view = context.Render<PlanView>(parameters =>
+        {
+            parameters.Add(x => x.Json, ExplainFixtures.Get(fixture));
+            configure?.Invoke(parameters);
+        });
 
         if (contributor is not null)
         {
@@ -83,6 +93,23 @@ public class PlanViewContributorTests
             view.FindAll(".ms-plan-insight-code").Select(static x => x.TextContent).Should().Contain("P05");
             view.Find(".ms-plan-not-judged-here").TextContent.Should().Contain("P90").And.Contain("P91");
             view.Markup.Should().NotContain("the store would not read");
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_contributor_is_told_whether_this_studio_planned_the_plan(bool plannedHere)
+    {
+        Fake contributor = new(static plan => new PlanContribution(
+            [new PlanInsightFinding(Mine, plan.Root.Id, plan.Root.Description, "It found something.", "Declare it.")],
+            []));
+
+        (PostgresComponentContext context, _) = await RenderAsync(contributor, configure: plannedHere ? static x => x.Add(y => y.PlannedHere, true) : null);
+        await using (context)
+        {
+            contributor.Last.Should().NotBeNull();
+            contributor.Last!.PlannedHere.Should().Be(plannedHere, "a view says it planned a plan only when its caller says so; false by default, as for a pasted plan");
         }
     }
 

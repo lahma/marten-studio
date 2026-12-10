@@ -297,6 +297,7 @@
         {
             <section class="ms-plan-result" aria-label="Plan result">
                 <PlanView Analyzer="true"
+                          PlannedHere="@(current.Request is not null)"
                           CanAnalyze="@SqlEnabled"
                           Json="@current.Json"
                           Text="@current.Text"

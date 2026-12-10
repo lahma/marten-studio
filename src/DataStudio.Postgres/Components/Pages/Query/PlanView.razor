@@ -367,6 +367,14 @@
     [Parameter]
     public object? WhatIf { get; set; }
 
+    /// <summary>
+    /// Whether this studio planned the plan just now on the database in scope - the console's Explain, Mode A, LINQ mode, a plan the Plan
+    /// page ran, the Statements drill-in, What if? - and not a pasted plan, which may come from any server. A plan insight contributor
+    /// may read the database only for a plan that was.
+    /// </summary>
+    [Parameter]
+    public bool PlannedHere { get; set; }
+
     protected override void OnParametersSet()
     {
         PlanFacts? given = Analyzer ? PlanFactsValue as PlanFacts : null;
@@ -450,7 +458,7 @@
             return;
         }
 
-        PlanInsightContext context = new(scope, facts);
+        PlanInsightContext context = new(scope, facts) { PlannedHere = PlannedHere };
         List<PlanInsightFinding> findings = [];
         List<PlanInsightInfo> unjudged = [];
 
