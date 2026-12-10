@@ -286,7 +286,7 @@ public class DocumentQueryBuilderTests
             Direction = SortDirection.Descending,
         });
 
-        byMetadata.CommandText.Should().Contain("order by d.\"mt_last_modified\" desc nulls last, d.\"id\"");
+        byMetadata.CommandText.Should().Contain("order by d.\"mt_last_modified\" desc, d.\"id\"", "Marten fills it on every write, so a descending order puts a NULL first and an ASC NULLS LAST index serves it backwards");
 
         using var byDuplicated = DocumentQueryBuilder.BuildList(
             table, new DocumentListQuery { Sort = new DocumentColumn.Duplicated("email") });

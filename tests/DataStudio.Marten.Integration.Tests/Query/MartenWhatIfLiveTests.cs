@@ -266,13 +266,12 @@ public class MartenWhatIfLiveTests(MartenHypopgServer server) : IClassFixture<Ma
         ascending.Used.Should().BeTrue("oldest first is mt_last_modified asc nulls last: the index's own order, so the page is read alone");
         ascending.After!.Root.TotalCost.Should().BeLessThan(ascending.Before!.Root.TotalCost!.Value);
 
-        // Newest first - the list's default - is desc NULLS LAST, which an ascending btree scanned backwards (desc nulls first)
-        // cannot give: the what-if says so, which is the point of asking rather than assuming.
+        // Newest first is desc with NULLs first (REVIEW-PL-7 F1: Marten fills the column on every write, so the page writes the order an ascending btree
+        // scanned backwards gives), which the index serves.
         WhatIfResult descending = await whatIf.WhatIfAsync(Scope, alias, oldestFirst with { Direction = SortDirection.Descending }, index, Token);
 
         descending.Reason.Should().BeNull();
-        descending.Used.Should().BeFalse("the page's own order is desc nulls last, which the index does not hold");
-        descending.Verdict.Should().StartWith("Postgres would not use it for this statement");
+        descending.Used.Should().BeTrue("the page's own order is desc, NULLs first: the index read backwards");
 
         (await RelationsAsync(connectionString)).Should().BeEquivalentTo(before, "nothing was created: no relation, no pg_class row");
         provider.GetRequiredService<StudioActionLogService>().GetLatest().Where(static x => x.Action == DocumentDataService.WhatIfAction)

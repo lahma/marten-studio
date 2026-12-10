@@ -121,7 +121,7 @@ public class DocumentsNoDdlLiveTests(PostgresFixture fixture)
 
         page.SortKey.Should().Be("meta:LastModified");
         page.Direction.Should().Be(DataStudio.Database.Services.Query.SortDirection.Descending);
-        page.Sql.Should().Contain("desc nulls last", "the same order Marten 9.52's metadata ordering asks for");
+        page.Sql.Should().Contain("mt_last_modified\" desc, d.\"id\"", "the column is Marten-filled, so the order puts a NULL first and an ascending index serves it backwards (REVIEW-PL-7 F1)");
 
         (await host.ReadObjectsAsync()).Should().Be(before, "ordering a deployed table newest first creates nothing");
     }
