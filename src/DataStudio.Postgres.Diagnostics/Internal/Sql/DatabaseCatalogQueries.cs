@@ -1099,6 +1099,7 @@ internal static class DatabaseCatalogQueries
     /// <c>lock_timeout</c> ends the wait (<c>PgVectorLiveTests</c> measures it); nothing is still held once a call returns.
     /// This is a by-oid read of one relation, which may lock that relation briefly (see the class remarks), never a list.
     /// A partial index's predicate is read as <c>indpred::text</c>, the stored node tree - no deparse and no lock - which <c>ForeignKeyCoverage.NotNullColumns</c> decodes.
+    /// Each key column's collation is compared with its column's own (<c>indcollation</c> against <c>attcollation</c>, an expression counting as the same): a comparison or a sort on the column uses the column's collation, and an index in another one is not used for it.
     /// The size is <c>relpages</c> times the block size, an estimate as of the last VACUUM, ANALYZE or build, because a size function would open the index; the counters are <c>pg_stat_all_indexes</c>', whose <c>last_idx_scan</c> is read through <c>to_jsonb</c> as it exists only from PostgreSQL 16.
     /// </remarks>
     internal const string IndexesSql =
@@ -1141,7 +1142,13 @@ internal static class DatabaseCatalogQueries
                s.idx_tup_read,
                s.idx_tup_fetch,
                i.indisready,
-               case when i.indpred is not null then i.indpred::pg_catalog.text end
+               case when i.indpred is not null then i.indpred::pg_catalog.text end,
+               array(select (pg_catalog.string_to_array(i.indkey::pg_catalog.text, ' '))[u.ord]::pg_catalog.int2 = 0
+                            or coalesce(a.attcollation, 0) = coalesce((pg_catalog.string_to_array(i.indcollation::pg_catalog.text, ' '))[u.ord]::pg_catalog.oid, 0)
+                     from pg_catalog.generate_series(1, i.indnkeyatts::int) as u(ord)
+                     left join pg_catalog.pg_attribute a on a.attrelid = i.indrelid
+                         and a.attnum = (pg_catalog.string_to_array(i.indkey::pg_catalog.text, ' '))[u.ord]::pg_catalog.int2
+                     order by u.ord)
         from pg_catalog.pg_index i
         join pg_catalog.pg_class ic on ic.oid = i.indexrelid
         join pg_catalog.pg_am am on am.oid = ic.relam
@@ -1797,7 +1804,8 @@ internal static class DatabaseCatalogQueries
                     reader.IsDBNull(15) ? null : reader.GetFieldValue<DateTimeOffset>(15),
                     reader.IsDBNull(16) ? null : reader.GetInt64(16),
                     reader.IsDBNull(17) ? null : reader.GetInt64(17),
-                    reader.IsDBNull(18) || reader.GetBoolean(18)),
+                    reader.IsDBNull(18) || reader.GetBoolean(18),
+                    KeyInColumnCollation: reader.IsDBNull(20) ? null : reader.GetFieldValue<bool[]>(20)),
                     reader.IsDBNull(19) ? null : ForeignKeyCoverage.NotNullColumns(reader.GetString(19))),
                 commandTimeoutSeconds,
                 cancellationToken)

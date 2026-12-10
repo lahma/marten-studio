@@ -1374,19 +1374,24 @@ internal sealed class TableRowService : ITableRowService
         List<SearchChip> chips = [];
         IndexVerdictLevel filterLevel = IndexVerdictLevel.Green;
 
-        // The columns the filter compares with an operator that never matches a NULL: what a partial index that leaves out only NULLs of them still serves.
+        // The columns the filter compares with an operator that never matches a NULL: what a partial index that leaves out only NULLs of them still serves. A positive list: a future
+        // operator stays out of it until someone decides it never matches NULL.
         HashSet<string> compared =
         [
             .. parse.Terms
-                .Where(static x => x.Operator is not (RowFilterOperator.Contains or RowFilterOperator.IsNull))
+                .Where(static x => x.Operator is RowFilterOperator.Equal or RowFilterOperator.NotEqual or RowFilterOperator.LessThan or RowFilterOperator.LessThanOrEqual
+                    or RowFilterOperator.GreaterThan or RowFilterOperator.GreaterThanOrEqual or RowFilterOperator.IsNotNull)
                 .Select(static x => x.Column),
         ];
 
         foreach (RowFilterTerm term in parse.Terms)
         {
-            (IndexVerdictLevel level, string reason) = term.Operator == RowFilterOperator.Contains
-                ? (IndexVerdictLevel.Red, "A substring match reads the text of every row; no index serves it.")
-                : IndexVerdict(detail, term.Column, text, compared);
+            (IndexVerdictLevel level, string reason) = term.Operator switch
+            {
+                RowFilterOperator.Contains => (IndexVerdictLevel.Red, "A substring match reads the text of every row; no index serves it."),
+                RowFilterOperator.NotEqual => (IndexVerdictLevel.Red, "A not-equal comparison matches all but one value; no index serves it, so it reads every row."),
+                _ => IndexVerdict(detail, term.Column, text, compared),
+            };
 
             chips.Add(new SearchChip(SearchChipKind.Predicate, RowFilterGrammar.Describe(term, text.FilterValuesHaveKinds), level, reason, null));
             filterLevel = level > filterLevel ? level : filterLevel;
@@ -1442,8 +1447,7 @@ internal sealed class TableRowService : ITableRowService
             return (IndexVerdictLevel.Amber, "A view has no indexes of its own; whether its query can use one is up to " + text.EngineName + ".");
         }
 
-        CatalogIndex? leading = detail.Indexes.FirstOrDefault(index => index.IsValid && !index.HasPredicate
-            && index.KeyColumns.Count > 0 && string.Equals(index.KeyColumns[0], column, StringComparison.Ordinal));
+        CatalogIndex? leading = detail.Indexes.FirstOrDefault(index => index.IsValid && !index.HasPredicate && LeadsInCollation(index, column));
 
         if (leading is not null)
         {
@@ -1451,7 +1455,7 @@ internal sealed class TableRowService : ITableRowService
         }
 
         CatalogIndex? notNull = detail.Indexes.FirstOrDefault(index => index.IsValid
-            && index.KeyColumns.Count > 0 && string.Equals(index.KeyColumns[0], column, StringComparison.Ordinal)
+            && LeadsInCollation(index, column)
             && ServesComparisonsOn(index, compared ?? []));
 
         if (notNull is { NotNullColumns: { } tested })
@@ -1461,8 +1465,7 @@ internal sealed class TableRowService : ITableRowService
                 : column + " leads the index " + notNull.Name + ", which leaves out only rows where one of " + string.Join(", ", tested) + " is NULL - and this filter compares each of them, which never matches NULL.");
         }
 
-        CatalogIndex? partial = detail.Indexes.FirstOrDefault(index => index.IsValid
-            && index.KeyColumns.Count > 0 && string.Equals(index.KeyColumns[0], column, StringComparison.Ordinal));
+        CatalogIndex? partial = detail.Indexes.FirstOrDefault(index => index.IsValid && LeadsInCollation(index, column));
 
         if (partial is not null)
         {
@@ -1470,12 +1473,34 @@ internal sealed class TableRowService : ITableRowService
         }
 
         CatalogIndex? inside = detail.Indexes.FirstOrDefault(index => index.IsValid
-            && index.KeyColumns.Any(key => string.Equals(key, column, StringComparison.Ordinal)));
+            && index.KeyColumns.Select((key, position) => (key, position))
+                .Any(x => string.Equals(x.key, column, StringComparison.Ordinal) && InColumnCollation(index, x.position)));
 
-        return inside is not null
-            ? (IndexVerdictLevel.Amber, column + " is in the index " + inside.Name + ", but does not lead it.")
+        if (inside is not null)
+        {
+            return (IndexVerdictLevel.Amber, column + " is in the index " + inside.Name + ", but does not lead it.");
+        }
+
+        // A comparison or a sort on the column uses the column's own collation, and the planner uses an index column only in that one.
+        CatalogIndex? otherCollation = detail.Indexes.FirstOrDefault(index => index.IsValid
+            && index.KeyColumns.Count > 0 && string.Equals(index.KeyColumns[0], column, StringComparison.Ordinal));
+
+        return otherCollation is not null
+            ? (IndexVerdictLevel.Red, column + " leads the index " + otherCollation.Name + ", but in another collation than the column's own, which a comparison or a sort on " + column + " does not use; filtering or sorting on it reads every row.")
             : (IndexVerdictLevel.Red, "No index covers " + column + "; filtering or sorting on it reads every row.");
     }
+
+    /// <summary>Whether <paramref name="index" /> holds its key column at <paramref name="position" /> in the column's own collation; an index whose collations were not read does.</summary>
+    private static bool InColumnCollation(CatalogIndex index, int position) =>
+        index.KeyInColumnCollation is not { } collations || position >= collations.Count || collations[position];
+
+    /// <summary>
+    /// Whether <paramref name="column" /> is the first key column of <paramref name="index" />, in the column's own collation - the one a comparison or a sort on it uses, which is the only
+    /// one the planner uses an index column in.
+    /// </summary>
+    private static bool LeadsInCollation(CatalogIndex index, string column) =>
+        index.KeyColumns.Count > 0 && string.Equals(index.KeyColumns[0], column, StringComparison.Ordinal)
+        && (index.KeyInColumnCollation is not { Count: > 0 } collations || collations[0]);
 
     /// <summary>What the catalog's facts alone say of a withheld read: its reason, or that only a probe can tell.</summary>
     /// <param name="Reason">Why the read is withheld, or <see langword="null" /> for nothing yet.</param>
@@ -1602,7 +1627,9 @@ internal sealed class TableRowService : ITableRowService
         foreach (DatabaseColumnInfo column in source.OrderBy(static x => x.Position))
         {
             int keyIndex = rowKey is { } key ? IndexOf(key.Columns, column.Name, StringComparison.Ordinal) : -1;
-            (IndexVerdictLevel level, string reason) = IndexVerdict(relation, column.Name, text, [column.Name]);
+            // The header's verdict is the sort button's tooltip: an ORDER BY with no filter on the column compares nothing, so a partial index that leaves out the NULL rows cannot serve it
+            // (the planner would have to prove the column non-null) and no column is passed as compared.
+            (IndexVerdictLevel level, string reason) = IndexVerdict(relation, column.Name, text);
 
             columns.Add(new TableRowColumn(
                 column.Name,
@@ -1993,15 +2020,13 @@ internal sealed class TableRowService : ITableRowService
         index.NotNullColumns is { Count: > 0 } tested && tested.All(x => compared.Contains(x, StringComparer.Ordinal));
 
     /// <summary>
-    /// Whether a valid index of <paramref name="child" /> leads with one of <paramref name="columns" />, unconditional or partial only on IS NOT NULL of the key's columns:
-    /// the count compares every key column with <c>=</c>, which never matches a NULL.
+    /// Whether a valid index of <paramref name="child" /> leads with one of <paramref name="columns" /> in that column's own collation, unconditional or partial only on IS NOT NULL of the key's
+    /// columns: the count compares every key column with <c>=</c>, which never matches a NULL.
     /// </summary>
     private static bool IsIndexed(CatalogRelationDetail child, IReadOnlyList<string> columns) =>
         child.Indexes.Any(index => index.IsValid
             && (!index.HasPredicate || ServesComparisonsOn(index, columns))
-            && index.KeyColumns.Count > 0
-            && index.KeyColumns[0] is { } first
-            && columns.Contains(first, StringComparer.Ordinal));
+            && columns.Any(column => LeadsInCollation(index, column)));
 
     /// <summary>
     /// Why the rows of <paramref name="child" /> that point at a row are not counted - it is larger than
